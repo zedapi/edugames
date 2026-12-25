@@ -19,6 +19,17 @@
     </style>
 @endpush
 
+@php
+    $resultFacts = [
+        'accuracy' => ['label' => __('speed_reading.result.accuracy'), 'icon' => 'gauge-high'],
+        'words' => ['label' => __('speed_reading.result.words_read'), 'icon' => 'article'],
+        'correct' => ['label' => __('speed_reading.result.correct'), 'icon' => 'check'],
+        'errors' => ['label' => __('speed_reading.result.errors'), 'icon' => 'x'],
+        'time' => ['label' => __('speed_reading.result.elapsed'), 'icon' => 'clock'],
+        'reader' => ['label' => __('speed_reading.result.reader'), 'icon' => 'user'],
+    ];
+@endphp
+
 @section('content')
     <div
         class="sread-board"
@@ -36,6 +47,7 @@
             durations: @js($durations),
             soundBase: @js(asset('assets/speed-reading/sound')),
             messages: {
+                resultTitle: @js(__('speed_reading.result.title')),
                 signInToSave: @js(__('speed_reading.errors.sign_in_to_save')),
                 saveFailed: @js(__('speed_reading.errors.save_failed')),
                 startFailed: @js(__('speed_reading.errors.start_failed')),
@@ -191,7 +203,7 @@
             ></p>
 
             <section class="sread-surface" lang="{{ $passage->language }}">
-                <div class="sread-text" aria-live="off">
+                <div class="sread-text" aria-live="off" x-on:keydown="ignoreHeldKey($event)">
                     @foreach ($paragraphs as $paragraph)
                         <p class="sread-paragraph">
                             @foreach ($paragraph as $token)
@@ -251,8 +263,8 @@
                 type="button"
                 class="sread-button"
                 data-sread-result
-                x-cloak
-                x-show="phase === 'finished' && (result !== null || failure !== '') && !resultOpen"
+                hidden
+                x-bind:hidden="phase !== 'finished' || (result === null && failure === '') || resultOpen"
                 x-on:click="openResult()"
             >
                 <x-menu.icon name="trophy" class="h-4 w-4" aria-hidden="true" />
@@ -342,6 +354,7 @@
                 class="sread-button sread-button--error"
                 x-cloak
                 x-show="phase === 'running' && !readAloudRun"
+                x-on:keydown="ignoreHeldKey($event)"
                 x-on:click="markError()"
             >
                 <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
@@ -526,117 +539,77 @@
             </x-slot:actions>
         </x-ui.confirm-modal>
 
-        <x-ui.confirm-modal
-            open="resultOpen && !exitOpen"
-            cancel="closeResult()"
-            tone="primary"
-            {{-- No icon prop: the shared dialog gives an icon its own column and squeezes
-                 the body into the rest, which left the numbers ragged against the edge. --}}
-            :title="__('speed_reading.result.title')"
-            title-id="speed-reading-result-modal-title"
-            initial-focus="[data-sread-primary]"
-            max-width-class=""
-            panel-class="sread-dialog sread-dialog--result"
-        >
-            <p class="sread-result__notice" role="status" x-cloak x-show="failure !== ''">
-                <x-menu.icon name="warning" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span x-text="message"></span>
-            </p>
+        <template x-teleport="body">
+            <x-game.result-window
+                id="speedReadingResult"
+                class="sread-result"
+                :eyebrow="__('game_shell.result_over')"
+                :score="__('speed_reading.result.wcpm')"
+                :facts="$resultFacts"
+                :detail-label="__('speed_reading.result.about')"
+                :close-label="__('game_shell.settings_close')"
+                x-init="bindResult($el)"
+                x-effect="syncResult($el)"
+            >
+                <x-slot:detail>
+                    <p class="sread-result__line sread-result__line--warning" data-sread-line="failure" role="status" hidden x-bind:hidden="! resultLines.failure">
+                        <x-menu.icon name="warning" aria-hidden="true" />
+                        <span x-text="message"></span>
+                    </p>
+                    <p class="sread-result__line sread-result__line--warning" data-sread-line="unsaved" hidden x-bind:hidden="! resultLines.unsaved">
+                        <x-menu.icon name="info" aria-hidden="true" />
+                        <span>{{ auth()->check() ? __('speed_reading.result.not_stored') : __('speed_reading.result.not_saved') }}</span>
+                    </p>
+                    <p class="sread-result__line" data-sread-line="limit" hidden x-bind:hidden="! resultLines.limit">
+                        <x-menu.icon name="clock" aria-hidden="true" />
+                        <span>{{ __('speed_reading.result.time_is_limit') }}</span>
+                    </p>
+                    <p class="sread-result__line" data-sread-line="heard" hidden x-bind:hidden="! resultLines.heard">
+                        <x-menu.icon name="microphone" aria-hidden="true" />
+                        <span>{{ __('speed_reading.result.read_aloud') }} <span x-bind:hidden="! canCorrect">{{ __('speed_reading.result.read_aloud_correct') }}</span></span>
+                    </p>
+                </x-slot:detail>
 
-            <div class="sread-result" x-show="failure === ''">
-                <div class="sread-result__headline">
-                    <span class="sread-result__headline-badge" aria-hidden="true">
-                        <x-menu.icon name="trophy" class="h-5 w-5" />
-                    </span>
-                    <span class="sread-result__headline-value" x-text="result?.wcpm ?? 0">0</span>
-                    <span class="sread-result__headline-label">{{ __('speed_reading.result.wcpm') }}</span>
-                </div>
-
-                <p class="sread-result__notice" x-cloak x-show="result?.saved === false">
-                    <x-menu.icon name="info" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ auth()->check() ? __('speed_reading.result.not_stored') : __('speed_reading.result.not_saved') }}
-                </p>
-
-                <p class="sread-result__notice" data-sread-time-is-limit x-cloak x-show="result?.time_is_limit === true">
-                    <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {{ __('speed_reading.result.time_is_limit') }}
-                </p>
-
-                <p class="sread-result__provenance" x-cloak x-show="readAloudRun">
-                    <x-menu.icon name="microphone" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{{ __('speed_reading.result.read_aloud') }} <span x-show="canCorrect">{{ __('speed_reading.result.read_aloud_correct') }}</span></span>
-                </p>
-
-                <dl class="sread-result__list">
-                    <div class="sread-result__row">
-                        <dt><x-menu.icon name="gauge-high" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.accuracy') }}</dt>
-                        <dd><span x-text="result?.accuracy ?? 0">0</span>%</dd>
-                    </div>
-                    <div class="sread-result__row">
-                        <dt><x-menu.icon name="article" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.words_read') }}</dt>
-                        <dd><span x-text="result?.words_read ?? 0">0</span> / <span x-text="wordTotal">{{ $passage->word_count }}</span></dd>
-                    </div>
-                    <div class="sread-result__row">
-                        <dt><x-menu.icon name="check" class="h-4 w-4 text-success-500" aria-hidden="true" />{{ __('speed_reading.result.correct') }}</dt>
-                        <dd x-text="result?.correct_count ?? 0">0</dd>
-                    </div>
-                    <div class="sread-result__row">
-                        <dt><x-menu.icon name="x" class="h-4 w-4 text-error-500" aria-hidden="true" />{{ __('speed_reading.result.errors') }}</dt>
-                        <dd x-text="result?.errors_count ?? 0">0</dd>
-                    </div>
-                    <div class="sread-result__row">
-                        <dt><x-menu.icon name="clock" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.elapsed') }}</dt>
-                        <dd><span x-text="result?.elapsed_seconds ?? 0">0</span> / <span x-text="durationSeconds">0</span> {{ __('speed_reading.result.seconds') }}</dd>
-                    </div>
-                    <div class="sread-result__row" x-cloak x-show="(result?.reader_name ?? '') !== ''">
-                        <dt><x-menu.icon name="user" class="h-4 w-4 text-brand-500" aria-hidden="true" />{{ __('speed_reading.result.reader') }}</dt>
-                        <dd x-text="result?.reader_name"></dd>
-                    </div>
-                </dl>
-            </div>
-
-            <x-slot:actions>
-                <a class="sread-button" href="{{ $historyUrl }}" x-show="failure === '' && result?.saved !== false">
-                    <x-menu.icon name="clock" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('speed_reading.actions.history') }}
-                </a>
-
-                @guest
-                <a class="sread-button" href="{{ \App\Support\Localization::path('/login') }}" x-cloak x-show="result?.saved === false">
-                    <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('auth.sign_in') }}
-                </a>
-                @endguest
-                <button type="button" class="sread-button" x-cloak x-show="canCorrect" x-on:click="openReview()">
-                    <x-menu.icon name="edit" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('speed_reading.board.check_marks') }}
-                </button>
-                <button
-                    type="button"
-                    class="sread-button"
-                    x-bind:class="unsent || saving ? null : 'sread-button--brand'"
-                    x-bind:data-sread-primary="unsent ? null : ''"
-                    x-bind:disabled="saving"
-                    x-on:keydown="ignoreHeldKey($event)"
-                    x-on:click="restartFromResult()"
-                >
-                    <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('speed_reading.board.restart') }}
-                </button>
-                <button
-                    type="button"
-                    class="sread-button sread-button--brand"
-                    x-cloak
-                    x-show="unsent"
-                    x-bind:data-sread-primary="unsent ? '' : null"
-                    x-on:keydown="ignoreHeldKey($event)"
-                    x-on:click="resendFromResult()"
-                >
-                    <x-menu.icon name="paper-airplane" class="h-4 w-4" aria-hidden="true" />
-                    {{ __('speed_reading.result.resend') }}
-                </button>
-            </x-slot:actions>
-        </x-ui.confirm-modal>
+                <x-slot:actions>
+                    <button
+                        type="button"
+                        class="game-result__action game-result__action--main"
+                        hidden
+                        x-bind:hidden="! unsent"
+                        x-bind:data-result-main="unsent ? '' : null"
+                        x-on:click="resendFromResult()"
+                    >
+                        <x-menu.icon name="paper-airplane" aria-hidden="true" />
+                        <span>{{ __('speed_reading.result.resend') }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="game-result__action"
+                        x-bind:class="unsent ? null : 'game-result__action--main'"
+                        x-bind:data-result-main="unsent ? null : ''"
+                        x-bind:disabled="saving"
+                        x-on:click="restartFromResult()"
+                    >
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        <span>{{ __('speed_reading.board.restart') }}</span>
+                    </button>
+                    <button type="button" class="game-result__action" hidden x-bind:hidden="! canCorrect" x-on:click="openReview()">
+                        <x-menu.icon name="edit" aria-hidden="true" />
+                        <span>{{ __('speed_reading.board.check_marks') }}</span>
+                    </button>
+                    <a class="game-result__action" href="{{ $historyUrl }}" x-bind:hidden="failure !== '' || result?.saved === false">
+                        <x-menu.icon name="clock" aria-hidden="true" />
+                        <span>{{ __('speed_reading.actions.history') }}</span>
+                    </a>
+                    @guest
+                        <a class="game-result__action" href="{{ \App\Support\Localization::path('/login') }}" hidden x-bind:hidden="result?.saved !== false">
+                            <x-menu.icon name="login" aria-hidden="true" />
+                            <span>{{ __('auth.sign_in') }}</span>
+                        </a>
+                    @endguest
+                </x-slot:actions>
+            </x-game.result-window>
+        </template>
 
         <x-ui.confirm-modal
             open="exitOpen"

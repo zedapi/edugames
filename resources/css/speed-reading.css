@@ -1,5 +1,6 @@
 @import '../css/components/game-play-topbar.css';
 @import '../css/components/game-setup.css';
+@import '../css/components/game-result.css';
 
 :root:has(.sread-board) {
     --app-bottom-nav-height: 0px;
@@ -346,162 +347,10 @@ html.dark .sread-board::before {
     gap: 6px;
 }
 
-/* The result dialog carries the whole screen on a computer: the panel owns its width
-   here, which is why it passes an empty max-width utility. */
-.sread-dialog--result {
-    max-width: 30rem;
-    max-height: calc(100dvh - 3rem);
-}
-
-.sread-dialog--result > [data-modal-body] {
-    overflow-y: auto;
-}
-
 .sread-prepare__hint {
     margin-top: 8px;
     font-size: 12px;
     color: var(--color-gray-500);
-}
-
-
-/* The provenance line states a fact about how the marks were made, so it borrows the
-   notice's geometry and none of its warning palette. */
-.sread-result__provenance {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-gray-50);
-    padding: 10px 12px;
-    font-size: 13px;
-    color: var(--color-gray-600);
-}
-
-.dark .sread-result__provenance {
-    background-color: color-mix(in srgb, var(--color-gray-400) 12%, transparent);
-    color: var(--color-gray-300);
-}
-
-.sread-result__notice {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-warning-50);
-    padding: 10px 12px;
-    font-size: 13px;
-    color: var(--color-warning-700);
-}
-
-.dark .sread-result__notice {
-    background-color: color-mix(in srgb, var(--color-warning-500) 16%, transparent);
-    color: var(--color-warning-300);
-}
-
-.sread-result {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.sread-result__headline {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    border-radius: var(--radius-xl);
-    background-color: var(--color-brand-50);
-    padding: 18px 16px;
-    text-align: center;
-}
-
-.dark .sread-result__headline {
-    background-color: color-mix(in srgb, var(--color-brand-500) 16%, transparent);
-}
-
-.sread-result__headline-badge {
-    display: inline-flex;
-    height: 36px;
-    width: 36px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background-color: var(--color-white);
-    color: var(--color-brand-500);
-}
-
-.dark .sread-result__headline-badge {
-    background-color: color-mix(in srgb, var(--color-brand-500) 24%, transparent);
-    color: var(--color-brand-200);
-}
-
-.sread-result__headline-value {
-    font-size: clamp(40px, 8vw, 54px);
-    font-weight: 700;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-brand-600);
-}
-
-.dark .sread-result__headline-value {
-    color: var(--color-brand-200);
-}
-
-.sread-result__headline-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--color-brand-700);
-}
-
-.dark .sread-result__headline-label {
-    color: var(--color-brand-200);
-}
-
-.sread-result__list {
-    display: flex;
-    flex-direction: column;
-}
-
-.sread-result__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    border-bottom: 1px solid var(--color-gray-100);
-    padding: 10px 2px;
-}
-
-.sread-result__row:last-child {
-    border-bottom: 0;
-}
-
-.dark .sread-result__row {
-    border-bottom-color: var(--color-gray-800);
-}
-
-.sread-result__row dt {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: var(--color-gray-600);
-}
-
-.dark .sread-result__row dt {
-    color: var(--color-gray-300);
-}
-
-.sread-result__row dd {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 15px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-gray-900);
-}
-
-.dark .sread-result__row dd {
-    color: var(--color-white);
 }
 
 .sread-countdown {
@@ -682,7 +531,8 @@ html.dark .sread-board::before {
     .sread-board .game-play-topbar,
     .sread-controls,
     .sread-hint,
-    .sread-countdown {
+    .sread-countdown,
+    .sread-result {
         display: none;
     }
 
@@ -777,99 +627,177 @@ html.dark .sread-board::before {
     border-color: var(--color-gray-500);
 }
 
-/* The scene is a photograph, so this line needs the hint's plate to have a contrast
-   at all. */
-
-@media (min-width: 1024px) {
-    .sread-dialog {
-        /* A plain length, never a percentage: substituted into `min-height` a percentage
-           resolves against the container's height, which made the floor a function of the
-           viewport's height instead of the panel's width. */
-        --sread-dialog-max: 54rem;
-
-        width: min(var(--sread-dialog-max), 100%);
-        max-width: min(var(--sread-dialog-max), 100%);
-        /* A floor, not a frame: sixteen by nine when the content fits inside it, taller
-           when it does not, and never taller than the viewport. */
-        min-height: min(calc(var(--sread-dialog-max) * 9 / 16), calc(100dvh - 3rem));
-        max-height: calc(100dvh - 3rem);
-    }
-
-    /* The panel has a height of its own here, so its body takes the room left over:
-       without this the actions row floats above the panel's own floor. */
-    .sread-dialog > [data-modal-body] {
-        flex-grow: 1;
-    }
-
-    .sread-result {
-        display: grid;
-        grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
-        align-content: start;
-        align-items: start;
-        gap: 16px 24px;
-    }
-
-    .sread-result__notice,
-    .sread-result__provenance {
-        grid-column: 1;
-    }
-
-    .sread-result__list {
-        grid-column: 2;
-        grid-row: 1 / span 4;
-    }
+.sread-result__line {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    color: #e2e8f0;
+    font-size: 16px;
+    line-height: 1.4;
 }
 
-@media (max-height: 479.98px) and (min-width: 480px) {
-    .sread-dialog--result {
-        max-width: 54rem;
-        max-height: calc(100dvh - 1rem);
-    }
+.sread-result__line svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin-top: 2px;
+    color: #cbd5e1;
+}
 
-    .sread-dialog--result > [data-modal-actions] {
-        flex-flow: row nowrap;
-    }
+.sread-result__line--warning,
+.sread-result__line--warning svg {
+    color: #fde68a;
+}
 
-    .sread-dialog--result .sread-button {
-        flex: 1 1 auto;
-        width: auto;
-        padding-inline: 10px;
-        font-size: 14px;
-    }
+.sread-result .game-result__message:empty {
+    display: none;
+}
 
-    .sread-dialog--result > :not([data-modal-body]) {
-        padding-block: 8px;
-    }
+.sread-result .game-result__window > .game-result__summary {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 4px;
+}
 
-    .sread-dialog--result > [data-modal-body] {
-        padding-block: 12px;
-    }
+.sread-result .game-result__window > .game-result__detail {
+    display: grid;
+    flex: 0 9999 auto;
+    align-content: start;
+    gap: 8px;
+    min-height: 56px;
+}
 
-    .sread-dialog--result .sread-result {
-        display: grid;
-        grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
-        align-content: start;
-        align-items: start;
-        gap: 8px 20px;
-    }
+.sread-result .game-result__facts {
+    width: 100%;
+}
 
-    .sread-dialog--result .sread-result__headline {
-        padding: 8px 12px;
-    }
+.sread-result .game-result__fact[data-result-fact-item='reader'] {
+    flex-basis: 100%;
+}
 
-    .sread-dialog--result .sread-result__headline > :first-child {
+.sread-result [data-result-fact-item='reader'] dd {
+    font-size: 18px;
+    text-wrap: balance;
+}
+
+@media (max-width: 639.98px) and (max-height: 759.98px), (max-height: 499.98px) {
+    .sread-result .game-result__trophy {
         display: none;
     }
 
-    .sread-dialog--result .sread-result__notice,
-    .sread-dialog--result .sread-result__provenance {
-        grid-column: 1;
-        margin: 0;
+    .sread-result .game-result__total {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 6px;
+        padding: 6px 12px;
+        border-radius: 16px;
     }
 
-    .sread-dialog--result .sread-result__list {
-        grid-column: 2;
-        grid-row: 1 / span 4;
-        margin: 0;
+    .sread-result .game-result__total-number {
+        flex: none;
+        font-size: 36px;
+    }
+
+    .sread-result .game-result__facts {
+        gap: 8px;
+        margin-top: 6px;
+        padding: 8px 10px;
+    }
+
+    .sread-result__line {
+        font-size: 15px;
+    }
+}
+
+@media (max-width: 359.98px), (max-height: 499.98px) {
+    .sread-result .game-result__window {
+        row-gap: 12px;
+    }
+
+    .sread-result .game-result__window > .game-result__summary {
+        gap: 4px;
+    }
+
+    .sread-result .game-result__facts {
+        gap: 4px 8px;
+        padding-block: 6px;
+    }
+
+    .sread-result .game-result__fact {
+        flex-basis: calc((100% - 16px) / 3);
+    }
+
+    .sread-result .game-result__fact dt {
+        font-size: 13px;
+        line-height: 1.2;
+    }
+
+    .sread-result .game-result__fact dt svg {
+        display: none;
+    }
+
+    .sread-result .game-result__fact dd,
+    .sread-result [data-result-fact-item='reader'] dd {
+        font-size: 16px;
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 500px) and (max-height: 799.98px) {
+    .sread-result:has([data-result-total]:not([hidden])) .game-result__window:has(> .game-result__detail:not([hidden])) {
+        display: grid;
+        grid-template-areas:
+            'summary detail'
+            'summary choices';
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 32px;
+        width: min(920px, 100%);
+    }
+
+    .sread-result:has([data-result-total]:not([hidden])) .game-result__window:has(> .game-result__detail:not([hidden])) > .game-result__summary {
+        grid-area: summary;
+    }
+
+    .sread-result:has([data-result-total]:not([hidden])) .game-result__window:has(> .game-result__detail:not([hidden])) > .game-result__detail {
+        grid-area: detail;
+        align-self: end;
+    }
+
+    .sread-result:has([data-result-total]:not([hidden])) .game-result__window:has(> .game-result__detail:not([hidden])) > .game-result__choices {
+        grid-area: choices;
+        align-self: start;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
+    .sread-result .game-result__window > .game-result__detail {
+        contain: none;
+        align-self: end;
+        max-height: 100%;
+    }
+
+    .sread-result .game-result__window:has(> .game-result__detail) {
+        grid-template-rows: minmax(0, auto) auto;
+        align-content: center;
+    }
+
+    .sread-result .game-result__window:has(> .game-result__detail[hidden]) {
+        grid-template-areas: 'summary choices';
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .sread-result .game-result__window:has(> .game-result__detail:not([hidden])) > .game-result__choices {
+        align-self: start;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) and (max-width: 639.98px) {
+    .sread-result .game-result__fact {
+        flex-basis: calc((100% - 8px) / 2);
     }
 }

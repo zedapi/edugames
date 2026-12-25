@@ -112,10 +112,10 @@ it('keeps the result in a dialog and carries the game sounds', function (): void
     $html = (string) $this->get('/uz/games/speed-reading/'.$passage->public_id)->assertOk()->getContent();
 
     expect($html)
-        // the result is a dialog over the board, not a panel below it
-        ->toContain('x-show="resultOpen &amp;&amp; !exitOpen"')
-        ->toContain('sread-result__headline')
-        ->not->toContain('sread-result__tile')
+        // the result is the shared window over the board, not a panel below it
+        ->toContain('id="speedReadingResult"')
+        ->toContain('data-result-score')
+        ->not->toContain('speed-reading-result-modal-title')
         // and the clips the start and a correct word play are served to the page
         // @js escapes the slashes of the URL it prints
         ->toContain(trim(json_encode(asset('assets/speed-reading/sound')), '"'))
