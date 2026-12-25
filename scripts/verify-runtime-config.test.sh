@@ -29,6 +29,7 @@ printf 'pm.max_children = 10\npm.max_requests = 500\nrequest_terminate_timeout =
 
 cat > "$STUBS/php" <<'STUB'
 #!/usr/bin/env bash
+echo "$PWD" >> "$STATE/cwd.log"
 case "$*" in
     *parse_ini_file*) echo "  ok    opcache.enable = 1" ;;
     *database.redis.default*)
@@ -71,7 +72,7 @@ zones SYSTEM SYSTEM +05 18000,18000 18000,18000
 run() {
     rm -f "$STATE"/*.log
     PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$WORK/pool.d" PATH="$STUBS:$PATH" \
-        sh "$ROOT/scripts/verify-runtime-config.sh" > "$WORK/out" 2>&1
+        sh "$ROOT/scripts/verify-runtime-config.sh" "$@" > "$WORK/out" 2>&1
 }
 says() { grep -qF -- "$1" "$WORK/out"; }
 
@@ -155,6 +156,24 @@ check "unreadable configuration: it is named" says "could not read the Redis hos
 check "unreadable configuration: no instance is asked" test ! -e "$STATE/argv.log"
 rm -f "$STATE/boot-fail"
 
+booted_in() { [ "$(tail -n +2 "$STATE/cwd.log" | sort -u)" = "$1" ]; }
+LIVE="$WORK/live"
+mkdir -p "$LIVE/releases/one/bootstrap/cache" "$LIVE/releases/one/vendor"
+touch "$LIVE/releases/one/bootstrap/app.php" "$LIVE/releases/one/vendor/autoload.php"
+ln -s releases/one "$LIVE/current"
+connection 127.0.0.1 6381 "" ""
+check "no application directory named: exit 0" run
+check "no application directory named: the checkout is booted" booted_in "$ROOT"
+check "--app: exit 0" run --app="$LIVE/current"
+check "--app: the named directory is booted, not the checkout" booted_in "$LIVE/releases/one"
+check "--app: the report names it" says "application: $LIVE/releases/one"
+run --app="$WORK/no-such-directory"
+check "--app with no application in it: exit 2" test $? -eq 2
+run --app=
+check "--app without a value: exit 2" test $? -eq 2
+run --nope
+check "an unknown argument: exit 2" test $? -eq 2
+
 chmod 0711 "$WORK"
 if [ "$(id -u)" != 0 ]; then
     echo "skip application user: booting as another user needs root"
@@ -166,6 +185,10 @@ else
     chown nobody "$ROOT/bootstrap/cache"
     check "application user: exit 0" run
     check "application user: root boots the application as the owner of bootstrap/cache" test "$(sort -u "$STATE/boot.log")" = nobody
+    chown root "$ROOT/bootstrap/cache"
+    chown nobody "$LIVE/releases/one/bootstrap/cache"
+    check "--app: exit 0 as root" run --app="$LIVE/current"
+    check "--app: root boots it as the owner of its own bootstrap/cache" test "$(sort -u "$STATE/boot.log")" = nobody
 fi
 
 if [ "$fail" -ne 0 ]; then

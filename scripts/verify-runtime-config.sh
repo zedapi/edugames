@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Verify the host runtime settings the application depends on.
 #
-#   scripts/verify-runtime-config.sh
+#   scripts/verify-runtime-config.sh [--app=<application directory>]
 #
 # THIS SCRIPT ONLY WORKS ON THE ORIGIN HOST: it reads the local PHP ini set, the
 # PHP-FPM pool files, the local Redis and the database session. What this
@@ -26,6 +26,10 @@
 # REDIS_CLI when this host lays them out differently. Run by root, the application
 # boots as the owner of bootstrap/cache; override that with APP_USER.
 #
+# --app names the directory of the application to boot, a live release for example.
+# The expected settings still come from the checkout this script is in, so root can
+# run a checkout it owns. Without it that checkout is booted too.
+#
 # Exit 0 = every checked setting holds. Exit 1 = at least one does not.
 # Exit 2 = the check could not run at all; that is not a pass.
 
@@ -34,6 +38,28 @@ set -eu
 ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 OPCACHE_INI="$ROOT/deploy/php/opcache.ini"
 REDIS_CONF="$ROOT/deploy/redis/edugames.conf"
+
+APP_ROOT="$ROOT"
+
+for ARG in "$@"; do
+    case "$ARG" in
+        --app=*)
+            APP_ROOT="$(CDPATH='' cd -P -- "${ARG#--app=}/" 2>/dev/null && pwd)" || APP_ROOT=""
+            if [ ! -f "$APP_ROOT/bootstrap/app.php" ] || [ ! -f "$APP_ROOT/vendor/autoload.php" ]; then
+                echo "no application in '${ARG#--app=}'" >&2
+                exit 2
+            fi
+            ;;
+        -h|--help)
+            echo "usage: $0 [--app=<application directory>]"
+            exit 0
+            ;;
+        *)
+            echo "unknown argument: $ARG" >&2
+            exit 2
+            ;;
+    esac
+done
 
 FAILURES=0
 CHECKED=0
@@ -51,7 +77,7 @@ count() {
     CHECKED=$((CHECKED + 1))
 }
 
-APP_USER="${APP_USER:-$(stat -c '%U' "$ROOT/bootstrap/cache" 2>/dev/null || id -un)}"
+APP_USER="${APP_USER:-$(stat -c '%U' "$APP_ROOT/bootstrap/cache" 2>/dev/null || id -un)}"
 
 as_app() {
     if [ "$(id -u)" != 0 ] || [ "$APP_USER" = "$(id -un)" ]; then
@@ -73,6 +99,8 @@ fi
 
 # ---------------------------------------------------------------- OPcache
 
+echo "application: $APP_ROOT"
+echo
 echo "OPcache (deploy/php/opcache.ini)"
 
 # PHP itself parses the committed file and compares each directive against its own
@@ -157,7 +185,7 @@ echo "Redis (deploy/redis/edugames.conf)"
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
 
-REDIS_TARGET="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
+REDIS_TARGET="$(cd "$APP_ROOT" && as_app php -d error_reporting=0 -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -239,7 +267,7 @@ echo
 echo "Database session (config/database.php)"
 
 count
-DB_TIMESTAMPS="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
+DB_TIMESTAMPS="$(cd "$APP_ROOT" && as_app php -d error_reporting=0 -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -257,7 +285,7 @@ else
 fi
 
 count
-DB_ZONES="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
+DB_ZONES="$(cd "$APP_ROOT" && as_app php -d error_reporting=0 -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
