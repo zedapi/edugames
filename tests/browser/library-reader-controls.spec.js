@@ -25,12 +25,12 @@ const GATE = `<div data-guest-gate data-state='{"variant":"preview","blocked":fa
     <div data-guest-gate-dialog role="dialog" tabindex="-1"><h2 data-guest-gate-title></h2><p data-guest-gate-body></p>
     <button type="button" data-guest-gate-dismiss>Keep reading</button></div></div>`;
 
-const harness = (bound) => `<!doctype html>
+const harness = ({ bound, store, closeText }) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>controls harness</title><style>${BASE_CSS}${FLIP_CSS}${READER_CSS}</style></head>
 <body>
 <div class="library-reader" data-library-reader data-open-url="${ORIGIN}/api/open" data-progress-url="${ORIGIN}/api/progress"
-     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="${PAGES}" data-store-progress="0"
+     data-detail-url="${ORIGIN}/book" data-book-id="book-1" data-pages="${PAGES}" data-store-progress="${store ? 1 : 0}"
      ${bound ? `data-preview-pages="${bound}"` : ''} data-flip-sound="${ORIGIN}/page-flip.mp3">
     <script type="application/json" data-reader-labels>${JSON.stringify(LABELS)}</script>
     <header class="lr-topbar"><a href="${ORIGIN}/home" class="lr-brand">EduGames</a>
@@ -79,7 +79,7 @@ const harness = (bound) => `<!doctype html>
                 ${control('data-reader-fullscreen', 'Full screen')}
             </div>
         </div>
-        <a href="${ORIGIN}/book" class="lr-close" data-reader-close aria-label="Close">${ICON}<span class="lr-close__text">Close</span></a>
+        <a href="${ORIGIN}/book" class="lr-close" data-reader-close aria-label="Close">${ICON}<span class="lr-close__text">${closeText}</span></a>
     </div>
     <div class="lr-goto" data-reader-goto hidden><form data-reader-goto-form><input data-reader-goto-input type="number"><button type="submit">Go</button><button type="button" data-reader-goto-cancel>Cancel</button></form></div>
     <p class="sr-only" aria-live="polite" data-reader-live></p>
@@ -92,8 +92,9 @@ const PAGE_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="825" height="
 
 let requested = [];
 
-const open = async (page, { width = 1100, height = 800, bound = 0 } = {}) => {
+const open = async (page, { width = 1100, height = 800, bound = 0, store = false, closeText = 'Close', clock = false } = {}) => {
     requested = [];
+    if (clock) await page.clock.install();
     await page.addInitScript(() => {
         window.__plays = 0;
         window.HTMLMediaElement.prototype.play = () => {
@@ -123,7 +124,9 @@ const open = async (page, { width = 1100, height = 800, bound = 0 } = {}) => {
         }
         if (pathname === '/book') return route.fulfill({ contentType: 'text/html', body: '<title>book</title>' });
 
-        return route.fulfill({ contentType: 'text/html', body: harness(bound) });
+        if (pathname === '/api/progress') return route.fulfill({ contentType: 'application/json', body: '{}' });
+
+        return route.fulfill({ contentType: 'text/html', body: harness({ bound, store, closeText }) });
     });
     await page.setViewportSize({ width, height });
     await page.goto(`${ORIGIN}/read`);
@@ -134,6 +137,8 @@ const open = async (page, { width = 1100, height = 800, bound = 0 } = {}) => {
 const counter = (page) => page.locator('[data-reader-counter]');
 const slider = (page) => page.locator('[data-reader-range]');
 const image = (page) => page.locator('[data-reader-image]').first();
+
+const immersive = (page) => expect(page.locator('.library-reader')).toHaveClass(/is-immersive/);
 
 const grabSlider = async (page, fraction) => {
     const box = await slider(page).boundingBox();
@@ -224,6 +229,54 @@ test.describe('page slider', () => {
         await page.waitForURL(`${ORIGIN}/book`);
     });
 
+    test('the reader keys keep working after a drag on a spread', async ({ page }) => {
+        await open(page, { width: 1280, height: 720 });
+        await grabSlider(page, 0.3);
+        await page.mouse.up();
+        await expect(slider(page)).toBeFocused();
+        await expect(counter(page)).toHaveText(/^\d+–\d+ \/ 20$/);
+        const start = Number(await slider(page).inputValue());
+
+        await page.keyboard.press('ArrowRight');
+        await expect(slider(page)).toHaveValue(String(start + 2));
+        await page.keyboard.press('PageDown');
+        await expect(slider(page)).toHaveValue(String(start + 4));
+        await page.keyboard.press('f');
+        await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+    });
+
+    test('a drag saves progress once', async ({ page }) => {
+        const saved = [];
+        page.on('request', (request) => request.url().endsWith('/api/progress') && saved.push(request.postDataJSON()));
+        await open(page, { store: true });
+        await grabSlider(page, 0.7);
+        await page.waitForTimeout(800);
+        expect(saved).toEqual([]);
+        await page.mouse.up();
+        const value = Number(await slider(page).inputValue());
+
+        await page.waitForTimeout(900);
+        expect(saved).toEqual([{ page: value }]);
+    });
+
+    test('a secondary button on the slider does not start a drag', async ({ page }) => {
+        await open(page);
+        await slider(page).dispatchEvent('pointerdown', { button: 2 });
+
+        await page.evaluate(() => document.querySelector('.lr-edge[data-reader-next]').click());
+
+        await expect(counter(page)).toHaveText(`2 / ${PAGES}`);
+    });
+
+    test('the track keeps an edge under forced colours', async ({ page }) => {
+        await page.emulateMedia({ forcedColors: 'active' });
+        await open(page);
+        const box = await slider(page).boundingBox();
+        const shot = (y) => page.screenshot({ clip: { x: box.x + box.width * 0.6, y, width: 30, height: 10 } });
+
+        expect((await shot(box.y + box.height / 2 - 5)).equals(await shot(box.y))).toBe(false);
+    });
+
     test('the slider cannot pass the guest bound', async ({ page }) => {
         await open(page, { bound: 3 });
         await expect(slider(page)).toHaveAttribute('max', '3');
@@ -233,7 +286,9 @@ test.describe('page slider', () => {
 
         await expect(counter(page)).toHaveText(`3 / ${PAGES}`);
         await slider(page).press('End');
+        await expect(page.locator('[data-guest-gate]')).toBeHidden();
         await slider(page).press('ArrowRight');
+        await expect(page.locator('[data-guest-gate]')).toBeVisible();
         await expect(counter(page)).toHaveText(`3 / ${PAGES}`);
         expect(requested.filter((number) => number > 3)).toEqual([]);
     });
@@ -242,22 +297,23 @@ test.describe('page slider', () => {
 test.describe('fullscreen controls', () => {
     const topbar = (page) => page.locator('.lr-topbar');
     const toolbar = (page) => page.locator('.lr-toolbar');
+    const openFull = (page, options) => open(page, { clock: true, ...options });
     const goFullscreen = async (page) => {
         await page.locator('[data-reader-fullscreen]').click();
-        await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+        await immersive(page);
         await page.mouse.move(500, 300);
     };
-    const idle = (page) => page.waitForTimeout(3200);
+    const idle = (page) => page.clock.runFor(3200);
 
     test('the page stays clear of a toolbar whose padding changed after load', async ({ page }) => {
-        await open(page);
+        await openFull(page);
         await page.evaluate(() => {
             const bar = document.querySelector('.lr-toolbar');
             bar.style.paddingBottom = '90px';
         });
         await goFullscreen(page);
 
-        await expect.poll(() => page.evaluate(() => Number.parseFloat(getComputedStyle(document.querySelector('[data-reader-stage]')).paddingBottom)
+        await expect.poll(() => page.evaluate(() => Number.parseFloat(getComputedStyle(document.querySelector('[data-reader-stage]')).marginBottom)
             - document.querySelector('.lr-toolbar').offsetHeight)).toBeGreaterThanOrEqual(0);
         const box = await image(page).boundingBox();
         const bar = await toolbar(page).boundingBox();
@@ -265,10 +321,9 @@ test.describe('fullscreen controls', () => {
     });
 
     test('bars hide after idle without moving the page, and return on pointer or key', async ({ page }) => {
-        await open(page);
+        await openFull(page);
         await goFullscreen(page);
-        await page.waitForTimeout(400);
-        const before = await image(page).boundingBox();
+                const before = await image(page).boundingBox();
         const bar = await toolbar(page).boundingBox();
         expect(before.y + before.height).toBeLessThanOrEqual(bar.y);
 
@@ -292,7 +347,7 @@ test.describe('fullscreen controls', () => {
         await page.evaluate(() => document.exitFullscreen());
         await expect(toolbar(page)).toBeVisible();
         await idle(page);
-        await expect(toolbar(page)).toBeVisible();
+        await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
     });
 
     for (const [name, hold] of [
@@ -306,32 +361,31 @@ test.describe('fullscreen controls', () => {
         }],
     ]) {
         test(`bars stay while ${name}`, async ({ page }) => {
-            await open(page);
+            await openFull(page);
             await goFullscreen(page);
             await hold(page);
             if (name !== 'the pointer rests on a bar') await page.mouse.move(400, 250);
 
             await idle(page);
 
-            await expect(toolbar(page)).toBeVisible();
-            await expect(topbar(page)).toBeVisible();
+            await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
         });
     }
 
     test('bars stay while the slider is being dragged away from them', async ({ page }) => {
-        await open(page);
+        await openFull(page);
         await goFullscreen(page);
         await grabSlider(page, 0.5);
         await page.mouse.move(400, 250, { steps: 4 });
 
         await idle(page);
 
-        await expect(toolbar(page)).toBeVisible();
+        await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
         await page.mouse.up();
     });
 
     test('bars stay while the guest gate is raised', async ({ page }) => {
-        await open(page, { bound: 3 });
+        await openFull(page, { bound: 3 });
         await goFullscreen(page);
         await page.keyboard.press('End');
         await page.keyboard.press('ArrowRight');
@@ -339,12 +393,12 @@ test.describe('fullscreen controls', () => {
 
         await idle(page);
 
-        await expect(toolbar(page)).toBeVisible();
+        await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
     });
 
     test('hiding has no transition under reduced motion', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await open(page);
+        await openFull(page);
         await goFullscreen(page);
         await idle(page);
 
@@ -352,11 +406,62 @@ test.describe('fullscreen controls', () => {
         expect(await toolbar(page).evaluate((node) => getComputedStyle(node).transitionDuration)).toBe('0s');
     });
 
+    test('a zoomed page scrolls above the toolbar and the drawing row stays under the top bar', async ({ page }) => {
+        await openFull(page, { width: 600, height: 800 });
+        await page.locator('[data-reader-more-toggle]').click();
+        await page.locator('[data-reader-fullscreen]').click();
+        await immersive(page);
+        for (let i = 0; i < 4; i += 1) await page.locator('[data-reader-zoom-in]').click();
+
+        const stage = await page.locator('[data-reader-stage]').boundingBox();
+        const bar = await toolbar(page).boundingBox();
+        const top = await topbar(page).boundingBox();
+        const tools = await page.locator('.lr-draw-tools').boundingBox();
+        expect(await page.locator('[data-reader-stage]').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeGreaterThan(0);
+        expect(stage.y + stage.height).toBeLessThanOrEqual(bar.y + 0.5);
+        expect(tools.y).toBeGreaterThanOrEqual(top.y + top.height);
+    });
+
+    test('bars stay while the more panel is open', async ({ page }) => {
+        await openFull(page, { width: 600, height: 800 });
+        await page.locator('[data-reader-more-toggle]').click();
+        await page.locator('[data-reader-fullscreen]').click();
+        await immersive(page);
+        await page.mouse.move(300, 200);
+
+        await idle(page);
+
+        await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
+    });
+
+    test('a button activated without Tab or pointer keeps the bars', async ({ page }) => {
+        await openFull(page);
+        await page.mouse.move(500, 300);
+        await page.locator('[data-reader-fullscreen]').focus();
+        await page.keyboard.press('Enter');
+        await immersive(page);
+
+        await idle(page);
+
+        await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
+    });
+
+    test('enlarged text grows the header instead of spilling out of it', async ({ page }) => {
+        await openFull(page);
+        await page.addStyleTag({ content: 'html{font-size:32px}' });
+        const top = await topbar(page).boundingBox();
+        const line = await page.locator('.lr-context').boundingBox();
+        expect(line.y + line.height).toBeLessThanOrEqual(top.y + top.height);
+
+        await goFullscreen(page);
+        await expect.poll(async () => (await page.locator('[data-reader-stage]').boundingBox()).y).toBeGreaterThanOrEqual(top.height - 0.5);
+    });
+
     test.describe('on a touch device', () => {
         test.use({ hasTouch: true, isMobile: true });
 
         test('bars never hide', async ({ page }) => {
-            await open(page, { width: 1024, height: 700 });
+            await openFull(page, { width: 1024, height: 700 });
             await page.locator('[data-reader-fullscreen]').tap();
             await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
             expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true);
@@ -364,7 +469,7 @@ test.describe('fullscreen controls', () => {
 
             await idle(page);
 
-            await expect(toolbar(page)).toBeVisible();
+            await expect(page.locator('.library-reader')).not.toHaveClass(/is-chrome-hidden/);
         });
     });
 });
@@ -415,6 +520,50 @@ test.describe('compact toolbar', () => {
         await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
         await expect(toggle(page)).toBeHidden();
         await expect(page.locator('[data-reader-zoom-in]')).toBeVisible();
+    });
+
+    test('opening the go-to dialog closes more, and opening more closes the page list', async ({ page }) => {
+        await open(page, { width: 360, height: 740 });
+        await page.locator('[data-reader-filmstrip-toggle]').click();
+        await toggle(page).click();
+        await expect(page.locator('[data-reader-filmstrip]')).toBeHidden();
+
+        await page.locator('[data-reader-goto-open]').focus();
+        await page.keyboard.press('Enter');
+
+        await expect(page.locator('[data-reader-goto]')).toBeVisible();
+        await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    test('the close button never stands alone, at any width', async ({ page }) => {
+        await open(page, { closeText: 'Schließen' });
+        const sizes = [];
+        for (let width = 320; width <= 900; width += 20) sizes.push([width, 800]);
+        sizes.push([404, 800], [641, 800], [700, 800], [719, 800], [430, 800], [455, 800], [479, 800], [642, 800], [689, 800], [819, 800], [820, 800], [667, 375], [740, 360], [812, 375], [844, 390], [932, 430]);
+        const lone = [];
+        for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            const alone = await page.evaluate(() => {
+                const middle = (node) => { const box = node.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+                const close = document.querySelector('.lr-close');
+
+                return ![...document.querySelectorAll('.lr-toolbar button, .lr-toolbar input')]
+                    .some((node) => node.checkVisibility() && Math.abs(middle(node) - middle(close)) < 10);
+            });
+            if (alone) lone.push(`${width}x${height}`);
+        }
+        expect(lone).toEqual([]);
+    });
+
+    test('a short sideways phone drops the slider and keeps the close name', async ({ page }) => {
+        for (const [width, height] of [[667, 375], [740, 360], [812, 375]]) {
+            await open(page, { width, height });
+
+            await expect(slider(page)).toBeHidden();
+            expect((await page.locator('.lr-toolbar').boundingBox()).height).toBeLessThan(70);
+            await expect(page.getByRole('link', { name: 'Close' })).toBeVisible();
+            expect(await page.locator('.lr-close__text').evaluate((node) => getComputedStyle(node).display)).not.toBe('none');
+        }
     });
 
     test('the toolbar stays on one row on a phone held sideways', async ({ page }) => {

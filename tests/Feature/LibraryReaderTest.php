@@ -571,3 +571,31 @@ it('hides the page slider for a one-page book', function (): void {
     expect($hidden($this->actingAs($account)->get('/uz/library/'.$single->active_slug.'/read')->assertOk()->getContent()))->toBe(1)
         ->and($hidden($this->actingAs($account)->get('/uz/library/'.$many->active_slug.'/read')->assertOk()->getContent()))->toBe(0);
 });
+
+it('gathers several unsorted classes into one range and keeps the name of an unnumbered one', function (): void {
+    $subject = EducationSubject::query()->create(['name' => 'Adabiyot', 'slug' => 'adabiyot-sinflar', 'is_active' => true]);
+    $book = readerBook(['subject_id' => $subject->getKey()]);
+
+    foreach ([[11, '11-sinf'], [7, '7-sinf'], [null, 'Tayyorlov'], [5, '5-sinf'], [6, '6-sinf']] as $index => [$number, $name]) {
+        $grade = EducationGrade::query()->create(['number' => $number, 'code' => 'sinflar-'.$index, 'name' => $name, 'is_active' => true]);
+        LibraryBookGrade::query()->create(['book_id' => $book->getKey(), 'grade_id' => $grade->getKey(), 'grade_number' => $number]);
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->assertSee('<p class="lr-context" title="Adabiyot · 5–7, 11-sinf, Tayyorlov">', false);
+});
+
+it('renders the hooks the reader script drives', function (): void {
+    $book = readerBook();
+
+    $html = $this->actingAs(User::factory()->create())
+        ->get('/uz/library/'.$book->active_slug.'/read')
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('data-reader-range')
+        ->toContain('data-reader-more-toggle')
+        ->toMatch('/\sdata-reader-more>/');
+});

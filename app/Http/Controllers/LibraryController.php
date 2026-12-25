@@ -9,6 +9,7 @@ use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Library\LibraryAccessService;
 use App\Services\Library\LibraryCatalogueService;
+use App\Support\GradeBadge;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
@@ -176,15 +177,20 @@ class LibraryController extends Controller
             $parts[] = trim($subject);
         }
 
-        $grades = $book->grades
-            ->map(function ($row) use ($locale): string {
-                $grade = $row->grade;
-                $label = $grade !== null ? $grade->localizedName($locale) : (string) ($row->grade_number ?? '');
+        $numbers = [];
+        $names = [];
 
-                return trim($label);
-            })
-            ->filter(fn (string $label): bool => $label !== '')
-            ->implode(', ');
+        foreach ($book->grades as $row) {
+            $number = $row->grade?->number ?? $row->grade_number;
+
+            if ($number !== null) {
+                $numbers[] = (int) $number;
+            } elseif ($row->grade !== null) {
+                $names[] = trim($row->grade->localizedName($locale));
+            }
+        }
+
+        $grades = implode(', ', array_filter([GradeBadge::format($numbers, $locale), ...$names]));
 
         if ($grades !== '') {
             $parts[] = $grades;

@@ -391,6 +391,10 @@ function start(el) {
     }
 
     function toggleMore(open) {
+        if (open && filmstrip && !filmstrip.hidden) {
+            toggleFilmstrip(false);
+        }
+
         morePanel?.classList.toggle('is-open', open);
         moreToggle?.setAttribute('aria-expanded', String(open));
     }
@@ -405,6 +409,7 @@ function start(el) {
             || (gate && gate.mode !== null)
             || Boolean(drawingTool)
             || dragging
+            || moreOpen()
             || bars.some((bar) => bar.matches(':hover') || (tabbing && bar.contains(document.activeElement)));
     }
 
@@ -732,6 +737,7 @@ function start(el) {
         goto.hidden = !open;
 
         if (open) {
+            toggleMore(false);
             gotoInput.max = String(effectiveMax);
             gotoInput.value = String(state.page);
             gotoInput.focus();
@@ -1000,6 +1006,8 @@ function start(el) {
             return;
         }
 
+        tabbing ||= event.detail === 0;
+
         if (target.closest('[data-reader-colour]')) {
             const swatch = target.closest('[data-reader-colour]');
             inkColour = swatch.dataset.readerColour;
@@ -1085,7 +1093,11 @@ function start(el) {
     if (range) {
         range.max = String(effectiveMax);
 
-        range.addEventListener('pointerdown', () => {
+        range.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0) {
+                return;
+            }
+
             dragging = true;
         });
         range.addEventListener('input', () => {
@@ -1132,14 +1144,15 @@ function start(el) {
         }
     });
 
-    if (toolbar) {
-        new ResizeObserver(() => el.style.setProperty('--lr-toolbar-size', `${toolbar.offsetHeight}px`)).observe(toolbar, { box: 'border-box' });
-    }
+    const barSizes = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+        el.style.setProperty(target === toolbar ? '--lr-toolbar-size' : '--lr-topbar-size', `${target.offsetHeight}px`);
+    }));
+    bars.forEach((bar) => barSizes.observe(bar, { box: 'border-box' }));
 
     document.addEventListener('keydown', (event) => {
-        const escapesControl = event.key === 'Escape' && (event.target === range || moreOpen());
+        const escapesControl = event.key === 'Escape' && moreOpen();
 
-        if ((typingInInput(event.target) && !escapesControl) || event.altKey || event.ctrlKey || event.metaKey) {
+        if ((typingInInput(event.target) && event.target !== range && !escapesControl) || event.altKey || event.ctrlKey || event.metaKey) {
             return;
         }
 
