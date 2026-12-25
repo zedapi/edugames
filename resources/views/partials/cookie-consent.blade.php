@@ -275,6 +275,44 @@
             }
         }
 
+        @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+            .edugames-cookie-consent {
+                bottom: calc(6px + var(--app-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px));
+            }
+
+            .edugames-cookie-consent__card {
+                align-items: center;
+                flex-direction: row;
+                gap: 10px;
+                padding: 5px 10px;
+            }
+
+            .edugames-cookie-consent__main {
+                align-items: center;
+                flex: 1 1 auto;
+            }
+
+            .edugames-cookie-consent__icon,
+            .edugames-cookie-consent__copy strong {
+                display: none;
+            }
+
+            .edugames-cookie-consent__copy p {
+                margin: 0;
+                font-size: 12px;
+                line-height: 1.3;
+            }
+
+            .edugames-cookie-consent__actions {
+                display: flex;
+            }
+
+            .edugames-cookie-consent__actions button {
+                padding: 4px 12px;
+                white-space: nowrap;
+            }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .edugames-cookie-consent__card {
                 animation: none;

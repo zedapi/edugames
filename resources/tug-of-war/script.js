@@ -13,6 +13,18 @@ import {
 } from "./storage-keys.js";
 
 const MIN_TARGET_CSS_PX = 24;
+const SIDEWAYS_PHONE_QUERY =
+  "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
+const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
+const SIDEWAYS_KEYPAD_PROPS = [
+  "--quiz-option-font",
+  "--quiz-option-min-font",
+  "--quiz-option-gap",
+  "--quiz-option-pad-x",
+  "--quiz-option-pad-y",
+  "--quiz-option-badge",
+  "--quiz-option-badge-font",
+];
 
 const i18n = window.i18n || {
   t(key) {
@@ -155,6 +167,7 @@ class TugOfWarGame {
     this.setupSetupWizard();
     this.setupTeamNameInputs();
     this.setupEventListeners();
+    this.refitWhenFormulasRender();
     if (this.isSecurityEnabled()) {
       this.setupSecurityMeasures();
       this.disableCopyPaste();
@@ -385,6 +398,9 @@ class TugOfWarGame {
     this.elements.openSettingsBtn?.addEventListener("click", () =>
       this.openSettings(),
     );
+    document.querySelector(".demo-about")?.addEventListener("toggle", (event) => {
+      if (event.target.open) event.target.scrollIntoView({ block: "nearest" });
+    });
     this.elements.copyGameLinkBtn?.addEventListener("click", () =>
       this.copyGameLink(),
     );
@@ -4300,6 +4316,12 @@ class TugOfWarGame {
     const buttons = Array.from(keypadEl.querySelectorAll(".quiz-btn"));
     if (!buttons.length) return;
 
+    if (this.isSidewaysPhone()) {
+      this.fitSidewaysPanel(side, keypadEl, buttons);
+      return;
+    }
+
+    keypadEl.removeAttribute("data-tight");
     keypadEl.dataset.layout = this.resolveQuizOptionLayout(keypadEl, buttons);
 
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
@@ -4317,6 +4339,108 @@ class TugOfWarGame {
       const label = btn.querySelector(".quiz-btn-text") || btn;
       this.fitTextToBox(label, btn, metrics.minFontPx);
     });
+  }
+
+  refitWhenFormulasRender() {
+    if (typeof window.MutationObserver !== "function") return;
+
+    ["left", "right"].forEach((side) => {
+      let frame = 0;
+      const observer = new window.MutationObserver((changes) => {
+        const typeset = changes.some(({ target }) =>
+          target.closest?.(".quiz-formula-inline, .quiz-formula-block"),
+        );
+        if (!typeset || frame) return;
+
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          this.autoFitProblemText(side);
+          this.autoFitOptionTexts(side);
+        });
+      });
+
+      [this.elements[`${side}ProblemText`], this.elements[`${side}QuizKeypad`]]
+        .filter(Boolean)
+        .forEach((node) => observer.observe(node, { childList: true, subtree: true }));
+    });
+  }
+
+  isSidewaysPhone() {
+    return window.matchMedia?.(SIDEWAYS_PHONE_QUERY).matches ?? false;
+  }
+
+  fitSidewaysPanel(side, keypadEl, buttons) {
+    SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
+
+    const labels = buttons.map((btn) => btn.querySelector(".quiz-btn-text") || btn);
+    const tryLayout = (layout, tight = false) => {
+      keypadEl.dataset.layout = layout;
+      keypadEl.toggleAttribute("data-tight", tight);
+      const questionPx = this.fitSidewaysQuestion(side);
+
+      return { layout, tight, questionPx, optionPx: this.fitSidewaysLabels(labels, buttons) };
+    };
+    const whole = ({ questionPx, optionPx }) => questionPx && optionPx;
+    const tried = (buttons.length === 4 ? ["grid", "stack"] : ["stack"]).map((layout) => tryLayout(layout));
+    let best = tried
+      .filter(whole)
+      .sort((left, right) => right.optionPx - left.optionPx)[0];
+
+    if (!best) {
+      const tight = tryLayout("stack", true);
+      best = tight.questionPx ? tight : tried[0];
+    }
+
+    keypadEl.dataset.layout = best.layout;
+    keypadEl.toggleAttribute("data-tight", best.tight);
+    if (!this.fitSidewaysQuestion(side)) this.autoFitProblemText(side);
+
+    if (this.fitSidewaysLabels(labels, buttons)) return;
+
+    labels.forEach((label, index) => {
+      label.classList.toggle(
+        "is-force-wrap",
+        !this.textFits(label, buttons[index]),
+      );
+    });
+    this.fitSidewaysLabels(labels, buttons, 9);
+  }
+
+  fitSidewaysQuestion(side) {
+    const textEl = this.elements[`${side}ProblemText`];
+    const boxEl = this.elements[`${side}ProblemBox`];
+    if (!textEl || !boxEl) return SIDEWAYS_FONT.min;
+
+    textEl.classList.remove("is-force-wrap");
+
+    return this.largestFontPx(SIDEWAYS_FONT.min, SIDEWAYS_FONT.question, (px) => {
+      textEl.style.fontSize = `${px}px`;
+
+      return this.textFits(textEl, boxEl);
+    });
+  }
+
+  fitSidewaysLabels(labels, buttons, minPx = SIDEWAYS_FONT.min) {
+    const wholeWords = minPx === SIDEWAYS_FONT.min;
+    if (wholeWords) {
+      labels.forEach((label) => label.classList.remove("is-force-wrap"));
+    }
+
+    return this.largestFontPx(minPx, wholeWords ? SIDEWAYS_FONT.option : minPx + 3, (px) => {
+      labels.forEach((label) => {
+        label.style.fontSize = `${px}px`;
+      });
+
+      return labels.every((label, index) => this.textFits(label, buttons[index]));
+    });
+  }
+
+  largestFontPx(minPx, maxPx, fits) {
+    for (let px = maxPx; px > minPx; px -= 1) {
+      if (fits(px)) return px;
+    }
+
+    return fits(minPx) ? minPx : null;
   }
 
   resolveQuizOptionLayout(keypadEl, buttons) {
