@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
-function trashedContentSetMedia(string $disk, int $days): array
+function trashedContentMedia(string $disk, int $days): array
 {
     $command = new PruneOrphanMediaCommand;
-    $method = new ReflectionMethod($command, 'trashedContentSetMedia');
+    $method = new ReflectionMethod($command, 'trashedContentMedia');
 
     return $method->invoke($command, $disk, $days);
 }
@@ -75,7 +75,7 @@ it('never purges a media asset still referenced by live content', function (): v
         'updated_at' => $now,
     ]);
 
-    $purgeable = trashedContentSetMedia('local', 30);
+    $purgeable = trashedContentMedia('local', 30);
 
     expect($purgeable)->toContain($trashedOnlyMediaId)
         ->and($purgeable)->not->toContain($sharedMediaId);

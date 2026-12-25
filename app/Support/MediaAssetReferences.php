@@ -111,13 +111,19 @@ final class MediaAssetReferences
      *
      * @param  callable(MediaAsset): void  $deleteFile
      * @param  list<int>  $exceptSetIds
+     * @param  list<int>  $exceptPassageIds
      */
-    public static function purge(MediaAsset $asset, callable $deleteFile, array $exceptSetIds = [], bool $withOtherColumns = false): bool
-    {
+    public static function purge(
+        MediaAsset $asset,
+        callable $deleteFile,
+        array $exceptSetIds = [],
+        bool $withOtherColumns = false,
+        array $exceptPassageIds = [],
+    ): bool {
         $purged = false;
 
-        DB::afterCommit(function () use ($asset, $deleteFile, $exceptSetIds, $withOtherColumns, &$purged): void {
-            $purged = self::purgeNow($asset, $deleteFile, $exceptSetIds, $withOtherColumns);
+        DB::afterCommit(function () use ($asset, $deleteFile, $exceptSetIds, $withOtherColumns, $exceptPassageIds, &$purged): void {
+            $purged = self::purgeNow($asset, $deleteFile, $exceptSetIds, $withOtherColumns, $exceptPassageIds);
         });
 
         return $purged;
@@ -130,21 +136,27 @@ final class MediaAssetReferences
      *
      * @param  callable(MediaAsset): void  $deleteFile
      * @param  list<int>  $exceptSetIds
+     * @param  list<int>  $exceptPassageIds
      */
-    private static function purgeNow(MediaAsset $asset, callable $deleteFile, array $exceptSetIds, bool $withOtherColumns): bool
-    {
+    private static function purgeNow(
+        MediaAsset $asset,
+        callable $deleteFile,
+        array $exceptSetIds,
+        bool $withOtherColumns,
+        array $exceptPassageIds,
+    ): bool {
         $assetId = (int) $asset->getKey();
 
-        $purged = DB::transaction(function () use ($assetId, $exceptSetIds, $withOtherColumns): ?MediaAsset {
+        $purged = DB::transaction(function () use ($assetId, $exceptSetIds, $withOtherColumns, $exceptPassageIds): ?MediaAsset {
             $row = MediaAsset::withTrashed()->whereKey($assetId)->lockForUpdate()->first();
 
             if (! $row instanceof MediaAsset) {
                 return null;
             }
 
-            $referenced = $exceptSetIds === []
+            $referenced = $exceptSetIds === [] && $exceptPassageIds === []
                 ? self::isReferenced($assetId)
-                : self::referencedIds([$assetId], $exceptSetIds) !== [];
+                : self::referencedIds([$assetId], $exceptSetIds, $exceptPassageIds) !== [];
 
             if ($referenced || ($withOtherColumns && self::otherReferencedIds([$assetId]) !== [])) {
                 Log::info('media.purge.skipped_referenced', ['media_asset_id' => $assetId]);
@@ -178,9 +190,10 @@ final class MediaAssetReferences
     /**
      * @param  list<int>  $assetIds
      * @param  list<int>  $exceptSetIds
+     * @param  list<int>  $exceptPassageIds
      * @return list<int>
      */
-    public static function referencedIds(array $assetIds, array $exceptSetIds = []): array
+    public static function referencedIds(array $assetIds, array $exceptSetIds = [], array $exceptPassageIds = []): array
     {
         $referenced = [];
 
@@ -188,6 +201,10 @@ final class MediaAssetReferences
             foreach (self::COLUMNS as $table => $column) {
                 $query = DB::table($table)->whereIn($table.'.'.$column, $chunk);
                 self::excludeSets($query, $table, $exceptSetIds);
+
+                if ($table === 'reading_passages' && $exceptPassageIds !== []) {
+                    $query->whereNotIn('reading_passages.id', $exceptPassageIds);
+                }
 
                 foreach ($query->distinct()->pluck($table.'.'.$column) as $id) {
                     $referenced[(int) $id] = true;

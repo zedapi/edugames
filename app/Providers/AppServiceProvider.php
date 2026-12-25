@@ -1148,6 +1148,10 @@ class AppServiceProvider extends ServiceProvider
         Schedule::command('media:prune-orphans')
             ->monthlyOn(1, '04:30')
             ->withoutOverlapping(120);
+
+        Schedule::command('media:prune-orphans --disk=cdn')
+            ->monthlyOn(1, '04:40')
+            ->withoutOverlapping(120);
     }
 
     private function registerSearchIndexObservers(): void

@@ -6,6 +6,7 @@ use App\Models\ContentSet;
 use App\Models\LibraryBook;
 use App\Models\MediaAsset;
 use App\Models\Profile;
+use App\Models\ReadingPassage;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Services\Games\GameContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -65,6 +67,27 @@ function sweepSet(User $owner, MediaAsset $asset, ?int $trashedDaysAgo): Content
     }
 
     return $set;
+}
+
+function sweepPassage(User $owner, MediaAsset $asset, ?int $trashedDaysAgo): ReadingPassage
+{
+    $passage = ReadingPassage::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $owner->getKey(),
+        'title' => 'Sweep Passage',
+        'language' => 'uz',
+        'body' => 'Text',
+        'word_count' => 1,
+        'visibility' => 'public',
+        'source' => 'manual',
+        'cover_media_id' => $asset->getKey(),
+    ]);
+
+    if ($trashedDaysAgo !== null) {
+        DB::table('reading_passages')->where('id', $passage->getKey())->update(['deleted_at' => now()->subDays($trashedDaysAgo)]);
+    }
+
+    return $passage;
 }
 
 it('lists CDN images of long trashed sets without deleting anything', function (): void {
@@ -138,6 +161,74 @@ it('never lists an image another surface still shows', function (string $table, 
     'blog cover' => ['blog_posts', 'cover_image_media_id'],
     'support attachment' => ['support_attachments', 'media_id'],
 ]);
+
+it('lists the cover of a long trashed reading passage without deleting anything', function (): void {
+    $old = sweepCdnAsset($this->owner);
+    $recent = sweepCdnAsset($this->owner);
+    $live = sweepCdnAsset($this->owner);
+    $sharedWithLive = sweepCdnAsset($this->owner);
+    $sharedWithTrashedSet = sweepCdnAsset($this->owner);
+    sweepPassage($this->owner, $old, 31);
+    sweepPassage($this->owner, $recent, 29);
+    sweepPassage($this->owner, $live, null);
+    sweepPassage($this->owner, $sharedWithLive, 31);
+    sweepPassage($this->owner, $sharedWithLive, null);
+    sweepPassage($this->owner, $sharedWithTrashedSet, 31);
+    sweepSet($this->owner, $sharedWithTrashedSet, 31);
+
+    $this->artisan('media:prune-orphans', ['--disk' => 'cdn'])
+        ->expectsTable(['Media id'], [[$old->getKey()], [$sharedWithTrashedSet->getKey()]])
+        ->assertSuccessful();
+
+    expect(MediaAsset::query()->count())->toBe(5)
+        ->and(ReadingPassage::withTrashed()->whereNotNull('cover_media_id')->count())->toBe(6);
+    Http::assertNothingSent();
+});
+
+it('keeps a trashed set image that a live reading passage shows', function (): void {
+    $asset = sweepCdnAsset($this->owner);
+    sweepSet($this->owner, $asset, 31);
+    sweepPassage($this->owner, $asset, null);
+
+    $this->artisan('media:prune-orphans', ['--disk' => 'cdn', '--apply' => true])->assertSuccessful();
+
+    expect(MediaAsset::query()->whereKey($asset->getKey())->exists())->toBeTrue();
+    Http::assertNothingSent();
+});
+
+it('removes the cover of a long trashed reading passage only with --apply', function (): void {
+    $only = sweepCdnAsset($this->owner);
+    $shared = sweepCdnAsset($this->owner);
+    $passage = sweepPassage($this->owner, $only, 31);
+    sweepPassage($this->owner, $shared, 31);
+    sweepPassage($this->owner, $shared, 29);
+
+    $this->artisan('media:prune-orphans', ['--disk' => 'cdn', '--apply' => true])->assertSuccessful();
+
+    expect(MediaAsset::withTrashed()->whereKey($only->getKey())->exists())->toBeFalse()
+        ->and(MediaAsset::query()->whereKey($shared->getKey())->exists())->toBeTrue()
+        ->and(ReadingPassage::withTrashed()->whereKey($passage->getKey())->exists())->toBeTrue();
+    Http::assertSentCount(1);
+});
+
+it('logs the report at warning level only when it lists something', function (): void {
+    Log::spy();
+
+    $this->artisan('media:prune-orphans', ['--disk' => 'cdn'])->assertSuccessful();
+    Log::shouldNotHaveReceived('warning');
+    Log::shouldHaveReceived('info')->withArgs(fn (string $message): bool => $message === 'media.prune-orphans')->once();
+
+    sweepPassage($this->owner, sweepCdnAsset($this->owner), 31);
+
+    $this->artisan('media:prune-orphans', ['--disk' => 'cdn'])->assertSuccessful();
+    Log::shouldHaveReceived('warning')
+        ->withArgs(fn (string $message, array $context): bool => $message === 'media.prune-orphans'
+            && $context['disk'] === 'cdn'
+            && $context['dry_run'] === true
+            && $context['trashed_content_assets'] === 1
+            && $context['deleted_assets'] === 0)
+        ->once();
+});
 
 it('refuses to apply a CDN sweep while the CDN is not configured', function (): void {
     $asset = sweepCdnAsset($this->owner);
