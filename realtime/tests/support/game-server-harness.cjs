@@ -117,6 +117,7 @@ function loadGameServer(options = {}) {
     "socket.io": { Server: FakeServer },
     "@socket.io/redis-adapter": { createAdapter: () => ({}) },
     http: { createServer: () => ({ listen() {}, close() {}, on() {} }) },
+    ...(options.stubs || {}),
   };
   const localRequire = (id) => {
     if (Object.prototype.hasOwnProperty.call(stubs, id)) return stubs[id];
@@ -193,7 +194,7 @@ function loadGameServer(options = {}) {
     () => {},
   );
 
-  if (!connectionHandler) throw new Error("game server did not register its connection handler");
+  if (!connectionHandler && !options.stubs) throw new Error("game server did not register its connection handler");
 
   function connect(identity = {}) {
     socketSeq += 1;

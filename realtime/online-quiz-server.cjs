@@ -15,6 +15,11 @@ const {
   sessionIsActive,
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const {
+  TOO_MANY_CONNECTIONS,
+  admitSocket,
+  resolveSocketsPerIdentity,
+} = require("./lib/socket-cap.cjs");
 const { textOf } = require("./lib/client-text.cjs");
 const { createSocketHandler } = require("./lib/socket-handler.cjs");
 const {
@@ -479,6 +484,7 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeoutMs: toInt(process.env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
   trustedProxyHops: toInt(process.env.ONLINE_QUIZ_TRUSTED_PROXY_HOPS, 1, 0, 10),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(process.env.ONLINE_QUIZ_MAX_SOCKETS_PER_IDENTITY, 60),
   maxRoomsPerIdentity: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS_PER_IDENTITY, 1, 1, 20),
   maxRooms: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS, 500, 1, 20000),
   maxPlayersPerRoom: toInt(process.env.ONLINE_QUIZ_MAX_PLAYERS_PER_ROOM, 100, 2, 1000),
@@ -1152,7 +1158,7 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
   if (!uid || !sid) return null;
 
   const [subjectRows] = await dbPool.execute(
-    "SELECT s.id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
+    "SELECT s.id, s.user_id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
       "FROM online_quiz_subjects s " +
       "LEFT JOIN media_assets m ON m.id = s.cover_media_id " +
       "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR s.visibility = 'public') LIMIT 1",
@@ -1220,6 +1226,7 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
 
   return {
     id: toInt(subject.id, 0, 1),
+    ownerId: toInt(subject.user_id, 0, 0),
     name: String(subject.name || "Mavzu"),
     locale: subjectLocale,
     coverUuid,
@@ -1262,6 +1269,7 @@ function makeRoom(pin, hostSession, hostName, subjectData) {
     updatedAt: createdAt,
     lastHostActionAt: createdAt,
     subjectId: subjectData.id,
+    subjectOwnerId: subjectData.ownerId,
     subjectName: subjectData.name,
     questions: subjectData.questions,
     hostUserId: hostSession.uid,
@@ -1801,6 +1809,7 @@ function buildRoomResultPayload(room) {
     room: {
       room_pin: room.pin,
       subject_id: room.subjectId,
+      subject_owner_id: room.subjectOwnerId > 0 ? room.subjectOwnerId : null,
       subject_name: room.subjectName,
       host_user_id: room.hostUserId > 0 ? room.hostUserId : null,
       host_name: room.host.nickname,
@@ -1987,6 +1996,12 @@ io.use((socket, next) => {
       if (!active) {
         console.error("[online-quiz:auth] session inactive uid=" + (Number(session.uid) || 0));
         next(new Error("unauthorized"));
+        return;
+      }
+
+      if (!admitSocket(io, socket, session, cfg.maxSocketsPerIdentity)) {
+        console.error("[online-quiz:auth] too many connections uid=" + (Number(session.uid) || 0));
+        next(new Error(TOO_MANY_CONNECTIONS));
         return;
       }
 

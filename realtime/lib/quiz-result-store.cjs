@@ -106,6 +106,13 @@ function resultLockName(room) {
   return "online_quiz_result:" + crypto.createHash("sha1").update(key).digest("hex");
 }
 
+function endsWithQuestionSet(room) {
+  const hostId = Number(room.host_user_id) || 0;
+  const ownerId = Number(room.subject_owner_id) || 0;
+
+  return hostId <= 0 || ownerId <= 0 || hostId === ownerId;
+}
+
 async function storeQuizResult(connection, payload) {
   const room = payload && payload.room;
   if (!room || room.room_pin == null || room.room_pin === "") {
@@ -134,7 +141,7 @@ async function storeQuizResult(connection, payload) {
         const [subject] = await connection.execute("SELECT id FROM online_quiz_subjects WHERE id = ? LOCK IN SHARE MODE", [
           room.subject_id,
         ]);
-        if (!subject || subject.length === 0) {
+        if ((!subject || subject.length === 0) && endsWithQuestionSet(room)) {
           await connection.commit();
           return { stored: false, roomId: 0 };
         }

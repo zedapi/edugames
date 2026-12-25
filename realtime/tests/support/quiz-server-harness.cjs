@@ -79,6 +79,7 @@ function loadQuizServer(options = {}) {
         // reddens the case that needs it instead of being covered by the fixture
         return [[selected(sql, {
           id: subject.id,
+          user_id: subject.ownerId,
           name: subject.name,
           language: "uz",
           config: subject.config || "{}",
@@ -94,7 +95,7 @@ function loadQuizServer(options = {}) {
         // that needs it instead of coming back from the fixture anyway
         return [subject ? subject.rows.map((row) => selected(sql, row)) : []];
       }
-      return [[]];
+      return [options.rowsFor ? options.rowsFor(sql) : []];
     },
     async query() {
       return [[]];
@@ -152,6 +153,7 @@ function loadQuizServer(options = {}) {
     "socket.io": { Server: FakeServer },
     "@socket.io/redis-adapter": { createAdapter: () => ({}) },
     http: { createServer: () => ({ listen() {}, close() {}, on() {} }) },
+    ...(options.stubs || {}),
   };
   const localRequire = (id) => {
     if (Object.prototype.hasOwnProperty.call(stubs, id)) return stubs[id];
@@ -214,7 +216,7 @@ function loadQuizServer(options = {}) {
   );
 
   const sweep = intervals.find((entry) => entry.ms === 5000);
-  if (!connectionHandler || !sweep) throw new Error("quiz server did not register its connection handler or room sweep");
+  if ((!connectionHandler && !options.stubs) || !sweep) throw new Error("quiz server did not register its connection handler or room sweep");
 
   function connect(identity = {}) {
     socketSeq += 1;
@@ -288,6 +290,7 @@ function loadQuizServer(options = {}) {
   return {
     clock,
     logs,
+    emitted,
     exits,
     broken,
     connect,
