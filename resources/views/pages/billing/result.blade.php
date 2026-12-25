@@ -131,7 +131,7 @@
                             'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]' => ! $cta['primary'],
                         ]))
                         @if ($cta['dialog'] ?? false)
-                            <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="{{ $ctaClass }}">
+                            <button type="button" x-data x-on:click="$dispatch('checkout:open'{{ $intent?->plan ? ', '.\Illuminate\Support\Js::from(['plan' => $intent->plan->code]) : '' }})" class="{{ $ctaClass }}">
                                 <x-menu.icon name="{{ $cta['icon'] }}" class="h-4 w-4" aria-hidden="true" />
                                 {{ $cta['label'] }}
                             </button>

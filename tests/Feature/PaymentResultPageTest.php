@@ -129,7 +129,7 @@ it('links the result page to the payment history only when that payment is liste
             ->and($actions)->toContain(e(__($primaryKey, [], 'en')));
 
         if ($primaryPath === null) {
-            expect($actions)->toContain("\$dispatch('checkout:open')");
+            expect($actions)->toContain("\$dispatch('checkout:open', JSON.parse(");
         }
     }
 })->with([

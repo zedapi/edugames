@@ -42,11 +42,19 @@
                     campaignRequestId: 0,
                     restartingCampaign: false,
                     campaignRestoredKey: '',
-                    get promoBlocksSubmit() {
-                        if (this.selectedProviderRenews) return false;
-                        if (!this.promoEnabled) return false;
-
-                        return !this.promoCode.trim() || !this.promoOk || this.checkedPromoKey !== this.promoKey();
+                    codeResent: false,
+                    notice: '',
+                    leaving: false,
+                    onPageShow: null,
+                    onVisible: null,
+                    get promoNeedsCheck() {
+                        return this.promoEnabled
+                            && !this.selectedProviderRenews
+                            && this.normalizePromoCode(this.promoCode) !== ''
+                            && (!this.promoOk || this.checkedPromoKey !== this.promoKey());
+                    },
+                    get signInHref() {
+                        return `${config.signInUrl}?plan=${encodeURIComponent(this.selectedPlan || '')}`;
                     },
                     get renewalTermsBlocksSubmit() {
                         return this.selectedProviderRenews && !this.acceptRenewalTerms;
@@ -62,7 +70,6 @@
                             && this.totalKnown
                             && !this.submitting
                             && !this.checkingPromo
-                            && !this.promoBlocksSubmit
                             && !this.restartingCampaign
                             && !this.renewalTermsBlocksSubmit;
                     },
@@ -191,6 +198,8 @@
                     // so requiring that quote to be absent hid the failure on the entry path and
                     // the reduction vanished with nothing said.
                     get campaignRetryVisible() {
+                        if (this.notice === 'signed_out') return false;
+
                         return this.campaignErrorKey === this.quoteKey;
                     },
                     // Whether any server quote stands for the selection the buyer has. R-C.1
@@ -270,6 +279,10 @@
                         }
 
                         this.startCampaignCountdown();
+                        this.onPageShow = (event) => event.persisted && this.unlockAfterLeaving();
+                        this.onVisible = () => document.visibilityState === 'visible' && this.unlockAfterLeaving();
+                        window.addEventListener('pageshow', this.onPageShow);
+                        document.addEventListener('visibilitychange', this.onVisible);
 
                         if (config.startsHoldOnLoad) {
                             this.refreshCampaign();
@@ -330,18 +343,13 @@
                     async refreshCampaign(url = config.holdUrl) {
                         if (!this.selectedPlan || !this.selectedProvider) return;
 
-                        // An offer prices itself through its own code, and the endpoints that
-                        // open a plan-price window refuse outright while one is bound: asking
-                        // would answer 422 and paint the retry banner over a working checkout.
-                        if (config.offerBound) return;
-
                         const requestedKey = this.quoteKey;
                         const requestId = ++this.campaignRequestId;
                         try {
                             const payload = await this.postJson(url, {
                                 plan_code: this.selectedPlan,
                                 payment_method: this.selectedProvider,
-                            });
+                            }, 15000);
 
                             if (requestId !== this.campaignRequestId || payload?.key !== requestedKey) return;
 
@@ -372,6 +380,22 @@
                                 this.syncCampaignCountdown();
                             }
                         }
+                    },
+                    async refreshPrice() {
+                        const repriced = Boolean(this.quote);
+
+                        if (repriced || this.promoNeedsCheck) {
+                            if (await this.checkPromo() || repriced) return;
+                        }
+
+                        await this.refreshCampaign();
+                    },
+                    forgetPromoQuote() {
+                        if (!this.quote) return;
+
+                        this.quote = null;
+                        this.campaign = null;
+                        this.refreshCampaign();
                     },
                     // The buyer asking for the window back (O-14). The restart endpoint re-dates
                     // the row the hold endpoint would have left closed for the rest of the day,
@@ -439,6 +463,38 @@
                     destroy() {
                         this.stopPendingTimer();
                         this.stopCampaignTimer();
+                        window.removeEventListener('pageshow', this.onPageShow);
+                        document.removeEventListener('visibilitychange', this.onVisible);
+                    },
+                    leaveTo(url) {
+                        this.leaving = true;
+                        window.location.assign(url);
+                    },
+                    unlockAfterLeaving() {
+                        if (!this.leaving) return;
+
+                        this.leaving = false;
+                        this.submitting = false;
+                        this.cardLoading = false;
+                        this.resuming = false;
+                    },
+                    focusOn(selector) {
+                        this.$nextTick(() => requestAnimationFrame(() => {
+                            const target = [...this.$root.querySelectorAll(selector)].find((element) => element.offsetParent !== null);
+
+                            target?.focus();
+                        }));
+                    },
+                    focusNotice() {
+                        this.focusOn('[data-checkout-notice] a');
+                    },
+                    focusCardError() {
+                        const field = { card_number: '#card-number', expire_date: '#card-expiry', sms_code: '#card-otp' }[this.cardErrorField];
+
+                        if (field) this.focusOn(field);
+                        this.$nextTick(() => requestAnimationFrame(() => {
+                            this.$root.querySelector('#checkout-card-error')?.scrollIntoView({ block: field ? 'nearest' : 'center' });
+                        }));
                     },
                     async resumePending() {
                         if (!this.pending || this.resuming) return;
@@ -449,16 +505,16 @@
                             const checkout = payload.checkout || {};
 
                             if (checkout.url) {
-                                window.location.assign(checkout.url);
+                                this.leaveTo(checkout.url);
                                 return;
                             }
 
                             this.pendingDismissed = true;
                         } catch (error) {
-                            this.pendingDismissed = true;
+                            this.pendingDismissed = !error.unanswered && !error.signedOut;
                             this.notify('danger', error.message || config.texts.genericError);
                         } finally {
-                            this.resuming = false;
+                            this.resuming = this.leaving;
                         }
                     },
                     openedFor(code) {
@@ -509,6 +565,7 @@
                     handlePromoToggle(enabled) {
                         this.promoEnabled = Boolean(enabled);
                         if (!this.promoEnabled) {
+                            this.forgetPromoQuote();
                             this.promoCode = '';
                             this.resetPromoState();
                             return;
@@ -522,6 +579,7 @@
                     markPromoDirty() {
                         this.promoCode = this.normalizePromoCode(this.promoCode);
                         if (this.checkedPromoKey !== this.promoKey()) {
+                            this.forgetPromoQuote();
                             this.resetPromoState();
                         }
                     },
@@ -552,17 +610,22 @@
                             this.promoOk = false;
                             this.promoError = true;
                             this.promoMessage = config.texts.promoLength;
+                            this.focusOn('#checkout-promo');
                             return false;
                         }
 
+                        const requestedKey = this.promoKey();
                         this.checkingPromo = true;
                         this.promoError = false;
+                        this.notice = '';
                         try {
                             const payload = await this.postJson(config.quoteUrl, {
                                 plan_code: this.selectedPlan,
                                 payment_method: this.selectedProvider,
                                 promo_code: this.promoCode,
-                            });
+                            }, 15000);
+                            if (requestedKey !== this.promoKey()) return false;
+
                             this.quote = payload;
                             this.campaign = payload;
                             this.promoOk = true;
@@ -574,11 +637,12 @@
                                 : config.texts.promoSuccess.replace(':amount', this.formatMoney(this.discountAmount));
                             return true;
                         } catch (error) {
-                            this.quote = null;
+                            this.forgetPromoQuote();
                             this.promoOk = false;
                             this.promoError = true;
                             this.checkedPromoKey = '';
-                            this.promoMessage = error.message || config.texts.genericError;
+                            this.promoMessage = error.signedOut ? '' : error.message || config.texts.genericError;
+                            this.focusOn(error.signedOut ? '[data-checkout-notice] a' : '#checkout-promo');
                             return false;
                         } finally {
                             this.checkingPromo = false;
@@ -590,6 +654,7 @@
                         this.submitAttempted = true;
                         this.formMessage = '';
                         this.formError = false;
+                        this.notice = '';
 
                         if (!this.canSubmit) {
                             this.formError = true;
@@ -598,7 +663,7 @@
                                 this.formMessage = config.texts.renewalTermsRequired;
                                 this.focusRenewalTerms();
                             } else {
-                                this.formMessage = this.promoBlocksSubmit ? config.texts.promoRequired : config.texts.genericError;
+                                this.formMessage = config.texts.genericError;
                             }
 
                             this.notify('danger', this.formMessage);
@@ -607,9 +672,16 @@
 
                         this.promoCode = this.normalizePromoCode(this.promoCode);
 
-                        if (this.promoEnabled && this.promoCode && this.checkedPromoKey !== this.promoKey()) {
-                            const ok = await this.checkPromo();
-                            if (!ok) return;
+                        if (this.promoNeedsCheck) {
+                            const shownAmount = this.totalAmount;
+                            if (!await this.checkPromo()) return;
+
+                            if (this.totalAmount > shownAmount) {
+                                this.formError = true;
+                                this.formMessage = this.amountChangedMessage();
+                                this.notify('danger', this.formMessage);
+                                return;
+                            }
                         }
 
                         this.submitting = true;
@@ -624,7 +696,7 @@
                             const checkout = payload.checkout || {};
 
                             if (payload.redirect_url) {
-                                window.location.assign(payload.redirect_url);
+                                this.leaveTo(payload.redirect_url);
                                 return;
                             }
 
@@ -633,13 +705,13 @@
                                 return;
                             }
 
-                            if (checkout.url) {
-                                window.location.assign(checkout.url);
+                            this.leaveTo(checkout.url || config.paymentsUrl);
+                        } catch (error) {
+                            if (error.signedOut) {
+                                this.focusNotice();
                                 return;
                             }
 
-                            window.location.assign(config.paymentsUrl);
-                        } catch (error) {
                             this.formError = true;
                             this.formMessage = error.message || config.texts.genericError;
 
@@ -650,10 +722,14 @@
                             this.notify('danger', this.formMessage);
                             // The server refused the amount the screen showed, so the screen is
                             // what has to change before the buyer presses pay again.
-                            this.refreshCampaign();
+                            if (!error.unanswered) await this.refreshPrice();
                         } finally {
-                            this.submitting = false;
+                            this.submitting = this.leaving;
                         }
+                    },
+                    amountChangedMessage() {
+                        return String(config.texts.amountChanged || '')
+                            .replace(':amount', `${this.formatMoney(this.totalAmount)} ${this.currencyLabel}`);
                     },
                     markSubmitAttempt() {
                         this.submitAttempted = true;
@@ -673,13 +749,25 @@
                         return String(value || '').replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
                     },
                     formatExpiry(value) {
-                        const digits = String(value || '').replace(/\D/g, '').slice(0, 4);
+                        const digits = String(value || '').replace(/\D/g, '');
+                        const typed = digits.slice(2, 4) === '20' ? digits.slice(2, 6) : digits.slice(2, 4);
+                        const year = typed.length === 4 ? typed.slice(2) : typed;
 
-                        return digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
+                        return year === '' ? digits.slice(0, 2) : digits.slice(0, 2) + '/' + year;
                     },
-                    async requestCard() {
+                    clearCodeStep() {
+                        this.smsCode = '';
+                        this.codeResent = false;
                         this.cardError = '';
                         this.cardErrorField = '';
+                        this.notice = '';
+                    },
+                    leaveCodeStep() {
+                        this.cardStep = 'idle';
+                        this.clearCodeStep();
+                    },
+                    async requestCard() {
+                        this.clearCodeStep();
                         // The card rail charges on confirmation, so it answers to the same gate as
                         // every other submit: with no server quote there is no amount to charge.
                         if (!this.totalKnown) {
@@ -694,33 +782,49 @@
                         if (number.length !== 16) {
                             this.cardError = config.texts.cardInvalidNumber;
                             this.cardErrorField = 'card_number';
+                            this.focusCardError();
                             return;
                         }
                         if (expiry.length !== 4) {
                             this.cardError = config.texts.cardInvalidExpiry;
                             this.cardErrorField = 'expire_date';
+                            this.focusCardError();
                             return;
                         }
 
                         this.cardLoading = true;
                         try {
+                            if (this.promoNeedsCheck && !await this.checkPromo()) return;
+
                             const payload = await this.postJson(config.cardRequestUrl, {
                                 card_number: this.cardNumber,
                                 expire_date: this.cardExpiry,
                             });
                             this.cardMethodId = payload.method_id;
                             this.cardMasked = payload.card_masked || '';
+                            this.codeResent = this.cardStep === 'otp';
                             this.cardStep = 'otp';
+                            this.focusOn('#card-otp');
                         } catch (error) {
-                            this.cardError = error.message || config.texts.genericError;
-                            this.cardErrorField = error.field || '';
+                            this.showCardFailure(error);
                         } finally {
                             this.cardLoading = false;
                         }
                     },
+                    showCardFailure(error) {
+                        if (error.signedOut) {
+                            this.focusNotice();
+                            return;
+                        }
+
+                        this.cardError = error.message || config.texts.genericError;
+                        this.cardErrorField = error.field || '';
+                        this.focusCardError();
+                    },
                     async verifyCard() {
                         this.cardError = '';
                         this.cardErrorField = '';
+                        this.notice = '';
                         if (this.smsCode.length < 4) return;
 
                         // Never post the catalog fallback as the amount the buyer was shown: the
@@ -733,6 +837,17 @@
 
                         this.cardLoading = true;
                         try {
+                            if (this.promoNeedsCheck) {
+                                const shownAmount = this.totalAmount;
+                                if (!await this.checkPromo()) return;
+
+                                if (this.totalAmount !== shownAmount) {
+                                    this.cardError = this.amountChangedMessage();
+                                    this.focusCardError();
+                                    return;
+                                }
+                            }
+
                             const payload = await this.postJson(config.cardVerifyUrl, {
                                 method_id: this.cardMethodId,
                                 sms_code: this.smsCode,
@@ -741,11 +856,21 @@
                                 expected_amount_minor: this.totalAmount,
                             });
                             this.notify('success', config.texts.processing);
-                            window.location.assign(payload.redirect_url || config.paymentsUrl);
+                            this.leaveTo(payload.redirect_url || config.paymentsUrl);
                         } catch (error) {
-                            this.cardError = error.message || config.texts.genericError;
-                            this.cardErrorField = error.field || '';
-                            this.cardLoading = false;
+                            if (error.unanswered || error.status >= 500) {
+                                this.notice = 'charge_unknown';
+                                this.focusNotice();
+                                return;
+                            }
+
+                            this.showCardFailure(error);
+                            if (['amount', 'promo_code'].includes(error.field)) {
+                                await this.refreshPrice();
+                                this.focusCardError();
+                            }
+                        } finally {
+                            this.cardLoading = this.leaving;
                         }
                     },
                     async openClickWidget(checkout) {
@@ -765,7 +890,7 @@
                                 this.formError = false;
                                 this.formMessage = config.texts.processing;
                                 this.notify('success', this.formMessage);
-                                window.setTimeout(() => window.location.assign(config.paymentsUrl), 900);
+                                window.setTimeout(() => this.leaveTo(config.paymentsUrl), 900);
                                 return;
                             }
 
@@ -803,36 +928,33 @@
                             document.head.appendChild(script);
                         });
                     },
-                    async postJson(url, payload) {
-                        const { response, payload: data } = window.edugamesRequestJson
-                            ? await window.edugamesRequestJson(url, {
-                                method: 'POST',
-                                headers: {
-                                    Accept: 'application/json',
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': config.csrfToken,
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                },
-                                body: JSON.stringify(payload),
-                            })
-                            : await (async () => {
-                                const response = await fetch(url, {
-                                    method: 'POST',
-                                    credentials: 'same-origin',
-                                    headers: {
-                                        Accept: 'application/json',
-                                        'Content-Type': 'application/json',
-                                        'X-CSRF-TOKEN': config.csrfToken,
-                                        'X-Requested-With': 'XMLHttpRequest',
-                                    },
-                                    body: JSON.stringify(payload),
-                                });
+                    async postJson(url, payload, timeoutMs = 0) {
+                        const options = {
+                            method: 'POST',
+                            headers: {
+                                Accept: 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': this.$root.querySelector('input[name="_token"]')?.value || config.csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify(payload),
+                        };
+                        if (timeoutMs > 0) options.signal = AbortSignal.timeout?.(timeoutMs);
 
-                                return {
-                                    response,
-                                    payload: await response.json().catch(() => ({})),
-                                };
-                            })();
+                        const { response, payload: data } = await (window.edugamesRequestJson
+                            ? window.edugamesRequestJson(url, options, { onCsrfMismatch: 'refresh' })
+                            : fetch(url, { credentials: 'same-origin', ...options }).then(async (answer) => ({
+                                response: answer,
+                                payload: await answer.json().catch(() => ({})),
+                            }))).catch(() => {
+                            throw Object.assign(new Error(config.texts.noAnswer), { unanswered: true });
+                        });
+
+                        if (response.status === 401 || response.status === 419) {
+                            this.notice = 'signed_out';
+
+                            throw Object.assign(new Error(config.texts.signedOut), { signedOut: true });
+                        }
 
                         if (!response.ok) {
                             const firstError = window.edugamesFirstPayloadError
@@ -843,9 +965,12 @@
                                 : firstError;
                             const failure = new Error(firstErrorMessage || data.message || config.texts.genericError);
                             failure.field = Object.keys(data.errors || {})[0] || '';
+                            failure.status = response.status;
 
                             throw failure;
                         }
+
+                        if (this.notice === 'signed_out') this.notice = '';
 
                         return data;
                     },

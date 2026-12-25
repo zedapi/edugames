@@ -84,6 +84,7 @@
         offerBound: @js(($premiumOffer ?? null) !== null),
         checkoutUrl: @js(route('checkout.store', ['locale' => app()->getLocale()])),
         paymentsUrl: @js($paymentsUrl),
+        signInUrl: @js(route('checkout.index', ['locale' => app()->getLocale()])),
         csrfToken: @js(csrf_token()),
         currencyLabels: @js([
             'UZS' => \App\Support\Money::currencyLabel('UZS'),
@@ -102,6 +103,9 @@
             promoRequired: @js(__('billing.promo_required')),
             promoSuccess: @js(__('billing.promo_success')),
             genericError: @js(__('billing.errors.payment_unavailable')),
+            noAnswer: @js(__('billing.errors.no_answer')),
+            signedOut: @js(__('billing.errors.signed_out')),
+            amountChanged: @js(__('billing.errors.amount_changed')),
             processing: @js(__('billing.messages.payment_processing')),
             clickOpening: @js(__('billing.click_card_opening')),
             clickScriptMissing: @js(__('billing.click_card_script_missing')),
@@ -153,6 +157,25 @@
                 <button type="button" @click="pendingDismissed = true" class="checkout-ghost-button">{{ __('billing.pending_payment_dismiss') }}</button>
             </div>
         </section>
+
+        @if ($openCharge ?? null)
+            <section class="checkout-pending">
+                <div class="checkout-pending__copy">
+                    <p class="checkout-pending__title">
+                        <x-menu.icon name="clock" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{{ __('billing.result.pending.title') }}</span>
+                    </p>
+                    <p class="checkout-pending__text">{{ $openCharge['summary'] }}</p>
+                    <p class="checkout-pending__text">{{ __('billing.open_charge_text') }}</p>
+                </div>
+                <div class="checkout-pending__actions">
+                    <a href="{{ $openCharge['url'] }}" class="checkout-ghost-button h-11">
+                        <x-menu.icon name="arrow-right" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {{ __('billing.open_charge_link') }}
+                    </a>
+                </div>
+            </section>
+        @endif
 
         @if ($plans->isEmpty())
             <section class="checkout-block">
@@ -384,7 +407,7 @@
                         </div>
                         <div class="w-[6.75rem] shrink-0">
                             <label for="card-expiry" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.expiry') }}</label>
-                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-sm tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                         </div>
                     </div>
 
@@ -395,7 +418,10 @@
                 </div>
 
                 <div x-show="cardStep === 'otp'" x-cloak class="mt-4 space-y-3">
-                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('billing.card.otp_sent') }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+                        <span x-show="!codeResent">{{ __('billing.card.otp_sent') }}</span>
+                        <span x-show="codeResent" x-cloak>{{ __('billing.card.code_resent') }}</span>
+                    </p>
                     <p x-show="cardMasked" x-cloak class="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
                         <x-menu.icon name="credit-card" class="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
                         {{ __('billing.card.otp_card') }} <span class="font-semibold" x-text="cardMasked"></span>
@@ -409,8 +435,12 @@
                             <span x-show="!cardLoading" class="inline-flex items-center gap-2"><x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" /><span x-text="payButtonLabel"></span></span>
                             <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                         </button>
-                        <button type="button" @click="cardStep = 'idle'" class="checkout-ghost-button h-11">{{ __('billing.card.back') }}</button>
+                        <button type="button" @click="leaveCodeStep()" class="checkout-ghost-button h-11">{{ __('billing.card.back') }}</button>
                     </div>
+                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" class="checkout-ghost-button h-11">
+                        <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {{ __('billing.card.resend') }}
+                    </button>
                 </div>
 
                 <p id="checkout-card-error" x-show="cardError" x-cloak aria-live="assertive" class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400">
@@ -437,6 +467,21 @@
                     <x-menu.icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span class="min-w-0">{!! $providerSubscriptionActiveLabel !!}</span>
                 </p>
+            </div>
+            <div role="alert" x-show="notice" x-cloak class="mt-3 space-y-2" data-checkout-notice>
+                <p class="flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400">
+                    <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span x-show="notice === 'signed_out'" class="min-w-0">{{ __('billing.errors.signed_out') }}</span>
+                    <span x-show="notice === 'charge_unknown'" class="min-w-0">{{ __('billing.errors.charge_unknown') }}</span>
+                </p>
+                <a x-show="notice === 'signed_out'" :href="signInHref" class="checkout-ghost-button h-11">
+                    <x-menu.icon name="login" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('auth.sign_in') }}
+                </a>
+                <a x-show="notice === 'charge_unknown'" href="{{ $paymentsUrl }}" class="checkout-ghost-button h-11">
+                    <x-menu.icon name="clipboard-list" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('billing.history_title') }}
+                </a>
             </div>
             <p class="sr-only" aria-live="assertive" x-text="submitting ? @js(__('billing.processing')) : ''"></p>
 

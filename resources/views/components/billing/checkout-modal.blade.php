@@ -11,6 +11,7 @@
 <div
     x-data="checkoutDialog({
         url: @js(route('checkout.panel', ['locale' => app()->getLocale()])),
+        signInUrl: @js(route('checkout.index', ['locale' => app()->getLocale()])),
         plan: @js($plan),
         autoOpen: @js((bool) $autoOpen),
     })"
@@ -19,12 +20,25 @@
     <x-ui.modal
         title-id="checkout-modal-title"
         initial-focus="[data-checkout-focus]"
+        :close-watcher="true"
         class="checkout-modal-dialog"
         x-on:checkout:open.window="open = true"
     >
-        <div id="checkout-dialog-body" class="checkout-modal-shell">
-            <p x-show="loading" class="checkout-modal-shell__status">{{ __('billing.messages.payment_processing') }}</p>
-            <p x-show="failed" x-cloak class="checkout-modal-shell__status">{{ __('billing.errors.payment_unavailable') }}</p>
+        <div class="checkout-modal-shell">
+            <p x-show="loading" class="checkout-modal-shell__status">{{ __('billing.panel_loading') }}</p>
+            <div x-show="failed" x-cloak role="alert" class="checkout-modal-shell__status mt-6">
+                <p x-show="!signedOut">{{ __('billing.errors.payment_unavailable') }}</p>
+                <button type="button" x-show="!signedOut" x-on:click="load(requestedPlan)" class="checkout-ghost-button mt-4 h-11">
+                    <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('billing.campaign.retry') }}
+                </button>
+                <p x-show="signedOut" x-cloak>{{ __('billing.errors.signed_out') }}</p>
+                <a x-show="signedOut" x-cloak :href="signInHref" class="checkout-ghost-button mt-4 h-11">
+                    <x-menu.icon name="login" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('auth.sign_in') }}
+                </a>
+            </div>
+            <div id="checkout-dialog-body" x-show="!loading && !failed"></div>
         </div>
     </x-ui.modal>
 </div>
@@ -42,6 +56,10 @@
                     failed: false,
                     loaded: false,
                     loadedPlan: null,
+                    requestedPlan: String(config.plan || ''),
+                    requestId: 0,
+                    controller: null,
+                    signedOut: false,
                     init() {
                         if (!config.autoOpen) return;
 
@@ -52,29 +70,48 @@
                             detail: { plan: config.plan },
                         })));
                     },
+                    get signInHref() {
+                        return config.signInUrl + (this.requestedPlan === '' ? '' : '?plan=' + encodeURIComponent(this.requestedPlan));
+                    },
                     async load(plan) {
                         const wanted = String(plan || config.plan || '');
+                        const requestId = ++this.requestId;
+
+                        this.controller?.abort();
+                        this.controller = null;
+                        this.requestedPlan = wanted;
+                        this.failed = false;
+                        this.signedOut = false;
 
                         // A buyer who holds an offer sees a panel narrowed to that offer's plan,
                         // so another plan is fetched rather than refused: the server decides
                         // whether the offer follows the choice or stands down.
-                        if (this.loading) return;
-                        if (this.loaded && wanted === this.loadedPlan) return;
+                        if (this.loaded && wanted === this.loadedPlan) {
+                            this.loading = false;
+                            return;
+                        }
 
+                        const controller = new AbortController();
+                        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+                        this.controller = controller;
                         this.loading = true;
-                        this.failed = false;
 
                         try {
-                            const code = wanted;
-                            const url = config.url + (code === '' ? '' : '?plan=' + encodeURIComponent(code));
+                            const url = config.url + (wanted === '' ? '' : '?plan=' + encodeURIComponent(wanted));
                             const response = await fetch(url, {
                                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
                                 credentials: 'same-origin',
+                                signal: controller.signal,
                             });
 
+                            if (requestId !== this.requestId) return;
+
+                            this.signedOut = response.status === 401;
                             if (!response.ok) throw new Error(String(response.status));
 
                             const markup = await response.text();
+                            if (requestId !== this.requestId) return;
+
                             const host = document.getElementById('checkout-dialog-body');
                             host.innerHTML = markup;
                             // Alpine's observer would reach this subtree on its own, but only
@@ -85,9 +122,10 @@
                             this.loaded = true;
                             this.loadedPlan = wanted;
                         } catch (error) {
-                            this.failed = true;
+                            if (requestId === this.requestId) this.failed = true;
                         } finally {
-                            this.loading = false;
+                            window.clearTimeout(timeoutId);
+                            if (requestId === this.requestId) this.loading = false;
                         }
                     },
                 }));

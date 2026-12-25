@@ -8,6 +8,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Support\Money;
 
 final readonly class CheckoutPanelData
 {
@@ -78,6 +79,7 @@ final readonly class CheckoutPanelData
             'recurringEnabled' => $this->checkout->cardTokenGateway()->recurringEnabledFor($user),
             'providerSubscriptionRenewing' => $this->renewingWithProvider($user),
             'pendingPayment' => $this->pendingPayment($user, $providers),
+            'openCharge' => $this->openCharge($user, $providers),
         ];
     }
 
@@ -100,6 +102,34 @@ final readonly class CheckoutPanelData
             'amount_minor' => (int) $intent->amount_minor,
             'currency' => strtoupper((string) $intent->currency),
             'expires_at' => $intent->expires_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $providers
+     * @return array{summary: string, url: string}|null
+     */
+    private function openCharge(User $user, array $providers): ?array
+    {
+        $intent = $this->checkout->openChargeIntentFor($user);
+
+        if ($intent === null) {
+            return null;
+        }
+
+        $provider = (string) $intent->provider?->code;
+
+        return [
+            'summary' => implode(' · ', array_filter([
+                (string) ($intent->plan->name ?? ''),
+                Money::nonBreaking(Money::formatLocalized((int) $intent->amount_minor, $intent->currency)),
+                (string) ($providers[$provider]['title'] ?? ''),
+            ])),
+            'url' => route('payments.return', [
+                'locale' => app()->getLocale(),
+                'provider' => $provider,
+                'intent' => $intent->public_id,
+            ]),
         ];
     }
 
