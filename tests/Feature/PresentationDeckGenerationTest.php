@@ -316,6 +316,11 @@ it('opens a question that offers all of them beside another answer', function (s
     'Barchasi to´g´ri',
     'Barcha javoblar to’g’ri.',
     'D) Yuqoridagilarning barchasi',
+    '(D) Yuqoridagilarning barchasi toʻgʻri',
+    '4) Barchasi',
+    'D: Todas las anteriores son correctas',
+    'Barcha javob to`g`ri',
+    'Barcha javob toʼgʼri',
     'd. **All of the above**',
     'Г) ==Все вышеперечисленное==',
     'баары туура',
@@ -415,6 +420,11 @@ it('delivers a test deck with its quiz after one provider call', function (array
             ['question' => 'Qaysi?', 'options' => null, 'answer' => 'All of the above', 'explanation' => 'Sabab'],
             deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(),
         ], 4],
+        'the skipped open question comes back ahead of a sixth and a seventh' => [[
+            ['question' => 'Qaysi?', 'options' => null, 'answer' => 'All of the above', 'explanation' => 'Sabab'],
+            deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(), deckPlainQuestion(),
+            deckOpenQuestion(),
+        ], 5],
     ];
 });
 
@@ -423,12 +433,15 @@ it('keeps the quiz of a saved deck that a teacher saves again', function () {
 
     $input = deck_normalize_request(['topic' => 'Hujayra', 'slide_count' => 6]);
     $flagged = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"], 'Osimlik');
+    $answeredByAll = deckQuestion(['Osimlik', 'Hayvon', 'Bakteriya', "Barchasi to'g'ri"], "Barchasi to'g'ri");
     $slides = deck_normalize_slides(['slides' => [
         ['layout' => 'title', 'title' => 'Hujayra'],
         ['layout' => 'goals', 'title' => 'Maqsadlar', 'items' => ['Bir', 'Ikki']],
         ['layout' => 'bullets', 'title' => 'Faktlar', 'items' => ['A', 'B']],
         ['layout' => 'steps', 'title' => 'Bosqichlar', 'steps' => ['Bir', 'Ikki', 'Uch']],
-        ['layout' => 'quiz', 'title' => 'Test', 'questions' => [deckPlainQuestion(), deckPlainQuestion(), $flagged]],
+        ['layout' => 'quiz', 'title' => 'Test', 'questions' => [
+            deckPlainQuestion(), deckPlainQuestion(), $flagged, $answeredByAll,
+        ]],
         ['layout' => 'closing', 'title' => 'Yakun', 'homework' => ['Oqing', 'Yozing']],
     ]], $input);
     $envelope = deck_build_envelope($input, $slides, microtime(true));
@@ -442,5 +455,7 @@ it('keeps the quiz of a saved deck that a teacher saves again', function () {
 
     expect(data_get($saved->payload, 'data.deck.slides'))->toHaveCount(6)
         ->and(data_get($saved->payload, 'data.deck.slides.4.layout'))->toBe('quiz')
-        ->and(data_get($saved->payload, 'data.deck.slides.4.questions.2.options'))->toBe($flagged['options']);
+        ->and(data_get($saved->payload, 'data.deck.slides.4.questions'))->toHaveCount(4)
+        ->and(data_get($saved->payload, 'data.deck.slides.4.questions.2.options'))->toBe($flagged['options'])
+        ->and(data_get($saved->payload, 'data.deck.slides.4.questions.3.answer'))->toBe($answeredByAll['answer']);
 });

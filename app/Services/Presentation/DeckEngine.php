@@ -35,6 +35,9 @@ const DECK_ALL_CORRECT_OPTIONS = [
     'all of the above are correct', 'all options are correct',
     'alle antworten sind richtig', 'alle genannten', 'alle oben genannten',
     'todas las anteriores', 'todas son correctas', 'todas las respuestas son correctas',
+    "yuqoridagilarning barchasi to'g'ri", "yuqoridagilarning hammasi to'g'ri", "barcha javob to'g'ri", 'barchasi',
+    'все перечисленные', 'бардык жооптор туура', 'жогорудагылардын баары',
+    'alle antworten sind korrekt', 'todas las anteriores son correctas',
 ];
 
 require_once __DIR__.'/DeckScriptMap.php';
@@ -123,7 +126,7 @@ function deck_bind_operands(string $formula): string
 function deck_is_all_correct_option(string $option): bool
 {
     $phrase = trim(str_replace(['**', '=='], '', $option));
-    $phrase = preg_replace('/^\p{L}[).]\s*/u', '', $phrase) ?? $phrase;
+    $phrase = preg_replace('/^\(?[\p{L}\d][).:]\s*/u', '', $phrase) ?? $phrase;
     $phrase = preg_replace('/[\s.!?…;,:]+$/u', '', $phrase) ?? $phrase;
     $phrase = str_replace(['‘', '’', 'ʻ', 'ʼ', '`', '´'], "'", mb_strtolower($phrase));
 
