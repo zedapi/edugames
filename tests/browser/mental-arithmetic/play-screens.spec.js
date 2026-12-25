@@ -92,7 +92,7 @@ async function finishIndividual(page, wrongAnswers) {
             await page.locator('#ma-feedback-next').click();
         }
     }
-    await runUntil(page, '#modal.is-open');
+    await runUntil(page, '#resultWindow');
 }
 
 const screen = (page) => page.evaluate(() => ['ma-answer', 'ma-feedback', 'ma-ask', 'ma-reveal', 'ma-flash', 'ma-countdown'].find((id) => !document.getElementById(id).hidden) ?? 'none');
@@ -227,9 +227,9 @@ test.describe('mental arithmetic play screens', () => {
         await page.locator('#ma-start-btn').click();
         await finishIndividual(page, 0);
 
-        await expect(page.locator('#result-title')).toBeFocused();
+        await expect(page.locator('#ma-again-btn')).toBeFocused();
         await page.keyboard.press('Escape');
-        await expect(page.locator('#modal')).not.toHaveClass(/is-open/);
+        await expect(page.locator('#resultWindow')).toBeHidden();
         await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'settings');
         await expect(page.locator('#ma-start-btn')).toBeFocused();
     });

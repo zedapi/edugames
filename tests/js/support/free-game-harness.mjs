@@ -6,6 +6,7 @@ import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
+import { setSwitch } from '../../../resources/js/lib/settings-card.js';
 
 const VOID_TAGS = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect']);
 
@@ -313,6 +314,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
             return result;
         },
         bindPressFeedback: () => {},
+        setSwitch,
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 
@@ -340,6 +342,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         LIMITS,
     };
 
+    context.createResultWindow = context.initFreeGameResult;
     context.globalThis = context;
     window.document = document;
     vm.createContext(context);
