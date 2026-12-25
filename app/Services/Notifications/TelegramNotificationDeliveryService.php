@@ -30,6 +30,8 @@ class TelegramNotificationDeliveryService
             ->find($recipientId);
 
         if (! $recipient instanceof NotificationRecipient) {
+            $this->suppressUnclaimed($recipientId, 'recipient_unavailable');
+
             return;
         }
 
@@ -40,7 +42,13 @@ class TelegramNotificationDeliveryService
     {
         $recipient->loadMissing(['notification', 'user']);
 
-        if (! $this->links->isConfigured() || ! $recipient->notification || ! $recipient->user) {
+        if (! $recipient->notification || ! $recipient->user) {
+            $this->suppressUnclaimed((int) $recipient->getKey(), 'recipient_unavailable');
+
+            return;
+        }
+
+        if (! $this->links->isConfigured()) {
             return;
         }
 
@@ -56,6 +64,8 @@ class TelegramNotificationDeliveryService
             ->first();
 
         if (! $connection instanceof TelegramConnection) {
+            $this->suppressUnclaimed((int) $recipient->getKey(), 'telegram_connection_missing');
+
             return;
         }
 
@@ -97,11 +107,21 @@ class TelegramNotificationDeliveryService
                 $message['parse_mode'],
                 $message['reply_markup'],
             )) {
-                if (in_array($this->client->lastStatus(), [401, 403], true)) {
+                if ($this->client->lastStatus() === 403) {
                     $this->disableConnection($connection);
                     $attempt->markSuppressed('telegram_connection_disabled');
 
                     return;
+                }
+
+                if ($this->client->lastStatus() === 401) {
+                    Log::error('telegram.bot_api.token_refused', [
+                        'delivery_attempt_id' => (int) $attempt->getKey(),
+                    ]);
+
+                    $attempt->markFailed('telegram_token_refused', $this->backoffSeconds($attempt));
+
+                    throw new RuntimeException('telegram_token_refused');
                 }
 
                 $connection->forceFill([
@@ -183,27 +203,12 @@ class TelegramNotificationDeliveryService
             return;
         }
 
-        NotificationDeliveryAttempt::query()
-            ->where('notification_recipient_id', $recipient->getKey())
-            ->where('channel', NotificationDeliveryAttempt::CHANNEL_TELEGRAM)
-            ->where(function ($query): void {
-                $query
-                    ->whereIn('state', [
-                        NotificationDeliveryAttempt::STATE_PENDING,
-                        NotificationDeliveryAttempt::STATE_FAILED,
-                    ])
-                    ->orWhere(function ($stale): void {
-                        // A `processing` row whose lease has expired is one the
-                        // scheduler will claim again, so it strands exactly like a
-                        // pending one; a live lease belongs to its worker.
-                        $stale
-                            ->where('state', NotificationDeliveryAttempt::STATE_PROCESSING)
-                            ->whereNotNull('processing_at')
-                            ->where('processing_at', '<=', now()->subSeconds(NotificationDeliveryAttempt::PROCESSING_LEASE_SECONDS));
-                    });
-            })
-            ->get()
-            ->each(fn (NotificationDeliveryAttempt $attempt) => $attempt->markSuppressed('channel_suppressed'));
+        $this->suppressUnclaimed((int) $recipient->getKey(), 'channel_suppressed');
+    }
+
+    private function suppressUnclaimed(int $recipientId, string $code): void
+    {
+        NotificationDeliveryAttempt::suppressUnclaimed($recipientId, NotificationDeliveryAttempt::CHANNEL_TELEGRAM, $code);
     }
 
     private function isAllowedKey(Notification $notification): bool
@@ -346,8 +351,9 @@ class TelegramNotificationDeliveryService
     }
 
     /**
-     * A 401/403 from the Bot API is permanent (bot blocked or token revoked for
-     * this chat), so the connection is disabled instead of retried.
+     * A 403 from the Bot API is permanent (the chat blocked the bot), so the
+     * connection is disabled instead of retried. A 401 refuses the application's
+     * own token and says nothing about the chat.
      */
     private function disableConnection(TelegramConnection $connection): void
     {

@@ -10,8 +10,12 @@ use App\Models\NotificationRecipient;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -136,6 +140,95 @@ it('completes a partially created broadcast fan-out without duplicating recipien
 
     expect(fanoutRecipientCount($notification))->toBe($audienceSize)
         ->and(fanoutRecipientCount($notification, $missedTarget))->toBe(1);
+});
+
+function fanoutPageNotification(): Notification
+{
+    return Notification::query()->create([
+        'sender_type' => Notification::SENDER_TYPE_SYSTEM,
+        'type' => 'info',
+        'title' => 'Fan-out page',
+        'message' => 'Fan-out page body',
+        'created_at' => now(),
+    ]);
+}
+
+function fanoutPage(Notification $notification, User $actor, int $afterUserId = 0): FanOutNotificationRecipientsJob
+{
+    return new FanOutNotificationRecipientsJob((int) $notification->getKey(), 'broadcast', null, (int) $actor->getKey(), $afterUserId);
+}
+
+it('reaches the recipients after a page that failed for good, each of them once', function (): void {
+    Log::spy();
+    User::factory()->count(120)->create();
+    $notification = fanoutPageNotification();
+    $userIds = User::query()->orderBy('id')->pluck('id')->map(intval(...))->all();
+
+    $page = fanoutPage($notification, $this->admin);
+    $page->failed(new RuntimeException('page failed'));
+    $page->failed(new RuntimeException('page failed'));
+
+    $resumed = Queue::pushed(FanOutNotificationRecipientsJob::class);
+    expect($resumed)->toHaveCount(2);
+    $resumed->each(fn (FanOutNotificationRecipientsJob $next) => $next->handle());
+
+    expect(NotificationRecipient::query()->where('notification_id', $notification->getKey())->orderBy('user_id')->pluck('user_id')->map(intval(...))->all())
+        ->toBe(array_slice($userIds, 100));
+    Queue::assertPushed(SendTelegramForRecipientJob::class, count($userIds) - 100);
+
+    Log::shouldHaveReceived('error')->with('notifications.fanout.page_failed', [
+        'notification_id' => (int) $notification->getKey(),
+        'after_user_id' => 0,
+        'resumed_after_user_id' => $userIds[99],
+        'exception' => 'RuntimeException',
+    ])->twice();
+});
+
+it('ends the fan-out with a log line when the failed page has nobody after it to read', function (Closure $prepare): void {
+    Log::spy();
+    $notification = fanoutPageNotification();
+    $afterUserId = $prepare($notification, $this->admin);
+
+    fanoutPage($notification, $this->admin, $afterUserId)->failed(null);
+
+    Queue::assertNotPushed(FanOutNotificationRecipientsJob::class);
+    Log::shouldHaveReceived('error')->with('notifications.fanout.page_failed', [
+        'notification_id' => (int) $notification->getKey(),
+        'after_user_id' => $afterUserId,
+        'resumed_after_user_id' => null,
+        'exception' => null,
+    ])->once();
+})->with([
+    'end of the audience' => [fn (Notification $notification, User $actor): int => (int) User::query()->max('id')],
+    'notification deleted' => [function (Notification $notification, User $actor): int {
+        $notification->delete();
+
+        return 0;
+    }],
+    'sender deleted' => [function (Notification $notification, User $actor): int {
+        $actor->delete();
+
+        return 0;
+    }],
+]);
+
+it('still logs the failed page when the next one cannot be queued', function (): void {
+    Log::spy();
+    Exceptions::fake();
+    $notification = fanoutPageNotification();
+    DB::listen(function (QueryExecuted $query): void {
+        if (str_contains($query->sql, 'limit 100')) {
+            throw new RuntimeException('audience could not be read');
+        }
+    });
+
+    fanoutPage($notification, $this->admin, 5)->failed(new RuntimeException('page failed'));
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'audience could not be read');
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message, array $context = []): bool => $message === 'notifications.fanout.page_failed'
+        && $context['notification_id'] === (int) $notification->getKey()
+        && $context['after_user_id'] === 5
+        && $context['resumed_after_user_id'] === null)->once();
 });
 
 it('keeps staff accounts out of a non-superadmin fan-out audience', function (): void {

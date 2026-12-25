@@ -11,6 +11,10 @@ use App\Models\User;
 use App\Services\Billing\PaymentFailedMailService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Mailer;
+use Illuminate\Mail\SendQueuedMailable;
+use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Queue\SyncQueue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -153,6 +157,54 @@ it('does not queue the failure mail when the card charge succeeds', function ():
     expect(Payment::query()->where('user_id', $user->getKey())->sole()->status)->toBe(PaymentStatus::Paid);
     Mail::assertNotQueued(PaymentFailedMail::class);
 });
+
+function failureMailPayment(User $user, array $attributes = []): Payment
+{
+    $payment = new Payment;
+    $payment->forceFill([
+        'public_id' => (string) Illuminate\Support\Str::ulid(),
+        'user_id' => $user->getKey(),
+        'plan_id' => Plan::query()->where('code', 'plus')->firstOrFail()->getKey(),
+        'amount_minor' => 4900000,
+        'currency' => 'UZS',
+        'status' => 'failed',
+        ...$attributes,
+    ])->save();
+
+    return $payment->refresh();
+}
+
+it('queues the failure mail with six tries spread over a mail outage', function (): void {
+    $user = User::factory()->create(['locale' => 'uz']);
+    $job = new SendQueuedMailable(new PaymentFailedMail($user, failureMailPayment($user)));
+    $payload = json_decode((new ReflectionMethod(SyncQueue::class, 'createPayload'))->invoke(app('queue')->connection('sync'), $job, 'default'), true);
+
+    expect($payload['maxTries'])->toBe(6)
+        ->and($payload['backoff'])->toBe('60,300,900,3600,10800');
+});
+
+it('delivers a late failure mail only while the payer has not paid since', function (array $later, bool $delivered): void {
+    $user = User::factory()->create(['locale' => 'uz']);
+    $failed = failureMailPayment($user, ['created_at' => now()->subHours(2)]);
+    failureMailPayment($later['foreign'] ?? false ? User::factory()->create() : $user, array_diff_key([
+        ...$later,
+        'paid_at' => isset($later['paid_hours_ago']) ? now()->subHours($later['paid_hours_ago']) : null,
+    ], ['foreign' => true, 'paid_hours_ago' => true]));
+
+    $mailer = new Mailer('array', app('view'), $transport = new ArrayTransport, app('events'));
+    $mailer->alwaysFrom('noreply@edugames.test');
+    (new PaymentFailedMail($user, $failed))->to('payer@edugames.test')->send($mailer);
+
+    expect($transport->messages())->toHaveCount($delivered ? 1 : 0);
+})->with([
+    'paid afterwards' => [['status' => 'paid', 'paid_hours_ago' => 1], false],
+    'paid afterwards and refunded' => [['status' => 'refunded', 'paid_hours_ago' => 1], false],
+    'paid before the failed charge' => [['status' => 'paid', 'paid_hours_ago' => 3], true],
+    'failed again' => [['status' => 'failed'], true],
+    'another payer paid' => [['status' => 'paid', 'paid_hours_ago' => 1, 'foreign' => true], true],
+    'team licence paid' => [['status' => 'paid', 'paid_hours_ago' => 1, 'organization_subscription_id' => 5], true],
+    'granted without a payment' => [['status' => 'paid', 'paid_hours_ago' => 1, 'is_synthetic' => true], true],
+]);
 
 it('sends no second mail when the same failed payment is reprocessed', function (): void {
     $user = User::factory()->create(['locale' => 'uz']);

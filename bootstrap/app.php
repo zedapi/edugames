@@ -52,8 +52,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $schedule
             ->command('billing:send-subscription-reminders')
-            ->dailyAt('09:00')
-            ->withoutOverlapping(120);
+            ->cron('0 9-20 * * *')
+            ->withoutOverlapping(60);
 
         $schedule
             ->command('notifications:dispatch-pending-deliveries')
@@ -292,6 +292,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->when(fn (): bool => trim((string) config('geoip.update.license_key')) !== ''
                 && trim((string) config('geoip.update.account_id')) !== '')
             ->withoutOverlapping(120);
+
+        $schedule
+            ->command('search:refresh-published')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10);
 
         // Safety-net full rebuild of the denormalized search index. Incremental
         // per-model jobs keep it fresh on edits; this reconciles any drift.

@@ -130,6 +130,33 @@ class NotificationDeliveryAttempt extends Model
         return (int) $claimed === 1;
     }
 
+    public static function suppressUnclaimed(int $recipientId, string $channel, string $code): void
+    {
+        static::query()
+            ->where('notification_recipient_id', $recipientId)
+            ->where('channel', $channel)
+            ->where(function (Builder $query): void {
+                $query
+                    ->whereIn('state', [self::STATE_PENDING, self::STATE_FAILED])
+                    ->orWhere(function (Builder $stale): void {
+                        // A `processing` row whose lease has expired is one the
+                        // scheduler will claim again, so it strands exactly like a
+                        // pending one; a live lease belongs to its worker.
+                        $stale
+                            ->where('state', self::STATE_PROCESSING)
+                            ->whereNotNull('processing_at')
+                            ->where('processing_at', '<=', now()->subSeconds(self::PROCESSING_LEASE_SECONDS));
+                    });
+            })
+            ->update([
+                'state' => self::STATE_SUPPRESSED,
+                'suppressed_at' => now(),
+                'failure_code' => $code,
+                'next_retry_at' => null,
+                'updated_at' => now(),
+            ]);
+    }
+
     /**
      * A send slot the warm-up ceiling refused is a wait, not a try. The claim counter is
      * rolled back with the state so a low daily limit cannot walk an attempt to

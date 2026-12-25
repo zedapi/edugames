@@ -7,10 +7,13 @@ use App\Services\Admin\AdminSettingsService;
 use App\Services\Notifications\TelegramLinkService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -334,6 +337,57 @@ it('stores Telegram credentials encrypted and never in plaintext', function (): 
         ->and(config('edugames.notifications.telegram.webhook_secret'))->toBe($secret)
         ->and(config('edugames.notifications.telegram.enabled'))->toBeTrue()
         ->and(app(TelegramLinkService::class)->isConfigured())->toBeTrue();
+});
+
+it('signals the queue workers once when a setting they read at boot changes', function (array $change): void {
+    $actor = superadmin();
+    app(AdminSettingsService::class)->applyRuntimeOverrides();
+    $payload = settingsPayload($change);
+    $signals = 0;
+    Event::listen(KeyWritten::class, function (KeyWritten $event) use (&$signals): void {
+        $signals += (int) ($event->key === 'illuminate:queue:restart');
+    });
+
+    app(AdminSettingsService::class)->save($payload, $actor);
+
+    expect(Cache::get('illuminate:queue:restart'))->toBeInt()
+        ->and($signals)->toBe(1);
+
+    app(AdminSettingsService::class)->save($payload, $actor);
+
+    expect($signals)->toBe(1);
+})->with([
+    'telegram credentials' => [['telegram' => [
+        'enabled' => true,
+        'bot_username' => '@EduGamesTestBot',
+        'bot_token' => '123456789:AAFakeBotTokenForTestingPurposes01234',
+        'webhook_secret' => 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww',
+    ]]],
+    'generation model' => [['ai' => ['openai_model' => 'gpt-4.1']]],
+    'receipt link' => [['social' => ['telegram_url' => 'https://t.me/edugames_worker_signal']]],
+]);
+
+it('leaves the queue workers running when no setting they read at boot changes', function (): void {
+    $actor = superadmin();
+    app(AdminSettingsService::class)->applyRuntimeOverrides();
+
+    app(AdminSettingsService::class)->save(settingsPayload([
+        'seo' => ['theme_color' => '#123456'],
+        'referral' => ['plus_days' => 17],
+    ]), $actor);
+
+    expect(config('edugames.referral.plus_days'))->toBe(17)
+        ->and(Cache::get('illuminate:queue:restart'))->toBeNull();
+});
+
+it('keeps the saved settings when the worker signal fails', function (): void {
+    $actor = superadmin();
+    $payload = settingsPayload(['ai' => ['openai_model' => 'gpt-4.1']]);
+    Artisan::shouldReceive('call')->once()->with('queue:restart')->andThrow(new RuntimeException('cache unavailable'));
+
+    expect(app(AdminSettingsService::class)->save($payload, $actor))->toBeGreaterThan(0)
+        ->and(DB::table('app_settings')->where('key', 'openai_model')->exists())->toBeTrue()
+        ->and(config('edugames.openai.model'))->toBe('gpt-4.1');
 });
 
 it('redacts Telegram credentials from the settings audit trail', function (): void {
