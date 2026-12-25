@@ -303,7 +303,7 @@ class LemonSqueezyWebhookService
         }
 
         if (SubscriptionStatus::normalize($subscription->status)->isTerminal()) {
-            return $this->eventRefused($payload, $auditId, 'subscription_terminal', subscription: $subscription);
+            return $this->refuseTerminalRenewal($payload, $auditId, $subscription);
         }
 
         return $this->settleRenewalPeriod(
@@ -1029,13 +1029,7 @@ class LemonSqueezyWebhookService
                 'status' => $subscription->statusValue(),
             ]);
 
-            return $this->eventRefused(
-                $payload,
-                $auditId,
-                'subscription_terminal',
-                $subscription->user === null ? PaymentEvent::SEVERITY_ERROR : PaymentEvent::SEVERITY_WARNING,
-                subscription: $subscription,
-            );
+            return $this->refuseTerminalRenewal($payload, $auditId, $subscription);
         }
 
         // Same unit as the first charge's `amount_minor`, or every renewal is a discrepancy.
@@ -1083,7 +1077,7 @@ class LemonSqueezyWebhookService
         $recorded = $this->recordRenewalCharge($subscription, $user, $plan, $total, $externalId, $payload, $terminal ? $attributes : null);
 
         if ($recorded === null) {
-            return $this->eventRefused($payload, $auditId, 'subscription_terminal');
+            return $this->refuseTerminalRenewal($payload, $auditId, $subscription->refresh());
         }
 
         if ($duplicate) {
@@ -1102,6 +1096,22 @@ class LemonSqueezyWebhookService
             $auditId,
             $recorded ? 'renewal_recorded' : 'renewal_already_recorded',
             $this->parseDate($attributes['created_at'] ?? null),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function refuseTerminalRenewal(array $payload, string $auditId, Subscription $subscription): JsonResponse
+    {
+        return $this->eventRefused(
+            $payload,
+            $auditId,
+            'subscription_terminal',
+            $subscription->user === null || $subscription->hasStatus(SubscriptionStatus::Refunded)
+                ? PaymentEvent::SEVERITY_ERROR
+                : PaymentEvent::SEVERITY_WARNING,
+            subscription: $subscription,
         );
     }
 
