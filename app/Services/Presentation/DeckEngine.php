@@ -25,6 +25,13 @@ const DECK_LAYOUTS = [
     'timeline', 'table', 'fact', 'bullets', 'quiz', 'summary', 'closing',
 ];
 
+const DECK_ALL_CORRECT_OPTIONS = [
+    "barchasi to'g'ri", "barcha javoblar to'g'ri", "hammasi to'g'ri", "hamma javoblar to'g'ri",
+    'все ответы верны', 'все ответы правильные', 'все варианты верны', 'все перечисленное', 'всё перечисленное',
+    'all of the above', 'all of these', 'all answers are correct',
+    'бардыгы туура', 'баары туура',
+];
+
 require_once __DIR__.'/DeckScriptMap.php';
 
 final class DeckValidationException extends RuntimeException {}
@@ -106,6 +113,14 @@ function deck_bind_operands(string $formula): string
     $bound = preg_replace('/\s*([\/:])\s*/u', "\u{00A0}$1\u{00A0}", $formula);
 
     return $bound ?? $formula;
+}
+
+function deck_is_all_correct_option(string $option): bool
+{
+    $phrase = preg_replace('/[\s.!?…;,:]+$/u', '', trim($option)) ?? $option;
+    $phrase = str_replace(['‘', '’', 'ʻ', 'ʼ', '`'], "'", mb_strtolower($phrase));
+
+    return in_array($phrase, DECK_ALL_CORRECT_OPTIONS, true);
 }
 
 function deck_clean_text(mixed $value, int $max = 500): string
@@ -274,7 +289,7 @@ closing: title, subtitle, homework[2-3]
 
 Rules:
 - Return exactly the planned number of slides, in the planned order. Slide 1 is title, the last slide is closing. Never stop early and never merge two planned slides into one.
-- `answer` repeats one option word for word. Never answer with a letter.
+- `answer` repeats one option word for word, never a letter.
 - The closing slide needs all three: `title` a short thank-you line in the deck language, `subtitle` one sentence carrying the lesson's idea and not a repeat of the title, `homework` 2 to 3 items.
 - Short classroom text: one sentence per bullet, normally 3-6 list items.
 - Every slide carries teachable substance: a rule, a formula, concrete numbers or a worked case. Never restate the title; an example that names letters without values is worthless.
@@ -284,7 +299,7 @@ Rules:
 - Every slide but title and closing carries a short `kicker` naming its section, in the deck language.
 - Only verified facts; omit uncertain dates, names, numbers and formulas.
 - Write in the requested language and in that language's own alphabet. Uzbek is Latin with ASCII apostrophes: o'simliklar, g'oya, ta'rif. Never leave a word cut off.
-- Quiz options are plausible answers from the same school subject.
+- Quiz options are plausible answers from the same school subject; only one is correct.
 - Inline markup allowed only: **bold**, ==highlight==, CO_{2}, x^{2}. No links, citations, markdown lists or images.
 - Quiz questions carry four options unless the brief asks for another number; if the brief asks for a test, add a quiz slide of 3-5 questions and make one of them open (options: null).
 - If the brief asks for a survey or questions, include a bullets slide of 4-6 discussion questions.
@@ -461,7 +476,7 @@ function deck_build_prompt(array $request, ?string $repair = null): array
     ];
 }
 
-function deck_normalize_slide(array $raw): array
+function deck_normalize_slide(array $raw, bool $refuseAllCorrect = false): array
 {
     $layout = deck_clean_text($raw['layout'] ?? '', 40);
     if (! in_array($layout, DECK_LAYOUTS, true)) {
@@ -600,6 +615,9 @@ function deck_normalize_slide(array $raw): array
                     continue;
                 }
                 $options = deck_text_list($item['options'] ?? [], 4, 180);
+                if ($refuseAllCorrect && array_filter($options, deck_is_all_correct_option(...)) !== []) {
+                    throw new DeckValidationException('a quiz option says every option is correct; write four distinct options');
+                }
                 $explanation = deck_text($item['explanation'] ?? null, 320);
                 if (count($options) !== 4) {
                     $options = null;
@@ -670,12 +688,21 @@ function deck_fallback_closing(array $request): array
 {
     $lang = (string) ($request['lang'] ?? 'uz');
     $topic = (string) ($request['topic'] ?? '');
+    $named = deck_clean_text($topic, 80);
 
     $homework = match ($lang) {
-        'ru' => ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу'],
-        'en' => ['Write a short note about the topic', 'Write one question about the new material'],
-        'ky', 'kg' => ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз'],
-        default => ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing'],
+        'ru' => $named === ''
+            ? ['Кратко запишите тему в тетрадь', 'Составьте один вопрос по новому материалу']
+            : ["Кратко запишите в тетрадь тему «{$named}»", "Составьте один вопрос по теме «{$named}»"],
+        'en' => $named === ''
+            ? ['Write a short note about the topic', 'Write one question about the new material']
+            : ["Write a short note about {$named}", "Write one question about {$named}"],
+        'ky', 'kg' => $named === ''
+            ? ['Теманы дептерге кыскача жазыңыз', 'Жаңы материал боюнча бир суроо түзүңүз']
+            : ["«{$named}» темасын дептерге кыскача жазыңыз", "«{$named}» боюнча бир суроо түзүңүз"],
+        default => $named === ''
+            ? ['Mavzuni daftaringizga qisqacha yozing', 'Yangi tushuncha boʻyicha bitta savol tuzing']
+            : ["{$named} mavzusini daftaringizga qisqacha yozing", "{$named} bo'yicha bitta savol tuzing"],
     };
 
     return [
@@ -741,7 +768,7 @@ function deck_fit_requested_count(array $slides, array $request): array
     return $slides;
 }
 
-function deck_normalize_slides(array $raw, array $request): array
+function deck_normalize_slides(array $raw, array $request, bool $refuseAllCorrect = false): array
 {
     $sourceSlides = is_array($raw['slides'] ?? null) ? $raw['slides'] : [];
     $slides = [];
@@ -751,7 +778,7 @@ function deck_normalize_slides(array $raw, array $request): array
     foreach ($sourceSlides as $slide) {
         try {
             if (is_array($slide)) {
-                $slides[] = deck_normalize_slide($slide);
+                $slides[] = deck_normalize_slide($slide, $refuseAllCorrect);
             } else {
                 $dropped++;
             }
