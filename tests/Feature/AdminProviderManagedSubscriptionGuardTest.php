@@ -13,6 +13,9 @@ use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -181,12 +184,18 @@ it('tells the administrator why a grant was refused on every panel surface', fun
         'ends_at' => now()->addMonth()->format('Y-m-d H:i:s'),
     ];
 
-    $component = match ($surface) {
+    match ($surface) {
         'list' => Livewire::test(ListUsers::class)->callTableAction('grant_subscription', $user, $data),
         'view' => Livewire::test(ViewUser::class, ['record' => $user->getKey()])->callAction('grant_subscription', $data),
         default => Livewire::test(SubscriptionsRelationManager::class, ['ownerRecord' => $user, 'pageClass' => EditUser::class])->callTableAction('create', data: $data),
     };
 
-    $component->assertNotified('Bu foydalanuvchining obunasini to\'lov provayderi avtomatik uzaytiradi. Avval uni provayderda bekor qiling, keyin tarif bering.');
-    expect(Subscription::query()->where('user_id', $user->getKey())->count())->toBe(1);
+    app(NotificationMailbox::class)->flush();
+    $shown = new Notifications;
+    $shown->mount();
+    $shown->pullNotifications();
+
+    expect($shown->notifications->map(fn (Notification $notification): array => [$notification->getStatus(), $notification->getTitle()])->values()->all())
+        ->toBe([['danger', 'Bu foydalanuvchining obunasini to\'lov provayderi avtomatik uzaytiradi. Avval uni provayderda bekor qiling, keyin tarif bering.']])
+        ->and(Subscription::query()->where('user_id', $user->getKey())->count())->toBe(1);
 })->with(['list', 'view', 'relation']);
