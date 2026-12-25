@@ -1248,13 +1248,13 @@ html.dark .problem-image-unavailable {
 
 .panel-left .problem-display {
   background: #e3f2fd;
-  color: var(--blue-team);
+  color: #1565c0;
   box-shadow: inset 0 0 0 1px rgba(33, 150, 243, 0.35);
 }
 
 .panel-right .problem-display {
   background: #ffebee;
-  color: var(--red-team);
+  color: #c62828;
   box-shadow: inset 0 0 0 1px rgba(229, 57, 53, 0.3);
 }
 
@@ -3290,14 +3290,6 @@ html.dark .lang-menu .lang-btn.active {
 
   .problem-display:has(+ .quiz-keypad[data-layout='stack']) {
     min-height: min(27cqh, 100cqh - 188px);
-  }
-
-  html:not(.dark) .panel-left .problem-display:not(.correct, .wrong) {
-    color: #1565c0;
-  }
-
-  html:not(.dark) .panel-right .problem-display:not(.correct, .wrong) {
-    color: #c62828;
   }
 
   .problem-display[data-has-image='true'] {
