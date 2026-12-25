@@ -116,8 +116,8 @@ test.describe('free games: the end of a round', () => {
         await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'lost');
         await expect(page.locator(`${WINDOW} [data-result-score]`)).toHaveText('20');
         await expect(fact(page, 'level')).toHaveText('2');
-        await expect(fact(page, 'record')).toHaveText('0');
         await expect(page.locator(`${WINDOW} [data-result-badge]`)).toBeVisible();
+        await expect(fact(page, 'record')).toHaveText('20');
         await expect(page.locator('#result-restart-btn')).toBeFocused();
         await expectWholeAtEverySize(page, WINDOW);
 

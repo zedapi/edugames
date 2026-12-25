@@ -431,6 +431,10 @@ function getServerHighScore() {
     return Number(serverBest?.score || 0);
 }
 
+function recordFact() {
+    return getServerHighScore() || null;
+}
+
 function saveLocalHighScore(newScore) {
     const currentHigh = getLocalHighScore();
     if (newScore > currentHigh) {
@@ -450,10 +454,7 @@ function applyPersonalBest(entry) {
         }
         : null;
     updateHighScoreDisplay();
-    const finalHighScore = document.getElementById('final-high-score');
-    if (finalHighScore) {
-        finalHighScore.innerText = getServerHighScore();
-    }
+    resultUi?.update({ facts: { record: recordFact() } });
 }
 
 function updateHighScoreDisplay() {
@@ -1383,13 +1384,13 @@ function showResult(reason, options = {}) {
         saveLocalHighScore(score);
     }
 
-    const resultData = {
+    const resultData = () => ({
         tone: finalReason === 'victory' ? 'won' : 'lost',
         title,
         message,
         score,
-        facts: { level: finalLevel, record: getServerHighScore() },
-    };
+        facts: { level: finalLevel, record: recordFact() },
+    });
     setNewRecordText(false);
 
     updateHighScoreDisplay();
@@ -1400,13 +1401,13 @@ function showResult(reason, options = {}) {
         resultModalTimeout = setTimeout(() => {
             resultModalTimeout = 0;
             if (activeRunId !== gameRunId || !gameOver) return;
-            resultUi?.open(resultData);
+            resultUi?.open(resultData());
         }, delayMs);
     } else {
         if (activeRunId !== gameRunId || !gameOver) {
             return;
         }
-        resultUi?.open(resultData);
+        resultUi?.open(resultData());
     }
 }
 
