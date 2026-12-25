@@ -222,7 +222,7 @@ return [
         'reports_empty_title' => 'Noch keine Sitzungen aufgezeichnet',
         'reports_empty_text' => 'Starten Sie einen Live-Raum mit diesem Fragenset, um hier Ranglisten und Fragenanalysen zu speichern.',
         'hosted_reports_title' => 'Von mir geleitete Quizrunden',
-        'hosted_reports_description' => 'Ergebnisse aller Live-Quizrunden, die Sie geleitet haben, auch mit Fragensets anderer Autoren.',
+        'hosted_reports_description' => 'Ergebnisse der letzten :count Live-Quizrunden, die Sie geleitet haben, auch mit Fragensets anderer Autoren.',
         'hosted_reports_empty_text' => 'Öffnen Sie einen Live-Raum mit einem beliebigen Fragenset, um die Ergebnisse hier zu sehen.',
         'back_to_subjects' => 'Zurück zu den Fragensets',
         'session_delete_action' => 'Sitzung löschen',

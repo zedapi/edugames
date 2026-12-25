@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ContentSet;
+use App\Models\SavedItem;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Profile\AccountDeletionService;
@@ -54,8 +55,46 @@ it('drops the author name from a public set once the account is deleted', functi
         // The set itself is still published, which is what makes the author line observable.
         ->toContain(e($set->title))
         ->not->toContain(e('Anvar Karimov'))
-        ->toContain(e(__('games.deleted_author', [], 'uz')));
+        ->toContain('>Hamjamiyat materiali</span>')
+        ->not->toContain('Muallif: Hamjamiyat materiali');
 });
+
+it('replaces the author line on the page of a set once the account is deleted', function (): void {
+    $owner = User::factory()->create(['name' => 'Anvar Karimov']);
+    $set = publishedSetOf($owner, 'Qoshish jadvali');
+
+    $this->get('/uz/games/'.$set->uuid)->assertOk()->assertSee('>Muallif: Anvar Karimov</span>', false);
+
+    app(AccountDeletionService::class)->delete($owner);
+
+    $this->get('/uz/games/'.$set->uuid)
+        ->assertOk()
+        ->assertSee('>Hamjamiyat materiali</span>', false)
+        ->assertDontSee('Muallif: Hamjamiyat materiali')
+        ->assertDontSee('Anvar Karimov');
+});
+
+it('labels the public material of a closed account in every locale', function (string $locale, string $label): void {
+    $owner = User::factory()->create(['name' => 'Anvar Karimov', 'is_verified' => true]);
+    SavedItem::query()->create([
+        'user_id' => $owner->getKey(),
+        'item_type' => 'worksheet',
+        'visibility' => 'public',
+        'status' => 'published',
+        'title' => 'Mashq varaqasi',
+        'payload' => [],
+    ]);
+
+    $this->get('/'.$locale.'/materials/public')->assertOk()->assertSee('>Anvar Karimov</span>', false)->assertDontSee($label);
+
+    $owner->delete();
+
+    $this->get('/'.$locale.'/materials/public')
+        ->assertOk()
+        ->assertSee('Mashq varaqasi')
+        ->assertSee('>'.$label.'</span>', false)
+        ->assertDontSee('Anvar Karimov');
+})->with('community labels');
 
 /**
  * A deleted account and an account with no name left are different facts, and
@@ -78,8 +117,15 @@ it('names the content of a closed account as community material in every locale'
 
     app(AccountDeletionService::class)->delete($owner);
 
-    expect(ContentSet::query()->findOrFail($set->getKey())->authorLabel())->toBe($label);
-})->with([
+    $closed = ContentSet::query()->findOrFail($set->getKey());
+    $living = publishedSetOf(User::factory()->create(['name' => 'Dilnoza']), 'Named set');
+
+    expect($closed->authorLabel())->toBe($label)
+        ->and($closed->authorLine())->toBe($label)
+        ->and($living->authorLine())->toEndWith(': Dilnoza');
+})->with('community labels');
+
+dataset('community labels', [
     'en' => ['en', 'Community material'],
     'uz' => ['uz', 'Hamjamiyat materiali'],
     'ru' => ['ru', 'Материал сообщества'],

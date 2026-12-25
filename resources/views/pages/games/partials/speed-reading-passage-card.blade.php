@@ -132,7 +132,7 @@
 
         <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
             <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $passage->authorLabel()]) }}</span>
+            <span class="min-w-0 truncate">{{ $passage->authorLine() }}</span>
             <x-verified-badge :user="$passage->owner" />
         </div>
 
