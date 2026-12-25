@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../resources/js/lib/result-window.js', import.meta.url), 'utf8')
     .replace(/^import[\s\S]*?;\s*$/gm, '')
+    .replace('export function ignoreEarlyPresses', 'function ignoreEarlyPresses')
     .replace('export function createResultWindow', 'globalThis.createResultWindow = createResultWindow; function createResultWindow');
 
 function openStub({ beside } = {}) {

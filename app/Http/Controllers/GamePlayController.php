@@ -839,7 +839,9 @@ class GamePlayController extends Controller
             'title' => __('grouping.play_title', ['title' => $contentSet->title]),
             'contentSet' => $contentSet,
             'grouping' => $grouping,
-            'statementDayZone' => $this->projection->dealsDailyStatements($contentSet) ? config('app.timezone') : null,
+            'statementDay' => $this->projection->dealsDailyStatements($contentSet)
+                ? $this->projection->statementDay($contentSet, $request->session())
+                : null,
             'checkUrl' => route('games.grouping.check', [
                 'locale' => $locale,
                 'contentSet' => $contentSet,
@@ -901,6 +903,18 @@ class GamePlayController extends Controller
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
 
         $native = $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING);
+        $statementDay = $native ? null : ($request->validate([
+            'statement_day' => ['nullable', 'string', 'date_format:Y-m-d'],
+        ])['statement_day'] ?? null);
+
+        if ($statementDay !== null && ! $this->projection->acceptsStatementDay($statementDay)) {
+            return ApiResponse::error(
+                'statement_day_closed',
+                'grouping.play_ui.check_stale',
+                409,
+                headers: ['Cache-Control' => 'private, no-store, max-age=0'],
+            );
+        }
 
         if ($request->exists('placements')) {
             $validated = $request->validate([
@@ -910,7 +924,7 @@ class GamePlayController extends Controller
             ]);
             $result = $native
                 ? $this->games->groupingPlacementResults($contentSet, $validated['placements'])
-                : $this->projection->projectedGroupingPlacementResults($contentSet, $validated['placements'], $request->session());
+                : $this->projection->projectedGroupingPlacementResults($contentSet, $validated['placements'], $request->session(), $statementDay);
 
             if (! $result['valid_submission']) {
                 throw ValidationException::withMessages([
@@ -944,6 +958,7 @@ class GamePlayController extends Controller
                             (int) $validated['element_id'],
                             (string) $validated['group_key'],
                             $request->session(),
+                            $statementDay,
                         ),
                 ],
             ])
