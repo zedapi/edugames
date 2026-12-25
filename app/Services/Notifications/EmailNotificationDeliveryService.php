@@ -43,9 +43,13 @@ class EmailNotificationDeliveryService
             ->where('is_delete', false)
             ->find($recipientId);
 
-        if ($recipient instanceof NotificationRecipient) {
-            $this->sendForRecipient($recipient);
+        if (! $recipient instanceof NotificationRecipient) {
+            $this->suppressUnclaimed($recipientId);
+
+            return;
         }
+
+        $this->sendForRecipient($recipient);
     }
 
     public function sendForRecipient(NotificationRecipient $recipient): void
@@ -55,6 +59,8 @@ class EmailNotificationDeliveryService
         $user = $recipient->user;
 
         if (! $notification instanceof Notification || ! $user instanceof User) {
+            $this->suppressUnclaimed((int) $recipient->getKey());
+
             return;
         }
 
@@ -139,6 +145,11 @@ class EmailNotificationDeliveryService
         }
 
         $attempt->markSent();
+    }
+
+    private function suppressUnclaimed(int $recipientId): void
+    {
+        NotificationDeliveryAttempt::suppressUnclaimed($recipientId, NotificationDeliveryAttempt::CHANNEL_EMAIL, 'recipient_unavailable');
     }
 
     private function buildMail(
