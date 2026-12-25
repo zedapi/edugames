@@ -237,20 +237,11 @@ class ReferralService
                 return;
             }
 
-            $reason = $this->rejection($referral, $invitee);
+            $referral = $this->decide($referral, $invitee);
 
-            if ($reason !== null) {
-                $referral->forceFill(['status' => Referral::STATUS_REJECTED, 'rejected_reason' => $reason])->save();
-
+            if (! $referral instanceof Referral) {
                 return;
             }
-
-            $referral->forceFill([
-                'status' => Referral::STATUS_QUALIFIED,
-                'rejected_reason' => null,
-                'credit_amounts' => $this->creditRates(),
-                'qualified_at' => Carbon::now(),
-            ])->save();
 
             $referrer = $referral->referrer()->first();
 
@@ -268,6 +259,45 @@ class ReferralService
                 ...SafeExternalFailure::context($exception),
             ]);
         }
+    }
+
+    /**
+     * The referrer's row lock is the transaction's first read, so two invitees verified at the same
+     * moment are counted against the caps one after the other. Returns the referral only when this
+     * call qualified it; rewards are settled by the caller, after the commit.
+     */
+    private function decide(Referral $pending, User $invitee): ?Referral
+    {
+        return DB::transaction(function () use ($pending, $invitee): ?Referral {
+            User::query()->whereKey($pending->referrer_user_id)->lockForUpdate()->first();
+
+            $referral = Referral::query()
+                ->whereKey($pending->getKey())
+                ->where('status', Referral::STATUS_PENDING)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $referral instanceof Referral) {
+                return null;
+            }
+
+            $reason = $this->rejection($referral, $invitee);
+
+            if ($reason !== null) {
+                $referral->forceFill(['status' => Referral::STATUS_REJECTED, 'rejected_reason' => $reason])->save();
+
+                return null;
+            }
+
+            $referral->forceFill([
+                'status' => Referral::STATUS_QUALIFIED,
+                'rejected_reason' => null,
+                'credit_amounts' => $this->creditRates(),
+                'qualified_at' => Carbon::now(),
+            ])->save();
+
+            return $referral;
+        });
     }
 
     /**
@@ -426,6 +456,7 @@ class ReferralService
 
         if (in_array($domain, ['gmail.com', 'googlemail.com'], true)) {
             $local = str_replace('.', '', $local);
+            $domain = 'gmail.com';
         }
 
         return $local.'@'.$domain;
