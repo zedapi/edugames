@@ -1279,6 +1279,7 @@ return [
             'lemon_squeezy.refund_amount_clamped' => 'Refund above the charged amount',
             'lemon_squeezy.refund_unmatched' => 'Refund matched no charge',
             'billing.checkout.upgrade_credit_withheld' => 'Paid, but the upgrade was not applied',
+            'billing.checkout.charge_beside_provider_renewal' => 'Paid locally while the provider renews',
             'lemon_squeezy.order_unmatched' => 'Order matched no checkout',
             'billing.refund.period_unresolved' => 'Refunded plan time needs a check',
             'billing.lemon_squeezy.price_binding_drift' => 'Provider price differs from the plan',
