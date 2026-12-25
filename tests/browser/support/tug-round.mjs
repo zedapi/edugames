@@ -52,7 +52,7 @@ window.__GAME_CONFIG__ = ${JSON.stringify({
     feedbackSounds: { correct: `${ORIGIN}/true.mp3`, wrong: `${ORIGIN}/false.mp3` },
 })};
 window.__TUG_AUDIO_PANEL__ = { tracks: [] };
-window.__TUG_I18N__ = ${JSON.stringify({ [locale]: dictionary(locale), en: dictionary('en') })};
+window.__TUG_I18N__ = ${JSON.stringify(Object.fromEntries(['uz', 'en', 'ru', 'de', 'es'].map((name) => [name, dictionary(name)])))};
 `;
 
 export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0, server = null } = {}) {
