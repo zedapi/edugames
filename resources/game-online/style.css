@@ -1310,6 +1310,13 @@ body.gm-modal-open {
 .room-shell:has(.game-result:not([hidden])) .modal-overlay {
   z-index: 100150;
 }
+#winnerReportBtn {
+  cursor: pointer;
+}
+#winnerModal .game-result__links:not(:has(> :not([hidden]))),
+#winnerReportBtn[hidden] {
+  display: none;
+}
 #winnerRematchBtn[aria-busy="true"] {
   opacity: 0.55;
   cursor: not-allowed;
@@ -3900,4 +3907,40 @@ html.dark .online-page .report-reason-option {
 
 .online-page .report-reason-option input {
   margin-top: 3px;
+}
+
+.online-page .gm-modal--confirm .gm-footer > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .online-page #reportModal .gm-modal--confirm {
+    width: min(620px, 100%);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .online-page #reportModal .gm-header {
+    padding: 6px 16px;
+  }
+
+  .online-page #reportModal .gm-body {
+    padding: 8px 16px !important;
+    gap: 8px !important;
+  }
+
+  .online-page #reportModal .report-reason-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+  }
+
+  .online-page #reportModal .gm-footer {
+    flex-wrap: nowrap;
+    padding: 6px 16px !important;
+  }
+
+  .online-page #reportModal .gm-footer > * {
+    width: auto;
+  }
 }

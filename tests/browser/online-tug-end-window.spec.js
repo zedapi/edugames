@@ -6,6 +6,8 @@ const WINDOW = '#winnerModal';
 const PANEL = '#viewControlsPanel';
 const REMATCH = '#winnerRematchBtn';
 const CLOSE = '#winnerCloseBtn';
+const REPORT = '#winnerReportBtn';
+const PIECES = '.game-result__confetti span';
 const DONE = { status: 'finished', scores: [5, 2], winner: 'host', finishReason: 'rope' };
 
 const whole = (locator) => locator.evaluate((element) => {
@@ -81,6 +83,8 @@ test('keeps the window, its focus and the place of the film through ticks, packe
         window.relay.finish('host');
     });
     await expect(page.locator(REMATCH)).toBeFocused();
+    await expect(page.locator(PIECES)).toHaveCount(36);
+    await page.locator(PIECES).evaluateAll((pieces) => pieces.forEach((piece) => { piece.dataset.first = ''; }));
     await page.locator(CLOSE).focus();
     const turns = await page.evaluate(async () => {
         await new Promise((resolve) => setTimeout(resolve, 300));
@@ -93,6 +97,8 @@ test('keeps the window, its focus and the place of the film through ticks, packe
     });
 
     expect(turns).toBe(1);
+    await expect(page.locator(`${PIECES}[data-first]`)).toHaveCount(36);
+    await expect(page.locator(PIECES)).toHaveCount(36);
     await expect(page.locator('#spectatorCountValue')).toHaveText('3');
     await expect(page.locator(CLOSE)).toBeFocused();
 });
@@ -117,31 +123,120 @@ test('gives a guest the window without a rematch, and close leaves the room', as
         const { sent } = window.relay;
         window.addEventListener('pagehide', () => sessionStorage.setItem('sent', sent.join()));
     });
-    await page.locator(CLOSE).click();
+    expect(await page.locator(CLOSE).evaluate((close) => {
+        const stage = document.getElementById('roomStage');
+        const sealed = stage.inert;
+        close.click();
+
+        return [sealed, stage.inert];
+    })).toEqual([true, false]);
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('sent')).catch(() => null)).toContain('room:leave');
 });
 
-test('tells a spectator that an unfinished match has no winner', async ({ page }) => {
-    await openRoom(page, { ...DONE, side: 'spectator', winner: '', finishReason: 'unfinished' });
-    await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
-    await expect(page.locator('#winnerModalTitle')).toHaveText("O'yin yarim qoldi, g'olib yo'q");
-    await expect(page.locator(`${WINDOW} .game-result__action:visible`)).toHaveCount(1);
+for (const [winner, finishReason, title] of [['', 'unfinished', "O'yin yarim qoldi, g'olib yo'q"], ['draw', 'time', 'Durang']]) {
+    test(`tells a spectator that nobody won, without confetti: ${finishReason}`, async ({ page }) => {
+        await openRoom(page, { ...DONE, side: 'spectator', winner, finishReason });
+        await expect(page.locator('#winnerModalTitle')).toHaveText(title);
+        expect(await page.locator(PIECES).count()).toBe(0);
+        await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
+        await expect(page.locator(`${WINDOW} .game-result__action:visible`)).toHaveCount(1);
+        await expect(page.locator(CLOSE)).toBeFocused();
+    });
+}
+
+for (const [locale, names] of [['ru', ['Александра Константинова', 'Максимилиан Воскресенский']], ['de', ['Maximiliane Schwarzenberg', 'Konstantin Oberhauser']]]) {
+    test(`shows every action whole at each size in ${locale}`, async ({ page }) => {
+        await openRoom(page, { ...DONE, isPublic: true, locale, names, size: [320, 568] });
+        await expect(page.locator(REPORT)).toBeVisible();
+
+        for (const [width, height] of [[320, 568], [390, 844], [740, 360], [1366, 768]]) {
+            await page.setViewportSize({ width, height });
+
+            for (const action of [REMATCH, CLOSE, REPORT, '#viewCollapseBtn']) {
+                await expect.poll(() => whole(page.locator(action)), `${action} at ${width}x${height}`).toBe(true);
+            }
+
+            expect(await page.locator(WINDOW).evaluate((root) => [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight])).toEqual([0, 0]);
+        }
+    });
+}
+
+test('keeps the report of a player in reach and gives the focus back to it', async ({ page }) => {
+    await openRoom(page, { ...DONE, isPublic: true, locale: 'de' });
+    const report = page.locator(REPORT);
+    const first = page.locator('#reportModal button').first();
+    await expect(page.locator(REMATCH)).toBeFocused();
+    await page.waitForTimeout(650);
+
+    await report.click();
+    await expect(first).toBeFocused();
+
+    for (const [width, height] of [[740, 360], [1366, 768]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        expect(await page.locator('#reportModal .modal-box').evaluate((box) => {
+            const frame = box.getBoundingClientRect();
+            const list = box.querySelector('.gm-body').getBoundingClientRect();
+            const inside = (node, edge) => {
+                const { left, top, right, bottom } = node.getBoundingClientRect();
+
+                return left >= edge.left && right <= edge.right && top >= edge.top && bottom <= edge.bottom + 1;
+            };
+
+            return [...box.querySelectorAll('.gm-footer button')].filter((node) => ! inside(node, frame))
+                .concat([...box.querySelectorAll('.report-reason-option')].filter((node) => ! inside(node, list)))
+                .map((node) => node.textContent.trim());
+        }), `${width}x${height}`).toEqual([]);
+    }
+
+    expect(await whole(page.locator('#confirmReportBtn'))).toBe(true);
+    await page.evaluate(() => window.relay.send({ spectatorCount: 2 }));
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#reportModal')).toHaveClass(/hidden/);
+    await expect(report).toBeFocused();
+    expect(await page.locator(WINDOW).isVisible()).toBe(true);
+
+    await page.keyboard.press('Enter');
+    await expect(first).toBeFocused();
+    await page.locator('#confirmReportBtn').click();
+    await expect(report).toBeFocused();
+    expect(await page.evaluate(() => window.relay.sent)).toContain('room:report:inappropriate_name');
+
+    await page.evaluate(() => window.relay.send({ spectatorCount: 4 }));
+    await expect(page.locator('#spectatorCountValue')).toHaveText('4');
+    await expect(report).toBeFocused();
+    await page.evaluate(() => window.relay.send({ guest: { connected: false } }));
     await expect(page.locator(CLOSE)).toBeFocused();
+    expect(await report.isHidden()).toBe(true);
+    await expect(page.locator('#reportBtn')).toHaveClass(/hidden/);
 });
 
-test('shows every action whole at each size in the longest language', async ({ page }) => {
-    await openRoom(page, { ...DONE, locale: 'ru', names: ['Александра Константинова', 'Максимилиан Воскресенский'], size: [320, 568] });
-    await expect(page.locator(REMATCH)).toBeVisible();
+test('keeps Tab out of the room under the open card and language menu, and frees the room for a rematch', async ({ page }) => {
+    await openRoom(page, { ...DONE, size: [1366, 768] });
+    await page.waitForTimeout(650);
 
-    for (const [width, height] of [[320, 568], [390, 844], [740, 360], [1366, 768]]) {
-        await page.setViewportSize({ width, height });
+    for (const layer of ['#viewCollapseBtn', '#languageMenuBtn']) {
+        await page.locator(layer).click();
+        await expect(page.locator(layer)).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator(PANEL)).toBeVisible();
+        const visited = [];
 
-        for (const action of [REMATCH, CLOSE, '#viewCollapseBtn']) {
-            await expect.poll(() => whole(page.locator(action)), `${action} at ${width}x${height}`).toBe(true);
+        for (let press = 0; press < 20; press += 1) {
+            await page.keyboard.press('Tab');
+            visited.push(await page.evaluate(() => (document.activeElement.closest('#roomStage') ? 'ROOM' : document.activeElement.id)));
         }
 
-        expect(await page.locator(WINDOW).evaluate((root) => root.scrollWidth - root.clientWidth)).toBe(0);
+        expect(visited).toContain('winnerRematchBtn');
+        expect(visited).not.toContain('ROOM');
     }
+
+    await page.keyboard.press('Escape');
+    await page.locator(REMATCH).click();
+    await page.locator('.answer-btn').nth(1).click();
+    await expect(page.locator('#questionText')).toHaveText('2 + 1 = ?');
+    await page.locator('#leaveBtn').focus();
+    await expect(page.locator('#leaveBtn')).toBeFocused();
 });
 
 test('does the work of each row of the card and remembers that it is open', async ({ page }) => {
@@ -208,8 +303,9 @@ test('changes the language of the open window and card in place', async ({ page 
         js: { "G'olib": 'Победитель', Musiqa: 'Музыка' },
         winner: { rematch: 'Сыграть снова', close: 'Закрыть' },
         shell: { settings_title: 'Настройки', result_over: 'Игра окончена' },
+        public_rooms: { report: 'Жалоба', report_submit: 'Отправить жалобу', report_reasons: { other: 'Другое' } },
     };
-    await openRoom(page, { ...DONE, answer: { '/translations/ru': { ok: true, messages } } });
+    await openRoom(page, { ...DONE, isPublic: true, locale: 'de', answer: { '/translations/ru': { ok: true, messages } } });
     await page.waitForTimeout(650);
     await page.locator('#languageMenuBtn').click();
     await page.locator('[data-lang-code="ru"]').click();
@@ -219,6 +315,10 @@ test('changes the language of the open window and card in place', async ({ page 
     await expect(page.locator(REMATCH)).toHaveText('Сыграть снова');
     await expect(page.locator('#viewControlsPanelTitle')).toHaveText('Настройки');
     await expect(page.locator('#musicRowLabel')).toHaveText('Музыка');
+    await expect(page.locator(REPORT)).toHaveText('Жалоба');
+    await expect(page.locator('#reportBtn')).toHaveAttribute('aria-label', 'Жалоба');
+    await expect(page.locator('#confirmReportBtn')).toHaveText('Отправить жалобу');
+    await expect(page.locator('.report-reason-option').last()).toHaveText('Другое');
 });
 
 test('leaves an open question its focus when the match ends under it, then hands it to the window', async ({ page }) => {

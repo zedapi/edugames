@@ -1,9 +1,48 @@
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { openGame } from './game-pages.mjs';
+import { ROOT } from './play-page.mjs';
 
 const VIEW_KEY = 'edugames:game-online:view-settings';
 const ROOM_KEY = 'edugames:game-online:room-session';
 
-function scriptedRelay({ side, status, names, scores, winner, finishReason, view, viewKey, roomKey }) {
+let publicPages = null;
+
+const publicPage = (locale) => {
+    if (! publicPages) {
+        publicPages = mkdtempSync(path.join(tmpdir(), 'online-tug-public-'));
+        process.on('exit', () => rmSync(publicPages, { recursive: true, force: true }));
+
+        const php = process.env.GAME_PAGES_PHP ?? (existsSync('/usr/bin/php83') ? '/usr/bin/php83' : 'php');
+        const run = spawnSync(php, ['vendor/bin/pest', 'tests/Feature/GamePlayPagesRenderTest.php'], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            timeout: 120_000,
+            env: {
+                ...process.env,
+                APP_ENV: 'testing',
+                APP_KEY: process.env.APP_KEY || `base64:${randomBytes(32).toString('base64')}`,
+                DB_CONNECTION: 'sqlite',
+                DB_DATABASE: ':memory:',
+                REDIS_PORT: '1',
+                GAME_ONLINE_PUBLIC_ROOMS_ENABLED: 'true',
+                GAME_PAGES_OUT: publicPages,
+                GAME_PAGES_LOCALES: 'ru,de',
+            },
+        });
+
+        if (run.status !== 0) {
+            throw new Error(`Rendering the public room failed (status ${run.status}).\n${run.stdout ?? ''}\n${run.stderr ?? ''}`);
+        }
+    }
+
+    return readFileSync(path.join(publicPages, `online.${locale}.html`), 'utf8');
+};
+
+function scriptedRelay({ side, status, names, scores, winner, finishReason, visibility, view, viewKey, roomKey }) {
     if (view) {
         localStorage.setItem(viewKey, JSON.stringify(view));
     }
@@ -18,6 +57,7 @@ function scriptedRelay({ side, status, names, scores, winner, finishReason, view
         code: '123456',
         mode: 'math',
         status,
+        visibility,
         winner,
         finishReason,
         remainingSec: 60,
@@ -84,7 +124,12 @@ function scriptedRelay({ side, status, names, scores, winner, finishReason, view
         },
         removeAllListeners() {},
         disconnect() {},
-        timeout: () => ({ emit() {} }),
+        timeout: () => ({
+            emit(event, payload, ack) {
+                sent.push(event === 'room:report' ? `${event}:${payload.reason}` : event);
+                queueMicrotask(() => event === 'room:report' && ack(null, { ok: true }));
+            },
+        }),
         connect() {
             queueMicrotask(() => {
                 socket.connected = true;
@@ -129,9 +174,9 @@ function scriptedRelay({ side, status, names, scores, winner, finishReason, view
     };
 }
 
-export async function openRoom(page, { side = 'host', status = 'ready', names = ['Anvar', 'Malika'], scores = [0, 0], winner = '', finishReason = '', view = null, ...options } = {}) {
-    await page.addInitScript(scriptedRelay, { side, status, names, scores, winner, finishReason, view, viewKey: VIEW_KEY, roomKey: ROOM_KEY });
-    const opened = await openGame(page, { game: 'online', ...options });
+export async function openRoom(page, { side = 'host', status = 'ready', names = ['Anvar', 'Malika'], scores = [0, 0], winner = '', finishReason = '', isPublic = false, view = null, ...options } = {}) {
+    await page.addInitScript(scriptedRelay, { side, status, names, scores, winner, finishReason, visibility: isPublic ? 'public' : 'private', view, viewKey: VIEW_KEY, roomKey: ROOM_KEY });
+    const opened = await openGame(page, { game: 'online', ...(isPublic && { edit: () => publicPage(options.locale) }), ...options });
     await page.locator('#viewControls').waitFor();
 
     return opened;

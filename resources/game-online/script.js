@@ -229,6 +229,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     resumeBtn: document.getElementById("resumeBtn"),
     leaveBtn: document.getElementById("leaveBtn"),
     reportBtn: document.getElementById("reportBtn"),
+    winnerReportBtn: document.getElementById("winnerReportBtn"),
     reportModal: document.getElementById("reportModal"),
     closeReportModal: document.getElementById("closeReportModal"),
     cancelReportBtn: document.getElementById("cancelReportBtn"),
@@ -731,6 +732,12 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       ['[data-music-track="dynamic"] span', "music.track_dynamic"],
       ["#winnerRematchBtn span", "winner.rematch"],
       ["#winnerCloseBtn span", "winner.close"],
+      ["#winnerReportBtn span", "public_rooms.report"],
+      ["#reportBtn span", "public_rooms.report"],
+      ["#report-modal-title", "public_rooms.report_title"],
+      ["#reportReasonList legend", "public_rooms.report_title"],
+      ["#reportModal .leave-confirm-text", "public_rooms.report_body"],
+      ["#cancelReportBtn", "public_rooms.report_cancel"],
     ].forEach(function (pair) {
       setTranslatedText(
         document.querySelector(pair[0]),
@@ -740,6 +747,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     [
       [els.viewCollapseBtn, "view.toggle_panel"],
       [els.viewDragHandle, "view.drag"],
+      [els.reportBtn, "public_rooms.report"],
       [document.getElementById("viewControlsPanelClose"), "shell.settings_close"],
       [els.volumeDownBtn, "shell.volume_down"],
       [els.volumeUpBtn, "shell.volume_up"],
@@ -750,6 +758,19 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       if (!pair[0] || value === null) return;
       pair[0].setAttribute("aria-label", value);
       pair[0].title = value;
+    });
+    setTranslatedButtonText(
+      els.confirmReportBtn,
+      pickTranslationMessage(messages, "public_rooms.report_submit"),
+    );
+    document.querySelectorAll('input[name="reportReason"]').forEach(function (input) {
+      setTranslatedText(
+        input.nextElementSibling,
+        pickTranslationMessage(
+          messages,
+          "public_rooms.report_reasons." + input.value,
+        ),
+      );
     });
     state.gameOverText =
       pickTranslationMessage(messages, "shell.result_over") || state.gameOverText;
@@ -1910,6 +1931,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       },
     });
     winnerWindow = createResultWindow(els.winnerModal, {
+      confetti: true,
       pressGuardMs: RESULT_GUARD_MS,
       layerAbove: function () {
         return Boolean(topOpenModal()) ||
@@ -3860,6 +3882,22 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     });
   }
 
+  function firstWinnerAction() {
+    return els.winnerModal.querySelector(
+      ".game-result__action:not([hidden]):not([disabled])",
+    );
+  }
+
+  function modalReturnTarget(opener) {
+    var fromWindow = opener && els.winnerModal.contains(opener);
+    if (winnerWindow?.isOpen) {
+      return fromWindow && !opener.hidden && !opener.disabled
+        ? opener
+        : firstWinnerAction();
+    }
+    return fromWindow ? els.reportBtn : opener;
+  }
+
   function closeModal(modal) {
     var wasOpen = modal instanceof HTMLElement && !modal.classList.contains("hidden");
     if (modal instanceof HTMLElement) {
@@ -3883,12 +3921,11 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     syncModalBodyLock();
 
     if (wasOpen) {
-      var returnFocus = modalReturnFocus.get(modal);
+      var returnFocus = modalReturnTarget(modalReturnFocus.get(modal));
       modalReturnFocus.delete(modal);
       if (winnerWindow?.isOpen) {
-        returnFocus = els.winnerModal.querySelector(
-          ".game-result__action:not([hidden]):not([disabled])",
-        );
+        returnFocus?.focus({ preventScroll: true });
+        return;
       }
       if (returnFocus instanceof HTMLElement && document.contains(returnFocus)) {
         window.requestAnimationFrame(function () {
@@ -7621,6 +7658,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       (side === "host" || side === "guest") &&
       hasGuest();
     els.reportBtn.classList.toggle("hidden", !show);
+    if (els.winnerReportBtn) els.winnerReportBtn.hidden = !show;
   }
 
   function selectedReportReason() {
@@ -7847,6 +7885,11 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       });
     if (els.reportBtn)
       els.reportBtn.addEventListener("click", function () {
+        openModal(els.reportModal);
+      });
+    if (els.winnerReportBtn)
+      els.winnerReportBtn.addEventListener("click", function () {
+        els.winnerReportBtn.focus({ preventScroll: true });
         openModal(els.reportModal);
       });
     if (els.confirmReportBtn)
