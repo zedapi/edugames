@@ -8,8 +8,10 @@ use App\Services\Reading\ReadingPassageService;
 use App\Services\Reading\ReadingPassageText;
 use App\Services\Reading\ReadingProbeScorer;
 use App\Services\Reading\ReadingProbeSession;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -232,7 +234,16 @@ it('counts the marks again with the time that was stored', function (): void {
     $before = ReadingProbe::query()->firstOrFail();
 
     $this->travel(29)->minutes();
+    $written = [];
+    DB::listen(function (QueryExecuted $query) use (&$written): void {
+        if (str_starts_with($query->sql, 'update "reading_probes"')) {
+            $written[] = $query->sql;
+        }
+    });
     $response = runEndCorrect($passage, $probe, runEndMarks(40, 6))->assertOk();
+
+    expect($written)->toHaveCount(1)
+        ->and($written[0])->toContain('"started_at" = ?');
 
     expect($response->json('data'))->toMatchArray([
         'saved' => true,

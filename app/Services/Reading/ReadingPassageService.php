@@ -340,9 +340,10 @@ class ReadingPassageService
         ]);
 
         // Every column, changed or not: a save of the changed ones only would leave the
-        // counts of another correction made at the same moment beside these marks.
+        // counts of another correction made at the same moment beside these marks. The start
+        // is written as it was: a host may move an unnamed first timestamp to now.
         $probe->newQuery()->whereKey($probe->getKey())->update(Arr::only($probe->getAttributes(), [
-            'marks', 'words_read', 'errors_count', 'correct_count', 'wcpm', 'accuracy',
+            'marks', 'words_read', 'errors_count', 'correct_count', 'wcpm', 'accuracy', 'started_at',
         ]));
         $probe->syncOriginal();
     }
