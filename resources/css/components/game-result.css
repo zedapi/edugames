@@ -1,0 +1,399 @@
+.game-result {
+  --result-pad-top: 60px;
+  --result-pad-bottom: max(16px, env(safe-area-inset-bottom));
+  --result-pad-inline: 16px;
+  position: fixed;
+  inset: 0;
+  z-index: 100120;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding:
+    max(var(--result-pad-top), env(safe-area-inset-top))
+    max(var(--result-pad-inline), env(safe-area-inset-right))
+    var(--result-pad-bottom)
+    max(var(--result-pad-inline), env(safe-area-inset-left));
+  background: rgba(11, 18, 32, 0.92);
+  color: #fff;
+  outline: none;
+}
+
+.game-result[hidden] {
+  display: none;
+}
+
+body:has(.game-result:not([hidden])) .edugames-cookie-consent {
+  visibility: hidden;
+}
+
+.game-result__window {
+  width: min(560px, 100%);
+  display: grid;
+  gap: 24px;
+  animation: game-result-in 0.24s ease-out both;
+}
+
+.game-result__summary {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+
+.game-result__trophy {
+  color: #fcd34d;
+}
+
+.game-result__trophy svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+
+.game-result:not([data-tone='won']) .game-result__trophy {
+  display: none;
+}
+
+.game-result__eyebrow {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.game-result__title {
+  max-width: 100%;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(28px, 7vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.game-result__message {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.game-result__teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(320px, 100%);
+  margin-top: 14px;
+}
+
+.game-result__team {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 10px 10px;
+  border: 2px solid var(--result-team);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.game-result__team--1 {
+  --result-team: #38bdf8;
+}
+
+.game-result__team--2 {
+  --result-team: #fb7185;
+}
+
+.game-result__score {
+  color: #fff;
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.game-result__team-name {
+  max-width: 100%;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.game-result__choices {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.game-result__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.game-result__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.game-result__action:hover {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.game-result__action:focus-visible,
+.game-result__link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.game-result__action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.game-result__action--main {
+  border-color: #465fff;
+  background: #465fff;
+}
+
+.game-result__action--main:hover {
+  border-color: #3641f5;
+  background: #3641f5;
+}
+
+.game-result__action.is-copied {
+  border-color: #4ade80;
+  background: rgba(34, 197, 94, 0.22);
+}
+
+.game-result__action svg,
+.game-result__link svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+
+.game-result__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+.game-result__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.game-result__link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.game-result__notice {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 7px 12px;
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  border-radius: 12px;
+  background: #78350f;
+  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.game-result__notice[hidden] {
+  display: none;
+}
+
+.game-result__notice[data-state='pending'] {
+  border-color: rgba(148, 163, 184, 0.45);
+  background: #1e293b;
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.game-result__notice-state {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-result__notice[data-state='pending'] .game-result__notice-state--pending,
+.game-result__notice[data-state='failed'] .game-result__notice-state--failed,
+.game-result__notice[data-state='earlier'] .game-result__notice-state--earlier {
+  display: inline-flex;
+}
+
+.game-result__notice svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+@media (max-height: 640px) {
+  .game-result__window {
+    gap: 16px;
+  }
+
+  .game-result__trophy svg {
+    width: 44px;
+    height: 44px;
+  }
+
+  .game-result__title {
+    font-size: 28px;
+  }
+
+  .game-result__message {
+    font-size: 15px;
+  }
+
+  .game-result__teams {
+    margin-top: 6px;
+  }
+
+  .game-result__team {
+    padding-block: 8px;
+    border-radius: 16px;
+  }
+
+  .game-result__score {
+    font-size: 30px;
+  }
+
+  .game-result__action {
+    min-height: 48px;
+  }
+
+  .game-result__choices {
+    gap: 6px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 480px) {
+  .game-result {
+    --result-pad-top: 48px;
+    --result-pad-bottom: 8px;
+  }
+
+  .game-result__window {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 20px;
+    width: min(720px, 100%);
+  }
+
+  .game-result__trophy {
+    display: none;
+  }
+
+  .game-result__title {
+    font-size: 26px;
+  }
+
+  .game-result__action {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+}
+
+@container (max-width: 380px) {
+  .game-result__action {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}
+
+@container (max-width: 260px) {
+  .game-result__action {
+    font-size: 13px;
+  }
+
+  .game-result__links {
+    gap: 0 4px;
+  }
+
+  .game-result__link {
+    gap: 6px;
+    padding: 0 8px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+  .game-result__summary {
+    gap: 2px;
+  }
+
+  .game-result__title {
+    font-size: 22px;
+  }
+
+  .game-result__message {
+    font-size: 14px;
+  }
+}
+
+@keyframes game-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-result__window {
+    animation: none;
+  }
+
+  .game-result__action {
+    transition: none;
+  }
+}

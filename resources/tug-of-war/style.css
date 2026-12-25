@@ -1,6 +1,7 @@
 @import '../../public/fonts/app-onest/fonts.css';
 @import '../css/components/game-view-controls.css';
 @import '../css/components/game-play-topbar.css';
+@import '../css/components/game-result.css';
 
 :root {
   --telegram-blue: #0088cc;
@@ -1894,259 +1895,32 @@ body[data-game-mode="math"] .compare-btn[data-compare=">"] {
 }
 
 
-/* Viewport-wide dim: the overlay sits outside the scaled .game-stage so this
-   covers the whole screen (including the shell padding) instead of only the
-   board box. Stays under the view controls so Home/settings remain reachable
-   on the result screen. */
-.winner-overlay {
-  position: fixed;
-  inset: 0;
-  display: none;
-  align-items: safe center;
-  justify-content: center;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: clamp(18px, 2.5vw, 26px);
-  background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: none;
-  z-index: 1000;
-}
-
-/* When the game is over, the live timer sits behind the winner trophy and
-   is only half visible — hide it so the result screen stays clean. */
-body.is-tug-game-over .timer-display {
+body.is-tug-game-over .timer-display,
+body.is-tug-result-open .calculator-panel > * {
   visibility: hidden;
 }
 
-.winner-card {
-  position: relative;
-  width: min(560px, 100%);
-  color: #fff;
-  pointer-events: auto;
-}
-
-.winner-card__shell {
-  border-radius: 28px;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-  padding: clamp(12px, 2vw, 20px);
-}
-
-.winner-team-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "main";
-  align-items: stretch;
-  gap: 0;
-}
-
-.winner-card__main {
-  grid-area: main;
-  display: grid;
-  gap: 14px;
-  align-content: center;
-}
-
-.winner-card__hero {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-}
-
-.winner-card__copy {
-  display: grid;
-  gap: 6px;
-}
-
-.winner-eyebrow {
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 3px 16px rgba(15, 23, 42, 0.55);
-}
-
-.trophy-animation {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  height: auto;
-  background: transparent;
-  box-shadow: none;
-  color: #fff;
-  backdrop-filter: none;
-}
-
-.trophy-animation svg {
-  width: clamp(58px, 5.6vw, 76px);
-  height: clamp(58px, 5.6vw, 76px);
-}
-
-.winner-title {
-  font-size: clamp(30px, 4vw, 44px);
-  font-weight: 900;
-  line-height: 1.04;
-  text-shadow: 0 8px 22px rgba(15, 23, 42, 0.52);
-}
-
-.winner-message {
-  font-size: clamp(15px, 2vw, 18px);
-  color: rgba(255, 255, 255, 0.94);
-  text-shadow: 0 3px 14px rgba(15, 23, 42, 0.5);
-}
-
-.winner-save-notice {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  width: fit-content;
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 auto;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: rgba(120, 53, 15, 0.86);
-  border: 1px solid rgba(253, 230, 138, 0.45);
-  color: #fef3c7;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-align: left;
-}
-
-.winner-save-notice[hidden] {
+body.is-tug-result-open #homeBtn {
   display: none;
 }
 
-.winner-save-notice[data-state="pending"] {
-  background: rgba(15, 23, 42, 0.82);
-  border-color: rgba(148, 163, 184, 0.45);
-  color: #e2e8f0;
-  font-weight: 500;
+#gameBoard:focus {
+  outline: none;
 }
 
-.winner-save-notice__state {
-  display: none;
-  align-items: center;
-  gap: 8px;
+#winnerDisplay {
+  --result-pad-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--gvc-size) + 12px);
 }
 
-.winner-save-notice[data-state="pending"] .winner-save-notice__state--pending,
-.winner-save-notice[data-state="failed"] .winner-save-notice__state--failed,
-.winner-save-notice[data-state="earlier"] .winner-save-notice__state--earlier {
-  display: inline-flex;
+body.is-tug-result-open .view-controls {
+  --gvc-offset-bottom: max(12px, env(safe-area-inset-bottom));
 }
 
-.winner-save-notice svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-
-.winner-scoreline {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(12px, 2vw, 20px);
-  flex-wrap: wrap;
-}
-
-.winner-scoreline__team {
-  min-width: clamp(96px, 12vw, 112px);
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-}
-
-.winner-scoreline__value {
-  width: clamp(72px, 8vw, 82px);
-  height: clamp(72px, 8vw, 82px);
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  font-size: clamp(34px, 3.4vw, 42px);
-  font-weight: 900;
-  line-height: 1;
-  color: #fff;
-  background: transparent;
-  border: 2px solid transparent;
-  box-shadow: none;
-}
-
-.winner-scoreline__team--left .winner-scoreline__value {
-  border-color: rgba(34, 193, 255, 0.95);
-}
-
-.winner-scoreline__team--right .winner-scoreline__value {
-  border-color: rgba(255, 88, 88, 0.95);
-}
-
-.winner-scoreline__label {
-  font-size: clamp(14px, 1.6vw, 16px);
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.96);
-  text-align: center;
-  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.34);
-}
-
-.winner-scoreline__divider {
-  font-size: clamp(26px, 3vw, 38px);
-  font-weight: 900;
-  color: rgba(255, 255, 255, 0.72);
-  line-height: 1;
-}
-
-.winner-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.winner-action-btn {
-  min-height: 50px;
-  width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: transparent !important;
-  color: #fff;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-.winner-action-btn:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.34);
-}
-
-.winner-action-btn svg,
 .primary-btn svg,
 .secondary-btn svg {
   width: 17px;
   height: 17px;
   flex: none;
-}
-
-.secondary-btn--ghost.is-copied {
-  background: rgba(34, 197, 94, 0.18);
-  border-color: rgba(74, 222, 128, 0.42);
-  color: #dcfce7;
-}
-
-.winner-action-btn--link {
-  text-decoration: none;
-}
-
-/* A lone action (e.g. Instagram) spans the full row so it stays centered. */
-.winner-action-btn--full {
-  grid-column: 1 / -1;
 }
 
 /* Confetti */
@@ -2259,10 +2033,6 @@ body.is-tug-game-over .timer-display {
   .quiz-keypad[data-layout="stack"] {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(var(--quiz-row-min), 1fr);
-  }
-
-  .winner-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2599,49 +2369,6 @@ body.is-tug-game-over .timer-display {
     min-height: clamp(104px, 16svh, 140px);
     max-height: clamp(118px, 20svh, 156px);
     padding: 12px 10px 10px;
-  }
-
-  .winner-overlay {
-    padding: 8px;
-  }
-
-  .winner-card__shell {
-    padding: 10px;
-  }
-
-  .winner-card__main {
-    gap: 10px;
-  }
-
-  .winner-card__hero {
-    gap: 4px;
-  }
-
-  /* Bigger celebration trophy on phones. */
-  .trophy-animation {
-    font-size: clamp(78px, 18vw, 108px);
-  }
-
-  .winner-title {
-    font-size: clamp(26px, 7vw, 34px);
-  }
-
-  .winner-scoreline {
-    gap: 8px;
-  }
-
-  .winner-stats {
-    grid-template-columns: 1fr;
-  }
-
-  /* Keep actions in two compact columns so the result panel stays short. */
-  .winner-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .winner-action-btn {
-    min-height: 44px;
   }
 }
 
@@ -3277,27 +3004,6 @@ html.dark .lang-menu .lang-btn.active {
   .demo-about__chevron { transition: none; }
 }
 
-@media (max-height: 540px) {
-  .winner-overlay {
-    padding-top: 64px;
-  }
-
-  .winner-card {
-    position: static;
-  }
-
-  .winner-save-notice {
-    top: 8px;
-    bottom: auto;
-    left: 8px;
-    right: 8px;
-    max-width: calc(100% - 16px);
-    padding: 6px 10px;
-    font-size: 13px;
-    line-height: 1.35;
-  }
-}
-
 .game-play-topbar {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
@@ -3372,7 +3078,7 @@ html.dark .lang-menu .lang-btn.active {
     font-size: 16px;
   }
 
-  body:not(.tug-modal-open, .is-tug-game-over) .view-controls {
+  body:not(.tug-modal-open, .is-tug-result-open) .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
     --gvc-offset-bottom: max(6px, env(safe-area-inset-bottom), var(--gvc-consent-clearance));
@@ -3390,7 +3096,7 @@ html.dark .lang-menu .lang-btn.active {
     pointer-events: auto;
   }
 
-  body:not(.tug-modal-open, .is-tug-game-over) .view-controls-panel {
+  body:not(.tug-modal-open, .is-tug-result-open) .view-controls-panel {
     bottom: calc(100% + var(--gvc-gap));
     left: calc(50% - 50vw + 12px);
     width: calc(100vw - 24px);
@@ -3401,7 +3107,7 @@ html.dark .lang-menu .lang-btn.active {
     max-height: calc(100dvh - var(--game-bg-sheet-offset) - 8px);
   }
 
-  body:is(.tug-modal-open, .is-tug-game-over) .view-controls {
+  body:is(.tug-modal-open, .is-tug-result-open) .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
     --gvc-offset-inline: max(8px, env(safe-area-inset-left));
@@ -3413,104 +3119,32 @@ html.dark .lang-menu .lang-btn.active {
     flex-flow: column nowrap;
   }
 
-  body:is(.tug-modal-open, .is-tug-game-over) .view-group--primary {
+  body.is-tug-result-open .view-controls {
+    --game-bg-sheet-offset: 56px;
+    top: auto;
+    bottom: 8px;
+  }
+
+  body:is(.tug-modal-open, .is-tug-result-open) .view-group--primary {
     flex-direction: column;
   }
 
-  body:is(.tug-modal-open, .is-tug-game-over) .view-controls-panel {
+  body:is(.tug-modal-open, .is-tug-result-open) .view-controls-panel {
     bottom: 0;
     left: calc(100% + var(--gvc-gap));
     width: calc(100vw - 72px);
     justify-content: flex-start;
   }
 
-  body:is(.tug-modal-open, .is-tug-game-over) .lang-menu {
+  body:is(.tug-modal-open, .is-tug-result-open) .lang-menu {
     bottom: 0;
     inset-inline: calc(100% + var(--gvc-gap)) auto;
     transform-origin: bottom left;
   }
 
-  .winner-overlay {
-    padding:
-      48px
-      max(56px, env(safe-area-inset-right) + 48px)
-      calc(8px + var(--gvc-consent-clearance))
-      max(56px, env(safe-area-inset-left) + 48px);
-    background: rgba(15, 23, 42, 0.76);
-  }
-
-  body.is-tug-game-over :is(.calculator-panel, .arena-container) > * {
-    visibility: hidden;
-  }
-
-  .winner-card {
-    width: min(680px, 100%);
-  }
-
-  .winner-card__shell {
-    padding: 0;
-  }
-
-  .winner-card__main {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    align-items: center;
-    gap: 8px 20px;
-  }
-
-  .winner-actions {
-    grid-area: 1 / 2 / span 2;
-    gap: 8px;
-  }
-
-  .winner-action-btn {
-    min-height: 44px;
-    padding: 6px 8px;
-    font-size: 14px;
-    line-height: 1.2;
-  }
-
-  .winner-card__hero,
-  .winner-card__copy {
-    gap: 2px;
-  }
-
-  .trophy-animation {
-    display: none;
-  }
-
-  .winner-title {
-    font-size: 26px;
-    overflow-wrap: anywhere;
-  }
-
-  .winner-message {
-    font-size: 14px;
-  }
-
-  .winner-scoreline {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .winner-scoreline__team {
-    flex: 1 1 0;
-    min-width: 0;
-    gap: 4px;
-  }
-
-  .winner-scoreline__value {
-    width: 52px;
-    height: 48px;
-    border-radius: 14px;
-    font-size: 28px;
-  }
-
-  .winner-scoreline__label {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  #winnerDisplay {
+    --result-pad-bottom: 8px;
+    --result-pad-inline: 56px;
   }
 
   .modal-overlay {
@@ -3639,7 +3273,7 @@ html.dark .lang-menu .lang-btn.active {
     grid-column: 1 / -1;
   }
 
-  body:not(.tug-modal-open, .is-tug-game-over) .lang-menu {
+  body:not(.tug-modal-open, .is-tug-result-open) .lang-menu {
     inset-inline: auto 0;
     transform-origin: bottom right;
   }
@@ -3809,7 +3443,7 @@ html.dark .lang-menu .lang-btn.active {
     grid-template-columns: minmax(0, 1fr) minmax(128px, 22vw) minmax(0, 1fr);
   }
 
-  body:not(.tug-modal-open, .is-tug-game-over) .view-controls {
+  body:not(.tug-modal-open, .is-tug-result-open) .view-controls {
     --gvc-gap: 4px;
   }
 
