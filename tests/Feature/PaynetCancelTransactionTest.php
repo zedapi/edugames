@@ -11,7 +11,10 @@ use App\Models\Subscription;
 use App\Models\User;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Str;
+use Monolog\Handler\NullHandler;
+use Illuminate\Support\Facades\Log;
 
 uses(RefreshDatabase::class);
 
@@ -263,6 +266,80 @@ it('drops a reversed payment from the reconciliation statement', function (): vo
 
     $statement()->assertOk()->assertJsonCount(0, 'result.statements');
 });
+
+/**
+ * @param  array<int, int>  $externalIds
+ */
+function paynetStatementOf(array $externalIds): Illuminate\Testing\TestResponse
+{
+    [, $payment] = paynetCancelScenario('7300000');
+    PaymentTransaction::query()->where('payment_id', $payment->getKey())->delete();
+
+    foreach (array_chunk($externalIds, 500) as $chunk) {
+        PaymentTransaction::query()->insert(array_map(fn (int $externalId): array => [
+            'payment_id' => $payment->getKey(),
+            'provider_id' => $payment->provider_id,
+            'external_id' => (string) $externalId,
+            'type' => 'charge',
+            'status' => 'paid',
+            'amount_minor' => 100,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], $chunk));
+    }
+
+    return test()
+        ->withBasicAuth('paynet-user', 'paynet-pass')
+        ->postJson('/payments/paynet/webhook', [
+            'jsonrpc' => '2.0',
+            'id' => 903,
+            'method' => 'GetStatement',
+            'params' => [
+                'serviceId' => 'paynet-service',
+                'dateFrom' => now()->toDateString(),
+                'dateTo' => now()->toDateString(),
+            ],
+        ])
+        ->assertOk();
+}
+
+function paynetStatementWarnings(): ArrayObject
+{
+    config()->set('logging.channels.paynet_statement_capture', ['driver' => 'monolog', 'handler' => NullHandler::class, 'level' => 'debug']);
+    Log::setDefaultDriver('paynet_statement_capture');
+    $warnings = new ArrayObject;
+    Log::listen(function (MessageLogged $message) use ($warnings): void {
+        if ($message->level === 'warning') {
+            $warnings->append([$message->message, $message->context]);
+        }
+    });
+
+    return $warnings;
+}
+
+it('lists the statement in the order the charges were recorded', function (): void {
+    $warnings = paynetStatementWarnings();
+    $response = paynetStatementOf([7300009, 7300003, 7300007, 7300001]);
+
+    expect($response->json('result.statements.*.transactionId'))->toBe([7300009, 7300003, 7300007, 7300001])
+        ->and(array_keys($response->json('result.statements.0')))->toBe(['amount', 'providerTrnId', 'transactionId', 'timestamp'])
+        ->and($warnings->getArrayCopy())->toBe([]);
+});
+
+it('warns once when a statement reaches its row limit', function (int $charges, int $expected): void {
+    $warnings = paynetStatementWarnings();
+    $response = paynetStatementOf(range(7400001, 7400000 + $charges));
+
+    expect($response->json('result.statements'))->toHaveCount(min($charges, 5000))
+        ->and($warnings->getArrayCopy())->toBe(array_fill(0, $expected, [
+            'paynet.statement_row_limit_reached',
+            ['from' => now()->startOfDay()->toDateTimeString(), 'to' => now()->endOfDay()->toDateTimeString(), 'limit' => 5000],
+        ]));
+})->with([
+    'one below the limit' => [4999, 0],
+    'at the limit' => [5000, 1],
+    'above the limit' => [5001, 1],
+]);
 
 it('answers an unknown cancellation target with code 203', function (): void {
     paynetCancelScenario('7100007');
