@@ -386,25 +386,22 @@ class OrganizationInvoiceService
         $year = now()->format('Y');
         $key = 'org_invoice_seq_'.$year;
 
-        $setting = AppSetting::query()
+        $counter = AppSetting::query()
             ->where('group', 'organizations')
-            ->where('key', $key)
-            ->lockForUpdate()
-            ->first();
+            ->where('key', $key);
 
-        if (! $setting instanceof AppSetting) {
-            $setting = AppSetting::query()->create([
+        if (! $counter->clone()->exists()) {
+            AppSetting::query()->insertOrIgnore([
                 'group' => 'organizations',
                 'key' => $key,
                 'type' => 'integer',
-                'value' => 0,
+                'value' => json_encode(0),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
-
-            $setting = AppSetting::query()
-                ->whereKey($setting->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
         }
+
+        $setting = $counter->lockForUpdate()->firstOrFail();
 
         $next = ((int) $setting->value) + 1;
         $setting->forceFill(['value' => $next])->save();

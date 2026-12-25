@@ -2,6 +2,7 @@
 
 use App\Enums\OrganizationInvoiceStatus;
 use App\Filament\Resources\Payments\Pages\ListPayments;
+use App\Models\AppSetting;
 use App\Models\OrganizationBillingProfile;
 use App\Models\Payment;
 use App\Models\Subscription;
@@ -13,7 +14,9 @@ use App\Services\Organizations\OrganizationQuoteService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
@@ -228,4 +231,45 @@ it('stores the longest bank reference the form accepts without losing a characte
 
     expect(mb_strlen((string) $payment->external_transaction_id))->toBeLessThanOrEqual(255)
         ->and(OrganizationInvoiceService::typedReference($payment))->toBe($reference);
+});
+
+it('starts the yearly invoice counter at one and keeps a single counter row', function (): void {
+    $this->travelTo('2031-01-02 10:00:00');
+
+    [, , $first] = issuedInvoice(3);
+    [, , $second] = issuedInvoice(3);
+
+    $counter = AppSetting::query()->where('group', 'organizations')->where('key', 'org_invoice_seq_2031')->get();
+
+    expect($first->number)->toBe('EG-2031-000001')
+        ->and($second->number)->toBe('EG-2031-000002')
+        ->and($counter)->toHaveCount(1)
+        ->and($counter->first()->value)->toBe(2)
+        ->and($counter->first()->type)->toBe('integer')
+        ->and($counter->first()->created_at)->not->toBeNull();
+});
+
+// SQLite has no row locks, so the other writer is played by a row that appears right after the first counter lookup.
+it('issues an invoice when another writer creates the yearly counter at the same moment', function (): void {
+    $this->travelTo('2031-01-02 10:00:00');
+    $appeared = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$appeared): void {
+        if ($appeared || ! str_starts_with($query->sql, 'select') || ! in_array('org_invoice_seq_2031', $query->bindings, true)) {
+            return;
+        }
+
+        $appeared = true;
+        DB::table('app_settings')->insert([
+            'group' => 'organizations',
+            'key' => 'org_invoice_seq_2031',
+            'type' => 'integer',
+            'value' => '1',
+        ]);
+    });
+
+    [, , $invoice] = issuedInvoice(3);
+
+    expect($appeared)->toBeTrue()
+        ->and($invoice->number)->toBe('EG-2031-000002');
 });
