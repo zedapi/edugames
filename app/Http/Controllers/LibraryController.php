@@ -181,7 +181,7 @@ class LibraryController extends Controller
         $names = [];
 
         foreach ($book->grades as $row) {
-            $number = $row->grade?->number ?? $row->grade_number;
+            $number = $row->grade->number ?? $row->grade_number;
 
             if ($number !== null) {
                 $numbers[] = (int) $number;
