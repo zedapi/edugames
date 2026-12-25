@@ -590,12 +590,11 @@
             </div>
 
             <div class="view-group view-group--audio" id="audioControlsGroup" role="group" aria-label="Sound controls">
-                <span class="game-settings__tile game-settings__tile--sound" aria-hidden="true"><x-menu.icon name="volume-high" /></span>
-                <span class="game-settings__label" id="soundRowLabel">{{ __('tug_of_war.soundRowLabel') }}</span>
                 <button class="view-btn game-settings__sound" id="audioToggleBtn" type="button" aria-label="Mute sound" title="Mute / Unmute">
                     <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
                     <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
                 </button>
+                <span class="game-settings__label" id="soundRowLabel">{{ __('tug_of_war.soundRowLabel') }}</span>
                 <div class="game-settings__stepper">
                     <button class="view-btn" id="volumeDownBtn" type="button" aria-label="Volume down" title="Volume down">
                         <x-menu.icon name="minus" aria-hidden="true" />

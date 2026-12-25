@@ -102,7 +102,7 @@ async function faults(page, width, height) {
     }));
 }
 
-for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [740, 360], [844, 390], [1366, 768], [1920, 1080]]) {
+for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [640, 360], [667, 375], [680, 360], [740, 360], [844, 390], [1366, 768], [1920, 1080]]) {
     test.describe(`${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000 });
 
@@ -135,6 +135,56 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
 test.describe('the settings card on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+    for (const [width, columns] of [[320, 4], [360, 4], [384, 4], [390, 7], [402, 7]]) {
+        test(`lays the backgrounds ${columns} a row at ${width}, none under 44px, under their name`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await start(page);
+            await openPanel(page);
+
+            const boxes = await page.locator('.game-bg-swatch').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+            expect(boxes.filter((box) => box.width < 44 || box.height < 44)).toEqual([]);
+            expect(boxes.filter((box) => box.top === boxes[0].top)).toHaveLength(columns);
+            expect(boxes[1].left - boxes[0].right).toBeGreaterThanOrEqual(width >= 390 && width < 402 ? 3.9 : 5.9);
+            const head = await page.locator('.game-settings__tile--ground, #backgroundRowLabel')
+                .evaluateAll((nodes) => Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)));
+            expect(boxes[0].top - head).toBeCloseTo(8, 0);
+        });
+    }
+
+    test('starts every name on one line', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+
+        const lefts = await page.locator(`${PANEL} .game-settings__label, ${PANEL} .tug-audio-trigger__text strong`)
+            .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
+        expect(lefts).toHaveLength(5);
+        expect(new Set(lefts).size).toBe(1);
+        expect(await page.locator('#audioControlsGroup').evaluate((row) => row.firstElementChild.id)).toBe('audioToggleBtn');
+    });
+
+    for (const [name, options, selector] of [
+        ['a quiz option', {}, '#leftQuizKeypad .quiz-btn'],
+        ['a key of the maths keypad', { mode: 'math', operation: '+' }, '#leftMathKeypad .key-btn'],
+    ]) {
+        test(`starts one movement for one tap on ${name}`, async ({ page }) => {
+            await openRound(page, options);
+            const button = page.locator(selector).first();
+            await button.evaluate((node) => {
+                const animate = node.animate.bind(node);
+                window.__animated = 0;
+                node.animate = (...args) => {
+                    window.__animated += 1;
+
+                    return animate(...args);
+                };
+            });
+
+            await button.tap();
+            await page.waitForTimeout(300);
+            expect(await page.evaluate(() => window.__animated)).toBe(1);
+        });
+    }
+
     test('mutes on the first tap and keeps the steppers', async ({ page }) => {
         await start(page);
         await openPanel(page);
@@ -142,6 +192,8 @@ test.describe('the settings card on a phone', () => {
         await page.locator('#audioToggleBtn').tap();
         await expect(page.locator('#audioToggleBtn')).toHaveAttribute('data-audio-state', 'off');
         await expect(page.locator('#volumeLabel')).toHaveText('0%');
+        await expect(page.locator('#audioToggleBtn')).toHaveCSS('background-color', 'rgb(254, 228, 226)');
+        await expect(page.locator('#audioToggleBtn .audio-icon--off')).toBeVisible();
 
         await page.waitForTimeout(3_000);
         await page.locator('#volumeUpBtn').tap();

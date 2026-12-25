@@ -99,6 +99,7 @@ html.dark .view-controls.view-controls--card {
   flex: none;
   width: 36px;
   height: 36px;
+  margin-inline: 4px;
   border: 0;
   border-radius: var(--radius-control, 12px);
   background: color-mix(in srgb, var(--settings-tone) 12%, transparent);
@@ -108,10 +109,6 @@ html.dark .view-controls.view-controls--card {
 .view-controls--card .game-settings__tile svg {
   width: 20px;
   height: 20px;
-}
-
-.view-controls--card .game-settings__tile--sound {
-  --settings-tone: var(--settings-tone-sound);
 }
 
 .view-controls--card .game-settings__tile--size {
@@ -171,14 +168,14 @@ html.dark .view-controls.view-controls--card {
   border-radius: var(--radius-control, 12px);
 }
 
-.view-controls--card .view-controls-panel .view-btn.game-settings__sound {
-  border: 2px solid var(--settings-line);
+.view-controls.view-controls--card .view-controls-panel .view-btn.game-settings__sound {
   border-radius: var(--radius-control, 12px);
+  background: color-mix(in srgb, var(--settings-tone-sound) 12%, transparent);
+  color: var(--settings-tone-sound);
 }
 
-.view-controls--card .view-controls-panel .view-btn.game-settings__sound[data-audio-state="off"] {
-  border-color: #fda29b;
-  background: #fef3f2;
+.view-controls.view-controls--card .view-controls-panel .view-btn.game-settings__sound[data-audio-state="off"] {
+  background: #fee4e2;
   color: #b42318;
 }
 
@@ -259,6 +256,7 @@ html.dark .view-controls.view-controls--card {
   width: 36px;
   height: 36px;
   flex: none;
+  margin-inline: 4px;
   border-radius: var(--radius-control, 12px);
   background: color-mix(in srgb, var(--settings-tone) 12%, transparent);
 }
@@ -337,7 +335,7 @@ html.dark .view-controls.view-controls--card {
 
 .view-controls--card .view-group--background {
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: 8px;
 }
 
 .view-controls.view-controls--card .game-bg-picker--inline {
@@ -347,8 +345,8 @@ html.dark .view-controls.view-controls--card {
 }
 
 .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .view-controls.view-controls--card .game-bg-picker .game-bg-swatch {
@@ -406,6 +404,18 @@ html.dark .view-controls.view-controls--card {
   outline-offset: -3px;
 }
 
+@media (min-width: 390px) and (max-width: 401.98px) {
+  .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 389.98px) {
+  .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 379.98px) {
   .view-controls--card .view-group,
   .view-controls--card .game-settings__row,
@@ -428,7 +438,7 @@ html.dark .view-controls.view-controls--card {
   .view-controls.view-controls--card .view-controls-panel {
     width: min(620px, calc(100vw - 80px));
     padding: 12px;
-    column-gap: 8px;
+    column-gap: 24px;
   }
 
   .view-controls--card .game-settings__head,
@@ -445,12 +455,23 @@ html.dark .view-controls.view-controls--card {
 
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
   .view-controls.view-controls--card .view-controls-panel {
-    grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .view-controls--card .game-settings__head,
   .view-controls--card .view-group--background {
     grid-column: 1 / -1;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 679.98px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .view-controls.view-controls--card .view-controls-panel {
+    grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  }
+
+  .view-controls--card .view-controls-panel .game-settings__tile,
+  .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
+    display: none;
   }
 }
 

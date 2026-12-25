@@ -261,7 +261,7 @@ test.describe('the end of a round', () => {
         await winRound(page);
         await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
         await expect(page.locator(OFFER)).toBeHidden();
-        const stops = await page.locator(`${ACTIONS}, #viewSettingsBtn, #langToggle`).filter({ visible: true }).count();
+        const stops = await page.locator(`${ACTIONS}, #homeBtn, #viewSettingsBtn, #langToggle`).filter({ visible: true }).count();
 
         for (const key of ['Tab', 'Shift+Tab']) {
             const visited = [];
@@ -309,13 +309,13 @@ test.describe('the end of a round', () => {
         const count = await page.locator(ACTIONS).count();
         const visited = new Set();
 
-        for (let step = 0; step < count + 2; step += 1) {
+        for (let step = 0; step < count + 3; step += 1) {
             visited.add(await page.evaluate(() => document.activeElement.id));
             await page.keyboard.press('Tab');
         }
 
-        expect(visited.size).toBe(count + 2);
-        expect([...visited]).toEqual(expect.arrayContaining(['viewSettingsBtn', 'langToggle']));
+        expect(visited.size).toBe(count + 3);
+        expect([...visited]).toEqual(expect.arrayContaining(['homeBtn', 'viewSettingsBtn', 'langToggle']));
         await page.keyboard.press('Escape');
         await expect(winner(page)).toBeVisible();
     });

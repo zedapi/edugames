@@ -309,7 +309,7 @@ class TugOfWarGame {
       {
         layerAbove: () => document.querySelector(OPEN_CONTROLS) !== null,
         beside: () => [
-          ...document.querySelectorAll("#viewSettingsBtn, #langToggle"),
+          ...document.querySelectorAll("#homeBtn, #viewSettingsBtn, #langToggle"),
         ],
         pressGuardMs: 600,
       },
@@ -447,7 +447,7 @@ class TugOfWarGame {
     });
 
     const pressFeedback = (event) => {
-      if (event.type === "click" && event.detail !== 0) return;
+      if (event.type === "click" && !(event.isTrusted && event.detail === 0)) return;
 
       const button = event.target.closest?.(".quiz-btn, .key-btn, .compare-btn");
       if (!button || button.disabled || this.prefersReducedMotion()) return;
@@ -1740,8 +1740,6 @@ class TugOfWarGame {
     if (!btn) return;
 
     const isFs = !!document.fullscreenElement;
-
-    btn.dataset.fullscreenState = isFs ? "exit" : "enter";
 
     btn.setAttribute("aria-checked", isFs ? "true" : "false");
     btn.hidden = !document.fullscreenEnabled;

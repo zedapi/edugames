@@ -150,9 +150,6 @@ body [hidden] {
    view settings stay reachable while the teacher prepares the round. */
 .view-controls {
   --gvc-z: 100140;
-  /* The picker sits in the settings panel, which wraps onto its own row below
-     640px, so the sheet has to clear two control rows rather than one. */
-  --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
 }
 
 .lang-menu__title {
@@ -3014,15 +3011,10 @@ html.dark .lang-menu .lang-btn.active {
     margin-inline: auto;
   }
 
-  .view-controls .game-bg-picker .game-bg-panel {
-    max-height: calc(100dvh - var(--game-bg-sheet-offset) - 8px);
-  }
-
   body:is(.tug-modal-open, .is-tug-result-open) .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
     --gvc-offset-inline: max(8px, env(safe-area-inset-left));
-    --game-bg-sheet-offset: calc(50dvh - 18px);
     top: 0;
     bottom: 0;
     height: max-content;
@@ -3031,7 +3023,6 @@ html.dark .lang-menu .lang-btn.active {
   }
 
   body.is-tug-result-open .view-controls {
-    --game-bg-sheet-offset: 56px;
     top: auto;
     bottom: 8px;
   }
