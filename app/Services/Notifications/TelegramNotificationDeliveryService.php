@@ -97,11 +97,21 @@ class TelegramNotificationDeliveryService
                 $message['parse_mode'],
                 $message['reply_markup'],
             )) {
-                if (in_array($this->client->lastStatus(), [401, 403], true)) {
+                if ($this->client->lastStatus() === 403) {
                     $this->disableConnection($connection);
                     $attempt->markSuppressed('telegram_connection_disabled');
 
                     return;
+                }
+
+                if ($this->client->lastStatus() === 401) {
+                    Log::error('telegram.bot_api.token_refused', [
+                        'delivery_attempt_id' => (int) $attempt->getKey(),
+                    ]);
+
+                    $attempt->markFailed('telegram_token_refused', $this->backoffSeconds($attempt));
+
+                    throw new RuntimeException('telegram_token_refused');
                 }
 
                 $connection->forceFill([
@@ -346,8 +356,9 @@ class TelegramNotificationDeliveryService
     }
 
     /**
-     * A 401/403 from the Bot API is permanent (bot blocked or token revoked for
-     * this chat), so the connection is disabled instead of retried.
+     * A 403 from the Bot API is permanent (the chat blocked the bot), so the
+     * connection is disabled instead of retried. A 401 refuses the application's
+     * own token and says nothing about the chat.
      */
     private function disableConnection(TelegramConnection $connection): void
     {
