@@ -2486,7 +2486,10 @@ io.on("connection", (socket) => {
 
   on(socket, "quiz:reconnect", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket.id, "quiz:reconnect", 20, 15000)) {
+    if (
+      hitRateLimit(socket.id, "quiz:reconnect", 20, 15000) ||
+      hitIpRateLimit(socket, "quiz:reconnect", 300, 60000)
+    ) {
       reply({ ok: false, error: "Juda ko'p urinish." });
       return;
     }
@@ -2509,12 +2512,8 @@ io.on("connection", (socket) => {
     }
 
     const participant = room.participantsById.get(participantId);
-    if (!participant) {
-      reply({ ok: false, error: "Ishtirokchi topilmadi." });
-      return;
-    }
-    if (participant.reconnectToken !== reconnectToken) {
-      reply({ ok: false, error: "Reconnect token noto'g'ri." });
+    if (!participant || participant.reconnectToken !== reconnectToken) {
+      reply({ ok: false, error: "Room topilmadi." });
       return;
     }
 
@@ -2532,7 +2531,10 @@ io.on("connection", (socket) => {
 
   on(socket, "quiz:host:restore", (payload, ack) => {
     const reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket.id, "quiz:host:restore", 20, 15000)) {
+    if (
+      hitRateLimit(socket.id, "quiz:host:restore", 20, 15000) ||
+      hitIpRateLimit(socket, "quiz:host:restore", 300, 60000)
+    ) {
       reply({ ok: false, error: "Juda ko'p urinish." });
       return;
     }
@@ -2558,7 +2560,7 @@ io.on("connection", (socket) => {
       return;
     }
     if (toInt(room.hostUserId, 0, 0) !== uid || !room.host) {
-      reply({ ok: false, error: "Bu room sizga tegishli emas." });
+      reply({ ok: false, error: "Room topilmadi." });
       return;
     }
 
