@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => "Avtomatik uzaytirish to'xtatildi. Joriy tarif muddati o'zgarmaydi.",
+        'cancel_done' => ":plan tarifining avtomatik uzaytirilishi to'xtatildi. Joriy tarif muddati o'zgarmaydi.",
         'cancel_required' => "Bu obunani to'lov provayderi boshqaradi. To'xtatish uchun bekor qilish amalidan foydalaning.",
         'title' => 'Avtomatik uzaytirish',
         'renews_on' => "Keyingi to'lov: :date",
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => "To'lov tekshirilmoqda",
             'message' => "Provider tasdig'i kutilmoqda. Bu bir necha daqiqa olishi mumkin — tasdiqlangach obuna avtomatik faollashadi.",
+        ],
+        'renewing' => [
+            'title' => "Avval avtomatik uzaytirishni to'xtating",
         ],
         'failed' => [
             'title' => "To'lov amalga oshmadi",

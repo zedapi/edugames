@@ -200,6 +200,7 @@ return [
     ],
     'subscription' => [
         'cancel_scheduled' => 'Die automatische Verlängerung wurde beendet. Die Laufzeit des aktuellen Tarifs bleibt unverändert.',
+        'cancel_done' => 'Die automatische Verlängerung des Tarifs :plan wurde beendet. Die Laufzeit des aktuellen Tarifs bleibt unverändert.',
         'cancel_required' => 'Dieses Abonnement wird vom Zahlungsanbieter verwaltet. Nutzen Sie zum Beenden die Kündigungsaktion.',
         'title' => 'Automatische Verlängerung',
         'renews_on' => 'Nächste Zahlung am :date',
@@ -232,6 +233,9 @@ return [
         'pending' => [
             'title' => 'Zahlung wird bestätigt',
             'message' => 'Warten auf die Bestätigung des Anbieters. Das kann einige Minuten dauern — nach der Bestätigung wird das Abonnement automatisch aktiviert.',
+        ],
+        'renewing' => [
+            'title' => 'Beenden Sie zuerst die automatische Verlängerung',
         ],
         'failed' => [
             'title' => 'Zahlung fehlgeschlagen',

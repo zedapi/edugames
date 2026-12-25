@@ -6,6 +6,7 @@
         'withheld' => ['icon' => 'warning', 'tone' => 'error'],
         'licence_deferred' => ['icon' => 'warning', 'tone' => 'error'],
         'pending' => ['icon' => 'clock', 'tone' => 'brand'],
+        'renewing' => ['icon' => 'refresh', 'tone' => 'brand'],
         'failed' => ['icon' => 'warning', 'tone' => 'error'],
         'cancelled' => ['icon' => 'x', 'tone' => 'error'],
         'expired' => ['icon' => 'clock', 'tone' => 'gray'],
@@ -31,7 +32,10 @@
     $amountCurrency = (string) ($intent?->currency ?: 'UZS');
     $amount = $intent ? \App\Support\Money::fromMinor((int) $intent->amount_minor, $amountCurrency) : null;
     $hasAmount = $amount !== null && $amount !== '';
-    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending', 'overtaken'], true);
+    $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending', 'renewing', 'overtaken'], true);
+    $stateMessage = $state === 'renewing'
+        ? __('billing.errors.provider_subscription_active', ['link' => __('billing.history_title')])
+        : __('billing.result.'.$state.'.message');
 
     $subscription = $subscription ?? null;
     $payment = $payment ?? null;
@@ -58,6 +62,10 @@
         ],
         'overtaken' => [
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => true, 'icon' => 'clipboard-list'],
+            ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => false, 'icon' => 'support'],
+        ],
+        'renewing' => [
+            ['label' => __('billing.history_title'), 'href' => \App\Support\Localization::path('/payments').'#auto', 'primary' => true, 'icon' => 'clipboard-list'],
             ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'primary' => false, 'icon' => 'support'],
         ],
         'pending' => [
@@ -94,7 +102,7 @@
                             <h1 class="dashboard-page-title">{{ __('billing.result.'.$state.'.title') }}</h1>
                         </div>
                     </div>
-                    <p class="dashboard-page-subtitle">{{ __('billing.result.'.$state.'.message') }}</p>
+                    <p class="dashboard-page-subtitle">{{ $stateMessage }}</p>
                     @if (in_array($state, ['pending', 'expired', 'overtaken'], true))
                         @error('intent')
                             <p class="mt-2 flex items-start gap-1.5 text-sm text-error-600 dark:text-error-400" role="alert">
