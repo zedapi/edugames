@@ -45,6 +45,7 @@ return [
         // Entering the site as another administrator is the owner's own capability, so the
         // account that holds it is a constant rather than something an operator can set.
         'administrator_actor_id' => 2,
+        'max_minutes' => 60,
     ],
 
     'second_factor' => [

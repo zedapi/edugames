@@ -27,11 +27,18 @@ class NotificationPolicy
 
     public function update(User $user, Notification $notification): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user)
+            && ($user->isSuperAdmin() || $this->isAuthor($user, $notification));
     }
 
     public function delete(User $user, Notification $notification): bool
     {
         return $user->isSuperAdmin() && $this->viewAny($user);
+    }
+
+    private function isAuthor(User $user, Notification $notification): bool
+    {
+        return $notification->sender_type === User::class
+            && (int) $notification->sender_id === (int) $user->getKey();
     }
 }

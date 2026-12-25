@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Freshness of the current session's proof of identity. Takeover-sensitive
@@ -16,6 +17,14 @@ final class RecentAuthentication
     public static function stamp(Request $request): void
     {
         $request->session()->put(self::SESSION_KEY, now()->timestamp);
+    }
+
+    public static function recordFailure(Request $request, string $action): void
+    {
+        Log::warning('auth.step_up.failed', [
+            'user_id' => $request->user()?->getAuthIdentifier(),
+            'action' => $action,
+        ]);
     }
 
     public static function forget(Request $request): void

@@ -81,6 +81,33 @@ function actingAsRecently(object $test, \App\Models\User $user): object
     ]);
 }
 
+/**
+ * The session an administrator holds while inside another account.
+ *
+ * @return array<string, int|string|null>
+ */
+function impersonationSession(\App\Models\User $administrator, \App\Models\User $target, array $overrides = []): array
+{
+    config()->set('admin.impersonation.administrator_actor_id', 9_999_999);
+
+    if (! $administrator->isSuperAdmin()) {
+        test()->seed(\Database\Seeders\RolesAndPermissionsSeeder::class);
+        $administrator->assignRole(config('admin.roles.superadmin'));
+    }
+
+    return array_merge([
+        'admin.impersonator_id' => $administrator->getKey(),
+        'admin.impersonator_name' => $administrator->name,
+        'admin.impersonation_target_id' => $target->getKey(),
+        'admin.impersonation_started_at' => now()->timestamp,
+        'admin.impersonation_epoch' => hash_hmac(
+            'sha256',
+            $administrator->getAuthPassword().'|'.$administrator->getRememberToken(),
+            (string) config('app.key'),
+        ),
+    ], $overrides);
+}
+
 function fakeAnalyticsRedis(): object
 {
     $redis = new class

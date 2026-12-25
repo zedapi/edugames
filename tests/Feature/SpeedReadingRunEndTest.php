@@ -309,11 +309,7 @@ it('keeps an administrator who has entered as a user from rewriting that user\'s
     $stored = ReadingProbe::query()->sole()->getAttributes();
     $administrator = User::factory()->create();
 
-    $this->withSession([
-        'admin.impersonator_id' => $administrator->getKey(),
-        'admin.impersonator_name' => $administrator->name,
-        'admin.impersonation_target_id' => $reader->getKey(),
-    ]);
+    $this->withSession(impersonationSession($administrator, $reader));
     runEndCorrect($passage, $probe, runEndMarks(5))
         ->assertStatus(403)
         ->assertJsonPath('code', 'impersonation_blocked')
@@ -334,11 +330,7 @@ it('scores an administrator\'s reading inside a user\'s account and leaves that 
     $passage = runEndPassage();
     $administrator = User::factory()->create();
 
-    $this->withSession([
-        'admin.impersonator_id' => $administrator->getKey(),
-        'admin.impersonator_name' => $administrator->name,
-        'admin.impersonation_target_id' => $reader->getKey(),
-    ]);
+    $this->withSession(impersonationSession($administrator, $reader));
     $token = runEndStart($passage);
     $this->travel(30)->seconds();
     runEndSubmit($passage, $token, runEndMarks(10))

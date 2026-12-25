@@ -5,7 +5,6 @@ use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Services\Billing\PremiumOfferService;
@@ -267,7 +266,7 @@ it('counts no surface while an administrator is impersonating the holder', funct
 
     $this->recorded = [];
 
-    $response = $this->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+    $response = $this->withSession(impersonationSession($admin, $buyer))
         ->actingAs($buyer)
         ->get('/uz/games/create?game=tug-of-war');
 

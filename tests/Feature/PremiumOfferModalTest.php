@@ -4,7 +4,6 @@ use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Billing\PremiumOfferService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -410,7 +409,7 @@ it('leaves the offer in granted while an administrator is impersonating the hold
     expect($offer)->toBeInstanceOf(PremiumOffer::class)
         ->and($offer->status)->toBe(PremiumOffer::STATUS_GRANTED);
 
-    $this->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+    $this->withSession(impersonationSession($admin, $this->buyer))
         ->actingAs($this->buyer)
         ->get(route('dashboard', ['locale' => 'uz']))
         ->assertOk()

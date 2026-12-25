@@ -822,6 +822,11 @@ return [
             'user_erased' => 'The closed account was erased after its restore window.',
             'user_verified' => 'The user was verified.',
             'user_unverified' => 'The verification badge was removed.',
+            'notification_updated' => 'A sent notification was edited.',
+            'withdrawal_created' => 'A withdrawal was created.',
+            'withdrawal_updated' => 'A withdrawal was edited.',
+            'withdrawal_deleted' => 'A withdrawal was deleted.',
+            'withdrawal_restored' => 'A deleted withdrawal was restored.',
         ],
         'actions' => [
             'settings.updated' => 'Settings updated',
@@ -851,6 +856,11 @@ return [
             'user.unbanned' => 'Unbanned',
             'user.unverified' => 'Verification removed',
             'user.verified' => 'Verified',
+            'notification.updated' => 'Notification edited',
+            'withdrawal.created' => 'Withdrawal created',
+            'withdrawal.updated' => 'Withdrawal edited',
+            'withdrawal.deleted' => 'Withdrawal deleted',
+            'withdrawal.restored' => 'Withdrawal restored',
         ],
         'user_actions' => [
             'auth.login.success' => 'Signed in',

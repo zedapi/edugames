@@ -8,7 +8,6 @@ use App\Models\AiSupportSession;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Support\Ai\AiSupportAttemptRunner;
 use App\Services\Support\Ai\AiSupportOrchestrator;
 use App\Services\Support\SupportTicketService;
@@ -117,7 +116,7 @@ it('G1-11 sends nothing to the provider when the text holds a secret and hands t
 it('G1-09 keeps an impersonating admin off the AI path on create', function (): void {
     Ai::enable();
     Http::fake();
-    $this->partialMock(AdminImpersonationService::class, fn ($mock) => $mock->shouldReceive('isActive')->andReturn(true));
+    $this->withSession(impersonationSession(User::factory()->create(), $this->user));
 
     $ticket = Ai::createTicket($this->user);
 
@@ -134,7 +133,7 @@ it('G1-23 refuses an AI turn on a reply the gate rejects and never calls the pro
     $payload = ['message' => 'And how do I share it with students?'];
 
     match ($case) {
-        'impersonation' => $this->partialMock(AdminImpersonationService::class, fn ($mock) => $mock->shouldReceive('isActive')->andReturn(true)),
+        'impersonation' => $this->withSession(impersonationSession(User::factory()->create(), $this->user)),
         'mode lowered' => AiSupportRollout::query()->whereKey(1)->update(['mode' => 'shadow']),
         'env off' => config()->set('ai_support.enabled', false),
         'redactor' => $payload['message'] = 'My card 4111 1111 1111 1111 please check',
