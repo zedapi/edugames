@@ -71,6 +71,7 @@ use App\Services\Library\LibraryCdnReadMemo;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationMeter;
 use App\Services\Materials\AiMaterialAttemptState;
+use App\Services\Media\CdnTimeBudget;
 use App\Support\ApiResponse;
 use App\Support\GuestBinding;
 use App\Support\RequestCountry;
@@ -131,6 +132,10 @@ class AppServiceProvider extends ServiceProvider
         // One CDN read per asset per request. The management service is resolved fresh per
         // admin-table row, so an instance memo would not bound the call.
         $this->app->scoped(LibraryCdnReadMemo::class);
+
+        $this->app->scoped(CdnTimeBudget::class, fn (): CdnTimeBudget => new CdnTimeBudget(
+            $this->app->runningInConsole() ? null : CdnTimeBudget::webSeconds(),
+        ));
     }
 
     /**

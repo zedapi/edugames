@@ -2653,6 +2653,12 @@ class GameContentService
             throw MediaAssetReferences::unusable($errorKey, $item === null ? null : $item(), $e->reason, $e->reference);
         } catch (CdnMediaRefused $e) {
             throw MediaAssetReferences::unusable($errorKey, $item === null ? null : $item(), $e->reason, $e->reference());
+        } catch (\RuntimeException $exception) {
+            if ($exception->getMessage() !== 'cdn_media_upload_failed') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([$errorKey => __('uploads.image_upload_failed')]);
         }
 
         return $claimed instanceof MediaAsset

@@ -387,7 +387,13 @@ class CdnMediaClient
      */
     private function send(User $user, string $method, string $path, array $permissions, Closure $dispatch): Response
     {
+        $budget = app(CdnTimeBudget::class);
+
         for ($attempt = 1; ; $attempt++) {
+            if ($budget->spent()) {
+                throw CdnMediaException::transport();
+            }
+
             try {
                 $response = $dispatch($this->request($user, $method, $path, $permissions));
 
@@ -400,7 +406,7 @@ class CdnMediaClient
                 }
             }
 
-            usleep(self::RETRY_DELAY_MS * 1000 * $attempt);
+            $budget->pause(self::RETRY_DELAY_MS * $attempt);
         }
     }
 
@@ -408,7 +414,7 @@ class CdnMediaClient
     {
         $request = Http::acceptJson()
             ->connectTimeout((int) config('edugames.media.cdn.connect_timeout', 10))
-            ->timeout((int) config('edugames.media.cdn.timeout', 60));
+            ->timeout(app(CdnTimeBudget::class)->timeout((int) config('edugames.media.cdn.timeout', 60)));
 
         $caBundle = trim((string) config('edugames.media.cdn.ca_bundle'));
         if ($caBundle !== '') {

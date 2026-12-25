@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Billing\PaidSubscription;
 use App\Services\Materials\MaterialUsageService;
+use App\Services\Media\CdnTimeBudget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -185,7 +186,7 @@ class GameSetQuota
      */
     public function serializedCreation(User $user, callable $callback): mixed
     {
-        return Cache::lock('game-set-create:'.$user->getKey(), 30)->block(10, $callback);
+        return Cache::lock('game-set-create:'.$user->getKey(), 30 + CdnTimeBudget::webSeconds())->block(10, $callback);
     }
 
     public function fairUseLimit(): int

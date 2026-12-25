@@ -343,6 +343,7 @@ return [
             'api_prefix' => '/api/v1',
             'timeout' => 60,
             'connect_timeout' => 10,
+            'web_budget_seconds' => 45,
             'poll_ready_attempts' => 8,
             'poll_ready_sleep_ms' => 250,
             // The CDN's own per-user upload ceiling. Bulk writers pace themselves

@@ -390,9 +390,20 @@ class MediaUploadService
             return $data;
         }
 
+        $budget = app(CdnTimeBudget::class);
+
         for ($i = 0; $i < $attempts; $i++) {
-            usleep($sleepMs * 1000);
-            $fresh = $this->cdn->fetch($uuid, $user);
+            $budget->pause($sleepMs);
+
+            try {
+                $fresh = $this->cdn->fetch($uuid, $user);
+            } catch (CdnMediaException $e) {
+                if ($budget->spent()) {
+                    return $data;
+                }
+
+                throw $e;
+            }
 
             if (($fresh['status'] ?? null) === 'ready') {
                 return $fresh;

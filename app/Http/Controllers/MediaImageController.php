@@ -17,6 +17,7 @@ use App\Services\Library\LibraryBookManagementService;
 use App\Services\Library\LibraryCoverAccess;
 use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Media\CdnMediaClient;
+use App\Services\Media\CdnTimeBudget;
 use App\Support\CdnAssetMetadata;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
@@ -363,7 +364,7 @@ class MediaImageController extends Controller
         }
 
         // A reveal is simultaneous for the whole room, so without this every player mints its own
-        $lock = Cache::lock('media.room-grant.'.$mediaAsset->getKey().':lock', 15);
+        $lock = Cache::lock('media.room-grant.'.$mediaAsset->getKey().':lock', CdnTimeBudget::lockSeconds());
 
         try {
             return $lock->block(2, fn (): ?string => $this->mintRoomGrantUrl($mediaAsset, $failureKey));
@@ -420,7 +421,7 @@ class MediaImageController extends Controller
             return $cached === '' ? null : $cached;
         }
 
-        $lock = Cache::lock($cacheKey.':lock', 15);
+        $lock = Cache::lock($cacheKey.':lock', CdnTimeBudget::lockSeconds());
 
         try {
             return $lock->block(2, fn (): ?string => $this->resolveCdnPreviewUrl($mediaAsset, $cacheKey));
