@@ -179,7 +179,9 @@ describe('the shared result window', () => {
         assert.deepEqual([again.root.hidden, again.result.isOpen, told], [true, false, 1]);
 
         result.open(DATA);
-        traps[0].options.onEscape();
+        traps[0].options.onEscape({ repeat: true });
+        assert.deepEqual([root.hidden, told], [false, 1]);
+        traps[0].options.onEscape({ repeat: false });
         assert.deepEqual([root.hidden, told], [true, 2]);
     });
 

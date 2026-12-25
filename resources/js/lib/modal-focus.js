@@ -69,7 +69,7 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
             if (typeof onEscape === 'function') {
                 event.preventDefault();
                 event.stopPropagation();
-                onEscape();
+                onEscape(event);
             }
 
             return;

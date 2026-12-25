@@ -414,7 +414,11 @@ export function createResultWindow(root, {
             usable = actionList().filter(isUsable);
             release = trapDialogFocus(root, {
                 initialFocus: MAIN_ACTION,
-                onEscape: onClose ? dismiss : () => {},
+                onEscape: (event) => {
+                    if (onClose && ! event?.repeat) {
+                        dismiss();
+                    }
+                },
                 paused: (event) => guestGateIsOpen()
                     || (event?.key === 'Escape' && event.defaultPrevented)
                     || Boolean(layerAbove?.()),
