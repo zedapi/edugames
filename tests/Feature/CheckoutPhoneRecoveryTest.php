@@ -1,16 +1,19 @@
 <?php
 
+use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\PlanPriceCampaign;
+use App\Models\PlanPriceCampaignHold;
 use App\Models\PromoCode;
 use App\Models\User;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -36,6 +39,7 @@ beforeEach(function (): void {
     Queue::fake();
     Http::preventStrayRequests();
     Http::fake([
+        '*card_token/request' => fn () => Http::response(['error_code' => 0, 'card_token' => (string) Str::uuid(), 'phone_number' => '+9989******12']),
         '*card_token/payment' => fn () => Http::response(['error_code' => 0, 'payment_id' => random_int(1000, 99999), 'payment_status' => 2]),
         '*' => Http::response(['error_code' => 0]),
     ]);
@@ -228,27 +232,112 @@ it('names a saved-card charge without an answer', function (): void {
         ->assertSee('/uz/payments/return/click_card?intent='.$order->public_id, false);
 });
 
-it('stays silent about a charge that is old, settled or of another account', function (string $case): void {
+it('stays silent about a charge that is not an open one of this buyer', function (string $case): void {
     $this->actingAs($this->buyer);
     $order = phoneClickOrder('premium');
     $prepared = phoneClick($order, 0)->assertJsonPath('error', 0);
+    $payment = $order->payment()->sole();
+    $charge = $payment->transactions()->where('type', 'charge')->sole();
+    expect($this->get('/uz/checkout/panel')->viewData('openCharge'))->not->toBeNull();
 
     if ($case === 'old') {
-        $order->forceFill(['status' => 'expired'])->save();
-        $order->payment->forceFill(['status' => 'expired'])->save();
         $this->travel(25)->hours();
     }
 
-    if ($case === 'settled') {
+    if ($case === 'paid') {
         phoneClick($order, 1, ['merchant_prepare_id' => $prepared->json('merchant_prepare_id')])->assertJsonPath('error', 0);
+        expect($payment->fresh()->status)->toBe(PaymentStatus::Paid);
+    }
+
+    if ($case === 'refunded') {
+        $payment->forceFill(['status' => 'refunded'])->save();
+    }
+
+    if ($case === 'of an organization') {
+        $order->forceFill(['organization_subscription_id' => 1])->save();
     }
 
     if ($case === 'of another account') {
         $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
     }
 
-    expect($this->get('/uz/checkout/panel')->assertOk()->viewData('openCharge'))->toBeNull();
-})->with(['old', 'settled', 'of another account']);
+    if ($case !== 'old') {
+        $charge->fresh()->forceFill(['status' => 'prepared'])->save();
+    }
+
+    expect($charge->fresh()->status)->toBe('prepared')
+        ->and($this->get('/uz/checkout/panel')->assertOk()->viewData('openCharge'))->toBeNull();
+})->with(['old', 'paid', 'refunded', 'of an organization', 'of another account']);
+
+function phoneSecuredWrites(): array
+{
+    return [
+        'orders' => PaymentIntent::query()->count(),
+        'payments' => Payment::query()->count(),
+        'cards' => PaymentMethod::query()->orderBy('id')->pluck('status', 'id')->all(),
+        'holds' => PlanPriceCampaignHold::query()->count(),
+        'consents' => DB::table('user_consents')->count(),
+        'audits' => DB::table('user_audit_logs')->count(),
+        'provider' => Http::recorded()->count(),
+    ];
+}
+
+function phoneMarker(string $locale = 'uz'): string
+{
+    preg_match("/accountMarker: '([^']+)'/", test()->get("/{$locale}/checkout/panel?plan=vip")->assertOk()->getContent(), $found);
+
+    return $found[1] ?? '';
+}
+
+dataset('paid steps', [
+    'price' => ['checkout/hold', fn (): array => ['plan_code' => 'vip', 'payment_method' => 'click_card']],
+    'price again' => ['checkout/hold/restart', fn (): array => ['plan_code' => 'vip', 'payment_method' => 'click_card']],
+    'promo' => ['checkout/promo', fn (): array => ['plan_code' => 'vip', 'payment_method' => 'click_card']],
+    'order' => ['checkout', fn (): array => ['plan_code' => 'vip', 'payment_method' => 'click']],
+    'card' => ['checkout/card/request', fn (): array => ['card_number' => '8600 0000 0000 0000', 'expire_date' => '12/30']],
+    'confirmation' => ['checkout/card/verify', fn (User $user): array => ['method_id' => phonePendingCard($user)->getKey(), 'sms_code' => '12345', 'plan_code' => 'vip']],
+    'continue' => ['checkout/resume', fn (): array => ['intent' => phoneClickOrder('vip')->public_id]],
+]);
+
+it('refuses a payment step of a window that belongs to another account and writes nothing', function (string $path, Closure $body): void {
+    phoneCampaign();
+    $this->actingAs($this->buyer);
+    $marker = phoneMarker();
+    $next = User::factory()->create(['email_verified_at' => now(), 'username' => 'next_buyer']);
+    $this->actingAs($next);
+    $payload = $body($next);
+    $before = phoneSecuredWrites();
+
+    foreach ([$marker, 'forged', ['x'], 0] as $wrong) {
+        $this->postJson("/ru/{$path}", [...$payload, 'account_marker' => $wrong])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'checkout_account_changed')
+            ->assertJsonPath('message', 'Вы вошли в другой аккаунт. Откройте окно заново.');
+    }
+
+    expect(phoneSecuredWrites())->toBe($before);
+
+    $this->postJson("/ru/{$path}", [...$payload, 'account_marker' => phoneMarker('ru')])->assertOk();
+})->with('paid steps');
+
+it('takes a payment step of a window opened before the marker existed', function (string $path, Closure $body): void {
+    $this->actingAs($this->buyer);
+
+    $this->postJson("/uz/{$path}", $body($this->buyer))->assertOk();
+})->with('paid steps');
+
+it('gives each account a marker that says nothing about it', function (): void {
+    $this->actingAs($this->buyer);
+    $marker = phoneMarker();
+    $id = (string) $this->buyer->getKey();
+
+    expect($marker)->toMatch('/^[0-9a-f]{64}$/')
+        ->and(phoneMarker('de'))->toBe($marker)
+        ->and([hash('sha256', $id), hash('sha256', 'checkout-account|'.$id)])->not->toContain($marker);
+
+    $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
+    expect(phoneMarker())->toMatch('/^[0-9a-f]{64}$/')->not->toBe($marker);
+});
 
 it('hands the panel a sign-in address and words in the language of the page', function (string $locale, string $sentence): void {
     $html = $this->actingAs($this->buyer)->get("/{$locale}/checkout/panel?plan=vip")->assertOk()->getContent();

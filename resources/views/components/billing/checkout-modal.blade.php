@@ -16,6 +16,7 @@
         autoOpen: @js((bool) $autoOpen),
     })"
     x-on:checkout:open.window="load($event.detail?.plan)"
+    x-on:checkout:reload.window="reload($event.detail?.plan)"
 >
     <x-ui.modal
         title-id="checkout-modal-title"
@@ -73,7 +74,20 @@
                     get signInHref() {
                         return config.signInUrl + (this.requestedPlan === '' ? '' : '?plan=' + encodeURIComponent(this.requestedPlan));
                     },
+                    reload(plan) {
+                        this.loaded = false;
+
+                        return this.load(plan);
+                    },
+                    get paymentRunning() {
+                        const panel = this.loaded && document.querySelector('#checkout-dialog-body .checkout-panel');
+                        const state = panel ? window.Alpine.$data(panel) : null;
+
+                        return Boolean(state?.leaving || state?.cardLoading);
+                    },
                     async load(plan) {
+                        if (this.paymentRunning) return;
+
                         const wanted = String(plan || config.plan || '');
                         const requestId = ++this.requestId;
 

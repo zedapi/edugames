@@ -4318,7 +4318,7 @@ class CheckoutService
             ->where(fn (Builder $open) => $open
                 ->where(fn (Builder $unsettled) => $unsettled->chargeUnsettled())
                 ->orWhereHas('payment', fn (Builder $payment) => $payment
-                    ->where('status', '!=', 'paid')
+                    ->whereNotIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
                     ->whereHas('transactions', fn (Builder $transaction) => $transaction
                         ->where('type', 'charge')
                         ->where('status', 'prepared')

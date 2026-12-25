@@ -374,6 +374,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'subscription.active' => \App\Http\Middleware\RequireActiveSubscription::class,
             'support.headers' => \App\Http\Middleware\ValidateSupportRequestHeaders::class,
             'impersonation.critical' => \App\Http\Middleware\RejectCriticalActionsDuringImpersonation::class,
+            'checkout.account' => \App\Http\Middleware\EnsureCheckoutAccountMatches::class,
         ]);
 
         $middleware->web(append: [

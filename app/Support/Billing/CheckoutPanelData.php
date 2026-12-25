@@ -80,6 +80,7 @@ final readonly class CheckoutPanelData
             'providerSubscriptionRenewing' => $this->renewingWithProvider($user),
             'pendingPayment' => $this->pendingPayment($user, $providers),
             'openCharge' => $this->openCharge($user, $providers),
+            'accountMarker' => CheckoutAccountMarker::for($user),
         ];
     }
 
