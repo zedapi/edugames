@@ -356,7 +356,7 @@
                 x-show="activePaymentTab === 'auto'"
                 x-cloak
             >
-            @if ($providerSubscription ?? null)
+            @foreach ($providerSubscriptions as $providerSubscription)
                 @php
                     $providerRenewsOn = ($providerSubscription->renews_at ?: $providerSubscription->effectivePeriodEndsAt())?->format('d.m.Y');
                     $cancelRenewalScheduled = (bool) $providerSubscription->cancel_at_period_end;
@@ -422,7 +422,7 @@
                             :description="__('billing.subscription.cancel_confirm_text')"
                             icon="refresh"
                             tone="warning"
-                            title-id="provider-subscription-cancel-title"
+                            :title-id="'provider-subscription-cancel-title'.($loop->first ? '' : '-'.$providerSubscription->id)"
                         >
                             <x-slot:actions>
                                 <button
@@ -448,7 +448,7 @@
                         </x-ui.confirm-modal>
                     @endunless
                 </div>
-            @endif
+            @endforeach
 
             @if (($savedCards ?? collect())->isNotEmpty())
                 <div class="dashboard-surface-body pt-0">
@@ -514,7 +514,7 @@
                     </div>
                 </div>
             @endif
-            @if (! ($providerSubscription ?? null) && ($savedCards ?? collect())->isEmpty())
+            @if ($providerSubscriptions->isEmpty() && ($savedCards ?? collect())->isEmpty())
                 <div class="dashboard-empty-state">
                     <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                         <x-menu.icon name="refresh" class="h-8 w-8" aria-hidden="true" />
