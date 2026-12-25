@@ -6,6 +6,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 - `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets and 13 generated maths sets.
 - `home-card-pools.json` — the question pools of the home page cards: `added` lists the 67 sets written for them, `pools` lists every source of each pool by language, the older sets included. It is not a set and lies outside the language directories, so the importer never reads it.
+- `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options. An option's `image` field (`pictures/<name>.webp`) names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
@@ -33,6 +34,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 |---|---|---|
 | `source` | `config.official_source` | Idempotency key: a re-import updates the set holding this key instead of creating a new one. |
 | `cover` | `cover_media_id` | Optional `covers/<name>.webp`, looked up in the set's language directory first, then in the shared directory above it; the file must stay inside the directory it was found in and pass the normal cover upload validation. Its content hash participates in idempotency, and sets with the same cover hash share one uploaded media asset. |
+| `options[].image` | `questions.*.options.*` picture | Odd one out only. An option is a text or `{"text": "Apple", "image": "pictures/apple.webp"}`; the four options of a question all carry a picture or none, with four different pictures. Each picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every option and set of the owner that uses it (`config.official_pictures`). |
 | `game_key`, `title`, `description`, `language` | same | `visibility` is always `public`. |
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
