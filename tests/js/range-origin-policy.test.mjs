@@ -98,6 +98,16 @@ describe('range-origin mirrors the committed nginx policy', () => {
         assert.notEqual(maxAge(served), maxAge(policy().cacheControl.unhashed));
     });
 
+    it('keeps every content-hashed file of the manifest, pictures included, under the year rule', () => {
+        const rule = new RegExp(/location ~\* "(\^\/assets\/[^"]+)" \{/.exec(CACHE_CONF)[1], 'i');
+        const manifest = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../public/assets/media-manifest.json'), 'utf8'));
+        const files = Object.values(manifest).map((file) => `/assets/${file}`);
+
+        assert.ok(files.some((file) => file.endsWith('.webp')));
+        assert.deepEqual(files.filter((file) => ! rule.test(file)), []);
+        assert.ok(! rule.test('/assets/tug-of-war/main-still.webp'));
+    });
+
     it('gives unhashed media the browser day cache.conf gives it, and no edge TTL', () => {
         const served = policy().cacheControl.unhashed;
         const committed = cacheControlOf('/assets/');

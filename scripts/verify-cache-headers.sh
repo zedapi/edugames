@@ -374,13 +374,15 @@ fi
 media_manifest="$ROOT/public/assets/media-manifest.json"
 
 if [ -f "$media_manifest" ]; then
-    hashed_media="$(tr ',' '\n' <"$media_manifest" | grep -o '"[^"]*\.[0-9a-f]\{8\}\.[a-z0-9]*"' | head -n 1 | tr -d '"')"
+    for extension in mp4 webp; do
+        hashed_media="$(tr ',' '\n' <"$media_manifest" | grep -o '"[^"]*\.[0-9a-f]\{8\}\.'"$extension"'"' | head -n 1 | tr -d '"')"
 
-    if [ -n "$hashed_media" ]; then
-        check "/assets/$hashed_media" "public, max-age=31536000, immutable"
-    else
-        echo "SKIP  hashed media — no hashed entry in public/assets/media-manifest.json" >&2
-    fi
+        if [ -n "$hashed_media" ]; then
+            check "/assets/$hashed_media" "public, max-age=31536000, immutable"
+        else
+            echo "SKIP  hashed media — no hashed .$extension entry in public/assets/media-manifest.json" >&2
+        fi
+    done
 else
     echo "SKIP  hashed media — public/assets/media-manifest.json missing" >&2
 fi
