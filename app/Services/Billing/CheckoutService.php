@@ -4705,6 +4705,10 @@ class CheckoutService
         }
 
         if ($active) {
+            if ($renewalTarget <= 0 && $intent->provider?->code === LemonSqueezyPaymentProvider::CODE) {
+                $this->reportOverwrittenLocalTime($intent, $active);
+            }
+
             $months = max(1, (int) $plan->duration_months);
             // A credited upgrade was paid out for its remainder at checkout, and a period with
             // no unused value has no remainder at all: both start a fresh period. Every other
@@ -4928,6 +4932,39 @@ class CheckoutService
             intent: $intent,
             amountMinor: (int) $intent->amount_minor,
             context: ['other_payment_id' => $other, 'other_subscription_id' => $renewing->getKey()],
+        );
+    }
+
+    private function reportOverwrittenLocalTime(PaymentIntent $intent, Subscription $row): void
+    {
+        $end = $row->effectivePeriodEndsAt();
+        $planCode = (string) $row->plan?->code;
+
+        if ($end === null
+            || ! $end->greaterThan(now())
+            || $planCode === FreeSubscriptionService::PLAN_CODE
+            || $this->awaitsProviderLink($row, $intent)) {
+            return;
+        }
+
+        $context = [
+            'subscription_id' => (int) $row->getKey(),
+            'plan_code' => $planCode,
+            'source' => (string) $row->source,
+            'period_starts_at' => ($row->current_period_starts_at ?? $row->starts_at)?->toIso8601String(),
+            'period_ends_at' => $end->toIso8601String(),
+            'days_left' => intdiv($end->getTimestamp() - now()->getTimestamp(), 86400),
+        ];
+
+        Log::error(PaymentEvent::LOCAL_TIME_OVERWRITTEN, ['payment_id' => $intent->payment?->getKey(), ...$context]);
+        $this->events->record(
+            PaymentEvent::LOCAL_TIME_OVERWRITTEN,
+            PaymentEvent::SEVERITY_ERROR,
+            payment: $intent->payment,
+            intent: $intent,
+            subscription: $row,
+            amountMinor: (int) $intent->amount_minor,
+            context: $context,
         );
     }
 

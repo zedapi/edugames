@@ -1297,6 +1297,7 @@ return [
             'lemon_squeezy.webhook_refused' => 'Lemon Squeezy delivery refused',
             'lemon_squeezy.api_call_failed' => 'Provider rejected an API call',
             'billing.lemon_squeezy.provider_cancel_failed' => 'Provider cancellation failed',
+            'billing.lemon_squeezy.local_time_overwritten' => 'Provider purchase overwrote local time',
             'lemon_squeezy.api_call_unreachable' => 'Provider was unreachable',
         ],
     ],
