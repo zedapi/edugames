@@ -73,6 +73,7 @@ return [
     'timeLabel' => 'time',
     'copyGameLinkText' => 'Link',
     'copyGameLinkCopied' => 'Copied',
+    'resultHomeText' => 'Back to games',
     'viewSettings' => 'View settings',
     'interfaceLanguage' => 'Interface language',
     'questionsLoadError' => 'Questions are not ready right now. Refresh the page or choose another set and try again.',

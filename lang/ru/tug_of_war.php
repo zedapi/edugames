@@ -73,6 +73,7 @@ return [
     'timeLabel' => 'время',
     'copyGameLinkText' => 'Ссылка',
     'copyGameLinkCopied' => 'Скопировано',
+    'resultHomeText' => 'К играм',
     'viewSettings' => 'Настройки вида',
     'interfaceLanguage' => 'Язык интерфейса',
     'questionsLoadError' => 'Вопросы пока недоступны. Обновите страницу или выберите другой набор и попробуйте снова.',

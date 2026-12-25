@@ -1,130 +1,12 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { BUILD_DIR, ROOT, playPage, read } from './support/play-page.mjs';
+import { QUIZ, insideTheScreen, openPage, openRound } from './support/tug-round.mjs';
 
 /**
  * A running round on a phone held sideways: every answer of both teams is on the screen,
  * can be pressed, and shows whole words. The cookie notice is the shipped one, open and
  * closed, because a first round is usually played with it open.
  */
-const ORIGIN = 'https://tug-landscape-harness.test';
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
-const CONSENTS = JSON.parse(readFileSync(new URL('./support/speed-reading-board.fixture.json', import.meta.url), 'utf8')).consents;
-const DECIDED = JSON.stringify({ version: '9999-12-31', analytics: true, decidedAt: '2026-12-25T00:00:00.000Z' });
 const SIZES = [[568, 320], [640, 360], [667, 375], [740, 360], [812, 375], [844, 390], [915, 412], [932, 430]];
-const QUIZ = {
-    uz: ['Amir Temur davrida qaysi shahar davlat poytaxti bo\'lgan?', ['Industrializatsiya', 'Samarqand viloyati', 'Shahrisabz', 'Buxoro amirligi']],
-    ru: ['Как называется наука о природе и поверхности Земли?', ['Естествознание', 'Электрификация', 'География', 'Промышленность']],
-    de: ['Welche Wissenschaft untersucht die Oberfläche der Erde?', ['Naturwissenschaft', 'Geografie', 'Bundesverfassung', 'Elektrizitätswerk']],
-};
-
-const hash = (text) => {
-    let value = 5381;
-
-    for (const char of String(text)) {
-        value = (value << 5) + value + char.charCodeAt(0);
-    }
-
-    return (value >>> 0).toString(36);
-};
-
-const dictionary = (locale) => {
-    const entries = {};
-
-    for (const [, key, value] of read(`lang/${locale}/tug_of_war.php`).matchAll(/'([a-zA-Z0-9_]+)'\s*=>\s*'((?:\\'|[^'])*)'/g)) {
-        entries[key] = value.replace(/\\'/g, "'");
-    }
-
-    return entries;
-};
-
-const boot = (locale, mode) => `
-window.__EDUGAMES_SECURITY__ = { enabled: false, threshold: 160 };
-window.__GAME_CONFIG__ = ${JSON.stringify({
-    questionsUrl: `${ORIGIN}/questions`,
-    homeUrl: `${ORIGIN}/`,
-    playToken: null,
-    playTokenUrl: null,
-    startRoundUrl: null,
-    submitResultUrl: null,
-    roundTtlSeconds: 600,
-    resultViewer: null,
-    previousResultViewers: [],
-    securityEnabled: false,
-    mode,
-    demoSlug: null,
-    feedbackSounds: { correct: `${ORIGIN}/true.mp3`, wrong: `${ORIGIN}/false.mp3` },
-})};
-window.__TUG_AUDIO_PANEL__ = { tracks: [] };
-window.__TUG_I18N__ = ${JSON.stringify({ [locale]: dictionary(locale), en: dictionary('en') })};
-`;
-
-async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '' } = {}) {
-    const html = playPage('tug-of-war', boot(locale, mode), { drop: "@include('partials.cookie-consent')" })
-        .replace('<html lang="en">', `<html lang="${locale}">`)
-        .replace('</body>', `${CONSENTS[locale]}</body>`);
-    const questions = [{ question: question[0], options: question[1], h: hash(question[1][0]), ...(image ? { imageUrl: image } : {}) }];
-
-    await page.context().route('**/*', (route) => {
-        const url = new URL(route.request().url());
-
-        if (url.pathname === '/') {
-            return route.fulfill({ status: 200, contentType: 'text/html', body: html });
-        }
-
-        if (url.pathname === '/questions') {
-            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(questions) });
-        }
-
-        const file = url.pathname.startsWith('/build/')
-            ? path.join(BUILD_DIR, url.pathname.slice('/build/'.length))
-            : path.join(ROOT, 'public', url.pathname);
-
-        return existsSync(file) && statSync(file).isFile()
-            ? route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: readFileSync(file) })
-            : route.fulfill({ status: 404, body: '' });
-    });
-
-    // The setup window covers the notice, so only a visitor who has answered it before
-    // starts a round without it.
-    if (! notice) {
-        await page.addInitScript((value) => window.localStorage.setItem('edugames:cookie-consent', value), DECIDED);
-    }
-
-    await page.goto(`${ORIGIN}/`);
-    await page.locator('#startScreen').waitFor();
-    await expect(page.locator('#cookieConsentBanner')).toBeVisible({ visible: notice });
-}
-
-async function openRound(page, { operation = '', ...options } = {}) {
-    await openPage(page, options);
-
-    for (let step = 0; step < 6 && await page.locator('#setupNextBtn').isVisible(); step += 1) {
-        const wanted = page.locator(`.operation-btn[data-op="${operation}"]`);
-
-        if (operation && await wanted.isVisible()) {
-            if (await wanted.getAttribute('aria-pressed') !== 'true') {
-                await wanted.tap();
-            }
-
-            for (const other of await page.locator(`.operation-btn.active:not([data-op="${operation}"])`).all()) {
-                await other.tap();
-            }
-
-            await expect(page.locator('.operation-btn.active')).toHaveCount(1);
-        }
-
-        await page.locator('#setupNextBtn').tap();
-        await page.waitForTimeout(120);
-    }
-
-    await page.locator('#startGameBtn').tap();
-    await expect(page.locator('#startScreen')).toBeHidden();
-    await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(400);
-}
 
 const measure = (page, selector) => page.evaluate((css) => {
     const nodes = [...document.querySelectorAll(`#gameBoard ${css}`)].filter((node) => node.offsetParent !== null);
@@ -194,19 +76,6 @@ const KINDS = [
     ['three answers', { question: ['Kuz faslida barglar nima bo\'ladi?', ['Sarg\'ayadi', 'Ko\'karadi', 'O\'zgarmaydi']] }, '.quiz-btn', 6],
     ['a question with a picture', { image: PICTURE }, '.quiz-btn', 8],
 ];
-
-const insideTheScreen = (page, selector) => page.evaluate((css) => [...document.querySelectorAll(css)]
-    .filter((node) => node.offsetParent !== null || getComputedStyle(node).position === 'fixed')
-    .map((node) => {
-        const box = node.getBoundingClientRect();
-        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-
-        return {
-            id: node.id || node.textContent.trim(),
-            whole: box.top >= 0 && box.left >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth,
-            reached: Boolean(hit) && node.contains(hit),
-        };
-    }), selector);
 
 for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
     test.describe(`${width}x${height}`, () => {

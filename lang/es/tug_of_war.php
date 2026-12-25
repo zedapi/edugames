@@ -73,6 +73,7 @@ return [
     'timeLabel' => 'tiempo',
     'copyGameLinkText' => 'Enlace',
     'copyGameLinkCopied' => 'Copiado',
+    'resultHomeText' => 'Volver a los juegos',
     'viewSettings' => 'Ajustes de vista',
     'interfaceLanguage' => 'Idioma de la interfaz',
     'questionsLoadError' => 'No se pudieron cargar las preguntas.',

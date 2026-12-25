@@ -7,12 +7,14 @@ import {
   createPromptHistory,
   digitRange,
 } from "../js/lib/math-prompts.js";
+import { createResultWindow } from "../js/lib/result-window.js";
 import {
   RESULT_OUTBOX_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
 } from "./storage-keys.js";
 
 const MIN_TARGET_CSS_PX = 24;
+const WIN_FILM_MS = 1800;
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
@@ -208,6 +210,7 @@ class TugOfWarGame {
       startModalContent: document.querySelector("#startScreen .modal-content"),
 
       homeBtn: document.getElementById("homeBtn"),
+      resultHomeBtn: document.getElementById("resultHomeBtn"),
       viewSettingsBtn: document.getElementById("viewSettingsBtn"),
       viewControlsPanel: document.getElementById("viewControlsPanel"),
 
@@ -275,17 +278,7 @@ class TugOfWarGame {
       blueWinVideo: document.getElementById("blueWinVideo"),
       redWinVideo: document.getElementById("redWinVideo"),
 
-      winnerDisplay: document.getElementById("winnerDisplay"),
-      winnerName: document.getElementById("winnerName"),
-      winnerCorrectAnswers: document.getElementById("winnerCorrectAnswers"),
-      winnerTime: document.getElementById("winnerTime"),
-      winnerMessage: document.getElementById("winnerMessage"),
       winnerSaveNotice: document.getElementById("winnerSaveNotice"),
-      winnerGameOverLabel: document.getElementById("winnerGameOverLabel"),
-      winnerScoreLeft: document.getElementById("winnerScoreLeft"),
-      winnerScoreRight: document.getElementById("winnerScoreRight"),
-      winnerScoreLeftName: document.getElementById("winnerScoreLeftName"),
-      winnerScoreRightName: document.getElementById("winnerScoreRightName"),
       playAgainBtn: document.getElementById("playAgainBtn"),
       openSettingsBtn: document.getElementById("openSettingsBtn"),
       copyGameLinkBtn: document.getElementById("copyGameLinkBtn"),
@@ -310,6 +303,9 @@ class TugOfWarGame {
       zoomLabel: document.getElementById("zoomLabel"),
       fullscreenBtn: document.getElementById("fullscreenBtn"),
     };
+    this.resultWindow = createResultWindow(
+      document.getElementById("winnerDisplay"),
+    );
   }
 
   getGameMode() {
@@ -401,8 +397,10 @@ class TugOfWarGame {
       this.copyGameLink(),
     );
 
-    this.elements.homeBtn?.addEventListener("click", () => {
-      goHomeOrBack(window.__GAME_CONFIG__?.homeUrl);
+    [this.elements.homeBtn, this.elements.resultHomeBtn].forEach((button) => {
+      button?.addEventListener("click", () => {
+        goHomeOrBack(window.__GAME_CONFIG__?.homeUrl);
+      });
     });
 
     document.querySelectorAll(".key-btn").forEach((btn) => {
@@ -546,7 +544,7 @@ class TugOfWarGame {
 
     if (this.state.gameEnded && this.state.lastResult) {
       this.renderGameOverQuestionPanels(this.state.lastResult);
-      this.renderWinnerSummary(this.state.lastResult);
+      this.resultWindow?.update(this.resultSummary(this.state.lastResult));
     }
   }
 
@@ -2249,15 +2247,15 @@ class TugOfWarGame {
   }
 
   hideWinnerDisplay() {
-    if (this.elements.winnerDisplay) {
-      this.elements.winnerDisplay.style.display = "none";
-    }
+    window.clearTimeout(this.resultTimer);
+    this.resultTimer = null;
+    this.resultWindow?.close();
 
     if (this.elements.gameBoard) {
       this.elements.gameBoard.removeAttribute("inert");
     }
 
-    document.body.classList.remove("is-tug-game-over");
+    document.body.classList.remove("is-tug-game-over", "is-tug-result-open");
 
     this.resetCopyGameLinkFeedback();
   }
@@ -3166,21 +3164,18 @@ class TugOfWarGame {
 
     this.reachGoal("game_finish");
     this.renderGameOverQuestionPanels(result);
-    this.renderWinnerSummary(result);
 
     if (this.elements.ropeContainer) {
       this.elements.ropeContainer.style.transform = "translate(-50%, -50%)";
     }
 
-    if (isDraw || isNoAction) {
+    const hasWinner = !isDraw && !isNoAction;
+
+    if (hasWinner) {
+      this.showWinVideo(winnerSide);
+    } else {
       this.hideWinVideos();
       this.showRopeVideo();
-    } else {
-      this.showWinVideo(winnerSide);
-    }
-
-    if (this.elements.winnerDisplay) {
-      this.elements.winnerDisplay.style.display = "flex";
     }
 
     this.renderResultSaveNotice();
@@ -3191,16 +3186,33 @@ class TugOfWarGame {
       this.elements.gameBoard.setAttribute("inert", "");
     }
 
-    window.requestAnimationFrame(() => {
-      this.elements.playAgainBtn?.focus();
-    });
-
-    if (!isDraw && !isNoAction) {
-      this.triggerConfetti();
+    if (hasWinner) {
       this.submitCompletedRound(result, reason);
     }
 
+    if (!hasWinner || this.prefersReducedMotion()) {
+      this.openResultWindow(result);
+      return;
+    }
+
+    this.triggerConfetti();
+    this.resultTimer = window.setTimeout(
+      () => this.openResultWindow(result),
+      WIN_FILM_MS,
+    );
+  }
+
+  openResultWindow(result) {
+    this.resultTimer = null;
+    document.body.classList.add("is-tug-result-open");
+    this.resultWindow?.open(this.resultSummary(result));
     this.flushGuestGate();
+  }
+
+  prefersReducedMotion() {
+    return (
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    );
   }
 
   getCsrfToken() {
@@ -4069,7 +4081,7 @@ class TugOfWarGame {
   }
 
   clearResultSaveNotice() {
-    if (this.elements?.winnerDisplay?.style?.display === "flex") {
+    if (this.state?.gameEnded) {
       this.earlierResultFailed = false;
     }
 
@@ -4122,57 +4134,26 @@ class TugOfWarGame {
     notice.hidden = false;
   }
 
-  renderWinnerSummary(result) {
-    if (!result) return;
+  resultSummary({ winnerSide, isDraw, isNoAction }) {
+    const hasWinner = !isDraw && !isNoAction;
+    const message = isNoAction
+      ? "noActionMessage"
+      : isDraw
+        ? "drawMessage"
+        : "winnerMessage";
 
-    const { winnerSide, isDraw, isNoAction, elapsedMs } = result;
-    const isSharedDraw = isDraw || isNoAction;
-    const winnerName = isSharedDraw
-      ? i18n.t("drawTitle")
-      : winnerSide === "left"
-        ? this.state.leftTeamName
-        : this.state.rightTeamName;
-    const winnerScore = isSharedDraw
-      ? `${this.state.scores.left} : ${this.state.scores.right}`
-      : String(this.state.scores[winnerSide] || 0);
-
-    if (this.elements.winnerName) this.elements.winnerName.textContent = winnerName;
-    if (this.elements.winnerCorrectAnswers) {
-      this.elements.winnerCorrectAnswers.textContent = winnerScore;
-    }
-    if (this.elements.winnerTime) {
-      this.elements.winnerTime.textContent = this.formatTime(elapsedMs);
-    }
-    if (this.elements.winnerScoreLeft) {
-      this.elements.winnerScoreLeft.textContent = String(this.state.scores.left ?? 0);
-    }
-    if (this.elements.winnerScoreRight) {
-      this.elements.winnerScoreRight.textContent = String(this.state.scores.right ?? 0);
-    }
-    if (this.elements.winnerScoreLeftName) {
-      this.elements.winnerScoreLeftName.textContent = this.state.leftTeamName;
-    }
-    if (this.elements.winnerScoreRightName) {
-      this.elements.winnerScoreRightName.textContent = this.state.rightTeamName;
-    }
-    if (this.elements.winnerMessage) {
-      this.elements.winnerMessage.textContent = isNoAction
-        ? i18n.t("noActionMessage")
-        : isDraw
-        ? i18n.t("drawMessage")
-        : i18n.t("winnerMessage");
-    }
-    if (this.elements.winnerGameOverLabel) {
-      this.elements.winnerGameOverLabel.textContent = i18n.t("gameOverLabel");
-    }
-
-    const correctLabel = document.getElementById("correctAnswersLabel");
-    if (correctLabel) {
-      correctLabel.textContent = isSharedDraw
-        ? i18n.t("scoreLabel")
-        : i18n.t("correctAnswersLabel");
-    }
-
+    return {
+      tone: hasWinner ? "won" : "finished",
+      eyebrow: i18n.t("gameOverLabel"),
+      title: hasWinner
+        ? this.state[`${winnerSide}TeamName`]
+        : i18n.t("drawTitle"),
+      message: i18n.t(message),
+      teams: ["left", "right"].map((side) => ({
+        name: this.state[`${side}TeamName`],
+        score: this.state.scores[side] ?? 0,
+      })),
+    };
   }
 
   hideRopeVideo() {

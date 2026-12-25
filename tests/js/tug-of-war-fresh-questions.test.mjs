@@ -26,6 +26,7 @@ function loadGame({ fresh = true } = {}) {
         window,
         document: { addEventListener: () => {} },
         homeCardRound: { start: () => {}, stop: () => {} },
+        createResultWindow: () => null,
         AbortController,
         fetch: (url, options) => new Promise((resolve, reject) => {
             calls.push({ url, signal: options.signal, resolve, reject });
@@ -267,7 +268,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
     const nodes = Object.fromEntries([
         'startGameBtn', 'playAgainBtn', 'homeBtn', 'countdown', 'setupStatusHint', 'startScreen',
         'leftProblemText', 'rightProblemText', 'leftQuizKeypad', 'rightQuizKeypad', 'leftScore', 'rightScore',
-        'leftTeamHeader', 'rightTeamHeader', 'teamLeftName', 'teamRightName', 'winnerDisplay',
+        'leftTeamHeader', 'rightTeamHeader', 'teamLeftName', 'teamRightName',
     ].map((id) => [id, fakeNode()]));
     const i18n = {
         currentLang: 'en',
@@ -326,6 +327,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
     const context = {
         window,
         homeCardRound: { start: () => {}, pause: () => {}, resume: () => {}, stop: () => {}, finish: () => {} },
+        createResultWindow: () => null,
         document: {
             body: fakeNode(),
             documentElement: { requestFullscreen: fullscreen },

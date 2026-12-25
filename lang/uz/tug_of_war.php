@@ -73,6 +73,7 @@ return [
     'timeLabel' => 'vaqt',
     'copyGameLinkText' => 'Havola',
     'copyGameLinkCopied' => 'Nusxalandi',
+    'resultHomeText' => 'O\'yinlarga qaytish',
     'viewSettings' => 'Ko\'rinish sozlamalari',
     'interfaceLanguage' => 'Interfeys tili',
     'questionsLoadError' => 'Savollar hozircha tayyor emas. Sahifani yangilang yoki boshqa to\'plamni tanlab qayta urinib ko\'ring.',

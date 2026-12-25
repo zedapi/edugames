@@ -49,7 +49,7 @@ export function focusableElementsWithin(container) {
  * Installs a keydown trap on the document while the dialog is open. Returns a
  * release function that restores focus and the body scroll lock.
  */
-export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, restoreFocus = true } = {}) {
+export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, restoreFocus = true, paused = null } = {}) {
     if (!(dialog instanceof HTMLElement)) {
         return () => {};
     }
@@ -59,6 +59,10 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
     acquireBodyScrollLock();
 
     const handleKeydown = (event) => {
+        if (paused?.()) {
+            return;
+        }
+
         // A handled key goes no further: this capture-phase listener seals the window- and
         // document-level handlers under the dialog.
         if (event.key === 'Escape') {
