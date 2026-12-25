@@ -71,7 +71,7 @@ return [
     'copyGameLinkText' => 'Havolani nusxalash',
     'copyGameLinkCopied' => 'Nusxalandi',
     'resultHomeText' => 'O\'yinlarga qaytish',
-    'resultCreateTitle' => 'Shunga o\'xshash o\'z o\'yiningizni yarating',
+    'resultCreateTitle' => 'O\'z o\'yiningizni yarating',
     'resultCreateText' => 'O\'z savollaringiz bilan',
     'resultCreateButton' => 'Yaratish',
     'viewSettings' => 'Ko\'rinish sozlamalari',

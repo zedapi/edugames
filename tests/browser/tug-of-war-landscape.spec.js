@@ -156,23 +156,6 @@ test.describe('what the smallest sideways phones still show', () => {
         expect((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken)).toEqual([]);
     });
 
-    test('the question can be read at its small size', async ({ page }) => {
-        await openRound(page);
-        const ratios = await page.evaluate(() => {
-            const light = (rgb) => rgb.map((part) => part / 255).map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
-                .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
-            const parse = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
-
-            return [...document.querySelectorAll('.problem-display')].map((node) => {
-                const [front, back] = [getComputedStyle(node).color, getComputedStyle(node).backgroundColor].map((color) => light(parse(color)) + 0.05);
-
-                return Math.max(front, back) / Math.min(front, back);
-            });
-        });
-        expect(ratios).toHaveLength(2);
-        expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
-    });
-
     test('a sum stays on one line', async ({ page }) => {
         await page.setViewportSize({ width: 568, height: 320 });
         await openRound(page, { mode: 'math', operation: '+', notice: true });
@@ -257,4 +240,28 @@ test.describe('turning the phone', () => {
             }
         }
     });
+});
+
+test.describe('the colours of the question', () => {
+    test.use({ hasTouch: true });
+
+    for (const [width, height] of [[844, 390], [390, 844], [768, 1024], [1366, 768], [1920, 1080]]) {
+        test(`the question can be read against its panel at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page);
+            const ratios = await page.evaluate(() => {
+                const light = (rgb) => rgb.map((part) => part / 255).map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+                    .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+                const parse = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
+
+                return [...document.querySelectorAll('.problem-display')].map((node) => {
+                    const [front, back] = [getComputedStyle(node).color, getComputedStyle(node).backgroundColor].map((color) => light(parse(color)) + 0.05);
+
+                    return Math.max(front, back) / Math.min(front, back);
+                });
+            });
+            expect(ratios).toHaveLength(2);
+            expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+        });
+    }
 });
