@@ -35,7 +35,7 @@ $envList = static function (string $key): array {
     return array_values(array_filter(array_map('trim', explode(',', (string) env($key, '')))));
 };
 
-$isProduction = env('APP_ENV') === 'production';
+$isProduction = env('APP_ENV', 'production') === 'production';
 
 return [
     'legacy' => [
