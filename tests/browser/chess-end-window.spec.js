@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gamePages, openGame } from '../support/game-pages.mjs';
+import { gamePages, openGame } from './support/game-pages.mjs';
 
 const WINDOW = '#chessResult';
 const FACT = (name) => `${WINDOW} [data-result-fact="${name}"]`;
