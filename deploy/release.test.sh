@@ -601,6 +601,56 @@ refused "proof: the same name with another sha256" "has no deploy of release-$SH
 pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/missing.log"
 refused "proof: an unreadable release log" "cannot read the release log $WORK/missing.log; nothing was deployed" deploy --artifact="$ART_GOOD"
 
+check "log: a new release log is mode 0644" test "$(stat -c %a "$PV_BASE/release.log")" = 644
+WATCHED="$WORK/watched/release.log"
+mkdir -p "$WORK/watched"
+cp "$PV_BASE/release.log" "$WATCHED"
+chmod 0644 "$WATCHED"
+pv_config "$PR_CONFIG" "$PR_BASE" "$WATCHED"
+sleep 1
+check "log: a 0644 release log is accepted" pr deploy --artifact="$ART_GOOD"
+repaired() {
+    local label="$1" command
+    command="$(sed -n 's/^.*Check its lines, then run: //p' "$STATE/last.out")"
+    check "$label names a repair" test -n "$command"
+    eval "$command"
+    sleep 1
+    check "$label is accepted after that command" pr deploy --artifact="$ART_GOOD"
+    check "$label is a 0644 regular file after it" test "$(stat -c '%F %a' "$WATCHED")" = "regular file 644"
+}
+chmod 0664 "$WATCHED"
+refused "log: a group-writable release log" "mode 664) must be a regular file, owned by root or the invoking user and not writable by group or others; nothing was deployed" deploy --artifact="$ART_GOOD"
+repaired "log: a group-writable release log"
+chmod 0646 "$WATCHED"
+refused "log: a world-writable release log" "mode 646) must be a regular file" deploy --artifact="$ART_GOOD"
+chmod 0644 "$WATCHED"
+if command -v setfacl >/dev/null 2>&1 && setfacl -m u:65534:rw "$WATCHED" 2>/dev/null; then
+    refused "log: a release log an access list opens for writing" "mode 664) must be a regular file" deploy --artifact="$ART_GOOD"
+    repaired "log: a release log an access list opens for writing"
+    check "log: the repair removes the access list" test -z "$(getfacl -cp "$WATCHED" | grep '^user:[^:]')"
+    mkdir -p "$WORK/acl-base/shared/storage/app/public"
+    setfacl -d -m u:65534:rwx "$WORK/acl-base"
+    pv_config "$WORK/acl.conf" "$WORK/acl-base" ""
+    bash "$SCRIPT" --config="$WORK/acl.conf" deploy --ref=main > "$STATE/last.out" 2>&1
+    check "log: a new release log under a default access list is mode 0644" test "$(stat -c %a "$WORK/acl-base/release.log")" = 644
+else
+    echo "skip log: the access list cases need setfacl and a filesystem that keeps access lists"
+fi
+mv "$WATCHED" "$WATCHED.real"
+ln -s release.log.real "$WATCHED"
+refused "log: a linked release log" "(symbolic link, " deploy --artifact="$ART_GOOD"
+repaired "log: a linked release log"
+rm -f "$WATCHED.real"
+if [ "$(id -u)" = 0 ]; then
+    chown 65534 "$WATCHED"
+    refused "log: a release log another user owns" "mode 644) must be a regular file, owned by root or the invoking user" deploy --artifact="$ART_GOOD"
+    repaired "log: a release log another user owns"
+else
+    echo "skip log: the owner case needs root to chown"
+fi
+pv_config "$PR_CONFIG" "$PR_BASE" "$WORK/missing.log"
+PR_FIRST="$(pr_active)"
+
 sleep 1
 check "proof: rollback setup deploys a second release" pr deploy --artifact="$ART_GOOD" --unproven=missing-log
 PR_SECOND="$(pr_active)"
@@ -681,6 +731,14 @@ pv_broken() {
     return "$status"
 }
 
+pv_broken_rollback() {
+    touch "$STATE/smoke-fail"
+    pv rollback "$1"
+    local status=$?
+    rm -f "$STATE/smoke-fail"
+    [ "$status" -ne 0 ] && [ "$(pv_active)" = "$1" ]
+}
+
 staging_host fit-a
 check "fit: first deploy" pv_next
 FIT_A="$(pv_active)"
@@ -745,6 +803,29 @@ touch "$STATE/smoke-fail"
 pv deploy --ref=main --unproven=owner:first-1
 rm -f "$STATE/smoke-fail"
 check "failed line: without a previous release it carries the source" logged " $(newest_in "$PV_BASE") deploy-failed no-previous-release ref:main unproven:owner:first-1" "$PV_BASE"
+
+staging_host prune-order
+sed -i 's/^KEEP_RELEASES=.*/KEEP_RELEASES=4/' "$PV_CONFIG"
+check "prune order: first deploy" pv_next
+PRUNE_A="$(pv_active)"
+check "prune order: second deploy" pv_next
+PRUNE_B="$(pv_active)"
+pv_broken --ref=main
+PRUNE_BAD="$(newest_in "$PV_BASE")"
+check "prune order: a healthy deploy within the limit" pv_next
+PRUNE_C="$(pv_active)"
+check "prune order: the failed release is kept while there is room" test -d "$PV_BASE/releases/$PRUNE_BAD"
+check "prune order: a deploy over the limit" pv_next
+check "prune order: the failed release goes first" test ! -e "$PV_BASE/releases/$PRUNE_BAD"
+check "prune order: the older healthy releases stay" test -d "$PV_BASE/releases/$PRUNE_A" -a -d "$PV_BASE/releases/$PRUNE_B"
+check "prune order: the next deploy over the limit" pv_next
+PRUNE_E="$(pv_active)"
+check "prune order: without a failed release the oldest goes" test ! -e "$PV_BASE/releases/$PRUNE_A"
+check "prune order: KEEP_RELEASES still bounds the number" test "$(releases_in "$PV_BASE")" = 4
+check "prune order: rollback to a release that fails its checks" pv_broken_rollback "$PRUNE_B"
+check "prune order: a deploy from an unfit release" pv_next
+check "prune order: an unfit previous release is kept" test -d "$PV_BASE/releases/$PRUNE_B"
+check "prune order: the release it was rolled back from goes instead" test ! -e "$PV_BASE/releases/$PRUNE_E" -a -d "$PV_BASE/releases/$PRUNE_C"
 
 staging_host proof-staging
 pv_config "$PR_CONFIG" "$PR_BASE" "$PV_BASE/release.log"

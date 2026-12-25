@@ -671,15 +671,17 @@ smoke() {
 }
 
 prune() {
-    local active="$1" prev="$2" pinned="" unit
-    local -a ids
+    local active="$1" prev="$2" pinned="" unit id
+    local -a ids unfit=() fit=()
     mapfile -t ids < <(release_ids)
     local excess=$(( ${#ids[@]} - KEEP_RELEASES ))
-    local id
+    for id in "${ids[@]}"; do
+        if unfit_release "$id"; then unfit+=("$id"); else fit+=("$id"); fi
+    done
     for unit in $REALTIME_NAMES; do
         pinned="$pinned $(running_release "$unit")"
     done
-    for id in "${ids[@]}"; do
+    for id in "${unfit[@]}" "${fit[@]}"; do
         [ "$excess" -gt 0 ] || break
         if [ "$id" = "$active" ] || [ "$id" = "$prev" ]; then
             continue
@@ -696,7 +698,12 @@ prune() {
 }
 
 record() {
-    printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "$2" >> "$APP_BASE/release.log"
+    local file="$APP_BASE/release.log"
+    if [ ! -e "$file" ]; then
+        : > "$file"
+        chmod 0644 "$file"
+    fi
+    printf '%s %s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" "$2" >> "$file"
 }
 
 link_shared() {
@@ -941,6 +948,17 @@ for name in required:
 ')" || die "refusing $sha: ${verdict:-unreadable CI}; nothing was deployed"
 }
 
+log_repair() {
+    local file first=""
+    file="$(printf '%q' "$1")"
+    if [ -L "$1" ]; then
+        first="cp --remove-destination \"\$(readlink -f $file)\" $file && "
+    elif command -v setfacl >/dev/null 2>&1; then
+        first="setfacl -b $file && "
+    fi
+    printf '%s' "${first}chown $(id -un):$(id -gn) $file && chmod 0644 $file"
+}
+
 require_released() {
     local digest="$1" name verdict
     case "$REQUIRE_RELEASED_IN" in
@@ -949,6 +967,9 @@ require_released() {
     esac
     [ -n "$ARTIFACT" ] || die "REQUIRE_RELEASED_IN is set: production takes the artifact staging ran, not --ref; nothing was deployed"
     name="$(basename "$ARTIFACT")"
+    if { [ -e "$REQUIRE_RELEASED_IN" ] || [ -L "$REQUIRE_RELEASED_IN" ]; } && ! trusted_file "$REQUIRE_RELEASED_IN"; then
+        die "the release log $REQUIRE_RELEASED_IN ($(stat -c '%F, %U, mode %a' "$REQUIRE_RELEASED_IN")) must be a regular file, owned by root or the invoking user and not writable by group or others; nothing was deployed. Check its lines, then run: $(log_repair "$REQUIRE_RELEASED_IN")"
+    fi
     verdict="$(awk -v name="artifact:$name" -v sum="sha256:$digest" '
         $3 == "deployed" || $3 == "deploy-failed" {
             named = 0
