@@ -1,14 +1,21 @@
 <?php
 
 use App\Enums\SubscriptionStatus;
+use App\Filament\Resources\Users\Pages\EditUser;
+use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Filament\Resources\Users\Pages\ViewUser;
+use App\Filament\Resources\Users\RelationManagers\SubscriptionsRelationManager;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\AdminSubscriptionManagementService;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\Feature\Billing\LemonSqueezyTestSupport;
 
 uses(RefreshDatabase::class);
@@ -133,3 +140,53 @@ it('refuses every access-revoking status through the admin edit form', function 
     SubscriptionStatus::Expired->value,
     SubscriptionStatus::Refunded->value,
 ]);
+
+it('refuses a grant only while the provider still renews a subscription of that person', function (array $row, bool $refused): void {
+    app()->setLocale('en');
+    $this->actingAs(User::factory()->admin()->create());
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    adminGuardProviderSubscription($user)->forceFill($row)->save();
+    $grant = fn (): Subscription => app(AdminSubscriptionManagementService::class)->createForUser($user, [
+        'plan_id' => Plan::query()->where('code', 'plus')->value('id'),
+        'status' => 'active',
+    ]);
+
+    $refused
+        ? expect($grant)->toThrow(ValidationException::class, 'This person has a subscription that the payment provider renews automatically. Cancel it at the provider first, then grant a plan.')
+        : $grant();
+
+    expect(Subscription::query()->where('user_id', $user->getKey())->where('source', 'admin')->count())->toBe($refused ? 0 : 1);
+})->with([
+    'renewing' => [[], true],
+    'in its payment retry window' => [['status' => 'past_due'], true],
+    'cancelled and still running' => [['cancel_at_period_end' => true], false],
+    'ended with its renewal flag left on' => [['status' => 'cancelled'], false],
+    'suspended' => [['status' => 'expired', 'auto_renew' => false, 'cancellation_reason' => 'provider_suspended'], false],
+]);
+
+it('tells the administrator why a grant was refused on every panel surface', function (string $surface): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create(['locale' => 'uz']);
+    $admin->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($admin, 'admin');
+    Filament::setCurrentPanel(config('admin.panel.id'));
+    app()->setLocale('uz');
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    adminGuardProviderSubscription($user);
+    $data = [
+        'plan_id' => Plan::query()->where('code', 'plus')->value('id'),
+        'status' => 'active',
+        'payment_amount' => 0,
+        'starts_at' => now()->format('Y-m-d H:i:s'),
+        'ends_at' => now()->addMonth()->format('Y-m-d H:i:s'),
+    ];
+
+    $component = match ($surface) {
+        'list' => Livewire::test(ListUsers::class)->callTableAction('grant_subscription', $user, $data),
+        'view' => Livewire::test(ViewUser::class, ['record' => $user->getKey()])->callAction('grant_subscription', $data),
+        default => Livewire::test(SubscriptionsRelationManager::class, ['ownerRecord' => $user, 'pageClass' => EditUser::class])->callTableAction('create', data: $data),
+    };
+
+    $component->assertNotified('Bu foydalanuvchining obunasini to\'lov provayderi avtomatik uzaytiradi. Avval uni provayderda bekor qiling, keyin tarif bering.');
+    expect(Subscription::query()->where('user_id', $user->getKey())->count())->toBe(1);
+})->with(['list', 'view', 'relation']);

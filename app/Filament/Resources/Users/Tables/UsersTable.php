@@ -397,7 +397,14 @@ class UsersTable
                         ->modalSubmitActionLabel(__('admin.actions.grant_subscription'))
                         ->modalCancelActionLabel(__('admin.actions.cancel'))
                         ->action(function (User $record, array $data): void {
-                            app(AdminSubscriptionManagementService::class)->createForUser($record, $data);
+                            try {
+                                app(AdminSubscriptionManagementService::class)->createForUser($record, $data);
+                            } catch (ValidationException $exception) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title((string) collect($exception->errors())->flatten()->first())
+                                    ->send();
+                            }
                         }),
                     Action::make('request_password_reset')
                         ->authorize(fn (User $record): bool => UserResource::canEdit($record))

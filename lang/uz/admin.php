@@ -1105,6 +1105,7 @@ return [
             'provider_payment_attached' => 'Bu obunaga keyinroq to\'lov tizimi orqali qilingan to\'lov bog\'langan bo\'lishi mumkin. Avtomatik bekor qilish to\'xtatildi; hisob-kitobni qo\'lda solishtirish talab qilinadi.',
             'revoke_via_action' => 'Faol obunani maxsus “Obunani bekor qilish” amali orqali bekor qiling.',
             'provider_managed' => 'Bu obunani to\'lov provayderi boshqaradi. O\'zgartirishni provayder panelida bajaring; bu yerda tahrirlash karta hamon yechilayotgan holda ruxsatni bekor qiladi.',
+            'provider_renewing' => 'Bu foydalanuvchining obunasini to\'lov provayderi avtomatik uzaytiradi. Avval uni provayderda bekor qiling, keyin tarif bering.',
         ],
         'statuses' => [
             'trialing' => 'Sinov davri',

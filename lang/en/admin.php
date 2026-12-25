@@ -1105,6 +1105,7 @@ return [
             'provider_payment_attached' => 'A later provider payment may be attached to this subscription. Automatic revocation was blocked; manual reconciliation is required.',
             'revoke_via_action' => 'Revoke an active subscription through the dedicated “Revoke subscription” action.',
             'provider_managed' => 'This subscription is managed by the payment provider. Change it in the provider dashboard; editing it here would revoke access while the card is still charged.',
+            'provider_renewing' => 'This person has a subscription that the payment provider renews automatically. Cancel it at the provider first, then grant a plan.',
         ],
         'statuses' => [
             'trialing' => 'Trialing',
