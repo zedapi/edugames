@@ -215,7 +215,7 @@ function loadGameServer(options = {}) {
           supportAdmin: false,
           exp: 4_000_000_000,
         },
-        roomCodeHint: "",
+        roomCodeHint: identity.roomCodeHint || "",
       },
       handshake: { headers: {}, address: identity.ip || "203.0.113.10", auth: {} },
       emit: (event, payload) => emitted.push({ to: id, event, payload }),
@@ -262,6 +262,7 @@ function loadGameServer(options = {}) {
   return {
     clock,
     logs,
+    emitted,
     exits,
     broken,
     connect,

@@ -3020,10 +3020,23 @@ function startPauseClock(room, side) {
 
 function sideOutOfPauseTime(room, atMs) {
   var budgetMs = cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
-  var hostMs = pauseUsedMs(room.players.host, atMs);
-  var guestMs = pauseUsedMs(room.players.guest, atMs);
+  var host = room.players.host;
+  var guest = room.players.guest;
+  var hostMs = host.pauseSince ? pauseUsedMs(host, atMs) : 0;
+  var guestMs = guest.pauseSince ? pauseUsedMs(guest, atMs) : 0;
   if (Math.max(hostMs, guestMs) < budgetMs) return "";
   return hostMs > guestMs ? "host" : "guest";
+}
+
+function settleSpentPause(room, atMs) {
+  var side = sideOutOfPauseTime(room, atMs);
+  if (!side) return false;
+  if (room.players.host.connected && room.players.guest.connected) {
+    resumeMatch(room);
+  } else {
+    finalizeGame(room, "disconnect", side === "host" ? "guest" : "host");
+  }
+  return true;
 }
 
 function armResume(room, side) {
@@ -5445,6 +5458,7 @@ io.on("connection", function (socket) {
 
     if (room.status === "active" || room.status === "paused") {
       startPauseClock(room, side);
+      if (settleSpentPause(room, player.disconnectedAt)) return;
     }
 
     if (room.status === "active") {
@@ -5501,10 +5515,7 @@ setInterval(function () {
     }
 
     if (room.status === "paused") {
-      var absentSide = sideOutOfPauseTime(room, nowMs);
-      if (absentSide) {
-        finalizeGame(room, "disconnect", absentSide === "host" ? "guest" : "host");
-      }
+      settleSpentPause(room, nowMs);
       return;
     }
 
