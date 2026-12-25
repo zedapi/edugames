@@ -66,6 +66,8 @@ return [
         'close' => 'Закрыть',
         'open_ticket' => 'Открыть билет',
         'questions_count' => ':count вопросов',
+        'finished_title' => 'Все билеты открыты',
+        'finished_text' => 'Если сыграть ещё раз, все билеты вернутся на поле.',
     ],
 
     'validation' => [

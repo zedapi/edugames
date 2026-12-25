@@ -66,6 +66,8 @@ return [
         'close' => 'Yopish',
         'open_ticket' => 'Biletni ochish',
         'questions_count' => ':count ta savol',
+        'finished_title' => 'Barcha biletlar ochildi',
+        'finished_text' => 'Qayta o\'ynasangiz, hamma bilet doskaga qaytadi.',
     ],
 
     'validation' => [
