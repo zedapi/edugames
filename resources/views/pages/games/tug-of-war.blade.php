@@ -86,7 +86,7 @@
     {{-- The audio panel builds its markup in JS; these give it the canonical
          icons instead of a second icon set loaded just for that panel. --}}
     <div hidden>
-        @foreach (['music', 'x', 'check', 'volume-high', 'play', 'pause'] as $iconName)
+        @foreach (['music', 'x', 'check', 'volume-high', 'play', 'pause', 'chevron-right'] as $iconName)
             <template data-icon-template="{{ $iconName }}"><x-menu.icon :name="$iconName" aria-hidden="true" /></template>
         @endforeach
     </div>
@@ -550,7 +550,7 @@
         </x-game.result-window>
     </main>
 
-    <div class="view-controls is-collapsed" id="viewControls" role="group" aria-label="View controls">
+    <div class="view-controls view-controls--card is-collapsed" id="viewControls" role="group" aria-label="View controls">
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="Home">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -581,43 +581,57 @@
             </div>
         </div>
 
-        <div class="view-controls-panel" id="viewControlsPanel" hidden>
-            <span class="view-divider" aria-hidden="true"></span>
+        <div class="view-controls-panel" id="viewControlsPanel" role="group" aria-labelledby="settingsPanelTitle" hidden>
+            <div class="game-settings__head">
+                <h2 class="game-settings__title" id="settingsPanelTitle">{{ __('tug_of_war.settingsPanelTitle') }}</h2>
+                <button class="game-settings__close" id="settingsCloseBtn" type="button" aria-label="{{ __('tug_of_war.settingsPanelClose') }}" title="{{ __('tug_of_war.settingsPanelClose') }}">
+                    <x-menu.icon name="x" aria-hidden="true" />
+                </button>
+            </div>
 
             <div class="view-group view-group--audio" id="audioControlsGroup" role="group" aria-label="Sound controls">
-                <button class="view-btn" id="audioToggleBtn" type="button" aria-label="Mute sound" aria-expanded="false" title="Mute / Unmute">
+                <button class="view-btn game-settings__sound" id="audioToggleBtn" type="button" aria-label="Mute sound" title="Mute / Unmute">
                     <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
                     <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
                 </button>
-                <button class="view-btn audio-inline-item" id="volumeDownBtn" type="button" aria-label="Volume down" title="Volume down">
-                    <x-menu.icon name="minus" aria-hidden="true" />
-                </button>
-                <span class="view-label view-label--audio audio-inline-item" id="volumeLabel">80%</span>
-                <button class="view-btn audio-inline-item" id="volumeUpBtn" type="button" aria-label="Volume up" title="Volume up">
-                    <x-menu.icon name="plus" aria-hidden="true" />
-                </button>
+                <span class="game-settings__label" id="soundRowLabel">{{ __('tug_of_war.soundRowLabel') }}</span>
+                <div class="game-settings__stepper">
+                    <button class="view-btn" id="volumeDownBtn" type="button" aria-label="Volume down" title="Volume down">
+                        <x-menu.icon name="minus" aria-hidden="true" />
+                    </button>
+                    <span class="view-label view-label--audio" id="volumeLabel">80%</span>
+                    <button class="view-btn" id="volumeUpBtn" type="button" aria-label="Volume up" title="Volume up">
+                        <x-menu.icon name="plus" aria-hidden="true" />
+                    </button>
+                </div>
             </div>
-
-            <span class="view-divider" aria-hidden="true"></span>
 
             <div class="view-group view-group--zoom" id="zoomControlsGroup" role="group" aria-label="Zoom controls">
-                <button class="view-btn" id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out">
-                    <x-menu.icon name="minus" aria-hidden="true" />
-                </button>
-                <span class="view-label" id="zoomLabel">100%</span>
-                <button class="view-btn" id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in">
-                    <x-menu.icon name="plus" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="fullscreenBtn" type="button" aria-label="Toggle fullscreen" title="Fullscreen">
-                    <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                    <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                </button>
+                <span class="game-settings__tile game-settings__tile--size" aria-hidden="true"><x-menu.icon name="magnifying-glass-plus" /></span>
+                <span class="game-settings__label" id="zoomRowLabel">{{ __('tug_of_war.zoomRowLabel') }}</span>
+                <div class="game-settings__stepper">
+                    <button class="view-btn" id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out">
+                        <x-menu.icon name="minus" aria-hidden="true" />
+                    </button>
+                    <span class="view-label" id="zoomLabel">100%</span>
+                    <button class="view-btn" id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in">
+                        <x-menu.icon name="plus" aria-hidden="true" />
+                    </button>
+                </div>
             </div>
 
-            <span class="view-divider" aria-hidden="true"></span>
+            <button class="game-settings__row" id="fullscreenBtn" type="button" role="switch" aria-checked="false">
+                <span class="game-settings__tile game-settings__tile--screen" aria-hidden="true"><x-menu.icon name="fullscreen-enter" /></span>
+                <span class="game-settings__label" id="fullscreenRowLabel">{{ __('tug_of_war.fullscreen') }}</span>
+                <span class="game-settings__switch" aria-hidden="true"></span>
+            </button>
+
+            <div class="view-group view-group--music" id="musicControlsGroup" role="group"></div>
 
             <div class="view-group view-group--background" role="group" aria-label="{{ __('game_background.title') }}">
-                @include('partials.game-background-picker', ['direction' => 'up'])
+                <span class="game-settings__tile game-settings__tile--ground" aria-hidden="true"><x-menu.icon name="image" /></span>
+                <span class="game-settings__label" id="backgroundRowLabel">{{ __('tug_of_war.backgroundRowLabel') }}</span>
+                @include('partials.game-background-picker', ['direction' => 'up', 'inline' => true])
             </div>
         </div>
     </div>

@@ -98,6 +98,13 @@ describe('the shared result window', () => {
         assert.equal(press('keydown', { key: 'Tab', repeat: true }), false);
     });
 
+    it('leaves a held key alone while the window is closed', () => {
+        const { press } = openStub();
+
+        assert.equal(press('click'), false);
+        assert.equal(press('keydown', { key: 'Enter', repeat: true }), false);
+    });
+
     it('answers Escape with nothing and rests while the sign-up gate is open', () => {
         const { result, root, body, traps } = openStub();
         result.open(DATA);

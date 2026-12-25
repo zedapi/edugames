@@ -353,6 +353,7 @@ function openBoard({ config = SUBJECT_DEMO, abortable = true, fullscreen = async
         clearTimeout: clock.clear,
         setInterval: clock.setInterval,
         clearInterval: clock.clear,
+        performance: { now: () => clock.now() },
         SETTINGS_STORAGE_KEY: 'tug',
         RESULT_OUTBOX_STORAGE_KEY: 'outbox',
         createPromptHistory: () => ({ reset() {}, pick: (build) => build() }),

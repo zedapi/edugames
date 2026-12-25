@@ -222,6 +222,29 @@ it('boots the tug play screen with the shared theme', function (): void {
         ->and($tug)->toContain('data-game-bg-picker');
 });
 
+it('lays the background choices inside the tug of war settings and keeps the toggle elsewhere', function (): void {
+    [$tugOwner, $tugSet] = playControlsSet(GameContentService::GAME_TUG_OF_WAR);
+    [$barabanOwner, $barabanSet] = playControlsSet(GameContentService::GAME_BARABAN);
+
+    $tug = $this->actingAs($tugOwner)
+        ->get('/uz/games/tug-of-war/'.$tugSet->uuid)
+        ->assertOk()
+        ->getContent();
+
+    expect($tug)->toContain('game-bg-picker--inline')
+        ->and($tug)->toContain('data-game-bg-value="classroom"')
+        ->and($tug)->not->toContain('id="gameBgPanel"')
+        ->and(preg_match('/<button[^>]*data-game-bg-toggle/s', $tug))->toBe(0);
+
+    $baraban = $this->actingAs($barabanOwner)
+        ->get('/uz/games/baraban/'.$barabanSet->uuid)
+        ->assertOk()
+        ->getContent();
+
+    expect(preg_match('/<button[^>]*data-game-bg-toggle/s', $baraban))->toBe(1)
+        ->and($baraban)->toContain('id="gameBgPanel"');
+});
+
 it('opens the jeopardy builder preview above the question modal', function (): void {
     $owner = User::factory()->create();
     $set = GameSetFactory::create($owner, GameContentService::GAME_JEOPARDY);

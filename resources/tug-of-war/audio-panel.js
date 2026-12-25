@@ -407,6 +407,7 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
     var wasOpen = state.open;
     state.open = next;
     els.drawer.hidden = !state.open;
+    if (state.open) placeOnCard();
     els.drawer.classList.toggle("is-open", state.open);
     els.trigger.setAttribute("aria-expanded", state.open ? "true" : "false");
     document.body.classList.toggle("tug-audio-drawer-open", state.open);
@@ -436,6 +437,20 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
       drawerReturnFocus = null;
       if (returnTarget) returnTarget.focus();
     }
+  }
+
+  function placeOnCard() {
+    var card = document.querySelector(".view-controls--card .view-controls-panel");
+    var onCard = !!card && card.getClientRects().length > 0;
+    els.drawer.classList.toggle("tug-audio-drawer--card", onCard);
+    if (!onCard) return;
+
+    var space = els.drawer.getBoundingClientRect();
+    var rect = card.getBoundingClientRect();
+    els.drawer.style.setProperty("--tug-audio-left", rect.left - space.left + "px");
+    els.drawer.style.setProperty("--tug-audio-width", rect.width + "px");
+    els.drawer.style.setProperty("--tug-audio-bottom", space.bottom - rect.bottom + "px");
+    els.drawer.style.setProperty("--tug-audio-height", rect.bottom - space.top - 8 + "px");
   }
 
   function getDrawerFocusable() {
@@ -516,12 +531,13 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
     trigger.innerHTML =
-      '<span class="tug-audio-trigger__icon">' + iconMarkup("music") + "</span>" +
+      '<span class="tug-audio-trigger__icon game-settings__tile game-settings__tile--music" aria-hidden="true">' + iconMarkup("music") + "</span>" +
       '<span class="tug-audio-trigger__text">' +
       '  <strong data-audio-trigger-label></strong>' +
       '  <small data-audio-trigger-meta></small>' +
       "</span>" +
-      '<span class="tug-audio-trigger__count" data-audio-trigger-count></span>';
+      '<span class="tug-audio-trigger__count" data-audio-trigger-count></span>' +
+      '<span class="tug-audio-trigger__chevron" aria-hidden="true">' + iconMarkup("chevron-right") + "</span>";
 
     var drawer = document.createElement("div");
     drawer.className = "tug-audio-drawer";
@@ -630,6 +646,10 @@ import { SETTINGS_STORAGE_KEY } from "./storage-keys.js";
       if (event.key === "Tab" && state.open) {
         trapDrawerFocus(event);
       }
+    });
+
+    window.addEventListener("resize", function () {
+      if (state.open) placeOnCard();
     });
 
     document.addEventListener("languageChanged", function () {

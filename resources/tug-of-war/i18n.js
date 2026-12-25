@@ -337,6 +337,11 @@ class I18n {
       settingsBtnText: t.settingsBtnText,
       copyGameLinkText: t.copyGameLinkText,
       resultHomeText: t.resultHomeText,
+      settingsPanelTitle: t.settingsPanelTitle,
+      soundRowLabel: t.soundRowLabel,
+      zoomRowLabel: t.zoomRowLabel,
+      fullscreenRowLabel: t.fullscreen,
+      backgroundRowLabel: t.backgroundRowLabel,
       resultCreateTitle: t.resultCreateTitle,
       resultCreateText: t.resultCreateText,
       resultCreateButtonText: t.resultCreateButton,
@@ -389,8 +394,8 @@ class I18n {
     setAttr("zoomOutBtn", "title", t.zoomOut);
     setAttr("zoomInBtn", "aria-label", t.zoomIn);
     setAttr("zoomInBtn", "title", t.zoomIn);
-    setAttr("fullscreenBtn", "aria-label", t.fullscreen);
-    setAttr("fullscreenBtn", "title", t.fullscreen);
+    setAttr("settingsCloseBtn", "aria-label", t.settingsPanelClose);
+    setAttr("settingsCloseBtn", "title", t.settingsPanelClose);
     setAttr("openSettingsBtn", "aria-label", t.settingsBtnText);
     setAttr("openSettingsBtn", "title", t.settingsBtnText);
     setAttr("copyGameLinkBtn", "aria-label", t.copyGameLinkText);
@@ -464,12 +469,10 @@ class I18n {
 
     const { title, options } = page.background;
     setAttr(
-      "[data-game-bg-toggle], [data-game-bg-panel], .game-bg-swatches, .view-group--background",
+      "[data-game-bg-panel], .game-bg-swatches, .view-group--background",
       "aria-label",
       title,
     );
-    setAttr("[data-game-bg-toggle]", "title", title);
-    setText(".game-bg-panel__title", title);
 
     Object.keys(options).forEach((id) => {
       const swatch = `[data-game-bg-value="${id}"]`;

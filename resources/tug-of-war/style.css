@@ -1,5 +1,6 @@
 @import '../../public/fonts/app-onest/fonts.css';
 @import '../css/components/game-view-controls.css';
+@import '../css/components/game-settings-panel.css';
 @import '../css/components/game-play-topbar.css';
 @import '../css/components/game-result.css';
 
@@ -149,75 +150,7 @@ body [hidden] {
    view settings stay reachable while the teacher prepares the round. */
 .view-controls {
   --gvc-z: 100140;
-  /* The picker sits in the settings panel, which wraps onto its own row below
-     640px, so the sheet has to clear two control rows rather than one. */
-  --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
 }
-
-.view-controls.is-audio-compact .view-group--audio {
-  gap: 0;
-}
-
-.view-controls.is-audio-compact.audio-open #audioToggleBtn {
-  background: #dbeafe;
-}
-
-.view-controls.is-audio-compact .view-group--audio .audio-inline-item {
-  width: 0;
-  min-width: 0;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  margin-left: 0;
-  padding-left: 0;
-  padding-right: 0;
-  transform: translateX(-6px);
-  pointer-events: none;
-  box-shadow: none;
-  border-width: 0;
-  transition:
-    width 0.22s ease,
-    min-width 0.22s ease,
-    max-width 0.22s ease,
-    opacity 0.18s ease,
-    transform 0.22s ease,
-    margin 0.22s ease;
-}
-
-.view-controls.is-audio-compact.audio-open
-  .view-group--audio
-  #volumeDownBtn.audio-inline-item,
-.view-controls.is-audio-compact.audio-open
-  .view-group--audio
-  #volumeUpBtn.audio-inline-item {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
-  opacity: 1;
-  margin-left: 6px;
-  padding-left: 0;
-  padding-right: 0;
-  transform: translateX(0);
-  pointer-events: auto;
-  border-width: 0;
-  box-shadow: var(--shadow-sm);
-}
-
-.view-controls.is-audio-compact.audio-open
-  .view-group--audio
-  #volumeLabel.audio-inline-item {
-  width: 44px;
-  min-width: 44px;
-  max-width: 44px;
-  opacity: 1;
-  margin-left: 6px;
-  transform: translateX(0);
-  pointer-events: auto;
-}
-
-
-
-
 
 .lang-menu__title {
   padding: 4px 10px 0;
@@ -1900,8 +1833,8 @@ body.is-tug-result-open .calculator-panel > * {
   visibility: hidden;
 }
 
-body.is-tug-result-open #homeBtn {
-  display: none;
+body.is-tug-result-open .center-line {
+  visibility: hidden;
 }
 
 #gameBoard:focus {
@@ -1910,6 +1843,17 @@ body.is-tug-result-open #homeBtn {
 
 #winnerDisplay {
   --result-pad-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--gvc-size) + 12px);
+}
+
+@media (orientation: portrait) and (min-height: 700px) {
+  #winnerDisplay {
+    align-items: safe end;
+  }
+}
+
+body.is-tug-result-open .calculator-panel {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 body.is-tug-result-open .view-controls {
@@ -1926,6 +1870,7 @@ body.is-tug-result-open .view-controls {
 /* Confetti */
 .confetti {
   position: absolute;
+  top: -12px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -2301,28 +2246,6 @@ body.is-tug-result-open .view-controls {
     flex: 1 1 0;
     min-width: 0;
   }
-
-  .view-controls.is-audio-compact.audio-open
-    .view-group--audio
-    #volumeDownBtn.audio-inline-item,
-  .view-controls.is-audio-compact.audio-open
-    .view-group--audio
-    #volumeUpBtn.audio-inline-item {
-    width: 30px;
-    min-width: 30px;
-    max-width: 30px;
-    margin-left: 4px;
-  }
-
-  .view-controls.is-audio-compact.audio-open
-    .view-group--audio
-    #volumeLabel.audio-inline-item {
-    width: 36px;
-    min-width: 36px;
-    max-width: 36px;
-    margin-left: 4px;
-  }
-
 
   .lang-flag {
     width: 22px;
@@ -3087,31 +3010,16 @@ html.dark .lang-menu .lang-btn.active {
     margin-inline: auto;
   }
 
-  .view-controls-panel {
-    position: absolute;
-    pointer-events: none;
-  }
-
-  .view-controls:not(.is-collapsed) .view-controls-panel > * {
-    pointer-events: auto;
-  }
-
-  body:not(.tug-modal-open, .is-tug-result-open) .view-controls-panel {
-    bottom: calc(100% + var(--gvc-gap));
-    left: calc(50% - 50vw + 12px);
-    width: calc(100vw - 24px);
-    justify-content: center;
-  }
-
-  .view-controls .game-bg-picker .game-bg-panel {
-    max-height: calc(100dvh - var(--game-bg-sheet-offset) - 8px);
+  body:not(.tug-modal-open, .is-tug-result-open) .view-controls--card .view-controls-panel {
+    right: 0;
+    left: 0;
+    margin-inline: auto;
   }
 
   body:is(.tug-modal-open, .is-tug-result-open) .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
     --gvc-offset-inline: max(8px, env(safe-area-inset-left));
-    --game-bg-sheet-offset: calc(50dvh - 18px);
     top: 0;
     bottom: 0;
     height: max-content;
@@ -3120,7 +3028,6 @@ html.dark .lang-menu .lang-btn.active {
   }
 
   body.is-tug-result-open .view-controls {
-    --game-bg-sheet-offset: 56px;
     top: auto;
     bottom: 8px;
   }
@@ -3129,11 +3036,10 @@ html.dark .lang-menu .lang-btn.active {
     flex-direction: column;
   }
 
-  body:is(.tug-modal-open, .is-tug-result-open) .view-controls-panel {
-    bottom: 0;
-    left: calc(100% + var(--gvc-gap));
-    width: calc(100vw - 72px);
-    justify-content: flex-start;
+  body:is(.tug-modal-open, .is-tug-result-open) .view-controls--card .view-controls-panel {
+    bottom: 8px;
+    left: calc(var(--gvc-offset-inline) + var(--gvc-size) + 8px);
+    max-height: calc(100dvh - 16px);
   }
 
   body:is(.tug-modal-open, .is-tug-result-open) .lang-menu {

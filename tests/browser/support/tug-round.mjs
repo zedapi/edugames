@@ -103,6 +103,22 @@ export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = fa
     await expect(page.locator('#cookieConsentBanner')).toBeVisible({ visible: notice });
 }
 
+const hurryCountdown = (page) => page.evaluate(() => {
+    for (const [name, delay] of [['setInterval', 1000], ['setTimeout', 800]]) {
+        const real = window[name];
+
+        window[name] = (run, wait, ...rest) => {
+            if (wait !== delay) {
+                return real(run, wait, ...rest);
+            }
+
+            window[name] = real;
+
+            return real(run, 60, ...rest);
+        };
+    }
+});
+
 export async function openRound(page, { operation = '', ...options } = {}) {
     await openPage(page, options);
 
@@ -125,6 +141,7 @@ export async function openRound(page, { operation = '', ...options } = {}) {
         await page.waitForTimeout(120);
     }
 
+    await hurryCountdown(page);
     await page.locator('#startGameBtn').tap();
     await expect(page.locator('#startScreen')).toBeHidden();
     await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });

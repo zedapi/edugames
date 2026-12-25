@@ -5,26 +5,26 @@ const MAIN_ACTION = '[data-result-main]:not([disabled])';
 
 const guestGateIsOpen = () => Boolean(document.body?.classList?.contains('guest-gate-open'));
 
-export function ignoreEarlyPresses(root, sinceOpened) {
+export function ignoreEarlyPresses(root, sinceOpened, guardMs = PRESS_GUARD_MS) {
     const swallow = (event) => {
         event.preventDefault();
         event.stopImmediatePropagation();
     };
 
     root.addEventListener('click', (event) => {
-        if (sinceOpened() < PRESS_GUARD_MS) {
+        if (sinceOpened() < guardMs) {
             swallow(event);
         }
     }, true);
 
     root.addEventListener('keydown', (event) => {
-        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+        if (event.repeat && sinceOpened() !== Infinity && (event.key === 'Enter' || event.key === ' ')) {
             swallow(event);
         }
     }, true);
 }
 
-export function createResultWindow(root, { layerAbove = null, beside = null } = {}) {
+export function createResultWindow(root, { layerAbove = null, beside = null, pressGuardMs = PRESS_GUARD_MS } = {}) {
     if (! root) {
         return null;
     }
@@ -120,7 +120,7 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         }
     };
 
-    ignoreEarlyPresses(root, () => (release === null ? Infinity : performance.now() - openedAt));
+    ignoreEarlyPresses(root, () => (release === null ? Infinity : performance.now() - openedAt), pressGuardMs);
 
     const update = ({ tone, eyebrow, title, message, teams } = {}) => {
         if (tone !== undefined) {

@@ -109,5 +109,21 @@ test('reveals the winner clip once the round is decided', async ({ page }) => {
         }, { timeout: 10_000, message: 'the winner video never became visible and playing' })
         .toBe(true);
 
+    await expect(page.locator('#winnerDisplay')).toBeVisible();
+
+    const film = () => page.evaluate(() => {
+        const video = ['blueWinVideo', 'redWinVideo']
+            .map((id) => document.getElementById(id))
+            .find((node) => node.style.display === 'block');
+
+        return { currentTime: video.currentTime, paused: video.paused };
+    });
+    const first = await film();
+    await page.waitForTimeout(400);
+    const second = await film();
+
+    expect(second.paused).toBe(false);
+    expect(second.currentTime).not.toBe(first.currentTime);
+
     expect(await page.evaluate(() => window.__goals)).toEqual(['game_start', 'game_finish']);
 });
