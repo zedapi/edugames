@@ -699,10 +699,6 @@
     height: 160px;
 }
 
-.grouping-game .game-result__title {
-    text-wrap: balance;
-}
-
 .gg-stage[hidden],
 .gg-actions[hidden],
 .gg-return[hidden],

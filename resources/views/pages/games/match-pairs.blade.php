@@ -139,7 +139,7 @@
 
                 <x-game.settings-switch id="mpFullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
 
-                <x-game.settings-action id="mpRestartBtn" tone="music" icon="refresh" :label="__('game_shell.restart')" />
+                <x-game.settings-action id="mpRestartBtn" tone="restart" icon="refresh" :label="__('game_shell.restart')" />
 
                 <x-game.settings-ground />
             </x-game.settings-card>

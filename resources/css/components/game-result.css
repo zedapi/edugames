@@ -109,6 +109,7 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
   font-weight: 800;
   line-height: 1.1;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .game-result__message {

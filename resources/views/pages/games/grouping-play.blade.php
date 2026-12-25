@@ -98,7 +98,7 @@
 
                 <x-game.settings-switch data-fullscreen tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
 
-                <x-game.settings-action data-restart tone="size" icon="refresh" :label="__('game_shell.restart')" />
+                <x-game.settings-action data-restart tone="restart" icon="refresh" :label="__('game_shell.restart')" />
 
                 <x-game.settings-ground />
             </x-game.settings-card>

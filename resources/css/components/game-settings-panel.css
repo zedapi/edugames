@@ -17,6 +17,7 @@
   --settings-tone-size: #7a2fd0;
   --settings-tone-screen: #b4470a;
   --settings-tone-music: #c2185b;
+  --settings-tone-restart: #0b7285;
   --settings-tone-ground: #465fff;
 }
 
@@ -40,6 +41,7 @@ html.dark .tug-audio-drawer--card {
   --settings-tone-size: #cda6ff;
   --settings-tone-screen: #ffbe94;
   --settings-tone-music: #ff9cc2;
+  --settings-tone-restart: #7fd6e6;
   --settings-tone-ground: #9cb9ff;
 }
 
@@ -144,6 +146,10 @@ html.dark .tug-audio-drawer--card {
 
 .view-controls--card .game-settings__tile--music {
   --settings-tone: var(--settings-tone-music);
+}
+
+.view-controls--card .game-settings__tile--restart {
+  --settings-tone: var(--settings-tone-restart);
 }
 
 .view-controls--card .view-controls-panel .view-btn:not(.tug-audio-trigger),
