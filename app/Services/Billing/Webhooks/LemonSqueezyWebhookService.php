@@ -25,6 +25,7 @@ use App\Services\Billing\Refunds\RefundGatewayResult;
 use App\Services\Billing\RefundService;
 use App\Services\Billing\SubscriptionQueue;
 use App\Services\Billing\WebhookAuditService;
+use App\Support\AuditTrace;
 use App\Support\Localization;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -38,6 +39,8 @@ use Throwable;
 class LemonSqueezyWebhookService
 {
     public const PROVIDER_CODE = 'lemon_squeezy';
+
+    private const REFUSED_ORDERS = 'refused_provider_orders';
 
     /**
      * Seconds a provider call may take while a delivery is open. The `503` retry is the
@@ -364,6 +367,7 @@ class LemonSqueezyWebhookService
                 'reason' => 'variant_plan_mismatch',
                 'intent' => $intent->public_id,
             ]);
+            $this->markOrderRefused($intent, $payload, true);
 
             return $this->eventRefused($payload, $auditId, 'variant_mismatch');
         }
@@ -374,6 +378,7 @@ class LemonSqueezyWebhookService
                 'intent_currency' => (string) $intent->currency,
                 'payload_currency' => strtoupper(trim((string) ($attributes['currency'] ?? ''))),
             ]);
+            $this->markOrderRefused($intent, $payload, true);
 
             return $this->eventRefused($payload, $auditId, 'currency_mismatch', PaymentEvent::SEVERITY_ERROR, $intent);
         }
@@ -385,6 +390,7 @@ class LemonSqueezyWebhookService
                 'reason' => 'order_total_mismatch',
                 'intent' => $intent->public_id,
             ]);
+            $this->markOrderRefused($intent, $payload, true);
 
             return $this->eventRefused($payload, $auditId, 'amount_mismatch', PaymentEvent::SEVERITY_ERROR, $intent);
         }
@@ -408,6 +414,7 @@ class LemonSqueezyWebhookService
                 Payment::query()->whereKey($locked->payment->getKey())->lockForUpdate()->first();
             }
 
+            $this->markOrderRefused($locked, $payload, false);
             $confirmed = $this->checkout->confirmPaid($locked, $externalId, $this->checkout->safeProviderPayload($payload));
             $this->stampDeliveryStore($confirmed->payment);
             $this->checkout->syncProviderTransaction(
@@ -422,6 +429,37 @@ class LemonSqueezyWebhookService
         $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
 
         return $this->ok('activated');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function markOrderRefused(PaymentIntent $intent, array $payload, bool $refused): void
+    {
+        $order = AuditTrace::of((string) data_get($payload, 'data.id'));
+
+        DB::transaction(function () use ($intent, $order, $refused): void {
+            $locked = PaymentIntent::query()->whereKey($intent->getKey())->lockForUpdate()->firstOrFail();
+            $before = (array) data_get($locked->metadata, self::REFUSED_ORDERS, []);
+            $after = [...array_values(array_diff($before, [$order])), ...($refused ? [$order] : [])];
+
+            if ($after !== $before) {
+                $locked->forceFill(['metadata' => array_merge($locked->metadata ?: [], [self::REFUSED_ORDERS => $after])])->save();
+            }
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function orderWasRefused(PaymentIntent $intent, array $attributes): bool
+    {
+        $refused = (array) data_get($intent->metadata, self::REFUSED_ORDERS, []);
+        $order = AuditTrace::of((string) ($attributes['order_id'] ?? ''));
+
+        return $order !== ''
+            ? in_array($order, $refused, true)
+            : $refused !== [] && $intent->status !== 'paid';
     }
 
     /**
@@ -472,7 +510,16 @@ class LemonSqueezyWebhookService
             return $this->eventRefused($payload, $auditId, 'intent_unmatched');
         }
 
-        if (! $this->variantMatchesPlan($intent, trim((string) ($attributes['variant_id'] ?? '')))) {
+        $orderRefused = $this->orderWasRefused($intent, $attributes);
+
+        if (! $orderRefused && ! $this->variantMatchesPlan($intent, trim((string) ($attributes['variant_id'] ?? '')))) {
+            if ($intent->status !== 'paid') {
+                return $this->retryLater($auditId, 'order_not_settled_yet', [
+                    'event' => 'subscription_created',
+                    'intent' => $intent->public_id,
+                ]);
+            }
+
             Log::warning('lemon_squeezy.webhook_refused', [
                 'reason' => 'variant_plan_mismatch',
                 'intent' => $intent->public_id,
@@ -490,6 +537,7 @@ class LemonSqueezyWebhookService
         $heldFor = match (true) {
             data_get($intent->metadata, CheckoutService::DUPLICATE_PURCHASE) === true => Subscription::PROVIDER_DUPLICATE_REASON,
             data_get($intent->metadata, CheckoutService::CLOSED_ACCOUNT_CHARGE) === true => Subscription::PROVIDER_CLOSED_ACCOUNT_REASON,
+            $orderRefused => Subscription::PROVIDER_UNLINKED_REASON,
             default => null,
         };
 
@@ -637,7 +685,11 @@ class LemonSqueezyWebhookService
 
             $this->audit->record(self::PROVIDER_CODE, $auditId, $payload, 'processed');
 
-            return $this->ok($reason === Subscription::PROVIDER_DUPLICATE_REASON ? 'duplicate_subscription_held' : 'closed_account_subscription_held');
+            return $this->ok(match ($reason) {
+                Subscription::PROVIDER_DUPLICATE_REASON => 'duplicate_subscription_held',
+                Subscription::PROVIDER_UNLINKED_REASON => 'refused_order_subscription_held',
+                default => 'closed_account_subscription_held',
+            });
         });
     }
 
