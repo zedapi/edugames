@@ -14,8 +14,6 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\Admin\AdminAuditLogService;
-use App\Services\Billing\Providers\LemonSqueezyClient;
-use App\Services\Billing\Providers\LemonSqueezyPaymentProvider;
 use App\Services\Billing\Refunds\ClickRefundGateway;
 use App\Services\Billing\Refunds\LemonSqueezyRefundGateway;
 use App\Services\Billing\Refunds\PaynetRefundGateway;
@@ -60,7 +58,7 @@ class RefundService
         private readonly ClickRefundGateway $click,
         private readonly PaynetRefundGateway $paynet,
         private readonly LemonSqueezyRefundGateway $lemonSqueezy,
-        private readonly LemonSqueezyClient $lemonSqueezyClient,
+        private readonly ProviderCancellationService $cancellations,
         private readonly OrganizationLicenceService $licences,
         private readonly PaymentEventRecorder $events,
         private readonly FreeSubscriptionService $freeSubscriptions,
@@ -564,9 +562,7 @@ class RefundService
             return null;
         }
 
-        $cancelAtProvider = null;
-
-        $recorded = DB::transaction(function () use ($payment, $reportedCumulativeMinor, $externalId, $reason, $key, &$cancelAtProvider): ?PaymentTransaction {
+        $recorded = DB::transaction(function () use ($payment, $reportedCumulativeMinor, $externalId, $reason, $key): ?PaymentTransaction {
             $this->lockAccount($payment);
             $paymentQuery = Payment::query()
                 ->with(['provider', 'user', 'plan', 'intent'])
@@ -663,7 +659,6 @@ class RefundService
                         ],
                     ]),
                     ['origin' => self::REFUND_ORIGIN_PROVIDER_WEBHOOK, 'provider_idempotency_key' => $key],
-                    $cancelAtProvider,
                 );
             }
 
@@ -699,7 +694,6 @@ class RefundService
                     $refund->external_id,
                     $refund->payload ?: [],
                     ['origin' => self::REFUND_ORIGIN_PROVIDER_WEBHOOK],
-                    $cancelAtProvider,
                 );
             }
 
@@ -742,7 +736,6 @@ class RefundService
             return $refund;
         });
 
-        $this->cancelProviderSubscription($cancelAtProvider);
         $this->restoreFreeGrant($payment->user);
 
         return $recorded;
@@ -1130,9 +1123,8 @@ class RefundService
     private function finalize(PaymentTransaction $refund, RefundGatewayResult $result, ?User $actor = null): PaymentTransaction
     {
         $actor ??= Auth::user();
-        $cancelAtProvider = null;
 
-        $settled = DB::transaction(function () use ($actor, $refund, $result, &$cancelAtProvider): PaymentTransaction {
+        $settled = DB::transaction(function () use ($actor, $refund, $result): PaymentTransaction {
             $this->lockAccount($refund->payment ?? Payment::query()->findOrFail($refund->payment_id));
             // `payments` before `payment_transactions` on every refund path: the provider
             // recorder takes them in that order, so the reverse here is a deadlock seam.
@@ -1179,11 +1171,9 @@ class RefundService
                 $result->externalId,
                 $payload,
                 [],
-                $cancelAtProvider,
             );
         });
 
-        $this->cancelProviderSubscription($cancelAtProvider);
         $this->restoreFreeGrant($settled->loadMissing('payment.user')->payment?->user);
 
         return $settled;
@@ -1198,7 +1188,6 @@ class RefundService
      *
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $auditContext
-     * @param  array{subscription_id: int|string|null, provider_subscription_id: string}|null  $cancelAtProvider
      */
     private function settleLockedRefund(
         ?User $actor,
@@ -1207,7 +1196,6 @@ class RefundService
         ?string $externalId,
         array $payload,
         array $auditContext,
-        ?array &$cancelAtProvider,
     ): PaymentTransaction {
         $lockedRefund->forceFill([
             'external_id' => $externalId,
@@ -1255,21 +1243,9 @@ class RefundService
                 ]);
             }
 
-            // The row is about to become terminal on the free plan. A provider-managed
-            // subscription left renewing at the provider would charge the card again
-            // and reactivate that free plan, so the cancellation is paired with the
-            // write here and performed once this transaction has committed.
-            if ($subscription->isProviderManaged()
-                && $lockedPayment->provider?->code === LemonSqueezyPaymentProvider::CODE) {
-                $cancelAtProvider = [
-                    'subscription_id' => (int) $subscription->getKey(),
-                    'provider_subscription_id' => (string) $subscription->provider_subscription_id,
-                    'store_key' => $subscription->store_key,
-                ];
-            }
-
             if ($subscription->isProviderManaged()) {
                 RefundRules::returnSubscriptionToFree($subscription, $freePlan, $reason);
+                $this->cancellations->requestFor($subscription);
             } else {
                 $this->removeRefundedTime($subscription, $lockedPayment, $freePlan, $reason);
             }
@@ -1471,33 +1447,6 @@ class RefundService
             Log::warning('billing.refund.free_grant_restore_failed', [
                 'user_id' => $user->getKey(),
                 'exception' => $exception::class,
-            ]);
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $target
-     */
-    private function cancelProviderSubscription(?array $target): void
-    {
-        if ($target === null || trim($target['provider_subscription_id']) === '') {
-            return;
-        }
-
-        try {
-            $response = $this->lemonSqueezyClient
-                ->forStore($target['store_key'] ?? null)
-                ->cancelSubscription($target['provider_subscription_id']);
-        } catch (Throwable) {
-            $response = ['ok' => false, 'status' => '', 'error' => 'provider_unavailable'];
-        }
-
-        if (! $response['ok']) {
-            Log::warning('billing.refund.provider_subscription_cancel_failed', [
-                'provider' => LemonSqueezyPaymentProvider::CODE,
-                'subscription_id' => $target['subscription_id'],
-                'provider_subscription_id' => $target['provider_subscription_id'],
-                'error' => $response['error'],
             ]);
         }
     }

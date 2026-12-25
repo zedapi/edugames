@@ -1107,6 +1107,7 @@ return [
             'provider_payment_attached' => 'Bu obunaga keyinroq to\'lov tizimi orqali qilingan to\'lov bog\'langan bo\'lishi mumkin. Avtomatik bekor qilish to\'xtatildi; hisob-kitobni qo\'lda solishtirish talab qilinadi.',
             'revoke_via_action' => 'Faol obunani maxsus “Obunani bekor qilish” amali orqali bekor qiling.',
             'provider_managed' => 'Bu obunani to\'lov provayderi boshqaradi. O\'zgartirishni provayder panelida bajaring; bu yerda tahrirlash karta hamon yechilayotgan holda ruxsatni bekor qiladi.',
+            'provider_renewing' => 'Bu foydalanuvchining obunasini to\'lov provayderi avtomatik uzaytiradi. Avval uni provayderda bekor qiling, keyin tarif bering.',
         ],
         'statuses' => [
             'trialing' => 'Sinov davri',
@@ -1299,6 +1300,7 @@ return [
             'lemon_squeezy.webhook_refused' => 'Lemon Squeezy yetkazishi rad etildi',
             'lemon_squeezy.api_call_failed' => 'Provayder so\'rovni rad etdi',
             'billing.lemon_squeezy.provider_cancel_failed' => 'Provayderda bekor qilib bo\'lmadi',
+            'billing.lemon_squeezy.local_time_overwritten' => 'Provayder xaridi mahalliy muddat ustiga yozildi',
             'lemon_squeezy.api_call_unreachable' => 'Provayderga ulanib bo\'lmadi',
         ],
     ],

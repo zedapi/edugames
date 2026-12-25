@@ -8,12 +8,14 @@ use App\Jobs\SendProviderCancellationAlertJob;
 use App\Models\AdminAuditLog;
 use App\Models\PaymentEvent;
 use App\Models\PaymentMethod;
+use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\Providers\ClickCardTokenGateway;
+use App\Services\Billing\RefundService;
 use App\Services\Legal\ConsentService;
 use App\Services\Profile\AccountDeletionService;
 use Database\Seeders\PlansSeeder;
@@ -63,7 +65,28 @@ function closureProviderAnswers(int ...$statuses): void
         $sequence->push(['data' => ['attributes' => ['status' => 'cancelled']]], $status);
     }
 
-    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => $sequence]);
+    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => fn (Request $request) => $request->method() === 'DELETE'
+        ? $sequence($request)
+        : Http::response(['data' => ['attributes' => ['status' => 'active']]])]);
+}
+
+function closureRefundedCharge(object $test, string $provider = 'lemon_squeezy'): array
+{
+    LemonSqueezyTestSupport::fakeCheckoutApi();
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
+    LemonSqueezyTestSupport::post($test, LemonSqueezyTestSupport::orderCreated($intent, [], [], 'order-back'))->assertOk();
+    LemonSqueezyTestSupport::post($test, LemonSqueezyTestSupport::subscriptionCreated($intent, 'sub-back'))->assertOk();
+    $payment = $intent->fresh()->payment;
+
+    if ($provider !== 'lemon_squeezy') {
+        $local = PaymentProvider::query()->firstOrCreate(['code' => $provider], ['name' => $provider, 'is_active' => true]);
+        $payment->forceFill(['provider_id' => $local->getKey()])->save();
+    }
+
+    app(RefundService::class)->recordProviderInitiatedRefund($payment->fresh(), (int) $payment->amount_minor, 'refund-back', 'Refunded.', 'key-back');
+
+    return [$intent, Subscription::query()->where('provider_subscription_id', 'sub-back')->sole()];
 }
 
 function closureCancelCalls(): int
@@ -460,3 +483,103 @@ it('offers the action only while there is something to cancel', function (): voi
         ->assertTableActionHidden('cancel_at_provider', $confirmed)
         ->assertTableActionHidden('cancel_at_provider', $refunded);
 });
+
+it('retries the cancellation of a refunded subscription until the provider confirms it', function (string $provider): void {
+    config()->set('queue.default', 'database');
+    closureProviderAnswers(500, 200);
+    [, $row] = closureRefundedCharge($this, $provider);
+
+    expect($row->statusValue())->toBe('refunded')
+        ->and($row->provider_cancel_requested_at)->not->toBeNull()
+        ->and($row->provider_cancel_confirmed_at)->toBeNull();
+
+    foreach ([0, 301] as $seconds) {
+        $this->travel($seconds)->seconds();
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0]);
+    }
+
+    expect(closureCancelCalls())->toBe(2)
+        ->and($row->fresh()->statusValue())->toBe('refunded')
+        ->and($row->fresh()->grantsAccess())->toBeFalse();
+    expectConfirmed($row);
+})->with(['paid at the provider' => ['lemon_squeezy'], 'paid on a local rail' => ['paynet']]);
+
+it('keeps a refunded row with an open cancellation in the sweep, the closure and the panel', function (): void {
+    closureAdmin();
+    $open = closureRow(['status' => SubscriptionStatus::Refunded->value], key: 'sub-open');
+    $open->forceFill(['provider_cancel_requested_at' => now()->subHours(25)])->save();
+    $settled = closureRow(['status' => SubscriptionStatus::Refunded->value], $open->user, 'sub-settled');
+    $settled->forceFill(['provider_cancel_requested_at' => now()->subHours(25), 'provider_cancel_confirmed_at' => now()->subHours(24)])->save();
+    $untouched = closureRow(['status' => SubscriptionStatus::Refunded->value], $open->user, 'sub-old');
+    Queue::fake();
+
+    expect(app(ProviderCancellationService::class)->retryOverdue())->toBe(1);
+    Queue::assertPushed(CancelProviderSubscription::class, fn (CancelProviderSubscription $job): bool => $job->subscriptionId === (int) $open->getKey());
+
+    Livewire::test(ListSubscriptions::class)
+        ->assertTableActionVisible('cancel_at_provider', $open)
+        ->assertTableActionHidden('cancel_at_provider', $settled)
+        ->assertTableActionHidden('cancel_at_provider', $untouched);
+
+    expect(DB::transaction(fn (): array => app(ProviderCancellationService::class)->request((int) $open->user_id)))->toBe([$open->getKey()]);
+});
+
+it('confirms a cancellation the provider refuses because the subscription has already ended there', function (string $state, bool $confirmed): void {
+    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => fn (Request $request) => $request->method() === 'DELETE'
+        ? Http::response([], 422)
+        : Http::response(['data' => ['attributes' => ['status' => $state]]])]);
+    $row = closureRow();
+
+    expect(app(ProviderCancellationService::class)->cancelNow($row))->toBe($confirmed)
+        ->and($row->fresh()->provider_cancel_confirmed_at !== null)->toBe($confirmed);
+})->with([['cancelled', true], ['expired', true], ['active', false], ['past_due', false]]);
+
+function closureReportsState(string $status, array $attributes = []): Illuminate\Testing\TestResponse
+{
+    return LemonSqueezyTestSupport::post(test(), LemonSqueezyTestSupport::subscriptionEvent('subscription_updated', 'sub-close-1', [
+        'status' => $status,
+        'renews_at' => now()->addMonth()->toIso8601ZuluString(),
+        'updated_at' => now()->addMinute()->toIso8601ZuluString(),
+        ...$attributes,
+    ]));
+}
+
+it('asks for the cancellation again when a banned or closed owner\'s subscription renews again', function (string $owner, string $status, array $row, string $result): void {
+    closureProviderAnswers(200, 200);
+    $row = closureRow($row);
+    app(ProviderCancellationService::class)->cancelNow($row);
+    $owner === 'banned' ? $row->user->forceFill(['is_ban' => true])->save() : $row->user->delete();
+
+    closureReportsState($status)->assertOk()->assertJsonPath('result', $result);
+
+    expect(closureCancelCalls())->toBe(2);
+    expectConfirmed($row);
+})->with([
+    'banned, active' => ['banned', 'active', [], 'subscription_synced'],
+    'banned, payment retried' => ['banned', 'past_due', [], 'subscription_synced'],
+    'closed, active' => ['closed', 'active', [], 'subscription_synced'],
+    'closed, held row' => ['closed', 'active', ['status' => 'expired', 'cancellation_reason' => 'provider_closed_account'], 'held_subscription_synced'],
+]);
+
+it('asks for no further cancellation while the reported state does not renew or the owner may hold it', function (string $owner, string $status, array $attributes, string $result): void {
+    closureProviderAnswers(200, 200);
+    $row = closureRow();
+    app(ProviderCancellationService::class)->cancelNow($row);
+    $requested = $row->fresh()->provider_cancel_requested_at->toDateTimeString();
+    $this->travel(5)->minutes();
+
+    if ($owner === 'banned') {
+        $row->user->forceFill(['is_ban' => true])->save();
+    }
+
+    closureReportsState($status, $attributes)->assertOk()->assertJsonPath('result', $result);
+
+    expect(closureCancelCalls())->toBe(1)
+        ->and($row->fresh()->provider_cancel_requested_at->toDateTimeString())->toBe($requested)
+        ->and($row->fresh()->provider_cancel_confirmed_at)->not->toBeNull();
+})->with([
+    'banned, cancelled and still running' => fn (): array => ['banned', 'cancelled', ['ends_at' => now()->addMonth()->toIso8601ZuluString()], 'subscription_synced'],
+    'banned, ended' => ['banned', 'expired', [], 'subscription_synced'],
+    'banned, unknown state' => fn (): array => ['banned', 'mystery', [], 'status_unmapped'],
+    'in good standing, resumed' => ['holder', 'active', [], 'subscription_synced'],
+]);

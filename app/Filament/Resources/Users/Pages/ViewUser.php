@@ -151,7 +151,16 @@ class ViewUser extends ViewRecord
                     ->modalWidth(Width::FiveExtraLarge)
                     ->modalCancelActionLabel(__('admin.actions.cancel'))
                     ->action(function (array $data): void {
-                        app(AdminSubscriptionManagementService::class)->createForUser($this->getRecord(), $data);
+                        try {
+                            app(AdminSubscriptionManagementService::class)->createForUser($this->getRecord(), $data);
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->danger()
+                                ->title((string) collect($exception->errors())->flatten()->first())
+                                ->send();
+
+                            return;
+                        }
 
                         Notification::make()
                             ->success()

@@ -19,10 +19,12 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class SubscriptionsRelationManager extends RelationManager
 {
@@ -122,7 +124,16 @@ class SubscriptionsRelationManager extends RelationManager
                             throw new \RuntimeException('Subscription owner record is invalid.');
                         }
 
-                        return app(AdminSubscriptionManagementService::class)->createForUser($owner, $data);
+                        try {
+                            return app(AdminSubscriptionManagementService::class)->createForUser($owner, $data);
+                        } catch (ValidationException $exception) {
+                            Notification::make()
+                                ->danger()
+                                ->title((string) collect($exception->errors())->flatten()->first())
+                                ->send();
+
+                            throw new Halt;
+                        }
                     }),
             ])
             ->recordActions([

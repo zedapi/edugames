@@ -184,12 +184,11 @@ function driveEventStoreScenario(object $test, string $scenario): void
         })(),
 
         'webhook_refused_lemon_squeezy_warning' => (function () use ($test): void {
-            $user = User::factory()->create(['email_verified_at' => now()]);
-            $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
-
-            LemonSqueezyTestSupport::post($test, LemonSqueezyTestSupport::orderCreated($intent, [
-                'first_order_item' => ['variant_id' => 999999],
-            ], [], 'order-variant-mismatch'))->assertOk()->assertJsonPath('result', 'variant_mismatch');
+            LemonSqueezyTestSupport::post($test, LemonSqueezyTestSupport::subscriptionEvent(
+                'subscription_updated',
+                'sub-nobody-holds',
+                ['status' => 'active'],
+            ))->assertOk()->assertJsonPath('result', 'subscription_unmatched');
         })(),
 
         'webhook_refused_lemon_squeezy_error' => (function () use ($test): void {

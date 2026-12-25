@@ -173,6 +173,8 @@ class AdminSubscriptionManagementService
             return $payload;
         }
 
+        $this->assertNoRenewingProviderSubscription($user);
+
         $now = CarbonImmutable::now();
         $activeQuery = Subscription::query();
         $activeQuery->getQuery()->lockForUpdate();
@@ -223,6 +225,21 @@ class AdminSubscriptionManagementService
             'current_period_starts_at' => $stackedStartsAt,
             'current_period_ends_at' => $stackedEndsAt,
         ]);
+    }
+
+    private function assertNoRenewingProviderSubscription(User $user): void
+    {
+        $renewing = Subscription::query()
+            ->renewingWithProvider()
+            ->where('user_id', $user->getKey())
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->exists();
+
+        if ($renewing) {
+            throw ValidationException::withMessages([
+                'plan_id' => __('admin.subscriptions.errors.provider_renewing'),
+            ]);
+        }
     }
 
     /**

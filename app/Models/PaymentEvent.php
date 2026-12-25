@@ -83,6 +83,8 @@ class PaymentEvent extends Model
 
     public const SECOND_RENEWING_SUBSCRIPTION = 'billing.lemon_squeezy.second_renewing_subscription';
 
+    public const LOCAL_TIME_OVERWRITTEN = 'billing.lemon_squeezy.local_time_overwritten';
+
     public const PAYMENT_DISPUTE = 'lemon_squeezy.payment_dispute';
 
     public const CHARGE_FOR_CLOSED_ACCOUNT = 'billing.checkout.charge_for_closed_account';
@@ -145,6 +147,7 @@ class PaymentEvent extends Model
         self::DUPLICATE_SUBSCRIPTION_CHARGED,
         self::PAYMENT_DISPUTE,
         self::SECOND_RENEWING_SUBSCRIPTION,
+        self::LOCAL_TIME_OVERWRITTEN,
         self::CHARGE_FOR_CLOSED_ACCOUNT,
         self::CHARGE_BESIDE_PROVIDER_RENEWAL,
         self::WEBHOOK_UNSETTLED,
