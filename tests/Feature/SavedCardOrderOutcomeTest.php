@@ -1,6 +1,9 @@
 <?php
 
 use App\Enums\PaymentStatus;
+use App\Mail\Billing\PaymentFailedMail;
+use App\Models\Notification;
+use App\Models\NotificationRecipient;
 use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
@@ -8,19 +11,26 @@ use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\PremiumOffer;
 use App\Models\PremiumOfferCampaign;
+use App\Models\PromoCode;
+use App\Models\PromoCodeRedemption;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\UserAuditLog;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PremiumOfferCheckoutContext;
+use App\Support\Money;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\Billing\RowLockQueryLog;
 
 uses(RefreshDatabase::class);
 
@@ -95,12 +105,76 @@ function savedCardPaymentRequests(): int
 
 function savedCardOrders(User $user): Illuminate\Support\Collection
 {
-    return PaymentIntent::query()->where('user_id', $user->getKey())->orderBy('id')->get();
+    return PaymentIntent::query()->with(['payment', 'provider'])->where('user_id', $user->getKey())->orderBy('id')->get();
 }
 
 function chargedAuditRows(User $user): int
 {
     return UserAuditLog::query()->where('user_id', $user->getKey())->where('action', 'billing.card_payment.charged')->count();
+}
+
+function clickCallback(PaymentIntent $intent, int $action, array $extra = []): TestResponse
+{
+    $payload = [
+        'click_trans_id' => 40077,
+        'service_id' => '12345',
+        'click_paydoc_id' => 5346,
+        'merchant_trans_id' => $intent->public_id,
+        'amount' => Money::major((int) $intent->amount_minor),
+        'action' => $action,
+        'error' => 0,
+        'sign_time' => (string) now()->timestamp,
+        ...$extra,
+    ];
+    $payload['sign_string'] = signClickWebhook($payload, 'secret-key', $action === 1);
+
+    return test()->postJson('/payments/click/webhook', $payload);
+}
+
+function clickPrepares(PaymentIntent $intent, array $extra = []): int
+{
+    return (int) clickCallback($intent, 0, $extra)->assertOk()->assertJsonPath('error', 0)->json('merchant_prepare_id');
+}
+
+function clickCompletesWith(PaymentIntent $intent, int $prepareId, int $error, array $extra = []): TestResponse
+{
+    return clickCallback($intent, 1, ['merchant_prepare_id' => $prepareId, 'error' => $error, ...$extra])->assertOk();
+}
+
+function chargedIntent(Illuminate\Http\Client\Request $request): PaymentIntent
+{
+    return PaymentIntent::query()->where('public_id', $request['transaction_parameter'])->sole();
+}
+
+function failureNotices(User $user): int
+{
+    return Notification::query()
+        ->where('message_key', 'notifications.billing.payment_failed_message')
+        ->whereIn('id', NotificationRecipient::query()->where('user_id', $user->getKey())->select('notification_id'))
+        ->count();
+}
+
+function savedCardPromo(): PromoCode
+{
+    return PromoCode::query()->create(['code' => 'TENOFF', 'type' => 'percent', 'value_minor' => 1000, 'currency' => 'UZS', 'max_uses' => 5, 'per_user_limit' => 1, 'is_active' => true]);
+}
+
+function savedCardOffer(User $user): PremiumOffer
+{
+    $planId = Plan::query()->where('code', 'vip')->value('id');
+
+    return PremiumOffer::query()->create([
+        'public_id' => str_repeat('c', 24),
+        'user_id' => $user->getKey(),
+        'campaign_id' => PremiumOfferCampaign::query()->create(['key' => 'ladder', 'plan_id' => $planId, 'is_active' => true, 'rollout_percentage' => 100, 'granted_cap' => 10, 'offer_lifetime_hours' => 72, 'stage_gap_days' => 7, 'cooldown_days' => 30, 'min_charge_minor' => 1_000_000])->getKey(),
+        'plan_id' => $planId,
+        'promo_code_id' => savedCardPromo()->getKey(),
+        'status' => PremiumOffer::STATUS_CLICKED,
+        'stage' => 1,
+        'discount_bps' => 3000,
+        'granted_at' => now(),
+        'expires_at' => now()->addDay(),
+    ]);
 }
 
 it('answers a second submission that arrives while the first is at the provider without charging', function (): void {
@@ -244,18 +318,7 @@ it('charges the card after the same plan was just paid on another rail', functio
 it('links no offer to an order that existed before it', function (): void {
     savedCardGateway(savedCardAnswer(1));
     payWithSavedCard($this->buyer, 'vip')->assertOk()->assertJsonPath('status', 'pending');
-    $planId = Plan::query()->where('code', 'vip')->value('id');
-    $offer = PremiumOffer::query()->create([
-        'public_id' => str_repeat('c', 24),
-        'user_id' => $this->buyer->getKey(),
-        'campaign_id' => PremiumOfferCampaign::query()->create(['key' => 'ladder', 'plan_id' => $planId, 'is_active' => true, 'rollout_percentage' => 100, 'granted_cap' => 10, 'offer_lifetime_hours' => 72, 'stage_gap_days' => 7, 'cooldown_days' => 30, 'min_charge_minor' => 1_000_000])->getKey(),
-        'plan_id' => $planId,
-        'status' => PremiumOffer::STATUS_CLICKED,
-        'stage' => 1,
-        'discount_bps' => 3000,
-        'granted_at' => now(),
-        'expires_at' => now()->addDay(),
-    ]);
+    $offer = savedCardOffer($this->buyer);
 
     $this->withSession([PremiumOfferCheckoutContext::SESSION_KEY => $offer->getKey()]);
     payWithSavedCard($this->buyer, 'vip')->assertOk()->assertJsonPath('status', 'pending');
@@ -290,10 +353,239 @@ it('lets a failure of an order nobody was charged for surface', function (): voi
     savedCardGateway(function () {
         throw new LogicException('not reached');
     });
-    $promo = App\Models\PromoCode::query()->create(['code' => 'WHOLE', 'type' => 'percent', 'value_minor' => 10_000, 'currency' => 'UZS', 'per_user_limit' => 1, 'is_active' => true]);
+    $promo = PromoCode::query()->create(['code' => 'WHOLE', 'type' => 'percent', 'value_minor' => 10_000, 'currency' => 'UZS', 'per_user_limit' => 1, 'is_active' => true]);
     Subscription::creating(fn () => throw new RuntimeException('activation store unavailable'));
 
     payWithSavedCard($this->buyer, extra: ['promo_code' => $promo->code])->assertStatus(500);
 
     expect(savedCardPaymentRequests())->toBe(0);
+});
+
+dataset('direct answers to a cancelled charge', [
+    'refused' => [fn () => Http::response(['error_code' => -5017, 'error_note' => 'Declined'])],
+    'still processing' => [fn () => Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1])],
+    'no answer' => [fn () => throw new ConnectionException('timed out')],
+]);
+
+it('refuses the buyer and frees everything the order held when the provider cancels it during the charge', function (Closure $answer): void {
+    Mail::fake();
+    $promo = savedCardPromo();
+    $reserved = null;
+    savedCardGateway(function ($request) use ($answer, $promo, &$reserved) {
+        $intent = chargedIntent($request);
+        $reserved = $promo->fresh()->uses_count;
+        clickCompletesWith($intent, clickPrepares($intent), -5017)->assertJsonPath('error', -9);
+
+        return $answer();
+    });
+
+    payWithSavedCard($this->buyer, extra: ['promo_code' => 'TENOFF'])
+        ->assertStatus(422)
+        ->assertJsonStructure(['errors' => ['payment_method']]);
+
+    $order = savedCardOrders($this->buyer)->sole();
+
+    expect($reserved)->toBe(1)
+        ->and($order->status)->toBe('cancelled')
+        ->and($order->payment->status)->toBe(PaymentStatus::Cancelled)
+        ->and((bool) data_get($order->metadata, 'charge_pending'))->toBeFalse()
+        ->and($promo->fresh()->uses_count)->toBe(0)
+        ->and(PromoCodeRedemption::query()->count())->toBe(0)
+        ->and(failureNotices($this->buyer))->toBe(1)
+        ->and(chargedAuditRows($this->buyer))->toBe(0);
+    Mail::assertQueuedCount(1);
+    Mail::assertQueued(PaymentFailedMail::class);
+
+    $this->travel(40)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'payment/status'));
+})->with('direct answers to a cancelled charge');
+
+it('keeps an offer open when the provider cancels its charge', function (): void {
+    savedCardGateway(function ($request) {
+        $intent = chargedIntent($request);
+        clickCompletesWith($intent, clickPrepares($intent), -5017);
+
+        return Http::response(['error_code' => -5017]);
+    });
+    $offer = savedCardOffer($this->buyer);
+    $this->withSession([PremiumOfferCheckoutContext::SESSION_KEY => $offer->getKey()]);
+
+    payWithSavedCard($this->buyer, 'vip')->assertStatus(422);
+
+    expect((int) data_get(savedCardOrders($this->buyer)->sole()->metadata, 'promo.id'))->toBe((int) $offer->promo_code_id)
+        ->and(app(App\Services\Billing\PremiumOfferService::class)->conflictFree($offer->fresh()))->toBeTrue()
+        ->and($offer->fresh()->status)->toBe(PremiumOffer::STATUS_CLICKED);
+});
+
+it('ends a held order once when the provider cancels it later, however often it says so', function (): void {
+    Mail::fake();
+    $promo = savedCardPromo();
+    $prepareId = null;
+    savedCardGateway(function ($request) use (&$prepareId) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1]);
+    });
+    payWithSavedCard($this->buyer, extra: ['promo_code' => 'TENOFF'])->assertOk()->assertJsonPath('status', 'pending');
+    $order = savedCardOrders($this->buyer)->sole();
+
+    foreach (range(1, 2) as $delivery) {
+        clickCompletesWith($order, $prepareId, -5017)->assertJsonPath('error', -9);
+    }
+
+    expect($order->fresh()->status)->toBe('cancelled')
+        ->and(data_get($order->fresh()->metadata, 'charge_pending'))->toBeFalse()
+        ->and($promo->fresh()->uses_count)->toBe(0)
+        ->and(failureNotices($this->buyer))->toBe(1);
+    Mail::assertQueuedCount(1);
+});
+
+it('changes nothing when the provider cancels a charge the direct answer already refused', function (): void {
+    $promo = savedCardPromo();
+    $promo->forceFill(['uses_count' => 2])->save();
+    $prepareId = null;
+    savedCardGateway(function ($request) use (&$prepareId) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => -5017]);
+    });
+    payWithSavedCard($this->buyer, extra: ['promo_code' => 'TENOFF'])->assertStatus(422);
+    $order = savedCardOrders($this->buyer)->sole();
+
+    clickCompletesWith($order, $prepareId, -5017)->assertJsonPath('error', -9);
+
+    expect($order->fresh()->status)->toBe('failed')
+        ->and($order->payment->fresh()->status)->toBe(PaymentStatus::Failed)
+        ->and($promo->fresh()->uses_count)->toBe(2)
+        ->and(failureNotices($this->buyer))->toBe(1);
+});
+
+it('counts a renewal the provider cancels during the charge as one failed attempt', function (Closure $answer): void {
+    savedCardGateway(function ($request) use ($answer) {
+        $intent = chargedIntent($request);
+        clickCompletesWith($intent, clickPrepares($intent), -5017)->assertJsonPath('error', -9);
+
+        return $answer();
+    });
+    $plan = Plan::query()->where('code', 'plus')->firstOrFail();
+    $subscription = Subscription::query()->create([
+        'user_id' => $this->buyer->getKey(),
+        'plan_id' => $plan->getKey(),
+        'status' => 'active',
+        'source' => 'payment',
+        'starts_at' => now()->subMonth(),
+        'ends_at' => now()->addHours(12),
+        'current_period_starts_at' => now()->subMonth(),
+        'current_period_ends_at' => now()->addHours(12),
+        'auto_renew' => true,
+        'payment_method_id' => savedCardOf($this->buyer)->getKey(),
+        'renewal_amount_minor' => $plan->price_minor,
+    ]);
+
+    $this->artisan('billing:charge-renewals')->expectsOutputToContain('charged: 0, skipped/failed: 1')->assertExitCode(0);
+    $subscription->refresh();
+
+    expect(savedCardOrders($this->buyer)->sole()->status)->toBe('cancelled')
+        ->and((bool) data_get(savedCardOrders($this->buyer)->sole()->metadata, 'charge_pending'))->toBeFalse()
+        ->and($subscription->auto_renew_failures)->toBe(1)
+        ->and($subscription->auto_renew)->toBeTrue()
+        ->and($subscription->renewal_claimed_period)->toBeNull()
+        ->and($subscription->renewal_claimed_at)->toBeNull()
+        ->and(failureNotices($this->buyer))->toBe(1);
+})->with('direct answers to a cancelled charge');
+
+it('frees the order when a completion is refused because its upgrade credit is gone', function (): void {
+    $checkout = app(CheckoutService::class);
+    $checkout->confirmPaid($checkout->createIntent($this->buyer, 'plus', 'click', null)['intent']->fresh(), 'charge-plus', []);
+    $this->travel(5)->days();
+    $rival = $checkout->createIntent($this->buyer->fresh(), 'premium', 'click', null)['intent']->fresh();
+    $promo = savedCardPromo();
+    savedCardGateway(function ($request) use ($checkout, $rival) {
+        $intent = chargedIntent($request);
+        $prepareId = clickPrepares($intent);
+        $checkout->confirmPaid($rival, 'charge-rival', []);
+        clickCompletesWith($intent, $prepareId, 0)->assertJsonPath('error', -9);
+
+        return Http::response(['error_code' => -5017]);
+    });
+
+    payWithSavedCard($this->buyer, extra: ['promo_code' => 'TENOFF'])->assertStatus(422);
+    $order = savedCardOrders($this->buyer)->last();
+
+    expect($order->provider->code)->toBe('click_card')
+        ->and($order->status)->toBe('cancelled')
+        ->and($order->payment->status)->toBe(PaymentStatus::Cancelled)
+        ->and($promo->fresh()->uses_count)->toBe(0)
+        ->and(failureNotices($this->buyer))->toBe(1);
+});
+
+it('leaves a cancelled order on the hosted rail as it was', function (): void {
+    $order = app(CheckoutService::class)->createIntent($this->buyer, 'premium', 'click', null)['intent']->fresh();
+
+    clickCompletesWith($order, clickPrepares($order, ['merchant_trans_id' => data_get($order->metadata, 'merchant_reference')]), -5017, ['merchant_trans_id' => data_get($order->metadata, 'merchant_reference')])
+        ->assertJsonPath('error', -9);
+
+    expect($order->fresh()->status)->toBe('cancelled')
+        ->and($order->payment->fresh()->status)->toBe(PaymentStatus::Cancelled)
+        ->and(failureNotices($this->buyer))->toBe(0);
+});
+
+it('locks a cancelled order in the settlement order and sends the notice after the commit', function (): void {
+    $prepareId = null;
+    savedCardPromo();
+    savedCardGateway(function ($request) use (&$prepareId) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1]);
+    });
+    payWithSavedCard($this->buyer, extra: ['promo_code' => 'TENOFF'])->assertOk();
+    $order = savedCardOrders($this->buyer)->sole();
+    $order->forceFill(['metadata' => [...$order->metadata, 'renewal_origin' => true, 'renewal_subscription_id' => 1]])->save();
+    $baseline = DB::transactionLevel();
+    $noticeLevels = [];
+    DB::listen(function ($query) use (&$noticeLevels): void {
+        if (str_starts_with($query->sql, 'insert into "notifications"')) {
+            $noticeLevels[] = DB::transactionLevel();
+        }
+    });
+
+    $statements = RowLockQueryLog::capture(fn () => clickCompletesWith($order, $prepareId, -5017));
+    $tables = collect(RowLockQueryLog::locked($statements))
+        ->map(fn (string $sql): string => preg_match('/from "([a-z_]+)"/', $sql, $match) === 1 ? $match[1] : $sql)
+        ->unique()
+        ->values()
+        ->all();
+
+    expect($tables)->toBe(['payment_transactions', 'payments', 'payment_intents', 'subscriptions', 'promo_codes'])
+        ->and($noticeLevels)->toBe([$baseline]);
+});
+
+it('never asks the provider about a cancelled order, even one still marked as held', function (): void {
+    savedCardGateway(savedCardAnswer(1));
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
+    savedCardOrders($this->buyer)->sole()->forceFill(['status' => 'cancelled'])->save();
+
+    $this->travel(40)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'payment/status'));
+});
+
+it('still answers the provider when the failure notice cannot be written', function (): void {
+    Exceptions::fake();
+    $prepareId = null;
+    savedCardGateway(function ($request) use (&$prepareId) {
+        $prepareId = clickPrepares(chargedIntent($request));
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 1]);
+    });
+    payWithSavedCard($this->buyer)->assertOk();
+    $order = savedCardOrders($this->buyer)->sole();
+    Notification::creating(fn () => throw new RuntimeException('notice store unavailable'));
+
+    clickCompletesWith($order, $prepareId, -5017)->assertJsonPath('error', -9);
+
+    Exceptions::assertReported(RuntimeException::class);
+    expect($order->fresh()->status)->toBe('cancelled');
 });
