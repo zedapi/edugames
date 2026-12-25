@@ -155,7 +155,7 @@ return [
         'show_answer' => 'Reveal answer',
         'correct' => 'Correct',
         'wrong' => 'Wrong',
-        'game_finished' => 'Game finished',
+        'draw' => 'Draw',
         'confirm_title' => 'Confirm action',
         'confirm_message' => 'Do you want to continue?',
         'confirm_cancel' => 'Cancel',

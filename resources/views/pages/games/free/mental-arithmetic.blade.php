@@ -500,7 +500,7 @@
             </div>
         </div>
 
-        <x-game.result-window id="resultWindow" class="ma-result" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
+        <x-game.result-window id="resultWindow" class="ma-result game-result--split" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
             <x-slot:detail>
                 <ol class="ma-review" id="ma-review-list"></ol>
             </x-slot:detail>

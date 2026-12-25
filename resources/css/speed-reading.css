@@ -645,6 +645,12 @@ html.dark .sread-board::before {
     color: #cbd5e1;
 }
 
+@media (max-width: 479.98px) {
+    .sread-result .game-result__fact dt svg {
+        display: none;
+    }
+}
+
 .sread-result__line--warning,
 .sread-result__line--warning svg {
     color: #fde68a;

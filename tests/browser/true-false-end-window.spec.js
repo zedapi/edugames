@@ -45,7 +45,7 @@ test.describe('true or false: the end of a round', () => {
         await finish(page);
 
         await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'won');
-        await expect(page.locator('#resultWindowTitle')).toHaveText('O\'yin yakunlandi');
+        await expect(page.locator('#resultWindowTitle')).toHaveText('Bosqich yakunlandi');
         await expect(page.locator(`${WINDOW} [data-result-score]`)).not.toHaveText('0');
         await expect(page.locator(`${WINDOW} [data-result-fact="correct"]`)).toHaveText(`${STATEMENTS}/${STATEMENTS}`);
         await expect(page.locator(`${WINDOW} [data-result-fact="time"]`)).toHaveText(/^\d\d:\d\d$/);

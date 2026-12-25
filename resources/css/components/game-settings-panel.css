@@ -1,5 +1,6 @@
 .view-controls.view-controls--card,
 .tug-audio-drawer--card {
+  font-family: Onest, 'Segoe UI', sans-serif;
   --gvc-gap: 12px;
   --gvc-fg: var(--color-brand-500, #465fff);
   --gvc-radius: 12px;
@@ -25,6 +26,7 @@
 html.dark .view-controls.view-controls--card,
 .view-controls.view-controls--card[data-card-theme="dark"],
 html.dark .tug-audio-drawer--card {
+  --gvc-fg: #93c5fd;
   --gvc-surface: var(--color-gray-800, #1d2939);
   --gvc-surface-strong: var(--color-gray-800, #1d2939);
   --gvc-border: var(--color-gray-700, #344054);

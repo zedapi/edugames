@@ -1252,7 +1252,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
 
     return {
       tone: won ? "won" : "finished",
-      title: won ? ranked[0].name : text("gameFinished", "Game finished"),
+      title: won || ranked.length === 1 ? ranked[0].name : text("draw", "Draw"),
       score: formatScore(ranked[0].score),
     };
   }

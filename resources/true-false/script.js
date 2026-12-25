@@ -152,7 +152,7 @@
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
                     checkStale: i18n.checkStale || "This page is out of date. Reload it.",
-                    finished: i18n.finished || "Game finished",
+                    roundOver: i18n.roundOver || "Round complete",
                     noCorrect: i18n.noCorrect || "Unfortunately, no correct answers were given",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
@@ -1080,7 +1080,7 @@
                     this.settingsCard?.setOpen(false);
                     this.resultWindow?.open({
                         tone: won ? "won" : "lost",
-                        title: this.labels.finished,
+                        title: this.labels.roundOver,
                         message: won ? "" : this.labels.noCorrect,
                         score: this.score.toLocaleString(),
                         facts: {

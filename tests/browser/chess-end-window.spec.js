@@ -319,11 +319,14 @@ test.describe('chess online: the end', () => {
         await expect(rematch).toHaveText('Revanjni qabul qilish');
         await expect(page.locator(NOTE('rematch'))).toHaveText('temur_a revanj taklif qilmoqda.');
         expect(await rematch.evaluate((node) => [node.getBoundingClientRect().left, node.getBoundingClientRect().top])).toEqual([left, top]);
+        await expect(rematch).toHaveClass(/game-result__action--main/);
+        await expect(page.locator(PART('next'))).not.toHaveClass(/game-result__action--main/);
         await rematch.click();
         await page.locator(PART('decline')).focus();
         await push('game:rematch', { action: 'expire', by: 'black' });
         expect(await page.locator(PART('decline')).isHidden()).toBe(true);
         await expect(rematch).toBeFocused();
+        await expect(page.locator(PART('next'))).toHaveClass(/game-result__action--main/);
         expect(await answers()).toEqual(['offer', 'accept']);
 
         await page.locator(PART('block')).click();

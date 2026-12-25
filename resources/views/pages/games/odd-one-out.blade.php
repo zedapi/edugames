@@ -169,19 +169,8 @@
         </x-game.settings-card>
     </div>
 
-    <x-game.result-window id="resultLayer" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.score')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
+    <x-game.result-window id="resultLayer" class="game-result--split" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
         <x-slot:detail>
-            <section class="oo-section" aria-labelledby="{{ $reviewTitleId }}">
-                <h3 class="oo-section__title" id="{{ $reviewTitleId }}" data-review-title hidden>
-                    <x-menu.icon name="list" aria-hidden="true" />
-                    {{ __('odd_one_out.play.review_title') }}
-                </h3>
-                <ol class="oo-review" data-review-list hidden></ol>
-                <p class="oo-note oo-note--ok" data-review-empty hidden>
-                    <x-menu.icon name="check" aria-hidden="true" />
-                    <span>{{ __('odd_one_out.play.review_none') }}</span>
-                </p>
-            </section>
             @if ($rankable)
                 <section class="oo-section" data-rank aria-labelledby="{{ $boardTitleId }}">
                     <h3 class="oo-section__title" id="{{ $boardTitleId }}">
@@ -206,12 +195,24 @@
                         <span></span>
                     </p>
                 </section>
-            @else
+            @endif
+            <section class="oo-section" aria-labelledby="{{ $reviewTitleId }}">
+                <h3 class="oo-section__title" id="{{ $reviewTitleId }}" data-review-title hidden>
+                    <x-menu.icon name="list" aria-hidden="true" />
+                    {{ __('odd_one_out.play.review_title') }}
+                </h3>
+                <ol class="oo-review" data-review-list hidden></ol>
+                <p class="oo-note oo-note--ok" data-review-empty hidden>
+                    <x-menu.icon name="check" aria-hidden="true" />
+                    <span>{{ __('odd_one_out.play.review_none') }}</span>
+                </p>
+            </section>
+            @unless ($rankable)
                 <p class="oo-note" data-unranked>
                     <x-menu.icon name="info" aria-hidden="true" />
                     <span>{!! $notRankedSentence !!}</span>
                 </p>
-            @endif
+            @endunless
         </x-slot:detail>
         <x-slot:actions>
             <button class="game-result__action game-result__action--main" id="replayBtn" type="button" data-result-main>

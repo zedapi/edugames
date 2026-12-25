@@ -11,7 +11,7 @@ return [
     'play' => [
         'settings' => 'View settings',
         'home' => 'Home',
-        'finished' => 'Game finished',
+        'round_over' => 'Round complete',
         'score' => 'Score',
         'time' => 'Time',
         'progress' => 'Statement',

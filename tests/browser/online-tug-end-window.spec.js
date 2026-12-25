@@ -116,6 +116,8 @@ test('disables the rematch while the guest is away and leaves the focus where it
 
 test('gives a guest the window without a rematch, and close leaves the room', async ({ page }) => {
     await openRoom(page, { ...DONE, side: 'guest' });
+    await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'lost');
+    await expect(page.locator('.game-result__confetti')).toHaveCount(0);
     await expect(page.locator(`${WINDOW} .game-result__action:visible`)).toHaveCount(1);
     await expect(page.locator(CLOSE)).toBeFocused();
     await page.waitForTimeout(650);

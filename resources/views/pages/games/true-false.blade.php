@@ -57,7 +57,7 @@
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('true_false.play.check_failed'), \App\Support\Json::SCRIPT),
                 checkStale: @json(__('true_false.play.check_stale'), \App\Support\Json::SCRIPT),
-                finished: @json(__('true_false.play.finished'), \App\Support\Json::SCRIPT),
+                roundOver: @json(__('true_false.play.round_over'), \App\Support\Json::SCRIPT),
                 noCorrect: @json(__('game_shell.no_correct'), \App\Support\Json::SCRIPT),
             },
             soundBase: @json(asset('assets/true-false/sound'), \App\Support\Json::SCRIPT),

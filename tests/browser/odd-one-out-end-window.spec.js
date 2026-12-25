@@ -165,6 +165,16 @@ test.describe('odd one out: the end of a round', () => {
 });
 
 test.describe('odd one out: the name for the leaderboard', () => {
+    test('is in sight without scrolling', async ({ page }) => {
+        const { round } = await open(page, { wrong: () => true, size: [1366, 641] });
+        await finish(page, round);
+
+        for (const [width, height] of [[1366, 641], [1366, 768], [390, 844]]) {
+            await page.setViewportSize({ width, height });
+            await expect.poll(() => free(page.locator(`${FORM} [data-rank-submit]`)), `${width}x${height}`).toBe(true);
+        }
+    });
+
     test('says what is wrong, saves, and shows the table inside the scrolling part', async ({ page }) => {
         const { round, requests } = await open(page, { size: [320, 568] });
         await finish(page, round);
@@ -182,8 +192,8 @@ test.describe('odd one out: the name for the leaderboard', () => {
         expect(await free(page.locator(STATUS))).toBe(true);
         expect(JSON.parse(requests.find(({ path }) => path.endsWith('/result')).body)).toEqual({ username: 'Aziza' });
 
-        await page.locator(DETAIL).evaluate((box) => { box.scrollTop = box.scrollHeight; });
         await expect(page.locator(`${WINDOW} [data-rank-best]`)).toContainText('7');
+        await page.locator(`${WINDOW} [data-rank-best]`).evaluate((line) => line.scrollIntoView({ block: 'end' }));
         expect(await free(page.locator(`${WINDOW} [data-rank-best]`))).toBe(true);
         expect(await free(page.locator(`${WINDOW} [data-rank-board] tr`).last())).toBe(true);
         expect(await page.locator(WINDOW).evaluate((root) => [root.scrollTop, root.scrollHeight - root.clientHeight])).toEqual([0, 0]);

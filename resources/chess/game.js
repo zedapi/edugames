@@ -878,7 +878,8 @@ function mountGame() {
         const waiting = Boolean(rematch) && rematch.by === you();
         rematchButton.hidden = !canRematch;
         declineButton.hidden = !canRematch || !offered;
-        rematchButton.toggleAttribute('data-offered', offered);
+        nextLink.classList.toggle('game-result__action--main', declineButton.hidden);
+        rematchButton.classList.toggle('game-result__action--main', !declineButton.hidden);
         setText(rematchButton.lastElementChild, t(offered ? 'result.rematch_accept' : waiting ? 'result.rematch_waiting' : 'result.rematch'));
         setAllowed(rematchButton, connected && !waiting);
         setAllowed(declineButton, connected);

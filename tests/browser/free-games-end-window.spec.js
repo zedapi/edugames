@@ -41,6 +41,9 @@ const covered = (page, root) => page.locator(root).evaluate((node) => {
         problems.push('scrolls');
     }
 
+    problems.push(...[...document.querySelectorAll('.view-controls--card .view-group--primary button, .view-controls--card .view-group--primary a')]
+        .filter((control) => shown(control) && Math.min(control.offsetWidth, control.offsetHeight) < 44).map((control) => `small ${control.id}`));
+
     if (notice && shown(notice) && notice.getBoundingClientRect().bottom > node.querySelector('.game-result__window').getBoundingClientRect().top) {
         problems.push('notice over the title');
     }

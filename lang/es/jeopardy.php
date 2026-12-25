@@ -155,7 +155,7 @@ return array_replace_recursive(require __DIR__.'/../en/jeopardy.php', [
         'show_answer' => 'Mostrar respuesta',
         'correct' => 'Correcta',
         'wrong' => 'Incorrecta',
-        'game_finished' => 'Juego terminado',
+        'draw' => 'Empate',
         'confirm_title' => 'Confirmar acción',
         'confirm_message' => '¿Desea continuar?',
         'confirm_cancel' => 'Cancelar',

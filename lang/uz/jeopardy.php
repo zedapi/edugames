@@ -155,7 +155,7 @@ return [
         'show_answer' => "Javobni ko'rsatish",
         'correct' => "To'g'ri",
         'wrong' => "Noto'g'ri",
-        'game_finished' => "O'yin yakunlandi",
+        'draw' => 'Durang',
         'confirm_title' => 'Tasdiqlash',
         'confirm_message' => 'Davom etasizmi?',
         'confirm_cancel' => 'Bekor qilish',

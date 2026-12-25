@@ -5203,8 +5203,11 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       };
     });
 
+    var side = state.spectatorMode ? "" : getYouSide();
+    var isLoser = isDecided && (side === "host" || side === "guest") && side !== winnerSide;
+
     return {
-      tone: isDecided ? "won" : "finished",
+      tone: isLoser ? "lost" : isDecided ? "won" : "finished",
       eyebrow: state.gameOverText,
       title: isDecided
         ? teams[winnerSide === "host" ? 0 : 1].name

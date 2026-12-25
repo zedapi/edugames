@@ -84,7 +84,7 @@ test('jeopardy names no winner when teams share the first place', async ({ page 
     await finish(page);
 
     await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
-    await expect(page.locator('#finishModalTitle')).toHaveText('O\'yin yakunlandi');
+    await expect(page.locator('#finishModalTitle')).toHaveText('Durang');
     await expect(page.locator(`${WINDOW} [data-result-score]`)).toHaveText('300');
     expect(await places(page)).toEqual([['1', 'Olmos', '300'], ['1', 'Yulduz', '300'], ['3', 'Chaqmoq', '-500']]);
     await expect(page.locator('.zk-place--winner')).toHaveCount(0);
@@ -96,7 +96,7 @@ test('jeopardy does not call a team that played alone the winner', async ({ page
     await finish(page, false);
 
     await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
-    await expect(page.locator('#finishModalTitle')).toHaveText('O\'yin yakunlandi');
+    await expect(page.locator('#finishModalTitle')).toHaveText('Olmos');
     expect(await places(page)).toEqual([['1', 'Olmos', '-200']]);
     await expect(page.locator('.zk-place--winner')).toHaveCount(0);
 });

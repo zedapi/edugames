@@ -819,7 +819,7 @@
                 <x-game.settings-card id="oqViewControlsPanel" data-oq-view-panel>
                     <x-game.settings-switch id="oqSoundBtn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
-                    <x-game.settings-action data-oq-settings aria-haspopup="dialog" tone="screen" icon="gauge-high" :label="__('game_shell.game_settings')" />
+                    <x-game.settings-action data-oq-settings aria-haspopup="dialog" tone="ground" icon="game" :label="__('game_shell.game_settings')" />
 
                     <x-game.settings-ground />
                 </x-game.settings-card>

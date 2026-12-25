@@ -33,7 +33,7 @@ function resolverSource() {
     return source.slice(start, source.indexOf('\n        };', start) + '\n        }'.length);
 }
 
-function page() {
+function page({ side = 'host', spectatorMode = false } = {}) {
     const els = Object.fromEntries(
         [
             'hostCard', 'guestCard', 'hostScore', 'guestScore',
@@ -55,9 +55,9 @@ function page() {
     const known = {
         els,
         winnerWindow,
-        state: { roomCode: '123456', roomState: null, lastFinishedSignature: '', winnerSide: '' },
+        state: { roomCode: '123456', roomState: null, lastFinishedSignature: '', winnerSide: '', spectatorMode },
         translateText: (text) => text,
-        getYouSide: () => 'host',
+        getYouSide: () => side,
         showWinVideo: (side) => videos.push(side),
         playSoundEffect: (name) => sounds.push(name),
         setTimeout: (run) => run(),
@@ -113,13 +113,21 @@ test('a page that is open when the match ends unfinished shows that nobody won',
 });
 
 test('a decided match still names its winner', () => {
-    const view = page();
+    const view = page({ side: 'guest' });
     view.onState(room('disconnect', 'guest'));
     assert.equal(view.shown[0].tone, 'won');
     assert.equal(view.shown[0].title, 'Malika');
     assert.equal(view.shown[0].message, "G'olib");
     assert.deepEqual(view.shown[0].teams, [{ name: 'Anvar', score: 5 }, { name: 'Malika', score: 2 }]);
     assert.deepEqual(view.videos, ['guest']);
+});
+
+test('the player who lost gets no victory window, a watcher of the same match does', () => {
+    for (const [who, tone] of [[{ side: 'host' }, 'lost'], [{ side: 'guest' }, 'won'], [{ side: '', spectatorMode: true }, 'won'], [{ side: 'host', spectatorMode: true }, 'won']]) {
+        const view = page(who);
+        view.onState(room('rope', 'guest'));
+        assert.deepEqual([view.shown[0].tone, view.shown[0].title], [tone, 'Malika'], JSON.stringify(who));
+    }
 });
 
 test('a draw keeps its own text', () => {

@@ -11,7 +11,7 @@ return [
     'play' => [
         'settings' => 'Ko\'rinish sozlamalari',
         'home' => 'Bosh sahifa',
-        'finished' => "O'yin yakunlandi",
+        'round_over' => 'Bosqich yakunlandi',
         'score' => 'Ball',
         'time' => 'Vaqt',
         'progress' => 'Bayonot',

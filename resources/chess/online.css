@@ -2019,11 +2019,6 @@ html.dark .chess-clock--running {
     color: #fda4af;
 }
 
-.game-result [data-chess-rematch][data-offered] {
-    border-color: #8ea0ff;
-    background: rgba(70, 95, 255, 0.38);
-}
-
 .game-result__detail:has(> .chess-end) {
     display: grid;
     align-content: safe center;

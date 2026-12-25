@@ -10260,7 +10260,7 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-medal {
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-podium-medal-shape {
   width: clamp(3.5rem, 5.8vw, 5.1rem) !important;
   height: clamp(3.2rem, 5.3vw, 4.7rem) !important;
-  color: var(--oq-white) !important;
+  color: #1f2937 !important;
   font-size: clamp(1.45rem, 2.9vw, 2.45rem) !important;
   text-shadow: none !important;
 }

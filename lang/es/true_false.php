@@ -11,7 +11,7 @@ return [
     'play' => [
         'settings' => 'Ajustes de vista',
         'home' => 'Inicio',
-        'finished' => 'Juego terminado',
+        'round_over' => 'Ronda terminada',
         'score' => 'Puntos',
         'time' => 'Tiempo',
         'progress' => 'Afirmación',
