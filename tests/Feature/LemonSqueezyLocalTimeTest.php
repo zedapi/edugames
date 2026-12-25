@@ -197,6 +197,6 @@ it('reports nothing for a provider renewal or a purchase on a local rail', funct
 })->with(['provider renewal' => [true], 'local rail' => [false]]);
 
 it('names the overwritten time in the panel languages', function (): void {
-    expect(__('admin.payment_events.events', locale: 'en')[LOCAL_TIME_EVENT])->toBe('Provider purchase overwrote local time')
-        ->and(__('admin.payment_events.events', locale: 'uz')[LOCAL_TIME_EVENT])->toBe('Provayder xaridi mahalliy muddat ustiga yozildi');
+    expect(__('admin.payment_events.events', locale: 'en')[LOCAL_TIME_EVENT])->toBe('International purchase replaced unused plan days')
+        ->and(__('admin.payment_events.events', locale: 'uz')[LOCAL_TIME_EVENT])->toBe('Xalqaro obuna olinganda eski tarifning qolgan kunlari yo\'qoldi');
 });
