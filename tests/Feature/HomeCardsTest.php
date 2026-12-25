@@ -160,7 +160,7 @@ function homeCardsOneSetPerPool(string $locale): array
         'odd_one_out_math' => homeCardsSet("math-{$locale}-odd-one-out-01", 'odd_one_out', $locale)->uuid,
         'jeopardy_math' => homeCardsSet("math-{$locale}-arithmetic-board-01", 'jeopardy', $locale)->uuid,
         'true_false_english' => homeCardsSet('en-grammar-comparatives-a2', 'true_false', 'en')->uuid,
-        'odd_one_out_english' => homeCardsSet('en-odd-one-out-easy-01', 'odd_one_out', 'en')->uuid,
+        'odd_one_out_english' => homeCardsSet('en-odd-one-out-pictures-01', 'odd_one_out', 'en')->uuid,
         'jeopardy_english' => homeCardsSet('en-vocab-everyday-board-a1', 'jeopardy', 'en')->uuid,
     ];
 }

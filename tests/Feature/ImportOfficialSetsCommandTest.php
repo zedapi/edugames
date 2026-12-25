@@ -828,7 +828,7 @@ it('plans every committed official set file without errors', function (string $l
         }
     }
 })->with([
-    'en' => ['en', 69],
+    'en' => ['en', 74],
     'ru' => ['ru', 63],
     'uz' => ['uz', 28],
     'de' => ['de', 48],
@@ -856,7 +856,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(256)
+    expect($declared)->toHaveCount(261)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -883,7 +883,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     ));
     $hashes = [];
 
-    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(69)
+    expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(74)
         ->and($files)->toHaveCount(36);
 
     foreach ($files as $file) {
@@ -950,12 +950,12 @@ it('keeps official sources, titles and prompts unique', function (): void {
 it('keeps every odd one out question distinct by its four items', function (): void {
     $files = glob(base_path('database/official-sets/*/*-odd-one-out-*.json'));
 
-    expect($files)->toHaveCount(70);
+    expect($files)->toHaveCount(75);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true);
         $quadruples = array_map(function (array $question): string {
-            $items = array_map(fn (string $option): string => mb_strtolower(trim($option)), $question['options']);
+            $items = array_map(fn (string|array $option): string => mb_strtolower(trim(is_array($option) ? $option['text'] : $option)), $question['options']);
             sort($items);
 
             return implode("\n", $items);
@@ -1123,11 +1123,11 @@ it('puts exactly the named older sets beside the added ones in every home card p
         ],
         'true_false_english' => ['en' => ['en-grammar-can-cant-a1', 'en-grammar-present-tenses-a2']],
         'odd_one_out_english' => ['en' => [
-            'en-odd-one-out-easy-01',
-            'en-odd-one-out-easy-02',
-            'en-odd-one-out-easy-03',
-            'en-odd-one-out-easy-04',
-            'en-odd-one-out-easy-05',
+            'en-odd-one-out-pictures-01',
+            'en-odd-one-out-pictures-02',
+            'en-odd-one-out-pictures-03',
+            'en-odd-one-out-pictures-04',
+            'en-odd-one-out-pictures-05',
         ]],
         'jeopardy_english' => [],
     ]);
@@ -1499,4 +1499,28 @@ it('shows the option pictures of an imported set to a guest on its play page', f
         ->and($options->every(fn (array $option): bool => collect($uuids)->contains(fn (string $uuid): bool => str_contains((string) ($option['imageUrl'] ?? ''), $uuid))))->toBeTrue();
 
     $this->get($options->first()['imageUrl'])->assertOk();
+});
+
+it('imports the five committed picture sets with four pictures on each of their twenty questions', function (): void {
+    Storage::fake('local');
+    $files = glob(base_path('database/official-sets/en/en-odd-one-out-pictures-*.json'));
+    $importer = app(OfficialSetImporter::class);
+
+    expect($files)->toHaveCount(5);
+
+    foreach ($files as $file) {
+        $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
+        $ids = optionPictureIds($set);
+
+        expect($set->visibility)->toBe('public')
+            ->and($ids)->toHaveCount(20)
+            ->and(collect($ids)->every(fn (array $four): bool => count(array_unique(array_filter($four))) === 4))->toBeTrue();
+    }
+
+    expect(MediaAsset::query()->count())->toBe(count(glob(base_path('database/official-sets/pictures/*.webp'))))
+        ->and(MediaAsset::query()->count())->toBe(183);
+
+    foreach ($files as $file) {
+        expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+    }
 });

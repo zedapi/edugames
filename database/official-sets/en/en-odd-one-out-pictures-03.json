@@ -1,0 +1,457 @@
+{
+  "source": "en-odd-one-out-pictures-03",
+  "game_key": "odd_one_out",
+  "title": "Transport, School Things and Toys",
+  "description": "20 picture questions on transport, School Things and Toys: in each question, find the one picture of four that does not belong and learn its English word.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Truck",
+          "image": "pictures/truck.webp"
+        },
+        {
+          "text": "Car",
+          "image": "pictures/car.webp"
+        },
+        {
+          "text": "Plane",
+          "image": "pictures/plane.webp"
+        },
+        {
+          "text": "Bus",
+          "image": "pictures/bus.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Train",
+          "image": "pictures/train.webp"
+        },
+        {
+          "text": "Helicopter",
+          "image": "pictures/helicopter.webp"
+        },
+        {
+          "text": "Rocket",
+          "image": "pictures/rocket.webp"
+        },
+        {
+          "text": "Plane",
+          "image": "pictures/plane.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Bicycle",
+          "image": "pictures/bicycle.webp"
+        },
+        {
+          "text": "Boat",
+          "image": "pictures/boat.webp"
+        },
+        {
+          "text": "Ship",
+          "image": "pictures/ship.webp"
+        },
+        {
+          "text": "Yacht",
+          "image": "pictures/yacht.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Sailboat",
+          "image": "pictures/sailboat.webp"
+        },
+        {
+          "text": "Tram",
+          "image": "pictures/tram.webp"
+        },
+        {
+          "text": "Ship",
+          "image": "pictures/ship.webp"
+        },
+        {
+          "text": "Submarine",
+          "image": "pictures/submarine.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Motorcycle",
+          "image": "pictures/motorcycle.webp"
+        },
+        {
+          "text": "Helicopter",
+          "image": "pictures/helicopter.webp"
+        },
+        {
+          "text": "Bicycle",
+          "image": "pictures/bicycle.webp"
+        },
+        {
+          "text": "Scooter",
+          "image": "pictures/scooter.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Tractor",
+          "image": "pictures/tractor.webp"
+        },
+        {
+          "text": "Plane",
+          "image": "pictures/plane.webp"
+        },
+        {
+          "text": "Hot-air balloon",
+          "image": "pictures/hot-air-balloon.webp"
+        },
+        {
+          "text": "Rocket",
+          "image": "pictures/rocket.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Car",
+          "image": "pictures/car.webp"
+        },
+        {
+          "text": "Yacht",
+          "image": "pictures/yacht.webp"
+        },
+        {
+          "text": "Submarine",
+          "image": "pictures/submarine.webp"
+        },
+        {
+          "text": "Boat",
+          "image": "pictures/boat.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Tram",
+          "image": "pictures/tram.webp"
+        },
+        {
+          "text": "Hot-air balloon",
+          "image": "pictures/hot-air-balloon.webp"
+        },
+        {
+          "text": "Bus",
+          "image": "pictures/bus.webp"
+        },
+        {
+          "text": "Train",
+          "image": "pictures/train.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Tractor",
+          "image": "pictures/tractor.webp"
+        },
+        {
+          "text": "Truck",
+          "image": "pictures/truck.webp"
+        },
+        {
+          "text": "Motorcycle",
+          "image": "pictures/motorcycle.webp"
+        },
+        {
+          "text": "Sailboat",
+          "image": "pictures/sailboat.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Plane",
+          "image": "pictures/plane.webp"
+        },
+        {
+          "text": "Boat",
+          "image": "pictures/boat.webp"
+        },
+        {
+          "text": "Helicopter",
+          "image": "pictures/helicopter.webp"
+        },
+        {
+          "text": "Rocket",
+          "image": "pictures/rocket.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Pencil",
+          "image": "pictures/pencil.webp"
+        },
+        {
+          "text": "Pen",
+          "image": "pictures/pen.webp"
+        },
+        {
+          "text": "Ball",
+          "image": "pictures/ball.webp"
+        },
+        {
+          "text": "Ruler",
+          "image": "pictures/ruler.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Backpack",
+          "image": "pictures/backpack.webp"
+        },
+        {
+          "text": "Teddy bear",
+          "image": "pictures/teddy-bear.webp"
+        },
+        {
+          "text": "Notebook",
+          "image": "pictures/notebook.webp"
+        },
+        {
+          "text": "Book",
+          "image": "pictures/book.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Doll",
+          "image": "pictures/doll.webp"
+        },
+        {
+          "text": "Blocks",
+          "image": "pictures/blocks.webp"
+        },
+        {
+          "text": "Kite",
+          "image": "pictures/kite.webp"
+        },
+        {
+          "text": "Scissors",
+          "image": "pictures/scissors.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Teddy bear",
+          "image": "pictures/teddy-bear.webp"
+        },
+        {
+          "text": "Jump rope",
+          "image": "pictures/jump-rope.webp"
+        },
+        {
+          "text": "Paints",
+          "image": "pictures/paints.webp"
+        },
+        {
+          "text": "Spinning top",
+          "image": "pictures/spinning-top.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Teddy bear",
+          "image": "pictures/teddy-bear.webp"
+        },
+        {
+          "text": "Toy car",
+          "image": "pictures/toy-car.webp"
+        },
+        {
+          "text": "Ball",
+          "image": "pictures/ball.webp"
+        },
+        {
+          "text": "Eraser",
+          "image": "pictures/eraser.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Book",
+          "image": "pictures/book.webp"
+        },
+        {
+          "text": "Pencil",
+          "image": "pictures/pencil.webp"
+        },
+        {
+          "text": "Pen",
+          "image": "pictures/pen.webp"
+        },
+        {
+          "text": "Kite",
+          "image": "pictures/kite.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Blocks",
+          "image": "pictures/blocks.webp"
+        },
+        {
+          "text": "Jump rope",
+          "image": "pictures/jump-rope.webp"
+        },
+        {
+          "text": "Notebook",
+          "image": "pictures/notebook.webp"
+        },
+        {
+          "text": "Doll",
+          "image": "pictures/doll.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Spinning top",
+          "image": "pictures/spinning-top.webp"
+        },
+        {
+          "text": "Paints",
+          "image": "pictures/paints.webp"
+        },
+        {
+          "text": "Backpack",
+          "image": "pictures/backpack.webp"
+        },
+        {
+          "text": "Ruler",
+          "image": "pictures/ruler.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Spinning top",
+          "image": "pictures/spinning-top.webp"
+        },
+        {
+          "text": "Toy car",
+          "image": "pictures/toy-car.webp"
+        },
+        {
+          "text": "Book",
+          "image": "pictures/book.webp"
+        },
+        {
+          "text": "Ball",
+          "image": "pictures/ball.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Eraser",
+          "image": "pictures/eraser.webp"
+        },
+        {
+          "text": "Pen",
+          "image": "pictures/pen.webp"
+        },
+        {
+          "text": "Scissors",
+          "image": "pictures/scissors.webp"
+        },
+        {
+          "text": "Blocks",
+          "image": "pictures/blocks.webp"
+        }
+      ],
+      "correct_option": 3
+    }
+  ]
+}

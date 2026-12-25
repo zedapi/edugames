@@ -1,0 +1,457 @@
+{
+  "source": "en-odd-one-out-pictures-04",
+  "game_key": "odd_one_out",
+  "title": "Clothes, Shoes and Things at Home",
+  "description": "20 picture questions on clothes, Shoes and Things at Home: in each question, find the one picture of four that does not belong and learn its English word.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "T-shirt",
+          "image": "pictures/t-shirt.webp"
+        },
+        {
+          "text": "Shoe",
+          "image": "pictures/shoe.webp"
+        },
+        {
+          "text": "Jeans",
+          "image": "pictures/jeans.webp"
+        },
+        {
+          "text": "Shirt",
+          "image": "pictures/shirt.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Boot",
+          "image": "pictures/boot.webp"
+        },
+        {
+          "text": "Sneaker",
+          "image": "pictures/sneaker.webp"
+        },
+        {
+          "text": "Slipper",
+          "image": "pictures/slipper.webp"
+        },
+        {
+          "text": "Jacket",
+          "image": "pictures/jacket.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Hat",
+          "image": "pictures/hat.webp"
+        },
+        {
+          "text": "Mittens",
+          "image": "pictures/mittens.webp"
+        },
+        {
+          "text": "Sandal",
+          "image": "pictures/sandal.webp"
+        },
+        {
+          "text": "Scarf",
+          "image": "pictures/scarf.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Skirt",
+          "image": "pictures/skirt.webp"
+        },
+        {
+          "text": "Boot",
+          "image": "pictures/boot.webp"
+        },
+        {
+          "text": "Shirt",
+          "image": "pictures/shirt.webp"
+        },
+        {
+          "text": "Coat",
+          "image": "pictures/coat.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Jeans",
+          "image": "pictures/jeans.webp"
+        },
+        {
+          "text": "T-shirt",
+          "image": "pictures/t-shirt.webp"
+        },
+        {
+          "text": "Sneaker",
+          "image": "pictures/sneaker.webp"
+        },
+        {
+          "text": "Jacket",
+          "image": "pictures/jacket.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Shoe",
+          "image": "pictures/shoe.webp"
+        },
+        {
+          "text": "Sandal",
+          "image": "pictures/sandal.webp"
+        },
+        {
+          "text": "Coat",
+          "image": "pictures/coat.webp"
+        },
+        {
+          "text": "Sneaker",
+          "image": "pictures/sneaker.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Hat",
+          "image": "pictures/hat.webp"
+        },
+        {
+          "text": "Scarf",
+          "image": "pictures/scarf.webp"
+        },
+        {
+          "text": "Mittens",
+          "image": "pictures/mittens.webp"
+        },
+        {
+          "text": "Shoe",
+          "image": "pictures/shoe.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Slipper",
+          "image": "pictures/slipper.webp"
+        },
+        {
+          "text": "Shirt",
+          "image": "pictures/shirt.webp"
+        },
+        {
+          "text": "Jeans",
+          "image": "pictures/jeans.webp"
+        },
+        {
+          "text": "Skirt",
+          "image": "pictures/skirt.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Sandal",
+          "image": "pictures/sandal.webp"
+        },
+        {
+          "text": "T-shirt",
+          "image": "pictures/t-shirt.webp"
+        },
+        {
+          "text": "Coat",
+          "image": "pictures/coat.webp"
+        },
+        {
+          "text": "Jacket",
+          "image": "pictures/jacket.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Sandal",
+          "image": "pictures/sandal.webp"
+        },
+        {
+          "text": "Boot",
+          "image": "pictures/boot.webp"
+        },
+        {
+          "text": "Sneaker",
+          "image": "pictures/sneaker.webp"
+        },
+        {
+          "text": "Hat",
+          "image": "pictures/hat.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Chair",
+          "image": "pictures/chair.webp"
+        },
+        {
+          "text": "Plate",
+          "image": "pictures/plate.webp"
+        },
+        {
+          "text": "Table",
+          "image": "pictures/table.webp"
+        },
+        {
+          "text": "Sofa",
+          "image": "pictures/sofa.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Bed",
+          "image": "pictures/bed.webp"
+        },
+        {
+          "text": "Cup",
+          "image": "pictures/cup.webp"
+        },
+        {
+          "text": "Teapot",
+          "image": "pictures/teapot.webp"
+        },
+        {
+          "text": "Spoon",
+          "image": "pictures/spoon.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Wardrobe",
+          "image": "pictures/wardrobe.webp"
+        },
+        {
+          "text": "Fridge",
+          "image": "pictures/fridge.webp"
+        },
+        {
+          "text": "Washing machine",
+          "image": "pictures/washing-machine.webp"
+        },
+        {
+          "text": "TV",
+          "image": "pictures/tv.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Plate",
+          "image": "pictures/plate.webp"
+        },
+        {
+          "text": "Armchair",
+          "image": "pictures/armchair.webp"
+        },
+        {
+          "text": "Knife",
+          "image": "pictures/knife.webp"
+        },
+        {
+          "text": "Fork",
+          "image": "pictures/fork.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Bookcase",
+          "image": "pictures/bookcase.webp"
+        },
+        {
+          "text": "Bed",
+          "image": "pictures/bed.webp"
+        },
+        {
+          "text": "Cup",
+          "image": "pictures/cup.webp"
+        },
+        {
+          "text": "Wardrobe",
+          "image": "pictures/wardrobe.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "TV",
+          "image": "pictures/tv.webp"
+        },
+        {
+          "text": "Spoon",
+          "image": "pictures/spoon.webp"
+        },
+        {
+          "text": "Knife",
+          "image": "pictures/knife.webp"
+        },
+        {
+          "text": "Fork",
+          "image": "pictures/fork.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Chair",
+          "image": "pictures/chair.webp"
+        },
+        {
+          "text": "Table",
+          "image": "pictures/table.webp"
+        },
+        {
+          "text": "Bed",
+          "image": "pictures/bed.webp"
+        },
+        {
+          "text": "Fridge",
+          "image": "pictures/fridge.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Plate",
+          "image": "pictures/plate.webp"
+        },
+        {
+          "text": "Teapot",
+          "image": "pictures/teapot.webp"
+        },
+        {
+          "text": "Sofa",
+          "image": "pictures/sofa.webp"
+        },
+        {
+          "text": "Cup",
+          "image": "pictures/cup.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Wardrobe",
+          "image": "pictures/wardrobe.webp"
+        },
+        {
+          "text": "Washing machine",
+          "image": "pictures/washing-machine.webp"
+        },
+        {
+          "text": "Bookcase",
+          "image": "pictures/bookcase.webp"
+        },
+        {
+          "text": "Armchair",
+          "image": "pictures/armchair.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Table",
+          "image": "pictures/table.webp"
+        },
+        {
+          "text": "Armchair",
+          "image": "pictures/armchair.webp"
+        },
+        {
+          "text": "Chair",
+          "image": "pictures/chair.webp"
+        },
+        {
+          "text": "Teapot",
+          "image": "pictures/teapot.webp"
+        }
+      ],
+      "correct_option": 3
+    }
+  ]
+}
