@@ -4211,7 +4211,11 @@ class TugOfWarGame {
       this.elements.ropeVideo,
       this.elements.blueWinVideo,
       this.elements.redWinVideo,
-    ].forEach((video) => video?.pause());
+    ].forEach((video) => {
+      try {
+        video?.pause();
+      } catch (_) {}
+    });
   }
 
   hideWinVideos() {
