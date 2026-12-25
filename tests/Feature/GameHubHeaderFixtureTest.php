@@ -8,6 +8,7 @@ use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Livewire\Livewire;
 use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
@@ -16,6 +17,7 @@ beforeEach(function (): void {
     $this->seed(EducationSeeder::class);
     Storage::fake('local');
     Cache::flush();
+    Livewire::flushState();
 });
 
 function hubHeaderMarkingVite(): Vite
