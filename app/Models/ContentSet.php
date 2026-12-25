@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\PubliclyVisible;
+use App\Models\Concerns\ShowsAuthorLine;
 use App\Services\Games\GameContentService;
 use App\Support\GradeBadge;
 use App\Support\Localization;
@@ -21,6 +22,7 @@ use Illuminate\Support\Str;
 class ContentSet extends Model
 {
     use PubliclyVisible;
+    use ShowsAuthorLine;
     use SoftDeletes;
 
     /** Meta descriptions past this length are cut by search engines anyway. */

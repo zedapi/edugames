@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\PubliclyVisible;
+use App\Models\Concerns\ShowsAuthorLine;
 use App\Services\Reading\ReadingPassageText;
 use App\Support\GradeBadge;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class ReadingPassage extends Model
 {
     use PubliclyVisible;
+    use ShowsAuthorLine;
     use SoftDeletes;
 
     public const VISIBILITY_PRIVATE = 'private';
