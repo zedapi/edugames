@@ -248,6 +248,18 @@ test('another room can be entered while the return is pending, and the return is
     assert.equal(quiz.count('quiz:player:join'), 1);
 });
 
+test('the join form opens for the same room when the saved seat is no longer there', async () => {
+    const quiz = quizPage();
+
+    await quiz.tryReconnectStored();
+    quiz.stored = null;
+    await quiz.handlePinNext();
+    await quiz.handleJoinRoom();
+
+    assert.equal(quiz.count('quiz:player:join'), 1);
+    assert.equal(quiz.retries().length, 0);
+});
+
 test('a room whose PIN was checked before the connection dropped can be joined, and the return is given up', async () => {
     const quiz = quizPage({ join: [{ ok: false, error: 'full' }] });
     quiz.el.joinPin.value = '654321';
