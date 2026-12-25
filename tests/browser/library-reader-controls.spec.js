@@ -917,3 +917,10 @@ test('a failed page shows its message on a readable chip', async ({ page }) => {
     await expect(text).toHaveText('Failed');
     expect(await textContrast(text)).toBeGreaterThanOrEqual(4.5);
 });
+
+test('on a tall phone the page sits in the middle, not at the foot', async ({ page }) => {
+    await open(page, { width: 390, height: 844 });
+    const { top, bottom, stage, tools } = await visiblePage(page);
+
+    expect(Math.abs((top - tools.bottom) - (stage.bottom - bottom))).toBeLessThanOrEqual(24);
+});

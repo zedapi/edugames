@@ -663,8 +663,8 @@
 }
 
 @media (max-width: 640px) {
-    .lr-stage { align-items: safe end; }
-    .lr-stage.is-zoomed .lr-spread { margin-top: 5rem; }
+    .lr-stage { align-items: safe center; }
+    .lr-spread { margin-top: 5rem; }
     .lr-topbar { grid-template-columns: auto minmax(0, 1fr); }
     .lr-brand__logo { height: 18px; }
     .lr-page { width: min(calc(100cqw - 5rem), calc((100cqh - 5rem) * var(--lr-page-ratio, 0.707))); }
