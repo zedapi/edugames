@@ -340,8 +340,19 @@ function start(el) {
         });
 
         updateChrome();
+        announceSlowLoad(requestId);
         maybeInviteAtEnd();
         prefetch(data);
+    }
+
+    function announceSlowLoad(requestId) {
+        const said = live?.textContent;
+
+        setTimeout(() => {
+            if (requestId === state.request && live?.textContent === said && slots.some((slot) => !slot.hidden && slot.classList.contains('is-loading'))) {
+                announce(labels.loading);
+            }
+        }, 500);
     }
 
     function updateChrome() {

@@ -15,7 +15,7 @@ const ORIGIN = 'https://library-controls-harness.test';
 const PAGES = 20;
 
 const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" fill="none"/></svg>';
-const LABELS = { pageOf: 'Page {page} of {total}', pageLabel: 'Page {page}' };
+const LABELS = { pageOf: 'Page {page} of {total}', pageLabel: 'Page {page}', loading: 'Loading', pageFailed: 'Failed' };
 const BASE_CSS = `*{box-sizing:border-box;margin:0;padding:0;border:0 solid}body{font:16px/1.5 sans-serif}button{font:inherit;cursor:pointer}a{text-decoration:none}[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}ol{list-style:none}html{--app-bottom-nav-height:4rem}`;
 
 const control = (attributes, label, content = ICON) => `<button type="button" class="lr-control" ${attributes} aria-label="${label}">${content}</button>`;
@@ -853,4 +853,67 @@ test('full-screen bars stay clear of two open pages and hiding them moves nothin
 
     await expect(page.locator('.library-reader')).toHaveClass(/is-chrome-hidden/);
     expect(await visiblePage(page)).toEqual(before);
+});
+
+const textContrast = (locator) => locator.evaluate((node) => {
+    const luminance = (colour) => colour.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const style = getComputedStyle(node);
+    if (!/^rgb\(/.test(style.backgroundColor)) return 0;
+    const [light, dark] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+
+    return (light + 0.05) / (dark + 0.05);
+});
+
+test('a slow page dims the old picture, says it is loading, and returns to full', async ({ page }) => {
+    await open(page);
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route(`${ORIGIN}/p/${PAGES}-*`, async (route) => {
+        await held;
+        await route.fulfill({ contentType: 'image/svg+xml', body: PAGE_IMAGE });
+    });
+    const text = page.locator('[data-reader-page="0"] [data-reader-state]');
+    const live = page.locator('[data-reader-live]');
+    await expect(text).toBeHidden();
+
+    await page.keyboard.press('End');
+    await page.waitForTimeout(600);
+
+    await expect(image(page)).toHaveCSS('opacity', '0.25');
+    await expect(text).toBeVisible();
+    await expect(text).toHaveText('Loading');
+    expect(await textContrast(text)).toBeGreaterThanOrEqual(4.5);
+    await expect(live).toHaveText('Loading');
+
+    release();
+
+    await expect(image(page)).toHaveCSS('opacity', '1');
+    await expect(text).toBeHidden();
+});
+
+test('a page that arrives quickly is never announced as loading', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-reader-live]').evaluate((node) => {
+        window.__said = [];
+        new MutationObserver(() => window.__said.push(node.textContent)).observe(node, { childList: true, characterData: true, subtree: true });
+    });
+
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(900);
+
+    expect(await page.evaluate(() => window.__said)).not.toContain('Loading');
+    expect(await page.evaluate(() => window.__said.length)).toBeGreaterThan(0);
+});
+
+test('a failed page shows its message on a readable chip', async ({ page }) => {
+    await open(page);
+    await page.route(`${ORIGIN}/p/${PAGES}-*`, (route) => route.fulfill({ status: 500, body: '' }));
+
+    await page.keyboard.press('End');
+
+    const text = page.locator('[data-reader-page="0"] [data-reader-state]');
+    await expect(text).toHaveText('Failed');
+    expect(await textContrast(text)).toBeGreaterThanOrEqual(4.5);
 });

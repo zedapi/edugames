@@ -189,14 +189,27 @@
     }
 }
 
+.lr-page.is-loading .lr-page__image[src] {
+    opacity: 0.25;
+    transition: opacity 0s 0.3s;
+}
+
 .lr-page__state {
     position: absolute;
     inset-inline: 0;
     bottom: 0.6rem;
+    width: fit-content;
+    max-width: calc(100% - 1rem);
+    margin-inline: auto;
+    padding: 0.25rem 0.65rem;
+    background: var(--lr-panel);
+    border-radius: 999px;
     color: var(--lr-muted);
     font-size: 0.8rem;
     text-align: center;
 }
+
+.lr-page__state:empty { display: none; }
 
 .lr-page__retry {
     position: absolute;
