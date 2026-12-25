@@ -328,6 +328,34 @@ it('keeps an administrator who has entered as a user from rewriting that user\'s
     expect(ReadingProbe::query()->sole()->correct_count)->toBe(5);
 });
 
+it('scores an administrator\'s reading inside a user\'s account and leaves that history alone', function (): void {
+    $reader = User::factory()->create();
+    $this->actingAs($reader);
+    $passage = runEndPassage();
+    $administrator = User::factory()->create();
+
+    $this->withSession([
+        'admin.impersonator_id' => $administrator->getKey(),
+        'admin.impersonator_name' => $administrator->name,
+        'admin.impersonation_target_id' => $reader->getKey(),
+    ]);
+    $token = runEndStart($passage);
+    $this->travel(30)->seconds();
+    runEndSubmit($passage, $token, runEndMarks(10))
+        ->assertOk()
+        ->assertJsonPath('code', 'reading_probe_scored')
+        ->assertJsonPath('data.saved', false)
+        ->assertJsonPath('data.probe_id', null)
+        ->assertJsonPath('data.correct_count', 10)
+        ->assertJsonPath('data.wcpm', 20);
+
+    expect(ReadingProbe::query()->count())->toBe(0);
+
+    $this->withSession(['admin.impersonator_id' => null]);
+    runEndSubmit($passage, runEndStart($passage), runEndMarks(10))->assertOk()->assertJsonPath('data.saved', true);
+    expect(ReadingProbe::query()->count())->toBe(1);
+});
+
 it('answers a list longer than a passage can be without reading its marks', function (): void {
     $this->actingAs(User::factory()->create());
     $passage = runEndPassage();
