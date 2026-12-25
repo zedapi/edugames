@@ -373,7 +373,7 @@
 
     <main class="game-shell">
         <div class="game-stage" id="gameStage">
-            <div class="game-board" id="gameBoard" data-guest-gate-seal>
+            <div class="game-board" id="gameBoard" tabindex="-1" data-guest-gate-seal>
                 <div class="calculator-panel panel-left">
                     <div class="problem-display" id="leftProblem">
                         <span id="leftProblemText">Savol...</span>

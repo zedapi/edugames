@@ -5,7 +5,7 @@ const MAIN_ACTION = '[data-result-main]:not([disabled])';
 
 const guestGateIsOpen = () => Boolean(document.body?.classList?.contains('guest-gate-open'));
 
-export function createResultWindow(root) {
+export function createResultWindow(root, { layerAbove = null } = {}) {
     const dialog = root?.querySelector?.('[data-result-window]') ?? null;
 
     if (! dialog) {
@@ -76,7 +76,7 @@ export function createResultWindow(root) {
             release = trapDialogFocus(dialog, {
                 initialFocus: MAIN_ACTION,
                 onEscape: () => {},
-                paused: guestGateIsOpen,
+                paused: () => guestGateIsOpen() || Boolean(layerAbove?.()),
             });
         },
 

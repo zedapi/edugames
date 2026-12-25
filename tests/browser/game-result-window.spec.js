@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { STATE } from './support/guest-gate-markup.mjs';
 import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 
 const WINDOW = '#winnerDisplay';
@@ -96,6 +97,7 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeHidden();
         await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
         await expect(page.locator('#leftScore')).toHaveText('0');
+        expect(await page.evaluate(() => document.activeElement.id)).toBe('gameBoard');
         await winRound(page);
         await expect(winner(page)).toBeVisible({ timeout: 3_000 });
     });
@@ -113,7 +115,7 @@ test.describe('the end of a round', () => {
         expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
     });
 
-    test('keeps the keyboard inside, answers Escape with nothing, and lets the sign-up gate have it', async ({ page }) => {
+    test('keeps the keyboard inside and answers Escape with nothing', async ({ page }) => {
         await openRound(page);
         await winRound(page);
         await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
@@ -129,15 +131,77 @@ test.describe('the end of a round', () => {
         expect(visited.size).toBe(count);
         await page.keyboard.press('Escape');
         await expect(winner(page)).toBeVisible();
-
-        await page.evaluate(() => {
-            document.body.insertAdjacentHTML('beforeend', '<div id="gate" style="position:fixed;inset:0;z-index:100121;background:#fff"><button id="gateOne">1</button><button id="gateTwo">2</button></div>');
-            document.body.classList.add('guest-gate-open');
-            document.querySelector('#gateOne').focus();
-        });
-        await page.keyboard.press('Tab');
-        await expect(page.locator('#gateTwo')).toBeFocused();
     });
+
+    test('lets the sign-up gate of a guest stand over it and takes the keyboard back after', async ({ page }) => {
+        await openRound(page, { server: {
+            start: () => ({ body: { round_token: 'r'.repeat(40), guest_gate: { ...STATE, variant: 'soft', blocked: false } } }),
+            results: () => ({ body: { ok: true, counted: true } }),
+        } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        const gate = page.locator('[data-guest-gate-dialog]');
+        await expect(gate).toBeVisible();
+        await expect.poll(() => gate.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+
+        for (let step = 0; step < 6; step += 1) {
+            await page.keyboard.press('Tab');
+            expect(await gate.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+        }
+
+        await page.locator('[data-guest-gate-dismiss]').click();
+        await expect(gate).toBeHidden();
+        await expect(winner(page)).toBeVisible();
+        await expect(page.locator('#playAgainBtn')).toBeFocused();
+    });
+
+    test('says that a result is being saved, and that it was not', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ status: 422, body: { message: 'no' } }) } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+
+        const notice = winner(page).locator('#winnerSaveNotice');
+        await expect(notice).toBeVisible();
+        await expect(notice).toHaveAttribute('data-state', 'pending');
+        answerStart({ body: { round_token: 'r'.repeat(40) } });
+        await expect(notice).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
+        expect((await insideTheScreen(page, '#winnerSaveNotice')).filter((part) => ! part.whole)).toEqual([]);
+    });
+
+    test('does not open over the settings when the round was refused during the film', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ body: {} }) } });
+        await winRound(page);
+        answerStart({ status: 403, body: { code: 'guest_round_quota', guest_gate: STATE } });
+        await expect(page.locator('#startScreen')).toBeVisible();
+        await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+        await page.waitForTimeout(2_200);
+        await expect(winner(page)).toBeHidden();
+    });
+
+    for (const [name, toggle, panel] of [['language', '#langToggle', '#langMenu'], ['settings', '#viewSettingsBtn', '#viewControlsPanel']]) {
+        test(`leaves Escape and Tab to the ${name} panel opened beside it`, async ({ page }) => {
+            await openRound(page);
+            await winRound(page);
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.locator(toggle).click();
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'true');
+
+            await page.keyboard.press('Tab');
+            expect(await page.locator('#viewControls').evaluate((node) => node.contains(document.activeElement))).toBe(true);
+            await page.keyboard.press('Escape');
+            await expect(page.locator(toggle)).toHaveAttribute('aria-expanded', 'false');
+            await expect(winner(page)).toBeVisible();
+
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            expect(await winner(page).evaluate((node) => node.contains(document.activeElement))).toBe(true);
+        });
+    }
 
     test('ignores the press that was meant for the board', async ({ page }) => {
         await openRound(page);

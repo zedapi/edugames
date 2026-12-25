@@ -15,6 +15,8 @@ import {
 
 const MIN_TARGET_CSS_PX = 24;
 const WIN_FILM_MS = 1800;
+const OPEN_CONTROLS =
+  '.view-controls [aria-expanded="true"], .tug-audio-trigger[aria-expanded="true"]';
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
@@ -306,6 +308,7 @@ class TugOfWarGame {
     };
     this.resultWindow = createResultWindow(
       document.getElementById("winnerDisplay"),
+      { layerAbove: () => document.querySelector(OPEN_CONTROLS) !== null },
     );
   }
 
@@ -2329,6 +2332,7 @@ class TugOfWarGame {
 
     this.recentPrompts.reset();
     this.hideWinnerDisplay();
+    this.elements.gameBoard?.focus?.({ preventScroll: true });
     this.hideWinVideos();
     this.showRopeVideo();
     this.resetGame();
@@ -2462,6 +2466,7 @@ class TugOfWarGame {
 
   abortCountdown(message = "") {
     homeCardRound.stop();
+    this.hideWinnerDisplay();
     this.clearCountdownTimers();
 
     if (this.timerInterval) {

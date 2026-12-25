@@ -1900,6 +1900,10 @@ body.is-tug-result-open .calculator-panel > * {
   visibility: hidden;
 }
 
+#gameBoard:focus {
+  outline: none;
+}
+
 #winnerDisplay {
   --result-pad-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--gvc-size) + 12px);
 }

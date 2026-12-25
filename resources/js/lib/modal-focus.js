@@ -119,7 +119,9 @@ export function trapDialogFocus(dialog, { onEscape = null, initialFocus = null, 
         ? (focusable.find((element) => element.matches(initialFocus)) ?? dialog.querySelector(initialFocus))
         : null;
 
-    (configured || focusable[0] || dialog).focus({ preventScroll: true });
+    if (! paused?.()) {
+        (configured || focusable[0] || dialog).focus({ preventScroll: true });
+    }
 
     return (restoreFocusOverride = restoreFocus) => {
         document.removeEventListener('keydown', handleKeydown, true);

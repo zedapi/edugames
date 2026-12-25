@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { gateMarkup } from './guest-gate-markup.mjs';
 import { BUILD_DIR, ROOT, playPage, read } from './play-page.mjs';
 
 const ORIGIN = 'https://tug-landscape-harness.test';
@@ -33,15 +34,15 @@ const dictionary = (locale) => {
     return entries;
 };
 
-const boot = (locale, mode) => `
+const boot = (locale, mode, server) => `
 window.__EDUGAMES_SECURITY__ = { enabled: false, threshold: 160 };
 window.__GAME_CONFIG__ = ${JSON.stringify({
     questionsUrl: `${ORIGIN}/questions`,
     homeUrl: `${ORIGIN}/`,
     playToken: null,
     playTokenUrl: null,
-    startRoundUrl: null,
-    submitResultUrl: null,
+    startRoundUrl: server ? `${ORIGIN}/start` : null,
+    submitResultUrl: server ? `${ORIGIN}/results` : null,
     roundTtlSeconds: 600,
     resultViewer: null,
     previousResultViewers: [],
@@ -54,10 +55,10 @@ window.__TUG_AUDIO_PANEL__ = { tracks: [] };
 window.__TUG_I18N__ = ${JSON.stringify({ [locale]: dictionary(locale), en: dictionary('en') })};
 `;
 
-export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0 } = {}) {
-    const html = playPage('tug-of-war', boot(locale, mode), { drop: "@include('partials.cookie-consent')" })
+export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0, server = null } = {}) {
+    const html = playPage('tug-of-war', boot(locale, mode, server), { drop: "@include('partials.cookie-consent')" })
         .replace('<html lang="en">', `<html lang="${locale}">`)
-        .replace('</body>', `${CONSENTS[locale]}</body>`);
+        .replace('</body>', `${server ? gateMarkup(null) : ''}${CONSENTS[locale]}</body>`);
     const questions = [{ question: question[0], options: question[1], h: hash(question[1][0]), ...(image ? { imageUrl: image } : {}) }];
 
     await page.context().route('**/*', async (route) => {
@@ -69,6 +70,12 @@ export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = fa
 
         if (url.pathname === '/questions') {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(questions) });
+        }
+
+        if (server && ['/start', '/results'].includes(url.pathname)) {
+            const { status = 200, body = {} } = await server[url.pathname.slice(1)]();
+
+            return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
         }
 
         if (url.pathname.endsWith('/MathJax.js') && formulaDelay) {
