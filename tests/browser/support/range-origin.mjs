@@ -75,7 +75,7 @@ const GZIP_TYPES = new Set([
 // cache.conf:32 for content-hashed build output, cache.conf:44 for the unhashed
 // media this game ships; `s-maxage` is an edge directive no browser reads, so
 // only the browser TTL is mirrored here.
-const HASHED_MEDIA = /^\/assets\/.+\.[0-9a-f]{8}\.(?:mp3|mp4|ogg|webm|wav)$/i;
+const HASHED_MEDIA = /^\/assets\/.+\.[0-9a-f]{8}\.(?:mp3|mp4|ogg|webm|wav|webp)$/i;
 
 function cacheControlFor(pathname) {
     return pathname.startsWith('/build/') || HASHED_MEDIA.test(pathname)
