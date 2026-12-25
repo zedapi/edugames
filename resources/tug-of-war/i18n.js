@@ -337,6 +337,9 @@ class I18n {
       settingsBtnText: t.settingsBtnText,
       copyGameLinkText: t.copyGameLinkText,
       resultHomeText: t.resultHomeText,
+      resultCreateTitle: t.resultCreateTitle,
+      resultCreateText: t.resultCreateText,
+      resultCreateButtonText: t.resultCreateButton,
       telegramActionText: t.telegramAria,
 
       winnerSaveNoticeText: t.resultSaveFailed,
@@ -421,9 +424,23 @@ class I18n {
     syncQuestionPlaceholder("leftProblemText");
     syncQuestionPlaceholder("rightProblemText");
 
+    this.translateLinks();
+
     if (!isSubjectDemo()) return;
 
     if (demo.page) this.translateServerTexts(demo.page);
+  }
+
+  translateLinks() {
+    const create = document.getElementById("resultCreateBtn");
+    const href = create?.getAttribute("href");
+
+    if (!href) return;
+
+    create.setAttribute(
+      "href",
+      href.replace(/^\/(uz|ru|en|de|es)(?=\/|\?|$)/, `/${this.currentLang}`),
+    );
   }
 
   translateServerTexts(page) {

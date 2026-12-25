@@ -4,7 +4,8 @@ import { QUIZ, insideTheScreen, openPage, openRound } from './support/tug-round.
 
 const WINDOW = '#winnerDisplay';
 const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
-const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link`;
+const ACTIONS = `${WINDOW} .game-result__action, ${WINDOW} .game-result__link, ${WINDOW} .game-result__create`;
+const OFFER = `${WINDOW} [data-result-offer]`;
 
 const winner = (page) => page.locator(WINDOW);
 const isOver = (page) => page.evaluate(() => document.body.classList.contains('is-tug-game-over'));
@@ -30,6 +31,13 @@ const boxes = (page, selector) => page.locator(selector).evaluateAll((nodes) => 
 
         return { left, right, top, bottom };
     }));
+
+const overflow = (page) => winner(page).evaluate((root) => {
+    const style = getComputedStyle(root);
+    const room = root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+    return root.querySelector('.game-result__window').offsetHeight - room;
+});
 
 const farIcons = (page) => page.locator(`${WINDOW} .game-result__action`).evaluateAll((nodes) => nodes.map((node) => {
     const icon = node.querySelector('svg').getBoundingClientRect();
@@ -87,6 +95,16 @@ for (const [width, height] of [[320, 568], [390, 844], [568, 320], [740, 360], [
                 expect(actions.filter((action) => ! action.whole || ! action.reached), locale).toEqual([]);
                 expect(await brokenWords(page), locale).toEqual([]);
                 expect(await farIcons(page), locale).toEqual([]);
+
+                if (height <= 340) {
+                    await expect(page.locator(OFFER), locale).toBeHidden();
+                } else if (height >= 390 && width >= 390) {
+                    await expect(page.locator(OFFER), locale).toBeVisible();
+                }
+
+                if (await page.locator(OFFER).isVisible()) {
+                    expect(await overflow(page), locale).toBeLessThanOrEqual(0);
+                }
 
                 const texts = await insideTheScreen(page, `${WINDOW} [data-result-title], ${WINDOW} [data-result-message], ${WINDOW} .game-result__score`);
                 expect(texts, locale).toHaveLength(4);
@@ -159,6 +177,94 @@ test.describe('the end of a round', () => {
         expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
     });
 
+    test('offers the builder below the links, after them in the tab order and never first', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+        await expect(page.locator(`${OFFER} [data-result-main], ${OFFER}[data-result-main]`)).toHaveCount(0);
+
+        const order = await page.locator(ACTIONS).evaluateAll((nodes) => nodes.map((node) => node.id));
+        expect(order.at(0)).toBe('playAgainBtn');
+        expect(order.at(-1)).toBe('resultCreateBtn');
+        const top = await page.locator(OFFER).evaluate((node) => node.getBoundingClientRect().top);
+
+        for (const link of await page.locator(`${WINDOW} .game-result__link`).all()) {
+            expect((await link.boundingBox()).y + (await link.boundingBox()).height).toBeLessThanOrEqual(top + 8);
+        }
+
+        await page.locator('#instagramActionBtn, #telegramActionBtn').last().focus();
+        await page.keyboard.press('Tab');
+        await expect(page.locator('#resultCreateBtn')).toBeFocused();
+    });
+
+    test('gives the offer back once the save notice has gone', async ({ page }) => {
+        let answerStart;
+        const start = new Promise((resolve) => { answerStart = resolve; });
+        await openRound(page, { server: { start: () => start, results: () => ({ body: { ok: true, counted: true } }) } });
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeHidden();
+        answerStart({ body: { round_token: 'r'.repeat(40) } });
+        await expect(page.locator('#winnerSaveNotice')).toBeHidden({ timeout: 8_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+    });
+
+    test('points the offer, not the way home, at the language the board was switched to', async ({ page }) => {
+        await openRound(page);
+        await expect(page.locator('#resultCreateBtn')).toHaveAttribute('href', '/uz/games/create?game=tug_of_war');
+        await page.evaluate(() => { window.__GAME_CONFIG__.homeUrl = '/uz'; });
+        await setLanguage(page, 'ru');
+        await expect(page.locator('#resultCreateBtn')).toHaveAttribute('href', '/ru/games/create?game=tug_of_war');
+        expect(await page.evaluate(() => window.__GAME_CONFIG__.homeUrl)).toBe('/uz');
+    });
+
+    test('keeps Tab going round both ways where the offer is left out by height', async ({ page }) => {
+        await page.setViewportSize({ width: 1366, height: 340 });
+        await openRound(page);
+        await winRound(page);
+        await expect(page.locator('#playAgainBtn')).toBeFocused({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeHidden();
+        const stops = await page.locator(`${ACTIONS}, #viewSettingsBtn, #langToggle`).filter({ visible: true }).count();
+
+        for (const key of ['Tab', 'Shift+Tab']) {
+            const visited = [];
+
+            for (let step = 0; step < stops; step += 1) {
+                await page.keyboard.press(key);
+                visited.push(await page.evaluate(() => document.activeElement.id));
+            }
+
+            expect(new Set(visited).size, key).toBe(stops);
+            expect(visited.at(-1), key).toBe('playAgainBtn');
+        }
+    });
+
+    for (const [width, height] of [[550, 390], [480, 360], [629, 390]]) {
+        test(`never lets the offer run past two lines of text in a ${width}x${height} window`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page, { locale: 'ru' });
+            await winRound(page, 'ru');
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.waitForTimeout(800);
+            const offer = page.locator(OFFER);
+            await expect(offer.locator('.game-result__offer-copy span')).toBeVisible({ visible: width === 629 && await offer.isVisible() });
+
+            if (await offer.isVisible()) {
+                expect(await offer.locator('strong').evaluate((title) => title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight))).toBeLessThan(2.5);
+                expect((await offer.boundingBox()).height).toBeLessThan(120);
+            }
+        });
+    }
+
+    test('leaves the offer out on a screen 340 pixels tall, however wide', async ({ page }) => {
+        await page.setViewportSize({ width: 1366, height: 340 });
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeHidden();
+    });
+
     test('keeps the keyboard inside and answers Escape with nothing', async ({ page }) => {
         await openRound(page);
         await winRound(page);
@@ -211,9 +317,48 @@ test.describe('the end of a round', () => {
         const notice = page.getByRole('dialog', { name: 'Ko\'k jamoa' }).locator('#winnerSaveNotice');
         await expect(notice).toBeVisible();
         await expect(notice).toHaveAttribute('data-state', 'pending');
+        await expect(page.locator(OFFER)).toBeHidden();
+        await expect(page.locator(OFFER)).toHaveAttribute('aria-hidden', 'true');
         answerStart({ body: { round_token: 'r'.repeat(40) } });
         await expect(notice).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
         expect((await insideTheScreen(page, '#winnerSaveNotice')).filter((part) => ! part.whole)).toEqual([]);
+    });
+
+    for (const [outcome, status, state] of [['fails', 422, 'failed'], ['succeeds', 200, 'hidden']]) {
+        test(`keeps the buttons where they are when a slow save ${outcome}`, async ({ page }) => {
+            let answerStart;
+            const start = new Promise((resolve) => { answerStart = resolve; });
+            await page.setViewportSize({ width: 320, height: 568 });
+            await openRound(page, { server: { start: () => start, results: () => ({ status, body: {} }) } });
+            await winRound(page);
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            const notice = page.locator('#winnerSaveNotice');
+            await expect(notice).toHaveAttribute('data-state', 'pending');
+            await page.waitForTimeout(800);
+            const before = await page.locator('#playAgainBtn').boundingBox();
+            answerStart({ body: { round_token: 'r'.repeat(40) } });
+
+            if (state === 'hidden') {
+                await expect(notice).toBeHidden({ timeout: 8_000 });
+            } else {
+                await expect(notice).toHaveAttribute('data-state', state, { timeout: 8_000 });
+            }
+
+            await page.waitForTimeout(400);
+            expect((await page.locator('#playAgainBtn').boundingBox()).y).toBeCloseTo(before.y, 0);
+        });
+    }
+
+    test('keeps a three-line save notice clear of the trophy', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 640 });
+        await openRound(page, { locale: 'de', server: { start: () => ({ status: 422, body: { message: 'no' } }), results: () => ({ body: {} }) } });
+        await winRound(page, 'de');
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator('#winnerSaveNotice')).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
+        await page.waitForTimeout(400);
+        const notice = await page.locator('#winnerSaveNotice').boundingBox();
+        const trophy = await page.locator(`${WINDOW} .game-result__trophy`).boundingBox();
+        expect(trophy.y).toBeGreaterThanOrEqual(notice.y + notice.height);
     });
 
     test('does not open over the settings when the round was refused during the film', async ({ page }) => {
@@ -427,5 +572,50 @@ test.describe('the end of a round', () => {
         await expect(winner(page)).toBeVisible({ timeout: 400 });
         await page.waitForTimeout(300);
         expect(await page.locator('.confetti').count()).toBe(0);
+        expect(await page.locator(OFFER).evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
     });
+});
+
+test.describe('a window whose height changes', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('leaves the offer out rather than let the window scroll', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+        await expect(page.locator(OFFER)).toBeVisible();
+        await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+
+        for (const height of [620, 580, 540, 500, 560, 844]) {
+            await page.setViewportSize({ width: 390, height });
+            await page.waitForTimeout(200);
+
+            if (await page.locator(OFFER).isVisible()) {
+                expect(await overflow(page), `at ${height}`).toBeLessThanOrEqual(0);
+            }
+        }
+
+        await page.setViewportSize({ width: 390, height: 500 });
+        await expect(page.locator(OFFER)).toBeHidden();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(page.locator(OFFER)).toBeVisible();
+    });
+
+    for (const [cause, hide] of [
+        ['a shorter window', (page) => page.setViewportSize({ width: 390, height: 500 })],
+        ['the save notice', (page) => page.evaluate(() => { document.querySelector('#winnerSaveNotice').hidden = false; })],
+    ]) {
+        test(`hands the focus to the window when ${cause} takes the focused offer away`, async ({ page }) => {
+            await openRound(page);
+            await winRound(page);
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+            await page.waitForTimeout(200);
+            await page.locator('#resultCreateBtn').focus();
+            await expect(page.locator('#resultCreateBtn')).toBeFocused();
+            await hide(page);
+            await expect(page.locator(OFFER)).toBeHidden();
+            await expect(winner(page)).toBeFocused();
+        });
+    }
 });

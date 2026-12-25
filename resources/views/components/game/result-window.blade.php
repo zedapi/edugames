@@ -4,6 +4,7 @@
     'teams' => false,
     'actions',
     'links' => null,
+    'offer' => null,
     'notice' => null,
 ])
 
@@ -43,6 +44,8 @@
             @if ($links?->isNotEmpty())
                 <div class="game-result__links">{{ $links }}</div>
             @endif
+
+            {{ $offer }}
         </div>
     </div>
 
