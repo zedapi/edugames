@@ -5,11 +5,13 @@ namespace App\Filament\Resources\PaymentEvents;
 use App\Filament\Resources\PaymentEvents\Pages\ListPaymentEvents;
 use App\Filament\Resources\PaymentEvents\Tables\PaymentEventsTable;
 use App\Models\PaymentEvent;
+use App\Models\User;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class PaymentEventResource extends Resource
 {
@@ -33,7 +35,16 @@ class PaymentEventResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('provider');
+        $query = parent::getEloquentQuery()->with('provider');
+        $actor = Auth::guard('admin')->user() ?? Auth::user();
+
+        if ($actor instanceof User && ! $actor->isSuperAdmin()) {
+            $query->whereDoesntHave('user', fn (Builder $userQuery) => $userQuery
+                ->withTrashed()
+                ->permission(config('admin.permissions.admin_access')));
+        }
+
+        return $query;
     }
 
     public static function getNavigationLabel(): string
