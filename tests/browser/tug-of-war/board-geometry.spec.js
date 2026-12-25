@@ -384,7 +384,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1024, height: 76
 test.describe('cookie consent', () => {
     test.use({ viewport: { width: 1920, height: 1080 } });
 
-    test('refits the board when the consent banner is dismissed', async ({ page }) => {
+    test('gives the board its full size in a round while the consent banner is unanswered', async ({ page }) => {
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         page.on('console', (message) => {
@@ -393,26 +393,17 @@ test.describe('cookie consent', () => {
 
         await openDemo(page);
         await startRound(page);
-
-        const before = await page.evaluate(geometry);
-
-        expect(before.scale, 'the banner has to hold the fit below its ceiling').toBeLessThan(1.3);
+        await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+        const unanswered = await page.evaluate(geometry);
 
         await page.evaluate(() => {
             document.querySelector('[data-cookie-consent="accept"]')?.click();
         });
+        await page.waitForTimeout(400);
 
-        await page.waitForFunction(
-            (width) => Math.abs(document.getElementById('gameBoard').getBoundingClientRect().width - width) > 1,
-            before.boardWidth,
-            { timeout: 300, polling: 16 },
-        );
-
-        await expect
-            .poll(async () => (await page.evaluate(geometry)).scale, { timeout: 2000 })
-            .toBeGreaterThan(before.scale + 0.05);
-
-        await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+        const answered = await page.evaluate(geometry);
+        expect(Math.abs(answered.scale - unanswered.scale)).toBeLessThan(0.01);
+        expect(Math.abs(answered.boardWidth - unanswered.boardWidth)).toBeLessThan(1);
         expect(errors).toEqual([]);
     });
 });

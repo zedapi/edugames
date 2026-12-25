@@ -422,7 +422,7 @@
                     <div class="arena">
                         <div class="center-line"></div>
                         <div class="rope-container" id="ropeContainer" aria-hidden="true">
-                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" loop muted playsinline></video>
+                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" tabindex="-1" loop muted playsinline></video>
                         </div>
 
                         <div id="win-video" class="win-video-wrap" style="display:none;" aria-hidden="true">
