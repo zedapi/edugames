@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Throwable;
 
@@ -37,7 +38,7 @@ class ReturnableGamePath
 
     /**
      * @param  list<string>  $alsoReturnable
-     * @return array{path: string, route: string}|null
+     * @return array{path: string, route: string, parameters: array<string, mixed>}|null
      */
     public static function match(string $candidate, array $alsoReturnable = []): ?array
     {
@@ -59,13 +60,29 @@ class ReturnableGamePath
         }
 
         try {
-            $route = RouteFacade::getRoutes()->match(Request::create($path, 'GET'));
+            $route = self::boundCopy(Request::create($path, 'GET'));
         } catch (Throwable) {
             return null;
         }
 
-        $name = (string) $route->getName();
+        $name = (string) $route?->getName();
 
-        return in_array($name, [...self::RETURNABLE_ROUTES, ...$alsoReturnable], true) ? ['path' => $path, 'route' => $name] : null;
+        if ($route === null || ! in_array($name, [...self::RETURNABLE_ROUTES, ...$alsoReturnable], true)) {
+            return null;
+        }
+
+        return ['path' => $path, 'route' => $name, 'parameters' => $route->parameters()];
+    }
+
+    private static function boundCopy(Request $probe): ?Route
+    {
+        foreach (RouteFacade::getRoutes()->get('GET') as $route) {
+            // Binding the shared instance would rewrite the running request's own parameters.
+            if (! $route->isFallback && $route->matches($probe)) {
+                return (clone $route)->bind($probe);
+            }
+        }
+
+        return null;
     }
 }

@@ -720,11 +720,11 @@ class GoogleAuthController extends Controller
         $fallback = $this->users->afterLoginPath();
 
         if ($created) {
-            $fallback = $this->registrationReturn->destination($request, $fallback);
             RateLimiter::hit($registrationKey, 3600);
             $this->guestQuota->recordRegistration($request);
             $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
+            $fallback = $this->registrationReturn->destination($request, $fallback);
         }
 
         return response()->json([

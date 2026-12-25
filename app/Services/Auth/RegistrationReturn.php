@@ -11,7 +11,6 @@ use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\ReturnableGamePath;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route as RouteFacade;
 
 class RegistrationReturn
 {
@@ -20,6 +19,8 @@ class RegistrationReturn
     private const AUTH_PAGE_PATTERN = '#^/(?:[a-z]{2}/)?(?:login|register|forgot-password|confirm-password|auth/google)(?:/|$)#';
 
     private const SET_PAGE_ROUTE = 'games.show';
+
+    private const DEMO_ROUTE = 'games.tug-of-war.demo.play';
 
     private const GAME_BY_PLAY_ROUTE = [
         'games.tug-of-war.play' => GameContentService::GAME_TUG_OF_WAR,
@@ -70,21 +71,15 @@ class RegistrationReturn
         $stored = is_string($stored) ? $stored : null;
         $referer = $this->ownRefererPath($request);
 
-        if ($referer === null) {
+        if ($referer === null || preg_match(self::AUTH_PAGE_PATTERN, $referer) === 1) {
             return $stored;
         }
 
-        $match = $this->returnable($referer);
-
-        if ($match !== null) {
-            return $match['path'];
-        }
-
-        return preg_match(self::AUTH_PAGE_PATTERN, $referer) === 1 ? $stored : null;
+        return $this->returnable($referer)['path'] ?? null;
     }
 
     /**
-     * @return array{path: string, route: string}|null
+     * @return array{path: string, route: string, parameters: array<string, mixed>}|null
      */
     private function returnable(string $path): ?array
     {
@@ -103,21 +98,25 @@ class RegistrationReturn
     }
 
     /**
-     * @param  array{path: string, route: string}  $match
+     * @param  array{path: string, route: string, parameters: array<string, mixed>}  $match
      */
     private function openToAnyone(array $match): bool
     {
-        $route = RouteFacade::getRoutes()->match(Request::create($match['path'], 'GET'));
+        $parameters = $match['parameters'];
 
         if (in_array($match['route'], ReturnableGamePath::LIBRARY_ROUTES, true)) {
-            return $this->bookOpenToAnyone($match['route'], (string) $route->parameter('slug'));
+            return $this->bookOpenToAnyone($match['route'], (string) ($parameters['slug'] ?? ''));
         }
 
-        if (! in_array('contentSet', $route->parameterNames(), true)) {
+        if ($match['route'] === self::DEMO_ROUTE) {
+            return $this->games->tugOfWarDemo((string) ($parameters['slug'] ?? ''), (string) ($parameters['locale'] ?? '')) !== null;
+        }
+
+        if (! array_key_exists('contentSet', $parameters)) {
             return true;
         }
 
-        $set = (new ContentSet)->resolveRouteBinding($route->parameter('contentSet'));
+        $set = (new ContentSet)->resolveRouteBinding($parameters['contentSet']);
 
         if (! $set instanceof ContentSet || ! $this->games->canView(null, $set)) {
             return false;

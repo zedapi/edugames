@@ -6,9 +6,16 @@ use App\Models\LibraryBook;
 use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Auth\AuthCodeMailService;
+use App\Services\Auth\RegistrationReturn;
 use App\Services\Games\GameContentService;
+use App\Services\Games\TugOfWarDemoCatalog;
+use App\Services\Profile\AccountDeletionService;
+use App\Support\ReturnableGamePath;
+use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
@@ -344,3 +351,104 @@ it('returns to a book only while a guest could open that page', function (string
     'withdrawn reader' => ['/read', 'withdrawn', false],
     'reader without a guest preview' => ['/read', 'preview off', false],
 ]);
+
+it('records a language switch on a sign-in page reached from the same page in another language', function (string $page): void {
+    $this->withCookie('locale', 'uz')
+        ->get('/ru/'.$page, ['Referer' => 'http://localhost/uz/'.$page])
+        ->assertOk()
+        ->assertCookie('locale', 'ru');
+})->with(['login', 'register']);
+
+it('matches a path without rebinding the route the running request holds', function (): void {
+    $route = app('router')->getRoutes()->getByName('games.free.show');
+    $route->bind(Request::create('/ru/games/colors'));
+
+    $match = ReturnableGamePath::match('/uz/games/flags');
+
+    expect($match['parameters'])->toBe(['locale' => 'uz', 'game' => 'flags'])
+        ->and($route->parameters())->toBe(['locale' => 'ru', 'game' => 'colors']);
+});
+
+it('counts a One Tap registration before it looks for the game', function (): void {
+    $this->mock(RegistrationReturn::class)->shouldReceive('destination')->andThrow(new RuntimeException('lookup failed'));
+    $this->withSession(['auth.google_one_tap_nonces' => ['return-nonce' => time() + 600]]);
+    session()->save();
+
+    $this->postJson('/auth/google/one-tap', ['credential' => 'google-one-tap-id-token', 'locale' => 'uz'])->assertServerError();
+
+    expect(RateLimiter::attempts('google-one-tap.registrations|127.0.0.1'))->toBe(1);
+});
+
+it('returns to a tug of war demo only when the demo exists', function (bool $exists): void {
+    $slug = $exists ? app(TugOfWarDemoCatalog::class)->catalog('uz')[0]['slug'] : 'no-such-demo';
+    $page = 'http://localhost/uz/games/tug-of-war/'.$slug;
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($exists ? $page : RETURN_DASHBOARD);
+})->with(['a listed demo' => true, 'an unknown slug' => false]);
+
+it('lets a paid plan chosen after the game page win', function (string $way): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+    $this->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+    $plan = 'http://localhost/uz/checkout?plan=premium';
+
+    match ($way) {
+        'email' => signUpByEmail($this)->assertRedirect($plan),
+        'google' => signUpByGoogle($this, 'http://localhost/uz/login')->assertRedirect($plan),
+        'one tap' => expect(signUpByOneTap($this, 'http://localhost/uz/login')->json('redirect'))->toBe($plan),
+    };
+})->with(['email', 'google', 'one tap']);
+
+it('lets the guest gate destination win on registration', function (): void {
+    $this->withHeader('Sec-Fetch-Site', 'same-origin')
+        ->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fcolors', ['Referer' => RETURN_GAME])
+        ->assertRedirect('http://localhost/uz/register');
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+
+    signUpByEmail($this)->assertRedirect('http://localhost/uz/games/colors');
+});
+
+it('lets an organization invitation link win', function (): void {
+    config()->set('organizations.enabled', true);
+    $invitation = '/uz/organizations/join/'.str_repeat('a', 40);
+    $this->get($invitation)->assertRedirect('/uz/login');
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+
+    signUpByEmail($this)->assertRedirect('http://localhost'.$invitation);
+});
+
+it('leaves a password sign-in of an existing account where it goes today', function (): void {
+    $user = User::factory()->create(['locale' => 'uz', 'password' => 'secret123', 'email_verified_at' => now()]);
+    openFrom($this, '/uz/login', RETURN_GAME)->assertOk();
+
+    $this->post('/uz/login', ['username' => $user->email, 'password' => 'secret123'])->assertRedirect(RETURN_DASHBOARD);
+    $this->assertAuthenticatedAs($user);
+});
+
+it('leaves an account restore where it goes today', function (): void {
+    $this->seed(PlansSeeder::class);
+    config([
+        'edugames.account_deletion.enabled' => true,
+        'edugames.account_deletion.window_days' => 30,
+        'edugames.account_deletion.effective_from' => null,
+        'edugames.account_deletion.fingerprint_secret' => 'account-fingerprint-test-secret',
+        'edugames.account_deletion.fingerprint_key_version' => 1,
+    ]);
+    $user = User::factory()->create(['locale' => 'uz', 'password' => 'secret123', 'email_verified_at' => now()]);
+    app(AccountDeletionService::class)->delete($user->fresh());
+    openFrom($this, '/uz/login', RETURN_GAME)->assertOk();
+    $this->post('/uz/login', ['username' => $user->email, 'password' => 'secret123'])->assertRedirect('/uz/account/restore');
+
+    $this->post('/uz/account/restore', ['code' => $this->codes[$user->email]])->assertRedirect(RETURN_DASHBOARD);
+    $this->assertAuthenticatedAs($user);
+});
+
+it('still sends the new account to an unpublished set it opened first, which refuses it', function (): void {
+    $set = returnSet(['visibility' => GameContentService::VISIBILITY_PRIVATE]);
+    $page = 'http://localhost/uz/games/tug-of-war/'.$set->uuid;
+    $this->get($page)->assertForbidden();
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($page);
+    $this->get($page)->assertForbidden();
+});
