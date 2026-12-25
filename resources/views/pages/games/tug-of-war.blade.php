@@ -421,10 +421,8 @@
 
                     <div class="arena">
                         <div class="center-line"></div>
-                        <div class="rope-container" id="ropeContainer">
-                            <video id="ropeVideo" autoplay loop muted playsinline>
-                                <source src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" type="video/mp4">
-                            </video>
+                        <div class="rope-container" id="ropeContainer" aria-hidden="true">
+                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" loop muted playsinline></video>
                         </div>
 
                         <div id="win-video" class="win-video-wrap" style="display:none;" aria-hidden="true">

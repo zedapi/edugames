@@ -13,7 +13,7 @@ import { expect, test } from '@playwright/test';
 // static server wired in playwright.config.js, which mirrors the committed
 // deploy/nginx/cache.conf TTLs and deploy/nginx/gzip.conf compression.
 
-const DEMO_URL = '/uz/games/tug-of-war/chemistry';
+const PAGES = { chemistry: '/uz/games/tug-of-war/chemistry', mathematics: '/uz/games/tug-of-war/math' };
 const MEDIA_FILE = /\.(mp4|mp3)$/;
 const WIN_VIDEO = /^win_(blue|red)\.mp4$/;
 const BACKGROUND_MUSIC = /^audio(-1)?\.mp3$/;
@@ -112,8 +112,8 @@ function report(label, summary) {
         + ` (media ${summary.mediaRequests} / ${summary.mediaBytes} B) [${files}]`;
 }
 
-async function openDemo(page) {
-    await page.goto(DEMO_URL, { waitUntil: 'domcontentloaded' });
+async function openDemo(page, url) {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.locator('#startScreen').waitFor();
 }
 
@@ -129,11 +129,29 @@ async function startRound(page) {
     await expect(page.locator('#startScreen')).toBeHidden();
 }
 
+async function answerSum(page) {
+    const [, a, b] = (await page.locator('#leftProblemText').textContent()).match(/(\d+) \+ (\d+)/) ?? [];
+
+    if (a === undefined) return;
+
+    for (const digit of String(Number(a) + Number(b))) {
+        await page.locator(`#leftMathKeypad [data-value="${digit}"]`).click({ timeout: 1500 }).catch(() => {});
+    }
+
+    await page.locator('#leftMathKeypad [data-action="submit"]').click({ timeout: 1500 }).catch(() => {});
+}
+
 async function playUntilGameOver(page, budgetMs) {
     const deadline = Date.now() + budgetMs;
     const isOver = () => page.evaluate(() => document.body.classList.contains('is-tug-game-over'));
 
     while (Date.now() < deadline && !(await isOver())) {
+        if (await page.locator('#leftMathKeypad').isVisible()) {
+            await answerSum(page);
+            await page.waitForTimeout(1000);
+            continue;
+        }
+
         const options = page.locator('#leftQuizKeypad .quiz-btn:not([disabled])');
         const count = await options.count();
 
@@ -159,8 +177,12 @@ function readWinnerClip(page) {
     });
 }
 
-async function playWholeSession(page) {
-    await openDemo(page);
+async function playWholeSession(page, url, tracker) {
+    await openDemo(page, url);
+    await page.waitForTimeout(2000);
+
+    expect(summarise(await tracker.settle()).media).toEqual([]);
+
     await startRound(page);
 
     expect(await playUntilGameOver(page, 150_000)).toBe(true);
@@ -181,62 +203,69 @@ function expectOneFetchPerMediaFile(summary, winner, label) {
     expect(summary.mediaCounts[winner === 'win_blue.mp4' ? 'win_red.mp4' : 'win_blue.mp4'], label).toBeUndefined();
 }
 
-test('a default session stays inside the brief, and a repeat visit costs no media', async ({ page }) => {
-    const context = page.context();
-    const tracker = trackTransfer(context);
+for (const [name, url] of Object.entries(PAGES)) {
+    test(`a default ${name} session stays inside the brief, and a repeat visit costs no film or feedback sound`, async ({ page }) => {
+        const context = page.context();
+        const tracker = trackTransfer(context);
 
-    const winner = await playWholeSession(page);
-    const cold = summarise(await tracker.settle());
+        const winner = await playWholeSession(page, url, tracker);
+        const cold = summarise(await tracker.settle());
 
-    // The second visit runs in a fresh page of the same context, not a
-    // re-navigation: Chromium serves a re-navigated page's media out of the page
-    // cache whatever the origin sent, so only a new page can observe
-    // deploy/nginx/cache.conf:44 — the `max-age=86400` this origin mirrors. That
-    // channel reddens under `no-store` (2026-09-09-qa-02.md QA-01).
-    tracker.reset();
-    await page.close();
-    const warmPage = await context.newPage();
-    await openDemo(warmPage);
-    await warmPage.waitForTimeout(3000);
-    const warm = summarise(await tracker.settle());
+        // The second visit runs in a fresh page of the same context, not a
+        // re-navigation: Chromium serves a re-navigated page's media out of the page
+        // cache whatever the origin sent, so only a new page can observe
+        // deploy/nginx/cache.conf:44 — the `max-age=86400` this origin mirrors. That
+        // channel reddens under `no-store` (2026-09-09-qa-02.md QA-01).
+        tracker.reset();
+        await page.close();
+        const warmPage = await context.newPage();
+        await openDemo(warmPage, url);
+        await startRound(warmPage);
+        await expect.poll(() => warmPage.locator('#ropeVideo').evaluate((video) => video.currentTime)).toBeGreaterThan(0);
+        await warmPage.waitForTimeout(3000);
+        const warm = summarise(await tracker.settle());
 
-    const music = cold.media.find((entry) => BACKGROUND_MUSIC.test(entry.file));
-    expect(music, report('default-on', cold)).toBeTruthy();
+        const music = cold.media.find((entry) => BACKGROUND_MUSIC.test(entry.file));
+        expect(music, report('default-on', cold)).toBeTruthy();
 
-    // Each file the session needs is fetched once: no abort and resume, no
-    // second warm, no loser's clip (2026-09-08-audit.md ARCH-01, QA-01).
-    expectOneFetchPerMediaFile(cold, winner, 'default-on');
+        // Each file the session needs is fetched once: no abort and resume, no
+        // second warm, no loser's clip (2026-09-08-audit.md ARCH-01, QA-01).
+        expectOneFetchPerMediaFile(cold, winner, 'default-on');
 
-    // A repeat visit inside the day pays nothing for media: daily egress scales
-    // with devices, not with games (2026-09-09-qa.md).
-    expect(warm.mediaBytes, report('warm', warm)).toBe(0);
+        // A repeat visit inside the day pays nothing for the film and the feedback
+        // sounds: daily egress scales with devices, not with games (2026-09-09-qa.md).
+        // The music is left out, because the first visit may close before it has all
+        // of it.
+        const repeated = warm.media.filter((entry) => !BACKGROUND_MUSIC.test(entry.file));
+        expect(repeated.reduce((total, entry) => total + entry.bytes, 0), report('warm', warm)).toBe(0);
 
-    // O-50: the music the owner keeps default-on is the single allowance above
-    // the 2 MB ceiling, capped at the figure O-50 states; a smaller file served
-    // tightens the bound, a larger one cannot widen it.
-    const allowance = Math.min(MUSIC_ALLOWANCE, music.servedLength);
+        // O-50: the music the owner keeps default-on is the single allowance above
+        // the 2 MB ceiling, capped at the figure O-50 states; a smaller file served
+        // tightens the bound, a larger one cannot widen it.
+        const allowance = Math.min(MUSIC_ALLOWANCE, music.servedLength);
 
-    expect(cold.bytes, `${report('default-on', cold)} music served ${music.servedLength} B`)
-        .toBeLessThanOrEqual(SESSION_BUDGET_BYTES + allowance);
-});
+        expect(cold.bytes, `${report('default-on', cold)} music served ${music.servedLength} B`)
+            .toBeLessThanOrEqual(SESSION_BUDGET_BYTES + allowance);
+    });
 
-test('a muted session stays inside the brief with no music at all', async ({ page }) => {
-    await page.addInitScript((key) => {
-        try {
-            window.localStorage.setItem(key, JSON.stringify({ isMuted: true }));
-        } catch (_) {}
-    }, SETTINGS_KEY);
+    test(`a muted ${name} session stays inside the brief with no music at all`, async ({ page }) => {
+        await page.addInitScript((key) => {
+            try {
+                window.localStorage.setItem(key, JSON.stringify({ isMuted: true }));
+            } catch (_) {}
+        }, SETTINGS_KEY);
 
-    const tracker = trackTransfer(page.context());
+        const tracker = trackTransfer(page.context());
 
-    const winner = await playWholeSession(page);
-    const session = summarise(await tracker.settle());
+        const winner = await playWholeSession(page, url, tracker);
+        const session = summarise(await tracker.settle());
 
-    expect(session.media.filter((entry) => BACKGROUND_MUSIC.test(entry.file))).toEqual([]);
+        expect(session.media.filter((entry) => BACKGROUND_MUSIC.test(entry.file))).toEqual([]);
 
-    expectOneFetchPerMediaFile(session, winner, 'muted');
+        expectOneFetchPerMediaFile(session, winner, 'muted');
 
-    // O-50: with the music opted out there is no allowance, so the whole session
-    // has to fit the brief's 2 MB ceiling.
-    expect(session.bytes, report('muted', session)).toBeLessThanOrEqual(SESSION_BUDGET_BYTES);
-});
+        // O-50: with the music opted out there is no allowance, so the whole session
+        // has to fit the brief's 2 MB ceiling.
+        expect(session.bytes, report('muted', session)).toBeLessThanOrEqual(SESSION_BUDGET_BYTES);
+    });
+}

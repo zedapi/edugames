@@ -179,7 +179,6 @@ class TugOfWarGame {
     }
     this.setupViewControls();
     this.setupResultOutbox();
-    this.warmUpFeedbackAudio();
     this.refreshI18nUi();
     this.showSetupDialog({ captureFocus: false });
 
@@ -1510,7 +1509,10 @@ class TugOfWarGame {
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
 
-    if (this.state.musicActive) this.playBackgroundMusic();
+    if (this.state.musicActive) {
+      this.playBackgroundMusic();
+      this.warmUpFeedbackAudio();
+    }
   }
 
   toggleMute() {
@@ -1525,7 +1527,10 @@ class TugOfWarGame {
     this.syncBackgroundMusicSettings();
     this.updateVolumeControls();
 
-    if (this.state.musicActive) this.playBackgroundMusic();
+    if (this.state.musicActive) {
+      this.playBackgroundMusic();
+      this.warmUpFeedbackAudio();
+    }
   }
 
   persistAudioSettings() {
@@ -1587,6 +1592,8 @@ class TugOfWarGame {
   // Create the feedback audio up front so the first answer does not wait for the
   // sound file to be fetched.
   warmUpFeedbackAudio() {
+    if (this.state.isMuted || this.state.volumePercent <= 0) return;
+
     ["correct", "wrong"].forEach((type) => this.getFeedbackAudio(type));
   }
 
@@ -2294,6 +2301,8 @@ class TugOfWarGame {
     this.elements.gameBoard?.focus?.({ preventScroll: true });
     this.hideWinVideos();
     this.showRopeVideo();
+    this.warmUpFeedbackAudio();
+    this.playRopeVideo();
     this.resetGame();
   }
 
@@ -4163,10 +4172,24 @@ class TugOfWarGame {
     if (this.elements.ropeVideo) {
       this.elements.ropeVideo.style.display = "block";
       try {
+        this.elements.ropeVideo.pause();
         this.elements.ropeVideo.currentTime = 0;
-        this.elements.ropeVideo.play().catch(() => {});
       } catch (_) {}
     }
+  }
+
+  playRopeVideo() {
+    const video = this.elements.ropeVideo;
+    if (!video) return;
+
+    if ((!video.hasAttribute("src") || video.error) && video.dataset.src) {
+      video.preload = "auto";
+      video.src = video.dataset.src;
+    }
+
+    try {
+      video.play().catch(() => {});
+    } catch (_) {}
   }
 
   warmMedia(...elements) {
