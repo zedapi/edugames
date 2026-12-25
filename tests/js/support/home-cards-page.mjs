@@ -341,7 +341,12 @@ function openPage(browser, fetch, sessionStorage, {
             play: async () => {},
             pause() {},
             load() {},
-            setAttribute() {},
+            setAttribute(name, value) {
+                this[name] = value;
+            },
+            getAttribute(name) {
+                return this[name] ?? null;
+            },
             addEventListener() {},
             cloneNode() {
                 return this;

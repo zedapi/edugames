@@ -5,7 +5,7 @@ import { gateMarkup } from './guest-gate-markup.mjs';
 import { BUILD_DIR, ROOT, playPage, read } from './play-page.mjs';
 
 const ORIGIN = 'https://tug-landscape-harness.test';
-const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
 const CONSENTS = JSON.parse(readFileSync(new URL('./speed-reading-board.fixture.json', import.meta.url), 'utf8')).consents;
 const DECIDED = JSON.stringify({ version: '9999-12-31', analytics: true, decidedAt: '2026-12-25T00:00:00.000Z' });
 export const QUIZ = {
