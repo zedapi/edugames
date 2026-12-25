@@ -12,6 +12,8 @@ import './lib/render-rich.js';
 import { pruneNamespacedKeys, stampedPayload } from './lib/game-storage.js';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { trapDialogFocus } from './lib/modal-focus.js';
+import { bindPressFeedback } from './lib/press-feedback.js';
+import { createSettingsCard } from './lib/settings-card.js';
 import './lib/play-record.js';
 import { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors } from './lib/builder-error-reveal.js';
 
@@ -813,7 +815,6 @@ window.ticketsGame = (boot = {}) => ({
     board: null,
 
     init() {
-        // Zoom is pressed from a nested x-data scope, where `$root` is the cluster.
         this.board = this.$root;
         this.loadOpened();
         this.zoom = storedZoom();
@@ -821,10 +822,30 @@ window.ticketsGame = (boot = {}) => ({
         document.addEventListener('fullscreenchange', () => {
             this.isFullscreen = Boolean(document.fullscreenElement);
         });
+        createSettingsCard({
+            cluster: this.board.querySelector('#tkViewControls'),
+            toggle: this.board.querySelector('#tkViewSettingsBtn'),
+            panel: this.board.querySelector('#tkViewPanel'),
+        });
+        bindPressFeedback(this.board, '.tk-card');
     },
 
     applyZoom() {
         this.board?.style.setProperty('--tk-card-scale', String(this.zoom / 100));
+
+        const label = this.board?.querySelector('#tkZoomLabel');
+
+        if (label) {
+            label.textContent = `${this.zoom}%`;
+        }
+    },
+
+    get canZoomIn() {
+        return this.zoom < ZOOM_MAX;
+    },
+
+    get canZoomOut() {
+        return this.zoom > ZOOM_MIN;
     },
 
     setZoom(value) {

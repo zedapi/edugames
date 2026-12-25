@@ -217,35 +217,26 @@
             </x-slot:actions>
         </x-ui.confirm-modal>
 
-        <div class="view-controls is-collapsed" :class="{ 'is-open': viewControlsOpen, 'is-collapsed': ! viewControlsOpen }" x-data="{ viewControlsOpen: false }" @click.outside="viewControlsOpen = false">
+        <div class="view-controls view-controls--card is-collapsed" id="tkViewControls">
             <div class="view-group view-group--primary">
                 <button type="button" class="view-home-btn" @click="goHome()" aria-label="{{ __('tickets.play.home') }}" title="{{ __('tickets.play.home') }}">
                     <x-menu.icon name="home-solid" aria-hidden="true" />
                 </button>
-                <button type="button" class="view-settings-btn" @click="viewControlsOpen = ! viewControlsOpen" :aria-expanded="viewControlsOpen ? 'true' : 'false'" aria-controls="tkViewPanel" aria-label="{{ __('tickets.play.settings') }}" title="{{ __('tickets.play.settings') }}">
+                <button type="button" class="view-settings-btn" id="tkViewSettingsBtn" aria-expanded="false" aria-controls="tkViewPanel" aria-label="{{ __('tickets.play.settings') }}" title="{{ __('tickets.play.settings') }}">
                     <x-menu.icon name="settings" aria-hidden="true" />
                 </button>
             </div>
 
-            <div class="view-controls-panel" id="tkViewPanel" hidden :hidden="! viewControlsOpen">
-                <div class="view-group view-group--zoom">
-                    <button type="button" class="view-btn" @click="zoomOut()" aria-label="{{ __('tickets.play.zoom_out') }}" title="{{ __('tickets.play.zoom_out') }}">
-                        <x-menu.icon name="minus" aria-hidden="true" />
-                    </button>
-                    <span class="view-label" x-text="zoom + '%'"></span>
-                    <button type="button" class="view-btn" @click="zoomIn()" aria-label="{{ __('tickets.play.zoom_in') }}" title="{{ __('tickets.play.zoom_in') }}">
-                        <x-menu.icon name="plus" aria-hidden="true" />
-                    </button>
-                    <button type="button" class="view-btn" @click="toggleFullscreen()" :data-fullscreen-state="isFullscreen ? 'exit' : 'enter'" :aria-label="isFullscreen ? @js(__('tickets.play.fullscreen_exit')) : @js(__('tickets.play.fullscreen'))" :title="isFullscreen ? @js(__('tickets.play.fullscreen_exit')) : @js(__('tickets.play.fullscreen'))">
-                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                    </button>
-                </div>
+            <x-game.settings-card id="tkViewPanel">
+                <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="tkZoomLabel">
+                    <x-slot:down x-on:click="zoomOut()" x-bind:disabled="! canZoomOut" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                    <x-slot:up x-on:click="zoomIn()" x-bind:disabled="! canZoomIn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+                </x-game.settings-stepper>
 
-                <div class="view-group view-group--background" role="group" aria-label="{{ __('game_background.title') }}">
-                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                </div>
-            </div>
+                <x-game.settings-switch id="tkFullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" x-on:click="toggleFullscreen()" x-bind:aria-checked="isFullscreen ? 'true' : 'false'" x-bind:hidden="! document.fullscreenEnabled" />
+
+                <x-game.settings-ground />
+            </x-game.settings-card>
         </div>
     </div>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
