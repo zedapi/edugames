@@ -12,6 +12,7 @@ use App\Services\Billing\PaymentSettlementCalculator;
 use App\Services\Billing\Refunds\RefundGatewayResult;
 use App\Services\Billing\RefundService;
 use App\Services\Billing\SupportRefundRequestService;
+use App\Services\Organizations\OrganizationInvoiceService;
 use App\Support\AdminIcon;
 use App\Support\Money;
 use Closure;
@@ -127,6 +128,7 @@ class PaymentsTable
                     ->toggleable(),
                 TextColumn::make('external_transaction_id')
                     ->label(__('billing.external_id'))
+                    ->getStateUsing(fn (Payment $record): string => OrganizationInvoiceService::typedReference($record))
                     ->copyable()
                     ->placeholder('-')
                     ->searchable()

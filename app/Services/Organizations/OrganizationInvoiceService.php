@@ -29,6 +29,8 @@ class OrganizationInvoiceService
 
     public const OVERDUE_ACTION = 'invoice.overdue';
 
+    private const PAYMENT_NOTE_PREFIX = 'organization-invoice:';
+
     public function __construct(
         private readonly OrganizationLicenceService $licences,
         private readonly OrganizationAuditService $audit,
@@ -449,13 +451,27 @@ class OrganizationInvoiceService
             // A bank transfer is real revenue, unlike the zero-amount admin grants
             // is_synthetic was introduced for.
             'is_synthetic' => false,
-            'external_transaction_id' => $invoice->payment_reference,
+            'external_transaction_id' => mb_substr($invoice->number.'|'.$invoice->payment_reference, 0, 255),
             'note' => $this->paymentNote($invoice),
         ]);
     }
 
     private function paymentNote(OrganizationInvoice $invoice): string
     {
-        return 'organization-invoice:'.$invoice->number;
+        return self::PAYMENT_NOTE_PREFIX.$invoice->number;
+    }
+
+    /**
+     * The stored transaction id is unique per provider, so it opens with the invoice number;
+     * a person reads the bank reference alone.
+     */
+    public static function typedReference(Payment $payment): string
+    {
+        $reference = (string) $payment->external_transaction_id;
+        $note = (string) $payment->note;
+
+        return str_starts_with($note, self::PAYMENT_NOTE_PREFIX)
+            ? Str::chopStart($reference, substr($note, strlen(self::PAYMENT_NOTE_PREFIX)).'|')
+            : $reference;
     }
 }
