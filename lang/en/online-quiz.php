@@ -222,7 +222,7 @@ return [
         'reports_empty_title' => 'No sessions recorded yet',
         'reports_empty_text' => 'Start a live room with this question set to save rankings and question analytics here.',
         'hosted_reports_title' => 'Quizzes I hosted',
-        'hosted_reports_description' => 'Results of every live quiz you ran, including those played with another author\'s question set.',
+        'hosted_reports_description' => 'Results of the latest :count live quizzes you ran, including those played with another author\'s question set.',
         'hosted_reports_empty_text' => 'Open a live room with any question set to see its results here.',
         'back_to_subjects' => 'Back to question sets',
         'session_delete_action' => 'Delete session',

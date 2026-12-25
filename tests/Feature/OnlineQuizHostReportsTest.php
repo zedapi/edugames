@@ -333,6 +333,36 @@ it('names the open action of a listed session in every locale', function (string
     expect(preg_match('/<\/svg>\s*'.$label.'\s*<\/a>/u', $page->getContent()))->toBe(1);
 })->with([['uz', 'Ochish'], ['en', 'Open'], ['ru', 'Открыть'], ['de', 'Öffnen'], ['es', 'Abrir']]);
 
+it('says how many of the latest quizzes the report covers', function (string $locale, string $text): void {
+    $this->actingAs(User::factory()->create())
+        ->get('/'.$locale.'/games/online-quiz/reports')
+        ->assertOk()
+        ->assertSee($text);
+})->with([
+    ['uz', "Siz o'tkazgan so'nggi 200 ta jonli viktorina natijalari"],
+    ['en', 'Results of the latest 200 live quizzes you ran'],
+    ['ru', 'Результаты последних 200 живых викторин, которые вы провели'],
+    ['de', 'Ergebnisse der letzten 200 Live-Quizrunden, die Sie geleitet haben'],
+    ['es', 'Resultados de los últimos 200 cuestionarios en vivo que dirigió'],
+]);
+
+it('loads as many quizzes as the report says', function (): void {
+    $host = User::factory()->create();
+    $set = hostReportSet($host, 'Mevalar');
+    DB::table('online_quiz_rooms')->insert(array_map(fn (int $number): array => [
+        'room_pin' => (string) (300000 + $number),
+        'subject_id' => $set->getKey(),
+        'subject_name' => $set->name,
+        'host_user_id' => $host->getKey(),
+        'host_name' => 'Teacher',
+        'status' => 'finished',
+        'total_questions' => 1,
+        'created_at' => now()->subMinutes($number),
+    ], range(1, 201)));
+
+    expect(app(OnlineQuizReportService::class)->hostedReport($host)['sessions'])->toHaveCount(200);
+});
+
 it('sends a guest to sign in', function (string $method, string $path): void {
     $room = hostReportSession(hostReportSet(User::factory()->create(), 'Hayvonlar'), User::factory()->create(), '111111', 'Pupil-Alisher');
 
