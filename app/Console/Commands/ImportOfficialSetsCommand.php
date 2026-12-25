@@ -5,9 +5,14 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Services\Games\OfficialSetImporter;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class ImportOfficialSetsCommand extends Command
 {
+    public const LOCK_KEY = 'content:import-official-sets';
+
+    private const LOCK_SECONDS = 3600;
+
     protected $signature = 'content:import-official-sets
         {path : A set JSON file or a directory of them}
         {--apply : Write the sets; without it the command only reports}';
@@ -15,6 +20,27 @@ class ImportOfficialSetsCommand extends Command
     protected $description = 'Validate platform-authored game sets and create or update them (idempotent by source).';
 
     public function handle(OfficialSetImporter $importer): int
+    {
+        if (! $this->option('apply')) {
+            return $this->import($importer);
+        }
+
+        $lock = Cache::lock(self::LOCK_KEY, self::LOCK_SECONDS);
+
+        if (! $lock->get()) {
+            $this->error('Another official set import is running; nothing was written.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            return $this->import($importer);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function import(OfficialSetImporter $importer): int
     {
         $path = (string) $this->argument('path');
         $files = is_dir($path) ? glob(rtrim($path, '/').'/*.json') : (is_file($path) ? [$path] : []);
@@ -68,6 +94,14 @@ class ImportOfficialSetsCommand extends Command
         }
 
         $written = 0;
+
+        $importer->onPictureProgress(function (string $source, int $done, int $total): void {
+            if ($done === 0) {
+                $this->line("  {$source}: {$total} picture(s) to upload");
+            } elseif ($done % 10 === 0 || $done === $total) {
+                $this->line("  {$source}: uploaded {$done}/{$total}");
+            }
+        });
 
         foreach ($plans as $plan) {
             if (in_array($plan['status'], [OfficialSetImporter::STATUS_CREATE, OfficialSetImporter::STATUS_UPDATE], true)) {

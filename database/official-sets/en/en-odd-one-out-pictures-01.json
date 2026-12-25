@@ -1,0 +1,458 @@
+{
+  "source": "en-odd-one-out-pictures-01",
+  "game_key": "odd_one_out",
+  "title": "Fruit, Vegetables, Food and Drinks",
+  "description": "20 picture questions on fruit, vegetables, food and drinks: in each question, find the one picture of four that does not belong and learn its English word.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Banana",
+          "image": "pictures/banana.webp"
+        },
+        {
+          "text": "Apple",
+          "image": "pictures/apple.webp"
+        },
+        {
+          "text": "Grapes",
+          "image": "pictures/grapes.webp"
+        },
+        {
+          "text": "Carrot",
+          "image": "pictures/carrot.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Orange",
+          "image": "pictures/orange.webp"
+        },
+        {
+          "text": "Onion",
+          "image": "pictures/onion.webp"
+        },
+        {
+          "text": "Strawberry",
+          "image": "pictures/strawberry.webp"
+        },
+        {
+          "text": "Pear",
+          "image": "pictures/pear.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Potato",
+          "image": "pictures/potato.webp"
+        },
+        {
+          "text": "Onion",
+          "image": "pictures/onion.webp"
+        },
+        {
+          "text": "Apple",
+          "image": "pictures/apple.webp"
+        },
+        {
+          "text": "Cucumber",
+          "image": "pictures/cucumber.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Pepper",
+          "image": "pictures/pepper.webp"
+        },
+        {
+          "text": "Cabbage",
+          "image": "pictures/cabbage.webp"
+        },
+        {
+          "text": "Eggplant",
+          "image": "pictures/eggplant.webp"
+        },
+        {
+          "text": "Watermelon",
+          "image": "pictures/watermelon.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Pomegranate",
+          "image": "pictures/pomegranate.webp"
+        },
+        {
+          "text": "Garlic",
+          "image": "pictures/garlic.webp"
+        },
+        {
+          "text": "Lemon",
+          "image": "pictures/lemon.webp"
+        },
+        {
+          "text": "Kiwi",
+          "image": "pictures/kiwi.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Peach",
+          "image": "pictures/peach.webp"
+        },
+        {
+          "text": "Cherry",
+          "image": "pictures/cherry.webp"
+        },
+        {
+          "text": "Apricot",
+          "image": "pictures/apricot.webp"
+        },
+        {
+          "text": "Radish",
+          "image": "pictures/radish.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Potato",
+          "image": "pictures/potato.webp"
+        },
+        {
+          "text": "Pumpkin",
+          "image": "pictures/pumpkin.webp"
+        },
+        {
+          "text": "Carrot",
+          "image": "pictures/carrot.webp"
+        },
+        {
+          "text": "Pineapple",
+          "image": "pictures/pineapple.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Kiwi",
+          "image": "pictures/kiwi.webp"
+        },
+        {
+          "text": "Raspberry",
+          "image": "pictures/raspberry.webp"
+        },
+        {
+          "text": "Cabbage",
+          "image": "pictures/cabbage.webp"
+        },
+        {
+          "text": "Grapes",
+          "image": "pictures/grapes.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Banana",
+          "image": "pictures/banana.webp"
+        },
+        {
+          "text": "Cucumber",
+          "image": "pictures/cucumber.webp"
+        },
+        {
+          "text": "Eggplant",
+          "image": "pictures/eggplant.webp"
+        },
+        {
+          "text": "Pepper",
+          "image": "pictures/pepper.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Potato",
+          "image": "pictures/potato.webp"
+        },
+        {
+          "text": "Pineapple",
+          "image": "pictures/pineapple.webp"
+        },
+        {
+          "text": "Cherry",
+          "image": "pictures/cherry.webp"
+        },
+        {
+          "text": "Raspberry",
+          "image": "pictures/raspberry.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Cheese",
+          "image": "pictures/cheese.webp"
+        },
+        {
+          "text": "Rice",
+          "image": "pictures/rice.webp"
+        },
+        {
+          "text": "Bread",
+          "image": "pictures/bread.webp"
+        },
+        {
+          "text": "Water",
+          "image": "pictures/water.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Cake",
+          "image": "pictures/cake.webp"
+        },
+        {
+          "text": "Coffee",
+          "image": "pictures/coffee.webp"
+        },
+        {
+          "text": "Juice",
+          "image": "pictures/juice.webp"
+        },
+        {
+          "text": "Milk",
+          "image": "pictures/milk.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Ice cream",
+          "image": "pictures/ice-cream.webp"
+        },
+        {
+          "text": "Lemonade",
+          "image": "pictures/lemonade.webp"
+        },
+        {
+          "text": "Candy",
+          "image": "pictures/candy.webp"
+        },
+        {
+          "text": "Chocolate",
+          "image": "pictures/chocolate.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Cheese",
+          "image": "pictures/cheese.webp"
+        },
+        {
+          "text": "Egg",
+          "image": "pictures/egg.webp"
+        },
+        {
+          "text": "Tea",
+          "image": "pictures/tea.webp"
+        },
+        {
+          "text": "Bread",
+          "image": "pictures/bread.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Milk",
+          "image": "pictures/milk.webp"
+        },
+        {
+          "text": "Juice",
+          "image": "pictures/juice.webp"
+        },
+        {
+          "text": "Rice",
+          "image": "pictures/rice.webp"
+        },
+        {
+          "text": "Cola",
+          "image": "pictures/cola.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Rice",
+          "image": "pictures/rice.webp"
+        },
+        {
+          "text": "Cola",
+          "image": "pictures/cola.webp"
+        },
+        {
+          "text": "Cheese",
+          "image": "pictures/cheese.webp"
+        },
+        {
+          "text": "Cake",
+          "image": "pictures/cake.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Coffee",
+          "image": "pictures/coffee.webp"
+        },
+        {
+          "text": "Ice cream",
+          "image": "pictures/ice-cream.webp"
+        },
+        {
+          "text": "Tea",
+          "image": "pictures/tea.webp"
+        },
+        {
+          "text": "Milk",
+          "image": "pictures/milk.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Juice",
+          "image": "pictures/juice.webp"
+        },
+        {
+          "text": "Egg",
+          "image": "pictures/egg.webp"
+        },
+        {
+          "text": "Chocolate",
+          "image": "pictures/chocolate.webp"
+        },
+        {
+          "text": "Bread",
+          "image": "pictures/bread.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Egg",
+          "image": "pictures/egg.webp"
+        },
+        {
+          "text": "Candy",
+          "image": "pictures/candy.webp"
+        },
+        {
+          "text": "Lemonade",
+          "image": "pictures/lemonade.webp"
+        },
+        {
+          "text": "Rice",
+          "image": "pictures/rice.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Bread",
+          "image": "pictures/bread.webp"
+        },
+        {
+          "text": "Cola",
+          "image": "pictures/cola.webp"
+        },
+        {
+          "text": "Tea",
+          "image": "pictures/tea.webp"
+        },
+        {
+          "text": "Water",
+          "image": "pictures/water.webp"
+        }
+      ],
+      "correct_option": 0
+    }
+  ]
+}

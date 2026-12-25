@@ -1,0 +1,458 @@
+{
+  "source": "en-odd-one-out-pictures-05",
+  "game_key": "odd_one_out",
+  "title": "Shapes, Colors, Sports and Music",
+  "description": "20 picture questions on shapes, colors, sports and music: in each question, find the one picture of four that does not belong and learn its English word.",
+  "language": "en",
+  "subject_code": "ENGLISH",
+  "grades": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cefr": "A1",
+  "questions": [
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Yellow square",
+          "image": "pictures/yellow-square.webp"
+        },
+        {
+          "text": "Red circle",
+          "image": "pictures/red-circle.webp"
+        },
+        {
+          "text": "Green circle",
+          "image": "pictures/green-circle.webp"
+        },
+        {
+          "text": "Blue circle",
+          "image": "pictures/blue-circle.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Blue triangle",
+          "image": "pictures/blue-triangle.webp"
+        },
+        {
+          "text": "Yellow square",
+          "image": "pictures/yellow-square.webp"
+        },
+        {
+          "text": "Green square",
+          "image": "pictures/green-square.webp"
+        },
+        {
+          "text": "Red square",
+          "image": "pictures/red-square.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Green triangle",
+          "image": "pictures/green-triangle.webp"
+        },
+        {
+          "text": "Blue triangle",
+          "image": "pictures/blue-triangle.webp"
+        },
+        {
+          "text": "Yellow triangle",
+          "image": "pictures/yellow-triangle.webp"
+        },
+        {
+          "text": "Red circle",
+          "image": "pictures/red-circle.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Red heart",
+          "image": "pictures/red-heart.webp"
+        },
+        {
+          "text": "Yellow star",
+          "image": "pictures/yellow-star.webp"
+        },
+        {
+          "text": "Pink heart",
+          "image": "pictures/pink-heart.webp"
+        },
+        {
+          "text": "Blue heart",
+          "image": "pictures/blue-heart.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Green rectangle",
+          "image": "pictures/green-rectangle.webp"
+        },
+        {
+          "text": "Blue rectangle",
+          "image": "pictures/blue-rectangle.webp"
+        },
+        {
+          "text": "Red star",
+          "image": "pictures/red-star.webp"
+        },
+        {
+          "text": "Yellow rectangle",
+          "image": "pictures/yellow-rectangle.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Yellow heart",
+          "image": "pictures/yellow-heart.webp"
+        },
+        {
+          "text": "Red heart",
+          "image": "pictures/red-heart.webp"
+        },
+        {
+          "text": "Pink heart",
+          "image": "pictures/pink-heart.webp"
+        },
+        {
+          "text": "Blue circle",
+          "image": "pictures/blue-circle.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Red triangle",
+          "image": "pictures/red-triangle.webp"
+        },
+        {
+          "text": "Red rectangle",
+          "image": "pictures/red-rectangle.webp"
+        },
+        {
+          "text": "Blue star",
+          "image": "pictures/blue-star.webp"
+        },
+        {
+          "text": "Red square",
+          "image": "pictures/red-square.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Blue triangle",
+          "image": "pictures/blue-triangle.webp"
+        },
+        {
+          "text": "Red circle",
+          "image": "pictures/red-circle.webp"
+        },
+        {
+          "text": "Blue square",
+          "image": "pictures/blue-square.webp"
+        },
+        {
+          "text": "Blue heart",
+          "image": "pictures/blue-heart.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Yellow square",
+          "image": "pictures/yellow-square.webp"
+        },
+        {
+          "text": "Yellow star",
+          "image": "pictures/yellow-star.webp"
+        },
+        {
+          "text": "Green circle",
+          "image": "pictures/green-circle.webp"
+        },
+        {
+          "text": "Yellow triangle",
+          "image": "pictures/yellow-triangle.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Red rectangle",
+          "image": "pictures/red-rectangle.webp"
+        },
+        {
+          "text": "Red circle",
+          "image": "pictures/red-circle.webp"
+        },
+        {
+          "text": "Red heart",
+          "image": "pictures/red-heart.webp"
+        },
+        {
+          "text": "Green star",
+          "image": "pictures/green-star.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Racket",
+          "image": "pictures/racket.webp"
+        },
+        {
+          "text": "Guitar",
+          "image": "pictures/guitar.webp"
+        },
+        {
+          "text": "Basketball",
+          "image": "pictures/basketball.webp"
+        },
+        {
+          "text": "Soccer ball",
+          "image": "pictures/soccer-ball.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Dumbbell",
+          "image": "pictures/dumbbell.webp"
+        },
+        {
+          "text": "Piano",
+          "image": "pictures/piano.webp"
+        },
+        {
+          "text": "Flute",
+          "image": "pictures/flute.webp"
+        },
+        {
+          "text": "Violin",
+          "image": "pictures/violin.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Trumpet",
+          "image": "pictures/trumpet.webp"
+        },
+        {
+          "text": "Boxing glove",
+          "image": "pictures/boxing-glove.webp"
+        },
+        {
+          "text": "Skateboard",
+          "image": "pictures/skateboard.webp"
+        },
+        {
+          "text": "Ice skate",
+          "image": "pictures/ice-skate.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Racket",
+          "image": "pictures/racket.webp"
+        },
+        {
+          "text": "Trumpet",
+          "image": "pictures/trumpet.webp"
+        },
+        {
+          "text": "Soccer ball",
+          "image": "pictures/soccer-ball.webp"
+        },
+        {
+          "text": "Shuttlecock",
+          "image": "pictures/shuttlecock.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Accordion",
+          "image": "pictures/accordion.webp"
+        },
+        {
+          "text": "Xylophone",
+          "image": "pictures/xylophone.webp"
+        },
+        {
+          "text": "Basketball",
+          "image": "pictures/basketball.webp"
+        },
+        {
+          "text": "Saxophone",
+          "image": "pictures/saxophone.webp"
+        }
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Violin",
+          "image": "pictures/violin.webp"
+        },
+        {
+          "text": "Shuttlecock",
+          "image": "pictures/shuttlecock.webp"
+        },
+        {
+          "text": "Ice skate",
+          "image": "pictures/ice-skate.webp"
+        },
+        {
+          "text": "Racket",
+          "image": "pictures/racket.webp"
+        }
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Violin",
+          "image": "pictures/violin.webp"
+        },
+        {
+          "text": "Piano",
+          "image": "pictures/piano.webp"
+        },
+        {
+          "text": "Flute",
+          "image": "pictures/flute.webp"
+        },
+        {
+          "text": "Skateboard",
+          "image": "pictures/skateboard.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Racket",
+          "image": "pictures/racket.webp"
+        },
+        {
+          "text": "Boxing glove",
+          "image": "pictures/boxing-glove.webp"
+        },
+        {
+          "text": "Dumbbell",
+          "image": "pictures/dumbbell.webp"
+        },
+        {
+          "text": "Accordion",
+          "image": "pictures/accordion.webp"
+        }
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Shuttlecock",
+          "image": "pictures/shuttlecock.webp"
+        },
+        {
+          "text": "Xylophone",
+          "image": "pictures/xylophone.webp"
+        },
+        {
+          "text": "Soccer ball",
+          "image": "pictures/soccer-ball.webp"
+        },
+        {
+          "text": "Basketball",
+          "image": "pictures/basketball.webp"
+        }
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which one does not belong?",
+      "options": [
+        {
+          "text": "Saxophone",
+          "image": "pictures/saxophone.webp"
+        },
+        {
+          "text": "Trumpet",
+          "image": "pictures/trumpet.webp"
+        },
+        {
+          "text": "Dumbbell",
+          "image": "pictures/dumbbell.webp"
+        },
+        {
+          "text": "Guitar",
+          "image": "pictures/guitar.webp"
+        }
+      ],
+      "correct_option": 2
+    }
+  ]
+}
