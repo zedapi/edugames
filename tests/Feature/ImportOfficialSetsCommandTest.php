@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 
@@ -1665,7 +1666,7 @@ it('writes nothing of a set whose uploads fail midway and finishes it on the nex
     writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
 
     expect(fn () => Artisan::call('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true]))
-        ->toThrow(RuntimeException::class)
+        ->toThrow(RuntimeException::class, 'en-odd-one-out-pictures: picture red.webp could not be uploaded (cdn_media_upload_failed)')
         ->and(officialSetsFor($this->owner))->toHaveCount(0)
         ->and(MediaAsset::query()->where('kind', GameContentService::QUESTION_IMAGE_KIND)->count())->toBe(0);
 
@@ -1677,15 +1678,32 @@ it('writes nothing of a set whose uploads fail midway and finishes it on the nex
 });
 
 it('fails a set whose picture stays unready before anything of it is written', function (): void {
+    Sleep::fake(syncWithCarbon: true);
     $cdn = fakePictureCdn();
     $cdn->uploadStatus = $cdn->readStatus = 'processing';
     writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
     $outside = DB::transactionLevel();
 
     expect(fn () => planAndApplyPictureSet($this))
-        ->toThrow(RuntimeException::class, 'is not ready on the CDN')
+        ->toThrow(RuntimeException::class, 'en-odd-one-out-pictures: picture apple.webp is not ready on the CDN')
         ->and(officialSetsFor($this->owner))->toHaveCount(0)
         ->and(array_values(array_unique($cdn->levels)))->toBe([$outside]);
+    Sleep::assertSleptTimes(12);
+});
+
+it('waits for a picture that the CDN is still processing', function (): void {
+    Sleep::fake(syncWithCarbon: true);
+    $cdn = fakePictureCdn();
+    $cdn->uploadStatus = $cdn->readStatus = 'processing';
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    Sleep::whenFakingSleep(function () use ($cdn): void {
+        $cdn->readStatus = 'ready';
+    });
+
+    planAndApplyPictureSet($this);
+
+    expect(officialSetsFor($this->owner))->toHaveCount(1);
+    Sleep::assertSleptTimes(1);
 });
 
 it('reads an unready picture again before the save and never inside it', function (): void {

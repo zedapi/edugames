@@ -74,7 +74,16 @@ Edit the file and re-import it; do not edit the set in the builder.
 - Any invalid file aborts the whole batch.
 - `--apply` holds a lock for up to an hour, so a second run is refused while one is going. A run that was killed leaves the lock behind until it expires.
 - Picture uploads are paced under the CDN's per-minute limit and counted per process: wait 60 seconds before running again. A set whose picture is not ready on the CDN is not written and the run stops; sets written before it stay.
-- `en-odd-one-out-pictures-01` to `-05` are imported right after the release that names them in the `odd_one_out_english` home card pool; until then that card shows the sample. Dry-run and apply them as single files unless the dry run of `en/` shows every other file `unchanged`.
+- `en-odd-one-out-pictures-01` to `-05` are imported right after the release that names them in the `odd_one_out_english` home card pool; until then that card shows the sample. Run them one file at a time, dry run then `--apply`, and wait 60 seconds between files. Never run the whole `en/` directory on a live site:
+
+  ```
+  php artisan content:import-official-sets database/official-sets/en/en-odd-one-out-pictures-01.json
+  php artisan content:import-official-sets database/official-sets/en/en-odd-one-out-pictures-01.json --apply
+  sleep 60
+  ```
+
+  and the same for `-02` to `-05`.
+- A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production
 

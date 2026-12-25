@@ -19,9 +19,11 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use RuntimeException;
+use Throwable;
 
 class OfficialSetImporter
 {
@@ -62,6 +64,10 @@ class OfficialSetImporter
     private const PROMPT_MAX = 160;
 
     private const OPTION_MAX = 60;
+
+    private const READY_WAIT_SECONDS = 60;
+
+    private const READY_PAUSE_SECONDS = 5;
 
     private ?CdnUploadPacer $pacer = null;
 
@@ -911,7 +917,7 @@ class OfficialSetImporter
                     $attached[$reusable[$hash]] = $pictures[$hash]['name'];
                 } else {
                     if (! isset($uploaded[$hash])) {
-                        $uploaded[$hash] = $this->uploadPicture($owner, $pictures[$hash]);
+                        $uploaded[$hash] = $this->uploadPicture($owner, $source, $pictures[$hash]);
                         $this->reportPictures($source, count($uploaded), $total);
                     }
 
@@ -940,9 +946,21 @@ class OfficialSetImporter
      */
     private function ensureServable(string $source, array $attached): void
     {
-        foreach (MediaAsset::query()->whereIn('uuid', array_keys($attached))->get() as $asset) {
-            if (! $this->isServable($asset) && ! $this->isServable($this->games->refreshCdnState($asset))) {
-                throw new RuntimeException("{$source}: picture {$attached[$asset->uuid]} is not ready on the CDN; nothing of this set was written. Run the import again in a few minutes.");
+        $pending = MediaAsset::query()->whereIn('uuid', array_keys($attached))->orderBy('id')->get()
+            ->reject(fn (MediaAsset $asset): bool => $this->isServable($asset));
+        $deadline = now()->addSeconds(self::READY_WAIT_SECONDS);
+
+        while ($pending->isNotEmpty()) {
+            $pending = $pending->reject(fn (MediaAsset $asset): bool => $this->isServable($this->games->refreshCdnState($asset)));
+            $hopeless = $pending->first(fn (MediaAsset $asset): bool => ($asset->metadata['refused'] ?? false) === true || $this->games->mediaIsUnusable($asset));
+            $stuck = $hopeless ?? (now()->lt($deadline) ? null : $pending->first());
+
+            if ($stuck !== null) {
+                throw new RuntimeException("{$source}: picture {$attached[$stuck->uuid]} is not ready on the CDN; nothing of this set was written. Run the import again in a few minutes.");
+            }
+
+            if ($pending->isNotEmpty()) {
+                Sleep::for(self::READY_PAUSE_SECONDS)->seconds();
             }
         }
     }
@@ -974,13 +992,15 @@ class OfficialSetImporter
     /**
      * @param  array{name: string, contents: string}  $picture
      */
-    private function uploadPicture(User $owner, array $picture): string
+    private function uploadPicture(User $owner, string $source, array $picture): string
     {
         $this->pace((int) $owner->getKey());
         [$upload, $temporary] = $this->temporaryUpload($picture['contents'], $picture['name'], 'picture');
 
         try {
             return (string) $this->games->uploadTemporaryQuestionImage($owner, $upload)->uuid;
+        } catch (Throwable $exception) {
+            throw new RuntimeException("{$source}: picture {$picture['name']} could not be uploaded ({$exception->getMessage()}); nothing of this set was written.", previous: $exception);
         } finally {
             @unlink($temporary);
         }
@@ -1122,7 +1142,7 @@ class OfficialSetImporter
                 UPLOAD_ERR_OK,
                 true,
             );
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             @unlink($path);
 
             throw $exception;
