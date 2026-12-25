@@ -1079,6 +1079,10 @@
                 padding-block: 8px 12px;
             }
 
+            .question-content-wrapper + .button-container .answer-btn {
+                max-height: max(calc(44px / var(--tf-zoom)), calc(var(--tf-stage-h) * 0.26));
+            }
+
             .question-content--image img {
                 min-height: 40px;
             }

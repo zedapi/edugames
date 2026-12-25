@@ -78,11 +78,13 @@ const measure = (page) => page.evaluate(() => {
     const range = document.createRange();
     range.selectNodeContents(content);
     const text = range.getBoundingClientRect();
-    const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight);
+    const zoomed = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--tf-zoom'));
+    const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight) * zoomed;
     const leading = lineHeight - range.getClientRects()[0].height;
     const box = content.classList.contains('is-scrollable') ? content.getBoundingClientRect() : wrapper;
 
     return {
+        zoomed,
         card: Math.round(bottom('#questionCard')),
         buttons: Math.max(bottom('#yesBtn'), bottom('#noBtn')),
         notice: document.getElementById('notice')?.getBoundingClientRect().top ?? null,
@@ -129,6 +131,28 @@ test.describe('True or false with the cookie notice open', () => {
             await openCard(page, [width, height], SENTENCE, 52);
             const { card, buttons, notice, lines } = await measure(page);
 
+            expect(lines).toBeGreaterThanOrEqual(least);
+            expect(buttons).toBeLessThanOrEqual(card);
+            expect(card).toBeLessThanOrEqual(notice);
+        });
+    }
+
+    for (const [width, height, zoom, least] of [
+        [844, 390, 60, 2],
+        [844, 390, 130, 2],
+        [844, 390, 150, 2],
+        [812, 375, 150, 2],
+        [844, 340, 130, 2],
+        [844, 340, 150, 1],
+        [1366, 641, 60, 1],
+        [1366, 641, 150, 2],
+    ]) {
+        test(`the words and the answers are both in sight at ${width}x${height} with the board at ${zoom} %`, async ({ page }) => {
+            await page.addInitScript((value) => window.localStorage.setItem('edugames:true-false:zoom', value), String(zoom));
+            await openCard(page, [width, height], SENTENCE, 52);
+            const { card, buttons, notice, lines, zoomed } = await measure(page);
+
+            expect(zoomed).toBe(zoom / 100);
             expect(lines).toBeGreaterThanOrEqual(least);
             expect(buttons).toBeLessThanOrEqual(card);
             expect(card).toBeLessThanOrEqual(notice);
