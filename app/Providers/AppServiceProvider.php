@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\VideoLesson;
 use App\Models\WebhookEvent;
 use App\Models\Withdrawal;
+use App\Observers\BannedAccountObserver;
 use App\Observers\ReferralQualificationObserver;
 use App\Observers\SuppressionLinkObserver;
 use App\Policies\AnnouncementPolicy;
@@ -72,6 +73,7 @@ use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationMeter;
 use App\Services\Materials\AiMaterialAttemptState;
 use App\Support\ApiResponse;
+use App\Support\BannedAccounts;
 use App\Support\GuestBinding;
 use App\Support\RequestCountry;
 use Illuminate\Auth\Events\Login;
@@ -120,6 +122,7 @@ class AppServiceProvider extends ServiceProvider
         // Same reason: the freeze memoizes the allowance and the editable id list per
         // owner, and a hub renders the same owner once per card.
         $this->app->scoped(ContentFreeze::class);
+        $this->app->scoped(BannedAccounts::class);
 
         $this->app->scoped(RequestCountry::class);
         $this->app->scoped(AiMaterialAttemptState::class);
@@ -200,6 +203,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerSearchIndexObservers();
         User::observe(SuppressionLinkObserver::class);
         User::observe(ReferralQualificationObserver::class);
+        User::observe(BannedAccountObserver::class);
         $this->registerMediaHygieneSchedule();
 
         // Every web login guarantees the user is on at least the free plan, so

@@ -1153,7 +1153,8 @@ async function loadSubjectAndQuestions(userId, subjectId, minQuestions) {
     "SELECT s.id, s.name, s.language, s.config, s.visibility, m.uuid AS cover_uuid, m.disk AS cover_disk, m.metadata AS cover_metadata " +
       "FROM online_quiz_subjects s " +
       "LEFT JOIN media_assets m ON m.id = s.cover_media_id " +
-      "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR s.visibility = 'public') LIMIT 1",
+      "WHERE s.id = ? AND s.is_active = 1 AND (s.user_id = ? OR (s.visibility = 'public' " +
+      "AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.is_ban = 1))) LIMIT 1",
     [sid, uid],
   );
   const subject = Array.isArray(subjectRows) ? subjectRows[0] : null;

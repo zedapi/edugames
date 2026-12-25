@@ -11,6 +11,7 @@ use App\Services\Reading\ReadingProbeSession;
 use App\Services\Speech\SpeechRefused;
 use App\Services\Speech\SpeechTokenService;
 use App\Support\ApiResponse;
+use App\Support\OpenLessons;
 use Illuminate\Http\JsonResponse;
 
 class SpeechTokenController extends Controller
@@ -31,7 +32,7 @@ class SpeechTokenController extends Controller
         $validated = $request->validated();
         $passage = ReadingPassage::query()->where('public_id', $validated['passage'])->first();
 
-        if ($passage === null || ! $passage->isReadableBy($user)) {
+        if ($passage === null || (! $passage->isReadableBy($user) && ! OpenLessons::continues($request, $passage))) {
             return ApiResponse::error('passage_not_found', 'auth.messages.request_rejected', 404);
         }
 

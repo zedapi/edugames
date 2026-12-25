@@ -9,6 +9,7 @@ use App\Models\LibraryBook;
 use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Support\BannedAccounts;
 use App\Support\BlogSupport;
 use App\Support\ContentSetRobots;
 use App\Support\DatabaseReadiness;
@@ -47,7 +48,7 @@ class SitemapController extends Controller
     {
         // Regenerating the full multi-locale sitemap on every crawler hit is
         // expensive; cache the rendered XML for a short window.
-        $xml = Cache::remember('sitemap.xml', now()->addMinutes(30), fn (): string => $this->render());
+        $xml = Cache::remember('sitemap.xml'.app(BannedAccounts::class)->cacheSuffix(), now()->addMinutes(30), fn (): string => $this->render());
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
@@ -192,7 +193,7 @@ class SitemapController extends Controller
                 ->select(['id', 'uuid', 'language', 'config', 'updated_at'])
                 ->where('type', GameContentService::SET_TYPE)
                 ->where('status', 'published')
-                ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+                ->publiclyVisible()
                 ->whereNotNull('uuid')
                 ->lazyById(500)
                 ->each(function (ContentSet $set) use ($writeUrl): void {
@@ -269,7 +270,7 @@ class SitemapController extends Controller
 
         if (DatabaseReadiness::table('saved_items', 'saved_items')) {
             $everyLocale('/materials/public', SavedItem::query()
-                ->where('visibility', SavedItem::VISIBILITY_PUBLIC)
+                ->publiclyVisible()
                 ->whereNull('deleted_at')
                 ->max('updated_at'));
         }
@@ -279,7 +280,7 @@ class SitemapController extends Controller
                 $everyLocale($path, ContentSet::query()
                     ->where('type', GameContentService::SET_TYPE)
                     ->where('status', 'published')
-                    ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+                    ->publiclyVisible()
                     // The same game predicate the hub itself lists by, or the date is older
                     // than the page it dates.
                     ->where(function ($builder) use ($gameKey): void {

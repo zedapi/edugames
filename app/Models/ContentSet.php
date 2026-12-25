@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PubliclyVisible;
 use App\Services\Games\GameContentService;
 use App\Support\GradeBadge;
 use App\Support\Localization;
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
  */
 class ContentSet extends Model
 {
+    use PubliclyVisible;
     use SoftDeletes;
 
     /** Meta descriptions past this length are cut by search engines anyway. */
@@ -449,6 +451,11 @@ class ContentSet extends Model
 
             return array_fill_keys(array_keys(array_filter($counts, static fn (int $count): bool => $count > 1)), true);
         });
+    }
+
+    protected function publicOwnerColumn(): string
+    {
+        return 'owner_id';
     }
 
     private function isPubliclyListed(): bool

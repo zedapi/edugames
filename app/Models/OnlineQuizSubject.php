@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PubliclyVisible;
 use App\Support\GradeBadge;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class OnlineQuizSubject extends Model
 {
+    use PubliclyVisible;
+
     /**
      * In-memory cache of the whole education grades table, keyed by id.
      * Populated once per request so rendering a grid of subject cards does

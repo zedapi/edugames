@@ -133,7 +133,7 @@ class ReadingPassageService
         return ReadingPassage::query()->when(
             $mine,
             fn ($builder) => $builder->where('user_id', $user->getKey()),
-            fn ($builder) => $builder->where('visibility', ReadingPassage::VISIBILITY_PUBLIC),
+            fn ($builder) => $builder->publiclyVisible(),
         );
     }
 
