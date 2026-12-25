@@ -495,7 +495,7 @@ it('retries the cancellation of a refunded subscription until the provider confi
 
     foreach ([0, 301] as $seconds) {
         $this->travel($seconds)->seconds();
-        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0]);
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
     }
 
     expect(closureCancelCalls())->toBe(2)
