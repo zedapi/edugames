@@ -326,6 +326,28 @@ test('turning a page uses the fold engine and releases it after the animation', 
     await expect.poll(() => counter(page)).toBe('2 / 20');
 });
 
+test('a turn lasts while the next page is still loading', async ({ page }) => {
+    await page.route(`${ORIGIN}/p/20-*`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PAGE_IMAGE });
+    });
+    await page.addStyleTag({ content: FLIP_CSS + READER_CSS });
+    await page.waitForFunction(() => window.__foldEngineInstalled === true);
+    await expect(page.locator('[data-reader-image]').first()).toHaveAttribute('src', /\/p\/1-/);
+    await page.evaluate(() => {
+        window.__fold = {};
+        new MutationObserver((records) => records.forEach((record) => {
+            record.addedNodes.forEach((node) => node.classList?.contains('lr-turn-book') && (window.__fold.added = performance.now()));
+            record.removedNodes.forEach((node) => node.classList?.contains('lr-turn-book') && (window.__fold.removed = performance.now()));
+        })).observe(document.querySelector('[data-reader-spread]'), { childList: true });
+    });
+
+    await page.keyboard.press('End');
+
+    await expect.poll(() => page.evaluate(() => window.__fold.removed || 0)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__fold.removed - window.__fold.added)).toBeGreaterThan(300);
+});
+
 test('zoom keeps the enlarged page scrollable', async ({ page }) => {
     await page.addStyleTag({ content: READER_CSS });
     for (let i = 0; i < 5; i += 1) await page.locator('[data-reader-zoom-in]').click();

@@ -170,7 +170,7 @@
 
 /* A page that is still loading keeps the slot at a book-page ratio, so a slow render
    never shifts the layout under the reader's hands. */
-.lr-page.is-loading .lr-page__image,
+.lr-page.is-loading .lr-page__image:not([src]),
 .lr-page.is-failed .lr-page__image {
     aspect-ratio: 210 / 297;
     width: min(60vw, 42vh);
@@ -731,7 +731,7 @@
         transition: none;
     }
 
-    .lr-page.is-loading .lr-page__image,
+    .lr-page.is-loading .lr-page__image:not([src]),
     .lr-page.is-failed .lr-page__image {
         animation: none;
     }
