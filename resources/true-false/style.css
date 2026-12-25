@@ -677,7 +677,7 @@
             }
 
             50% {
-                transform: translateY(-20px);
+                transform: translateY(var(--tf-icon-bounce, -20px));
             }
         }
 
@@ -1117,6 +1117,7 @@
 
             .trophy-icon,
             .game-over-icon {
+                --tf-icon-bounce: -10px;
                 margin-bottom: 4px;
                 font-size: 32px;
                 line-height: 1;
@@ -1136,9 +1137,6 @@
             }
 
             .stats-grid {
-                grid-template-columns: none;
-                grid-auto-flow: column;
-                grid-auto-columns: 1fr;
                 gap: 10px;
                 margin-bottom: 12px;
             }
@@ -1165,6 +1163,14 @@
             .replay-btn {
                 min-height: 44px;
                 padding-block: 8px;
+            }
+        }
+
+        @media (max-height: 479.98px) and (min-width: 480px) {
+            .stats-grid {
+                grid-template-columns: none;
+                grid-auto-flow: column;
+                grid-auto-columns: 1fr;
             }
         }
 

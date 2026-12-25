@@ -81,7 +81,7 @@ test.describe('True or false: the end of a round with the cookie notice open', (
         { name: 'game-over', correct: false, modal: '#gameOverModal', replay: '#gameOverReplayBtn' },
     ]) {
         for (const [width, height] of [
-            [320, 568], [390, 844], [480, 320], [568, 320], [667, 375], [740, 300], [740, 360],
+            [320, 454], [320, 568], [360, 470], [390, 844], [480, 320], [568, 320], [667, 375], [740, 300], [740, 360],
             [812, 375], [844, 340], [844, 390], [932, 430], [1366, 641],
         ]) {
             test(`the replay button of the ${name} window is whole and free at ${width}x${height}`, async ({ page }) => {
@@ -100,6 +100,29 @@ test.describe('True or false: the end of a round with the cookie notice open', (
                 expect(button.y).toBeGreaterThanOrEqual(0);
                 expect(button.y + button.height).toBeLessThanOrEqual(height);
                 expect(button.height).toBeGreaterThanOrEqual(40);
+            });
+
+            test(`the longest result stays inside the ${name} window at ${width}x${height}`, async ({ page }) => {
+                await playToTheEnd(page, [width, height], correct);
+                await expect(page.locator(modal)).toBeVisible();
+
+                const { outside, bottom } = await page.locator(modal).evaluate((element) => {
+                    const values = [...element.querySelectorAll('.stat-value')];
+                    values.forEach((value) => { value.textContent = value.id === 'finalScore' ? '1,200,000' : '59:59'; });
+                    const frame = element.getBoundingClientRect();
+
+                    return {
+                        outside: [...element.querySelectorAll('h2, .stat-item, .stat-value, .replay-btn')].filter((part) => {
+                            const { left, right } = part.getBoundingClientRect();
+
+                            return left < frame.left || right > frame.right;
+                        }).length,
+                        bottom: element.querySelector('.replay-btn').getBoundingClientRect().bottom,
+                    };
+                });
+
+                expect(outside).toBe(0);
+                expect(bottom).toBeLessThanOrEqual(height);
             });
         }
     }
