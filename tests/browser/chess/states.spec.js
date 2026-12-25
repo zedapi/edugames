@@ -92,9 +92,9 @@ test('draw offer, phrases, mute, rematch, report with retry, block, resume', asy
     await first.getByRole('button', { name: 'Taslim bo\'lish' }).click();
     await first.locator('dialog[open] [data-confirm]').click();
     for (const page of [first, second]) {
-        await expect(page.locator('dialog.chess-result[open]')).toBeVisible();
+        await expect(page.locator('#chessResult:not([hidden])')).toBeVisible();
     }
-    await expect(second.locator('dialog.chess-result')).toContainText('Siz yutdingiz');
+    await expect(second.locator('#chessResult')).toContainText('Siz yutdingiz');
     await second.screenshot({ path: `${SHOTS}/state-result-short.png` });
 
     await first.getByRole('button', { name: 'Revanj' }).click();
@@ -104,12 +104,12 @@ test('draw offer, phrases, mute, rematch, report with retry, block, resume', asy
     await expect(second.getByRole('button', { name: 'Shikoyat' })).toBeEnabled({ timeout: 30_000 });
     await second.getByRole('button', { name: 'Shikoyat' }).click();
     await second.getByRole('button', { name: 'Shikoyat yuborish' }).click();
-    await expect(second.locator('.chess-dialog__text--ok')).toBeVisible({ timeout: 20_000 });
+    await expect(second.locator('[data-chess-note="report"][data-kind="ok"]')).toBeVisible({ timeout: 20_000 });
     await second.screenshot({ path: `${SHOTS}/state-report-sent.png` });
     await second.getByRole('button', { name: 'Orqaga' }).click();
 
     await second.getByRole('button', { name: 'Bloklash' }).click();
-    await expect(second.locator('.chess-dialog__text--ok')).toContainText('boshqa uchrashmaysiz');
+    await expect(second.locator('[data-chess-note="block"][data-kind="ok"]')).toContainText('boshqa uchrashmaysiz');
     await expect(second.getByRole('button', { name: 'Revanjni qabul qilish' })).toHaveCount(0);
     await second.screenshot({ path: `${SHOTS}/state-blocked.png` });
 
@@ -134,7 +134,7 @@ test('resume replaces the search block while a game runs', async ({ browser }) =
     await a.page.waitForSelector('.chess-play[data-status="active"]');
     await a.page.locator('.chess-play__actions .chess-btn--danger').click();
     await a.page.locator('dialog[open] [data-confirm]').click();
-    await expect(b.page.locator('dialog.chess-result[open]')).toBeVisible();
+    await expect(b.page.locator('#chessResult:not([hidden])')).toBeVisible();
     await a.context.close();
     await b.context.close();
 });
