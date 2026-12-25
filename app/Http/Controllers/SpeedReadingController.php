@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Reading\CorrectReadingProbeRequest;
 use App\Http\Requests\Reading\StoreReadingPassageRequest;
 use App\Http\Requests\Reading\SubmitReadingProbeRequest;
 use App\Models\ReadingPassage;
+use App\Models\ReadingProbe;
 use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Games\GamePlayStatsService;
 use App\Services\Media\CdnMediaRefused;
@@ -23,6 +25,7 @@ use App\Support\QueryParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -103,6 +106,7 @@ class SpeedReadingController extends Controller
             'paragraphs' => ReadingPassageText::paragraphs($passage->body),
             'syllableSplit' => $passage->syllable_split && UzbekSyllableSplitter::supports($passage->language),
             'startUrl' => route('games.speed-reading.start', ['locale' => $locale, 'passage' => $passage->public_id]),
+            'clockUrl' => route('games.speed-reading.clock', ['locale' => $locale, 'passage' => $passage->public_id]),
             'submitUrl' => route('games.speed-reading.probes.store', ['locale' => $locale, 'passage' => $passage->public_id]),
             'hubUrl' => route('games.speed-reading.hub', ['locale' => $locale]),
             'historyUrl' => route('games.speed-reading.history', ['locale' => $locale]),
@@ -117,6 +121,7 @@ class SpeedReadingController extends Controller
                 'language' => strtolower((string) $passage->language),
                 'voice' => (string) config('speech.voice'),
                 'matcher' => (array) config('speech.matcher'),
+                'run_end' => (array) config('speech.run_end'),
                 'microphone_allowed' => (bool) config('speech.enabled'),
                 'pricing_url' => $readAloud === ReadAloudAvailability::LOCKED ? Localization::path('/pricing') : null,
             ],
@@ -152,6 +157,30 @@ class SpeedReadingController extends Controller
         ]);
     }
 
+    public function clock(Request $request, string $locale, ReadingPassage $passage): JsonResponse|Response
+    {
+        abort_unless($passage->isReadableBy($request->user()), 404);
+
+        $validated = $request->validate([
+            'play_token' => ['required', 'string', 'size:40'],
+            'event' => ['required', Rule::in(ReadingProbeSession::CLOCK_EVENTS)],
+        ]);
+
+        $answer = $this->probeSession->clock(
+            $passage,
+            (string) $validated['play_token'],
+            (string) $validated['event'],
+            $request->session(),
+            $request->user(),
+        );
+
+        return match ($answer) {
+            ReadingProbeSession::CLOCK_SET => response()->noContent(),
+            ReadingProbeSession::CLOCK_LATE => ApiResponse::error('reading_clock_late', 'speed_reading.errors.start_failed', 409),
+            default => ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403),
+        };
+    }
+
     public function storeProbe(SubmitReadingProbeRequest $request, string $locale, ReadingPassage $passage): JsonResponse
     {
         abort_unless($passage->isReadableBy($request->user()), 404);
@@ -163,13 +192,19 @@ class SpeedReadingController extends Controller
             return ApiResponse::error('no_words_marked', 'speed_reading.errors.no_words_marked', 422);
         }
 
-        $run = $this->probeSession->spend($passage, (string) $validated['play_token'], $request->session(), $user);
+        $run = $this->probeSession->spend(
+            $passage,
+            (string) $validated['play_token'],
+            $request->session(),
+            $user,
+            (bool) ($validated['clock_lost'] ?? false),
+        );
 
         if ($run === null) {
             return ApiResponse::error('invalid_play_token', 'auth.messages.request_rejected', 403);
         }
 
-        if ($run['elapsed'] > ReadingProbeSession::MAX_ELAPSED_SECONDS) {
+        if ($run['age'] > ReadingProbeSession::MAX_ELAPSED_SECONDS) {
             return ApiResponse::error('reading_run_too_long', 'speed_reading.errors.run_too_long', 422);
         }
 
@@ -202,7 +237,7 @@ class SpeedReadingController extends Controller
         // A guest reads the passage like anyone else, so the reading is scored and shown;
         // only the row that would belong to an account is not written.
         if ($user === null) {
-            return $this->scoredNotSaved($score, null);
+            return $this->scoredNotSaved($score, null, $run['time_is_limit']);
         }
 
         // The play token is spent above, so a retry answers 403: a throwing insert must
@@ -221,10 +256,51 @@ class SpeedReadingController extends Controller
         } catch (Throwable $exception) {
             report(new RuntimeException('reading.probe_store_failed: '.$exception::class));
 
-            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null, 'reading_probe_not_stored');
+            return $this->scoredNotSaved($score, $validated['reader_name'] ?? null, $run['time_is_limit'], 'reading_probe_not_stored');
         }
 
         return ApiResponse::success('reading_probe_stored', 'speed_reading.messages.saved', [
+            ...$this->storedProbe($probe),
+            'time_is_limit' => $run['time_is_limit'],
+        ]);
+    }
+
+    public function correctProbe(CorrectReadingProbeRequest $request, string $locale, ReadingPassage $passage, ReadingProbe $probe): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($passage->isReadableBy($user) && (int) $probe->user_id === (int) $user->getKey(), 404);
+
+        if (! $this->passages->isProbeCorrectable($probe)) {
+            return ApiResponse::error('reading_correction_closed', 'speed_reading.errors.correction_closed', 403, replace: [
+                'minutes' => ReadingPassageService::CORRECTION_MINUTES,
+            ]);
+        }
+
+        $marks = (array) $request->validated('marks');
+
+        if ($this->scorer->wordsRead($marks, $passage->word_count) < 1) {
+            return ApiResponse::error('no_words_marked', 'speed_reading.errors.no_words_marked', 422);
+        }
+
+        if ($this->scorer->hasGap($marks, $passage->word_count)) {
+            return ApiResponse::error('reading_marks_gap', 'speed_reading.errors.correction_failed', 422);
+        }
+
+        $this->passages->correctProbe(
+            $probe,
+            $this->scorer->score($marks, $passage->word_count, $probe->elapsed_seconds),
+        );
+
+        return ApiResponse::success('reading_probe_corrected', 'speed_reading.messages.saved', $this->storedProbe($probe));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function storedProbe(ReadingProbe $probe): array
+    {
+        return [
             'saved' => true,
             'probe_id' => $probe->public_id,
             'wcpm' => $probe->wcpm,
@@ -234,7 +310,7 @@ class SpeedReadingController extends Controller
             'correct_count' => $probe->correct_count,
             'elapsed_seconds' => $probe->elapsed_seconds,
             'reader_name' => $probe->reader_name,
-        ]);
+        ];
     }
 
     /**
@@ -248,7 +324,7 @@ class SpeedReadingController extends Controller
      *     accuracy: int
      * }  $score
      */
-    private function scoredNotSaved(array $score, ?string $readerName, string $code = 'reading_probe_scored'): JsonResponse
+    private function scoredNotSaved(array $score, ?string $readerName, bool $timeIsLimit, string $code = 'reading_probe_scored'): JsonResponse
     {
         return ApiResponse::success($code, 'speed_reading.messages.scored_not_saved', [
             'saved' => false,
@@ -259,6 +335,7 @@ class SpeedReadingController extends Controller
             'errors_count' => $score['errors_count'],
             'correct_count' => $score['correct_count'],
             'elapsed_seconds' => $score['elapsed_seconds'],
+            'time_is_limit' => $timeIsLimit,
             'reader_name' => $readerName === null || trim($readerName) === '' ? null : trim($readerName),
         ]);
     }

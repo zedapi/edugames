@@ -40,7 +40,7 @@ class FakeSocket {
     }
 }
 
-function harness({tokens = ['t1', 't2', 't3'], attempts = 2, socketThrows = false} = {}) {
+function harness({tokens = ['t1', 't2', 't3'], attempts = 2, socketThrows = false, mint = null} = {}) {
     const made = [];
     const events = [];
     const minted = [];
@@ -48,7 +48,7 @@ function harness({tokens = ['t1', 't2', 't3'], attempts = 2, socketThrows = fals
         url: 'wss://example.test/speech/v1/stt/live',
         language: 'uz',
         attempts,
-        mint: async () => {
+        mint: mint ?? (async () => {
             const next = tokens.shift();
             if (next === undefined) {
                 throw Object.assign(new Error('no token'), {code: 'speech_unavailable'});
@@ -56,7 +56,7 @@ function harness({tokens = ['t1', 't2', 't3'], attempts = 2, socketThrows = fals
             minted.push(next);
 
             return next;
-        },
+        }),
         socketFactory: (url) => {
             if (socketThrows) {
                 throw new SyntaxError('insecure url');
@@ -196,4 +196,27 @@ test('a socket the browser refuses to construct is a refusal, not a rejection', 
 
     assert.equal(await session.start(), false);
     assert.deepEqual(events, [`refused:${SOCKET_LOST}`]);
+});
+
+test('a session stopped while its token was on the way opens no socket', async () => {
+    const {session, made, events} = harness();
+    const started = session.start();
+    session.stop();
+
+    assert.equal(await started, false);
+    assert.equal(made.length, 0);
+    assert.deepEqual(events, []);
+});
+
+test('a token refused after the session was stopped is announced to nobody', async () => {
+    let refuse = null;
+    const {session, events} = harness({mint: () => new Promise((resolve, reject) => {
+        refuse = reject;
+    })});
+    const started = session.start();
+    session.stop();
+    refuse(new Error('late'));
+
+    assert.equal(await started, false);
+    assert.deepEqual(events, []);
 });

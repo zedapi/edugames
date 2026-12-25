@@ -120,6 +120,12 @@ final class GameProjectionService
             : null;
     }
 
+    public function dealsDailyStatements(ContentSet $set): bool
+    {
+        return ! $this->isNative($set, GameContentService::GAME_GROUPING)
+            && $this->playable($set, GameContentService::GAME_GROUPING)->groupingMode === ProjectionPolicy::GROUPING_STATEMENTS;
+    }
+
     /**
      * Pins the statement seed for this pass, so a page opened before midnight is
      * still graded against the statements it showed.

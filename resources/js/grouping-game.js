@@ -21,8 +21,11 @@ const CHECK_TIMEOUT_MS = 15000;
 const DRAG_SLOP = 6;
 const SCROLL_SLOP = 10;
 const HOLD_MS = 200;
+const EDGE_REST_MS = 400;
+const EDGE_REST_SLACK_PX = 8;
 const TONES = ['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'];
 const PHOTO_SIZES = '(max-height: 479.98px) 44px, (min-width: 1024px) 32rem, calc(50vw - 1.5rem)';
+const GROWN_SIZES = '(min-height: 480px) max(32rem, calc(178vh - 44rem))';
 const THUMB_SIZES = '(min-width: 1024px) and (min-height: 480px) 20rem, 44px';
 
 const cardSizeFor = (elements) => {
@@ -62,6 +65,8 @@ class GroupingGame {
         this.elements = Array.isArray(payload.elements) ? payload.elements : [];
         this.labels = payload.labels || {};
         this.checkUrl = String(root.dataset.checkUrl || '');
+        this.dayZone = String(payload.day_zone || '');
+        this.loadedDay = this.today();
         this.assignments = new Map();
         this.results = new Map();
         this.selectedId = null;
@@ -71,6 +76,7 @@ class GroupingGame {
         this.pointerDrag = null;
         this.suppressClickUntil = 0;
         this.releaseModalFocus = null;
+        this.won = false;
         this.viewControlsOpen = false;
         this.viewPanelHideTimer = null;
         this.notice = null;
@@ -135,15 +141,17 @@ class GroupingGame {
         this.bindControls();
         this.restart();
         this.watchLayout();
+        document.fonts?.ready.then(() => this.scheduleLayout());
     }
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
-        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => {
-            this.restart();
-            this.nodes.cards.querySelector('.gg-card')?.focus();
+        this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.playAgain());
+        this.root.querySelector('[data-modal-close]')?.addEventListener('click', () => this.closeModal());
+        this.nodes.check?.addEventListener('click', () => {
+            if (this.won) this.playAgain();
+            else void this.checkAnswers();
         });
-        this.nodes.check?.addEventListener('click', () => void this.checkAnswers());
         this.nodes.returnSelected?.addEventListener('click', () => {
             const id = this.selectedId;
             if (id === null) return;
@@ -242,15 +250,28 @@ class GroupingGame {
         this.selectedId = null;
         this.checking = false;
         this.notice = null;
+        this.won = false;
         this.closeModal(false);
         this.renderGroups();
         this.renderCards(shuffle(this.elements));
         this.updateInterface();
     }
 
+    playAgain() {
+        this.restart();
+        this.nodes.cards.querySelector('.gg-card')?.focus();
+    }
+
+    photoSizes() {
+        const from = { 2: 1024, 3: 1280 }[this.groups.length];
+
+        return from ? `(min-width: ${from}px) and ${GROWN_SIZES}, ${PHOTO_SIZES}` : PHOTO_SIZES;
+    }
+
     renderGroups() {
         this.nodes.bar.replaceChildren();
         this.nodes.groups.replaceChildren();
+        const photoSizes = this.photoSizes();
 
         this.groups.forEach((group) => {
             const many = this.root.dataset.layout === 'many';
@@ -259,7 +280,7 @@ class GroupingGame {
             tile.type = 'button';
             tile.className = 'gg-tile';
             tile.append(
-                many ? this.blankMedia() : this.groupMedia(group, PHOTO_SIZES),
+                many ? this.blankMedia() : this.groupMedia(group, photoSizes),
                 this.groupName(group, 'gg-tile__name'),
                 this.groupCount(),
             );
@@ -273,7 +294,7 @@ class GroupingGame {
             target.type = 'button';
             target.className = 'gg-group__target';
             target.append(
-                this.groupMedia(group, many ? THUMB_SIZES : PHOTO_SIZES),
+                this.groupMedia(group, many ? THUMB_SIZES : photoSizes),
                 this.groupName(group, 'gg-group__title'),
                 this.groupCount(),
             );
@@ -349,7 +370,8 @@ class GroupingGame {
     renderCards(cards) {
         this.nodes.cards.replaceChildren();
 
-        cards.forEach((element) => {
+        cards.forEach((element, index) => {
+            const number = String(index + 1);
             const card = document.createElement('button');
             card.type = 'button';
             card.className = 'gg-card';
@@ -380,6 +402,19 @@ class GroupingGame {
                     image.srcset = String(element.image_srcset);
                     image.sizes = '10rem';
                 }
+                image.addEventListener('error', () => {
+                    let name = card.querySelector('.gg-card__label');
+
+                    if (!name) {
+                        name = document.createElement('span');
+                        name.className = 'gg-card__label';
+                        name.textContent = number;
+                        image.after(name);
+                    }
+
+                    name.after(this.unavailableNote());
+                    image.remove();
+                }, { once: true });
                 image.src = String(element.image_url);
                 image.alt = String(element.text || '');
                 image.draggable = false;
@@ -397,6 +432,12 @@ class GroupingGame {
                 label.className = 'gg-card__label';
                 renderRich(label, String(element.text || ''), { displayAuto: true });
                 card.append(label);
+            }
+
+            if (element.type === 'image' && !element.text) {
+                card.dataset.name = this.interpolate(this.labels.card_number, { number });
+                card.dataset.label = card.dataset.name;
+                card.setAttribute('aria-label', card.dataset.name);
             }
 
             const status = document.createElement('span');
@@ -420,6 +461,14 @@ class GroupingGame {
         });
     }
 
+    unavailableNote() {
+        const note = document.createElement('span');
+        note.className = 'gg-card__image-unavailable';
+        note.textContent = String(this.labels.image_unavailable || '');
+
+        return note;
+    }
+
     bindPointerDrag(card, id) {
         card.addEventListener('pointerdown', (event) => {
             if (!event.isPrimary || this.checking) return;
@@ -441,6 +490,7 @@ class GroupingGame {
                 lastY: event.clientY,
                 holdTimer: null,
                 frame: null,
+                rest: null,
             };
             this.pointerDrag = drag;
             card.setPointerCapture?.(event.pointerId);
@@ -517,6 +567,7 @@ class GroupingGame {
         drag.ghost = ghost;
         drag.card.classList.add('is-dragging');
         this.root.classList.add('is-pointer-dragging', 'is-receiving');
+        this.updateGroupLabels();
     }
 
     requestDragFrame() {
@@ -540,13 +591,24 @@ class GroupingGame {
 
         const scroll = drag.moved ? this.autoScrollFor(lastX, lastY) : null;
 
-        if (scroll) {
+        if (!scroll) {
+            drag.rest = null;
+
+            return;
+        }
+
+        const resting = drag.rest?.node === scroll.node
+            && Math.hypot(lastX - drag.rest.x, lastY - drag.rest.y) <= EDGE_REST_SLACK_PX;
+
+        if (!resting) drag.rest = { node: scroll.node, x: lastX, y: lastY, since: performance.now() };
+
+        if (performance.now() - drag.rest.since >= EDGE_REST_MS) {
             const before = scroll.node.scrollTop;
             scroll.node.scrollBy({ top: scroll.direction * 12, left: 0, behavior: 'auto' });
-            if (scroll.node.scrollTop !== before) {
-                drag.frame = requestAnimationFrame(() => this.runDragFrame());
-            }
+            if (scroll.node.scrollTop === before) return;
         }
+
+        drag.frame = requestAnimationFrame(() => this.runDragFrame());
     }
 
     isStacked() {
@@ -576,7 +638,7 @@ class GroupingGame {
 
         if (!overflows(node)) return null;
 
-        const edge = Math.min(72, (bottom - top) / 4);
+        const edge = Math.min(40, (bottom - top) / 6);
         const direction = y < top + edge ? -1 : (y > bottom - edge ? 1 : 0);
 
         return direction === 0 ? null : { node, direction };
@@ -613,6 +675,7 @@ class GroupingGame {
         if (drag.card?.hasPointerCapture?.(drag.pointerId)) drag.card.releasePointerCapture(drag.pointerId);
         this.root.classList.remove('is-pointer-dragging');
         this.root.classList.toggle('is-receiving', this.selectedId !== null);
+        if (drag.active) this.updateGroupLabels();
     }
 
     selectCard(id) {
@@ -685,13 +748,17 @@ class GroupingGame {
         this.closeModal(false);
         if (!this.results.delete(id)) return;
 
+        this.won = false;
+
         card.classList.remove('is-correct', 'is-incorrect');
         card.querySelector('.gg-card__status')?.replaceChildren();
-        card.removeAttribute('aria-label');
+        if (card.dataset.name) card.setAttribute('aria-label', card.dataset.name);
+        else card.removeAttribute('aria-label');
     }
 
     async checkAnswers() {
-        if (this.checking) return;
+        const solved = this.results.size === this.elements.length && [...this.results.values()].every(Boolean);
+        if (this.checking || solved) return;
 
         if (this.assignments.size !== this.elements.length) {
             this.showNotice('assign_all');
@@ -711,7 +778,9 @@ class GroupingGame {
         this.updateControls();
 
         try {
-            ({ response } = await sendWithCsrfRetry((csrf) => this.postPlacements(csrf)));
+            ({ response } = await sendWithCsrfRetry((csrf) => (csrf && this.today() !== this.loadedDay
+                ? { response: { ok: false, status: 419 }, csrfMismatch: false }
+                : this.postPlacements(csrf))));
             results = response.ok ? (await response.json())?.data?.results : null;
         } catch {
             results = null;
@@ -755,6 +824,10 @@ class GroupingGame {
                 if (stillComplete) this.openModal();
             }, 450);
         }
+    }
+
+    today() {
+        return this.dayZone ? new Intl.DateTimeFormat('en-CA', { timeZone: this.dayZone }).format(new Date()) : '';
     }
 
     async postPlacements(csrf) {
@@ -813,7 +886,7 @@ class GroupingGame {
         if (!window.ResizeObserver) return;
 
         const observer = new ResizeObserver(() => this.scheduleLayout());
-        [this.nodes.stage, this.nodes.pool, this.nodes.cards, this.nodes.groups]
+        [this.nodes.stage, this.nodes.bar, this.nodes.pool, this.nodes.cards, this.nodes.groups]
             .forEach((node) => observer.observe(node));
     }
 
@@ -841,6 +914,14 @@ class GroupingGame {
         this.nodes.stage.toggleAttribute('data-scrolls', stage);
         this.nodes.pool.toggleAttribute('data-scrolls', pool);
         this.nodes.groups.toggleAttribute('data-scrolls', groups);
+        this.nodes.stage.style.setProperty('--gg-bar-height', `${this.nodes.bar.offsetHeight}px`);
+
+        this.root.style.removeProperty('--gg-title-height');
+        if (!this.assignments.size) {
+            const titles = [...this.nodes.groups.querySelectorAll('.gg-group__title')].map((title) => title.offsetHeight);
+            this.root.style.setProperty('--gg-title-height', `${Math.max(0, ...titles)}px`);
+            if (overflows(this.nodes.groups)) this.root.style.removeProperty('--gg-title-height');
+        }
     }
 
     updateSelection() {
@@ -865,12 +946,17 @@ class GroupingGame {
     }
 
     updateGroupLabels() {
-        const action = this.selectedId === null ? '' : `${this.labels.drop_here}: `;
+        const own = this.assignments.get(this.pointerDrag?.active ? this.pointerDrag.id : this.selectedId);
 
         this.root.querySelectorAll('[data-group-key]').forEach((zone) => {
             const name = this.groups.find((group) => String(group.key) === zone.dataset.groupKey)?.name ?? '';
             const count = zone.querySelector('[data-group-count]')?.textContent ?? '0';
             const button = zone.matches('button') ? zone : zone.querySelector('.gg-group__target');
+            const current = zone.dataset.groupKey === own;
+            const offered = this.selectedId !== null && zone.dataset.groupKey !== this.assignments.get(this.selectedId);
+            const action = offered ? `${this.labels.drop_here}: ` : '';
+
+            zone.classList.toggle('is-own', current);
 
             button?.setAttribute('aria-label', `${action}${name} (${count})`);
         });
@@ -895,7 +981,8 @@ class GroupingGame {
         this.nodes.check.setAttribute('aria-disabled', ready ? 'false' : 'true');
         if (this.checking) this.nodes.check.setAttribute('aria-busy', 'true');
         else this.nodes.check.removeAttribute('aria-busy');
-        this.nodes.checkLabel.textContent = this.checking ? this.labels.checking : this.labels.check;
+        const action = this.won ? this.labels.again : this.labels.check;
+        this.nodes.checkLabel.textContent = this.checking ? this.labels.checking : action;
         this.nodes.checkIcon.replaceChildren(...(this.checking ? [this.icon('checking')] : []));
         this.nodes.returnSelected.hidden = this.selectedId === null || !this.assignments.has(this.selectedId) || this.checking;
         this.root.classList.toggle('is-receiving', this.selectedId !== null && !this.checking);
@@ -953,6 +1040,10 @@ class GroupingGame {
     }
 
     openModal() {
+        if (!this.nodes.modal.hidden) return;
+
+        this.won = true;
+        this.updateControls();
         this.nodes.modal.hidden = false;
         this.releaseModalFocus = trapDialogFocus(this.nodes.modal.querySelector('[role="dialog"]'), {
             onEscape: () => this.closeModal(),

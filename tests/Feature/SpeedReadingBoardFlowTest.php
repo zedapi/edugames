@@ -113,7 +113,7 @@ it('keeps the result in a dialog and carries the game sounds', function (): void
 
     expect($html)
         // the result is a dialog over the board, not a panel below it
-        ->toContain('x-show="resultOpen"')
+        ->toContain('x-show="resultOpen &amp;&amp; !exitOpen"')
         ->toContain('sread-result__headline')
         ->not->toContain('sread-result__tile')
         // and the clips the start and a correct word play are served to the page

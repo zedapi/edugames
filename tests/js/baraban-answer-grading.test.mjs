@@ -88,6 +88,7 @@ function loadApp(handlers = {}) {
         localStorage: storage,
         Date: { now: () => clock.now },
         URL,
+        AbortController,
         Uint8Array,
         crypto: globalThis.crypto,
         renderRich: (value) => String(value ?? ''),

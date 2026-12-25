@@ -63,6 +63,18 @@ final class ReadingProbeScorer
     }
 
     /**
+     * An unmarked word before the last mark would be scored as read correctly.
+     *
+     * @param  array<int, mixed>  $marks
+     */
+    public function hasGap(array $marks, int $wordCount): bool
+    {
+        $resolved = $this->resolveMarks($marks, $wordCount);
+
+        return $resolved !== [] && max(array_keys($resolved)) + 1 !== count($resolved);
+    }
+
+    /**
      * A later mark on a word replaces the earlier one; a word is never counted twice and
      * a mark outside the passage is dropped rather than scored.
      *
