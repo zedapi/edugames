@@ -2433,7 +2433,7 @@ io.on("connection", (socket) => {
       player = makePlayer(session, nickname, avatar);
       room.players.set(player.participantId, player);
       room.participantsById.set(player.participantId, player);
-    } else {
+    } else if (room.status === "waiting") {
       player.nickname = nickname;
       player.avatar = avatar;
     }
