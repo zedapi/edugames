@@ -901,15 +901,19 @@ discard_unactivated() {
 }
 trap discard_unactivated EXIT
 
+github_auth() {
+    local token="${RELEASE_GITHUB_TOKEN:-}"
+    [ -n "$token" ] || return 0
+    token="${token//\\/\\\\}"
+    printf 'header = "Authorization: Bearer %s"\n' "${token//\"/\\\"}"
+}
+
 require_successful_ci() {
     local sha="$1" body verdict
-    local -a args=(-fsS --max-time 20
+    local -a args=(-fsS --max-time 20 --config -
         -H "Accept: application/vnd.github+json"
         -H "X-GitHub-Api-Version: 2022-11-28")
-    if [ -n "${RELEASE_GITHUB_TOKEN:-}" ]; then
-        args+=(-H "Authorization: Bearer ${RELEASE_GITHUB_TOKEN}")
-    fi
-    body="$(curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" || die "cannot read CI check-runs for $sha; nothing was deployed"
+    body="$(github_auth | curl "${args[@]}" "https://api.github.com/repos/zedapi/edugames/commits/${sha}/check-runs?per_page=100")" || die "cannot read CI check-runs for $sha; nothing was deployed"
     verdict="$(printf '%s' "$body" | python3 -c '
 import json, sys
 required = ("deploy-artefacts", "checks", "browser", "tests")

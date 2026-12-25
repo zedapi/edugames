@@ -148,6 +148,8 @@ case "${!#}" in
         [ "$(wc -l < "$STATE/rooms")" -le 1 ] || sed -i 1d "$STATE/rooms"
         ;;
     *check-runs*)
+        printf '%s\n' "$@" > "$STATE/ci-argv"
+        cat > "$STATE/ci-stdin"
         [ ! -f "$STATE/ci-down" ] || exit 1
         if [ -f "$STATE/swap-artifact" ]; then
             read -r from to < "$STATE/swap-artifact"
@@ -177,6 +179,7 @@ STUB
 chmod +x "$STUBS"/*
 export STATE
 export PATH="$STUBS:$PATH"
+unset RELEASE_GITHUB_TOKEN
 
 git init -q -b main "$REMOTE"
 mkdir -p "$REMOTE/public" "$REMOTE/storage/app/public"
@@ -229,9 +232,14 @@ check "php-fpm reloaded" grep -q reload "$STATE/fpm.log"
 check "built with composer --no-dev" grep -q "composer install --no-dev" "$STATE/build.log"
 check "dev node modules pruned" grep -q "npm prune --omit=dev" "$STATE/build.log"
 
+check "token: without one curl is given no header" test ! -s "$STATE/ci-stdin"
 sleep 1
 commit b > /dev/null
+export RELEASE_GITHUB_TOKEN='fixture-release"tok\en'
 check "second deploy succeeds" release deploy --ref=main
+unset RELEASE_GITHUB_TOKEN
+check "token: curl reads it from standard input" grep -qxF 'header = "Authorization: Bearer fixture-release\"tok\\en"' "$STATE/ci-stdin"
+check "token: it is not an argument" test -z "$(grep -F fixture- "$STATE/ci-argv")"
 ID_B="$(active)"
 check "current moved to the new release" test "$ID_B" != "$ID_A"
 check "previous release retained" test -d "$BASE/releases/$ID_A"

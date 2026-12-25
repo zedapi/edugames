@@ -21,6 +21,8 @@ STUBS="$WORK/stubs"
 mkdir -p "$STUBS"
 cat > "$STUBS/curl" <<'STUB'
 #!/usr/bin/env bash
+printf '%s\n' "$@" > "$CHECK_RUNS_BODY.argv"
+cat > "$CHECK_RUNS_BODY.stdin"
 [ -s "$CHECK_RUNS_BODY" ] || exit 22
 cat "$CHECK_RUNS_BODY"
 STUB
@@ -34,7 +36,7 @@ run_case() {
     local dir="$WORK/$name"
     mkdir -p "$dir"
     printf '%s' "$body" > "$dir/body"
-    CHECK_RUNS_BODY="$dir/body" PATH="$STUBS:$PATH" bash "$SCRIPT" "$@" > "$dir/out" 2>&1
+    CHECK_RUNS_BODY="$dir/body" PATH="$STUBS:$PATH" bash "$SCRIPT" "$@" > "$dir/out" 2>&1 < /dev/null
     echo $? > "$dir/rc"
 }
 
@@ -64,6 +66,22 @@ GREEN4="$(page 4 \
 run_case green "$GREEN4" "$SHA"
 check "four successful check-runs: exit 0" rc_is green 0
 check "four successful check-runs: reported" says green "has a successful check-run"
+
+unset RELEASE_GITHUB_TOKEN GITHUB_TOKEN
+run_case anonymous "$GREEN4" "$SHA"
+check "no token: exit 0" rc_is anonymous 0
+check "no token: curl is given no header" test ! -s "$WORK/anonymous/body.stdin"
+export GITHUB_TOKEN=fixture-runner-token
+run_case runner-token "$GREEN4" "$SHA"
+check "GITHUB_TOKEN: exit 0" rc_is runner-token 0
+check "GITHUB_TOKEN: curl reads it from standard input" grep -qxF 'header = "Authorization: Bearer fixture-runner-token"' "$WORK/runner-token/body.stdin"
+check "GITHUB_TOKEN: it is not an argument" test -z "$(grep -F fixture-runner "$WORK/runner-token/body.argv")"
+export RELEASE_GITHUB_TOKEN='fixture-release"tok\en'
+run_case release-token "$GREEN4" "$SHA"
+check "RELEASE_GITHUB_TOKEN: exit 0" rc_is release-token 0
+check "RELEASE_GITHUB_TOKEN: it wins and is quoted for curl" grep -qxF 'header = "Authorization: Bearer fixture-release\"tok\\en"' "$WORK/release-token/body.stdin"
+check "RELEASE_GITHUB_TOKEN: it is not an argument" test -z "$(grep -F fixture- "$WORK/release-token/body.argv")"
+unset RELEASE_GITHUB_TOKEN GITHUB_TOKEN
 
 run_case superseded "$(page 5 \
     "$(cr 11 deploy-artefacts completed '"success"')" \
