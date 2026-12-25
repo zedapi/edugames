@@ -25,9 +25,11 @@ use App\Services\Support\Ai\AiReplyContext;
 use App\Services\Support\Ai\AiSupportOrchestrator;
 use App\Support\AdminSupport;
 use App\Support\Localization;
+use App\Support\MediaAssetReferences;
 use App\Support\UploadPolicy;
 use App\Support\UserProfileData;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,6 +44,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 class SupportTicketService
@@ -91,10 +94,14 @@ class SupportTicketService
         $options ??= SupportTicketCreateOptions::defaults($allowSystemCategory);
         $allowSystemCategory = $options->allowSystemCategory;
 
-        return DB::transaction(function () use ($user, $data, $allowSystemCategory, $options): SupportTicket {
+        $publicId = (string) Str::ulid();
+        $media = $this->storeAttachments($publicId, $data['attachments'] ?? [], $user);
+
+        return $this->saveWithMedia($media, function () use ($user, $data, $allowSystemCategory, $options, $publicId, $media): SupportTicket {
             $now = now();
 
             $ticket = SupportTicket::query()->create([
+                'public_id' => $publicId,
                 'number' => $this->generateTicketNumber(),
                 'user_id' => $user->getKey(),
                 'locale' => Localization::normalize(app()->getLocale()) ?? Localization::defaultLocale(),
@@ -117,7 +124,7 @@ class SupportTicketService
                 'message' => trim((string) $data['message']),
             ]);
 
-            $this->storeAttachments($message, $data['attachments'] ?? [], $user);
+            $this->attachMedia($message, $media);
             $this->markRead($user, $ticket, $message, SupportMessage::ROLE_USER);
             $this->recordStatusEvent($ticket, null, SupportTicket::STATUS_NEW, $user);
             $this->aiSupport()->onTicketCreated($ticket, $message, $options);
@@ -145,7 +152,9 @@ class SupportTicketService
             ]);
         }
 
-        return DB::transaction(function () use ($actor, $ticket, $data, $asStaff, $aiContext): SupportMessage {
+        $media = $this->storeAttachments((string) $ticket->public_id, $data['attachments'] ?? [], $actor);
+
+        return $this->saveWithMedia($media, function () use ($actor, $ticket, $data, $asStaff, $aiContext, $media): SupportMessage {
             $lockedTicketQuery = SupportTicket::query();
             $lockedTicketQuery->lockForUpdate();
             $ticket = $lockedTicketQuery->findOrFail($ticket->getKey());
@@ -181,7 +190,7 @@ class SupportTicketService
                 'message' => $messageText,
             ]);
 
-            $this->storeAttachments($message, $attachments, $actor);
+            $this->attachMedia($message, $media);
 
             $ticket->forceFill([
                 'status' => $nextStatus,
@@ -1054,16 +1063,89 @@ class SupportTicketService
         return $actor->can('deleteMessage', [$ticket, $message]);
     }
 
-    private function storeAttachments(SupportMessage $message, mixed $attachments, User $user): void
+    /**
+     * @template TSaved
+     *
+     * @param  list<MediaAsset>  $media
+     * @param  Closure(): TSaved  $save
+     * @return TSaved
+     */
+    private function saveWithMedia(array $media, Closure $save): mixed
+    {
+        try {
+            return DB::transaction($save);
+        } catch (Throwable $e) {
+            $this->discardMedia($media);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  list<MediaAsset>  $media
+     */
+    private function attachMedia(SupportMessage $message, array $media): void
+    {
+        foreach ($media as $asset) {
+            SupportAttachment::query()->create([
+                'message_id' => $message->getKey(),
+                'media_id' => $asset->getKey(),
+            ]);
+        }
+    }
+
+    /**
+     * @param  list<MediaAsset>  $media
+     */
+    private function discardMedia(array $media): void
+    {
+        foreach ($media as $asset) {
+            try {
+                MediaAssetReferences::purge(
+                    $asset,
+                    fn (MediaAsset $row) => $this->mediaUploads->deleteAssetFile($row),
+                    withOtherColumns: true,
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    private function attachmentFailure(Throwable $e): Throwable
+    {
+        if ($e instanceof CdnMediaRefused) {
+            return ValidationException::withMessages(['attachments' => $e->userMessage()]);
+        }
+
+        if (! $e instanceof RuntimeException) {
+            return $e;
+        }
+
+        if ($e->getMessage() === 'image_dimensions_too_large') {
+            return ValidationException::withMessages(['attachments' => __('support.errors.attachment_too_large')]);
+        }
+
+        report($e);
+
+        return ValidationException::withMessages(['attachments' => __('support.errors.attachment_failed')]);
+    }
+
+    /**
+     * @return list<MediaAsset>
+     */
+    private function storeAttachments(string $ticketPublicId, mixed $attachments, User $user): array
     {
         if (! $this->hasAttachments($attachments)) {
-            return;
+            return [];
         }
 
         $this->validateSupportAttachments($attachments);
 
         $executionLimit = (int) ini_get('max_execution_time');
         $usesCdn = $this->mediaUploads->usesCdn();
+        $directory = 'support/'.$ticketPublicId;
+        $stored = [];
 
         foreach ($attachments as $file) {
             if (! $file instanceof UploadedFile || ! $file->isValid()) {
@@ -1077,19 +1159,17 @@ class SupportTicketService
                 @set_time_limit($executionLimit);
             }
 
-            // The CDN scans what it stores and assertStoredAssetIsClean() refuses every
-            // verdict but a clean one, so a second scan of the same bytes here buys
-            // nothing. A local-disk store has no scanner behind it and keeps this one.
-            if (! $usesCdn) {
-                $this->malwareScanner->assertClean($file);
-            }
-
             $mimeType = strtolower(trim((string) ($file->getMimeType() ?: $file->getClientMimeType() ?: '')));
-            $directory = 'support/'.$message->ticket->public_id;
-            $media = null;
 
             try {
-                $media = str_starts_with($mimeType, 'image/')
+                // The CDN scans what it stores and assertStoredAssetIsClean() refuses every
+                // verdict but a clean one, so a second scan of the same bytes here buys
+                // nothing. A local-disk store has no scanner behind it and keeps this one.
+                if (! $usesCdn) {
+                    $this->malwareScanner->assertClean($file);
+                }
+
+                $stored[] = $media = str_starts_with($mimeType, 'image/')
                     ? $this->imageUploads->storeUploadedImage(
                         refuseUnusable: true,
                         user: $user,
@@ -1143,22 +1223,14 @@ class SupportTicketService
                     );
 
                 $this->malwareScanner->assertStoredAssetIsClean($media);
-            } catch (CdnMediaRefused $e) {
-                throw ValidationException::withMessages(['attachments' => $e->userMessage()]);
-            } catch (ValidationException $e) {
-                if ($media instanceof MediaAsset) {
-                    $this->mediaUploads->deleteAssetFile($media);
-                    $media->forceDelete();
-                }
+            } catch (Throwable $e) {
+                $this->discardMedia($stored);
 
-                throw $e;
+                throw $this->attachmentFailure($e);
             }
-
-            SupportAttachment::query()->create([
-                'message_id' => $message->getKey(),
-                'media_id' => $media->getKey(),
-            ]);
         }
+
+        return $stored;
     }
 
     private function validateSupportAttachments(mixed $attachments): void

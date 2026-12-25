@@ -143,6 +143,8 @@ return [
         'assignment_forbidden' => 'Sie können keine Support-Tickets zuweisen.',
         'invalid_assignee' => 'Weisen Sie das Ticket einem Support-Mitarbeiter zu, der antworten kann.',
         'invalid_request_headers' => 'Die Anfrage-Header sind ungültig.',
+        'attachment_too_large' => 'Das Bild hat zu viele Pixel. Verkleinern Sie es und hängen Sie es erneut an.',
+        'attachment_failed' => 'Die Datei konnte nicht gespeichert werden, daher wurde die Nachricht nicht gesendet. Bitte versuchen Sie es gleich noch einmal.',
     ],
     'validation' => [
         'message_required' => 'Geben Sie eine Nachricht ein oder hängen Sie eine Datei an.',

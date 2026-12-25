@@ -143,6 +143,8 @@ return [
         'assignment_forbidden' => 'You cannot assign support tickets.',
         'invalid_assignee' => 'Assign the ticket to a support staff member who can reply.',
         'invalid_request_headers' => 'The request headers are invalid.',
+        'attachment_too_large' => 'The picture has too many pixels. Make it smaller and attach it again.',
+        'attachment_failed' => 'The file could not be saved, so the message was not sent. Please try again in a moment.',
     ],
     'validation' => [
         'message_required' => 'Enter a message or attach a file.',

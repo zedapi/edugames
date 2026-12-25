@@ -143,6 +143,8 @@ return [
         'assignment_forbidden' => "Murojaatlarni biriktirish huquqingiz yo'q.",
         'invalid_assignee' => 'Murojaatni faqat support javob berish huquqiga ega xodimga biriktirish mumkin.',
         'invalid_request_headers' => "So'rov headerlari noto'g'ri yuborilgan.",
+        'attachment_too_large' => "Rasmning piksel o'lchami juda katta. Uni kichraytirib, qaytadan ilova qiling.",
+        'attachment_failed' => "Fayl saqlanmadi, shuning uchun xabar yuborilmadi. Birozdan keyin qayta urinib ko'ring.",
     ],
     'validation' => [
         'message_required' => 'Xabar matnini kiriting yoki fayl ilova qiling.',
