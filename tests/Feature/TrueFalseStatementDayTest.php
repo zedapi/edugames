@@ -4,6 +4,7 @@ use App\Models\ContentSet;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameProjectionService;
+use App\Support\Json;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -176,6 +177,28 @@ it('ignores the statement day for a native true or false set', function (string 
         ->assertOk()
         ->assertJsonPath('data.correct', true);
 })->with(['2020-01-01', 'yesterday']);
+
+it('says that the page is out of date in the language of the page', function (string $locale, string $sentence, string $button): void {
+    $owner = User::factory()->create();
+    $this->travelTo(Carbon::parse('2026-12-26 00:01:00'));
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, ['language' => $locale]);
+    $url = '/'.$locale.'/games/true-false/'.$set->uuid;
+
+    expect($this->actingAs($owner)->get($url)->assertOk()->getContent())
+        ->toContain('checkStale: '.json_encode($sentence, Json::SCRIPT))
+        ->toContain('data-check-status-reload hidden>'.$button.'</button>');
+
+    $this->actingAs($owner)
+        ->postJson($url.'/check', ['question_id' => $set->items->first()->getKey(), 'answer' => true, 'statement_day' => '2026-12-24'])
+        ->assertStatus(409)
+        ->assertJsonPath('message', $sentence);
+})->with([
+    'uz' => ['uz', 'Sahifa eskirgan. Uni yangilang.', 'Yangilash'],
+    'en' => ['en', 'This page is out of date. Reload it.', 'Reload'],
+    'ru' => ['ru', 'Страница устарела. Обновите её.', 'Обновить'],
+    'de' => ['de', 'Diese Seite ist veraltet. Lade sie neu.', 'Neu laden'],
+    'es' => ['es', 'Esta página ya no está al día. Vuelve a cargarla.', 'Recargar'],
+]);
 
 it('puts the day on a projected page without the answers', function (): void {
     $owner = User::factory()->create();

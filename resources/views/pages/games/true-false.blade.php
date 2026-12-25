@@ -88,6 +88,7 @@
     <div class="check-status" id="checkStatus" role="status" aria-live="polite" hidden>
         <x-menu.icon name="warning" aria-hidden="true" />
         <span data-check-status-text></span>
+        <button type="button" class="check-status__reload" data-check-status-reload hidden>{{ __('true_false.play.reload') }}</button>
     </div>
 
     <template data-icon-template="x"><x-menu.icon name="x" aria-hidden="true" /></template>

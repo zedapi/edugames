@@ -26,5 +26,6 @@ return [
         'question_alt' => 'Pregunta',
         'check_failed' => 'No se pudo comprobar la respuesta. Inténtalo de nuevo.',
         'check_stale' => 'Esta página ya no está al día. Vuelve a cargarla.',
+        'reload' => 'Recargar',
     ],
 ];

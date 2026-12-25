@@ -26,5 +26,6 @@ return [
         'question_alt' => 'Question',
         'check_failed' => 'Could not check the answer. Try again.',
         'check_stale' => 'This page is out of date. Reload it.',
+        'reload' => 'Reload',
     ],
 ];
