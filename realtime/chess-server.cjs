@@ -96,7 +96,7 @@ function buildConfig(env) {
     redisDb: toInt(env.REDIS_DB, 0, 0, 15),
     redisTimeoutMs: toInt(env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
     trustedProxyHops: toInt(env.CHESS_TRUSTED_PROXY_HOPS, 1, 0, 10),
-    maxSocketsPerIdentity: resolveSocketsPerIdentity(env.CHESS_MAX_SOCKETS_PER_IDENTITY),
+    maxSocketsPerIdentity: resolveSocketsPerIdentity(env.CHESS_MAX_SOCKETS_PER_IDENTITY, 10),
     laravelTimeoutMs: toInt(env.CHESS_LARAVEL_TIMEOUT_MS, 5000, 200, 30000),
     timing: {
       ...TIMING,

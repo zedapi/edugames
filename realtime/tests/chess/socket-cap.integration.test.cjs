@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("./support/gate.cjs");
 const { inProcess, mintToken, user, SOCKET_PATH } = require("./support/harness.cjs");
-const { goSilent, track, until } = require("../support/live-sockets.cjs");
+const { track, until } = require("../support/live-sockets.cjs");
 const { buildConfig } = require("../../chess-server.cjs");
 
 async function start(t, limit) {
@@ -49,21 +49,23 @@ test("refused chess handshakes do not use up places", async (t) => {
   assert.equal(await open(7).settled, "connected");
 });
 
-test("a class on one chess account returns while its lost connections are still open on the server", async (t) => {
+test("by default the tenth chess connection of an account opens and the eleventh is refused", async (t) => {
   const { io, open } = await start(t, "");
-  const lost = Array.from({ length: 30 }, (_, index) => open(7, { sid: "seat-" + index }));
-  assert.deepEqual(new Set(await Promise.all(lost.map((client) => client.settled))), new Set(["connected"]));
-  lost.forEach(goSilent);
+  const held = Array.from({ length: 10 }, (_, index) => open(7, { sid: "seat-" + index }));
+  assert.deepEqual(new Set(await Promise.all(held.map((client) => client.settled))), new Set(["connected"]));
 
-  const returned = await Promise.all(lost.map((_, index) => open(7, { sid: "seat-" + index }).settled));
-  assert.deepEqual(new Set(returned), new Set(["connected"]));
-  assert.equal(io.sockets.sockets.size, 60);
-  assert.equal(await open(7).settled, "too_many_connections");
+  assert.equal(await open(7, { sid: "seat-10" }).settled, "too_many_connections");
+  assert.equal(await open(8).settled, "connected");
+  assert.equal(io.sockets.sockets.size, 11);
+  for (const client of held) {
+    assert.equal(client.connected, true);
+    assert.equal((await client.timeout(3000).emitWithAck("session:refresh", { token: "" })).code, "unauthorized");
+  }
 });
 
 test("the chess limit falls back to the default when it is empty or unreadable", () => {
   for (const value of [undefined, "", "0", "-3", "unlimited"]) {
-    assert.equal(buildConfig({ CHESS_MAX_SOCKETS_PER_IDENTITY: value }).maxSocketsPerIdentity, 60);
+    assert.equal(buildConfig({ CHESS_MAX_SOCKETS_PER_IDENTITY: value }).maxSocketsPerIdentity, 10);
   }
   assert.equal(buildConfig({ CHESS_MAX_SOCKETS_PER_IDENTITY: "25" }).maxSocketsPerIdentity, 25);
 });

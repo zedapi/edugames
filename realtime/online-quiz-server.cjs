@@ -484,7 +484,7 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeoutMs: toInt(process.env.REDIS_TIMEOUT_MS, 1500, 200, 10000),
   trustedProxyHops: toInt(process.env.ONLINE_QUIZ_TRUSTED_PROXY_HOPS, 1, 0, 10),
-  maxSocketsPerIdentity: resolveSocketsPerIdentity(process.env.ONLINE_QUIZ_MAX_SOCKETS_PER_IDENTITY),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(process.env.ONLINE_QUIZ_MAX_SOCKETS_PER_IDENTITY, 60),
   maxRoomsPerIdentity: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS_PER_IDENTITY, 1, 1, 20),
   maxRooms: toInt(process.env.ONLINE_QUIZ_MAX_ROOMS, 500, 1, 20000),
   maxPlayersPerRoom: toInt(process.env.ONLINE_QUIZ_MAX_PLAYERS_PER_ROOM, 100, 2, 1000),

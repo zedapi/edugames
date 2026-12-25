@@ -4,10 +4,10 @@ const DEFAULT_SOCKETS_PER_IDENTITY = 60;
 const MAX_SOCKETS_PER_IDENTITY = 1000;
 const TOO_MANY_CONNECTIONS = "too_many_connections";
 
-function resolveSocketsPerIdentity(value) {
+function resolveSocketsPerIdentity(value, fallback = DEFAULT_SOCKETS_PER_IDENTITY) {
   const text = String(value == null ? "" : value).trim();
   const parsed = /^[0-9]+$/.test(text) ? Number(text) : 0;
-  if (parsed < 1) return DEFAULT_SOCKETS_PER_IDENTITY;
+  if (parsed < 1) return fallback;
 
   return Math.min(parsed, MAX_SOCKETS_PER_IDENTITY);
 }
@@ -34,8 +34,6 @@ function admitSocket(io, socket, claims, limit) {
 }
 
 module.exports = {
-  DEFAULT_SOCKETS_PER_IDENTITY,
-  MAX_SOCKETS_PER_IDENTITY,
   TOO_MANY_CONNECTIONS,
   admitSocket,
   resolveSocketsPerIdentity,
