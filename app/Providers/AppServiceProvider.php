@@ -74,9 +74,11 @@ use App\Services\Materials\AiMaterialAttemptState;
 use App\Support\ApiResponse;
 use App\Support\GuestBinding;
 use App\Support\RequestCountry;
+use App\Support\SchedulerHeartbeat;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Vite as ViteManager;
@@ -214,6 +216,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PasswordReset::class, FinalizePasswordReset::class);
 
         Event::listen(MessageSending::class, ApplyMailReturnPath::class);
+
+        Event::listen(CommandFinished::class, SchedulerHeartbeat::class);
 
         RateLimiter::for('auth.login', function (Request $request) {
             $login = app(LoginUserResolver::class)->bucketKey((string) $request->input('username', 'guest')) ?: 'guest';
@@ -1147,6 +1151,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Schedule::command('media:prune-orphans')
             ->monthlyOn(1, '04:30')
+            ->withoutOverlapping(120);
+
+        Schedule::command('media:prune-orphans --disk=cdn')
+            ->monthlyOn(1, '04:40')
             ->withoutOverlapping(120);
     }
 

@@ -134,6 +134,7 @@
                                         <input
                                             id="oqHostName"
                                             type="text"
+                                            class="ym-disable-keys"
                                             maxlength="24"
                                             placeholder="{{ __('online-quiz.live.host_name_placeholder') }}"
                                             value=""
@@ -230,7 +231,7 @@
 
                                     <label>
                                         <span><x-menu.icon name="user-profile" class="oq-icon" aria-hidden="true" /> {{ __('online-quiz.live.join_name') }}</span>
-                                        <input id="oqPlayerName" type="text" minlength="1" maxlength="24" placeholder="{{ __('online-quiz.live.join_name_placeholder') }}">
+                                        <input id="oqPlayerName" type="text" class="ym-disable-keys" minlength="1" maxlength="24" placeholder="{{ __('online-quiz.live.join_name_placeholder') }}">
                                         <small class="oq-field-note hidden" id="oqJoinNameHint" aria-live="polite">{{ __('online-quiz.live.join_name_hint') }}</small>
                                     </label>
 

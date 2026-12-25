@@ -7,6 +7,8 @@ use App\Models\DailyUserActivityStat;
 use App\Models\User;
 use App\Services\Analytics\DailyAnalyticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 
@@ -358,4 +360,132 @@ it('folds the whole day when a user and a set it counted were hard-deleted befor
         ->and($orphanedLogins->user_id)->toBeNull()
         ->and($keptLogins->user_id)->toBe($kept->getKey())
         ->and(DailyGameCountryStat::query()->where('country_code', 'UZ')->value('plays_count'))->toBe(4);
+});
+
+function outsideTheTestTransaction(Closure $run): void
+{
+    expect(config('database.default'))->toBe('sqlite')
+        ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
+
+    DB::rollBack();
+
+    try {
+        expect(DB::transactionLevel())->toBe(0);
+        $run();
+    } finally {
+        RefreshDatabaseState::$migrated = false;
+        RefreshDatabaseState::$inMemoryConnections = [];
+    }
+}
+
+/**
+ * @return array{games: array<string, string>, activities: array<string, string>, countries: array<string, string>}
+ */
+function manyDailyFields(ContentSet $set): array
+{
+    $fields = ['games' => [], 'activities' => [], 'countries' => []];
+
+    foreach (range(1, 230) as $number) {
+        $fields['games']['free_game|game-'.$number.'||0'] = '2';
+        $fields['activities']['guest-'.$number.'|0|login_failure|'] = '3';
+        $fields['countries']['free_game|game-'.$number.'|UZ'] = '2';
+    }
+
+    $fields['games']['content_set|tug-of-war|'.$set->getKey().'|'.$set->getKey()] = '9';
+
+    return $fields;
+}
+
+function fakeDailyHashes(string $dateKey, array $fields): void
+{
+    Redis::shouldReceive('hGetAll')->with('analytics:daily-game:'.$dateKey)->andReturn($fields['games']);
+    Redis::shouldReceive('hGetAll')->with('analytics:user-activity:'.$dateKey)->andReturn($fields['activities']);
+    Redis::shouldReceive('hGetAll')->with('analytics:daily-country:'.$dateKey)->andReturn($fields['countries']);
+    Redis::shouldReceive('hGetAll')->with('analytics:user-country:'.$dateKey)->andReturn([]);
+}
+
+function flushTestSet(): ContentSet
+{
+    return ContentSet::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'uuid' => (string) Str::uuid(),
+        'owner_id' => User::factory()->create()->getKey(),
+        'type' => 'tug-of-war',
+        'title' => 'Physics sprint',
+        'slug' => 'physics-sprint-'.Str::lower(Str::random(6)),
+        'visibility' => 'public',
+        'status' => 'published',
+        'items_count' => 0,
+        'plays_count' => 0,
+    ]);
+}
+
+it('reaches the same totals when a batch is retried as in a run without a failure', function (): void {
+    outsideTheTestTransaction(function (): void {
+        $set = flushTestSet();
+        $fields = manyDailyFields($set);
+        $clean = now()->toImmutable()->startOfDay()->subDays(2);
+        $retried = $clean->addDay();
+        fakeDailyHashes($clean->format('Ymd'), $fields);
+        fakeDailyHashes($retried->format('Ymd'), $fields);
+        flushSketchPipeline();
+        $analytics = app(DailyAnalyticsService::class);
+
+        $expected = $analytics->flush($clean);
+        $cleanPlays = (int) $set->fresh()->plays_count;
+
+        $failures = [];
+        $created = [];
+
+        foreach ([DailyGameStat::class, DailyUserActivityStat::class, DailyGameCountryStat::class] as $model) {
+            $created[$model] = 0;
+            $model::created(function () use ($model, &$created, &$failures): void {
+                if (++$created[$model] === 215) {
+                    $failures[] = $model;
+
+                    throw new PDOException('Deadlock found when trying to get lock; try restarting transaction');
+                }
+            });
+        }
+
+        expect($analytics->flush($retried))->toBe($expected)
+            ->and($failures)->toHaveCount(3)
+            ->and($expected['game_stats'])->toBe(469)
+            ->and($expected['user_activities'])->toBe(690)
+            ->and($expected['country_stats'])->toBe(460)
+            ->and($cleanPlays)->toBe(9)
+            ->and((int) $set->fresh()->plays_count)->toBe(18);
+
+        foreach ([$clean, $retried] as $day) {
+            expect((int) DailyGameStat::query()->where('stat_date', $day)->sum('plays_count'))->toBe(469)
+                ->and((int) DailyUserActivityStat::query()->where('stat_date', $day)->sum('total_count'))->toBe(690)
+                ->and((int) DailyGameCountryStat::query()->where('stat_date', $day)->sum('plays_count'))->toBe(460);
+        }
+    });
+});
+
+it('keeps the finished batches of a day that stops halfway and completes it on the next run', function (): void {
+    outsideTheTestTransaction(function (): void {
+        $set = flushTestSet();
+        $date = now()->toImmutable()->startOfDay()->subDay();
+        fakeDailyHashes($date->format('Ymd'), manyDailyFields($set));
+        flushSketchPipeline();
+        $analytics = app(DailyAnalyticsService::class);
+        $broken = true;
+        DailyGameStat::created(function (DailyGameStat $row) use (&$broken): void {
+            if ($broken && $row->game_key === 'game-215') {
+                throw new RuntimeException('stopped');
+            }
+        });
+
+        expect(fn () => $analytics->flush($date))->toThrow(RuntimeException::class, 'stopped')
+            ->and(DailyGameStat::query()->where('stat_date', $date)->count())->toBe(200)
+            ->and((int) $set->fresh()->plays_count)->toBe(0);
+
+        $broken = false;
+
+        expect($analytics->flush($date)['game_stats'])->toBe(69)
+            ->and((int) DailyGameStat::query()->where('stat_date', $date)->sum('plays_count'))->toBe(469)
+            ->and((int) $set->fresh()->plays_count)->toBe(9);
+    });
 });

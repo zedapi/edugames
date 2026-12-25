@@ -838,7 +838,7 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
       row.dataset.index = String(index);
       row.innerHTML = `
         <input
-          class="zk-settings-team-name"
+          class="zk-settings-team-name ym-disable-keys"
           type="text"
           value="${escapeHtml(team.name)}"
           data-index="${index}"

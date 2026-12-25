@@ -67,6 +67,7 @@ it('schedules every recurring maintenance task with the expected cron expression
     'notification delivery dispatch' => ['notifications:dispatch-pending-deliveries', '*/5 * * * *'],
     'geoip database update' => ['geoip:update', '45 4 * * 3'],
     'media orphan prune' => ['media:prune-orphans', '30 4 1 * *'],
+    'CDN media orphan report' => ['media:prune-orphans --disk=cdn', '40 4 1 * *'],
     'library event retention' => ['library:prune-events', '35 4 * * *'],
     'user country retention' => ['analytics:prune-user-country-stats --apply', '55 4 * * *'],
     'audit log retention' => ['audit:prune-user-logs', '5 4 * * *'],
@@ -99,7 +100,17 @@ it('registers every scheduled task the application declares', function (): void 
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(46);
+    expect($registered)->toBe(47);
+});
+
+it('runs every scheduled media sweep as a report only', function (): void {
+    $sweeps = array_filter(scheduledEvents(), fn (Event $event): bool => str_contains((string) $event->command, 'media:prune-orphans'));
+
+    expect($sweeps)->toHaveCount(2);
+
+    foreach ($sweeps as $event) {
+        expect((string) $event->command)->not->toContain('--apply');
+    }
 });
 
 /**

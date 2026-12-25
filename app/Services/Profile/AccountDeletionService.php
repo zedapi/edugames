@@ -706,6 +706,7 @@ class AccountDeletionService
 
         $this->purgeTrashedSets($userId);
         $this->purgePrivateReadingPassages($userId);
+        $this->blankTrashedPublicPassages($userId);
 
         if ($this->hasColumns('saved_items', ['user_id'])) {
             DB::table('saved_items')->where('user_id', $userId)->delete();
@@ -759,6 +760,20 @@ class AccountDeletionService
         }
 
         $this->deleteByIds('reading_passages', 'id', $passageIds);
+    }
+
+    // The row stays: other readers' results cascade from it.
+    private function blankTrashedPublicPassages(int $userId): void
+    {
+        if (! $this->hasColumns('reading_passages', ['user_id', 'visibility', 'title', 'body', 'cover_media_id', 'deleted_at'])) {
+            return;
+        }
+
+        DB::table('reading_passages')
+            ->where('user_id', $userId)
+            ->where('visibility', 'public')
+            ->whereNotNull('deleted_at')
+            ->update(['title' => '', 'body' => '', 'cover_media_id' => null]);
     }
 
     /**
