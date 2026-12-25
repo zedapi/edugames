@@ -314,7 +314,11 @@ it('keeps an administrator who has entered as a user from rewriting that user\'s
         'admin.impersonator_name' => $administrator->name,
         'admin.impersonation_target_id' => $reader->getKey(),
     ]);
-    runEndCorrect($passage, $probe, runEndMarks(5))->assertForbidden();
+    runEndCorrect($passage, $probe, runEndMarks(5))
+        ->assertStatus(403)
+        ->assertJsonPath('code', 'impersonation_blocked')
+        ->assertJsonPath('message_key', 'common.impersonation.blocked')
+        ->assertJsonPath('message', __('common.impersonation.blocked', [], 'uz'));
 
     expect(ReadingProbe::query()->sole()->getAttributes())->toBe($stored)
         ->and(AdminAuditLog::query()->where('action', 'user.impersonation_critical_action_blocked')->count())->toBe(1);

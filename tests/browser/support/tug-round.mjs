@@ -72,7 +72,7 @@ export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = fa
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(questions) });
         }
 
-        if (server && ['/start', '/results'].includes(url.pathname)) {
+        if (server && ['/start', '/results', '/rounds'].includes(url.pathname) && server[url.pathname.slice(1)]) {
             const { status = 200, body = {} } = await server[url.pathname.slice(1)]();
 
             return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
