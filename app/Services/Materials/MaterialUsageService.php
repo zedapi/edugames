@@ -262,7 +262,14 @@ class MaterialUsageService
                 return false;
             }
 
-            $usage = $this->usageRecord($user, $subscription, $feature, $scope);
+            $usage = FeatureUsage::query()
+                ->whereKey($this->usageRecord($user, $subscription, $feature, $scope)->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $usage instanceof FeatureUsage) {
+                return false;
+            }
 
             // A consume that spent a credit left `used_count` untouched, so decrementing it here
             // would refund a plan allowance that was never taken and let the limit be exceeded
