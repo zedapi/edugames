@@ -703,6 +703,18 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
             ->whereNumber('subject')
             ->name('games.online-quiz.subjects.reports');
 
+        Route::get('/games/online-quiz/reports', [OnlineQuizController::class, 'hostedReports'])
+            ->name('games.online-quiz.reports.index');
+
+        Route::get('/games/online-quiz/reports/{room}', [OnlineQuizController::class, 'hostedReport'])
+            ->where('room', '[0-9]{1,18}')
+            ->name('games.online-quiz.reports.show');
+
+        Route::delete('/games/online-quiz/reports/{room}', [OnlineQuizController::class, 'destroyHostedReport'])
+            ->middleware(['impersonation.critical', 'throttle:games.play'])
+            ->where('room', '[0-9]{1,18}')
+            ->name('games.online-quiz.reports.destroy');
+
         Route::post('/games/online-quiz/subjects/{subject}/questions', [OnlineQuizController::class, 'saveQuestion'])
             ->middleware('subscription.active', 'throttle:games.create')
             ->whereNumber('subject')
@@ -938,6 +950,11 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/games/speed-reading/history', [SpeedReadingController::class, 'history'])
         ->middleware('auth')
         ->name('games.speed-reading.history');
+
+    Route::delete('/games/speed-reading/history/{probe}', [SpeedReadingController::class, 'destroyProbe'])
+        ->middleware(['auth', 'impersonation.critical', 'throttle:games.play'])
+        ->whereUuid('probe')
+        ->name('games.speed-reading.history.destroy');
 
     Route::get('/games/speed-reading/create', [SpeedReadingController::class, 'create'])
         ->middleware('auth', 'subscription.active')

@@ -170,6 +170,9 @@ return [
         'deleted_passage' => 'Texto eliminado',
         'read_aloud' => 'En voz alta',
         'read_aloud_hint' => 'Marcado por el ordenador al escuchar',
+        'delete_action' => 'Eliminar lectura',
+        'delete_title' => '¿Eliminar esta lectura?',
+        'delete_body' => 'El nombre del lector, la velocidad y la precisión se eliminarán de forma permanente, junto con la grabación de voz si se guardó.',
     ],
 
     'list' => [
@@ -189,6 +192,7 @@ return [
         'saved' => 'El resultado se ha guardado.',
         'passage_saved' => 'El texto se ha guardado.',
         'passage_deleted' => 'El texto se ha eliminado.',
+        'reading_deleted' => 'La lectura se ha eliminado.',
     ],
 
     'speech' => [

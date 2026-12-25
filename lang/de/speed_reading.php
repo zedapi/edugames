@@ -170,6 +170,9 @@ return [
         'deleted_passage' => 'Gelöschter Text',
         'read_aloud' => 'Vorgelesen',
         'read_aloud_hint' => 'Vom Computer beim Zuhören markiert',
+        'delete_action' => 'Messung löschen',
+        'delete_title' => 'Diese Messung löschen?',
+        'delete_body' => 'Der Name der lesenden Person, das Tempo und die Genauigkeit werden endgültig gelöscht, ebenso die Sprachaufnahme, falls eine gespeichert wurde.',
     ],
 
     'list' => [
@@ -189,6 +192,7 @@ return [
         'saved' => 'Das Ergebnis ist gespeichert.',
         'passage_saved' => 'Der Text ist gespeichert.',
         'passage_deleted' => 'Der Text ist gelöscht.',
+        'reading_deleted' => 'Die Messung ist gelöscht.',
     ],
 
     'speech' => [

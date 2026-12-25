@@ -2,6 +2,7 @@
 
 namespace App\Services\Reading;
 
+use App\Jobs\DeleteSpeechRecording;
 use App\Models\EducationGrade;
 use App\Models\MediaAsset;
 use App\Models\ReadingPassage;
@@ -261,6 +262,30 @@ class ReadingPassageService
             ->latest('submitted_at')
             ->paginate($perPage)
             ->withQueryString();
+    }
+
+    public function deleteProbe(User $user, string $publicId): void
+    {
+        $probe = ReadingProbe::query()
+            ->where('public_id', $publicId)
+            ->where('user_id', $user->getKey())
+            ->firstOrFail();
+        $requestId = $this->requestId($probe->speech_request_id);
+
+        $probe->delete();
+
+        if ($requestId === null || ! DeleteSpeechRecording::configured()) {
+            return;
+        }
+
+        try {
+            DeleteSpeechRecording::dispatch($requestId);
+        } catch (Throwable $exception) {
+            Log::error('speech.record_delete_not_completed', [
+                'request_id' => $requestId,
+                'exception' => $exception::class,
+            ]);
+        }
     }
 
     /**

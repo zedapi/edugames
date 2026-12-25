@@ -4,9 +4,37 @@
     @php
         $hubUrl = route('games.speed-reading.hub', ['locale' => $locale]);
         $cellClass = 'px-4 py-3 align-middle';
+        $deleteButtonClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-error-200 text-error-600 transition hover:bg-error-50 dark:border-error-500/30 dark:text-error-300 dark:hover:bg-error-500/10';
+        $deleteUrl = static fn (\App\Models\ReadingProbe $probe): string => route('games.speed-reading.history.destroy', array_filter([
+            'locale' => $locale,
+            'probe' => $probe->public_id,
+            'page' => $probes->currentPage() > 1 ? $probes->currentPage() : null,
+        ]));
+        $deleteLabel = static fn (\App\Models\ReadingProbe $probe): string => implode(' · ', array_filter([
+            $probe->passage->title ?? __('speed_reading.history.deleted_passage'),
+            $probe->reader_name,
+            $probe->submitted_at?->translatedFormat('d.m.Y H:i'),
+        ]));
     @endphp
 
-    <div class="dashboard-page">
+    @include('partials.form-feedback')
+
+    <div
+        class="dashboard-page"
+        x-data="{
+            deleteModalOpen: false,
+            deleteAction: '',
+            deleteTitle: '',
+            openDeleteModal(action, title) {
+                this.deleteAction = action;
+                this.deleteTitle = title;
+                this.deleteModalOpen = true;
+            },
+            closeDeleteModal() {
+                this.deleteModalOpen = false;
+            },
+        }"
+    >
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
                 {{-- A second-level page: the header tile is the one route back to the
@@ -59,6 +87,15 @@
                                             </p>
                                         @endif
                                     </div>
+                                    <button
+                                        type="button"
+                                        class="{{ $deleteButtonClass }}"
+                                        aria-label="{{ __('speed_reading.history.delete_action') }}: {{ $deleteLabel($probe) }}"
+                                        title="{{ __('speed_reading.history.delete_action') }}"
+                                        x-on:click="openDeleteModal(@js($deleteUrl($probe)), @js($deleteLabel($probe)))"
+                                    >
+                                        <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
+                                    </button>
                                 </div>
 
                                 <div class="mt-3 grid grid-cols-2 gap-2">
@@ -87,6 +124,7 @@
                                     @endif
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.wcpm') }}</th>
                                     <th scope="col" class="{{ $cellClass }} text-right">{{ __('speed_reading.history.accuracy') }}</th>
+                                    <th scope="col" class="{{ $cellClass }}"><span class="sr-only">{{ __('speed_reading.history.delete_action') }}</span></th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -122,6 +160,17 @@
                                         @endif
                                         <td class="{{ $cellClass }} text-right font-semibold tabular-nums">{{ $probe->wcpm }}</td>
                                         <td class="{{ $cellClass }} text-right tabular-nums">{{ $probe->accuracy }}%</td>
+                                        <td class="{{ $cellClass }} text-right">
+                                            <button
+                                                type="button"
+                                                class="{{ $deleteButtonClass }}"
+                                                aria-label="{{ __('speed_reading.history.delete_action') }}: {{ $deleteLabel($probe) }}"
+                                                title="{{ __('speed_reading.history.delete_action') }}"
+                                                x-on:click="openDeleteModal(@js($deleteUrl($probe)), @js($deleteLabel($probe)))"
+                                            >
+                                                <x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" />
+                                            </button>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -137,5 +186,14 @@
                 @endif
             @endif
         </section>
+
+        @if ($probes->isNotEmpty())
+            @include('pages.games.partials.hub-delete-modal', [
+                'titleId' => 'delete-reading-modal-title',
+                'modalTitle' => __('speed_reading.history.delete_title'),
+                'modalDescription' => __('speed_reading.history.delete_body'),
+                'confirmLabel' => __('speed_reading.actions.delete'),
+            ])
+        @endif
     </div>
 @endsection

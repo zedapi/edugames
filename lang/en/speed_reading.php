@@ -170,6 +170,9 @@ return [
         'deleted_passage' => 'Deleted passage',
         'read_aloud' => 'Read aloud',
         'read_aloud_hint' => 'Marked by the computer as it listened',
+        'delete_action' => 'Delete reading',
+        'delete_title' => 'Delete this reading?',
+        'delete_body' => 'The reader\'s name, the speed and the accuracy will be deleted permanently, together with the voice recording if one was saved.',
     ],
 
     'list' => [
@@ -189,6 +192,7 @@ return [
         'saved' => 'The result is saved.',
         'passage_saved' => 'The passage is saved.',
         'passage_deleted' => 'The passage is deleted.',
+        'reading_deleted' => 'The reading is deleted.',
     ],
 
     'speech' => [

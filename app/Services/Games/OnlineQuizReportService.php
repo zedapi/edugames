@@ -4,13 +4,14 @@ namespace App\Services\Games;
 
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class OnlineQuizReportService
 {
     /**
-     * Upper bound on the number of past sessions a single subject report loads
+     * Upper bound on the number of past sessions a single report loads
      * (with their players, answers, and question stats) into memory. Realistic
      * hosts stay well under this; the cap only guards against a pathological
      * history and keeps the report to the most recent sessions.
@@ -19,9 +20,27 @@ class OnlineQuizReportService
 
     public function subjectReport(OnlineQuizSubject $subject, User $user, ?int $selectedRoomId = null): array
     {
-        $rooms = DB::table('online_quiz_rooms')
-            ->where('subject_id', $subject->getKey())
-            ->where('host_user_id', $user->getKey())
+        return $this->report($this->hostedRooms($user)->where('subject_id', $subject->getKey()), $selectedRoomId);
+    }
+
+    public function hostedReport(User $user): array
+    {
+        return $this->report($this->hostedRooms($user));
+    }
+
+    public function hostedSessionReport(User $user, int $roomId): array
+    {
+        return $this->report($this->hostedRooms($user)->where('id', $roomId), $roomId);
+    }
+
+    private function hostedRooms(User $user): Builder
+    {
+        return DB::table('online_quiz_rooms')->where('host_user_id', $user->getKey());
+    }
+
+    private function report(Builder $query, ?int $selectedRoomId = null): array
+    {
+        $rooms = $query
             ->orderByDesc('created_at')
             ->limit(self::MAX_REPORT_SESSIONS)
             ->get([
@@ -154,6 +173,7 @@ class OnlineQuizReportService
             return [
                 'id' => (int) $room->id,
                 'room_pin' => (string) $room->room_pin,
+                'set_name' => (string) $room->subject_name,
                 'status' => (string) $room->status,
                 'status_label' => $this->statusLabel((string) $room->status),
                 'total_questions' => (int) $room->total_questions,
@@ -337,6 +357,7 @@ class OnlineQuizReportService
         return [
             'id' => (int) $room->id,
             'room_pin' => (string) $room->room_pin,
+            'set_name' => (string) $room->subject_name,
             'status' => (string) $room->status,
             'status_label' => $this->statusLabel((string) $room->status),
             'total_questions' => (int) $room->total_questions,
