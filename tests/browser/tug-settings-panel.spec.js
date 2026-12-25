@@ -405,7 +405,11 @@ test.describe('the settings card on a phone', () => {
         await openRound(page);
         const box = await page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] }).boundingBox();
 
-        await page.touchscreen.tap(box.x + 2, box.y + box.height / 2);
+        const touch = await page.context().newCDPSession(page);
+        const at = { x: box.x + 2, y: box.y + box.height / 2 };
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        await page.waitForTimeout(70);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
         await expect(page.locator('#leftScore')).toHaveText('1');
     });

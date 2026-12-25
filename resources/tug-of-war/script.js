@@ -326,6 +326,14 @@ class TugOfWarGame {
         RESULT_GUARD_MS,
       );
     }
+    const gate = document.querySelector("[data-guest-gate]");
+    if (gate) {
+      ignoreEarlyPresses(
+        gate,
+        () => performance.now() - (this.guestGateOpenedAt ?? -Infinity),
+        RESULT_GUARD_MS,
+      );
+    }
   }
 
   getGameMode() {
@@ -3440,6 +3448,7 @@ class TugOfWarGame {
     this.pendingGuestGate = null;
 
     if (pending) {
+      this.guestGateOpenedAt = performance.now();
       guestGate()?.apply(pending);
     }
   }

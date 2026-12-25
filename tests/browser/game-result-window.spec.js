@@ -338,6 +338,7 @@ test.describe('the end of a round', () => {
             expect(await gate.evaluate((node) => node.contains(document.activeElement))).toBe(true);
         }
 
+        await page.waitForTimeout(700);
         await page.locator('[data-guest-gate-dismiss]').click();
         await expect(gate).toBeHidden();
         await expect(winner(page)).toBeVisible();
@@ -408,6 +409,29 @@ test.describe('the end of a round', () => {
         await expect(page.locator('#startScreen')).toBeVisible();
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
         await expect(winner(page)).toBeHidden();
+        const film = page.locator('#blueWinVideo');
+        await film.evaluate((video) => { video.dispatchEvent(new Event('canplay')); });
+        expect(await film.evaluate((video) => video.style.display)).not.toBe('block');
+    });
+
+    test('takes the confetti of a round away with it', async ({ page }) => {
+        await openRound(page);
+        await winRound(page);
+        await expect(page.locator('.confetti').first()).toBeAttached();
+        const left = await page.evaluate(async () => {
+            const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+            const pieces = () => document.querySelectorAll('.confetti').length;
+            const button = document.querySelector('#playAgainBtn');
+            while (! document.querySelector('#winnerDisplay').hidden) {
+                button.click();
+                await wait(20);
+            }
+            const before = pieces();
+            await wait(400);
+
+            return [before, pieces()];
+        });
+        expect(left).toEqual([0, 0]);
     });
 
     test('leaves Escape and Tab to a panel opened beside it', async ({ page }) => {
@@ -617,6 +641,31 @@ test.describe('the end of a round', () => {
 
         expect(await page.evaluate(() => window.gateAtOnce)).toBe(false);
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+    });
+
+    test('takes no press meant for the window on the gate that covers it', async ({ page }) => {
+        await openRound(page, { server: {
+            start: () => ({ body: { round_token: 'r'.repeat(40), guest_gate: { ...STATE, variant: 'soft', blocked: false } } }),
+            results: () => ({ body: { ok: true, counted: true } }),
+        } });
+        await page.evaluate(() => {
+            const gate = document.querySelector('[data-guest-gate]');
+            new MutationObserver((list, observer) => {
+                if (gate.hidden) return;
+                observer.disconnect();
+                setTimeout(() => {
+                    gate.click();
+                    window.pressed = true;
+                }, 100);
+            }).observe(gate, { attributes: true });
+        });
+        await winRound(page);
+        await page.waitForFunction(() => window.pressed, null, { timeout: 5_000 });
+        await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+
+        await page.waitForTimeout(700);
+        await page.evaluate(() => document.querySelector('[data-guest-gate]').click());
+        await expect(page.locator('[data-guest-gate-dialog]')).toBeHidden();
     });
 
     test('the word for a draw is whole on the lowest phone in five languages', async ({ page }) => {
