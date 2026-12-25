@@ -3,6 +3,7 @@
         class="edugames-cookie-consent"
         hidden
         role="region"
+        lang="{{ str_replace('_', '-', app()->getLocale()) }}"
         aria-label="{{ __('cookie.consent.region_label') }}"
     >
         <div class="edugames-cookie-consent__card">

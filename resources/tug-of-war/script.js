@@ -372,6 +372,8 @@ class TugOfWarGame {
     hint.hidden = text === "";
     hint.textContent = text;
     hint.dataset.tone = tone;
+
+    if (text) window.requestAnimationFrame(() => hint.scrollIntoView({ block: "nearest" }));
   }
 
   setPromptType(side, kind) {
@@ -481,6 +483,7 @@ class TugOfWarGame {
 
     const onViewportChange = () => this.scheduleViewportRefresh();
     window.addEventListener("resize", onViewportChange);
+    window.addEventListener("resize", () => this.keepTypedTeamNameInView());
     window.addEventListener("orientationchange", onViewportChange);
 
     // The cookie banner widens --gvc-reserve from JS, which changes the shell's
@@ -544,6 +547,12 @@ class TugOfWarGame {
       touch.clientY >= rect.top &&
       touch.clientY <= rect.bottom
     );
+  }
+
+  keepTypedTeamNameInView() {
+    if (document.activeElement?.matches("#startScreen .team-box input")) {
+      document.activeElement.scrollIntoView({ block: "nearest" });
+    }
   }
 
   scheduleViewportRefresh() {
@@ -1261,7 +1270,7 @@ class TugOfWarGame {
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Tab" && this.isSetupDialogOpen()) {
+      if (event.key === "Tab" && this.isSetupDialogOpen() && !this.isGuestGateOpen()) {
         this.trapSetupDialogFocus(event);
       }
     });
@@ -1281,6 +1290,10 @@ class TugOfWarGame {
     this.updateZoomControls();
     this.updateFullscreenIcon();
     this.syncViewControlsMode();
+  }
+
+  isGuestGateOpen() {
+    return document.body.classList.contains("guest-gate-open");
   }
 
   isSetupDialogOpen() {
@@ -1340,7 +1353,7 @@ class TugOfWarGame {
       return;
     }
 
-    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+    if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
       event.preventDefault();
       (flags[flags.length - 1] || last).focus();
       return;
@@ -1369,6 +1382,8 @@ class TugOfWarGame {
     window.edugamesCookieConsent?.place("over", this.elements.startModalContent);
 
     window.requestAnimationFrame(() => {
+      if (this.isGuestGateOpen()) return;
+
       const first = this.setupDialogFocusableElements()[0];
       (first || this.elements.startModalContent)?.focus();
     });
