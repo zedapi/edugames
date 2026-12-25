@@ -40,7 +40,13 @@
                     class="lr-brand__logo" width="2204" height="355">
             </a>
 
-            <h1 class="lr-title" title="{{ $book->title }}">{{ $book->title }}</h1>
+            <div class="lr-heading">
+                <h1 class="lr-title" title="{{ $book->title }}">{{ $book->title }}</h1>
+
+                @if ($readerContext !== null)
+                    <p class="lr-context" title="{{ $readerContext }}">{{ $readerContext }}</p>
+                @endif
+            </div>
         </header>
 
         <main class="lr-stage" data-reader-stage data-guest-gate-seal>
@@ -113,46 +119,63 @@
                 </button>
             </div>
 
+            <input type="range" class="lr-range" data-reader-range min="1"
+                max="{{ max(1, (int) ($previewPages ?? $book->pages_count)) }}" step="1" value="1"
+                aria-label="{{ __('library.reader.go_to_page') }}"
+                aria-valuetext="{{ __('library.reader.page_of', ['page' => 1, 'total' => (int) $book->pages_count]) }}"
+                @if ((int) $book->pages_count <= 1) hidden @endif>
+
             <div class="lr-toolbar__group">
                 <button type="button" class="lr-control" data-reader-filmstrip-toggle aria-pressed="false"
                     aria-label="{{ __('library.reader.toggle_pages') }}" title="{{ __('library.reader.toggle_pages') }}">
                     <x-menu.icon name="layout-grid" class="h-4 w-4" aria-hidden="true" />
                 </button>
 
-                <button type="button" class="lr-control" data-reader-spread-toggle aria-pressed="false"
-                    aria-label="{{ __('library.reader.spread') }}" title="{{ __('library.reader.spread') }}">
-                    <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
-                </button>
-
-                <button type="button" class="lr-control" data-reader-sound-toggle aria-pressed="true"
-                    aria-label="{{ __('library.reader.sound_on') }}" title="{{ __('library.reader.sound_on') }}">
-                    <span data-reader-sound-icon="on"><x-menu.icon name="volume-high" class="h-4 w-4" aria-hidden="true" /></span>
-                    <span data-reader-sound-icon="off" hidden><x-menu.icon name="volume-off" class="h-4 w-4" aria-hidden="true" /></span>
+                <button type="button" class="lr-control lr-more-toggle" data-reader-more-toggle
+                    aria-expanded="false" aria-controls="library-reader-more"
+                    aria-label="{{ __('library.reader.more') }}" title="{{ __('library.reader.more') }}">
+                    <x-menu.icon name="dots-horizontal" class="h-5 w-5" aria-hidden="true" />
                 </button>
             </div>
 
-            <div class="lr-toolbar__group">
-                <button type="button" class="lr-control" data-reader-zoom-out
-                    aria-label="{{ __('library.reader.zoom_out') }}" title="{{ __('library.reader.zoom_out') }}">
-                    <x-menu.icon name="minus" class="h-4 w-4" aria-hidden="true" />
-                </button>
+            <div class="lr-more" id="library-reader-more" data-reader-more>
+                <div class="lr-toolbar__group lr-more__first">
+                    <button type="button" class="lr-control" data-reader-spread-toggle aria-pressed="false"
+                        aria-label="{{ __('library.reader.spread') }}" title="{{ __('library.reader.spread') }}">
+                        <x-menu.icon name="book-open" class="h-4 w-4" aria-hidden="true" />
+                    </button>
 
-                <button type="button" class="lr-control lr-control--wide" data-reader-zoom-reset
-                    aria-label="{{ __('library.reader.zoom_reset') }}" title="{{ __('library.reader.zoom_reset') }}">
-                    <span class="sr-only">{{ __('library.reader.zoom_level') }}</span>
-                    <span data-reader-zoom-readout aria-live="polite">100%</span>
-                </button>
+                    <button type="button" class="lr-control" data-reader-sound-toggle aria-pressed="true"
+                        aria-label="{{ __('library.reader.sound_on') }}" title="{{ __('library.reader.sound_on') }}">
+                        <span data-reader-sound-icon="on"><x-menu.icon name="volume-high" class="h-4 w-4" aria-hidden="true" /></span>
+                        <span data-reader-sound-icon="off" hidden><x-menu.icon name="volume-off" class="h-4 w-4" aria-hidden="true" /></span>
+                    </button>
+                </div>
 
-                <button type="button" class="lr-control" data-reader-zoom-in
-                    aria-label="{{ __('library.reader.zoom_in') }}" title="{{ __('library.reader.zoom_in') }}">
-                    <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
-                </button>
+                <div class="lr-toolbar__group">
+                    <button type="button" class="lr-control" data-reader-zoom-out
+                        aria-label="{{ __('library.reader.zoom_out') }}" title="{{ __('library.reader.zoom_out') }}">
+                        <x-menu.icon name="minus" class="h-4 w-4" aria-hidden="true" />
+                    </button>
 
-                <button type="button" class="lr-control" data-reader-fullscreen
-                    aria-label="{{ __('library.reader.fullscreen') }}" title="{{ __('library.reader.fullscreen') }}">
-                    <x-menu.icon name="fullscreen-enter" class="h-4 w-4" aria-hidden="true" />
-                </button>
+                    <button type="button" class="lr-control lr-control--wide" data-reader-zoom-reset
+                        aria-label="{{ __('library.reader.zoom_reset') }}" title="{{ __('library.reader.zoom_reset') }}">
+                        <span class="sr-only">{{ __('library.reader.zoom_level') }}</span>
+                        <span data-reader-zoom-readout aria-live="polite">100%</span>
+                    </button>
+
+                    <button type="button" class="lr-control" data-reader-zoom-in
+                        aria-label="{{ __('library.reader.zoom_in') }}" title="{{ __('library.reader.zoom_in') }}">
+                        <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
+                    </button>
+
+                    <button type="button" class="lr-control" data-reader-fullscreen
+                        aria-label="{{ __('library.reader.fullscreen') }}" title="{{ __('library.reader.fullscreen') }}">
+                        <x-menu.icon name="fullscreen-enter" class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                </div>
             </div>
+
             <a href="{{ $detailUrl }}" class="lr-close" data-reader-close>
                 <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
                 <span class="lr-close__text">{{ __('library.reader.close') }}</span>

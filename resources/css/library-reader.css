@@ -53,14 +53,28 @@
     height: 22px;
 }
 
-.lr-title {
+.lr-heading {
+    min-width: 0;
+    text-align: center;
+}
+
+.lr-title,
+.lr-context {
     margin: 0;
     overflow: hidden;
-    font-size: clamp(1.05rem, 1.5vw, 1.4rem);
-    font-weight: 600;
-    text-align: center;
+    line-height: 1.25;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.lr-title {
+    font-size: clamp(1.05rem, 1.5vw, 1.4rem);
+    font-weight: 600;
+}
+
+.lr-context {
+    color: var(--lr-muted);
+    font-size: 0.8rem;
 }
 
 /* Red text on the dark ground does not reach 4.5:1; a filled error background with
@@ -323,6 +337,8 @@
 }
 
 .lr-toolbar {
+    position: relative;
+    z-index: 4;
     display: flex;
     flex-wrap: wrap;
     gap: var(--lr-gap);
@@ -365,6 +381,98 @@
     display: inline-flex;
 }
 
+.lr-range {
+    flex: 1 1 96px;
+    min-width: 0;
+    max-width: 260px;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    border-radius: 0.6rem;
+    appearance: none;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.lr-range[hidden] {
+    display: none;
+}
+
+.lr-range::-webkit-slider-runnable-track {
+    height: 6px;
+    background: color-mix(in srgb, var(--lr-muted) 60%, var(--lr-panel));
+    border-radius: 3px;
+}
+
+.lr-range::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+    background: var(--lr-accent);
+    border: 2px solid var(--lr-text);
+    border-radius: 50%;
+    appearance: none;
+}
+
+.lr-range::-moz-range-track {
+    height: 6px;
+    background: color-mix(in srgb, var(--lr-muted) 60%, var(--lr-panel));
+    border-radius: 3px;
+}
+
+.lr-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    background: var(--lr-accent);
+    border: 2px solid var(--lr-text);
+    border-radius: 50%;
+}
+
+.lr-more {
+    display: contents;
+}
+
+.lr-more__first {
+    margin-inline-start: calc(0.3rem - var(--lr-gap));
+}
+
+.lr-more-toggle {
+    display: none;
+}
+
+.library-reader.is-immersive .lr-topbar {
+    position: relative;
+    z-index: 4;
+    grid-area: 1 / 1;
+}
+
+.library-reader.is-immersive .lr-stage {
+    grid-area: 1 / 1 / -1 / -1;
+    padding-top: calc(var(--lr-topbar-height) + var(--lr-gap));
+    padding-bottom: calc(var(--lr-toolbar-size, var(--lr-toolbar-height)) + var(--lr-gap));
+}
+
+.library-reader.is-immersive .lr-toolbar {
+    grid-area: 3 / 1;
+}
+
+.library-reader.is-immersive .lr-edge {
+    inset-block: var(--lr-topbar-height) var(--lr-toolbar-size, var(--lr-toolbar-height));
+}
+
+.library-reader.is-immersive .lr-filmstrip {
+    bottom: var(--lr-toolbar-size, var(--lr-toolbar-height));
+}
+
+.library-reader.is-chrome-hidden .lr-topbar,
+.library-reader.is-chrome-hidden .lr-toolbar {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 180ms ease-out, visibility 0s linear 180ms;
+}
+
+.lr-control[aria-expanded='true'],
 .lr-control[aria-pressed='true'] {
     color: #fff;
     background: var(--lr-accent);
@@ -498,6 +606,14 @@
     outline-offset: 2px;
 }
 
+@media (min-width: 640.02px) and (max-width: 819.98px) {
+    .lr-range {
+        order: -1;
+        flex-basis: 100%;
+        max-width: none;
+    }
+}
+
 @media (max-width: 640px) {
     .lr-topbar { grid-template-columns: auto minmax(0, 1fr); }
     .lr-brand__logo { height: 18px; }
@@ -507,6 +623,41 @@
     .lr-draw-tools .lr-control { min-width: 36px; min-height: 36px; }
     .lr-close__text {
         display: none;
+    }
+
+    .lr-toolbar {
+        gap: 0.35rem var(--lr-gap);
+    }
+
+    .lr-range {
+        max-width: none;
+    }
+
+    .lr-more-toggle {
+        display: inline-flex;
+    }
+
+    .lr-more {
+        position: absolute;
+        inset-inline-end: var(--lr-gap);
+        bottom: calc(100% + 0.5rem);
+        display: none;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        justify-content: flex-end;
+        max-width: calc(100% - (var(--lr-gap) * 2));
+        padding: 0.4rem;
+        background: var(--lr-panel);
+        border: 1px solid var(--lr-border);
+        border-radius: 0.8rem;
+    }
+
+    .lr-more.is-open {
+        display: flex;
+    }
+
+    .lr-more__first {
+        margin-inline-start: 0;
     }
 
     .lr-shortcuts {
@@ -525,7 +676,9 @@
 
 @media (prefers-reduced-motion: reduce) {
     .lr-spread,
-    .lr-edge {
+    .lr-edge,
+    .library-reader.is-chrome-hidden .lr-topbar,
+    .library-reader.is-chrome-hidden .lr-toolbar {
         transition: none;
     }
 

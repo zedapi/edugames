@@ -120,7 +120,7 @@ class LibraryController extends Controller
         $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
 
         $book = LibraryBook::query()
-            ->with(['subject', 'pdfMedia'])
+            ->with(['subject', 'pdfMedia', 'grades.grade'])
             ->where('active_slug', $slug)
             ->firstOrFail();
 
@@ -148,6 +148,7 @@ class LibraryController extends Controller
             'progressUrl' => route('api.library.progress', ['book' => $book->public_id]),
             'canStoreProgress' => $request->user() !== null,
             'previewPages' => $previewPages,
+            'readerContext' => $this->readerContext($book, $pageLocale),
             // The boundary modal reuses the live registration gate, so it needs that
             // gate's own return URLs. `variant` is `preview` rather than a quota variant:
             // there is no spent day to report and no reset line to show.
@@ -164,6 +165,34 @@ class LibraryController extends Controller
                 'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale, 'source' => 'library']),
             ],
         ]);
+    }
+
+    private function readerContext(LibraryBook $book, string $locale): ?string
+    {
+        $parts = [];
+        $subject = $book->subject?->localizedName($locale);
+
+        if (is_string($subject) && trim($subject) !== '') {
+            $parts[] = trim($subject);
+        }
+
+        $grades = $book->grades
+            ->map(function ($row) use ($locale): string {
+                $grade = $row->grade;
+                $label = $grade !== null ? $grade->localizedName($locale) : (string) ($row->grade_number ?? '');
+
+                return trim($label);
+            })
+            ->filter(fn (string $label): bool => $label !== '')
+            ->implode(', ');
+
+        if ($grades !== '') {
+            $parts[] = $grades;
+        }
+
+        $line = implode(' · ', $parts);
+
+        return $line !== '' ? $line : null;
     }
 
     /**
