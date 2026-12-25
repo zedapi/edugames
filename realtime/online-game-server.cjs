@@ -1116,6 +1116,7 @@ const PUBLIC_ROOM_SIGN_IN_ERROR =
   "Ochiq roomga qo'shilish uchun tizimga kiring.";
 const SAME_ACCOUNT_ERROR =
   "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
+const PAUSE_BUDGET_GRACES = 3;
 const REMATCH_PENDING_ERROR = "Qayta o'ynash boshlanmoqda.";
 
 function isRoomPublic(room) {
@@ -2723,6 +2724,11 @@ function resetMatchState(room) {
   host.seq = 0;
   guest.seq = 0;
 
+  host.pauseUsedMs = 0;
+  guest.pauseUsedMs = 0;
+  host.pauseSince = 0;
+  guest.pauseSince = 0;
+
   room.startedAt = Date.now();
   room.lastActivityAt = room.startedAt;
   room.pausedAt = 0;
@@ -2982,13 +2988,45 @@ function advanceAfterAnswer(room, side) {
   maybeFinishByExhaustion(room);
 }
 
-function armResume(room) {
+function pauseUsedMs(player, atMs) {
+  return (
+    toInt(player.pauseUsedMs, 0, 0) +
+    (player.pauseSince ? atMs - player.pauseSince : 0)
+  );
+}
+
+function stopPauseClock(player) {
+  player.pauseUsedMs = pauseUsedMs(player, Date.now());
+  player.pauseSince = 0;
+}
+
+function startPauseClock(room, side) {
+  var player = room.players[side];
+  var other = room.players[side === "host" ? "guest" : "host"];
+  if (other.connected) stopPauseClock(other);
+  if (!player.pauseSince) player.pauseSince = Date.now();
+}
+
+function sideOutOfPauseTime(room, atMs) {
+  var budgetMs = cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
+  var hostMs = pauseUsedMs(room.players.host, atMs);
+  var guestMs = pauseUsedMs(room.players.guest, atMs);
+  if (Math.max(hostMs, guestMs) < budgetMs) return "";
+  return hostMs > guestMs ? "host" : "guest";
+}
+
+function armResume(room, side) {
   if (room.status !== "paused" || room.resumeDeadlineAt) return;
-  if (!room.players.host.connected || !room.players.guest.connected) return;
+  if (!room.players.host.connected || !room.players.guest.connected) {
+    stopPauseClock(room.players[side]);
+    return;
+  }
   room.resumeDeadlineAt = Date.now() + cfg.matchGraceSeconds * 1000;
 }
 
 function resumeMatch(room) {
+  stopPauseClock(room.players.host);
+  stopPauseClock(room.players.guest);
   room.status = "active";
   room.pausedAt = 0;
   room.resumeDeadlineAt = 0;
@@ -3042,7 +3080,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   });
 
   clearDisconnectTimer(room.code, side);
-  armResume(room);
+  armResume(room, side);
   emitToSide(room, side, "room:you", {
     side: side,
     code: room.code,
@@ -5382,6 +5420,10 @@ io.on("connection", function (socket) {
     room.resumeDeadlineAt = 0;
     emitVoicePresence(room);
 
+    if (room.status === "active" || room.status === "paused") {
+      startPauseClock(room, side);
+    }
+
     if (room.status === "active") {
       room.status = "paused";
       room.pausedAt = Date.now();
@@ -5432,6 +5474,14 @@ setInterval(function () {
       nowMs >= room.resumeDeadlineAt
     ) {
       resumeMatch(room);
+      return;
+    }
+
+    if (room.status === "paused") {
+      var absentSide = sideOutOfPauseTime(room, nowMs);
+      if (absentSide) {
+        finalizeGame(room, "disconnect", absentSide === "host" ? "guest" : "host");
+      }
       return;
     }
 
