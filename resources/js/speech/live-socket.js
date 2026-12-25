@@ -138,9 +138,17 @@ export function createLiveSession({
         try {
             token = await mint();
         } catch (error) {
+            if (stopped) {
+                return false;
+            }
             left = 0;
             refuse(error && typeof error.code === 'string' ? error.code : TOKEN_FAILED);
 
+            return false;
+        }
+        // The reading may have given up while the token was on its way: a socket opened now
+        // would hold a session nobody listens to.
+        if (stopped) {
             return false;
         }
         if (!token) {

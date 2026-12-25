@@ -105,7 +105,7 @@ return [
         'mode' => 'Rejim',
         'mode_tap' => 'Bosish',
         'mode_read_aloud' => 'Ovoz bilan',
-        'mode_read_aloud_description' => 'Bola ovoz chiqarib o\'qiydi, eshitilgan so\'zlar yashil bo\'ladi, xatolarni esa o\'qish tugagach siz belgilaysiz.',
+        'mode_read_aloud_description' => 'Bola ovoz chiqarib o\'qiydi, eshitilgan so\'zlar yashil bo\'ladi. O\'qish tugagach natija o\'zi ochiladi, belgilarni o\'sha yerda tuzatasiz.',
         'mode_locked' => 'Ovozli rejim pullik tariflarda ochiladi.',
         'mode_locked_action' => 'Ovoz bilan — pullik tariflarda, narxlar sahifasini ochadi',
         'mode_spent' => 'Bugungi ovozli o\'qish vaqti tugadi. Ertaga yangilanadi.',
@@ -115,7 +115,7 @@ return [
         'recording' => 'Yozilmoqda',
         'recording_off' => 'Mikrofon o\'chiq',
         'stop_reading' => 'O\'qishni tugatish',
-        'mode_hint_read_aloud' => 'Bola ovoz chiqarib o\'qiydi. So\'zni eshitish uchun unga bosing, o\'qish tugagach yakunlang.',
+        'mode_hint_read_aloud' => 'Bola ovoz chiqarib o\'qiydi. So\'zni eshitish uchun unga bosing. Matn oxirigacha o\'qilsa, o\'qish o\'zi yakunlanadi.',
         'review_group' => 'Bosish nimani yozadi',
         'review_correct' => 'To\'g\'ri',
         'review_error' => 'Xato',
@@ -125,13 +125,20 @@ return [
         'restart_confirm_action' => 'Qaytadan boshlash',
         'exit_confirm_marks' => 'Bu o\'qishdagi belgilar o\'chib ketadi va hech narsa saqlanmaydi.',
         'guest_notice' => 'Natijani saqlash uchun hisobingizga kiring.',
+        'connecting' => 'Mikrofon ulanmoqda',
+        'starting' => 'Boshlanmoqda',
+        'finishing' => 'Natija hisoblanmoqda',
+        'check_marks' => 'Belgilarni tekshirish',
+        'save_marks' => 'Saqlash',
+        'exit_confirm_review' => 'Tuzatishlar saqlanmaydi, natija avvalgi holicha qoladi.',
     ],
 
     'result' => [
         'not_saved' => 'Natija saqlanmadi — saqlash uchun hisobingizga kiring.',
+        'not_stored' => 'Natijani saqlab bo\'lmadi, u faqat shu oynada ko\'rinadi.',
         'reader' => 'O\'quvchi',
         'title' => 'Natija',
-        'read_aloud' => 'So\'zlarni eshitgani bo\'yicha kompyuter belgiladi; xatolarni esa faqat sizning bosishlaringiz yozdi.',
+        'read_aloud' => 'So\'zlarni kompyuter eshitib belgiladi.',
         'wcpm' => 'Daqiqasiga to\'g\'ri so\'z',
         'accuracy' => 'Aniqlik',
         'words_read' => 'O\'qilgan so\'zlar',
@@ -139,6 +146,9 @@ return [
         'errors' => 'Xatolar',
         'elapsed' => 'Sarflangan vaqt',
         'seconds' => 'soniya',
+        'read_aloud_correct' => 'Xato belgilangan so\'zni o\'zingiz tuzatishingiz mumkin.',
+        'time_is_limit' => 'Vaqt aniqlanmadi, to\'liq vaqt hisoblandi.',
+        'resend' => 'Qayta yuborish',
     ],
 
     'generate' => [
@@ -183,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'Mikrofon to\'xtadi.',
-        'review_opened' => 'O\'qish tugadi. Mikrofon qoldirgan belgilarni tekshirib, saqlang.',
+        'review_opened' => 'Belgini tanlab, so\'zni bosing. Oxirgi belgilangan so\'zgacha belgisiz qolgan so\'z xato hisoblanadi. Tugagach saqlang, vaqt o\'zgarmaydi.',
         'mic_denied' => 'Mikrofonga ruxsat berilmadi.',
         'mic_blocked' => 'Brauzer bu sahifada mikrofonni to\'sadi.',
         'mic_absent' => 'Mikrofon topilmadi.',
@@ -194,7 +204,10 @@ return [
         'session_in_use' => 'Ovozli o\'qish boshqa oynada allaqachon davom etmoqda.',
         'token_failed' => 'Ovozli o\'qishni boshlab bo\'lmadi.',
         'continue_tap' => 'Bu o\'qish so\'zlarni bosish orqali davom etadi.',
-        'continue_stop' => 'Bu o\'qishni "O\'qishni tugatish" tugmasi bilan yakunlang va xatolarni keyingi bosqichda belgilang.',
+        'continue_stop' => 'O\'qib bo\'lgach "O\'qishni tugatish" tugmasini bosing, belgilarni natijada tuzatasiz.',
+        'continue_restart' => '"O\'qishni tugatish" tugmasini bosib, o\'qishni qaytadan boshlang.',
+        'nothing_heard' => 'Birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Mikrofonga yaqinroq o\'tirib, qaytadan o\'qing.',
+        'nothing_heard_lost' => 'Aloqa uzildi va birorta so\'z eshitilmadi, shuning uchun natija yo\'q. Qaytadan o\'qing.',
     ],
 
     'errors' => [
@@ -202,9 +215,11 @@ return [
         'no_words_marked' => 'Birorta so\'z belgilanmadi, shuning uchun hisoblanadigan natija yo\'q.',
         'body_too_short' => 'Matn juda qisqa: kamida o\'nta so\'z yozing.',
         'body_too_long' => 'Matn juda uzun: ko\'pi bilan :max ta so\'z.',
-        'run_too_long' => "O'qish juda uzoq davom etdi, natija saqlanmadi. Qaytadan boshlang.",
+        'run_too_long' => 'O\'qish boshlanganiga bir soatdan oshdi, shuning uchun natija saqlanmadi. Qaytadan boshlang.',
         'topic_required' => 'Matn mavzusini yozing.',
         'save_failed' => 'Natijani saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
         'start_failed' => 'O\'qishni boshlab bo\'lmadi. Internetni tekshiring yoki sahifani yangilang.',
+        'correction_closed' => 'Belgilarni o\'qishdan keyin faqat :minutes daqiqa ichida tuzatish mumkin. Natija avvalgi holicha qoladi.',
+        'correction_failed' => 'Tuzatishlarni saqlab bo\'lmadi. Qaytadan urinib ko\'ring.',
     ],
 ];

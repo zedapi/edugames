@@ -105,7 +105,7 @@ return [
         'mode' => 'Mode',
         'mode_tap' => 'Tap',
         'mode_read_aloud' => 'Read aloud',
-        'mode_read_aloud_description' => 'The child reads aloud, the words we hear turn green, and you mark the mistakes once the reading ends.',
+        'mode_read_aloud_description' => 'The child reads aloud and the words we hear turn green. When the reading ends, the result opens by itself and you correct the marks there.',
         'mode_locked' => 'Read aloud is part of the paid plans.',
         'mode_locked_action' => 'Read aloud — part of the paid plans, opens the pricing page',
         'mode_spent' => 'The read-aloud time for today is used up. It returns tomorrow.',
@@ -115,7 +115,7 @@ return [
         'recording' => 'Recording',
         'recording_off' => 'Microphone off',
         'stop_reading' => 'Stop reading',
-        'mode_hint_read_aloud' => 'The child reads aloud. Tap a word to hear it, and stop the reading when it is over.',
+        'mode_hint_read_aloud' => 'The child reads aloud. Tap a word to hear it. The reading ends by itself once the text is read to the end.',
         'review_group' => 'What a tap writes',
         'review_correct' => 'Correct',
         'review_error' => 'Mistake',
@@ -125,13 +125,20 @@ return [
         'restart_confirm_action' => 'Start again',
         'exit_confirm_marks' => 'The marks of this reading are thrown away and nothing is saved.',
         'guest_notice' => 'Sign in to keep the result of this reading.',
+        'connecting' => 'Connecting the microphone',
+        'starting' => 'Starting',
+        'finishing' => 'Working out the result',
+        'check_marks' => 'Check the marks',
+        'save_marks' => 'Save',
+        'exit_confirm_review' => 'Your corrections are not saved. The result stays as it was.',
     ],
 
     'result' => [
         'not_saved' => 'This result was not saved — sign in to keep it.',
+        'not_stored' => 'The result could not be saved. It is shown in this window only.',
         'reader' => 'Reader',
         'title' => 'Result',
-        'read_aloud' => 'The words were marked by the computer as it heard them; only your taps recorded errors.',
+        'read_aloud' => 'The computer marked the words as it heard them.',
         'wcpm' => 'Words correct per minute',
         'accuracy' => 'Accuracy',
         'words_read' => 'Words read',
@@ -139,6 +146,9 @@ return [
         'errors' => 'Errors',
         'elapsed' => 'Time taken',
         'seconds' => 'seconds',
+        'read_aloud_correct' => 'You can correct a word it marked wrongly.',
+        'time_is_limit' => 'The time is unknown, so the full time was counted.',
+        'resend' => 'Send again',
     ],
 
     'generate' => [
@@ -183,7 +193,7 @@ return [
 
     'speech' => [
         'stopped' => 'The microphone stopped.',
-        'review_opened' => 'The reading is over. Check the marks the microphone left and save it.',
+        'review_opened' => 'Choose a mark, then tap a word. A word left without a mark before the last marked one counts as an error. Save when you are done, the time does not change.',
         'mic_denied' => 'The microphone was not allowed.',
         'mic_blocked' => 'The browser blocks the microphone on this page.',
         'mic_absent' => 'No microphone was found.',
@@ -194,7 +204,10 @@ return [
         'session_in_use' => 'A read-aloud reading is already running in another tab.',
         'token_failed' => 'Reading aloud could not be started.',
         'continue_tap' => 'This reading goes on by tapping the words.',
-        'continue_stop' => 'Finish this reading with Stop reading, and mark the mistakes in the review that follows.',
+        'continue_stop' => 'Press Stop reading when the child is done, and correct the marks in the result.',
+        'continue_restart' => 'Press Stop reading and start the reading again.',
+        'nothing_heard' => 'No word was heard, so there is no result. Sit closer to the microphone and read again.',
+        'nothing_heard_lost' => 'The connection was lost and no word was heard, so there is no result. Read again.',
     ],
 
     'errors' => [
@@ -202,9 +215,11 @@ return [
         'no_words_marked' => 'No word was marked, so there is nothing to score.',
         'body_too_short' => 'The passage is too short: write at least ten words.',
         'body_too_long' => 'The passage is too long: at most :max words.',
-        'run_too_long' => 'The reading ran too long, so nothing was stored. Start it again.',
+        'run_too_long' => 'More than an hour has passed since the reading started, so nothing was stored. Start it again.',
         'topic_required' => 'Name the topic of the passage.',
         'save_failed' => 'The result could not be saved. Try again.',
         'start_failed' => 'The reading could not start. Check your connection or reload the page.',
+        'correction_closed' => 'Marks can be corrected for :minutes minutes after the reading. The result stays as it was.',
+        'correction_failed' => 'The corrections could not be saved. Try again.',
     ],
 ];

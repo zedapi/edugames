@@ -1,6 +1,10 @@
 @import '../css/components/game-play-topbar.css';
 @import '../css/components/game-setup.css';
 
+:root:has(.sread-board) {
+    --app-bottom-nav-height: 0px;
+}
+
 .sread-board {
     display: flex;
     min-height: 100dvh;
@@ -165,6 +169,8 @@ html.dark .sread-board::before {
     border-color: var(--color-error-200);
     background-color: var(--color-error-50);
     color: var(--color-error-700);
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
 }
 
 .dark .sread-word--error {
@@ -250,7 +256,8 @@ html.dark .sread-board::before {
     opacity: 0.55;
 }
 
-.sread-button--brand {
+.sread-button--brand,
+.dark .sread-button--brand {
     border-color: transparent;
     background-color: var(--color-brand-500);
     color: var(--color-white);
@@ -298,6 +305,27 @@ html.dark .sread-board::before {
     color: var(--color-warning-300);
 }
 
+.sread-notice--save {
+    flex: 0 0 100%;
+    max-width: none;
+    padding: 8px 12px;
+}
+
+.sread-status {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-gray-700);
+}
+
+.dark .sread-status {
+    color: var(--color-gray-200);
+}
+
 .sread-notice--info {
     border-color: var(--color-brand-200);
     background-color: var(--color-brand-50);
@@ -322,6 +350,11 @@ html.dark .sread-board::before {
    here, which is why it passes an empty max-width utility. */
 .sread-dialog--result {
     max-width: 30rem;
+    max-height: calc(100dvh - 3rem);
+}
+
+.sread-dialog--result > [data-modal-body] {
+    overflow-y: auto;
 }
 
 .sread-prepare__hint {
@@ -459,6 +492,8 @@ html.dark .sread-board::before {
 }
 
 .sread-result__row dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 15px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -494,6 +529,21 @@ html.dark .sread-board::before {
     text-shadow: 0 0 24px color-mix(in srgb, var(--color-success-500) 85%, transparent);
 }
 
+.sread-countdown--listening {
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px;
+    font-size: clamp(28px, 7vw, 56px);
+    line-height: 1.2;
+    text-align: center;
+}
+
+.sread-countdown__icon {
+    width: 64px;
+    height: 64px;
+    animation: sread-recording-pulse 1.4s ease-in-out infinite;
+}
+
 @keyframes sread-countdown-pop {
     0% {
         opacity: 0;
@@ -512,7 +562,8 @@ html.dark .sread-board::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sread-countdown__value {
+    .sread-countdown__value,
+    .sread-countdown__icon {
         animation: none;
     }
 }
@@ -566,6 +617,22 @@ html.dark .sread-board::before {
     border-color: var(--color-brand-500);
     background-color: var(--color-brand-500);
     color: var(--color-white);
+}
+
+.sread-review .sread-duration__option[aria-pressed='true'] {
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-700);
+}
+
+.dark .sread-review .sread-duration__option[aria-pressed='true'] {
+    background-color: color-mix(in srgb, var(--color-brand-500) 22%, var(--color-gray-900));
+    color: var(--color-brand-200);
+}
+
+@media (max-width: 374.98px) {
+    .sread-review svg {
+        display: none;
+    }
 }
 
 .sread-prepare__summary {
@@ -749,6 +816,60 @@ html.dark .sread-board::before {
 
     .sread-result__list {
         grid-column: 2;
-        grid-row: 1 / span 3;
+        grid-row: 1 / span 4;
+    }
+}
+
+@media (max-height: 479.98px) and (min-width: 480px) {
+    .sread-dialog--result {
+        max-width: 54rem;
+        max-height: calc(100dvh - 1rem);
+    }
+
+    .sread-dialog--result > [data-modal-actions] {
+        flex-flow: row nowrap;
+    }
+
+    .sread-dialog--result .sread-button {
+        flex: 1 1 auto;
+        width: auto;
+        padding-inline: 10px;
+        font-size: 14px;
+    }
+
+    .sread-dialog--result > :not([data-modal-body]) {
+        padding-block: 8px;
+    }
+
+    .sread-dialog--result > [data-modal-body] {
+        padding-block: 12px;
+    }
+
+    .sread-dialog--result .sread-result {
+        display: grid;
+        grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+        align-content: start;
+        align-items: start;
+        gap: 8px 20px;
+    }
+
+    .sread-dialog--result .sread-result__headline {
+        padding: 8px 12px;
+    }
+
+    .sread-dialog--result .sread-result__headline > :first-child {
+        display: none;
+    }
+
+    .sread-dialog--result .sread-result__notice,
+    .sread-dialog--result .sread-result__provenance {
+        grid-column: 1;
+        margin: 0;
+    }
+
+    .sread-dialog--result .sread-result__list {
+        grid-column: 2;
+        grid-row: 1 / span 4;
+        margin: 0;
     }
 }
