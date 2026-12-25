@@ -45,8 +45,22 @@
                     codeResent: false,
                     notice: '',
                     leaving: false,
+                    leftAt: 0,
+                    leaveTimer: null,
+                    codeWaitUntil: 0,
+                    codeWaitSeconds: 0,
+                    codeWaitTimer: null,
                     onPageShow: null,
                     onVisible: null,
+                    get accountChanged() {
+                        return this.notice === 'account_changed';
+                    },
+                    get busy() {
+                        return this.leaving || this.accountChanged || this.submitting || this.cardLoading || this.resuming;
+                    },
+                    get codeWaitLabel() {
+                        return `${Math.floor(this.codeWaitSeconds / 60)}:${String(this.codeWaitSeconds % 60).padStart(2, '0')}`;
+                    },
                     get promoNeedsCheck() {
                         return this.promoEnabled
                             && !this.selectedProviderRenews
@@ -68,7 +82,7 @@
                     get canSubmit() {
                         return Boolean(this.selectedPlan && this.selectedProvider)
                             && this.totalKnown
-                            && !this.submitting
+                            && !this.busy
                             && !this.checkingPromo
                             && !this.restartingCampaign
                             && !this.renewalTermsBlocksSubmit;
@@ -198,7 +212,7 @@
                     // so requiring that quote to be absent hid the failure on the entry path and
                     // the reduction vanished with nothing said.
                     get campaignRetryVisible() {
-                        if (this.notice === 'signed_out') return false;
+                        if (this.notice === 'signed_out' || this.accountChanged) return false;
 
                         return this.campaignErrorKey === this.quoteKey;
                     },
@@ -278,7 +292,7 @@
 
                         this.startCampaignCountdown();
                         this.onPageShow = (event) => event.persisted && this.unlockAfterLeaving();
-                        this.onVisible = () => document.visibilityState === 'visible' && this.unlockAfterLeaving();
+                        this.onVisible = () => document.visibilityState === 'visible' && this.unlockWhenOverdue();
                         window.addEventListener('pageshow', this.onPageShow);
                         document.addEventListener('visibilitychange', this.onVisible);
 
@@ -286,14 +300,19 @@
                             this.refreshCampaign();
                         }
 
+                        this.$watch('cardNumber', () => { this.cardMethodId = null; });
+                        this.$watch('cardExpiry', () => { this.cardMethodId = null; });
+                        this.$watch('busy', (busy) => {
+                            if (!busy && !this.totalKnown) this.refreshCampaign();
+                        });
                         this.$watch('selectedPlan', () => {
                             this.resetPromoForSelection();
-                            this.refreshCampaign();
+                            if (!this.busy) this.refreshCampaign();
                         });
                         this.$watch('selectedProvider', () => {
                             this.acceptRenewalTerms = false;
                             this.submitAttempted = false;
-                            this.refreshCampaign();
+                            if (!this.busy) this.refreshCampaign();
                             // A self-renewing rail charges the disclosed price on every cycle, so the
                             // field is closed rather than left holding a code that changes nothing.
                             if (this.selectedProviderRenews) {
@@ -339,7 +358,7 @@
                     // one they already hold. The request id makes the newest answer win instead of
                     // dropping a selection change made while one was in flight.
                     async refreshCampaign(url = config.holdUrl) {
-                        if (!this.selectedPlan || !this.selectedProvider) return;
+                        if (!this.selectedPlan || !this.selectedProvider || this.leaving || this.accountChanged) return;
 
                         const requestedKey = this.quoteKey;
                         const requestId = ++this.campaignRequestId;
@@ -349,7 +368,11 @@
                                 payment_method: this.selectedProvider,
                             }, 15000);
 
-                            if (requestId !== this.campaignRequestId || payload?.key !== requestedKey) return;
+                            if (requestId !== this.campaignRequestId) return;
+                            if (payload?.key !== requestedKey) {
+                                this.campaignErrorKey = requestedKey;
+                                return;
+                            }
 
                             // A promo-checked quote taken before the campaign term moved would
                             // keep answering for the total, so it is dropped and asked again.
@@ -399,7 +422,7 @@
                     // the row the hold endpoint would have left closed for the rest of the day,
                     // and the same answer re-prices the order.
                     async restartCampaign() {
-                        if (this.restartingCampaign) return;
+                        if (this.restartingCampaign || this.busy) return;
 
                         const requestedKey = this.quoteKey;
                         this.restartingCampaign = true;
@@ -458,16 +481,40 @@
                     destroy() {
                         this.stopPendingTimer();
                         this.stopCampaignTimer();
+                        this.stopCodeWait();
+                        window.clearTimeout(this.leaveTimer);
                         window.removeEventListener('pageshow', this.onPageShow);
                         document.removeEventListener('visibilitychange', this.onVisible);
                     },
-                    leaveTo(url) {
+                    startLeaving() {
                         this.leaving = true;
+                        this.leftAt = Date.now();
+                        this.submitting = true;
+                        this.cardLoading = true;
+                        this.resuming = true;
+                        this.forgetCard();
+                    },
+                    leaveTo(url) {
+                        this.startLeaving();
                         window.location.assign(url);
+                    },
+                    unlockWhenOverdue() {
+                        if (!this.leaving) return;
+
+                        window.clearTimeout(this.leaveTimer);
+                        const wait = this.leftAt + 10000 - Date.now();
+
+                        if (wait > 0) {
+                            this.leaveTimer = window.setTimeout(this.onVisible, wait);
+                            return;
+                        }
+
+                        this.unlockAfterLeaving();
                     },
                     unlockAfterLeaving() {
                         if (!this.leaving) return;
 
+                        window.clearTimeout(this.leaveTimer);
                         this.leaving = false;
                         this.submitting = false;
                         this.cardLoading = false;
@@ -481,7 +528,7 @@
                         }));
                     },
                     focusNotice() {
-                        this.focusOn('[data-checkout-notice] a');
+                        this.focusOn('[data-checkout-notice] a, [data-checkout-notice] button');
                     },
                     focusCardError() {
                         const field = { card_number: '#card-number', expire_date: '#card-expiry', sms_code: '#card-otp' }[this.cardErrorField];
@@ -492,7 +539,7 @@
                         }));
                     },
                     async resumePending() {
-                        if (!this.pending || this.resuming) return;
+                        if (!this.pending || this.busy) return;
 
                         this.resuming = true;
                         try {
@@ -507,12 +554,21 @@
                             this.pendingDismissed = true;
                         } catch (error) {
                             this.pendingDismissed = !error.unanswered && !error.signedOut;
+                            if (error.signedOut) this.focusNotice();
                             this.notify('danger', error.message || config.texts.genericError);
                         } finally {
                             this.resuming = this.leaving;
                         }
                     },
+                    reloadPanel(plan = this.selectedPlan) {
+                        window.dispatchEvent(new CustomEvent('checkout:reload', { detail: { plan } }));
+                    },
                     openedFor(code) {
+                        if (this.accountChanged) {
+                            this.reloadPanel(code || this.selectedPlan);
+                            return;
+                        }
+
                         const wanted = String(code || '');
                         const plan = wanted === '' ? null : this.plans.find((item) => item.code === wanted);
 
@@ -528,7 +584,7 @@
                         }
 
                         this.recordView();
-                        this.refreshCampaign();
+                        if (!this.busy) this.refreshCampaign();
                     },
                     recordView() {
                         if (this.viewRecorded || !config.viewedUrl) return;
@@ -597,6 +653,8 @@
                         this.formError = false;
                     },
                     async checkPromo() {
+                        if (this.leaving || this.accountChanged) return false;
+
                         this.promoCode = this.normalizePromoCode(this.promoCode);
 
                         if (!this.promoEnabled || !this.promoCode) {
@@ -624,6 +682,18 @@
                             }, 15000);
                             if (requestedKey !== this.promoKey()) return false;
 
+                            if (payload?.key !== this.quoteKey) {
+                                this.quote = null;
+                                this.campaign = null;
+                                this.promoOk = false;
+                                this.promoError = true;
+                                this.checkedPromoKey = '';
+                                this.promoMessage = config.texts.promoRequired;
+                                this.focusOn('#checkout-promo');
+                                await this.refreshCampaign();
+                                return false;
+                            }
+
                             this.quote = payload;
                             this.campaign = payload;
                             this.promoOk = true;
@@ -640,14 +710,14 @@
                             this.promoError = true;
                             this.checkedPromoKey = '';
                             this.promoMessage = error.signedOut ? '' : error.message || config.texts.genericError;
-                            this.focusOn(error.signedOut ? '[data-checkout-notice] a' : '#checkout-promo');
+                            error.signedOut ? this.focusNotice() : this.focusOn('#checkout-promo');
                             return false;
                         } finally {
                             this.checkingPromo = false;
                         }
                     },
                     async submit(event) {
-                        if (this.submitting) return;
+                        if (this.busy) return;
 
                         this.submitAttempted = true;
                         this.formMessage = '';
@@ -758,13 +828,43 @@
                         this.codeResent = false;
                         this.cardError = '';
                         this.cardErrorField = '';
-                        this.notice = '';
+                        if (!this.accountChanged) this.notice = '';
+                    },
+                    forgetCard() {
+                        this.leaveCodeStep();
+                        this.cardNumber = '';
+                        this.cardExpiry = '';
+                        this.cardMasked = '';
+                        this.cardMethodId = null;
+                    },
+                    startCodeWait() {
+                        this.stopCodeWait();
+                        this.codeWaitUntil = Date.now() + 60000;
+                        this.syncCodeWait();
+                        this.codeWaitTimer = window.setInterval(() => this.syncCodeWait(), 1000);
+                    },
+                    syncCodeWait() {
+                        this.codeWaitSeconds = Math.max(0, Math.ceil((this.codeWaitUntil - Date.now()) / 1000));
+
+                        if (this.codeWaitSeconds === 0) this.stopCodeWait();
+                    },
+                    stopCodeWait() {
+                        window.clearInterval(this.codeWaitTimer);
+                        this.codeWaitTimer = null;
                     },
                     leaveCodeStep() {
                         this.cardStep = 'idle';
                         this.clearCodeStep();
                     },
                     async requestCard() {
+                        if (this.busy) return;
+
+                        if (this.codeWaitSeconds > 0 && this.cardMethodId) {
+                            this.cardStep = 'otp';
+                            this.focusOn('#card-otp');
+                            return;
+                        }
+
                         this.clearCodeStep();
                         // The card rail charges on confirmation, so it answers to the same gate as
                         // every other submit: with no server quote there is no amount to charge.
@@ -802,11 +902,12 @@
                             this.cardMasked = payload.card_masked || '';
                             this.codeResent = this.cardStep === 'otp';
                             this.cardStep = 'otp';
+                            this.startCodeWait();
                             this.focusOn('#card-otp');
                         } catch (error) {
                             this.showCardFailure(error);
                         } finally {
-                            this.cardLoading = false;
+                            this.cardLoading = this.leaving;
                         }
                     },
                     showCardFailure(error) {
@@ -820,6 +921,8 @@
                         this.focusCardError();
                     },
                     async verifyCard() {
+                        if (this.busy) return;
+
                         this.cardError = '';
                         this.cardErrorField = '';
                         this.notice = '';
@@ -857,6 +960,7 @@
                             this.leaveTo(payload.redirect_url || config.paymentsUrl);
                         } catch (error) {
                             if (error.unanswered || error.status >= 500) {
+                                this.forgetCard();
                                 this.notice = 'charge_unknown';
                                 this.focusNotice();
                                 return;
@@ -888,6 +992,7 @@
                                 this.formError = false;
                                 this.formMessage = config.texts.processing;
                                 this.notify('success', this.formMessage);
+                                this.startLeaving();
                                 window.setTimeout(() => this.leaveTo(config.paymentsUrl), 900);
                                 return;
                             }
@@ -935,7 +1040,7 @@
                                 'X-CSRF-TOKEN': this.$root.querySelector('input[name="_token"]')?.value || config.csrfToken,
                                 'X-Requested-With': 'XMLHttpRequest',
                             },
-                            body: JSON.stringify(payload),
+                            body: JSON.stringify({ ...payload, account_marker: config.accountMarker }),
                         };
                         if (timeoutMs > 0) options.signal = AbortSignal.timeout?.(timeoutMs);
 
@@ -952,6 +1057,15 @@
                             this.notice = 'signed_out';
 
                             throw Object.assign(new Error(config.texts.signedOut), { signedOut: true });
+                        }
+
+                        if (data?.code === 'checkout_account_changed') {
+                            this.quote = null;
+                            this.campaign = null;
+                            this.forgetCard();
+                            this.notice = 'account_changed';
+
+                            throw Object.assign(new Error(config.texts.accountChanged), { signedOut: true });
                         }
 
                         if (!response.ok) {

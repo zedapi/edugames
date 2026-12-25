@@ -8,6 +8,7 @@ const total = (page) => page.locator('.checkout-total__value > [x-show="totalKno
 const cardError = (page) => page.locator('#checkout-card-error');
 const notice = (page) => page.locator('[data-checkout-notice]');
 const connect = (page) => page.getByRole('button', { name: __('billing.card.connect') });
+const resend = (page) => page.getByRole('button', { name: 'Kodni qayta yuborish' });
 const pay = (page, minor) => page.getByRole('button', { name: `${amount(minor)} so'm to'lash` });
 
 async function typeCard(page, expiry = '1230') {
@@ -20,7 +21,7 @@ async function typeCard(page, expiry = '1230') {
 async function reachCode(page) {
     await typeCard(page);
     await connect(page).tap();
-    await expect(page.locator('#card-otp')).toBeVisible();
+    await expect(page.locator('#card-otp')).toBeFocused();
     await page.keyboard.type('12345');
 }
 
@@ -150,13 +151,15 @@ test('F4 a confirmation without an answer points to the history before a second 
         await reachCode(page);
         await pay(page, 25900000).tap();
 
-        await expect(notice(page)).toContainText("Javob kelmadi, lekin to'lov o'tgan bo'lishi mumkin.");
+        await expect(notice(page).getByText("Javob kelmadi, lekin to'lov o'tgan bo'lishi mumkin.")).toBeVisible();
         const history = notice(page).getByRole('link', { name: "To'lovlar tarixi" });
         await expect(history).toHaveAttribute('href', `${ORIGIN}/uz/payments`);
         await expect(history).toBeFocused();
         await expect(cardError(page)).toBeHidden();
         expect(server.count('checkout/card/verify')).toBe(1);
-        await expect(pay(page, 25900000)).toBeEnabled();
+        await expect(pay(page, 25900000)).toBeHidden();
+        await expect(page.locator('#card-number')).toHaveValue('');
+        await expect(page.locator('#card-expiry')).toHaveValue('');
         await page.context().unrouteAll({ behavior: 'ignoreErrors' });
     }
 });
@@ -197,6 +200,7 @@ test('F6 a refusal that is not a dead token is never repeated', async ({ page })
 });
 
 test('F13 a new code is asked for in the code step and the old one is cleared', async ({ page }) => {
+    await page.clock.install();
     const server = shop();
     server.answers['checkout/card/verify'] = (data, turn) => (turn === 1 ? server.refuse('sms_code', __('billing.errors.card_verify_failed')) : undefined);
     await openPage(page, server);
@@ -206,7 +210,8 @@ test('F13 a new code is asked for in the code step and the old one is cleared', 
     await expect(cardError(page)).toHaveText("SMS kod noto'g'ri yoki muddati tugagan.");
     await expect(page.locator('#card-otp')).toBeFocused();
 
-    await page.getByRole('button', { name: 'Kodni qayta yuborish' }).tap();
+    await page.clock.fastForward(60000);
+    await resend(page).tap();
     await expect(page.getByText('Yangi SMS kod yuborildi. Faqat yangi kodni kiriting.')).toBeVisible();
     await expect(page.locator('#card-otp')).toHaveValue('');
     await expect(page.locator('#card-otp')).toBeFocused();
@@ -224,6 +229,7 @@ test('F13 a new code is asked for in the code step and the old one is cleared', 
 });
 
 test('F13 the server limit on new codes is shown and the code step stays', async ({ page }) => {
+    await page.clock.install();
     const server = shop();
     server.answers['checkout/card/request'] = (data, turn) => (turn === 2
         ? { status: 429, body: { message: 'limit', errors: { payment_method: ['Juda ko\'p urinish. 5 daqiqadan keyin'] } } }
@@ -231,7 +237,8 @@ test('F13 the server limit on new codes is shown and the code step stays', async
     await openPage(page, server);
     await openWindow(page);
     await reachCode(page);
-    await page.getByRole('button', { name: 'Kodni qayta yuborish' }).tap();
+    await page.clock.fastForward(60000);
+    await resend(page).tap();
     await expect(cardError(page)).toHaveText("Juda ko'p urinish. 5 daqiqadan keyin");
     await expect(page.locator('#card-otp')).toBeVisible();
     await expect(page.locator('#card-otp')).toHaveValue('');
@@ -307,4 +314,116 @@ test('a panel with the notice of an open charge keeps the pay button', async ({ 
     await expect(pay(page, 25900000)).toBeEnabled();
     await block.getByRole('link', { name: "Holatini ko'rish" }).tap();
     await page.waitForURL('**/payments/return/click?intent=7');
+});
+
+test('SEC-01 a page restored after a paid card asks for the card and a new code again', async ({ page }) => {
+    for (const status of ['paid', 'pending']) {
+        const server = shop();
+        server.provider = (route) => route.fulfill({ status: 204, body: '' });
+        server.answers['checkout/card/verify'] = () => ({ status: 200, body: { status, redirect_url: 'https://my.click.uz/result' } });
+        await openPage(page, server);
+        await openWindow(page);
+        await reachCode(page);
+        await pay(page, 25900000).tap();
+        await expect.poll(() => page.evaluate(() => window.Alpine.$data(document.querySelector('.checkout-panel')).leaving)).toBe(true);
+        await expect(page.locator('button[\\@click="requestCard()"]').first()).toBeDisabled();
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await expect(connect(page)).toBeEnabled();
+        await expect(pay(page, 25900000)).toBeHidden();
+        await expect(page.locator('#card-number')).toHaveValue('');
+        await expect(page.locator('#card-expiry')).toHaveValue('');
+        await expect(page.locator('#card-otp')).toHaveValue('');
+        await connect(page).tap();
+        await expect(page.locator('#card-number')).toBeFocused();
+        expect(await page.evaluate(async () => {
+            const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+            await panel.verifyCard();
+
+            return panel.cardMethodId;
+        })).toBeNull();
+        expect(server.count('checkout/card/verify')).toBe(1);
+        await page.context().unrouteAll({ behavior: 'ignoreErrors' });
+    }
+});
+
+test('SEC-01 after a lost answer a second charge needs the card and a new code', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/card/verify'] = (data, turn) => (turn === 1 ? 'drop' : undefined);
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    await pay(page, 25900000).tap();
+    await expect(notice(page)).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await expect(notice(page).getByText("Avval to'lovlar tarixini tekshiring.")).toBeVisible();
+    await expect(pay(page, 25900000)).toBeHidden();
+    await reachCode(page);
+    await expect(page.locator('#card-otp')).toHaveValue('12345');
+    expect(server.count('checkout/card/request')).toBe(2);
+    expect(server.count('checkout/card/verify')).toBe(1);
+});
+
+for (const step of ['checkout/card/request', 'checkout/card/verify']) {
+    test(`SEC-02 the card window of another account stops at ${step}`, async ({ page }) => {
+        const server = shop();
+        await openPage(page, server);
+        await openWindow(page);
+        step === 'checkout/card/verify' ? await reachCode(page) : await typeCard(page);
+        await page.waitForTimeout(400);
+        server.account = 'marker-of-b';
+        server.token = 'token-of-b';
+        await (step === 'checkout/card/verify' ? pay(page, 25900000) : connect(page)).tap();
+
+        await expect(notice(page).getByText('Siz endi boshqa hisobdasiz. Oynani qaytadan oching.')).toBeVisible();
+        await expect(notice(page).getByRole('button', { name: 'Oynani yangilash' })).toBeFocused();
+        await expect(connect(page)).toBeDisabled();
+        await expect(page.locator('#card-number')).toHaveValue('');
+        expect(server.refusedAccounts).toEqual([step]);
+        expect(server.charges).toEqual([]);
+        expect(server.posts.filter((post) => post.key === step).map((post) => post.token)).toEqual(['live-token', 'token-of-b']);
+        expect(server.posts.every((post) => post.data.account_marker === 'marker-of-a')).toBe(true);
+    });
+}
+
+test('SEC-06 a new code waits a minute and the wait survives Back', async ({ page }) => {
+    await page.clock.install();
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    await expect(resend(page)).toBeDisabled();
+    await expect(resend(page)).toContainText(/0:5\d|1:00/);
+
+    await page.getByRole('button', { name: __('billing.card.back') }).tap();
+    await page.clock.fastForward(20000);
+    await connect(page).tap();
+    await expect(page.locator('#card-otp')).toBeFocused();
+    await expect(resend(page)).toBeDisabled();
+    await expect(resend(page)).toContainText(/0:3\d|0:40/);
+    expect(server.count('checkout/card/request')).toBe(1);
+
+    await page.clock.fastForward(41000);
+    await expect(resend(page)).toBeEnabled();
+    await expect(resend(page).locator('span')).toBeHidden();
+    await resend(page).tap();
+    await expect(resend(page)).toBeDisabled();
+    await expect(resend(page)).toContainText(/0:5\d|1:00/);
+    expect(server.count('checkout/card/request')).toBe(2);
+
+    await page.getByRole('button', { name: __('billing.card.back') }).tap();
+    await page.locator('#card-number').fill('9860000000000000');
+    await connect(page).tap();
+    await expect(page.locator('#card-otp')).toBeVisible();
+    expect(server.posts.filter((post) => post.key === 'checkout/card/request').at(-1).data.card_number).toBe('9860 0000 0000 0000');
+
+    await page.evaluate(() => {
+        const cleared = window.clearInterval;
+        window.__cleared = [];
+        window.clearInterval = (id) => { window.__cleared.push(id); cleared(id); };
+        const root = document.querySelector('.checkout-panel');
+        window.__timer = window.Alpine.$data(root).codeWaitTimer;
+        window.Alpine.destroyTree(root);
+    });
+    expect(await page.evaluate(() => window.__timer !== null && window.__cleared.includes(window.__timer))).toBe(true);
 });

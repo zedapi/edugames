@@ -98,6 +98,7 @@ export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = 
         ...routes,
         paymentsUrl: `${ORIGIN}/${locale}/payments`,
         csrfToken: token,
+        accountMarker: 'marker-of-a',
         currencyLabels: { UZS: __('pricing.currency_label'), USD: 'USD' },
         texts,
         ...config,
@@ -225,8 +226,10 @@ export function shop({ locale = 'uz' } = {}) {
         terms: {},
         promoTotal: 18130000,
         token: 'live-token',
+        account: 'marker-of-a',
         posts: [],
         charges: [],
+        refusedAccounts: [],
         orders: [],
         answers: {},
         price(data) {
@@ -316,6 +319,12 @@ export async function openPage(page, server, { locale = 'uz', panel = {}, plan: 
             const token = request.headers()['x-csrf-token'];
             server.posts.push({ key, data, token });
             if (token !== server.token) return route.fulfill({ status: 419, json: { message: 'CSRF token mismatch.' } });
+
+            if (data.account_marker !== undefined && data.account_marker !== server.account) {
+                server.refusedAccounts.push(key);
+
+                return route.fulfill({ status: 409, json: { success: false, code: 'checkout_account_changed', message: 'server words' } });
+            }
 
             const answer = await (server.answers[key]?.(data, server.count(key)) ?? server.answer(key, data));
             if (answer === 'drop') return route.abort('connectionreset');

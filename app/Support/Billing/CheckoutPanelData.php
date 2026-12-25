@@ -86,6 +86,7 @@ final readonly class CheckoutPanelData
             'pendingPayment' => $pendingPayment,
             'openCharge' => $openCharge,
             'lastPayment' => $pendingPayment === null && $openCharge === null ? $this->lastPayment($user) : null,
+            'accountMarker' => CheckoutAccountMarker::for($user),
         ];
     }
 

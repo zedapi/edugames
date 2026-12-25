@@ -86,6 +86,7 @@
         paymentsUrl: @js($paymentsUrl),
         signInUrl: @js(route('checkout.index', ['locale' => app()->getLocale()])),
         csrfToken: @js(csrf_token()),
+        accountMarker: @js($accountMarker ?? null),
         currencyLabels: @js([
             'UZS' => \App\Support\Money::currencyLabel('UZS'),
             'USD' => \App\Support\Money::currencyLabel('USD'),
@@ -105,6 +106,7 @@
             genericError: @js(__('billing.errors.payment_unavailable')),
             noAnswer: @js(__('billing.errors.no_answer')),
             signedOut: @js(__('billing.errors.signed_out')),
+            accountChanged: @js(__('billing.errors.account_changed')),
             amountChanged: @js(__('billing.errors.amount_changed')),
             processing: @js(__('billing.messages.payment_processing')),
             clickOpening: @js(__('billing.click_card_opening')),
@@ -161,7 +163,7 @@
                 </p>
             </div>
             <div class="checkout-pending__actions">
-                <button type="button" x-show="!pendingExpired" @click="resumePending()" :disabled="resuming" class="checkout-primary-button checkout-pending__continue">
+                <button type="button" x-show="!pendingExpired" @click="resumePending()" :disabled="busy" class="checkout-primary-button checkout-pending__continue">
                     <span x-show="!resuming">{{ __('billing.pending_payment_continue') }}</span>
                     <span x-show="resuming" x-cloak>{{ __('billing.processing') }}</span>
                 </button>
@@ -224,7 +226,7 @@
                 <div class="checkout-method-list">
                     <template x-for="provider in providers" :key="provider.code">
                         <label class="checkout-method">
-                            <input type="radio" name="payment_method" :value="provider.code" class="peer sr-only" x-model="selectedProvider" data-checkout-focus :aria-describedby="'pm-desc-' + provider.code">
+                            <input type="radio" name="payment_method" :value="provider.code" class="peer sr-only" x-model="selectedProvider" :disabled="busy" data-checkout-focus :aria-describedby="'pm-desc-' + provider.code">
                             <span class="checkout-method__inner">
                                 <span class="checkout-method__media">
                                     <img x-show="provider.logoUrl" :src="provider.logoUrl" :alt="provider.title" :width="provider.logoWidth" :height="provider.logoHeight" class="max-h-7 max-w-full object-contain">
@@ -318,7 +320,7 @@
                             class="checkout-promo__input"
                             placeholder="{{ __('billing.promo_placeholder') }}"
                         >
-                        <button type="button" class="checkout-promo__apply" @click="checkPromo" :disabled="checkingPromo || !promoCode.trim()" aria-label="{{ __('billing.apply_promo') }}">
+                        <button type="button" class="checkout-promo__apply" @click="checkPromo" :disabled="busy || checkingPromo || !promoCode.trim()" aria-label="{{ __('billing.apply_promo') }}">
                             <span x-show="!checkingPromo" class="inline-flex items-center gap-1.5"><x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ __('billing.apply_promo') }}</span></span>
                             <span x-show="checkingPromo">{{ __('billing.checking') }}</span>
                         </button>
@@ -466,9 +468,10 @@
                         </button>
                         <button type="button" @click="leaveCodeStep()" class="checkout-ghost-button h-11">{{ __('billing.card.back') }}</button>
                     </div>
-                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" class="checkout-ghost-button h-11">
+                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || codeWaitSeconds > 0 || !totalKnown" class="checkout-ghost-button h-11">
                         <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ __('billing.card.resend') }}
+                        <span x-show="codeWaitSeconds > 0" x-cloak class="tabular-nums" x-text="codeWaitLabel"></span>
                     </button>
                 </div>
 
@@ -502,6 +505,7 @@
                     <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span x-show="notice === 'signed_out'" class="min-w-0">{{ __('billing.errors.signed_out') }}</span>
                     <span x-show="notice === 'charge_unknown'" class="min-w-0">{{ __('billing.errors.charge_unknown') }}</span>
+                    <span x-show="notice === 'account_changed'" class="min-w-0">{{ __('billing.errors.account_changed') }}</span>
                 </p>
                 <a x-show="notice === 'signed_out'" :href="signInHref" class="checkout-ghost-button h-11">
                     <x-menu.icon name="login" class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -511,6 +515,10 @@
                     <x-menu.icon name="clipboard-list" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.history_title') }}
                 </a>
+                <button type="button" x-show="notice === 'account_changed'" @click="reloadPanel()" class="checkout-ghost-button h-11">
+                    <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('billing.reload_window') }}
+                </button>
             </div>
             <p class="sr-only" aria-live="assertive" x-text="submitting ? @js(__('billing.processing')) : ''"></p>
 
