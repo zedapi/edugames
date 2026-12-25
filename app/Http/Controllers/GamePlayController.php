@@ -441,7 +441,9 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
 
-        if (! $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE)) {
+        $native = $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE);
+
+        if (! $native) {
             $this->projection->beginStatementPass($contentSet, $request->session());
         }
 
@@ -469,6 +471,7 @@ class GamePlayController extends Controller
             'title' => __('true_false.play_title', ['title' => $contentSet->title]),
             'contentSet' => $contentSet,
             'questions' => $questions,
+            'statementDay' => $native ? null : $this->projection->statementDay($contentSet, $request->session()),
             'checkUrl' => route('games.true-false.check', [
                 'locale' => $locale,
                 'contentSet' => $contentSet,
@@ -501,6 +504,13 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_TRUE_FALSE);
 
+        $native = $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE);
+        $statementDay = $native ? null : $this->submittedStatementDay($request);
+
+        if ($statementDay !== null && ! $this->projection->acceptsStatementDay($statementDay)) {
+            return $this->closedStatementDay('true_false.play.check_stale');
+        }
+
         $validated = $request->validate([
             'question_id' => ['required', 'integer'],
             'answer' => ['required', 'boolean'],
@@ -511,9 +521,9 @@ class GamePlayController extends Controller
             $request->session(),
             (int) $validated['question_id'],
             (bool) $validated['answer'],
-            $this->projection->isNative($contentSet, GameContentService::GAME_TRUE_FALSE)
+            $native
                 ? null
-                : $this->projection->projectedTrueFalseKey($contentSet, $request->session()),
+                : $this->projection->projectedTrueFalseKey($contentSet, $request->session(), $statementDay),
         );
 
         // Already graded in this pass. Answering again would turn the endpoint
@@ -903,17 +913,10 @@ class GamePlayController extends Controller
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
 
         $native = $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING);
-        $statementDay = $native ? null : ($request->validate([
-            'statement_day' => ['nullable', 'string', 'date_format:Y-m-d'],
-        ])['statement_day'] ?? null);
+        $statementDay = $native ? null : $this->submittedStatementDay($request);
 
         if ($statementDay !== null && ! $this->projection->acceptsStatementDay($statementDay)) {
-            return ApiResponse::error(
-                'statement_day_closed',
-                'grouping.play_ui.check_stale',
-                409,
-                headers: ['Cache-Control' => 'private, no-store, max-age=0'],
-            );
+            return $this->closedStatementDay('grouping.play_ui.check_stale');
         }
 
         if ($request->exists('placements')) {
@@ -1422,5 +1425,22 @@ class GamePlayController extends Controller
                 ],
             ],
         ];
+    }
+
+    private function submittedStatementDay(Request $request): ?string
+    {
+        return $request->validate([
+            'statement_day' => ['nullable', 'string', 'date_format:Y-m-d'],
+        ])['statement_day'] ?? null;
+    }
+
+    private function closedStatementDay(string $messageKey): JsonResponse
+    {
+        return ApiResponse::error(
+            'statement_day_closed',
+            $messageKey,
+            409,
+            headers: ['Cache-Control' => 'private, no-store, max-age=0'],
+        );
     }
 }

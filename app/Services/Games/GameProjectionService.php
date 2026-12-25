@@ -177,11 +177,11 @@ final class GameProjectionService
     /**
      * @return array<int, bool>
      */
-    public function projectedTrueFalseKey(ContentSet $set, ?Session $session = null): array
+    public function projectedTrueFalseKey(ContentSet $set, ?Session $session = null, ?string $day = null): array
     {
         $key = [];
 
-        foreach (StatementGenerator::statements($this->playable($set, GameContentService::GAME_TRUE_FALSE), $this->statementSeed($set, $session)) as $id => $statement) {
+        foreach (StatementGenerator::statements($this->playable($set, GameContentService::GAME_TRUE_FALSE), $this->statementSeed($set, $session, $day)) as $id => $statement) {
             $key[$id] = $statement['truth'];
         }
 

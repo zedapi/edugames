@@ -46,12 +46,14 @@
             questions: @json($questions, \App\Support\Json::SCRIPT),
             checkUrl: @json($checkUrl, \App\Support\Json::SCRIPT),
             restartUrl: @json($restartUrl, \App\Support\Json::SCRIPT),
+            statementDay: @json($statementDay, \App\Support\Json::SCRIPT),
             i18n: {
                 answerTrue: @json(__('true_false.play.answer_true'), \App\Support\Json::SCRIPT),
                 answerFalse: @json(__('true_false.play.answer_false'), \App\Support\Json::SCRIPT),
                 questionAlt: @json(__('true_false.play.question_alt'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('true_false.play.check_failed'), \App\Support\Json::SCRIPT),
+                checkStale: @json(__('true_false.play.check_stale'), \App\Support\Json::SCRIPT),
             },
             soundBase: @json(asset('assets/true-false/sound'), \App\Support\Json::SCRIPT),
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
@@ -86,6 +88,7 @@
     <div class="check-status" id="checkStatus" role="status" aria-live="polite" hidden>
         <x-menu.icon name="warning" aria-hidden="true" />
         <span data-check-status-text></span>
+        <button type="button" class="check-status__reload" data-check-status-reload hidden>{{ __('true_false.play.reload') }}</button>
     </div>
 
     <template data-icon-template="x"><x-menu.icon name="x" aria-hidden="true" /></template>

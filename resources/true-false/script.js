@@ -1,3 +1,4 @@
+        import { isCsrfMismatch, sendWithCsrfRetry } from "../js/lib/csrf-session.js";
         import * as homeCardRound from "../js/lib/home-cards-play.js";
         import { goHomeOrBack } from "../js/lib/home-nav.js";
         import { TRUE_FALSE_HEIGHT_CAPS, heightCappedSizes } from "../js/lib/image-sizes.js";
@@ -223,6 +224,7 @@
                     questionAlt: i18n.questionAlt || "Question",
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
+                    checkStale: i18n.checkStale || "This page is out of date. Reload it.",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
 
@@ -454,6 +456,9 @@
                 if (gameOverReplayBtn) {
                     gameOverReplayBtn.addEventListener("click", () => this.resetGame());
                 }
+
+                document.querySelector("[data-check-status-reload]")
+                    ?.addEventListener("click", () => window.location.reload());
 
                 document.addEventListener("keydown", (e) => {
                     if (this.isProcessing) return;
@@ -844,23 +849,38 @@
                 });
             }
 
-            announceCheckFailure() {
+            clearCheckStatus() {
+                clearTimeout(this.checkStatusTimer);
+
+                const el = document.getElementById("checkStatus");
+                if (!el) return;
+
+                el.hidden = true;
+                (el.querySelector("[data-check-status-text]") || el).textContent = "";
+            }
+
+            announceCheckFailure(closed = false) {
                 const el = document.getElementById("checkStatus");
                 if (!el) return;
 
                 const text = el.querySelector("[data-check-status-text]") || el;
+                const reload = el.querySelector("[data-check-status-reload]");
+
+                if (reload) reload.hidden = !closed;
 
                 // The region has to be present and unhidden before its text
                 // changes, or screen readers skip the announcement entirely.
                 el.hidden = false;
                 requestAnimationFrame(() => {
-                    text.textContent = this.labels.checkFailed;
+                    text.textContent = closed ? this.labels.checkStale : this.labels.checkFailed;
                 });
 
                 clearTimeout(this.checkStatusTimer);
-                this.checkStatusTimer = setTimeout(() => {
-                    el.hidden = true;
-                }, 2500);
+                if (!closed) {
+                    this.checkStatusTimer = setTimeout(() => {
+                        el.hidden = true;
+                    }, 2500);
+                }
             }
 
             /**
@@ -874,27 +894,40 @@
                 if (!url || !Number.isFinite(questionId)) return null;
 
                 try {
-                    const response = await fetch(url, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            Accept: "application/json",
-                            "X-CSRF-TOKEN":
-                                document.querySelector('meta[name="csrf-token"]')?.content ?? "",
-                            "X-Requested-With": "XMLHttpRequest",
-                        },
-                        credentials: "same-origin",
-                        cache: "no-store",
-                        body: JSON.stringify({
-                            question_id: questionId,
-                            answer: userChoice,
-                        }),
+                    const { response, csrfMismatch } = await sendWithCsrfRetry(async (token) => {
+                        const response = await fetch(url, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                Accept: "application/json",
+                                "X-CSRF-TOKEN":
+                                    token || (document.querySelector('meta[name="csrf-token"]')?.content ?? ""),
+                                "X-Requested-With": "XMLHttpRequest",
+                            },
+                            credentials: "same-origin",
+                            cache: "no-store",
+                            body: JSON.stringify({
+                                question_id: questionId,
+                                answer: userChoice,
+                                ...(this.boot.statementDay ? { statement_day: this.boot.statementDay } : {}),
+                            }),
+                        });
+
+                        return { response, csrfMismatch: isCsrfMismatch(response) };
                     });
 
-                    // 409 means this statement was already graded in the current pass.
-                    // Freezing the card would strand the player, so the round advances
-                    // without a verdict instead.
-                    if (response.status === 409) return "stale";
+                    if (csrfMismatch) return "closed";
+
+                    if (response.status === 409) {
+                        const refusal = await response.json().catch(() => null);
+
+                        if (refusal?.code === "statement_day_closed") return "closed";
+
+                        // 409 means this statement was already graded in the current pass.
+                        // Freezing the card would strand the player, so the round advances
+                        // without a verdict instead.
+                        return "stale";
+                    }
 
                     if (!response.ok) return null;
 
@@ -953,6 +986,8 @@
                 // Started before the DOM work below so the round trip overlaps it.
                 const verdict = this.gradeAnswer(question, userChoice);
 
+                this.clearCheckStatus();
+
                 if (yesBtn) yesBtn.disabled = true;
                 if (noBtn) noBtn.disabled = true;
 
@@ -984,7 +1019,7 @@
                     return;
                 }
 
-                if (isCorrect === null) {
+                if (isCorrect === null || isCorrect === "closed") {
                     questionCard.classList.remove("is-answered", "is-correct", "is-wrong");
                     // A drag that reached the threshold left the card off-centre;
                     // without this the unresolved round keeps it there.
@@ -996,7 +1031,7 @@
                     if (noBtn) noBtn.disabled = false;
 
                     this.isProcessing = false;
-                    this.announceCheckFailure();
+                    this.announceCheckFailure(isCorrect === "closed");
 
                     return;
                 }

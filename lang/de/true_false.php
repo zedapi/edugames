@@ -25,5 +25,7 @@ return [
         'answer_false' => 'Falsch',
         'question_alt' => 'Frage',
         'check_failed' => 'Die Antwort konnte nicht geprüft werden. Versuche es erneut.',
+        'check_stale' => 'Diese Seite ist veraltet. Lade sie neu.',
+        'reload' => 'Neu laden',
     ],
 ];
