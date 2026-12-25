@@ -26,6 +26,10 @@ html.dark .tug-audio-drawer--card {
   --gvc-surface: var(--color-gray-800, #1d2939);
   --gvc-surface-strong: var(--color-gray-800, #1d2939);
   --gvc-border: var(--color-gray-700, #344054);
+  --gvc-border-strong: rgba(96, 165, 250, 0.45);
+  --gvc-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  --gvc-shadow-hover: 0 12px 22px rgba(0, 0, 0, 0.46);
+  --gvc-shadow-press: 0 6px 14px rgba(0, 0, 0, 0.4);
   --settings-ground: var(--color-gray-800, #1d2939);
   --settings-line: var(--color-gray-700, #344054);
   --settings-word: #fff;
