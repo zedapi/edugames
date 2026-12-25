@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ContentSet;
+use App\Models\SavedItem;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Profile\AccountDeletionService;
@@ -72,6 +73,28 @@ it('replaces the author line on the page of a set once the account is deleted', 
         ->assertDontSee('Muallif: Hamjamiyat materiali')
         ->assertDontSee('Anvar Karimov');
 });
+
+it('labels the public material of a closed account in every locale', function (string $locale, string $label): void {
+    $owner = User::factory()->create(['name' => 'Anvar Karimov', 'is_verified' => true]);
+    SavedItem::query()->create([
+        'user_id' => $owner->getKey(),
+        'item_type' => 'worksheet',
+        'visibility' => 'public',
+        'status' => 'published',
+        'title' => 'Mashq varaqasi',
+        'payload' => [],
+    ]);
+
+    $this->get('/'.$locale.'/materials/public')->assertOk()->assertSee('>Anvar Karimov</span>', false)->assertDontSee($label);
+
+    $owner->delete();
+
+    $this->get('/'.$locale.'/materials/public')
+        ->assertOk()
+        ->assertSee('Mashq varaqasi')
+        ->assertSee('>'.$label.'</span>', false)
+        ->assertDontSee('Anvar Karimov');
+})->with('community labels');
 
 /**
  * A deleted account and an account with no name left are different facts, and

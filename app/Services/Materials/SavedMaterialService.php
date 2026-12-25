@@ -542,7 +542,7 @@ class SavedMaterialService
             'last_opened_at' => optional($item->last_opened_at)?->toIso8601String(),
             'last_opened_at_label' => optional($item->last_opened_at)?->format('d.m.Y H:i'),
             'author' => [
-                'name' => (string) ($item->user?->name ?? ''),
+                'name' => (string) ($item->user?->name ?? __('games.deleted_author')),
                 'is_verified' => $item->user !== null && (bool) $item->user->is_verified,
             ],
             'is_trashed' => $item->trashed(),
