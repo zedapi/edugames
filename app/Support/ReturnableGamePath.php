@@ -36,9 +36,10 @@ class ReturnableGamePath
     public const LIBRARY_ROUTES = ['library.read', 'library.show'];
 
     /**
+     * @param  list<string>  $alsoReturnable
      * @return array{path: string, route: string}|null
      */
-    public static function match(string $candidate): ?array
+    public static function match(string $candidate, array $alsoReturnable = []): ?array
     {
         $path = trim($candidate);
 
@@ -65,6 +66,6 @@ class ReturnableGamePath
 
         $name = (string) $route->getName();
 
-        return in_array($name, self::RETURNABLE_ROUTES, true) ? ['path' => $path, 'route' => $name] : null;
+        return in_array($name, [...self::RETURNABLE_ROUTES, ...$alsoReturnable], true) ? ['path' => $path, 'route' => $name] : null;
     }
 }

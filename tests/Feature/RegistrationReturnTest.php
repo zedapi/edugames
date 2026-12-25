@@ -2,11 +2,14 @@
 
 use App\Enums\MailSendResult;
 use App\Models\ContentSet;
+use App\Models\LibraryBook;
+use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Auth\AuthCodeMailService;
 use App\Services\Games\GameContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
 
@@ -252,3 +255,92 @@ it('keeps the locale prefix of the game', function (string $locale): void {
 
     signUpByEmail($this, 'return-subject', $locale)->assertRedirect($page);
 })->with(['en', 'uz', 'ru', 'de', 'es']);
+
+it('drops the stored game when One Tap is used on another page of this site', function (string $page): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+
+    expect(signUpByOneTap($this, $page)->json('redirect'))->toBe(RETURN_DASHBOARD);
+})->with([
+    'home' => ['http://localhost/uz'],
+    'blog post' => ['http://localhost/uz/blog/some-post'],
+]);
+
+it('returns to the public page of a set without asking whether it plays as a game', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_ODD_ONE_OUT, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+    auth()->logout();
+    expect(app(App\Services\Games\GameProjectionService::class)->canPlayAs($set, GameContentService::GAME_TUG_OF_WAR))->toBeFalse();
+    $page = 'http://localhost/uz/games/'.$set->uuid;
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($page);
+});
+
+it('falls back to the dashboard for the page of a private set', function (): void {
+    $set = returnSet();
+    openFrom($this, '/uz/register', 'http://localhost/uz/games/'.$set->uuid)->assertOk();
+    $set->forceFill(['visibility' => GameContentService::VISIBILITY_PRIVATE])->save();
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+});
+
+it('keeps the guest gate refusing the page of a set', function (): void {
+    $path = '/uz/games/'.returnSet()->uuid;
+
+    $this->withHeader('Sec-Fetch-Site', 'same-origin')
+        ->get('/uz/games/continue/register?path='.urlencode($path))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session()->has('url.intended'))->toBeFalse();
+});
+
+function returnBook(): LibraryBook
+{
+    $owner = User::factory()->create();
+    $uuid = (string) Str::uuid();
+    $asset = MediaAsset::query()->create([
+        'uuid' => $uuid,
+        'user_id' => $owner->getKey(),
+        'disk' => 'cdn',
+        'path' => 'cdn/'.$uuid,
+        'original_name' => 'book.pdf',
+        'mime_type' => 'application/pdf',
+        'size_bytes' => 4096,
+        'kind' => 'library-pdf',
+    ]);
+
+    return LibraryBook::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'slug' => 'return-book',
+        'active_slug' => 'return-book',
+        'book_type' => 'textbook',
+        'access_level' => 'free',
+        'language' => 'uz',
+        'title' => 'Return book',
+        'pdf_media_id' => $asset->getKey(),
+        'pages_count' => 40,
+        'is_active' => true,
+        'created_by_id' => $owner->getKey(),
+    ]);
+}
+
+it('returns to a book only while a guest could open that page', function (string $suffix, string $case, bool $returns): void {
+    config()->set('edugames.library.enabled', true);
+    config()->set('edugames.library.guest_preview.enabled', $case !== 'preview off');
+    $book = returnBook();
+    $page = 'http://localhost/uz/library/return-book'.$suffix;
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    if ($case === 'withdrawn') {
+        $book->forceFill(['is_active' => false])->save();
+    }
+
+    signUpByEmail($this)->assertRedirect($returns ? $page : RETURN_DASHBOARD);
+})->with([
+    'book page' => ['', 'published', true],
+    'reader' => ['/read', 'published', true],
+    'withdrawn book page' => ['', 'withdrawn', false],
+    'withdrawn reader' => ['/read', 'withdrawn', false],
+    'reader without a guest preview' => ['/read', 'preview off', false],
+]);
