@@ -3061,10 +3061,10 @@ function settleSpentAbsence(room, side) {
   var otherSide = side === "host" ? "guest" : "host";
   var other = room.players[otherSide];
   room.players[side].absenceSpent = true;
-  if (other.absenceSpent) {
-    finalizeGame(room, "unfinished", null);
-  } else if (other.connected) {
+  if (other.connected) {
     finalizeGame(room, "disconnect", otherSide);
+  } else if (other.absenceSpent) {
+    finalizeGame(room, "unfinished", null);
   }
 }
 

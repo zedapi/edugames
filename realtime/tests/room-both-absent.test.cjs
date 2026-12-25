@@ -163,8 +163,8 @@ for (const first of ["host", "guest"]) {
       assertWonBy(match, second);
     }));
 
-  test(first + " returning after its own grace time does not win against an absent " + second, () =>
-    withMatch(async (match) => {
+  test(first + " returning after its own grace time wins when " + second + " does not return", () =>
+    withMatch(async (match, harness) => {
       match.drop(first);
       match.pass(15);
       match.drop(second);
@@ -172,6 +172,25 @@ for (const first of ["host", "guest"]) {
       match.back(first);
       assertUndecided(match);
       match.pass(9);
+      assertUndecided(match);
+      match.pass(1);
+      assertWonBy(match, first);
+
+      await harness.settle();
+      assert.equal(savedResults(harness).length, 1);
+      assert.equal(harness.lastRoomUpsert().winner, first);
+    }));
+
+  test(first + " returning late and dropping again leaves the match unfinished when " + second + " does not return", () =>
+    withMatch(async (match) => {
+      match.drop(first);
+      match.pass(15);
+      match.drop(second);
+      match.pass(35);
+      match.back(first);
+      match.pass(5);
+      match.drop(first);
+      match.pass(4);
       assertUndecided(match);
       match.pass(1);
       assertUnfinished(match);
