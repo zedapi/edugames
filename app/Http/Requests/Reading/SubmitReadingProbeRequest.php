@@ -21,7 +21,7 @@ class SubmitReadingProbeRequest extends FormRequest
     {
         return [
             'play_token' => ['required', 'string', 'size:40'],
-            ...self::markRules(),
+            ...self::markRules($this->input('marks')),
             'clock_lost' => ['sometimes', 'boolean'],
             'reader_name' => ['nullable', 'string', 'max:80'],
 
@@ -38,10 +38,16 @@ class SubmitReadingProbeRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
-    public static function markRules(): array
+    public static function markRules(mixed $marks): array
     {
+        $list = ['marks' => ['required', 'array', 'min:1', 'max:'.ReadingPassageText::MAX_WORDS]];
+
+        if (is_array($marks) && count($marks) > ReadingPassageText::MAX_WORDS) {
+            return $list;
+        }
+
         return [
-            'marks' => ['required', 'array', 'min:1', 'max:'.ReadingPassageText::MAX_WORDS],
+            ...$list,
             'marks.*.index' => ['required', 'integer', 'min:0'],
             'marks.*.state' => ['required', Rule::in([ReadingProbeScorer::STATE_CORRECT, ReadingProbeScorer::STATE_ERROR])],
             'marks.*.label' => ['nullable', Rule::in(ReadingProbeScorer::MISCUE_LABELS)],
