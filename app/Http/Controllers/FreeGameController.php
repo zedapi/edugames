@@ -9,6 +9,7 @@ use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Games\FlagGameDatasetService;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GuestRoundQuota;
+use App\Services\Games\PlayCooldown;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,6 +23,7 @@ class FreeGameController extends Controller
         private readonly FlagGameDatasetService $flags,
         private readonly DailyAnalyticsService $analytics,
         private readonly GuestRoundQuota $quota,
+        private readonly PlayCooldown $cooldown,
     ) {}
 
     public function show(Request $request, string $locale, string $game): View
@@ -91,12 +93,7 @@ class FreeGameController extends Controller
         // A play counter anyone can increment without ever opening the page is
         // not a play counter.
         $this->freeGames->assertPlayToken($game, (string) $request->input('play_token', ''), $request->session());
-        $this->freeGames->analytics($game);
-        $this->analytics->recordUserEvent(
-            DailyAnalyticsService::EVENT_GAMEPLAY_START,
-            $request->user(),
-            $game,
-        );
+        $this->recordPlay($request, $game);
 
         return response()->json(['ok' => true]);
     }
@@ -145,15 +142,24 @@ class FreeGameController extends Controller
             $request->session(),
         );
 
+        $this->recordPlay($request, $game);
+
+        return response()
+            ->json($round)
+            ->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    private function recordPlay(Request $request, string $game): void
+    {
+        if (! $this->cooldown->claim('free:'.$game)) {
+            return;
+        }
+
         $this->freeGames->analytics($game);
         $this->analytics->recordUserEvent(
             DailyAnalyticsService::EVENT_GAMEPLAY_START,
             $request->user(),
             $game,
         );
-
-        return response()
-            ->json($round)
-            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }
