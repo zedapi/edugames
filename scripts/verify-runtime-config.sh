@@ -18,7 +18,9 @@
 #     the instance asked is the one the booted application is configured for;
 #   * the Redis bind address and protected mode, because every client is local;
 #   * explicit_defaults_for_timestamp on the application's own DB session, because
-#     a migration run without it gives a NOT NULL TIMESTAMP an implicit default.
+#     a migration run without it gives a NOT NULL TIMESTAMP an implicit default;
+#   * the time zone of that session and of the server, because the realtime servers
+#     keep the server's zone and write NOW() into rows PHP reads on app.timezone.
 #
 # Override the discovered paths with PHP_FPM_CONF_DIR, PHP_FPM_POOL_DIR and
 # REDIS_CLI when this host lays them out differently. Run by root, the application
@@ -252,6 +254,39 @@ elif [ -z "$DB_TIMESTAMPS" ]; then
     fail "could not read explicit_defaults_for_timestamp through the application connection"
 else
     fail "explicit_defaults_for_timestamp = $DB_TIMESTAMPS — a migration would give NOT NULL TIMESTAMP columns an implicit default"
+fi
+
+count
+DB_ZONES="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$db = Illuminate\Support\Facades\DB::connection();
+echo "driver=", $db->getDriverName(), "\n";
+if (! in_array($db->getDriverName(), ["mysql", "mariadb"], true)) { exit; }
+$zones = $db->selectOne("select @@session.time_zone as session_zone, @@global.time_zone as server_zone, @@system_time_zone as system_zone");
+$name = (string) $app["config"]["app.timezone"];
+echo "zone.session=", $zones->session_zone, "\nzone.server=", $zones->server_zone, "\nzone.system=", $zones->system_zone, "\nzone.application=", $name, "\n";
+$dates = [gmdate("Y")."-01-15 12:00:00", gmdate("Y")."-07-15 12:00:00"];
+foreach (["session" => $zones->session_zone, "server" => $zones->server_zone] as $key => $zone) {
+    echo "offsets.", $key, "=", implode(",", array_map(static fn ($date) => $db->selectOne("select timestampdiff(second, ?, convert_tz(?, ?, ?)) as seconds", [$date, $date, "+00:00", $zone])->seconds, $dates)), "\n";
+}
+echo "offsets.application=", implode(",", array_map(static fn ($date) => (new DateTimeZone($name))->getOffset(new DateTimeImmutable($date, new DateTimeZone("UTC"))), $dates)), "\n";
+' 2>/dev/null || true)"
+
+db_zone() {
+    printf '%s\n' "$DB_ZONES" | sed -n "s/^$1=//p" | head -n 1
+}
+
+ZONE_REPORT="session $(db_zone zone.session), server $(db_zone zone.server), system $(db_zone zone.system), application $(db_zone zone.application)"
+APP_OFFSETS="$(db_zone offsets.application)"
+
+if [ -z "$APP_OFFSETS" ]; then
+    fail "could not read the database time zones through the application connection"
+elif [ "$(db_zone offsets.session)" = "$APP_OFFSETS" ] && [ "$(db_zone offsets.server)" = "$APP_OFFSETS" ]; then
+    pass "one clock: $ZONE_REPORT"
+else
+    fail "the database clock and the application clock differ, so stored times shift: $ZONE_REPORT"
 fi
 
 echo

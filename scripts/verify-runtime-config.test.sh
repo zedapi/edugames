@@ -37,6 +37,10 @@ case "$*" in
         echo "Warning: printed by the interpreter at start"
         cat "$STATE/connection"
         ;;
+    *convert_tz*)
+        id -un >> "$STATE/boot.log"
+        cat "$STATE/zones"
+        ;;
     *explicit_defaults_for_timestamp*)
         id -un >> "$STATE/boot.log"
         echo 1
@@ -62,6 +66,8 @@ STUB
 chmod +x "$STUBS"/*
 
 connection() { printf 'redis.host=%s\nredis.port=%s\nredis.username=%s\nredis.password=%s\n' "$@" > "$STATE/connection"; }
+zones() { printf 'driver=mysql\nzone.session=%s\nzone.server=%s\nzone.system=%s\nzone.application=Asia/Tashkent\noffsets.session=%s\noffsets.server=%s\noffsets.application=18000,18000\n' "$@" > "$STATE/zones"; }
+zones SYSTEM SYSTEM +05 18000,18000 18000,18000
 run() {
     rm -f "$STATE"/*.log
     PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$WORK/pool.d" PATH="$STUBS:$PATH" \
@@ -115,6 +121,32 @@ check "protected mode off: it is reported" says "FAIL  protected-mode = no"
 echo yes > "$STATE/protected-mode"
 check "the committed Redis file binds loopback only" test "$(sed -n 's/^bind //p' "$REPO/deploy/redis/edugames.conf")" = 127.0.0.1
 check "the committed Redis file keeps protected mode on" test "$(sed -n 's/^protected-mode //p' "$REPO/deploy/redis/edugames.conf")" = yes
+
+check "one time zone everywhere: exit 0" run
+check "one time zone everywhere: all four are reported" says "session SYSTEM, server SYSTEM, system +05, application Asia/Tashkent"
+zones +05:00 +05:00 UTC 18000,18000 18000,18000
+check "a system zone nothing reads: exit 0" run
+zones SYSTEM SYSTEM UTC 0,0 0,0
+run
+check "server on another offset than the application: exit 1" test $? -eq 1
+check "server on another offset than the application: it is reported" says "FAIL  the database clock and the application clock differ"
+zones +05:00 SYSTEM UTC 18000,18000 0,0
+run
+check "sessions that keep the server's zone on another offset: exit 1" test $? -eq 1
+zones +00:00 SYSTEM +05 0,0 18000,18000
+run
+check "an application session on another offset: exit 1" test $? -eq 1
+zones Europe/Berlin SYSTEM +05 3600,7200 18000,18000
+run
+check "a session zone with summer time: exit 1" test $? -eq 1
+zones Asia/Tashkent SYSTEM +05 , 18000,18000
+run
+check "a zone the server cannot convert: exit 1" test $? -eq 1
+: > "$STATE/zones"
+run
+check "unreadable time zones: exit 1" test $? -eq 1
+check "unreadable time zones: it is reported" says "could not read the database time zones"
+zones SYSTEM SYSTEM +05 18000,18000 18000,18000
 
 touch "$STATE/boot-fail"
 run
