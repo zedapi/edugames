@@ -22,6 +22,7 @@ use App\Services\Legal\ConsentService;
 use App\Services\Media\MediaUploadService;
 use App\Services\Organizations\SeatService;
 use App\Support\AccountDeletionWindow;
+use App\Support\MediaAssetReferences;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -280,14 +281,14 @@ class AccountDeletionService
             ->merge($this->pluckColumnForUserTable('online_quiz_subjects', 'cover_media_id', 'user_id', $userId))
             ->merge($this->pluckOnlineQuizQuestionMediaIds($userId))
             ->merge($this->pluckSupportAttachmentMediaIds($userId))
-            ->merge($this->pluckColumnForUserTable('blog_posts', 'cover_image_media_id', 'author_id', $userId))
-            ->merge($this->pluckColumnForUserTable('blog_categories', 'image_media_id', 'created_by_id', $userId));
+            ->map(fn (mixed $id): int => (int) $id);
 
         // O-131: the published sets survive the account (O-102, terms §4), so the images they show do too.
-        $kept = $this->liveSetMediaIds($userId) + $this->publicPassageMediaIds($userId);
+        $kept = $this->liveSetMediaIds($userId)
+            + $this->publicPassageMediaIds($userId)
+            + array_fill_keys(MediaAssetReferences::editorialReferencedIds($ids->all()), true);
 
         return $ids
-            ->map(fn (mixed $id): int => (int) $id)
             ->filter(fn (int $id): bool => $id > 0 && ! isset($kept[$id]))
             ->unique()
             ->values()
