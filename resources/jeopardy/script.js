@@ -1,6 +1,9 @@
 import * as homeCardRound from "../js/lib/home-cards-play.js";
 import { goHomeOrBack } from "../js/lib/home-nav.js";
 import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
+import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { createResultWindow } from "../js/lib/result-window.js";
+import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 
 (function () {
   const boot = window.ZAKOVAT_GAME || {};
@@ -60,9 +63,9 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     markWrongBtn: document.getElementById("markWrongBtn"),
     modalTimer: document.getElementById("modalTimer"),
     modalTimerValue: document.getElementById("modalTimerValue"),
-    finishModal: document.getElementById("finishModal"),
     finishRanking: document.getElementById("finishRanking"),
     playAgainBtn: document.getElementById("playAgainBtn"),
+    toGamesBtn: document.getElementById("toGamesBtn"),
     confirmModal: document.getElementById("confirmModal"),
     confirmTitle: document.getElementById("confirmTitle"),
     confirmMessage: document.getElementById("confirmMessage"),
@@ -72,14 +75,21 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
 
   const state = createInitialState();
   const soundFx = createSoundFx();
+  const settingsCard = createSettingsCard({
+    cluster: refs.viewControls,
+    toggle: refs.viewSettingsBtn,
+    panel: refs.viewControlsPanel,
+  });
+  const resultWindow = createResultWindow(
+    document.getElementById("finishModal"),
+    { confetti: true },
+  );
   let timerInterval = null;
   let timerLeft = 0;
   let timerDeadline = 0;
   let countdownLastSecond = null;
   let confirmResolver = null;
   let introRetryTimeout = null;
-  let viewControlsOpen = false;
-  let viewControlsHideTimer = null;
   let homeCardRoundBegun = false;
   const modalReturnFocus = new WeakMap();
 
@@ -116,7 +126,7 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
   }
 
   function topOpenModal() {
-    return [refs.confirmModal, refs.finishModal, refs.questionModal, refs.settingsModal]
+    return [refs.confirmModal, refs.questionModal, refs.settingsModal]
       .find((modal) => modal instanceof HTMLElement && !modal.hidden) || null;
   }
 
@@ -517,24 +527,6 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     document.querySelectorAll("[data-close-settings]").forEach((element) => {
       element.addEventListener("click", closeSettingsModal);
     });
-    if (refs.viewSettingsBtn) {
-      refs.viewSettingsBtn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        setViewControlsOpen(!viewControlsOpen);
-      });
-      document.addEventListener("click", (event) => {
-        if (!viewControlsOpen) return;
-        if (
-          event.target instanceof Element &&
-          event.target.closest(".zk-modal")
-        ) {
-          return;
-        }
-        if (refs.viewControls && !refs.viewControls.contains(event.target)) {
-          setViewControlsOpen(false);
-        }
-      });
-    }
     if (refs.deductWrong) {
       refs.deductWrong.addEventListener("change", function () {
         state.settings.deductWrong = this.checked;
@@ -558,11 +550,13 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     }
     if (refs.homeBtn)
       refs.homeBtn.addEventListener("click", () => goHomeOrBack(homeUrl));
-    if (refs.fullscreenBtn) {
-      refs.fullscreenBtn.addEventListener("click", toggleFullscreen);
-      document.addEventListener("fullscreenchange", syncFullscreenButton);
-      syncFullscreenButton();
-    }
+    if (refs.toGamesBtn)
+      refs.toGamesBtn.addEventListener("click", () =>
+        window.location.assign(homeUrl),
+      );
+    bindFullscreenSwitch(refs.fullscreenBtn);
+    bindPressFeedback(refs.questionGrid, "button.zk-value-cell");
+    bindPressFeedback(refs.questionModal, "#markCorrectBtn, #markWrongBtn");
     if (refs.revealAnswerBtn)
       refs.revealAnswerBtn.addEventListener("click", revealAnswer);
     if (refs.markCorrectBtn)
@@ -600,13 +594,6 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
         closeSettingsModal();
         return;
       }
-      if (
-        viewControlsOpen &&
-        (!refs.questionModal || refs.questionModal.hidden)
-      ) {
-        setViewControlsOpen(false);
-        return;
-      }
       closeQuestionModal();
     });
     window.addEventListener("resize", updateDockSpace);
@@ -614,43 +601,10 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     window.addEventListener("load", updateDockSpace);
   }
 
-  function setViewControlsOpen(open) {
-    const panel = refs.viewControlsPanel;
-    if (!refs.viewControls || !panel || !refs.viewSettingsBtn) return;
-
-    viewControlsOpen = !!open;
-    window.clearTimeout(viewControlsHideTimer);
-    viewControlsHideTimer = null;
-    refs.viewSettingsBtn.setAttribute(
-      "aria-expanded",
-      viewControlsOpen ? "true" : "false",
-    );
-    panel.setAttribute("aria-hidden", viewControlsOpen ? "false" : "true");
-
-    if (viewControlsOpen) {
-      panel.hidden = false;
-      /* The first frame latches the collapsed styles, so the reveal animates. */
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (!viewControlsOpen) return;
-          refs.viewControls.classList.add("is-open");
-          refs.viewControls.classList.remove("is-collapsed");
-        });
-      });
-      return;
-    }
-
-    refs.viewControls.classList.remove("is-open");
-    refs.viewControls.classList.add("is-collapsed");
-    viewControlsHideTimer = window.setTimeout(() => {
-      viewControlsHideTimer = null;
-      if (!viewControlsOpen) panel.hidden = true;
-    }, 320);
-  }
-
   function toggleSettingsModal() {
     if (!refs.settingsModal) return;
     if (refs.settingsModal.hidden) {
+      settingsCard.setOpen(false);
       beginModalFocus(refs.settingsModal, refs.settingsCloseBtn);
       refs.settingsModal.hidden = false;
       refs.settingsBtn?.setAttribute("aria-expanded", "true");
@@ -666,10 +620,12 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     refs.settingsBtn?.setAttribute("aria-expanded", "false");
     if (
       (!refs.questionModal || refs.questionModal.hidden) &&
-      (!refs.confirmModal || refs.confirmModal.hidden)
+      (!refs.confirmModal || refs.confirmModal.hidden) &&
+      !resultWindow?.isOpen
     ) {
       document.body.style.overflow = "";
     }
+    if (resultWindow?.isOpen) resultWindow.update(finalResult());
     restoreModalFocus(refs.settingsModal);
   }
 
@@ -1274,42 +1230,45 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
     playSoundEffect("countdown");
   }
 
-  function showFinishModal() {
-    if (!refs.finishModal) return;
-    homeCardRound.finish();
-    if (refs.finishRanking) {
-      const ranked = [...state.teams]
-        .map((team, index) => ({ ...team, idx: index }))
-        .sort((a, b) => b.score - a.score);
+  function finalResult() {
+    const ranked = [...state.teams].sort((a, b) => b.score - a.score);
+    const leaders = ranked.filter((team) => team.score === ranked[0].score);
+    const won = leaders.length === 1;
 
+    if (refs.finishRanking) {
       refs.finishRanking.innerHTML = "";
-      ranked.forEach((team, rankIndex) => {
-        const row = document.createElement("div");
-        row.className = "zk-rank-item";
+      ranked.forEach((team) => {
+        const place = ranked.findIndex((other) => other.score === team.score) + 1;
+        const row = document.createElement("li");
+        row.className = "zk-place" + (won && place === 1 ? " zk-place--winner" : "");
         row.innerHTML = `
-          <span class="zk-rank-num">${rankIndex + 1}</span>
-          <span class="zk-rank-name">${escapeHtml(team.name)}</span>
-          <span class="zk-rank-score">${formatScore(team.score)}</span>
+          <span class="zk-place__number">${place}</span>
+          <span class="zk-place__name">${escapeHtml(team.name)}</span>
+          <span class="zk-place__score">${formatScore(team.score)}</span>
         `;
         refs.finishRanking.appendChild(row);
       });
     }
-    beginModalFocus(refs.finishModal, refs.playAgainBtn);
-    refs.finishModal.hidden = false;
-    document.body.style.overflow = "hidden";
+
+    return {
+      tone: won ? "won" : "finished",
+      title: won ? ranked[0].name : text("gameFinished", "Game finished"),
+      score: formatScore(ranked[0].score),
+    };
+  }
+
+  function showFinishModal() {
+    if (!resultWindow) return;
+    homeCardRound.finish();
+    settingsCard.setOpen(false);
+    resultWindow.open(finalResult());
     playSoundEffect("winner");
   }
 
   function hideFinishModal() {
-    if (!refs.finishModal || refs.finishModal.hidden) return;
-    refs.finishModal.hidden = true;
-    if (
-      (!refs.questionModal || refs.questionModal.hidden) &&
-      (!refs.settingsModal || refs.settingsModal.hidden)
-    ) {
-      document.body.style.overflow = "";
-    }
-    restoreModalFocus(refs.finishModal);
+    if (!resultWindow?.isOpen) return;
+    resultWindow.close();
+    if (topOpenModal()) document.body.style.overflow = "hidden";
   }
 
   function askConfirm(title, message) {
@@ -1341,22 +1300,6 @@ import { pruneNamespacedKeys, stampedPayload } from "../js/lib/game-storage.js";
       confirmResolver = null;
       resolver(Boolean(result));
     }
-  }
-
-  function syncFullscreenButton() {
-    if (!refs.fullscreenBtn) return;
-    refs.fullscreenBtn.dataset.fullscreenState = document.fullscreenElement
-      ? "exit"
-      : "enter";
-  }
-
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      return;
-    }
-
-    document.exitFullscreen().catch(() => {});
   }
 
   function renderTextWithMath(container, value, options = {}) {
