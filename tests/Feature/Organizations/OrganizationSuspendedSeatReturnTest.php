@@ -543,3 +543,17 @@ it('sets no rejoin cooldown and keeps the role of a seat suspended before expiry
     expect(app(SeatService::class)->cooldownUntil($member))->toBeNull()
         ->and($member->role)->toBe(OrganizationRole::Admin);
 });
+
+it('keeps the ordinary reason when a suspended seat ends by removal or departure', function (string $reason): void {
+    [, $member] = organizationWithSuspendedSeat();
+
+    app(SeatService::class)->release($member, $reason);
+    $member->refresh();
+
+    expect($member->seat_released_reason)->toBe($reason)
+        ->and($member->awaitsResume())->toBeFalse()
+        ->and(app(SeatService::class)->cooldownUntil($member)?->isFuture())->toBeTrue();
+})->with([
+    'removed' => [OrganizationMember::RELEASE_ADMIN_REMOVED],
+    'left' => [OrganizationMember::RELEASE_MEMBER_LEFT],
+]);
