@@ -36,7 +36,6 @@
     @include('partials.app-icons')
     @include('partials.mathjax-head')
     @include('partials.analytics-head')
-    @include('partials.adsense-head')
 
     @include('partials.theme-boot', ['forceTheme' => 'light'])
 

@@ -195,9 +195,34 @@ describe('analytics goal mirror', () => {
 
         const commands = commandsOf(context);
 
-        assert.deepEqual(commands.map((command) => command[0]), ['js', 'config', 'event']);
-        assert.equal(commands[1][1], 'G-TESTID00');
-        assert.equal(commands[2][1], 'sign_up');
+        assert.deepEqual(commands.map((command) => command[0]), ['consent', 'js', 'config', 'event']);
+        assert.equal(commands[2][1], 'G-TESTID00');
+        assert.equal(commands[3][1], 'sign_up');
+    });
+
+    it('denies the three ad signals before the first GA4 command, and only those', () => {
+        const { context, scripts } = run({
+            enabled: true,
+            googleMeasurementId: 'G-TESTID00',
+            yandexMetrikaId: '',
+            goals: [],
+        }, { installSinks: false });
+
+        const commands = commandsOf(context);
+
+        assert.deepEqual(commands.map((command) => command[0]), ['consent', 'js', 'config']);
+        assert.equal(commands[0][1], 'default');
+        assert.deepEqual({ ...commands[0][2] }, {
+            ad_storage: 'denied',
+            ad_user_data: 'denied',
+            ad_personalization: 'denied',
+        });
+        assert.equal('analytics_storage' in commands[0][2], false);
+        assert.deepEqual({ ...commands[2][2] }, {
+            allow_google_signals: false,
+            allow_ad_personalization_signals: false,
+        });
+        assert.equal(scripts.length, 1);
     });
 
     it('sends nothing at all while analytics is disabled', () => {

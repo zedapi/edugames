@@ -43,7 +43,6 @@
     @include('partials.mathjax-head')
     <title>{{ $seoTitle }}</title>
     @include('partials.analytics-head')
-    @include('partials.adsense-head')
 
     <script nonce="{{ $cspNonce }}">
         window.ZAKOVAT_GAME = {{ Js::from($playBoot) }};

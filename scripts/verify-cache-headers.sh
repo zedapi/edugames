@@ -401,21 +401,15 @@ check_gzip "/" "compressed"
 check_gzip "/assets/tug-of-war/main.mp4" "identity"
 
 # cache.conf static catch-all (ARCH-07): a probe for a file this site does not
-# publish must 404 from disk. `llms.txt` and `.well-known/assetlinks.json` are two
-# of the seven real probe paths that were costing ~8 500 PHP boots a day; both
-# stay absent by owner decision (O-47), so if either is ever published these two
-# lines move to a path that is not.
-#
-# `ads.txt` was the first of the two until AdSense went live: `public/ads.txt`
-# now holds the publisher id, so a 404 there is lost ad revenue, not a win. It is
-# checked in the other direction below.
+# publish must 404 from disk. These are three of the seven real probe paths that
+# were costing ~8 500 PHP boots a day. `llms.txt` and `.well-known/assetlinks.json`
+# stay absent by owner decision (O-47), `ads.txt` since advertising was removed
+# (O-594); if one is ever published, its line moves to a path that is not.
 check_status "/llms.txt" "404" "the static catch-all in cache.conf is not live"
 check_status "/.well-known/assetlinks.json" "404" "the /.well-known/ block in cache.conf is not live"
 
-# The AdSense publisher file. Google re-fetches it and stops serving ads on a
-# host that answers anything but the file, so this asserts 200 from disk — the
-# `check_status` Set-Cookie line is what proves it did not come from PHP.
-check_status "/ads.txt" "200" "public/ads.txt is not deployed, or a block above the catch-all claims it"
+# A 200 here is a stale `public/ads.txt` naming a publisher this site no longer has.
+check_status "/ads.txt" "404" "public/ads.txt is still deployed, the edge still holds its old copy (up to 7 days; check the origin with --resolve), or the static catch-all in cache.conf is not live"
 
 check_cover_route
 

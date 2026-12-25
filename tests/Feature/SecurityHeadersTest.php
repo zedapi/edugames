@@ -466,9 +466,9 @@ it('allows every endpoint the consented GA4 and Yandex Metrika tags report to', 
         ->toContain('https://www.google-analytics.com')
         ->toContain('https://*.google-analytics.com')
         ->toContain('https://*.analytics.google.com')
-        ->toContain('https://stats.g.doubleclick.net')
         ->toContain('https://mc.yandex.ru')
-        ->toContain('https://mc.yandex.com');
+        ->toContain('https://mc.yandex.com')
+        ->not->toContain('https://stats.g.doubleclick.net');
 });
 
 it('allows the Yandex Metrika live socket the consented tag opens', function () {
@@ -479,66 +479,6 @@ it('allows the Yandex Metrika live socket the consented tag opens', function () 
     expect($directive('connect-src'))
         ->toContain('wss://mc.yandex.ru')
         ->toContain('wss://mc.yandex.com');
-});
-
-/**
- * Regression: the loader is only the first request. It fetches the ad, frames it and reports
- * to the traffic-quality endpoints, so script-src alone leaves an empty slot and a console
- * violation the operator reads as a dead AdSense account.
- */
-it('allows every origin the adsense loader fetches, frames and reports to', function () {
-    config([
-        'edugames.ads.adsense.enabled' => true,
-        'edugames.ads.adsense.client_id' => 'ca-pub-8304047016133499',
-    ]);
-
-    $directives = cspDirectives((string) $this->get('/uz/login')->assertOk()->headers->get('Content-Security-Policy'));
-    $sources = fn (string $name): array => explode(' ', $directives[$name]);
-
-    expect($sources('script-src'))
-        ->toContain('https://pagead2.googlesyndication.com')
-        ->toContain('https://googleads.g.doubleclick.net')
-        ->toContain('https://tpc.googlesyndication.com');
-
-    expect($sources('frame-src'))
-        ->toContain('https://googleads.g.doubleclick.net')
-        ->toContain('https://tpc.googlesyndication.com')
-        ->toContain('https://ep2.adtrafficquality.google');
-
-    expect($sources('connect-src'))
-        ->toContain('https://pagead2.googlesyndication.com')
-        ->toContain('https://ep1.adtrafficquality.google')
-        ->toContain('https://ep2.adtrafficquality.google');
-});
-
-/**
- * The rollback is one env flag, so the policy has to follow it: an ad origin left in the
- * header while no loader ships is a permission the site no longer uses.
- */
-it('names no ad origin once adsense is turned off', function (array $overrides) {
-    config($overrides);
-
-    $csp = (string) $this->get('/uz/login')->assertOk()->headers->get('Content-Security-Policy');
-
-    expect($csp)
-        ->not->toContain('googlesyndication.com')
-        ->not->toContain('adtrafficquality.google')
-        ->not->toContain('googleads.g.doubleclick.net');
-})->with([
-    [['edugames.ads.adsense.enabled' => false]],
-    [['edugames.ads.adsense.enabled' => true, 'edugames.ads.adsense.client_id' => '']],
-    [['edugames.ads.adsense.enabled' => true, 'edugames.ads.adsense.client_id' => 'pub-8304047016133499']],
-]);
-
-it('keeps the ad origins out of the admin panel policy', function () {
-    config([
-        'edugames.ads.adsense.enabled' => true,
-        'edugames.ads.adsense.client_id' => 'ca-pub-8304047016133499',
-    ]);
-
-    $csp = (string) $this->get('/admin/login')->assertOk()->headers->get('Content-Security-Policy');
-
-    expect($csp)->not->toContain('googlesyndication.com');
 });
 
 it('names the read-aloud socket origin only while the feature is on', function () {

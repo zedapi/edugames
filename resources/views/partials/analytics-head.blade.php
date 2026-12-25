@@ -1,7 +1,7 @@
 @php
     // A single-use credential in the URL would travel to both properties: Metrika is handed
     // `location.href` and gtag sends the same URL as `page_location`.
-    $urlCarriesCredential = \App\Support\AdsVisibility::requestCarriesCredential();
+    $urlCarriesCredential = \App\Support\CredentialPages::requestCarriesCredential();
     $analyticsEnabled = ! $urlCarriesCredential && (bool) config('edugames.analytics.enabled', false);
     $googleMeasurementId = (string) config('edugames.analytics.google_measurement_id', '');
     $yandexMetrikaId = (string) config('edugames.analytics.yandex_metrika_id', '');

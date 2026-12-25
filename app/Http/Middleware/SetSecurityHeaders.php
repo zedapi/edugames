@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Support\AdminSupport;
-use App\Support\AdsVisibility;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
@@ -123,7 +122,6 @@ class SetSecurityHeaders
                 'https://mc.yandex.com',
                 'https://yastatic.net',
                 'https://my.click.uz/pay/',
-                ...$this->adsenseScriptSources(),
                 ...$staticSources,
             ]),
             'style-src '.implode(' ', [
@@ -163,7 +161,6 @@ class SetSecurityHeaders
                 'https://mc.yandex.ru',
                 'https://mc.yandex.com',
                 'https://mc.yandex.md',
-                ...$this->adsenseFrameSources(),
             ]),
             "worker-src 'self' blob:",
             // Only this store's own checkout origin: the vendor namespace serves every
@@ -177,66 +174,6 @@ class SetSecurityHeaders
                 AdminSupport::separatePanelOrigin(),
             ])),
         ]);
-    }
-
-    /**
-     * Google publishes no AdSense allowlist and documents strict CSP as the only supported
-     * option, so a host it adds later is blocked until named here (owner decision 2026-11-28:
-     * keep the allowlist rather than weaken script-src site-wide).
-     *
-     * @return array<int, string>
-     */
-    private function adsenseScriptSources(): array
-    {
-        if (AdsVisibility::configuredClientId() === '') {
-            return [];
-        }
-
-        return [
-            'https://pagead2.googlesyndication.com',
-            'https://tpc.googlesyndication.com',
-            'https://partner.googleadservices.com',
-            'https://www.googletagservices.com',
-            'https://googleads.g.doubleclick.net',
-            'https://adservice.google.com',
-            'https://fundingchoicesmessages.google.com',
-        ];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function adsenseFrameSources(): array
-    {
-        if (AdsVisibility::configuredClientId() === '') {
-            return [];
-        }
-
-        return [
-            'https://googleads.g.doubleclick.net',
-            'https://tpc.googlesyndication.com',
-            'https://pagead2.googlesyndication.com',
-            'https://ep1.adtrafficquality.google',
-            'https://ep2.adtrafficquality.google',
-        ];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function adsenseConnectSources(): array
-    {
-        if (AdsVisibility::configuredClientId() === '') {
-            return [];
-        }
-
-        return [
-            'https://pagead2.googlesyndication.com',
-            'https://googleads.g.doubleclick.net',
-            'https://ep1.adtrafficquality.google',
-            'https://ep2.adtrafficquality.google',
-            'https://csi.gstatic.com',
-        ];
     }
 
     private function lemonSqueezyCheckoutOrigin(): ?string
@@ -259,7 +196,6 @@ class SetSecurityHeaders
             'https://*.google-analytics.com',
             'https://analytics.google.com',
             'https://*.analytics.google.com',
-            'https://stats.g.doubleclick.net',
             'https://www.googletagmanager.com',
             'https://mc.yandex.ru',
             'https://mc.yandex.com',
@@ -275,7 +211,6 @@ class SetSecurityHeaders
             ...$this->speechConnectSources(),
             ...$this->localViteConnectSources(),
             ...$this->assetOriginSources(),
-            ...$this->adsenseConnectSources(),
         ];
 
         return implode(' ', array_values(array_unique($sources)));
