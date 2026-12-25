@@ -14,6 +14,7 @@ use App\Support\MediaAssetReferences;
 use App\Support\UploadPolicy;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +28,8 @@ class ReadingPassageService
     public const SCOPE_PUBLIC = 'public';
 
     public const SCOPE_MINE = 'me';
+
+    public const CORRECTION_MINUTES = 30;
 
     public function __construct(
         private readonly ImageUploadService $imageUploads,
@@ -312,6 +315,36 @@ class ReadingPassageService
         $value = trim((string) $requestId);
 
         return preg_match('/^[0-9a-f]{32}$/', $value) === 1 ? $value : null;
+    }
+
+    public function isProbeCorrectable(ReadingProbe $probe): bool
+    {
+        return $probe->submitted_at->greaterThanOrEqualTo(now()->subMinutes(self::CORRECTION_MINUTES));
+    }
+
+    /**
+     * Only what the marks decide is rewritten: the time, the start, the reader and the
+     * mode stay the facts the reading itself produced.
+     *
+     * @param  array<string, mixed>  $score
+     */
+    public function correctProbe(ReadingProbe $probe, array $score): void
+    {
+        $probe->fill([
+            'marks' => $score['marks'],
+            'words_read' => $score['words_read'],
+            'errors_count' => $score['errors_count'],
+            'correct_count' => $score['correct_count'],
+            'wcpm' => $score['wcpm'],
+            'accuracy' => $score['accuracy'],
+        ]);
+
+        // Every column, changed or not: a save of the changed ones only would leave the
+        // counts of another correction made at the same moment beside these marks.
+        $probe->newQuery()->whereKey($probe->getKey())->update(Arr::only($probe->getAttributes(), [
+            'marks', 'words_read', 'errors_count', 'correct_count', 'wcpm', 'accuracy',
+        ]));
+        $probe->syncOriginal();
     }
 
     /**

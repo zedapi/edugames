@@ -57,7 +57,12 @@ function stubPage(handlers, clock) {
         },
     };
     const store = new Map();
+    const timers = [];
     const window = {
+        setTimeout: (callback, delay) => timers.push({ callback, delay }),
+        clearTimeout: (id) => {
+            timers[id - 1] = null;
+        },
         addEventListener: (type, handler) => {
             (listeners.window[type] ||= []).push(handler);
         },
@@ -78,12 +83,14 @@ function stubPage(handlers, clock) {
 
     return {
         calls,
+        timers,
         listeners,
         reloads,
         meta,
         context: {
             window,
             document,
+            AbortController,
             Date: { now: () => clock.now },
             fetch: async (url, options = {}) => {
                 const target = String(url) === SESSION_TOKEN_URL ? SESSION_TOKEN_URL : DRAFT_URL;
@@ -96,7 +103,7 @@ function stubPage(handlers, clock) {
                     throw new Error(`unexpected fetch ${target}`);
                 }
 
-                return typeof step === 'function' ? step() : step;
+                return typeof step === 'function' ? step(options) : step;
             },
         },
     };
@@ -125,6 +132,7 @@ function loadRecovery(handlers = {}) {
 
     return {
         calls: page.calls,
+        timers: page.timers,
         clock,
         meta: page.meta,
         reloads: page.reloads,
@@ -168,6 +176,22 @@ describe('builder draft autosave after the session was recycled', () => {
         assert.equal(refreshCalls(harness.calls).length, 1);
         assert.deepEqual(harness.reloads, []);
         assert.equal(harness.meta.content, 'csrf-new');
+    });
+
+    it('gives up on a token refresh that never answers', async () => {
+        const hung = ({ signal }) => new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+        const harness = loadRecovery({ [DRAFT_URL]: csrfRefusal, [SESSION_TOKEN_URL]: hung });
+        const pending = harness.draftWrite();
+        await settle();
+
+        const [timer] = harness.timers.filter(Boolean);
+        assert.equal(timer.delay, 15000);
+        timer.callback();
+
+        assert.equal((await pending).response.status, 419);
+        assert.equal(draftCalls(harness.calls).length, 1);
     });
 
     it('never reloads and stops refreshing for a browser that stores no session cookie', async () => {

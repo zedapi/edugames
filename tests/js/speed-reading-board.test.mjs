@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
+import { isCsrfMismatch } from '../../resources/js/lib/csrf-session.js';
 import { SPEAK_FAILED, createBoardSpeech } from '../../resources/js/speech/board-speech.js';
 
 const source = readFileSync(new URL('../../resources/js/speed-reading.js', import.meta.url), 'utf8')
@@ -9,9 +10,52 @@ const source = readFileSync(new URL('../../resources/js/speed-reading.js', impor
     // imports are put in the context instead, because this harness runs it as a script
     .replace(/^import .*$/gm, '');
 
-function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null } = {}) {
+function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm: 42 }, storage = new Map(), now = { value: 1_000_000 }, offline = false, failure = null, speech = null, clock = null, session = false } = {}) {
     const timers = [];
     const posted = [];
+    // A timer keeps its due moment, so a case can either fire one by hand or let time pass.
+    const schedule = (fn, delay, every) => {
+        const timer = () => {
+            if (timer.cleared) {
+                return undefined;
+            }
+
+            timer.cleared = ! every;
+
+            return fn();
+        };
+        timer.at = now.value + (delay || 0);
+        timer.every = every ? delay : 0;
+        timer.cleared = false;
+        timers.push(timer);
+
+        return timers.length;
+    };
+    const cancel = (id) => {
+        if (timers[id - 1]) {
+            timers[id - 1].cleared = true;
+        }
+    };
+    const advance = async (ms) => {
+        const until = now.value + ms;
+        await settled();
+
+        for (;;) {
+            const due = timers.filter((timer) => ! timer.cleared && timer.at <= until).sort((left, right) => left.at - right.at)[0];
+
+            if (! due) {
+                break;
+            }
+
+            now.value = Math.max(now.value, due.at);
+            due.at += due.every;
+            due();
+            await settled();
+        }
+
+        now.value = until;
+        await settled();
+    };
     const context = {
         document: {
             querySelector: () => ({ getAttribute: () => 'csrf' }),
@@ -21,6 +65,8 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
         },
         fetch: async (url, options) => {
             posted.push({
+                method: options?.method,
+                at: now.value,
                 url: String(url),
                 body: options?.body ? JSON.parse(options.body) : null,
                 keepalive: options?.keepalive === true,
@@ -30,11 +76,23 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
                 throw new TypeError('Failed to fetch');
             }
 
+            if (String(url).endsWith('/clock')) {
+                const answer = clock ? clock(JSON.parse(options.body).event) : true;
+
+                return { ok: answer, status: answer ? 200 : 503, json: async () => ({ code: 'clock' }) };
+            }
+
+            if (String(url).endsWith('/speech/token') && refusal.code) {
+                return { ok: false, status: 503, json: async () => refusal };
+            }
+
             if (String(url).includes('/speech/')) {
                 return { ok: true, status: 200, json: async () => ({ data: { token: 'speech-token' } }) };
             }
 
-            if (failure && ! String(url).endsWith('/start')) {
+            if (failure && ! failure.spent && ! String(url).endsWith('/start')) {
+                failure.spent = failure.once === true;
+
                 return {
                     ok: false,
                     status: failure.status,
@@ -52,6 +110,12 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
         },
     };
     context.createBoardSpeech = speech ? speech.factory : createBoardSpeech;
+    context.isCsrfMismatch = isCsrfMismatch;
+    context.sendWithCsrfRetry = async (send) => {
+        const first = await send('');
+
+        return first.csrfMismatch && session ? send('fresh') : first;
+    };
     context.speechWorkletUrl = 'worklet.js';
     context.SPEAK_FAILED = SPEAK_FAILED;
     context.Date = { now: () => now.value };
@@ -76,18 +140,10 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
             getItem: (key) => storage.get(key) ?? null,
             setItem: (key, value) => storage.set(key, value),
         },
-        setInterval: (fn) => {
-            timers.push(fn);
-
-            return timers.length;
-        },
-        setTimeout: (fn) => {
-            timers.push(fn);
-
-            return timers.length;
-        },
-        clearInterval: () => {},
-        clearTimeout: () => {},
+        setInterval: (fn, delay) => schedule(fn, delay, true),
+        setTimeout: (fn, delay) => schedule(fn, delay, false),
+        clearInterval: cancel,
+        clearTimeout: cancel,
     };
     context.globalThis = context;
     vm.createContext(context);
@@ -95,6 +151,7 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
 
     const board = context.window.speedReadingBoard({
         startUrl: '/uz/games/speed-reading/x/start',
+        clockUrl: '/uz/games/speed-reading/x/clock',
         submitUrl: '/uz/games/speed-reading/x/probes',
         hubUrl: '/uz/games/speed-reading',
         wordTotal: 4,
@@ -115,8 +172,11 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
 
     board.init();
 
-    return { board, timers, storage, now, played, posted };
+    return { board, timers, storage, now, played, posted, advance };
 }
+
+const settled = () => new Promise((resolve) => { setImmediate(resolve); });
+const clockEvents = (posted) => posted.filter((call) => call.url.endsWith('/clock')).map((call) => call.body.event);
 
 async function startRun(board, seconds = 60) {
     board.chooseDuration(seconds);
@@ -393,6 +453,7 @@ describe('speedReadingBoard', () => {
     it('moves focus to the word the reader is on', async () => {
         const { board } = loadBoard();
         const focused = [];
+        board.$nextTick = (callback) => callback();
         board.$el = {
             querySelector: (selector) => ({
                 focus: () => focused.push(selector),
@@ -407,19 +468,111 @@ describe('speedReadingBoard', () => {
         assert.deepEqual(focused, ['[data-sread-index="1"]']);
     });
 
-    it('keeps a refused reading in hand instead of losing it', async () => {
-        const { board } = loadBoard({}, { offline: true });
+    it('ignores a press meant for the exit question once the result shows from under it', () => {
+        const { board } = loadBoard();
+        board.resultShownAt = 0;
+        assert.equal(board.pressedTooEarly, false);
 
-        board.phase = 'running';
-        board.playToken = 'token';
-        board.marks = { 0: { index: 0, state: 'correct' } };
+        board.exitOpen = true;
+        board.cancelExit();
+        assert.equal(board.pressedTooEarly, true);
+    });
+
+    it('keeps a refused reading in the dialog and hands it in again without starting its clock', async () => {
+        const { board, posted } = loadBoard({ messages: { saveFailed: 'not saved' } }, { failure: { status: 503, message: 'Server Error', once: true } });
+        await startRun(board);
+        board.mark(0);
 
         await board.finish();
 
-        // the server never saw the run, so the same reading can be handed in again
-        assert.equal(board.phase, 'running');
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.failure, 'unsent');
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.message, 'not saved');
         assert.equal(board.playToken, 'token');
-        assert.equal(board.message, 'failed');
+
+        await board.submit();
+
+        assert.equal(board.result.wcpm, 42);
+        assert.equal(board.failure, '');
+        assert.equal(board.message, '');
+        // The end is one fact of one reading: asked again it would move the time read.
+        assert.deepEqual(clockEvents(posted), ['end']);
+    });
+
+    it('keeps a reading whose page expired, and sends it with the new session by itself', async () => {
+        const expired = { status: 419, message: 'CSRF token mismatch.' };
+        const kept = loadBoard({ messages: { saveFailed: 'not saved' } }, { failure: { ...expired } });
+        await startRun(kept.board);
+        kept.board.mark(0);
+        await kept.board.finish();
+        assert.equal(kept.board.failure, 'unsent');
+        assert.equal(kept.board.message, 'not saved');
+        assert.equal(kept.board.playToken, 'token');
+
+        const renewed = loadBoard({}, { failure: { ...expired, once: true }, session: true });
+        await startRun(renewed.board);
+        renewed.board.mark(0);
+        await renewed.board.finish();
+        assert.equal(renewed.board.failure, '');
+        assert.equal(renewed.board.result.wcpm, 42);
+    });
+
+    it('starts no reading over one that has ended', async () => {
+        const { board, posted } = loadBoard();
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+        await board.beginRun();
+
+        assert.equal(board.markedCount, 1);
+        assert.equal(posted.filter((call) => call.url.endsWith('/start')).length, 1);
+    });
+
+    it('asks before a new reading throws an unsent one away', async () => {
+        const { board } = loadBoard({}, { failure: { status: 503, message: 'busy' } });
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+
+        board.closeResult();
+        board.openPrepare();
+        assert.equal(board.restartOpen, true);
+        assert.equal(board.markedCount, 1);
+
+        board.cancelRestart();
+        assert.equal(board.resultOpen, true);
+
+        board.restart();
+        assert.equal(board.restartOpen, true);
+        board.confirmRestart();
+        assert.equal(board.markedCount, 0);
+        assert.equal(board.failure, '');
+        assert.equal(board.prepareOpen, true);
+    });
+
+    it('tells the server when a tapped reading ended, before it hands the marks in', async () => {
+        const { board, posted } = loadBoard();
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+
+        assert.deepEqual(posted.map((call) => call.url.split('/').at(-1)), ['start', 'clock', 'probes']);
+        // The adult marked these words one by one: there is no guess of a computer to check.
+        board.result = { ...board.result, saved: true, probe_id: 'probe' };
+        assert.equal(board.canCorrect, false);
+        assert.deepEqual(clockEvents(posted), ['end']);
+        assert.equal('clock_lost' in posted.at(-1).body, false);
+    });
+
+    it('says so when the end of a reading never reached the server', async () => {
+        const { board, posted } = loadBoard({}, { clock: () => false });
+        await startRun(board);
+        board.mark(0);
+        await board.finish();
+
+        assert.deepEqual(clockEvents(posted), ['end', 'end']);
+        assert.equal(posted.at(-1).body.clock_lost, true);
     });
 
     it('ends a reading the server refused after spending its run', async () => {
@@ -437,7 +590,7 @@ describe('speedReadingBoard', () => {
     });
 
     it('renders the reason the server gave for refusing a reading', async () => {
-        const { board } = loadBoard({}, { failure: { status: 422, message: 'The reading ran too long.' } });
+        const { board } = loadBoard({}, { failure: { status: 422, code: 'reading_run_too_long', message: 'The reading ran too long.' } });
         await startRun(board);
         board.mark(0);
 
@@ -462,7 +615,7 @@ describe('speedReadingBoard', () => {
     });
 });
 
-function speechStub({ openFails = null, acquireFails = null, onOpen = null, transcript = '', requestId = '' } = {}) {
+function speechStub({ openFails = null, acquireFails = null, onOpen = null, transcript = '', requestId = '', ready = true, expecting = false, asking = null } = {}) {
     const calls = [];
     let bound = null;
     const stub = {
@@ -472,6 +625,7 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
             return {
                 acquire: async () => {
                     calls.push('acquire');
+                    await asking;
 
                     if (acquireFails) {
                         handlers.onRefused(acquireFails);
@@ -485,7 +639,14 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
                 },
                 open: async (mint) => {
                     calls.push('open');
-                    await mint();
+
+                    try {
+                        await mint();
+                    } catch (error) {
+                        handlers.onRefused(error.code);
+
+                        return false;
+                    }
 
                     if (openFails) {
                         handlers.onRefused(openFails);
@@ -499,9 +660,18 @@ function speechStub({ openFails = null, acquireFails = null, onOpen = null, tran
 
                     handlers.onCapture(true);
 
+                    if (ready) {
+                        handlers.onHearing(true);
+                        handlers.onReady();
+                    }
+
                     return true;
                 },
-                stop: () => calls.push('stop'),
+                stop: () => {
+                    calls.push('stop');
+
+                    return expecting;
+                },
                 abandon: () => calls.push('abandon'),
                 transcript,
                 requestId,
@@ -548,6 +718,16 @@ async function startReadAloud(board, stub) {
     return stub.handlers;
 }
 
+async function finishedReading(stub, marks, misses, cursor, submit = { wcpm: 30, saved: true, probe_id: 'probe' }, options = {}) {
+    const loaded = loadBoard({ ...READ_ALOUD, messages: { correctionFailed: 'not corrected' } }, { speech: stub, submit, ...options });
+    const handlers = await startReadAloud(loaded.board, stub);
+
+    handlers.onMarks(marks, misses, cursor);
+    await loaded.board.stopReading();
+
+    return { ...loaded, handlers };
+}
+
 describe('speedReadingBoard read aloud', () => {
     it('opens the microphone only for a reading that chose the mode', async () => {
         const stub = speechStub();
@@ -573,17 +753,21 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.cursor, 2);
     });
 
-    it('stops a reading with no mark into the review, never into a submit', async () => {
+    it('says that no word was heard, and hands in no zero', async () => {
         const stub = speechStub();
-        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board, posted } = loadBoard({ ...READ_ALOUD, messages: { nothingHeard: 'nothing heard.' } }, { speech: stub });
 
         await startReadAloud(board, stub);
-        board.stopReading();
+        await board.stopReading();
 
-        assert.equal(board.phase, 'review');
-        assert.equal(board.markedCount, 0);
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.failure, 'nothing_heard');
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.result, null);
+        assert.equal(board.message, 'nothing heard.');
         assert.ok(stub.calls.includes('stop'));
-        assert.ok(posted.some((call) => call.url.endsWith('/speech/release') && call.body.play_token === 'token'));
+        assert.deepEqual(clockEvents(posted), ['begin', 'end']);
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release') && call.body.play_token === 'token').length, 1);
         assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
     });
 
@@ -598,29 +782,157 @@ describe('speedReadingBoard read aloud', () => {
         assert.ok(! posted.some((call) => call.url.endsWith('/speech/release')));
     });
 
-    it('writes the chosen state behind the cursor without advancing or submitting', async () => {
+    it('corrects any word of a finished reading, and keeps the correction apart until it is saved', async () => {
         const stub = speechStub();
-        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board, posted } = await finishedReading(stub, [0, 1], [], 2);
 
-        const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1, 2], [], 3);
-        board.stopReading();
+        assert.equal(board.canCorrect, true);
+        board.openReview();
+        assert.equal(board.phase, 'review');
+        assert.equal(board.resultOpen, false);
 
-        assert.equal(board.reviewState, 'correct');
+        // nobody heard the last word, and it can still be marked
+        assert.equal(board.isMarkable(3), true);
         board.chooseReviewState('error');
         board.mark(1);
         assert.equal(board.stateOf(1), 'error');
-        assert.equal(board.cursor, 3);
-        assert.equal(board.phase, 'review');
+        assert.equal(board.cursor, 2);
+
+        // Opened twice, it still knows the marks it started from.
+        board.openReview();
+        board.cancelReview();
+        assert.equal(board.stateOf(1), 'correct');
+        assert.equal(board.resultOpen, true);
+        assert.ok(! posted.some((call) => call.method === 'PATCH'));
+    });
+
+    it('shows a word left open before the last mark as an error, and clears only from the end', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0], [], 1);
+
+        board.openReview();
+        board.mark(3);
+        assert.deepEqual([0, 1, 2, 3].map((index) => board.stateOf(index)), ['correct', 'error', 'error', 'correct']);
 
         board.chooseReviewState('clear');
-        board.mark(1);
-        assert.equal(board.stateOf(1), '');
+        board.mark(0);
+        assert.equal(board.stateOf(0), 'error');
+        board.mark(3);
+        assert.equal(board.stateOf(3), '');
+        assert.equal(board.markedCount, 0);
+    });
 
-        board.chooseReviewState('correct');
+    it('opens the words again that only the mark behind them had closed', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.openReview();
+        board.mark(5);
+        assert.equal(board.markedCount, 6);
+        board.chooseReviewState('clear');
+        board.mark(5);
+
+        assert.equal(board.markedCount, 2);
+        assert.deepEqual([0, 1, 2].map((index) => board.stateOf(index)), ['correct', 'correct', '']);
+    });
+
+    it('takes no mark while the correction is being saved', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.openReview();
+        board.chooseReviewState('error');
         board.mark(1);
-        assert.equal(board.stateOf(1), 'correct');
-        assert.ok(! posted.some((call) => call.url.endsWith('/probes')));
+        const saved = board.saveReview();
+        board.mark(0);
+        assert.equal(board.isTappable(0), false);
+        assert.equal(board.stateOf(0), 'correct');
+        await saved;
+    });
+
+    it('saves the corrected marks to the stored result and shows its new numbers', async () => {
+        const stub = speechStub();
+        const submit = { wcpm: 30, saved: true, probe_id: 'probe', time_is_limit: true };
+        const { board, posted } = await finishedReading(stub, [0, 1], [], 2, submit);
+
+        // The answer to a correction knows the marks only, not how the time was found.
+        board.result = { ...board.result };
+        delete submit.time_is_limit;
+        submit.wcpm = 28;
+        board.openReview();
+        board.chooseReviewState('error');
+        board.mark(1);
+        await board.saveReview();
+
+        const sent = posted.at(-1);
+        assert.equal(sent.method, 'PATCH');
+        assert.equal(sent.url, '/uz/games/speed-reading/x/probes/probe');
+        assert.deepEqual(sent.body, { marks: [{ index: 0, state: 'correct' }, { index: 1, state: 'error' }] });
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.result.wcpm, 28);
+        assert.equal(board.result.time_is_limit, true);
+    });
+
+    it('keeps the correction on the screen when it could not be saved', async () => {
+        const stub = speechStub();
+        const failure = { status: 503, message: 'raw', spent: true };
+        const { board } = await finishedReading(stub, [0, 1], [], 2, undefined, { failure });
+
+        board.openReview();
+        board.chooseReviewState('error');
+        board.mark(1);
+        failure.spent = false;
+        await board.saveReview();
+
+        assert.equal(board.phase, 'review');
+        assert.equal(board.stateOf(1), 'error');
+        assert.equal(board.saveFailure, 'not corrected');
+
+        failure.code = 'reading_correction_closed';
+        failure.message = 'too late';
+        await board.saveReview();
+        assert.equal(board.saveFailure, 'too late');
+        board.mark(0);
+        assert.equal(board.saveFailure, '');
+    });
+
+    it('ignores a press meant for the screen the result has covered', async () => {
+        const stub = speechStub();
+        const { board, advance } = await finishedReading(stub, [0, 1], [], 2);
+
+        board.showResult();
+        await advance(100);
+        board.restartFromResult();
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.markedCount, 2);
+
+        const held = { key: ' ', repeat: true, prevented: false, preventDefault() { this.prevented = true; } };
+        board.ignoreHeldKey(held);
+        assert.equal(held.prevented, true);
+
+        board.resendFromResult();
+        assert.equal(board.resultOpen, true);
+
+        board.closeResult();
+        board.cancelRestart();
+        assert.equal(board.resultOpen, false);
+
+        board.openResult();
+        await advance(300);
+        board.restartFromResult();
+        assert.equal(board.resultOpen, false);
+        assert.equal(board.markedCount, 0);
+        assert.equal(board.prepareOpen, true);
+    });
+
+    it('offers no correction for a result that belongs to nobody', async () => {
+        const stub = speechStub();
+        const { board } = await finishedReading(stub, [0, 1], [], 2, { wcpm: 30, saved: false, probe_id: null });
+
+        assert.equal(board.canCorrect, false);
+        board.openReview();
+        assert.equal(board.phase, 'finished');
     });
 
     it('speaks the word a tap lands on while the reading runs', async () => {
@@ -721,11 +1033,9 @@ describe('speedReadingBoard read aloud', () => {
         const stub = speechStub({ transcript: 'bir ikki uch', requestId: 'a'.repeat(32) });
         const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
 
-        await startReadAloud(board, stub);
-        board.stopReading();
-        board.chooseReviewState('error');
-        board.mark(0);
-        await board.finish();
+        const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0, 1, 2], [], 3);
+        await board.stopReading();
 
         // finish() drops the speech session before it posts, so the two values are read
         // ahead of it or they are gone.
@@ -770,18 +1080,22 @@ describe('speedReadingBoard read aloud', () => {
         assert.deepEqual(stub.calls, ['acquire', 'abandon']);
     });
 
-    it('releases the microphone when the dialog is closed after asking for it', async () => {
+    it('leaves an open microphone alone when a dialog that is not open is cancelled', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
-
+        const { board, advance } = loadBoard(READ_ALOUD, { speech: stub });
         board.chooseMode('read_aloud');
         board.openPrepare();
         await board.confirmPrepare();
-        board.openPrepare();
-        board.cancelPrepare();
+        await advance(4_000);
+        assert.equal(board.phase, 'running');
+        const before = [...stub.calls];
 
-        assert.equal(board.capturing, false);
-        assert.ok(stub.calls.includes('abandon'));
+        board.cancelPrepare();
+        board.cancelRestart();
+
+        assert.deepEqual(stub.calls, before);
+        assert.notEqual(board.speech, null);
+        assert.equal(board.resultOpen, false);
     });
 
     it('names the control that ends the reading when the microphone fails mid-run', async () => {
@@ -792,15 +1106,26 @@ describe('speedReadingBoard read aloud', () => {
         }, { speech: stub });
 
         const handlers = await startReadAloud(board, stub);
+        handlers.onMarks([0], [], 1, {});
 
         // A reading stays read-aloud to its end, so copy that sends the adult to tapping
         // names something the running board refuses.
         handlers.onRefused('socket_lost');
         assert.equal(board.message, 'cause. stop-first.');
+        assert.equal(board.phase, 'running');
+    });
 
-        board.stopReading();
+    it('promises no marks when the microphone fails before a word was heard', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({
+            ...READ_ALOUD,
+            messages: { refusal_socket_lost: 'heard words stay.', speechStopped: 'stopped.', continueStop: 'stop-first.', continueRestart: 'read-again.' },
+        }, { speech: stub });
+
+        const handlers = await startReadAloud(board, stub);
         handlers.onRefused('socket_lost');
-        assert.equal(board.message, 'cause. tap-on.');
+
+        assert.equal(board.message, 'stopped. read-again.');
     });
 
     it('sends the adult to tapping when the microphone never opened at all', async () => {
@@ -839,21 +1164,25 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.wordLabel(1, 'ikkinchi'), 'ikkinchi');
     });
 
-    it('keeps a save failure in the failure tone and the review announcement neutral', async () => {
+    it('keeps a refused reading in the failure tone and the correction hint neutral', async () => {
         const stub = speechStub();
         const { board } = loadBoard({
             ...READ_ALOUD,
-            messages: { reviewOpened: 'review.', noWordsMarked: 'nothing marked.' },
-        }, { speech: stub });
+            messages: { reviewOpened: 'review.', nothingHeard: 'nothing heard.' },
+        }, { speech: stub, submit: { wcpm: 30, saved: true, probe_id: 'probe' } });
 
-        await startReadAloud(board, stub);
-        board.stopReading();
+        const handlers = await startReadAloud(board, stub);
+        await board.stopReading();
+        assert.equal(board.message, 'nothing heard.');
+        assert.equal(board.messageTone, 'warning');
+
+        board.restart();
+        await board.beginRun();
+        handlers.onMarks([0], [], 1);
+        await board.stopReading();
+        board.openReview();
         assert.equal(board.message, 'review.');
         assert.equal(board.messageTone, 'info');
-
-        await board.finish();
-        assert.equal(board.message, 'nothing marked.');
-        assert.equal(board.messageTone, 'warning');
     });
 
     it('releases the claim when the page goes away mid-reading', async () => {
@@ -872,15 +1201,17 @@ describe('speedReadingBoard read aloud', () => {
         assert.deepEqual(release[0].body, { play_token: 'token' });
     });
 
-    it('releases a capture whose socket opened after the run stopped', async () => {
-        let stopDuringOpen = null;
-        const stub = speechStub({ onOpen: () => stopDuringOpen && stopDuringOpen() });
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+    it('releases a capture whose socket opened after the run was left', async () => {
+        let leave = null;
+        const stub = speechStub({ onOpen: () => leave && leave() });
+        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
 
         // The run ends while the handshake is still in flight: nothing will listen for
         // what the microphone hears, so the capture must not survive the await.
-        stopDuringOpen = () => {
-            board.phase = 'review';
+        leave = () => {
+            board.phase = 'finished';
+            stub.handlers.onRefused('socket_lost');
+            board.settleSpeech(false);
         };
 
         board.chooseMode('read_aloud');
@@ -888,20 +1219,17 @@ describe('speedReadingBoard read aloud', () => {
 
         assert.ok(stub.calls.includes('abandon'));
         assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.phase, 'finished');
+        assert.deepEqual(clockEvents(posted), []);
     });
 
-    it('keeps the adult\'s corrections when the recognizer answers after the review opens', async () => {
+    it('keeps the adult\'s corrections when the recognizer answers after the result', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board, handlers } = await finishedReading(stub, [0, 1], [], 2);
 
-        const handlers = await startReadAloud(board, stub);
-
-        handlers.onMarks([0, 1], [], 2);
-        board.stopReading();
+        board.openReview();
         board.chooseReviewState('error');
         board.mark(1);
-        assert.equal(board.stateOf(1), 'error');
-
         handlers.onMarks([0, 1, 2], [], 3);
 
         assert.equal(board.stateOf(1), 'error');
@@ -923,51 +1251,36 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.readAloudAvailable, true);
     });
 
-    it('ends a timed-out reading in the review', async () => {
+    it('opens the result when the chosen time is over', async () => {
         const stub = speechStub();
-        const { board, timers, now } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board, advance, posted } = loadBoard(READ_ALOUD, { speech: stub, submit: { wcpm: 2 } });
 
         const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1], [], 2);
-        now.value += 61_000;
-        timers.forEach((tick) => tick());
+        handlers.onMarks([0], [], 1);
+        await advance(59_000);
+        assert.equal(board.phase, 'running');
 
-        assert.equal(board.phase, 'review');
-        assert.equal(board.markedCount, 2);
+        await advance(1_500);
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.resultOpen, true);
+        assert.deepEqual(clockEvents(posted), ['begin', 'end']);
     });
 
-    it('returns a refused submit to the review rather than to the microphone', async () => {
+    it('offers a refused reading again without opening the microphone', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, message: 'slow down' } });
+        const { board } = loadBoard(READ_ALOUD, { speech: stub, failure: { status: 429, code: 'too_many_requests', message: 'slow down' } });
 
         const handlers = await startReadAloud(board, stub);
         handlers.onMarks([0, 1], [], 2);
-        board.stopReading();
-        await board.finish();
+        await board.stopReading();
 
-        assert.equal(board.phase, 'review');
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.failure, 'unsent');
         assert.equal(board.message, 'slow down');
+        assert.equal(board.resultOpen, true);
         assert.equal(stub.calls.filter((call) => call === 'open').length, 1);
     });
 
-    it('asks before a restart throws the marks away', async () => {
-        const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
-
-        const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 1], [], 2);
-        board.stopReading();
-
-        board.restart();
-        assert.equal(board.restartOpen, true);
-        assert.equal(board.markedCount, 2);
-
-        board.confirmRestart();
-        assert.equal(board.restartOpen, false);
-        assert.equal(board.markedCount, 0);
-        assert.equal(board.phase, 'ready');
-        assert.equal(board.prepareOpen, true);
-    });
     it('writes a red mark on a word the tracker passed over', async () => {
         const stub = speechStub();
         const { board } = loadBoard(READ_ALOUD, { speech: stub });
@@ -997,14 +1310,9 @@ describe('speedReadingBoard read aloud', () => {
 
     it('hands a red mark to the submit, so the score counts the word as missed', async () => {
         const stub = speechStub();
-        const { board, posted } = loadBoard(READ_ALOUD, { speech: stub });
+        const { posted } = await finishedReading(stub, [0, 2], [1], 3);
 
-        const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 2], [1], 3);
-        board.stopReading();
-        await board.finish();
-
-        const marks = posted.at(-1).body.marks;
+        const { marks } = posted.find((call) => call.url.endsWith('/probes')).body;
         assert.deepEqual(
             marks.map((mark) => [mark.index, mark.state]).sort((left, right) => left[0] - right[0]),
             [[0, 'correct'], [1, 'error'], [2, 'correct']],
@@ -1042,19 +1350,16 @@ describe('speedReadingBoard read aloud', () => {
         assert.ok(stub.calls.some((call) => call.startsWith('warm:2')));
     });
 
-    it('opens the adult review on correct, because the microphone already wrote the red', async () => {
+    it('opens the correction on correct, because the microphone already wrote the red', async () => {
         const stub = speechStub();
-        const { board } = loadBoard(READ_ALOUD, { speech: stub });
+        const { board } = await finishedReading(stub, [0, 2], [1], 3);
 
-        const handlers = await startReadAloud(board, stub);
-        handlers.onMarks([0, 2], [1], 3);
-        board.stopReading();
-
+        board.openReview();
         assert.equal(board.reviewState, 'correct');
         board.mark(1);
         assert.equal(board.stateOf(1), 'correct');
     });
-    it('frees the claim of a run that ended while its socket was still opening', async () => {
+    it('frees the claim of a run that was left while its socket was still opening', async () => {
         // The mint has already taken the reader's one claim by the time the socket answers,
         // and a run that is over by then drops the session: the claim outlives the object
         // it used to be read from, and the next reading was refused for the token's life.
@@ -1064,6 +1369,7 @@ describe('speedReadingBoard read aloud', () => {
 
         held.end = () => {
             board.phase = 'finished';
+            board.settleSpeech(false);
         };
 
         await startReadAloud(board, stub);
@@ -1094,5 +1400,359 @@ describe('speedReadingBoard read aloud', () => {
         board.confirmExit();
 
         assert.equal(posted.filter((call) => call.url === '/uz/games/speech/release').length, 0);
+    });
+});
+
+describe('speedReadingBoard ends a read-aloud run by itself', () => {
+    const TEN = {
+        ...READ_ALOUD,
+        wordTotal: 10,
+        words: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+    };
+    const upTo = (count) => [...Array(count).keys()];
+    const running = async (options = {}, stubOptions = {}) => {
+        const stub = speechStub(stubOptions);
+        const loaded = loadBoard(TEN, { speech: stub, submit: { wcpm: 50, saved: true, probe_id: 'probe' }, ...options });
+        const handlers = await startReadAloud(loaded.board, stub);
+
+        assert.equal(loaded.board.phase, 'running');
+
+        return { ...loaded, stub, handlers };
+    };
+
+    it('starts the clock when the microphone is heard, not when the reading is asked for', async () => {
+        const stub = speechStub({ ready: false });
+        const { board, posted, advance, now } = loadBoard(TEN, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        const begun = board.beginRun();
+        await advance(3_000);
+        assert.equal(board.phase, 'opening');
+        assert.deepEqual(clockEvents(posted), []);
+
+        stub.handlers.onHearing(true);
+        stub.handlers.onReady();
+        await begun;
+
+        assert.equal(board.phase, 'running');
+        assert.equal(board.effectiveMode, 'read_aloud');
+        assert.equal(board.remaining, 60);
+        assert.equal(board.deadline, now.value + 60_000);
+        assert.deepEqual(clockEvents(posted), ['begin']);
+    });
+
+    it('goes on by tapping, with the whole time, when nobody listens within five seconds', async () => {
+        const stub = speechStub({ ready: false });
+        const { board, posted, advance } = loadBoard({
+            ...TEN,
+            messages: { refusal_speech_unavailable: 'cause.', continueTap: 'tap-on.', continueStop: 'stop-first.' },
+        }, { speech: stub });
+
+        board.chooseMode('read_aloud');
+        const begun = board.beginRun();
+        await advance(4_900);
+        assert.equal(board.phase, 'opening');
+        await advance(200);
+        await begun;
+
+        assert.equal(board.phase, 'running');
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.remaining, 60);
+        assert.equal(board.message, 'cause. tap-on.');
+        assert.deepEqual(clockEvents(posted), ['begin']);
+        assert.ok(stub.calls.includes('abandon'));
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('asks for the microphone once, however often Start is pressed', async () => {
+        let answer = null;
+        const stub = speechStub({ asking: new Promise((resolve) => { answer = resolve; }) });
+        const { board, timers } = loadBoard(TEN, { speech: stub });
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+
+        const first = board.confirmPrepare();
+        const second = board.confirmPrepare();
+        assert.equal(stub.calls.filter((call) => call === 'acquire').length, 1);
+        answer();
+        await Promise.all([first, second]);
+
+        assert.equal(board.phase, 'countdown');
+        assert.equal(timers.filter((timer) => timer.every && ! timer.cleared).length, 1);
+    });
+
+    it('counts down for nobody when the dialog was closed during the question', async () => {
+        let answer = null;
+        const stub = speechStub({ asking: new Promise((resolve) => { answer = resolve; }) });
+        const { board } = loadBoard(TEN, { speech: stub });
+        board.chooseMode('read_aloud');
+        board.openPrepare();
+
+        const asked = board.confirmPrepare();
+        board.cancelPrepare();
+        answer();
+        await asked;
+
+        assert.equal(board.phase, 'ready');
+        assert.ok(stub.calls.includes('abandon'));
+
+        board.openPrepare();
+        await board.confirmPrepare();
+        assert.equal(board.phase, 'countdown');
+    });
+
+    it('goes on by tapping when the microphone is refused while the clock is being started', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard({ ...TEN, messages: { speechStopped: 'cause.', continueTap: 'tap-on.' } }, {
+            speech: stub,
+            clock: (event) => {
+                if (event === 'begin') {
+                    stub.handlers.onRefused('socket_lost');
+                }
+
+                return true;
+            },
+        });
+
+        await startReadAloud(board, stub);
+
+        assert.equal(board.phase, 'running');
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(board.message, 'cause. tap-on.');
+        board.mark(0);
+        assert.equal(board.stateOf(0), 'correct');
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('releases a claim the server took without giving a token', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(TEN, { speech: stub, refusal: { code: 'speech_unavailable' } });
+        await startReadAloud(board, stub);
+
+        assert.equal(board.effectiveMode, 'tap');
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('lets go of the microphone and the claim when the page closes before anybody listens', async () => {
+        for (const leave of ['destroy', 'confirmExit']) {
+            const stub = speechStub({ ready: false });
+            const { board, posted, advance } = loadBoard(TEN, { speech: stub });
+            board.chooseMode('read_aloud');
+            const begun = board.beginRun();
+            await advance(100);
+            assert.equal(board.phase, 'opening');
+
+            board[leave]();
+            assert.equal(posted.filter((call) => call.url.endsWith('/speech/release') && call.keepalive).length, 1);
+            assert.ok(stub.calls.includes('abandon'));
+            await advance(6_000);
+            await begun;
+        }
+    });
+
+    it('names a lost connection when it was the reason that no word was heard', async () => {
+        const stub = speechStub();
+        const { board } = loadBoard({ ...TEN, messages: { nothingHeard: 'nothing heard.', nothingHeardLost: 'connection lost.' } }, { speech: stub });
+        const handlers = await startReadAloud(board, stub);
+
+        handlers.onRefused('socket_lost');
+        await board.stopReading();
+
+        assert.equal(board.failure, 'nothing_heard');
+        assert.equal(board.message, 'connection lost.');
+    });
+
+    it('gives a token back that arrives after the reading went on without it', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard(TEN, { speech: stub });
+        await startReadAloud(board, stub);
+        const released = () => posted.filter((call) => call.url.endsWith('/speech/release')).length;
+        assert.equal(released(), 0);
+
+        const minted = board.mintSpeechToken();
+        board.speech = null;
+
+        assert.equal(await minted, '');
+        assert.equal(released(), 1);
+    });
+
+    it('goes back to the dialog when the clock cannot be started', async () => {
+        const stub = speechStub();
+        const { board, posted } = loadBoard({ ...TEN, messages: { startFailed: 'not started' } }, { speech: stub, clock: () => false });
+
+        await startReadAloud(board, stub);
+
+        assert.deepEqual(clockEvents(posted), ['begin', 'begin']);
+        assert.equal(board.phase, 'ready');
+        assert.equal(board.prepareOpen, true);
+        assert.equal(board.message, 'not started');
+        assert.equal(board.capturing, false);
+        assert.equal(posted.filter((call) => call.url.endsWith('/speech/release')).length, 1);
+    });
+
+    it('ends at once when the last word is confirmed', async () => {
+        const { board, handlers, advance } = await running();
+
+        handlers.onMarks(upTo(10), [], 10, { confirmed: true, heard: 'all' });
+        await advance(0);
+
+        assert.equal(board.phase, 'finished');
+        assert.equal(board.resultOpen, true);
+        assert.equal(board.result.wcpm, 50);
+    });
+
+    it('waits a second for a guessed last word, and goes on when the guess is taken back', async () => {
+        const { board, handlers, advance } = await running();
+
+        handlers.onMarks(upTo(10), [], 10, { confirmed: false, heard: 'all' });
+        await advance(900);
+        assert.equal(board.phase, 'running');
+
+        handlers.onMarks(upTo(6), [], 6, { confirmed: false, heard: 'six' });
+        await advance(5_000);
+        assert.equal(board.phase, 'running');
+
+        // More talk after the last word does not start the second again.
+        handlers.onMarks(upTo(10), [], 10, { confirmed: false, heard: 'all' });
+        await advance(600);
+        handlers.onMarks(upTo(10), [], 10, { confirmed: false, heard: 'all and more' });
+        await advance(450);
+        assert.equal(board.phase, 'finished');
+    });
+
+    it('ends after two silent seconds with one or two words missing, and leaves them open', async () => {
+        for (const cursor of [9, 8]) {
+            const { board, handlers, advance, posted } = await running();
+
+            handlers.onMarks(upTo(cursor), [], cursor, { confirmed: true, heard: 'most' });
+            await advance(1_900);
+            // the same text again is still the same silence
+            handlers.onMarks(upTo(cursor), [], cursor, { confirmed: true, heard: 'most' });
+            assert.equal(board.phase, 'running');
+            await advance(150);
+
+            assert.equal(board.phase, 'finished');
+            assert.equal(board.stateOf(cursor), '');
+            assert.equal(posted.find((call) => call.url.endsWith('/probes')).body.marks.length, cursor);
+        }
+    });
+
+    it('starts the two seconds again with every change of the recognized text, matched or not', async () => {
+        const { board, handlers, advance } = await running();
+
+        handlers.onMarks(upTo(9), [], 9, { confirmed: true, heard: 'most' });
+
+        for (const sound of ['most k', 'most ki', 'most kit']) {
+            await advance(1_500);
+            handlers.onMarks(upTo(9), [], 9, { confirmed: false, heard: sound });
+        }
+
+        await advance(1_900);
+        assert.equal(board.phase, 'running');
+        await advance(150);
+        assert.equal(board.phase, 'finished');
+    });
+
+    it('never ends on silence with three words missing, or before the first word', async () => {
+        const { board, handlers, advance } = await running();
+
+        handlers.onMarks(upTo(7), [], 7, { confirmed: true, heard: 'seven' });
+        await advance(20_000);
+        assert.equal(board.phase, 'running');
+
+        const short = await running();
+        short.board.wordTotal = 2;
+        short.handlers.onMarks([], [], 0, { confirmed: false, heard: 'noise' });
+        await short.advance(20_000);
+        assert.equal(short.board.phase, 'running');
+    });
+
+    it('holds the silence while the reader cannot be heard', async () => {
+        const { board, handlers, advance } = await running();
+
+        handlers.onMarks(upTo(9), [], 9, { confirmed: true, heard: 'most' });
+        await advance(1_000);
+        // a word is played, or the socket is being opened again
+        handlers.onHearing(false);
+        await advance(6_000);
+        assert.equal(board.phase, 'running');
+
+        handlers.onHearing(true);
+        await advance(1_900);
+        assert.equal(board.phase, 'running');
+        await advance(150);
+        assert.equal(board.phase, 'finished');
+    });
+
+    it('takes the word that is confirmed after the stop, and waits for it no longer than it may', async () => {
+        const { board, handlers, posted, advance, now } = await running({}, { expecting: true });
+
+        handlers.onMarks(upTo(5), [], 5, { confirmed: false, heard: 'five' });
+        const stoppedAt = now.value;
+        const stopped = board.stopReading();
+        assert.equal(board.phase, 'closing');
+        assert.equal(board.finishing, true);
+        const left = board.remaining;
+        await advance(1_200);
+        assert.equal(board.remaining, left);
+
+        handlers.onMarks(upTo(6), [], 6, { confirmed: true, heard: 'six' });
+        assert.equal(board.phase, 'closing');
+        handlers.onFinal();
+        await stopped;
+
+        const submitted = posted.find((call) => call.url.endsWith('/probes'));
+        assert.equal(submitted.body.marks.length, 6);
+        // The end is the moment the reading stopped, not the moment its last word came.
+        assert.equal(posted.find((call) => call.body?.event === 'end').at, stoppedAt);
+
+        const silent = await running({}, { expecting: true });
+        silent.handlers.onMarks(upTo(5), [], 5, { confirmed: false, heard: 'five' });
+        const closing = silent.board.stopReading();
+        await silent.advance(1_400);
+        assert.equal(silent.board.phase, 'closing');
+        await silent.advance(200);
+        await closing;
+        assert.equal(silent.board.phase, 'finished');
+    });
+
+    it('still waits for the last word when the time runs out meanwhile', async () => {
+        const { board, handlers, posted, advance } = await running({}, { expecting: true });
+
+        handlers.onMarks(upTo(5), [], 5, { confirmed: false, heard: 'five' });
+        await advance(59_500);
+        const stopped = board.stopReading();
+        await advance(1_000);
+        assert.equal(board.phase, 'closing');
+
+        handlers.onMarks(upTo(6), [], 6, { confirmed: true, heard: 'six' });
+        handlers.onFinal();
+        await stopped;
+        assert.equal(posted.find((call) => call.url.endsWith('/probes')).body.marks.length, 6);
+    });
+
+    it('states no refusal over a reading that is already closing', async () => {
+        const { board, handlers } = await running({}, { expecting: true });
+
+        handlers.onMarks(upTo(5), [], 5, { confirmed: false, heard: 'five' });
+        const stopped = board.stopReading();
+        handlers.onRefused('socket_lost');
+        await stopped;
+
+        assert.equal(board.refusal, '');
+        assert.equal(board.message, '');
+        assert.equal(board.result.wcpm, 50);
+    });
+
+    it('releases the claim once, before the marks are handed in', async () => {
+        const { handlers, posted, advance } = await running();
+
+        handlers.onMarks(upTo(10), [], 10, { confirmed: true, heard: 'all' });
+        await advance(0);
+
+        const order = posted.map((call) => call.url.split('/').at(-1));
+        assert.equal(order.filter((name) => name === 'release').length, 1);
+        assert.ok(order.indexOf('release') < order.indexOf('probes'));
+        assert.ok(order.lastIndexOf('clock') < order.indexOf('probes'));
     });
 });

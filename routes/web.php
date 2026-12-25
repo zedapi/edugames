@@ -983,10 +983,20 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->middleware(['auth', 'browser.api', 'speech.enabled', 'throttle:speech.token'])
         ->name('games.speech.release');
 
+    Route::post('/games/speed-reading/{passage}/clock', [SpeedReadingController::class, 'clock'])
+        ->middleware(['games.refusals:speed-reading,clock', 'throttle:games.play'])
+        ->whereUuid('passage')
+        ->name('games.speed-reading.clock');
+
     Route::post('/games/speed-reading/{passage}/probes', [SpeedReadingController::class, 'storeProbe'])
         ->middleware(['games.refusals:speed-reading,result', 'throttle:games.play'])
         ->whereUuid('passage')
         ->name('games.speed-reading.probes.store');
+
+    Route::patch('/games/speed-reading/{passage}/probes/{probe:public_id}', [SpeedReadingController::class, 'correctProbe'])
+        ->middleware(['auth', 'games.refusals:speed-reading,correction', 'throttle:games.play'])
+        ->whereUuid(['passage', 'probe'])
+        ->name('games.speed-reading.probes.correct');
 
     Route::middleware('chess.enabled')->prefix('/games/chess')->group(function (): void {
         Route::get('/', [ChessPageController::class, 'hub'])->name('games.chess.hub');

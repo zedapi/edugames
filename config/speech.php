@@ -43,4 +43,16 @@ return [
         'reanchor_after' => 3,
         'anchor' => 2,
     ],
+
+    /*
+     * When a reading is over without a press. The two pauses are starting values: no
+     * measured pause of children reading aloud was found, so staging decides them.
+     */
+    'run_end' => [
+        'ready_ms' => 5000,
+        'confirm_ms' => 1000,
+        'quiet_ms' => 2000,
+        'missing_words' => 2,
+        'last_result_ms' => 1500,
+    ],
 ];

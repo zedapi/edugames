@@ -51,6 +51,12 @@ export function createBoardSpeech({
     let token = '';
     let committed = '';
     let requestId = '';
+    let abandoned = 0;
+    let settledText = '';
+    let openText = '';
+    let ready = false;
+    let speaking = false;
+    let hearing = false;
     let muted = false;
     let gate = 0;
     let warming = false;
@@ -68,8 +74,22 @@ export function createBoardSpeech({
         return out.sort((left, right) => left - right);
     };
 
-    const publish = (state) => {
-        announce('onMarks', sorted(state.greened), sorted(state.missed), state.cursor);
+    const publish = (state, confirmed) => {
+        announce('onMarks', sorted(state.greened), sorted(state.missed), state.cursor, {
+            confirmed,
+            heard: `${settledText} ${openText}`.trim(),
+        });
+    };
+
+    // A pause counts as the reader's own silence only while the reader could be heard: not
+    // while a word is being played to them, nor while the socket is being opened again.
+    const tellHearing = () => {
+        const next = ready && !speaking;
+
+        if (next !== hearing) {
+            hearing = next;
+            announce('onHearing', hearing);
+        }
     };
 
     const openMicrophone = () => {
@@ -78,6 +98,8 @@ export function createBoardSpeech({
             gate = 0;
         }
         muted = false;
+        speaking = false;
+        tellHearing();
     };
 
     const stopAudio = () => {
@@ -163,8 +185,10 @@ export function createBoardSpeech({
                 return true;
             }
 
+            const asked = abandoned;
+            let opened;
             try {
-                capture = await startCapture({
+                opened = await startCapture({
                     frameMs: 100,
                     policyAllowed: speech.microphone_allowed !== false,
                     moduleUrl,
@@ -179,11 +203,21 @@ export function createBoardSpeech({
                     },
                 });
             } catch (error) {
-                announce('onRefused', (error && error.code) || 'mic_absent');
+                if (asked === abandoned) {
+                    announce('onRefused', (error && error.code) || 'mic_absent');
+                }
 
                 return false;
             }
 
+            // The browser's question was answered after the dialog had been closed.
+            if (asked !== abandoned) {
+                opened.stop();
+
+                return false;
+            }
+
+            capture = opened;
             announce('onCapture', true);
 
             return true;
@@ -193,7 +227,9 @@ export function createBoardSpeech({
             matcher = createMatcher({words, limits, language});
             committed = '';
             requestId = '';
-            live = createLiveSession({
+            settledText = '';
+            openText = '';
+            const session = createLiveSession({
                 url: String(speech.socket_url || ''),
                 language,
                 mint: async () => {
@@ -205,22 +241,49 @@ export function createBoardSpeech({
                 handlers: {
                     onReady: (body) => {
                         requestId = typeof body?.request_id === 'string' ? body.request_id : '';
+                        ready = true;
+                        tellHearing();
+                        announce('onReady');
                     },
-                    onPartial: (text) => publish(matcher.partial(text)),
+                    onPartial: (text) => {
+                        openText = text;
+                        publish(matcher.partial(text), false);
+                    },
                     onCommit: (text) => {
                         committed = committed === '' ? text : `${committed} ${text}`;
-                        publish(matcher.commit(text));
+                        settledText = `${settledText} ${text}`.trim();
+                        openText = '';
+                        publish(matcher.commit(text), true);
                     },
-                    onReplace: (text) => publish(matcher.replace(text)),
-                    onDropped: () => matcher.seal(),
+                    onReplace: (text) => {
+                        settledText = text;
+                        openText = '';
+                        publish(matcher.replace(text), true);
+                    },
+                    onFinal: () => announce('onFinal'),
+                    onDropped: () => {
+                        matcher.seal();
+                        ready = false;
+                        tellHearing();
+                    },
                     onRefused: (code) => {
+                        ready = false;
+                        tellHearing();
                         releaseCapture();
                         announce('onRefused', code);
                     },
                 },
             });
 
-            if (!(await live.start())) {
+            live = session;
+            const started = await session.start();
+
+            // An abandoned reading must not reach the microphone again below.
+            if (live !== session) {
+                return false;
+            }
+
+            if (!started) {
                 live = null;
 
                 return false;
@@ -239,15 +302,21 @@ export function createBoardSpeech({
             return true;
         },
 
+        // Answers whether a last result is still on its way.
         stop() {
+            const expecting = live !== null && ready;
+
             releaseCapture();
             stopAudio();
             if (live) {
                 live.end();
             }
+
+            return expecting;
         },
 
         abandon() {
+            abandoned += 1;
             releaseCapture();
             stopAudio();
             dropClips();
@@ -255,6 +324,8 @@ export function createBoardSpeech({
                 live.stop();
                 live = null;
             }
+            ready = false;
+            tellHearing();
             matcher = null;
             token = '';
         },
@@ -275,6 +346,8 @@ export function createBoardSpeech({
             }
             stopAudio();
             spoken = word;
+            speaking = true;
+            tellHearing();
             announce('onSpeaking', word);
 
             let url;

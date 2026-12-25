@@ -27,7 +27,7 @@ function fakeSession() {
     return session;
 }
 
-function harness({captureFails = null, speech = {}} = {}) {
+function harness({captureFails = null, slowCapture = false, speech = {}} = {}) {
     const session = fakeSession();
     const events = [];
     const stops = [];
@@ -35,6 +35,7 @@ function harness({captureFails = null, speech = {}} = {}) {
     const captures = [];
     const fetches = [];
     const timers = [];
+    const heard = [];
     let answer = {ok: true, blob: async () => 'audio-bytes'};
 
     const board = createBoardSpeech({
@@ -56,6 +57,11 @@ function harness({captureFails = null, speech = {}} = {}) {
             return session;
         },
         startCapture: async ({onFrame}) => {
+            if (slowCapture) {
+                await new Promise((resolve) => {
+                    captures.allow = resolve;
+                });
+            }
             if (captureFails) {
                 throw Object.assign(new Error('refused'), {code: captureFails});
             }
@@ -96,14 +102,20 @@ function harness({captureFails = null, speech = {}} = {}) {
             },
         },
         handlers: {
-            onMarks: (marks, misses, cursor) => events.push(`marks:${marks.join(',')}|${misses.join(',')}|${cursor}`),
+            onMarks: (marks, misses, cursor, text) => {
+                events.push(`marks:${marks.join(',')}|${misses.join(',')}|${cursor}`);
+                heard.push(text);
+            },
             onRefused: (code) => events.push(`refused:${code}`),
             onCapture: (open) => events.push(`capture:${open}`),
             onSpeaking: (word) => events.push(`speaking:${word}`),
+            onReady: () => events.push('ready'),
+            onFinal: () => events.push('final'),
+            onHearing: (open) => events.push(`hearing:${open}`),
         },
     });
 
-    return {board, session, events, stops, audio, captures, fetches, timers, setAnswer: (next) => {
+    return {board, session, events, heard, stops, audio, captures, fetches, timers, setAnswer: (next) => {
         answer = next;
     }};
 }
@@ -317,4 +329,112 @@ test('a dropped socket may reconnect twice, because every credential is charged'
     const {board, session} = harness();
     assert.ok(await board.open(async () => 'tok'));
     assert.equal(session.attempts, 2);
+});
+
+test('a guess is told apart from a confirmed result, with the text both stand on', async () => {
+    const {board, session, heard} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+
+    session.handlers.onPartial('bir');
+    session.handlers.onCommit('bir ikki');
+    session.handlers.onPartial('xo');
+    session.handlers.onReplace('bir ikki uch');
+
+    assert.deepEqual(heard, [
+        {confirmed: false, heard: 'bir'},
+        {confirmed: true, heard: 'bir ikki'},
+        {confirmed: false, heard: 'bir ikki xo'},
+        {confirmed: true, heard: 'bir ikki uch'},
+    ]);
+});
+
+test('the reader is heard from the ready socket on, and not while it is opened again', async () => {
+    const {board, session, events} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+    assert.ok(! events.some((event) => event.startsWith('hearing') || event === 'ready'));
+
+    session.handlers.onReady({request_id: 'a'.repeat(32)});
+    session.handlers.onDropped();
+    session.handlers.onReady({request_id: 'b'.repeat(32)});
+    session.handlers.onRefused('socket_lost');
+
+    assert.deepEqual(
+        events.filter((event) => event.startsWith('hearing') || event === 'ready'),
+        ['hearing:true', 'ready', 'hearing:false', 'hearing:true', 'ready', 'hearing:false'],
+    );
+});
+
+test('the reader is not heard from the tap on a word until it has been said', async () => {
+    const {board, session, events, audio, timers} = harness();
+    assert.ok(await board.open(async () => 'tok'));
+    session.handlers.onReady({});
+    const hearing = () => events.filter((event) => event.startsWith('hearing')).slice(1);
+
+    const spoken = board.speak('kitob');
+    assert.deepEqual(hearing(), ['hearing:false']);
+    assert.ok(await spoken);
+    audio.at(-1).onended();
+    assert.deepEqual(hearing(), ['hearing:false', 'hearing:true']);
+
+    assert.ok(await board.speak('uch'));
+    timers.filter(Boolean).at(-1)();
+    assert.deepEqual(hearing(), ['hearing:false', 'hearing:true', 'hearing:false', 'hearing:true']);
+});
+
+test('stopping says whether a last result is still coming, and passes its end on', async () => {
+    const waiting = harness();
+    assert.ok(await waiting.board.open(async () => 'tok'));
+    assert.equal(waiting.board.stop(), false);
+
+    const ready = harness();
+    assert.ok(await ready.board.open(async () => 'tok'));
+    ready.session.handlers.onReady({});
+    assert.equal(ready.board.stop(), true);
+    assert.equal(ready.session.ended, true);
+    ready.session.handlers.onFinal({});
+    assert.ok(ready.events.includes('final'));
+
+    const lost = harness();
+    assert.ok(await lost.board.open(async () => 'tok'));
+    lost.session.handlers.onReady({});
+    lost.session.handlers.onRefused('socket_lost');
+    assert.equal(lost.board.stop(), false);
+});
+
+test('a reading given up while its token was on the way does not open the microphone again', async () => {
+    const {board, captures, events} = harness();
+    let answer = null;
+    const opened = board.open(() => new Promise((resolve) => {
+        answer = resolve;
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    board.abandon();
+    answer('tok');
+
+    assert.equal(await opened, false);
+    assert.equal(captures.length, 0);
+    assert.ok(! events.includes('capture:true'));
+});
+
+test('a microphone allowed after the dialog was closed is let go at once', async () => {
+    const {board, captures, stops, events} = harness({slowCapture: true});
+    const asked = board.acquire();
+    board.abandon();
+    captures.allow();
+
+    assert.equal(await asked, false);
+    assert.equal(board.capturing, false);
+    assert.ok(stops.includes('capture'));
+    assert.ok(! events.includes('capture:true'));
+});
+
+test('a microphone refused after the dialog was closed is announced to nobody', async () => {
+    const {board, captures, events} = harness({slowCapture: true, captureFails: 'mic_denied'});
+    const asked = board.acquire();
+    board.abandon();
+    captures.allow();
+
+    assert.equal(await asked, false);
+    assert.deepEqual(events.filter((event) => event.startsWith('refused')), []);
 });

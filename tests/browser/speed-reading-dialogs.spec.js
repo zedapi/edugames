@@ -174,7 +174,7 @@ for (const viewport of [
 
             await board(page, { prepareOpen: false, phase: 'finished', result: { ...RESULT, saved: false, reader_name: null }, resultOpen: true });
 
-            await expect(page.locator('.sread-result__notice')).toBeVisible();
+            await expect(page.locator('.sread-result__notice:visible')).toHaveCount(1);
             await expect(page.locator('.sread-result__row:visible')).toHaveCount(5);
         });
     });
@@ -362,7 +362,7 @@ test.describe('a start the server never answered', () => {
         await settled(page);
         await page.route('**/start', (route) => route.abort());
         await page.locator('.game-setup__start').click();
-        await expect(page.locator('.sread-countdown')).toBeVisible();
+        await expect(page.locator('.sread-countdown:not(.sread-countdown--listening)')).toBeVisible();
 
         const alert = page.locator('.game-setup__alert');
         await expect(alert).toBeInViewport({ ratio: 1, timeout: 10000 });
