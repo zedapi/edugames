@@ -1266,8 +1266,6 @@
 
 .free-game-fullscreen .view-controls {
     --gvc-offset-bottom: calc(var(--ma-consent-clearance) + max(var(--ma-view-controls-gap), env(safe-area-inset-bottom)));
-    /* Below 640px the background picker opens as a fixed sheet and has to clear
-       the whole cluster the offset above already lifted. */
 }
 
 .free-game-identity:focus-visible {

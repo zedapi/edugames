@@ -83,8 +83,7 @@ const playTokens = createPlayTokenStore({
 });
 let memoryRoundToken = '';
 let devtoolsDetected = false;
-let submitLocked = false;
-let submitInFlight = false;
+let submittedRound = '';
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let roundStartInFlight = false;
@@ -861,7 +860,7 @@ function showResultFor(roundToken) {
 }
 
 async function submitScore(durationSeconds, previousBestScore) {
-    if (submitLocked || submitInFlight || !memoryRoundToken) {
+    if (!memoryRoundToken || submittedRound === memoryRoundToken) {
         return;
     }
 
@@ -890,7 +889,7 @@ async function submitScore(durationSeconds, previousBestScore) {
         username: name
     };
 
-    submitInFlight = true;
+    submittedRound = roundToken;
     try {
         await roundProgress.flush(roundToken);
 
@@ -907,7 +906,6 @@ async function submitScore(durationSeconds, previousBestScore) {
             if (roundToken === resultRoundOnScreen) {
                 setNewRecordText(Boolean(data.updated) && finalScore > previousBestScore);
             }
-            submitLocked = true;
         } else {
             const refusal = usernameRefusal(response?.status, data);
             if (refusal) {
@@ -922,7 +920,6 @@ async function submitScore(durationSeconds, previousBestScore) {
         if (memoryRoundToken === roundToken) {
             memoryRoundToken = '';
         }
-        submitInFlight = false;
     }
 }
 
@@ -1432,8 +1429,6 @@ function resetGame() {
     canClick = false;
     gameStartAt = performance.now();
     lastDuration = 0;
-    submitLocked = false;
-    submitInFlight = false;
     document.getElementById('score-val').innerText = 0;
     document.getElementById('level-val').innerText = 1;
     setBoardInteraction(false);

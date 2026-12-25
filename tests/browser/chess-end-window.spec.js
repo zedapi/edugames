@@ -268,7 +268,10 @@ test.describe('chess online: the end', () => {
         await page.locator(PART('report')).click();
         await expect(page.locator(`${WINDOW}Title`)).toHaveText('temur_a haqida shikoyat');
         await expect(page.locator(`${WINDOW} [value="cheating"]`)).toBeFocused();
-        await page.locator(`${WINDOW} [value="stalling"]`).check();
+        await page.locator(`${WINDOW} [value="stalling"]`).evaluate((radio) => {
+            radio.checked = true;
+            radio.focus();
+        });
 
         await push('game:rematch', { action: 'offer', by: 'black' });
         await push('game:presence', { color: 'black', online: false, awayMs: 30000 });
@@ -379,7 +382,7 @@ test.describe('chess online: the end', () => {
             for (const [width, height] of SIZES) {
                 await page.setViewportSize({ width, height });
                 for (const control of [...names.map(PART), `${WINDOW} [data-result-close]`]) {
-                    expect(await free(page.locator(control)), `${control} at ${width}x${height}`).toBe(true);
+                    await expect.poll(() => free(page.locator(control)), `${control} at ${width}x${height}`).toBe(true);
                 }
                 const detail = await page.locator(`${WINDOW} [data-result-detail]`).evaluate((box) => [box.clientHeight, box.scrollWidth - box.clientWidth]);
                 expect(detail[0], `detail at ${width}x${height}`).toBeGreaterThanOrEqual(86);

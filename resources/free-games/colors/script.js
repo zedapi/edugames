@@ -101,8 +101,7 @@ const playTokens = createPlayTokenStore({
 });
 let colorsRoundToken = '';
 let devtoolsDetected = false;
-let submitLocked = false;
-let submitInFlight = false;
+let submittedRound = '';
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let roundStartInFlight = false;
@@ -1294,8 +1293,6 @@ function resetGame() {
     gameStartAt = 0;
     lastDuration = 0;
     gameOver = false;
-    submitLocked = false;
-    submitInFlight = false;
     nextAnswerAllowedAt = 0;
     setBoardPhase('idle');
     startGame();
@@ -1470,7 +1467,7 @@ function showResultFor(roundToken) {
 }
 
 async function submitScore(durationSeconds, previousBestScore) {
-    if (submitLocked || submitInFlight || !colorsRoundToken) {
+    if (!colorsRoundToken || submittedRound === colorsRoundToken) {
         return;
     }
 
@@ -1499,7 +1496,7 @@ async function submitScore(durationSeconds, previousBestScore) {
         username: name
     };
 
-    submitInFlight = true;
+    submittedRound = roundToken;
     try {
         await roundProgress.flush(roundToken);
 
@@ -1516,7 +1513,6 @@ async function submitScore(durationSeconds, previousBestScore) {
             if (roundToken === resultRoundOnScreen) {
                 setNewRecordText(Boolean(data.updated) && finalScore > previousBestScore);
             }
-            submitLocked = true;
         } else {
             const refusal = usernameRefusal(response?.status, data);
             if (refusal) {
@@ -1531,7 +1527,6 @@ async function submitScore(durationSeconds, previousBestScore) {
         if (colorsRoundToken === roundToken) {
             colorsRoundToken = '';
         }
-        submitInFlight = false;
     }
 }
 

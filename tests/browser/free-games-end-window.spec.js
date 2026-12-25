@@ -229,6 +229,31 @@ test.describe('free games: the end of a round', () => {
         });
     }
 
+    test('the board under the result takes no focus, and a second Enter does not press the next action', async ({ page }) => {
+        await lose(page, { game: 'colors', answer: { '/rounds': async () => new Promise((resolve) => setTimeout(() => resolve({ ok: true, round_token: 'round' }), 700)) } });
+        await awaitResult(page);
+        const restart = page.locator('#result-restart-btn');
+        await expect(restart).toBeFocused();
+
+        await page.locator('#colors-view-settings').press('Enter');
+        const reached = [];
+        for (let step = 0; step < 6; step += 1) {
+            await page.keyboard.press('Shift+Tab');
+            reached.push(await page.evaluate(() => document.activeElement.closest('.free-game-shell, .game-play-topbar')?.className ?? ''));
+        }
+        expect(reached).toEqual(['', '', '', '', '', '']);
+        await page.keyboard.press('Escape');
+
+        await restart.focus();
+        await page.keyboard.press('Enter');
+        await expect(restart).toHaveAttribute('aria-busy', 'true');
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
+        await expect(page.locator(WINDOW)).toBeHidden();
+        expect(await page.locator('#leaderboard-modal').getAttribute('aria-hidden')).toBe('true');
+        await expect(page.locator('.free-game-shell')).not.toHaveAttribute('inert', '');
+    });
+
     test('the leaderboard opens above the result, holds Tab and gives the focus back', async ({ page }) => {
         await lose(page, { game: 'colors' });
         await awaitResult(page);

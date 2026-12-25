@@ -91,6 +91,16 @@ test('jeopardy names no winner when teams share the first place', async ({ page 
     await expect(page.locator('.game-result__confetti')).toHaveCount(0);
 });
 
+test('jeopardy does not call a team that played alone the winner', async ({ page }) => {
+    await openBeforeLast(page, [{ name: 'Olmos', score: -200 }]);
+    await finish(page, false);
+
+    await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
+    await expect(page.locator('#finishModalTitle')).toHaveText('O\'yin yakunlandi');
+    expect(await places(page)).toEqual([['1', 'Olmos', '-200']]);
+    await expect(page.locator('.zk-place--winner')).toHaveCount(0);
+});
+
 test('jeopardy keeps every action in sight for six long names, and only the places scroll', async ({ page }) => {
     await openBeforeLast(page, SIX, { locale: 'ru', consent: 'none' });
     await finish(page);

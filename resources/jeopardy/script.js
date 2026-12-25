@@ -1233,7 +1233,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
   function finalResult() {
     const ranked = [...state.teams].sort((a, b) => b.score - a.score);
     const leaders = ranked.filter((team) => team.score === ranked[0].score);
-    const won = leaders.length === 1;
+    const won = ranked.length > 1 && leaders.length === 1;
 
     if (refs.finishRanking) {
       refs.finishRanking.innerHTML = "";

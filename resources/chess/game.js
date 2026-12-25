@@ -133,7 +133,7 @@ function mountGame() {
     let rematch = null;
     let rematchNotice = '';
     let blocked = false;
-    let reportState = {status: 'idle', reason: 'cheating'};
+    let reportState = {status: 'idle'};
     let refusalTimer = null;
     let refusal = null;
     let away = null;
@@ -754,13 +754,14 @@ function mountGame() {
     }
 
     async function submitReport() {
+        const {value: reason} = endReport.querySelector(':checked');
         reportState.status = 'sending';
         refreshResult();
         const url = fillTemplate(boot.urls.report, data.id);
         let status = 0;
         for (let attempt = 0; attempt < 3; attempt += 1) {
             try {
-                const response = await postJson(url, {reason: reportState.reason});
+                const response = await postJson(url, {reason});
                 status = response.status;
             } catch (error) {
                 status = 0;
@@ -965,14 +966,11 @@ function mountGame() {
     onPress(reviewButton, openReviewFlow);
     onPress(blockButton, blockOpponent);
     onPress(reportButton, () => {
-        reportState = {status: 'idle', reason: reportState.reason};
+        reportState = {status: 'idle'};
         showView('report');
     });
     onPress(sendButton, submitReport);
     onPress(backButton, () => showView('main'));
-    endReport.addEventListener('change', (event) => {
-        reportState.reason = event.target.value;
-    });
 
     function openResult() {
         if (!g || g.status !== 'over') {

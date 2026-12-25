@@ -4,7 +4,7 @@ import { trapDialogFocus } from './modal-focus.js';
 const PRESS_GUARD_MS = 250;
 const MAIN_ACTION = '[data-result-main]:not([disabled])';
 const CLUSTER = '.view-controls--card';
-const SEALED = '[data-guest-gate-seal]';
+const SEALED = '[data-guest-gate-seal], .game-play-topbar, .free-game-shell, .sread-stage';
 const CLUSTER_BUTTONS = '.view-home-btn, .view-settings-btn, .lang-toggle';
 const CONFETTI_PIECES = 36;
 const CONFETTI_COLORS = ['#465fff', '#38bdf8', '#fb7185', '#fcd34d', '#4ade80'];
@@ -145,6 +145,7 @@ export function createResultWindow(root, {
     let copiedTimer = null;
     let copyLabel = '';
     let usable = [];
+    let focusOwed = false;
 
     const actionList = () => Array.from(actions?.children ?? []);
     const isUsable = (node) => isShown(node) && ! node.disabled;
@@ -172,12 +173,21 @@ export function createResultWindow(root, {
     };
 
     const keepFocus = () => {
+        focusOwed = false;
+
         if (release === null || guestGateIsOpen() || layerAbove?.()) {
             return;
         }
 
         const held = document.activeElement;
         const main = actionList().find((node) => node.hasAttribute('data-result-main'));
+
+        if (main?.getAttribute('aria-busy') === 'true') {
+            focusOwed = true;
+
+            return;
+        }
+
         const lost = held === root || held === document.body || (held === main && ! isUsable(main));
 
         if (lost) {
@@ -191,7 +201,7 @@ export function createResultWindow(root, {
         layoutActions();
         usable = actionList().filter(isUsable);
 
-        if (usable.length !== before.length || usable.some((node) => ! before.includes(node))) {
+        if (focusOwed || usable.length !== before.length || usable.some((node) => ! before.includes(node))) {
             keepFocus();
         }
     };
@@ -307,7 +317,7 @@ export function createResultWindow(root, {
     });
 
     if (actions?.children && typeof MutationObserver === 'function') {
-        new MutationObserver(actionsChanged).observe(actions, { subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'style', 'class'] });
+        new MutationObserver(actionsChanged).observe(actions, { subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'style', 'class', 'aria-busy'] });
     }
 
     if (document.body && typeof MutationObserver === 'function') {

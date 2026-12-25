@@ -132,7 +132,9 @@ test.describe('odd one out: the end of a round', () => {
         const { round } = await open(page, { refused: true });
         await finish(page, round);
 
-        await expect(page.locator(`${WINDOW} [data-result-message]`)).toHaveText("Afsuski, hech qanday to'g'ri javob berilmadi");
+        await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'finished');
+        expect(await page.locator(`${WINDOW} [data-result-message]`).isHidden()).toBe(true);
+        expect(await page.locator(`${WINDOW} [data-result-score]`).isHidden()).toBe(true);
         expect(await page.locator(`${DETAIL} [data-review-empty]`).isHidden()).toBe(true);
         expect(await page.locator(`${DETAIL} [data-review-title]`).isHidden()).toBe(true);
     });

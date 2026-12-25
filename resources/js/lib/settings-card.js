@@ -4,32 +4,37 @@ export function setSwitch(button, on) {
     button?.setAttribute('aria-checked', on ? 'true' : 'false');
 }
 
+const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
 export function bindFullscreenSwitch(button, { target = document.documentElement, onChange = null } = {}) {
     if (! button) {
         return;
     }
 
     const sync = () => {
-        setSwitch(button, Boolean(document.fullscreenElement));
-        button.hidden = ! document.fullscreenEnabled;
+        setSwitch(button, Boolean(fullscreenElement()));
+        button.hidden = ! (document.fullscreenEnabled || (document.webkitFullscreenEnabled && target.webkitRequestFullscreen));
     };
 
     button.addEventListener('click', async () => {
         try {
-            if (! document.fullscreenElement) {
-                await target.requestFullscreen();
+            if (! fullscreenElement()) {
+                await (target.requestFullscreen ? target.requestFullscreen({ navigationUI: 'hide' }) : target.webkitRequestFullscreen());
             } else {
-                await document.exitFullscreen();
+                await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
             }
         } catch {}
 
         sync();
     });
 
-    document.addEventListener('fullscreenchange', () => {
+    const changed = () => {
         sync();
-        onChange?.(Boolean(document.fullscreenElement));
-    });
+        onChange?.(Boolean(fullscreenElement()));
+    };
+
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('webkitfullscreenchange', changed);
 
     sync();
 }

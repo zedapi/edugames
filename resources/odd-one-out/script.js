@@ -791,15 +791,16 @@ class OddOneOutGame {
         if (!this.resultWindow) return;
 
         const won = this.score > 0;
+        const lost = ! won && this.misses.length > 0;
 
         homeCardRound.finish();
         this.renderReview();
         this.settingsCard?.setOpen(false);
         this.resultWindow.open({
-            tone: won ? "won" : "lost",
+            tone: won ? "won" : lost ? "lost" : "finished",
             title: this.labels.resultTitle || "",
-            message: won ? "" : this.labels.noCorrect || "",
-            score: `${this.score}/${this.questions.length}`,
+            message: lost ? this.labels.noCorrect || "" : "",
+            score: won || lost ? `${this.score}/${this.questions.length}` : null,
             facts: { time: formatTime(this.elapsed) },
         });
         this.playSound("gameOver");

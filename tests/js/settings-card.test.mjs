@@ -188,6 +188,27 @@ describe('the full screen switch', () => {
         assert.equal(button.hidden, true);
     });
 
+    it('switches a browser that knows only the prefixed names, and hides the browser bar where it can', async () => {
+        const { bindFullscreenSwitch, document } = load();
+        const button = node();
+        const asked = [];
+        const target = { webkitRequestFullscreen: async () => { document.webkitFullscreenElement = target; } };
+        document.fullscreenEnabled = undefined;
+        document.webkitFullscreenEnabled = true;
+        document.webkitExitFullscreen = async () => { document.webkitFullscreenElement = null; };
+
+        bindFullscreenSwitch(button, { target });
+        assert.equal(button.hidden, false);
+        await button.listeners.click[0].listener();
+        assert.equal(button.attributes['aria-checked'], 'true');
+        await button.listeners.click[0].listener();
+        assert.equal(button.attributes['aria-checked'], 'false');
+
+        target.requestFullscreen = async (options) => asked.push(options.navigationUI);
+        await button.listeners.click[0].listener();
+        assert.deepEqual(asked, ['hide']);
+    });
+
     it('writes a switch', () => {
         const { setSwitch } = load();
         const button = node();

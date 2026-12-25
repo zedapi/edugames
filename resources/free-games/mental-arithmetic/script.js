@@ -433,8 +433,7 @@ let session = null;
 let runId = 0;
 let pendingAnswerResolve = null;
 let exampleStartAt = 0;
-let submitLocked = false;
-let submitInFlight = false;
+let submittedRound = '';
 const serverRefusedNames = new Map();
 let mentalRoundToken = '';
 let serverRoundLevel = 0;
@@ -1742,8 +1741,6 @@ async function startServerRound(sub) {
     armGuestGate(data);
     serverRoundLevel = Number.isFinite(Number(data.level)) ? Number(data.level) : 0;
     roundProgress.reset();
-    submitLocked = false;
-    submitInFlight = false;
     return true;
 }
 
@@ -1778,7 +1775,7 @@ function pingAnalytics() {
 }
 
 async function submitScore(durationSeconds, previousBestScore) {
-    if (submitLocked || submitInFlight || !mentalRoundToken) return;
+    if (!mentalRoundToken || submittedRound === mentalRoundToken) return;
 
     const roundToken = mentalRoundToken;
     const finished = session;
@@ -1797,6 +1794,8 @@ async function submitScore(durationSeconds, previousBestScore) {
     const score = session.correctCount * pointsPerHit(sub);
     const duration = Math.max(1, Math.min(7200, Math.round(durationSeconds)));
 
+    submittedRound = roundToken;
+
     // The server only accepts a score its progress ledger already covers, so the
     // last ping has to land before the result is claimed.
     await roundProgress.flush(roundToken);
@@ -1812,7 +1811,6 @@ async function submitScore(durationSeconds, previousBestScore) {
         result_token: generateResultToken(),
     };
 
-    submitInFlight = true;
     setSubmitError('');
     try {
         const { response, data } = await sendFreeGameRequest({
@@ -1825,7 +1823,6 @@ async function submitScore(durationSeconds, previousBestScore) {
             renderLeaderboard(data.rankings);
             applyPersonalBest(data.personal_best || null);
             if (session === finished) setNewRecordText(Boolean(data.updated) && score > previousBestScore);
-            submitLocked = true;
         } else {
             const refusal = usernameRefusal(response?.status, data);
             if (refusal) {
@@ -1838,7 +1835,6 @@ async function submitScore(durationSeconds, previousBestScore) {
         if (session === finished) setSubmitError(tr('scoreNotSaved', ''));
     } finally {
         if (mentalRoundToken === roundToken) mentalRoundToken = '';
-        submitInFlight = false;
     }
 }
 

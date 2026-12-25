@@ -300,11 +300,37 @@ describe('mental arithmetic stage result', () => {
 
             return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, rankings: [] }) };
         };
-        harness.realm("submitLocked = false; submitInFlight = false; mentalRoundToken = 'round-1'; submitScore(10, 0); session = { ...session, correctCount: 0 };");
+        harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0); session = { ...session, correctCount: 0 };");
         for (let pass = 0; pass < 20; pass += 1) await settle();
 
         assert.equal(sent.length, 1);
         assert.match(String(sent[0] instanceof FormData ? JSON.stringify(Object.fromEntries(sent[0])) : sent[0]), /correct_count\W+7\b/);
+    });
+
+    it('sends the result of a session that began before the previous save was answered', async () => {
+        const { harness } = await finishWith(7);
+        const sent = [];
+        let answer;
+
+        globalThis.fetch = (url, { body } = {}) => {
+            sent.push(String(body instanceof FormData ? body.get('round_token') : JSON.parse(body).round_token));
+
+            return new Promise((resolve) => {
+                answer = () => resolve({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, rankings: [] }) });
+            });
+        };
+        const settleAll = async () => { for (let pass = 0; pass < 20; pass += 1) await settle(); };
+
+        harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0)");
+        await settleAll();
+        harness.realm("mentalRoundToken = 'round-2'");
+        answer();
+        await settleAll();
+        harness.realm('submitScore(10, 0)');
+        harness.realm('submitScore(10, 0)');
+        await settleAll();
+
+        assert.deepEqual(sent, ['round-1', 'round-2']);
     });
 
     it('keeps the answer to an earlier round out of the window of a later one', async () => {
@@ -326,7 +352,7 @@ describe('mental arithmetic stage result', () => {
 
                     return answer();
                 };
-                harness.realm("submitLocked = false; submitInFlight = false; mentalRoundToken = 'round-1'; submitScore(10, 0)");
+                harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0)");
                 for (let pass = 0; pass < 20; pass += 1) await settle();
 
                 const shown = read({ badge: Boolean(harness.results.resultWindow.data.badge), error: Boolean(errorNode.textContent) });

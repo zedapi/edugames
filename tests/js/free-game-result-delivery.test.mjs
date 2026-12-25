@@ -519,6 +519,23 @@ describe('free game overlapping saves', () => {
             assert.deepEqual(network.posts, ['round-1', 'round-2']);
         });
 
+        it(`sends the ${game} result of a round that began before the previous save was answered`, async () => {
+            const network = heldFirstRound(() => json(200, { ok: true, updated: true, rankings: [], personal_best: null, play_token: 'page-token' }));
+            const harness = loadFreeGame(game, { fetch: network.fetch, config: { dataset: DATASET } });
+
+            await settleAll(5);
+            harness.realm(steps.first);
+            await settleAll();
+            steps.start(harness);
+            await settleAll();
+            network.release();
+            await settleAll();
+            harness.realm(steps.second);
+            await settleAll();
+
+            assert.deepEqual(network.posts, ['round-1', 'round-2']);
+        });
+
         it(`never writes ${game} "new record" for an earlier round that saves after a later one`, async () => {
             const network = heldFirstRound(() => json(503, {}));
             const harness = loadFreeGame(game, {
