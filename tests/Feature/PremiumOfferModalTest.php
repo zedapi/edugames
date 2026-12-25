@@ -428,3 +428,50 @@ it('leaves the offer in granted while an administrator is impersonating the hold
     expect($offer->fresh()->status)->toBe(PremiumOffer::STATUS_SHOWN)
         ->and($offer->fresh()->first_shown_at)->not->toBeNull();
 });
+
+function premiumOfferLines(string $html): array
+{
+    preg_match('#<ul class="flex flex-col gap-2 border-t[^>]*>(.*?)</ul>#s', $html, $list);
+    preg_match_all('#<li[^>]*>(.*?)</li>#s', $list[1] ?? '', $items);
+
+    return array_map(
+        static fn (string $item): string => trim(html_entity_decode((string) preg_replace('/\s+/', ' ', strip_tags($item)), ENT_QUOTES)),
+        $items[1],
+    );
+}
+
+it('names the game set and worksheet allowances the plan really carries', function (string $locale, array $expected): void {
+    $html = $this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => $locale]))
+        ->assertOk()
+        ->getContent();
+
+    expect(premiumOfferLines($html))->toBe($expected);
+})->with([
+    'en' => ['en', ['One payment — one year of VIP', '300 worksheets', 'Unlimited game sets', 'Every VIP feature']],
+    'uz' => ['uz', ["Bir martalik to'lov — 1 yillik VIP", '300 Ishchi varaq', "Cheksiz o'yin to'plami", 'Barcha VIP imkoniyatlari']],
+    'ru' => ['ru', ['Разовый платёж — год VIP', '300 рабочих листов', 'Безлимитные наборы игр', 'Все возможности VIP']],
+    'de' => ['de', ['Einmalzahlung — ein Jahr VIP', '300 Arbeitsblätter', 'Unbegrenzte Spiel-Sets', 'Alle VIP-Funktionen']],
+    'es' => ['es', ['Un solo pago: un año de VIP', '300 hojas de trabajo', 'Conjuntos de juegos ilimitados', 'Todas las funciones VIP']],
+]);
+
+it('follows a change of the plan allowance and leaves out one the plan does not carry', function (): void {
+    $this->plan->features()->where('feature_key', 'worksheet')->update(['limit_value' => 120]);
+    $this->plan->features()->where('feature_key', 'game_set')->update(['unlimited' => false, 'limit_value' => 40]);
+
+    $lines = premiumOfferLines($this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'en']))
+        ->assertOk()
+        ->getContent());
+
+    expect($lines)->toBe(['One payment — one year of VIP', '120 worksheets', '40 game sets', 'Every VIP feature']);
+
+    $this->plan->features()->where('feature_key', 'worksheet')->delete();
+
+    $lines = premiumOfferLines($this->actingAs($this->buyer)
+        ->get(route('dashboard', ['locale' => 'en']))
+        ->assertOk()
+        ->getContent());
+
+    expect($lines)->toBe(['One payment — one year of VIP', '40 game sets', 'Every VIP feature']);
+});

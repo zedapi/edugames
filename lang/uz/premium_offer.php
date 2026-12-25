@@ -11,11 +11,8 @@ return [
         3 => '/ 3 oy',
         12 => '/ yil',
     ],
-    'features' => [
-        'Bir martalik to\'lov — 1 yillik VIP',
-        'Cheksiz o\'yin to\'plami va ish varaqalari',
-        'Barcha VIP imkoniyatlari',
-    ],
+    'payment_line' => 'Bir martalik to\'lov — 1 yillik VIP',
+    'everything_line' => 'Barcha VIP imkoniyatlari',
     'stages' => [
         30 => [
             'eyebrow' => 'Siz uchun maxsus taklif',
