@@ -158,6 +158,21 @@ it('allows a paid book only when the plan carries the library feature row', func
     expect(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBeTrue();
 });
 
+it('opens a paid book by the limit the plan sets for the library feature', function (?int $limit, bool $opens): void {
+    $book = readerBook(['access_level' => 'paid']);
+    $user = User::factory()->create();
+    subscribeWithLibraryFeature($user, true);
+    $user->fresh()->activeSubscription->plan->features()->where('feature_key', 'library')
+        ->update(['unlimited' => false, 'limit_value' => $limit]);
+
+    expect(app(LibraryAccessService::class)->isEntitled($user->fresh(), $book))->toBe($opens)
+        ->and(app(LibraryAccessService::class)->hasFeature($user->fresh()))->toBe($opens);
+})->with([
+    'no limit value' => [null, false],
+    'zero' => [0, false],
+    'one' => [1, true],
+]);
+
 /**
  * The CDN answers `403` on the bare `/s/{uuid}` for a `pages` credential, so the suffix
  * has to be inserted before the query string. Appending it after produces a URL that
