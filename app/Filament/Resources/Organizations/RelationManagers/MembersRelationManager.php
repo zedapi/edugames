@@ -46,6 +46,7 @@ class MembersRelationManager extends RelationManager
                     ->badge(),
                 TextColumn::make('seat_status')
                     ->label(AdminIcon::label('heroicon-o-flag', __('organization.console.members.status')))
+                    ->state(fn (OrganizationMember $record): SeatStatus => $record->awaitsResume() ? SeatStatus::Suspended : SeatStatus::normalize($record->seat_status))
                     ->formatStateUsing(fn (mixed $state): string => __('organization.seat_statuses.'.SeatStatus::normalize($state)->value))
                     ->badge()
                     ->color(fn (mixed $state): string => match (SeatStatus::normalize($state)) {
@@ -75,7 +76,7 @@ class MembersRelationManager extends RelationManager
                     ->icon('heroicon-o-play-circle')
                     ->requiresConfirmation()
                     ->authorize(fn (): bool => $this->canManageSeats())
-                    ->visible(fn (OrganizationMember $record): bool => SeatStatus::normalize($record->seat_status) === SeatStatus::Suspended)
+                    ->visible(fn (OrganizationMember $record): bool => $record->awaitsResume())
                     ->action(function (OrganizationMember $record): void {
                         try {
                             app(SeatService::class)->resume($record);

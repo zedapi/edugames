@@ -116,13 +116,13 @@ class OrganizationMemberApiController extends Controller
                 // resolved here; otherwise a rejected action still answers 200 success.
                 $status = SeatStatus::normalize($member->seat_status);
 
-                if ($status !== SeatStatus::Removed) {
+                if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
                     Gate::authorize('suspendOrResume', $member);
                 }
 
                 match (true) {
                     $action === 'suspend' && $status === SeatStatus::Active => $seats->suspend($member),
-                    $action === 'resume' && $status === SeatStatus::Suspended => $seats->resume($member),
+                    $action === 'resume' && $member->awaitsResume() => $seats->resume($member),
                     $action === 'resume' && $status === SeatStatus::Removed => $seats->activate($member),
                     default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
                 };

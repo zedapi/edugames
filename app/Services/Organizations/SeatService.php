@@ -44,9 +44,9 @@ class SeatService
     /**
      * @throws SeatConflictException
      */
-    public function activate(OrganizationMember $member, bool $forfeitPersonal = false, bool $ignoreCooldown = false): OrganizationMember
+    public function activate(OrganizationMember $member, bool $forfeitPersonal = false, bool $ignoreCooldown = false, bool $resuming = false): OrganizationMember
     {
-        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown): OrganizationMember {
+        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown, $resuming): OrganizationMember {
             $licence = $this->lockLicence($member);
             $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
@@ -57,7 +57,8 @@ class SeatService
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
             }
 
-            if (SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended) {
+            if (SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended
+                || (! $resuming && $member->expiredWhileSuspended())) {
                 throw SeatConflictException::of(SeatConflictException::SEAT_SUSPENDED);
             }
 
@@ -182,6 +183,11 @@ class SeatService
                 return $member;
             }
 
+            if ($reason === OrganizationMember::RELEASE_LICENCE_EXPIRED
+                && SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended) {
+                $reason = OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED;
+            }
+
             $now = now();
 
             if ($member->subscription_id !== null) {
@@ -298,6 +304,10 @@ class SeatService
         return DB::transaction(function () use ($member): OrganizationMember {
             $licence = $this->lockLicence($member);
             $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($member->expiredWhileSuspended()) {
+                return $this->activate($member, resuming: true);
+            }
 
             if (SeatStatus::normalize($member->seat_status) !== SeatStatus::Suspended) {
                 return $member;

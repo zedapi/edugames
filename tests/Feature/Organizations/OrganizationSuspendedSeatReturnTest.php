@@ -8,8 +8,10 @@ use App\Models\Organization;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
+use App\Models\OrganizationSubscription;
 use App\Models\User;
 use App\Services\Organizations\InviteService;
+use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\SeatService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
@@ -18,6 +20,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
@@ -44,6 +47,35 @@ function organizationWithSuspendedSeat(string $role = 'teacher', array $attribut
     app(SeatService::class)->suspend($member->refresh());
 
     return [$organization, $member->refresh()];
+}
+
+/**
+ * @return array{0: Organization, 1: OrganizationMember}
+ */
+function organizationRenewedAfterSuspendedSeatExpired(string $role = 'teacher', array $attributes = [], int $lapsedDays = 7): array
+{
+    [$organization, $member] = organizationWithSuspendedSeat($role, $attributes);
+    lapseAndRenewLicence($organization, $lapsedDays);
+
+    return [$organization, $member->refresh()];
+}
+
+function lapseAndRenewLicence(Organization $organization, int $lapsedDays = 7): void
+{
+    $licences = app(OrganizationLicenceService::class);
+    $licence = OrganizationSubscription::query()->where('organization_id', $organization->getKey())->sole();
+    $licence->forceFill(['current_period_ends_at' => now()->subMinute(), 'ends_at' => now()->subMinute()])->save();
+    $licences->expire($licence);
+    test()->travel($lapsedDays)->days();
+    $licences->renew($licence->refresh(), ['seats' => 5]);
+}
+
+function ownerSeat(Organization $organization): OrganizationMember
+{
+    return OrganizationMember::query()
+        ->where('organization_id', $organization->getKey())
+        ->where('user_id', $organization->owner_user_id)
+        ->sole();
 }
 
 function seatActionOnWeb(User $actor, OrganizationMember $member, string $action = 'resume'): TestResponse
@@ -281,3 +313,233 @@ it('shows an organization admin the resume action for a suspended teacher', func
 it('explains a suspended seat in every locale', function (string $locale): void {
     expect(trans()->hasForLocale('organization.errors.seat_suspended', $locale))->toBeTrue();
 })->with(['en', 'uz', 'ru', 'de', 'es']);
+
+it('remembers at expiry which seats were suspended', function (): void {
+    [$organization, $suspended] = organizationWithSuspendedSeat();
+    $active = OrganizationTestSupport::member($organization);
+    app(SeatService::class)->activate($active);
+    $licence = OrganizationSubscription::query()->where('organization_id', $organization->getKey())->sole();
+
+    app(OrganizationLicenceService::class)->expire($licence);
+
+    expect($suspended->refresh()->seat_status)->toBe(SeatStatus::Removed)
+        ->and($suspended->seat_released_reason)->toBe('expired_while_suspended')
+        ->and(strlen($suspended->seat_released_reason))->toBeLessThanOrEqual(24)
+        ->and($suspended->held_seat_user_id)->toBeNull()
+        ->and($active->refresh()->seat_released_reason)->toBe('licence_expired')
+        ->and($licence->refresh()->seats_used)->toBe(0);
+});
+
+it('brings back at renewal only the seats that were active', function (): void {
+    [$organization, $suspended] = organizationWithSuspendedSeat();
+    $active = OrganizationTestSupport::member($organization);
+    app(SeatService::class)->activate($active);
+
+    lapseAndRenewLicence($organization);
+
+    expect($active->refresh()->seat_status)->toBe(SeatStatus::Active)
+        ->and($suspended->refresh()->seat_status)->toBe(SeatStatus::Removed)
+        ->and($suspended->seat_released_reason)->toBe('expired_while_suspended')
+        ->and(ownerSeat($organization)->seat_status)->toBe(SeatStatus::Active);
+
+    lapseAndRenewLicence($organization);
+
+    expect($suspended->refresh()->seat_released_reason)->toBe('expired_while_suspended')
+        ->and($suspended->seat_status)->toBe(SeatStatus::Removed);
+});
+
+it('skips a seat suspended before expiry without trying to activate it', function (): void {
+    [$organization] = organizationWithSuspendedSeat();
+    Log::spy();
+
+    lapseAndRenewLicence($organization);
+
+    Log::shouldNotHaveReceived('warning', ['organization.seat.restore_failed', Mockery::any()]);
+});
+
+it('does not let a member resume their own seat after a renewal', function (string $role, int $lapsedDays): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role, lapsedDays: $lapsedDays);
+
+    seatActionOnWeb($member->user, $member)->assertForbidden();
+    seatActionOnApi($member->user, $organization, $member)->assertForbidden();
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Removed);
+})->with(['admin', 'teacher'])->with(['early renewal' => 7, 'late renewal' => 45]);
+
+it('does not let another admin resume an admin after a renewal', function (): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired('admin');
+    $peer = OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value]);
+
+    seatActionOnWeb($peer->user, $member)->assertForbidden();
+    seatActionOnApi($peer->user, $organization, $member)->assertForbidden();
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Removed);
+});
+
+it('lets the owner resume a seat after a renewal', function (string $role, string $surface): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role);
+    $licence = OrganizationSubscription::query()->where('organization_id', $organization->getKey())->sole();
+
+    expect($licence->seats_used)->toBe(1);
+
+    $surface === 'web'
+        ? seatActionOnWeb($organization->owner, $member)->assertRedirect()->assertSessionHasNoErrors()
+        : seatActionOnApi($organization->owner, $organization, $member)->assertOk();
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Active)
+        ->and($member->role->value)->toBe($role)
+        ->and($member->seat_released_reason)->toBeNull()
+        ->and($member->subscription->status->value)->toBe('active')
+        ->and($licence->refresh()->seats_used)->toBe(2);
+})->with(['admin', 'teacher'])->with(['web', 'api']);
+
+it('lets an organization admin resume a teacher after a renewal', function (string $surface): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired();
+    $admin = OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value]);
+
+    $surface === 'web'
+        ? seatActionOnWeb($admin->user, $member)->assertRedirect()->assertSessionHasNoErrors()
+        : seatActionOnApi($admin->user, $organization, $member)->assertOk();
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Active);
+})->with(['web', 'api']);
+
+it('keeps the seat closed to the join code after a renewal', function (int $lapsedDays): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired(
+        'teacher',
+        ['join_requires_approval' => false, 'join_code' => 'ABCD2345'],
+        $lapsedDays,
+    );
+
+    $this->actingAs($member->user)
+        ->post('/uz/organizations/join', ['join_code' => $organization->join_code])
+        ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Removed)
+        ->and($member->seat_released_reason)->toBe('expired_while_suspended');
+})->with(['early renewal' => 7, 'late renewal' => 45]);
+
+it('keeps the seat closed to an invite after a renewal', function (string $role): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role);
+    $issued = app(InviteService::class)->issue(
+        $organization,
+        [$member->user->email],
+        OrganizationRole::Teacher,
+        $role === 'admin' ? $member->user : $organization->owner,
+    )[0];
+
+    $this->actingAs($member->user)
+        ->post('/uz/organizations/join/'.$issued['token'])
+        ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Removed)
+        ->and($issued['invite']->refresh()->status)->toBe(OrganizationInvite::STATUS_PENDING);
+})->with(['admin', 'teacher']);
+
+it('keeps the seat closed to a join request after a renewal, approved or rejected', function (string $decision): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired();
+    $joinRequest = OrganizationJoinRequest::query()->create([
+        'organization_id' => $organization->getKey(),
+        'user_id' => $member->user_id,
+        'status' => OrganizationJoinRequest::STATUS_PENDING,
+    ]);
+
+    $response = $this->actingAs($organization->owner)
+        ->post('/uz/dashboard/organization/join-requests/'.$joinRequest->getKey().'/decide', ['decision' => $decision]);
+
+    $decision === 'approve'
+        ? $response->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')])
+        : $response->assertSessionHasNoErrors();
+
+    $row = OrganizationMember::query()->find($member->getKey());
+
+    expect($row)->not->toBeNull()
+        ->and($row->seat_status)->toBe(SeatStatus::Removed)
+        ->and($row->seat_released_reason)->toBe('expired_while_suspended')
+        ->and($joinRequest->refresh()->status)->toBe($decision === 'approve' ? 'pending' : 'rejected');
+})->with(['approve', 'reject']);
+
+it('leaves the owner in charge and able to resume their own seat after a renewal', function (string $surface): void {
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+    $owner = ownerSeat($organization);
+    app(SeatService::class)->activate($owner);
+    app(SeatService::class)->suspend($owner->refresh());
+
+    lapseAndRenewLicence($organization);
+
+    expect($owner->refresh()->seat_status)->toBe(SeatStatus::Removed)
+        ->and($owner->role)->toBe(OrganizationRole::Owner)
+        ->and(Gate::forUser($organization->owner)->allows('manage', $organization))->toBeTrue();
+
+    $this->actingAs($organization->owner)
+        ->get('/uz/dashboard/organization/members')
+        ->assertOk()
+        ->assertSee('name="seat_action" value="resume"', false);
+
+    $surface === 'web'
+        ? seatActionOnWeb($organization->owner, $owner)->assertRedirect()->assertSessionHasNoErrors()
+        : seatActionOnApi($organization->owner, $organization, $owner)->assertOk();
+
+    expect($owner->refresh()->seat_status)->toBe(SeatStatus::Active);
+})->with(['web', 'api']);
+
+it('does not offer an admin the resume action for the seat of the owner', function (): void {
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+    $owner = ownerSeat($organization);
+    app(SeatService::class)->activate($owner);
+    app(SeatService::class)->suspend($owner->refresh());
+    $admin = OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value]);
+
+    $this->actingAs($admin->user)
+        ->get('/uz/dashboard/organization/members')
+        ->assertOk()
+        ->assertDontSee('name="seat_action" value="resume"', false);
+});
+
+it('lets billing staff resume a seat after a renewal from the admin panel', function (): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired('admin');
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($staff->fresh(), 'admin');
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(MembersRelationManager::class, [
+        'ownerRecord' => $organization->refresh(),
+        'pageClass' => ViewOrganization::class,
+    ])
+        ->assertTableColumnFormattedStateSet('seat_status', __('organization.seat_statuses.suspended'), $member)
+        ->callAction(TestAction::make('resumeSeat')->table($member));
+
+    expect($member->refresh()->seat_status)->toBe(SeatStatus::Active);
+});
+
+it('shows a seat suspended before expiry as suspended and offers only what the viewer may do', function (): void {
+    [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired('admin');
+    $peer = OrganizationTestSupport::member($organization, null, ['role' => OrganizationRole::Admin->value]);
+    app(SeatService::class)->activate($peer);
+    $released = OrganizationTestSupport::member($organization);
+    $resume = 'name="seat_action" value="resume"';
+    $readd = "prefillInvite('".$member->user->email."')";
+
+    foreach ([$member->user, $peer->user] as $viewer) {
+        $this->actingAs($viewer)->get('/uz/dashboard/organization/members')->assertOk()
+            ->assertSee(__('organization.seat_statuses.suspended', [], 'uz'))
+            ->assertDontSee($resume, false)
+            ->assertSee("prefillInvite('".$released->user->email."')", false)
+            ->assertDontSee($readd, false);
+    }
+
+    $this->actingAs($organization->owner)->get('/uz/dashboard/organization/members')->assertOk()
+        ->assertSee($resume, false)
+        ->assertDontSee($readd, false);
+});
+
+it('sets no rejoin cooldown and keeps the role of a seat suspended before expiry', function (): void {
+    [, $member] = organizationRenewedAfterSuspendedSeatExpired('admin');
+
+    expect(app(SeatService::class)->cooldownUntil($member))->toBeNull()
+        ->and($member->role)->toBe(OrganizationRole::Admin);
+});

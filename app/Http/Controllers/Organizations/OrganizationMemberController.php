@@ -129,13 +129,13 @@ class OrganizationMemberController extends Controller
             // be resolved here; otherwise a rejected action still flashes success.
             $status = SeatStatus::normalize($member->seat_status);
 
-            if ($status !== SeatStatus::Removed) {
+            if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
                 Gate::authorize('suspendOrResume', $member);
             }
 
             match (true) {
                 $action === 'suspend' && $status === SeatStatus::Active => $this->seats->suspend($member),
-                $action === 'resume' && $status === SeatStatus::Suspended => $this->seats->resume($member),
+                $action === 'resume' && $member->awaitsResume() => $this->seats->resume($member),
                 $action === 'resume' && $status === SeatStatus::Removed => $this->seats->activate($member),
                 default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
             };
@@ -218,8 +218,8 @@ class OrganizationMemberController extends Controller
 
             if (! $approve) {
                 // `OrganizationPolicy::view` grants on row existence, so the seatless row
-                // goes; a release that carries a rejoin cooldown predates the request and
-                // stays, or the rejection would reset the cooldown and the mirror's bucket.
+                // goes; a release that carries a rejoin cooldown or a suspension predates the
+                // request and stays, or the rejection would reset it and the mirror's bucket.
                 OrganizationMember::query()
                     ->where('organization_id', $organization->getKey())
                     ->where('user_id', $locked->user_id)
@@ -233,6 +233,7 @@ class OrganizationMemberController extends Controller
                         ->whereIn('seat_released_reason', [
                             OrganizationMember::RELEASE_ADMIN_REMOVED,
                             OrganizationMember::RELEASE_MEMBER_LEFT,
+                            OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED,
                         ]))
                     ->delete();
 
