@@ -399,7 +399,6 @@ return [
             'restart' => 'Start again',
             'restart_inline' => 'Restart',
             'home' => 'Back to games',
-            'result' => 'Result',
             'new_record' => 'You set a new record!',
             'close_modal' => 'Close result dialog',
             'devtools_paused' => 'Developer tools detected. Game paused.',

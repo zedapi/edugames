@@ -422,7 +422,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'restart' => 'Neu starten',
             'restart_inline' => 'Neustart',
             'home' => 'Zurück zu den Spielen',
-            'result' => 'Ergebnis',
             'new_record' => 'Sie haben einen neuen Rekord aufgestellt!',
             'close_modal' => 'Ergebnisdialog schließen',
             'devtools_paused' => 'Entwicklertools erkannt. Spiel angehalten.',
