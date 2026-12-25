@@ -659,6 +659,7 @@ class LemonSqueezyWebhookService
 
         // Provider I/O stays outside the row lock: the drift lookup waits up to the call timeout.
         if ($linked instanceof Subscription) {
+            $this->applyStateRefusedBeforeLink($linked, $providerSubscriptionId);
             $this->reportPriceBindingDrift(
                 $linked,
                 $attributes,
@@ -830,6 +831,53 @@ class LemonSqueezyWebhookService
         }
 
         return $response;
+    }
+
+    private function applyStateRefusedBeforeLink(Subscription $subscription, string $providerSubscriptionId): void
+    {
+        if (! $this->stateWasRefused($providerSubscriptionId)) {
+            return;
+        }
+
+        $state = $this->storeClient()->subscriptionState($providerSubscriptionId, self::WEBHOOK_PROVIDER_CALL_TIMEOUT);
+
+        if (! $state['ok']) {
+            $context = ['reason' => 'state_unread_after_refusal', 'error' => $state['error']];
+
+            Log::error('lemon_squeezy.provider_state_unordered', ['subscription_id' => $subscription->getKey(), ...$context]);
+            $this->events->record(
+                PaymentEvent::PROVIDER_STATE_UNORDERED,
+                PaymentEvent::SEVERITY_ERROR,
+                providerCode: self::PROVIDER_CODE,
+                subscription: $subscription,
+                context: $context,
+            );
+
+            return;
+        }
+
+        $this->subscriptionStateChanged(
+            [
+                'meta' => ['event_name' => 'subscription_state_read'],
+                'data' => ['type' => 'subscriptions', 'id' => $providerSubscriptionId, 'attributes' => $state['attributes']],
+            ],
+            $state['attributes'],
+            $this->replayKey('subscription_state_read', $providerSubscriptionId),
+        );
+    }
+
+    private function stateWasRefused(string $providerSubscriptionId): bool
+    {
+        return WebhookEvent::query()
+            ->where('provider_id', $this->checkout->resolveProviderRow(self::PROVIDER_CODE)->getKey())
+            ->where('status', WebhookEvent::STATUS_REFUSED)
+            ->where(function ($events) use ($providerSubscriptionId): void {
+                foreach (self::SUBSCRIPTION_STATE_EVENTS as $eventName) {
+                    $prefix = $this->replayKey($eventName, $providerSubscriptionId).':';
+                    $events->orWhereRaw("external_event_id LIKE ? ESCAPE '!'", [$this->escapeLike($prefix).'%']);
+                }
+            })
+            ->exists();
     }
 
     /**
