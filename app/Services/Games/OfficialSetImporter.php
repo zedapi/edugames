@@ -12,7 +12,10 @@ use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Media\CdnMediaClient;
 use App\Support\CdnUploadPacer;
+use App\Support\MediaAssetUrl;
 use App\Support\UploadPolicy;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Validator;
@@ -62,11 +65,23 @@ class OfficialSetImporter
 
     private ?CdnUploadPacer $pacer = null;
 
+    private ?Closure $pictureProgress = null;
+
     public function __construct(private readonly GameContentService $games) {}
 
     public function usePacer(CdnUploadPacer $pacer): self
     {
         $this->pacer = $pacer;
+
+        return $this;
+    }
+
+    /**
+     * @param  Closure(string, int, int): void  $callback
+     */
+    public function onPictureProgress(Closure $callback): self
+    {
+        $this->pictureProgress = $callback;
 
         return $this;
     }
@@ -165,10 +180,7 @@ class OfficialSetImporter
         }
 
         $hash = hash('sha256', $hashed);
-        $existing = ContentSet::withTrashed()
-            ->where('owner_id', $owner->getKey())
-            ->where('config->'.self::SOURCE_KEY, $plan['source'])
-            ->first();
+        $existing = $this->storedSet($owner, $plan['source']);
 
         if ($existing?->trashed()) {
             $plan['errors'][] = 'A set with this source was deleted; restore or purge it before importing again.';
@@ -200,7 +212,7 @@ class OfficialSetImporter
         $coverIsCurrent = $coverHash === null || (
             $existing !== null && $this->importedCover($existing, $coverHash) !== null
         );
-        $picturesAreCurrent = $existing === null || $this->picturesAreCurrent($existing, $pictureSlots);
+        $picturesAreCurrent = $existing === null || $this->picturesAreCurrent($owner, $existing, $pictureSlots);
         $storedLevel = $existing !== null ? data_get($existing->config, self::LEVEL_KEY) : null;
         $plan['status'] = match (true) {
             $existing === null => self::STATUS_CREATE,
@@ -254,10 +266,6 @@ class OfficialSetImporter
             }
         }
 
-        if ($pictureSlots !== [] || ($existing !== null && data_get($existing->config, self::PICTURES_KEY) !== null)) {
-            $data = $this->withPictures($owner, $data, $pictureSlots, $pictures);
-        }
-
         $storeOfficialKeys = function (ContentSet $set) use ($plan, $coverHash, $pictureSlots): void {
             $config = [
                 ...(array) $set->config,
@@ -285,9 +293,19 @@ class OfficialSetImporter
         };
 
         try {
-            return $existing !== null
-                ? $this->games->update($owner, $existing, $data, [], $storeOfficialKeys)
-                : $this->games->create($owner, $data, [], $storeOfficialKeys);
+            if ($pictureSlots !== [] || ($existing !== null && data_get($existing->config, self::PICTURES_KEY) !== null)) {
+                $data = $this->withPictures($owner, (string) $plan['source'], $data, $pictureSlots, $pictures);
+            }
+
+            if ($existing !== null) {
+                return $this->games->update($owner, $existing, $data, [], $storeOfficialKeys);
+            }
+
+            if ($this->storedSet($owner, (string) $plan['source']) !== null) {
+                throw new RuntimeException("{$plan['source']}: a set with this source appeared after the plan was made; nothing was written. Run the import again.");
+            }
+
+            return $this->games->create($owner, $data, [], $storeOfficialKeys);
         } finally {
             if (is_string($temporaryCover)) {
                 @unlink($temporaryCover);
@@ -662,6 +680,14 @@ class OfficialSetImporter
         };
     }
 
+    private function storedSet(User $owner, string $source): ?ContentSet
+    {
+        return ContentSet::withTrashed()
+            ->where('owner_id', $owner->getKey())
+            ->where('config->'.self::SOURCE_KEY, $source)
+            ->first();
+    }
+
     private function sharedCover(User $owner, string $coverHash): ?MediaAsset
     {
         return ContentSet::query()
@@ -863,10 +889,16 @@ class OfficialSetImporter
      * @param  array<string, array{name: string, contents: string}>  $pictures
      * @return array<string, mixed>
      */
-    private function withPictures(User $owner, array $data, array $slots, array $pictures): array
+    private function withPictures(User $owner, string $source, array $data, array $slots, array $pictures): array
     {
         $reusable = $this->importedPictures($owner, array_keys($pictures));
         $uploaded = [];
+        $attached = [];
+        $total = count(array_diff_key($pictures, $reusable));
+
+        if ($slots !== []) {
+            $this->reportPictures($source, 0, $total);
+        }
 
         foreach ($data['questions'] as $index => $question) {
             foreach (array_keys($question['options']) as $position) {
@@ -876,14 +908,67 @@ class OfficialSetImporter
                     $data['questions'][$index]['options'][$position]['remove_image'] = true;
                 } elseif (isset($reusable[$hash])) {
                     $data['questions'][$index]['options'][$position]['existing_media_uuid'] = $reusable[$hash];
+                    $attached[$reusable[$hash]] = $pictures[$hash]['name'];
                 } else {
-                    $uploaded[$hash] ??= $this->uploadPicture($owner, $pictures[$hash]);
+                    if (! isset($uploaded[$hash])) {
+                        $uploaded[$hash] = $this->uploadPicture($owner, $pictures[$hash]);
+                        $this->reportPictures($source, count($uploaded), $total);
+                    }
+
                     $data['questions'][$index]['options'][$position]['temp_image_uuid'] = $uploaded[$hash];
+                    $attached[$uploaded[$hash]] = $pictures[$hash]['name'];
                 }
             }
         }
 
+        $this->ensureServable($source, $attached);
+
         return $data;
+    }
+
+    private function reportPictures(string $source, int $done, int $total): void
+    {
+        if ($this->pictureProgress !== null) {
+            ($this->pictureProgress)($source, $done, $total);
+        }
+    }
+
+    /**
+     * The save would otherwise read an unready picture from the CDN while it holds row locks.
+     *
+     * @param  array<string, string>  $attached
+     */
+    private function ensureServable(string $source, array $attached): void
+    {
+        foreach (MediaAsset::query()->whereIn('uuid', array_keys($attached))->get() as $asset) {
+            if (! $this->isServable($asset) && ! $this->isServable($this->games->refreshCdnState($asset))) {
+                throw new RuntimeException("{$source}: picture {$attached[$asset->uuid]} is not ready on the CDN; nothing of this set was written. Run the import again in a few minutes.");
+            }
+        }
+    }
+
+    private function isServable(MediaAsset $asset): bool
+    {
+        return ! MediaAssetUrl::isCdnBacked($asset) || (
+            ($asset->metadata['refused'] ?? false) !== true
+            && ! $this->games->mediaIsUnusable($asset)
+            && MediaAssetUrl::cdnAssetIsServable($asset)
+        );
+    }
+
+    /**
+     * @param  list<int>  $mediaIds
+     * @return Collection<int, MediaAsset>
+     */
+    private function usablePictures(User $owner, array $mediaIds): Collection
+    {
+        return MediaAsset::query()
+            ->whereIn('id', $mediaIds)
+            ->where('user_id', $owner->getKey())
+            ->where('kind', GameContentService::QUESTION_IMAGE_KIND)
+            ->get()
+            ->reject(fn (MediaAsset $asset): bool => $this->games->mediaIsUnusable($asset))
+            ->keyBy(fn (MediaAsset $asset): int => (int) $asset->getKey());
     }
 
     /**
@@ -925,13 +1010,7 @@ class OfficialSetImporter
             return [];
         }
 
-        $assets = MediaAsset::query()
-            ->whereIn('id', array_merge(...array_values($candidates)))
-            ->where('user_id', $owner->getKey())
-            ->where('kind', GameContentService::QUESTION_IMAGE_KIND)
-            ->get()
-            ->reject(fn (MediaAsset $asset): bool => $this->games->mediaIsUnusable($asset))
-            ->keyBy(fn (MediaAsset $asset): int => (int) $asset->getKey());
+        $assets = $this->usablePictures($owner, array_merge(...array_values($candidates)));
         $reusable = [];
 
         foreach ($candidates as $hash => $mediaIds) {
@@ -970,7 +1049,7 @@ class OfficialSetImporter
     /**
      * @param  array<int, array<int, string>>  $slots
      */
-    private function picturesAreCurrent(ContentSet $set, array $slots): bool
+    private function picturesAreCurrent(User $owner, ContentSet $set, array $slots): bool
     {
         if ($slots === []) {
             return true;
@@ -978,10 +1057,11 @@ class OfficialSetImporter
 
         $mediaIds = $this->optionMediaIds($set);
         $stored = (array) data_get($set->config, self::PICTURES_KEY);
+        $usable = $this->usablePictures($owner, array_map('intval', array_values($stored)));
 
         foreach ($slots as $index => $hashes) {
             foreach ($hashes as $position => $hash) {
-                if (! isset($stored[$hash], $mediaIds[$index][$position]) || (int) $stored[$hash] !== $mediaIds[$index][$position]) {
+                if (! isset($stored[$hash], $mediaIds[$index][$position]) || (int) $stored[$hash] !== $mediaIds[$index][$position] || ! $usable->has($mediaIds[$index][$position])) {
                     return false;
                 }
             }

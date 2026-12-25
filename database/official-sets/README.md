@@ -10,7 +10,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
-- Within the 36-set language matrix, `ru/`, `de/`, `es/` mirror the English sets one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`; the 15 `<lang>-odd-one-out-*` sets in `uz/`, `ru/` and `en/` are outside that matrix and carry no cover. The generated maths sets below are outside it as well, and so are six sets that exist in English only: `en-grammar-there-is-are-a1`, `en-grammar-comparatives-a2`, `en-grammar-prepositions-a2`, `en-vocab-everyday-board-a1`, `en-vocab-word-power-board-a2` and `en-grammar-mixed-board-a2`. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
+- Within the 36-set language matrix, `ru/`, `de/`, `es/` mirror the English sets one to one (same game, level, grades, CEFR and subject), see `ru-de-es-plan.md`; the 15 word sets `<lang>-odd-one-out-{easy,medium,hard}-*` in each of `uz/`, `ru/` and `en/`, and the five picture sets `en-odd-one-out-pictures-01` to `-05`, are outside that matrix and carry no cover. The generated maths sets below are outside it as well, and so are six sets that exist in English only: `en-grammar-there-is-are-a1`, `en-grammar-comparatives-a2`, `en-grammar-prepositions-a2`, `en-vocab-everyday-board-a1`, `en-vocab-word-power-board-a2` and `en-grammar-mixed-board-a2`. Language sets use the subject of that language: `rus_tili`, `DE_LANG`, `ES_LANG` (the last one added by migration `2026_10_14_120000_add_spanish_language_subject`).
 
 ## Generated maths sets
 
@@ -61,6 +61,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 
 Edit the file and re-import it; do not edit the set in the builder.
 - A builder edit survives only until the file changes. The next import then overwrites it.
+- A picture changed in the builder on a set with option pictures does not wait for the file to change: the next import reports `update` and rewrites the whole set. The same happens when a stored picture is missing or cannot be served, and the import uploads it again.
 - A re-import keeps question ids by position, so in-progress rooms keep their questions. Even so, run content changes outside school hours.
 
 ## Running
@@ -71,6 +72,9 @@ Edit the file and re-import it; do not edit the set in the builder.
 - If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the 67 files one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`, with the sources taken from `added`; dry-run each file, then run it again with `--apply`.
 - Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.
 - Any invalid file aborts the whole batch.
+- `--apply` holds a lock for up to an hour, so a second run is refused while one is going. A run that was killed leaves the lock behind until it expires.
+- Picture uploads are paced under the CDN's per-minute limit and counted per process: wait 60 seconds before running again. A set whose picture is not ready on the CDN is not written and the run stops; sets written before it stay.
+- `en-odd-one-out-pictures-01` to `-05` are imported right after the release that names them in the `odd_one_out_english` home card pool; until then that card shows the sample. Dry-run and apply them as single files unless the dry run of `en/` shows every other file `unchanged`.
 
 ## Cover image production
 
