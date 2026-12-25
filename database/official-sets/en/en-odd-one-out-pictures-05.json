@@ -2,7 +2,7 @@
   "source": "en-odd-one-out-pictures-05",
   "game_key": "odd_one_out",
   "title": "Shapes, Colors, Sports and Music",
-  "description": "20 picture questions on shapes, Colors, Sports and Music: in each question, find the one picture of four that does not belong and learn its English word.",
+  "description": "20 picture questions on shapes, colors, sports and music: in each question, find the one picture of four that does not belong and learn its English word.",
   "language": "en",
   "subject_code": "ENGLISH",
   "grades": [
@@ -12,6 +12,7 @@
     4
   ],
   "level": "easy",
+  "cefr": "A1",
   "questions": [
     {
       "prompt": "Which one does not belong?",
@@ -153,8 +154,8 @@
           "image": "pictures/red-triangle.webp"
         },
         {
-          "text": "Red circle",
-          "image": "pictures/red-circle.webp"
+          "text": "Red rectangle",
+          "image": "pictures/red-rectangle.webp"
         },
         {
           "text": "Blue star",
@@ -303,12 +304,12 @@
       "prompt": "Which one does not belong?",
       "options": [
         {
-          "text": "Stopwatch",
-          "image": "pictures/stopwatch.webp"
+          "text": "Racket",
+          "image": "pictures/racket.webp"
         },
         {
-          "text": "Tambourine",
-          "image": "pictures/tambourine.webp"
+          "text": "Trumpet",
+          "image": "pictures/trumpet.webp"
         },
         {
           "text": "Soccer ball",

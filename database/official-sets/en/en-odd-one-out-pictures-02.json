@@ -2,7 +2,7 @@
   "source": "en-odd-one-out-pictures-02",
   "game_key": "odd_one_out",
   "title": "Animals, Birds, Insects and Sea Life",
-  "description": "20 picture questions on animals, Birds, Insects and Sea Life: in each question, find the one picture of four that does not belong and learn its English word.",
+  "description": "20 picture questions on animals, birds, insects and sea life: in each question, find the one picture of four that does not belong and learn its English word.",
   "language": "en",
   "subject_code": "ENGLISH",
   "grades": [
@@ -12,6 +12,7 @@
     4
   ],
   "level": "easy",
+  "cefr": "A1",
   "questions": [
     {
       "prompt": "Which one does not belong?",
@@ -325,8 +326,8 @@
       "prompt": "Which one does not belong?",
       "options": [
         {
-          "text": "Parrot",
-          "image": "pictures/parrot.webp"
+          "text": "Goose",
+          "image": "pictures/goose.webp"
         },
         {
           "text": "Swan",

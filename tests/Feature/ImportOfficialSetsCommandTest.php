@@ -1518,9 +1518,26 @@ it('imports the five committed picture sets with four pictures on each of their 
     }
 
     expect(MediaAsset::query()->count())->toBe(count(glob(base_path('database/official-sets/pictures/*.webp'))))
-        ->and(MediaAsset::query()->count())->toBe(183);
+        ->and(MediaAsset::query()->count())->toBe(180);
 
     foreach ($files as $file) {
         expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
     }
+});
+
+it('ships every picture the sets use and no picture that none of them uses', function (): void {
+    $used = collect(glob(base_path('database/official-sets/*/*.json')))
+        ->flatMap(fn (string $file): array => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['questions'])
+        ->flatMap(fn (array $question): array => array_column(array_filter($question['options'] ?? [], 'is_array'), 'image'))
+        ->unique()
+        ->sort()
+        ->values()
+        ->all();
+    $shipped = collect(glob(base_path('database/official-sets/pictures/*')))
+        ->map(fn (string $file): string => 'pictures/'.basename($file))
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($used)->toBe($shipped);
 });

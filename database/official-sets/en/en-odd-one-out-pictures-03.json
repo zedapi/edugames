@@ -2,7 +2,7 @@
   "source": "en-odd-one-out-pictures-03",
   "game_key": "odd_one_out",
   "title": "Transport, School Things and Toys",
-  "description": "20 picture questions on transport, School Things and Toys: in each question, find the one picture of four that does not belong and learn its English word.",
+  "description": "20 picture questions on transport, school things and toys: in each question, find the one picture of four that does not belong and learn its English word.",
   "language": "en",
   "subject_code": "ENGLISH",
   "grades": [
@@ -12,6 +12,7 @@
     4
   ],
   "level": "easy",
+  "cefr": "A1",
   "questions": [
     {
       "prompt": "Which one does not belong?",
@@ -311,8 +312,8 @@
           "image": "pictures/jump-rope.webp"
         },
         {
-          "text": "Paints",
-          "image": "pictures/paints.webp"
+          "text": "Notebook",
+          "image": "pictures/notebook.webp"
         },
         {
           "text": "Spinning top",

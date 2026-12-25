@@ -2,7 +2,7 @@
   "source": "en-odd-one-out-pictures-04",
   "game_key": "odd_one_out",
   "title": "Clothes, Shoes and Things at Home",
-  "description": "20 picture questions on clothes, Shoes and Things at Home: in each question, find the one picture of four that does not belong and learn its English word.",
+  "description": "20 picture questions on clothes, shoes and things at home: in each question, find the one picture of four that does not belong and learn its English word.",
   "language": "en",
   "subject_code": "ENGLISH",
   "grades": [
@@ -12,6 +12,7 @@
     4
   ],
   "level": "easy",
+  "cefr": "A1",
   "questions": [
     {
       "prompt": "Which one does not belong?",
@@ -281,8 +282,8 @@
       "prompt": "Which one does not belong?",
       "options": [
         {
-          "text": "Wardrobe",
-          "image": "pictures/wardrobe.webp"
+          "text": "Scarf",
+          "image": "pictures/scarf.webp"
         },
         {
           "text": "Fridge",

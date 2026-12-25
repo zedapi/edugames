@@ -2,7 +2,7 @@
   "source": "en-odd-one-out-pictures-01",
   "game_key": "odd_one_out",
   "title": "Fruit, Vegetables, Food and Drinks",
-  "description": "20 picture questions on fruit, Vegetables, Food and Drinks: in each question, find the one picture of four that does not belong and learn its English word.",
+  "description": "20 picture questions on fruit, vegetables, food and drinks: in each question, find the one picture of four that does not belong and learn its English word.",
   "language": "en",
   "subject_code": "ENGLISH",
   "grades": [
@@ -12,6 +12,7 @@
     4
   ],
   "level": "easy",
+  "cefr": "A1",
   "questions": [
     {
       "prompt": "Which one does not belong?",
@@ -117,8 +118,8 @@
           "image": "pictures/lemon.webp"
         },
         {
-          "text": "Melon",
-          "image": "pictures/melon.webp"
+          "text": "Kiwi",
+          "image": "pictures/kiwi.webp"
         }
       ],
       "correct_option": 1
@@ -201,8 +202,8 @@
           "image": "pictures/cucumber.webp"
         },
         {
-          "text": "Garlic",
-          "image": "pictures/garlic.webp"
+          "text": "Eggplant",
+          "image": "pictures/eggplant.webp"
         },
         {
           "text": "Pepper",
