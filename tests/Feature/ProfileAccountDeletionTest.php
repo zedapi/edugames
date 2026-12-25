@@ -145,6 +145,43 @@ it('deletes a google registered account after matching google oauth confirmation
     expect(quizSubjectTombstoneCount($user))->toBe(0);
 });
 
+it('refuses a google account deletion that names no expected user', function (array $expected) {
+    $user = User::factory()->create([
+        'email' => 'google-unnamed@example.com',
+        'registered_via' => 'google',
+    ]);
+    $user->socialAccounts()->create([
+        'provider' => 'google',
+        'provider_id' => 'google-unnamed-sub',
+        'email' => $user->email,
+        'profile' => [],
+    ]);
+
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-access-token', 'expires_in' => 3600]),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+            'sub' => 'google-unnamed-sub',
+            'email' => 'google-unnamed@example.com',
+            'email_verified' => true,
+            'name' => 'Google Unnamed',
+        ]),
+    ]);
+
+    $this->actingAs($user)
+        ->withCookie('locale', 'uz')
+        ->withSession(['auth.google_state' => 'google-state', 'auth.google_action' => 'account_delete'] + $expected)
+        ->get('/auth/google/callback?state=google-state&code=google-code')
+        ->assertRedirect('/uz/profile')
+        ->assertSessionHasErrors(['account' => __('auth.messages.google_state_invalid')]);
+
+    $this->assertNotSoftDeleted('users', ['id' => $user->getKey()]);
+    $this->assertAuthenticatedAs($user);
+})->with([
+    'missing' => [[]],
+    'zero' => [['auth.google_delete_user_id' => 0]],
+    'negative' => [['auth.google_delete_user_id' => -1]],
+]);
+
 /**
  * `2026-09-25-security.md` SEC-02: a cross-site GET to the Google redirect must not arm the
  * deletion. Only the CSRF-checked POST from the profile page sets the one-time intent the

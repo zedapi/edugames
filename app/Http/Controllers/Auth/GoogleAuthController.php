@@ -412,7 +412,7 @@ class GoogleAuthController extends Controller
     ): RedirectResponse {
         $user = $request->user();
 
-        if (! $user || ($expectedUserId > 0 && (int) $user->getAuthIdentifier() !== $expectedUserId)) {
+        if (! $user || $expectedUserId <= 0 || (int) $user->getAuthIdentifier() !== $expectedUserId) {
             return $this->googleErrorRedirect('account_delete', ['account' => __('auth.messages.google_state_invalid')]);
         }
 
