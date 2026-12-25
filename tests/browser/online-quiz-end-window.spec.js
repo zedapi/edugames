@@ -184,7 +184,7 @@ test('the end stage shows its actions and three places on every screen, with the
         await seat.call('quiz:host:settings', { theme: { preset } });
         await push();
         await expect(page.locator('#oqAppShell')).toHaveAttribute('data-room-theme', preset);
-        await expect(page.locator('#oqFinal')).toHaveCSS('background-color', 'rgba(11, 18, 32, 0.84)');
+        await expect(page.locator('#oqFinal')).toHaveCSS('background-color', 'rgba(11, 18, 32, 0.94)');
         await expect(page.locator('.oq-final-copy h3')).toHaveCSS('color', 'rgb(255, 255, 255)');
         await expect(page.locator('.oq-final-copy h3')).toHaveCSS('font-weight', '800');
     }
