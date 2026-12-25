@@ -246,6 +246,19 @@ class GameSetQuota
         return max($cap, $this->publishableFloor($surface), $existingCount);
     }
 
+    public function questionLimitReached(User $user, string $surface, int $count): ?int
+    {
+        // Below the lowest cap no plan can refuse, so the plan lookup stays off the
+        // happy path of a set that is nowhere near its ceiling.
+        if ($count < min((int) config('games.questions.free_max', 10), (int) config('games.questions.paid_max', 60))) {
+            return null;
+        }
+
+        $max = $this->questionCeiling($user, $surface);
+
+        return $count < $max ? null : $max;
+    }
+
     /**
      * The smallest set this surface can hold that may still go public. Only
      * jeopardy differs: its items exist as categories x rows, and the smallest
