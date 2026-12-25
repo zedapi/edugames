@@ -6,9 +6,12 @@ use App\Models\ContentSet;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Profile\AccountDeletionService;
+use App\Services\Profile\AccountErasureService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -133,3 +136,124 @@ it('trashes a deleted account\'s private sets and their images while the public 
         ->and(ContentSet::withTrashed()->find($private->getKey()))->not->toBeNull()
         ->and(DB::table('media_assets')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all())->toBe([$publicCover]);
 });
+
+it('keeps the files the library and the blog still show and removes the personal ones', function (string $path, bool $booksTrashed): void {
+    Http::preventStrayRequests();
+    Http::fake(['https://cdn.test/api/v1/media/*' => Http::response([], 200)]);
+    config([
+        'edugames.media.cdn.enabled' => true,
+        'edugames.media.cdn.base_url' => 'https://cdn.test',
+        'edugames.media.cdn.internal_url' => 'https://cdn.test',
+        'edugames.media.cdn.api_prefix' => '/api/v1',
+        'edugames.media.cdn.hmac_secret' => 'test-secret',
+        'edugames.account_deletion.enabled' => $path === 'erasure',
+        'edugames.account_deletion.window_days' => 30,
+        'edugames.account_deletion.effective_from' => null,
+        'edugames.account_deletion.fingerprint_secret' => 'account-fingerprint-test-secret',
+        'edugames.account_deletion.fingerprint_key_version' => 1,
+    ]);
+
+    $owner = User::factory()->create();
+    $uuids = [];
+    $media = function (string $kind) use ($owner, &$uuids): int {
+        $uuid = (string) Str::uuid();
+        $id = (int) DB::table('media_assets')->insertGetId([
+            'uuid' => $uuid,
+            'user_id' => $owner->getKey(),
+            'disk' => 'cdn',
+            'path' => 'cdn/'.$uuid,
+            'mime_type' => 'image/webp',
+            'kind' => $kind,
+            'metadata' => json_encode(['cdn' => ['uuid' => $uuid, 'status' => 'ready']]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $uuids[$id] = $uuid;
+
+        return $id;
+    };
+
+    $pdf = $media('library-book');
+    $bookCover = $media('library-cover');
+    $postCover = $media('blog-cover');
+    $categoryImage = $media('blog-category');
+    $avatar = $media('avatar');
+    $setImage = $media('game-cover');
+    $trashedAt = $booksTrashed ? now() : null;
+
+    DB::table('library_books')->insert([
+        'public_id' => (string) Str::ulid(),
+        'slug' => 'kitob',
+        'active_slug' => $booksTrashed ? null : 'kitob',
+        'book_type' => 'textbook',
+        'access_level' => 'free',
+        'language' => 'uz',
+        'title' => 'Kitob',
+        'pdf_media_id' => $pdf,
+        'cover_media_id' => $bookCover,
+        'is_active' => ! $booksTrashed,
+        'created_by_id' => $owner->getKey(),
+        'created_at' => now(),
+        'updated_at' => now(),
+        'deleted_at' => $trashedAt,
+    ]);
+    $categoryId = (int) DB::table('blog_categories')->insertGetId([
+        'public_id' => (string) Str::ulid(),
+        'translation_key' => (string) Str::ulid(),
+        'created_by_id' => $owner->getKey(),
+        'locale' => 'uz',
+        'title' => 'Bo‘lim',
+        'slug' => 'bolim',
+        'image_media_id' => $categoryImage,
+        'created_at' => now(),
+        'updated_at' => now(),
+        'deleted_at' => $trashedAt,
+    ]);
+    DB::table('blog_posts')->insert([
+        'public_id' => (string) Str::ulid(),
+        'translation_key' => (string) Str::ulid(),
+        'author_id' => $owner->getKey(),
+        'category_id' => $categoryId,
+        'locale' => 'uz',
+        'title' => 'Maqola',
+        'slug' => 'maqola',
+        'content' => 'Matn',
+        'cover_image_media_id' => $postCover,
+        'is_published' => true,
+        'published_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+        'deleted_at' => $trashedAt,
+    ]);
+    DB::table('profiles')->updateOrInsert(['user_id' => $owner->getKey()], ['avatar_media_id' => $avatar]);
+    ContentSet::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'uuid' => (string) Str::uuid(),
+        'owner_id' => $owner->getKey(),
+        'title' => 'Private set',
+        'type' => GameContentService::SET_TYPE,
+        'visibility' => 'private',
+        'status' => 'published',
+        'language' => 'uz',
+        'items_count' => 1,
+        'config' => ['game_key' => GameContentService::GAME_TUG_OF_WAR],
+    ])->forceFill(['cover_media_id' => $setImage])->save();
+
+    app(AccountDeletionService::class)->delete($owner);
+
+    if ($path === 'erasure') {
+        expect(DB::table('media_assets')->count())->toBe(6);
+        app(AccountErasureService::class)->erase(User::onlyTrashed()->findOrFail($owner->getKey()));
+    }
+
+    $deletedUuids = collect(Http::recorded())
+        ->map(fn (array $pair): Request => $pair[0])
+        ->filter(fn (Request $request): bool => $request->method() === 'DELETE')
+        ->map(fn (Request $request): string => basename((string) parse_url($request->url(), PHP_URL_PATH)))
+        ->sort()->values()->all();
+
+    expect(DB::table('media_assets')->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all())
+        ->toBe([$pdf, $bookCover, $postCover, $categoryImage])
+        ->and($deletedUuids)->toBe(collect([$uuids[$avatar], $uuids[$setImage]])->sort()->values()->all())
+        ->and((int) DB::table('library_books')->value('pdf_media_id'))->toBe($pdf);
+})->with(['closure', 'erasure'])->with(['shown' => false, 'taken down' => true]);

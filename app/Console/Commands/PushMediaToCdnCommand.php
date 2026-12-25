@@ -47,6 +47,7 @@ class PushMediaToCdnCommand extends Command
         'content-set-cover' => 'public',
         'content-set-cover-temp' => 'public',
         'online-quiz-question-image' => 'public',
+        'reading-passage-cover' => 'public',
         'library-cover' => 'private',
         'library-pdf' => 'private',
         'support-attachment' => 'private',

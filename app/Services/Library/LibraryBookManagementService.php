@@ -417,9 +417,7 @@ class LibraryBookManagementService
             return;
         }
 
-        $metadata = (array) $asset->metadata;
-        $metadata['cdn'] = CdnAssetMetadata::project($media, (array) data_get($asset->metadata, 'cdn', []));
-        $asset->forceFill(['metadata' => $metadata])->save();
+        CdnAssetMetadata::store($asset, $media);
     }
 
     /**

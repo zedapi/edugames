@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class OnlineQuizService
 {
@@ -934,6 +935,12 @@ class OnlineQuizService
             throw MediaAssetReferences::gone('cover_image');
         } catch (CdnMediaRefused $exception) {
             throw MediaAssetReferences::unusable('cover_image', null, $exception->reason, $exception->reference());
+        } catch (\RuntimeException $exception) {
+            if ($exception->getMessage() !== 'cdn_media_upload_failed') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['cover_image' => __('uploads.image_upload_failed')]);
         }
     }
 

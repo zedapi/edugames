@@ -143,6 +143,8 @@ return [
         'assignment_forbidden' => 'No puede asignar tickets de soporte.',
         'invalid_assignee' => 'Asigne el ticket a un miembro de soporte que pueda responder.',
         'invalid_request_headers' => 'Los encabezados de la solicitud no son válidos.',
+        'attachment_too_large' => 'La imagen tiene demasiados píxeles. Redúzcala y vuelva a adjuntarla.',
+        'attachment_failed' => 'No se pudo guardar el archivo, por lo que el mensaje no se envió. Inténtelo de nuevo en unos momentos.',
     ],
     'validation' => [
         'message_required' => 'Escriba un mensaje o adjunte un archivo.',

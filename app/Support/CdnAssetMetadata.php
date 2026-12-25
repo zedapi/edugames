@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\MediaAsset;
+use Illuminate\Support\Facades\DB;
+
 class CdnAssetMetadata
 {
     /**
@@ -32,6 +35,49 @@ class CdnAssetMetadata
         }
 
         return $projected;
+    }
+
+    /**
+     * Writes an answer onto the row as it is now. A block stored after `$asset` was read is newer
+     * than the answer and stays; `$mayLiftBlock` is false for a push, whose age is unknown.
+     *
+     * @param  array<string, mixed>  $data  a CDN media object
+     */
+    public static function store(MediaAsset $asset, array $data, bool $mayLiftBlock = true): MediaAsset
+    {
+        $mayLiftBlock = $mayLiftBlock && self::isBlocked((array) data_get($asset->metadata, 'cdn'));
+
+        return DB::transaction(function () use ($asset, $data, $mayLiftBlock): MediaAsset {
+            $row = MediaAsset::withTrashed()->lockForUpdate()->find($asset->getKey());
+
+            if (! $row instanceof MediaAsset) {
+                return $asset;
+            }
+
+            $metadata = (array) ($row->metadata ?? []);
+            $existing = (array) ($metadata['cdn'] ?? []);
+            $projected = array_merge($existing, self::project($data, $existing));
+
+            if ($mayLiftBlock || ! self::isBlocked($existing) || self::isBlocked($projected)) {
+                $metadata['cdn'] = $projected;
+
+                if (self::isBlocked($existing) && MediaAssetUrl::cdnStateIsServable($projected['status'], $projected['scan_status'])) {
+                    unset($metadata['refused']);
+                }
+
+                $row->forceFill(['metadata' => $metadata])->save();
+            }
+
+            return $asset->setRawAttributes($row->getAttributes(), true);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $cdn
+     */
+    private static function isBlocked(array $cdn): bool
+    {
+        return MediaAssetUrl::cdnTerminalUnusable($cdn) === 'blocked';
     }
 
     /**

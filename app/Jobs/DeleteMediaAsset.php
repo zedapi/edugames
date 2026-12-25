@@ -7,6 +7,7 @@ use App\Models\BlogPost;
 use App\Models\LibraryBook;
 use App\Models\MediaAsset;
 use App\Models\Profile;
+use App\Services\Media\CdnTimeBudget;
 use App\Services\Media\MediaUploadService;
 use App\Support\BlogSupport;
 use App\Support\LibrarySupport;
@@ -25,9 +26,11 @@ class DeleteMediaAsset implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    private const CDN_SECONDS = 60;
+
     // Bound the CDN/storage delete so a hung remote call cannot outlive the
     // queue retry_after window and get re-reserved.
-    public int $timeout = 60;
+    public int $timeout = 75;
 
     public function __construct(
         public readonly int $mediaAssetId,
@@ -75,7 +78,7 @@ class DeleteMediaAsset implements ShouldQueue
             return;
         }
 
-        $mediaUploads->deleteAssetFile($asset);
+        app(CdnTimeBudget::class)->within(self::CDN_SECONDS, fn () => $mediaUploads->deleteAssetFile($asset));
 
         $asset->forceDelete();
     }

@@ -4,6 +4,7 @@ use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -121,3 +122,33 @@ it('keeps aged temporary media that a live builder draft still references', func
     Storage::disk('local')->assertExists($referenced->path);
     Storage::disk('local')->assertMissing($orphan->path);
 });
+
+it('reads the expired files in portions and purges every one', function (): void {
+    $owner = User::factory()->create();
+    $rows = array_map(fn (int $number): array => [
+        'user_id' => $owner->getKey(),
+        'uuid' => (string) Str::uuid(),
+        'disk' => 'local',
+        'path' => 'content/questions/tmp/'.$number.'.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 3,
+        'kind' => GameContentService::TEMP_QUESTION_IMAGE_KIND,
+        'created_at' => now()->subHours(48),
+        'updated_at' => now()->subHours(48),
+    ], range(1, 205));
+    DB::table('media_assets')->insert($rows);
+
+    $largest = 0;
+    $read = 0;
+    MediaAsset::retrieved(function () use (&$read): void {
+        $read++;
+    });
+    MediaAsset::deleting(function () use (&$read, &$largest): void {
+        $largest = max($largest, $read);
+        $read = 0;
+    });
+
+    expect(app(GameContentService::class)->pruneExpiredTemporaryMedia(now()->subHours(24)))->toBe(205)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and($largest)->toBeLessThan(205);
+})->after(fn () => MediaAsset::flushEventListeners());
