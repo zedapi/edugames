@@ -3,6 +3,7 @@
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\OnlineQuizService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -82,6 +83,29 @@ it('keeps the hosts own subjects in the picker and lets search reach past the ca
         ->and($searched)->not->toContain('My own quiz')
         ->and($searched)->not->toContain('Stranger private quiz');
 });
+
+it('searches quizzes for the typed characters themselves', function (string $term, string $match): void {
+    $owner = User::factory()->create();
+    $stranger = User::factory()->create();
+
+    foreach (['Foiz 50% kitob', 'Foiz 500 kitob', 'daraja_a savol', 'darajaXa savol', 'Zo!r savol', 'Zor savol'] as $name) {
+        quizSubject($stranger, $name, GameContentService::VISIBILITY_PUBLIC);
+        quizSubject($stranger, 'Tavsif', GameContentService::VISIBILITY_PUBLIC)->forceFill(['description' => $name])->save();
+    }
+
+    $picker = $this->actingAs($owner)
+        ->getJson('/api/online-quiz/subjects?'.http_build_query(['q' => $term]))
+        ->assertOk()
+        ->json('data');
+    $hub = app(OnlineQuizService::class)->paginateSubjectsForUser($owner, ['q' => $term], 50, 'page');
+
+    expect(array_column($picker, 'name'))->toBe([$match])
+        ->and(collect($hub->items())->map(fn (OnlineQuizSubject $subject): string => $subject->description ?? $subject->name)->all())->toBe([$match, $match]);
+})->with([
+    'percent sign' => ['50% K', 'Foiz 50% kitob'],
+    'underscore' => ['Daraja_a', 'daraja_a savol'],
+    'exclamation mark' => ['zo!r', 'Zo!r savol'],
+]);
 
 it('offers hub language filter options across both panels and never leaks a foreign private language', function (): void {
     $owner = User::factory()->create();

@@ -15,7 +15,9 @@ use App\Models\User;
 use App\Services\Library\LibraryAccessService;
 use App\Services\Library\LibraryCatalogueService;
 use App\Services\Library\LibraryProgressService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -317,6 +319,33 @@ it('toggles the bookmark as a row and refuses a guest', function (): void {
 
     expect(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(0)
         ->and(LibraryBookEvent::query()->where('event_type', LibraryBookEvent::TYPE_UNSAVE)->count())->toBe(1);
+});
+
+it('answers two saves of the same moment as saved and counts one', function (): void {
+    $book = readerBook();
+    $user = User::factory()->create();
+    $row = ['book_id' => $book->getKey(), 'user_id' => $user->getKey(), 'identity_key' => 'u:'.$user->getKey(), 'created_at' => now()];
+    $raced = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$raced, $row): void {
+        if ($raced || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'from "library_book_saves"')) {
+            return;
+        }
+
+        $raced = true;
+        LibraryBookSave::query()->create($row);
+        LibraryBookEvent::query()->create([...$row, 'event_type' => LibraryBookEvent::TYPE_SAVE]);
+    });
+
+    $this->actingAs($user)->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/api/v1/library/'.$book->public_id.'/save')
+        ->assertOk()
+        ->assertJsonPath('code', 'library_book_saved')
+        ->assertJsonPath('data.saved', true);
+
+    expect($raced)->toBeTrue()
+        ->and(LibraryBookSave::query()->where('book_id', $book->getKey())->count())->toBe(1)
+        ->and(LibraryBookEvent::query()->where('book_id', $book->getKey())->pluck('event_type')->all())->toBe(['save']);
 });
 
 /**

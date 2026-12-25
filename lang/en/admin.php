@@ -896,6 +896,7 @@ return [
             'notification.browser_push.enabled' => 'Browser notifications enabled',
             'notification.browser_push.disabled' => 'Browser notifications disabled',
             'profile.account.deleted' => 'Account deleted',
+            'profile.account.delete_failed' => 'Account deletion failed',
             'profile.details.updated' => 'Profile details updated',
             'profile.avatar.updated' => 'Avatar updated',
             'profile.avatar.deleted' => 'Avatar removed',
@@ -923,6 +924,7 @@ return [
         'errors' => [
             'delete_has_subscriptions' => 'This plan cannot be deleted because subscriptions are attached to it. Deactivate the plan instead.',
             'delete_has_financial_history' => 'This plan cannot be deleted because payments or promo code redemptions refer to it. Deactivate the plan instead.',
+            'delete_has_campaigns' => 'This plan cannot be deleted because a price campaign or a special offer refers to it. Deactivate the plan instead.',
         ],
     ],
     'organizations' => [
@@ -1062,6 +1064,7 @@ return [
         ],
         'ends_at_help' => 'Filled in from the plan or the chosen duration and can still be edited. If the user already has an active or upcoming subscription of their own (not free, not an organization seat) and this grant is active, trialing or past due, it starts when that one ends and keeps the length set here.',
         'ends_at_help_edit' => 'The end date is auto-filled from the selected plan and can still be edited.',
+        'ends_at_too_late' => 'The end date cannot be later than 31.12.2037.',
         'grant_amount_hint' => '0 = gift or grant, no revenue is recorded. Enter an amount only when money was actually received offline (in UZS, up to the plan price).',
         'revoke_heading' => 'Revoke the admin-granted subscription?',
         'revoke_description' => 'Access is revoked immediately. Payment and audit history remain unchanged. Only the latest admin grant can be revoked.',

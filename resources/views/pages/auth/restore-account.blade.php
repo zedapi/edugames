@@ -1,4 +1,4 @@
-@extends('layouts.fullscreen-layout')
+@extends('layouts.fullscreen-layout', ['loadRecaptcha' => true])
 
 @section('content')
     <div class="relative z-1 bg-white p-6 pb-[calc(1.5rem+var(--app-bottom-nav-height,0px)+var(--app-cookie-consent-reserve,0px)+env(safe-area-inset-bottom))] sm:px-0 sm:pt-0 dark:bg-gray-900">

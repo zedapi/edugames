@@ -19,7 +19,7 @@
         };
     </script>
 
-    @if (($loadRecaptcha ?? true) && (bool) config('edugames.recaptcha.enabled', false) && filled(config('edugames.recaptcha.site_key')))
+    @if (($loadRecaptcha ?? false) && (bool) config('edugames.recaptcha.enabled', false) && filled(config('edugames.recaptcha.site_key')))
         <script nonce="{{ $cspNonce }}">
             window.__EDUGAMES_RECAPTCHA__ = {
                 enabled: true,

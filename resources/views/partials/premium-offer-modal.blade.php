@@ -6,6 +6,13 @@
         $currency = $premiumAmounts['currency'];
         $titleId = 'premium-offer-title';
         $bodyId = 'premium-offer-body';
+        $offerLines = [
+            __('premium_offer.payment_line'),
+            ...$premiumOffer->plan->catalogFeatures()
+                ->whereIn('feature_key', ['game_set', 'worksheet'])
+                ->map(fn ($feature): string => \App\Support\PlanFeatureCopy::label($feature, $premiumOffer->plan->code)),
+            __('premium_offer.everything_line'),
+        ];
     @endphp
 
     <div
@@ -86,12 +93,12 @@
                 </div>
 
                 <ul class="flex flex-col gap-2 border-t border-[color:var(--po-line)] pt-4 text-sm">
-                    @foreach (__('premium_offer.features') as $feature)
+                    @foreach ($offerLines as $line)
                         <li class="flex items-start gap-2.5">
                             <span class="po-modal__tick mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md">
                                 <x-menu.icon name="check" class="h-3.5 w-3.5" aria-hidden="true" />
                             </span>
-                            <span>{{ $feature }}</span>
+                            <span>{{ $line }}</span>
                         </li>
                     @endforeach
                 </ul>

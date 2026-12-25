@@ -380,3 +380,28 @@ it('shows the grant hint on every grant form', function (string $locale, string 
     'en' => ['en', 'Filled in from the plan or the chosen duration and can still be edited. If the user already has an active or upcoming subscription of their own (not free, not an organization seat) and this grant is active, trialing or past due, it starts when that one ends and keeps the length set here.'],
     'uz' => ['uz', "Tarif yoki tanlangan muddatga ko'ra to'ldiriladi va qo'lda tahrirlash mumkin. Biriktirilayotgan obuna faol, sinov davrida yoki qarzdor holatda bo'lsa va foydalanuvchining amaldagi yoki navbatdagi o'z obunasi (bepul yoki tashkilot o'rni emas) bo'lsa, u o'sha obuna tugagach boshlanadi va shu yerda belgilangan muddat saqlanadi."],
 ])->with(durationPresetGrantForms());
+
+it('refuses an end date the subscription cannot store and accepts the last one it can', function (string $locale, string $message): void {
+    app()->setLocale($locale);
+    $this->travelTo(CarbonImmutable::parse('2026-10-18 20:11:00'));
+    $target = User::factory()->create();
+    $form = Livewire::test(ViewUser::class, ['record' => $target->getKey()])
+        ->mountAction('grant_subscription')
+        ->fillForm(['plan_id' => Plan::query()->where('code', 'plus')->value('id'), 'status' => SubscriptionStatus::Active->value]);
+
+    $form->fillForm(['ends_at' => '2038-01-01 00:00'])
+        ->callMountedAction()
+        ->assertHasFormErrors(['ends_at' => 'before_or_equal']);
+
+    expect($form->errors()->first('mountedActions.0.data.ends_at'))->toBe($message)
+        ->and(Subscription::query()->where('user_id', $target->getKey())->exists())->toBeFalse();
+
+    $form->fillForm(['ends_at' => '2037-12-31 23:59'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Subscription::query()->where('user_id', $target->getKey())->sole()->ends_at->format('Y-m-d H:i'))->toBe('2037-12-31 23:59');
+})->with([
+    'en' => ['en', 'The end date cannot be later than 31.12.2037.'],
+    'uz' => ['uz', "Tugash vaqti 31.12.2037 dan kech bo'lmasligi kerak."],
+]);

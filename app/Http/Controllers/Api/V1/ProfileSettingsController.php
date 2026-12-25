@@ -33,6 +33,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ProfileSettingsController extends Controller
 {
@@ -180,9 +182,26 @@ class ProfileSettingsController extends Controller
 
         $this->logAccountDeletionEvent($request, 'profile.account_deletion.confirmed');
         $this->audit->recordAction($user, 'profile.account.deleted', $request);
-        Auth::logout();
 
-        $accounts->delete($user);
+        try {
+            $accounts->delete($user);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            if ($accounts->isOpen($user)) {
+                $this->audit->recordAction($user, 'profile.account.delete_failed', $request, [
+                    'failure_reason' => class_basename($exception),
+                ]);
+
+                if ($exception instanceof ValidationException) {
+                    throw $exception;
+                }
+
+                return ApiResponse::error('account_delete_failed', 'profile.account_delete_failed', 500);
+            }
+        }
+
+        Auth::logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

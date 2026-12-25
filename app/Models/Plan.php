@@ -121,4 +121,19 @@ class Plan extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function priceCampaigns(): HasMany
+    {
+        return $this->hasMany(PlanPriceCampaign::class);
+    }
+
+    public function premiumOfferCampaigns(): HasMany
+    {
+        return $this->hasMany(PremiumOfferCampaign::class);
+    }
+
+    public function premiumOffers(): HasMany
+    {
+        return $this->hasMany(PremiumOffer::class);
+    }
 }

@@ -362,7 +362,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'copy_failed' => 'Aktion konnte nicht abgeschlossen werden.',
     'no_description' => 'Es wurde noch keine Beschreibung hinzugefügt.',
     'unknown_author' => 'Unbekannter Autor',
-    'deleted_author' => 'Gelöschter Nutzer',
+    'deleted_author' => 'Community-Material',
     'coming_soon_title' => 'Bald verfügbar',
     'coming_soon_text' => 'Weitere Spieltypen werden vorbereitet.',
     'by_author' => 'Autor: :name',

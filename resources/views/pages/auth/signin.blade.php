@@ -1,4 +1,4 @@
-@extends('layouts.fullscreen-layout')
+@extends('layouts.fullscreen-layout', ['loadRecaptcha' => true])
 
 @section('content')
     @php($registrationEnabled = app(\App\Services\Auth\RegistrationAvailability::class)->enabled())

@@ -896,6 +896,7 @@ return [
             'notification.browser_push.enabled' => 'Brauzer bildirishnomalari yoqildi',
             'notification.browser_push.disabled' => 'Brauzer bildirishnomalari o\'chirildi',
             'profile.account.deleted' => 'Hisob o\'chirildi',
+            'profile.account.delete_failed' => 'Hisobni o\'chirish amalga oshmadi',
             'profile.details.updated' => 'Profil ma\'lumotlari yangilandi',
             'profile.avatar.updated' => 'Avatar yangilandi',
             'profile.avatar.deleted' => 'Avatar o\'chirildi',
@@ -923,6 +924,7 @@ return [
         'errors' => [
             'delete_has_subscriptions' => 'Bu tarifga obunalar bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
             'delete_has_financial_history' => 'Bu tarifga to\'lovlar yoki promo-kod ishlatishlari bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
+            'delete_has_campaigns' => 'Bu tarifga narx kampaniyasi yoki maxsus taklif bog\'langani uchun uni o\'chirib bo\'lmaydi. Buning o\'rniga tarifni faolsizlantiring.',
         ],
     ],
     'organizations' => [
@@ -1062,6 +1064,7 @@ return [
         ],
         'ends_at_help' => 'Tarif yoki tanlangan muddatga ko\'ra to\'ldiriladi va qo\'lda tahrirlash mumkin. Biriktirilayotgan obuna faol, sinov davrida yoki qarzdor holatda bo\'lsa va foydalanuvchining amaldagi yoki navbatdagi o\'z obunasi (bepul yoki tashkilot o\'rni emas) bo\'lsa, u o\'sha obuna tugagach boshlanadi va shu yerda belgilangan muddat saqlanadi.',
         'ends_at_help_edit' => 'Tugash vaqti tanlangan tarifga ko\'ra avtomatik to\'ldiriladi va xohlasa qo\'lda tahrirlanadi.',
+        'ends_at_too_late' => 'Tugash vaqti 31.12.2037 dan kech bo\'lmasligi kerak.',
         'grant_amount_hint' => '0 = sovg\'a yoki imtiyoz, tushum yozilmaydi. Summani faqat pul haqiqatan oflayn olingan bo\'lsa kiriting (so\'mda, tarif narxidan oshmasin).',
         'revoke_heading' => 'Admin obunasi bekor qilinsinmi?',
         'revoke_description' => 'Kirish darhol bekor qilinadi. To\'lov va audit tarixi o\'chirilmaydi. Faqat eng oxirgi admin obunasi bekor qilinadi.',

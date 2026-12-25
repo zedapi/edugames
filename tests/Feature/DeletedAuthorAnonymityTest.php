@@ -70,3 +70,19 @@ it('keeps the unknown-author label for a living account with no name', function 
 
     expect($set->fresh()->authorLabel())->toBe(__('games.unknown_author'));
 });
+
+it('names the content of a closed account as community material in every locale', function (string $locale, string $label): void {
+    app()->setLocale($locale);
+    $owner = User::factory()->create(['name' => 'Anvar Karimov']);
+    $set = publishedSetOf($owner, 'Community set');
+
+    app(AccountDeletionService::class)->delete($owner);
+
+    expect(ContentSet::query()->findOrFail($set->getKey())->authorLabel())->toBe($label);
+})->with([
+    'en' => ['en', 'Community material'],
+    'uz' => ['uz', 'Hamjamiyat materiali'],
+    'ru' => ['ru', 'Материал сообщества'],
+    'de' => ['de', 'Community-Material'],
+    'es' => ['es', 'Material de la comunidad'],
+]);

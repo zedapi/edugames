@@ -298,3 +298,51 @@ it('refuses an account that has not used the product, and one that has not come 
 
     expect(offers()->offerFor($active))->not->toBeNull();
 });
+
+it('keeps an outcome another request has settled since the offer was read', function (string $action, string $settled, int $stage): void {
+    $user = offerBuyer();
+    $offer = offers()->offerFor($user);
+    $offer->forceFill(['stage' => $stage])->save();
+    $read = $offer->fresh();
+
+    PremiumOffer::query()->whereKey($offer->getKey())->update(['status' => $settled]);
+
+    $answer = offers()->{$action}($read);
+
+    expect($offer->fresh()->status)->toBe($settled)
+        ->and($offer->fresh()->dismissed_at)->toBeNull()
+        ->and($offer->fresh()->clicked_at)->toBeNull()
+        ->and($offer->fresh()->first_shown_at)->toBeNull()
+        ->and($offer->events()->whereIn('event', ['dismissed', 'clicked'])->count())->toBe(0)
+        ->and(PremiumOfferSuppression::query()->where('user_id', $user->getKey())->exists())->toBeFalse();
+
+    if ($action === 'click') {
+        expect($answer)->toBeFalse();
+    }
+})->with([
+    'a dismissal after a purchase' => ['dismiss', 'purchased', 1],
+    'a final dismissal after a purchase' => ['dismiss', 'purchased', 3],
+    'a dismissal after a revoke' => ['dismiss', 'revoked', 1],
+    'an impression after a purchase' => ['markShown', 'purchased', 1],
+    'an impression after a dismissal' => ['markShown', 'dismissed', 1],
+    'a click after a purchase' => ['click', 'purchased', 1],
+    'a click after a dismissal' => ['click', 'dismissed', 1],
+]);
+
+it('still answers a buyer whose other tab has only moved the offer between open states', function (): void {
+    $user = offerBuyer();
+    $offer = offers()->offerFor($user);
+    $read = $offer->fresh();
+    $second = $offer->fresh();
+
+    offers()->markShown($offer);
+
+    expect(offers()->click($read))->toBeTrue()
+        ->and($offer->fresh()->status)->toBe('clicked')
+        ->and($read->isDirty())->toBeFalse();
+
+    offers()->dismiss($second);
+
+    expect($offer->fresh()->status)->toBe('dismissed')
+        ->and($offer->events()->where('event', 'dismissed')->count())->toBe(1);
+});

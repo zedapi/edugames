@@ -72,6 +72,7 @@ class OnlineQuizService
         private readonly OnlineGameService $onlineGames,
         private readonly MediaUploadService $mediaUploads,
         private readonly ImageUploadService $imageUploads,
+        private readonly GameSetQuota $quota,
     ) {}
 
     public function minQuestions(): int
@@ -309,8 +310,8 @@ class OnlineQuizService
             ->when($search !== '', function (Builder $builder) use ($search): void {
                 $builder->where(function (Builder $nested) use ($search): void {
                     $nested
-                        ->where('name', 'like', '%'.$search.'%')
-                        ->orWhere('description', 'like', '%'.$search.'%');
+                        ->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)])
+                        ->orWhereRaw("description LIKE ? ESCAPE '!'", [$this->containsPattern($search)]);
                 });
             })
             ->when($gradeId > 0, fn (Builder $builder) => $builder->where(function (Builder $nested) use ($gradeId): void {
@@ -346,6 +347,11 @@ class OnlineQuizService
             ->latest('updated_at');
     }
 
+    private function containsPattern(string $search): string
+    {
+        return '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+    }
+
     /**
      * Subjects a host can run live: their own (never truncated) followed by the
      * most recently updated public ones from other authors, bounded by
@@ -378,7 +384,7 @@ class OnlineQuizService
     {
         $base = fn (): Builder => OnlineQuizSubject::query()
             ->withCount(self::playableQuestionCount())
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($search !== '', fn (Builder $query) => $query->whereRaw("name LIKE ? ESCAPE '!'", [$this->containsPattern($search)]))
             ->latest('updated_at');
 
         // The host's own subjects are bounded by one account and must never be
@@ -606,13 +612,14 @@ class OnlineQuizService
                 ->whereKey($questionId)
                 ->where('subject_id', $subject->getKey())
                 ->firstOrFail()
-            : new OnlineQuizQuestion([
-                'subject_id' => $subject->getKey(),
-                'sort_order' => $this->nextQuestionSortOrder($subject),
-            ]);
+            : new OnlineQuizQuestion(['subject_id' => $subject->getKey()]);
         $previousImage = $question->imageMedia;
 
-        $imageMedia = DB::transaction(function () use ($owner, $question, $payload): ?MediaAsset {
+        $imageMedia = DB::transaction(function () use ($owner, $subject, $question, $payload): ?MediaAsset {
+            if (! $question->exists) {
+                $this->reserveQuestionPlace($owner, $subject, $question);
+            }
+
             try {
                 $imageMedia = $this->resolveQuestionMedia($owner, $question, $payload);
             } catch (PurgedMediaException) {
@@ -692,6 +699,25 @@ class OnlineQuizService
             2 => (string) $question->option_c,
             3 => (string) $question->option_d,
         ];
+    }
+
+    private function reserveQuestionPlace(User $owner, OnlineQuizSubject $subject, OnlineQuizQuestion $question): void
+    {
+        OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+
+        $max = $this->quota->questionLimitReached(
+            $owner,
+            GameSetQuota::SURFACE_ONLINE_QUIZ,
+            (int) $subject->questions()->count(),
+        );
+
+        if ($max !== null) {
+            throw ValidationException::withMessages([
+                'questions' => __('games.errors.question_limit_reached', ['max' => $max]),
+            ]);
+        }
+
+        $question->sort_order = $this->nextQuestionSortOrder($subject);
     }
 
     private function nextQuestionSortOrder(OnlineQuizSubject $subject): int
