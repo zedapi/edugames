@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\CancelProviderSubscription;
+use App\Models\PaymentEvent;
 use App\Models\PaymentIntent;
 use App\Models\Subscription;
 use App\Models\User;
@@ -123,6 +124,31 @@ it('links the subscription of an order that is accepted when it is sent again', 
     deliverCreatedFor($intent, 'sub-resent')->assertJsonPath('result', 'subscription_linked');
 });
 
+function refusalEvent(string $reason): PaymentEvent
+{
+    return PaymentEvent::query()->where('event', 'lemon_squeezy.webhook_refused')->get()
+        ->sole(fn (PaymentEvent $event): bool => data_get($event->context, 'reason') === $reason);
+}
+
+it('records a paid order refused for its variant, currency or amount as an error naming the checkout', function (string $refusal): void {
+    $intent = refusedOrderIntent();
+
+    deliverRefusedOrder($intent, $refusal);
+
+    expect(refusalEvent($refusal))
+        ->severity->toBe('error')
+        ->payment_intent_id->toBe($intent->getKey());
+})->with(['variant_mismatch', 'currency_mismatch', 'amount_mismatch']);
+
+it('records no refusal for an unpaid order naming another variant', function (): void {
+    $intent = refusedOrderIntent();
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent, ['status' => 'pending', ...refusedOrderAttributes($intent, 'variant_mismatch')], [], '7001'))
+        ->assertOk()->assertJsonPath('result', 'order_not_paid');
+
+    expect(PaymentEvent::query()->where('severity', 'error')->count())->toBe(0);
+});
+
 it('refuses a subscription naming another variant than its accepted order', function (): void {
     $intent = refusedOrderIntent();
     LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent, [], [], '7001'))->assertJsonPath('result', 'activated');
@@ -131,5 +157,8 @@ it('refuses a subscription naming another variant than its accepted order', func
         ->assertOk()
         ->assertJsonPath('result', 'variant_mismatch');
 
-    expect(Subscription::query()->where('provider_subscription_id', 'sub-other')->exists())->toBeFalse();
+    expect(Subscription::query()->where('provider_subscription_id', 'sub-other')->exists())->toBeFalse()
+        ->and(refusalEvent('variant_mismatch'))
+        ->severity->toBe('error')
+        ->payment_intent_id->toBe($intent->getKey());
 });

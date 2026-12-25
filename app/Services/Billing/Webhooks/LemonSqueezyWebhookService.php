@@ -363,13 +363,13 @@ class LemonSqueezyWebhookService
         }
 
         if (! $this->variantMatchesPlan($intent, trim((string) data_get($attributes, 'first_order_item.variant_id')))) {
-            Log::warning('lemon_squeezy.webhook_refused', [
+            Log::error('lemon_squeezy.webhook_refused', [
                 'reason' => 'variant_plan_mismatch',
                 'intent' => $intent->public_id,
             ]);
             $this->markOrderRefused($intent, $payload, true);
 
-            return $this->eventRefused($payload, $auditId, 'variant_mismatch');
+            return $this->eventRefused($payload, $auditId, 'variant_mismatch', PaymentEvent::SEVERITY_ERROR, $intent);
         }
 
         if (! $this->chargedCurrencyMatchesIntent($attributes, $intent)) {
@@ -520,12 +520,12 @@ class LemonSqueezyWebhookService
                 ]);
             }
 
-            Log::warning('lemon_squeezy.webhook_refused', [
+            Log::error('lemon_squeezy.webhook_refused', [
                 'reason' => 'variant_plan_mismatch',
                 'intent' => $intent->public_id,
             ]);
 
-            return $this->eventRefused($payload, $auditId, 'variant_mismatch');
+            return $this->eventRefused($payload, $auditId, 'variant_mismatch', PaymentEvent::SEVERITY_ERROR, $intent);
         }
 
         $providerSubscriptionId = trim((string) data_get($payload, 'data.id'));
