@@ -882,6 +882,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'fair_use' => 'За последние :days дней вы создали :limit наборов — это предел добросовестного использования.',
         ],
         'renews_on' => 'Лимит обновится :date.',
+        'renews_with_plan' => 'Лимит обновится после продления тарифа.',
         'actions' => [
             'edit_existing' => 'Редактировать набор',
             'play_other' => 'Играть в другой игре',

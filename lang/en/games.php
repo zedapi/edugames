@@ -890,6 +890,7 @@ return [
             'fair_use' => 'You have created :limit sets in the last :days days — this is the fair-use limit.',
         ],
         'renews_on' => 'The limit renews on :date.',
+        'renews_with_plan' => 'The limit renews when the plan is renewed.',
         'actions' => [
             'edit_existing' => 'Edit existing set',
             'play_other' => 'Play in another game',

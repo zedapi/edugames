@@ -311,7 +311,7 @@ it('offers only the viewer\'s own set when another account holds a newer one on 
     'online quiz' => [GameSetQuota::SURFACE_ONLINE_QUIZ],
 ]);
 
-it('shows the renewal date of a spent monthly allowance on its clamped anniversary', function (string $now, ?string $periodEnd, string $expected): void {
+it('shows the renewal date of a spent monthly allowance on its clamped anniversary', function (string $now, ?string $periodEnd, string $expected, ?string $line = null): void {
     Carbon::setTestNow(Carbon::parse($now));
     $user = User::factory()->create();
     bluSubscription(
@@ -331,14 +331,14 @@ it('shows the renewal date of a spent monthly allowance on its clamped anniversa
     $response = $this->actingAs($user)->get('/uz/games/create?game=tug-of-war');
 
     bluAssertPanel($response, CreationGate::REASON_MONTHLY_EXHAUSTED);
-    $response->assertSee(__('games.creation_gate.renews_on', ['date' => $expected]));
+    $response->assertSee($line ?? __('games.creation_gate.renews_on', ['date' => $expected]));
 
     Carbon::setTestNow();
 })->with([
     'february clamps to its last day' => ['2026-02-15 12:00:00', null, '28.02.2026'],
     'march returns to the 31st' => ['2026-03-05 12:00:00', null, '31.03.2026'],
     'before the first anniversary' => ['2026-02-01 09:00:00', null, '28.02.2026'],
-    'a period that ends first renews with it' => ['2026-02-10 12:00:00', '2026-02-20 10:00:00', '20.02.2026'],
+    'a period that ends first renews with it' => ['2026-02-10 12:00:00', '2026-02-20 10:00:00', '20.02.2026', 'Limit tarif uzaytirilganda yangilanadi.'],
 ]);
 
 it('keeps the builder and warns when a monthly allowance is close to its end', function (int $used, ?int $left): void {

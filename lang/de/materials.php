@@ -114,6 +114,7 @@ return array_replace_recursive($base, [
             'plan_exhausted' => 'Sie haben alle Präsentationen Ihres Tarifs verbraucht (:count).',
         ],
         'renews_on' => 'Das Kontingent erneuert sich am :date.',
+        'renews_with_plan' => 'Das Kontingent erneuert sich, sobald der Tarif verlängert wird.',
         'see_plans' => 'Tarife ansehen',
     ],
     'topic_official_subtitle' => 'Aufgaben, Lösungen und Exportfunktionen in einem Arbeitsbereich.',

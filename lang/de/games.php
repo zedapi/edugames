@@ -871,6 +871,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'fair_use' => 'Sie haben in den letzten :days Tagen :limit Sets erstellt – das ist die Fair-Use-Grenze.',
         ],
         'renews_on' => 'Das Limit wird am :date erneuert.',
+        'renews_with_plan' => 'Das Limit wird erneuert, sobald der Tarif verlängert wird.',
         'actions' => [
             'edit_existing' => 'Vorhandenes Set bearbeiten',
             'play_other' => 'In anderem Spiel spielen',

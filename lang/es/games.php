@@ -875,6 +875,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'fair_use' => 'Has creado :limit conjuntos en los últimos :days días: este es el límite de uso justo.',
         ],
         'renews_on' => 'El límite se renueva el :date.',
+        'renews_with_plan' => 'El límite se renueva cuando se renueva el plan.',
         'actions' => [
             'edit_existing' => 'Editar conjunto existente',
             'play_other' => 'Jugar en otro juego',

@@ -114,6 +114,7 @@ return array_replace_recursive($base, [
             'plan_exhausted' => 'Ha usado todas las presentaciones de su plan (:count).',
         ],
         'renews_on' => 'El límite se renueva el :date.',
+        'renews_with_plan' => 'El límite se renueva cuando se renueva el plan.',
         'see_plans' => 'Ver planes',
     ],
     'topic_official_subtitle' => 'Tareas, respuestas y acciones de exportación en un solo espacio de trabajo.',
