@@ -7,9 +7,15 @@ const ORIGIN = 'https://true-false-notice-harness.test';
 const SERVED = /^\/(true-false|js\/lib|css\/components)\/[\w.-]+\.(js|css)$/;
 const NOTICE_GAP = 12;
 
+const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#8bc34a"/></svg>')}`;
 const SENTENCE = "Bu rasmdagi jonivor qo'yning bolasi bo'lib, uni qo'zichoq deb ataymiz va u o't yeydi. ";
 
-const harness = (content, noticeHeight) => `<!doctype html>
+const textQuestion = (content) => ({ id: 1, type: 'text', content, caption: null });
+const pictureQuestion = (caption) => ({
+    id: 1, type: 'image', content: PICTURE, content_srcset: '', content_width: 1200, content_height: 900, image_unavailable: false, caption,
+});
+
+const harness = (question, noticeHeight) => `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>true false cookie notice harness</title>
 <link rel="stylesheet" href="/true-false/style.css">
@@ -18,7 +24,7 @@ const harness = (content, noticeHeight) => `<!doctype html>
   .harness-topbar { height: var(--game-play-topbar-block); }
   #notice { position: fixed; inset: auto ${NOTICE_GAP}px ${NOTICE_GAP}px; z-index: 1000; height: ${noticeHeight}px; background: #fff; }
 </style>
-<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [{ id: 1, type: 'text', content, caption: null }], checkUrl: '/check' })};</script>
+<script>window.__TRUE_FALSE__ = ${JSON.stringify({ questions: [question], checkUrl: '/check' })};</script>
 <script type="module" src="/true-false/script.js"></script>
 </head>
 <body>
@@ -42,7 +48,7 @@ async function openCard(page, [width, height], content, noticeHeight) {
         const { pathname } = new URL(route.request().url());
 
         if (pathname === '/play') {
-            return route.fulfill({ contentType: 'text/html', body: harness(content, noticeHeight) });
+            return route.fulfill({ contentType: 'text/html', body: harness(typeof content === 'string' ? textQuestion(content) : content, noticeHeight) });
         }
 
         return SERVED.test(pathname)
@@ -72,6 +78,9 @@ const measure = (page) => page.evaluate(() => {
     const range = document.createRange();
     range.selectNodeContents(content);
     const text = range.getBoundingClientRect();
+    const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight);
+    const leading = lineHeight - range.getClientRects()[0].height;
+    const box = content.classList.contains('is-scrollable') ? content.getBoundingClientRect() : wrapper;
 
     return {
         card: Math.round(bottom('#questionCard')),
@@ -80,6 +89,7 @@ const measure = (page) => page.evaluate(() => {
         font: window.getComputedStyle(content).fontSize,
         scrolls: content.classList.contains('is-scrollable'),
         cut: Math.max(wrapper.top - text.top, text.bottom - wrapper.bottom),
+        lines: Math.round((Math.min(text.bottom, box.bottom) - Math.max(text.top, box.top) + leading) / lineHeight * 10) / 10,
     };
 });
 
@@ -104,6 +114,40 @@ test.describe('True or false with the cookie notice open', () => {
         });
     }
 
+    for (const [width, height, least] of [
+        [568, 320, 1],
+        [667, 375, 2],
+        [683, 320, 2],
+        [740, 300, 2],
+        [800, 280, 1.5],
+        [844, 310, 2],
+        [844, 340, 2],
+        [844, 390, 2],
+        [1280, 320, 1],
+    ]) {
+        test(`the words and the answers are both in sight at ${width}x${height}`, async ({ page }) => {
+            await openCard(page, [width, height], SENTENCE, 52);
+            const { card, buttons, notice, lines } = await measure(page);
+
+            expect(lines).toBeGreaterThanOrEqual(least);
+            expect(buttons).toBeLessThanOrEqual(card);
+            expect(card).toBeLessThanOrEqual(notice);
+        });
+    }
+
+    for (const [width, height] of [[667, 375], [683, 320], [740, 300], [844, 340], [844, 390]]) {
+        test(`a picture, its words and the answers are all in sight at ${width}x${height}`, async ({ page }) => {
+            await openCard(page, [width, height], pictureQuestion("Bu jonivor qo'zichoq"), 52);
+            await page.waitForFunction(() => document.querySelector('#questionCard img').complete);
+            await frames(page);
+            const { card, buttons, notice, scrolls } = await measure(page);
+
+            expect(scrolls).toBe(false);
+            expect(buttons).toBeLessThanOrEqual(card);
+            expect(card).toBeLessThanOrEqual(notice);
+        });
+    }
+
     test('closing the notice gives the card and its words their full size back', async ({ page, context }) => {
         await openCard(page, [1366, 641], SENTENCE.repeat(4), 74);
         const open = await measure(page);
@@ -123,19 +167,21 @@ test.describe('True or false with the cookie notice open', () => {
             for (const noticeHeight of [0, 74]) {
                 test(`no line of ${sentences} sentences is cut at ${width}x${height}, notice ${noticeHeight}`, async ({ page }) => {
                     await openCard(page, [width, height], SENTENCE.repeat(sentences), noticeHeight);
-                    const { cut, scrolls } = await measure(page);
+                    const { cut, scrolls, lines } = await measure(page);
 
                     expect(scrolls || cut <= 0.5).toBe(true);
+                    expect(lines).toBeGreaterThanOrEqual(2);
                 });
             }
         }
     }
 
-    test('a statement that is not cut keeps its size on a phone on its side', async ({ page }) => {
-        await openCard(page, [844, 390], SENTENCE.repeat(4), 0);
-        const { cut, scrolls } = await measure(page);
+    test('a statement that is not cut keeps its full size', async ({ page }) => {
+        await openCard(page, [1366, 768], SENTENCE.repeat(4), 0);
+        const { cut, font, scrolls } = await measure(page);
 
         expect(scrolls).toBe(false);
         expect(cut).toBeLessThanOrEqual(0.5);
+        expect(font).toBe('44px');
     });
 });
