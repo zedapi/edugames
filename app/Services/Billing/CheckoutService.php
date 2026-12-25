@@ -1498,7 +1498,9 @@ class CheckoutService
             throw $this->upgradeCreditRefusal($intent);
         }
 
-        $charge = $this->cardTokenGateway->payByToken($method->card_token, (int) $quote['amount_after_minor'], $intent->public_id);
+        $cardToken = $method->card_token;
+        $intent->forceFill(['metadata' => array_merge((array) $intent->metadata, ['charge_attempted_at' => now()->toIso8601String()])])->save();
+        $charge = $this->cardTokenGateway->payByToken($cardToken, (int) $quote['amount_after_minor'], $intent->public_id);
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_FAILED) {
             $this->logRefusedCharge($intent, $charge);
@@ -1561,6 +1563,7 @@ class CheckoutService
             ->whereNull('metadata->renewal_origin')
             ->where(fn (Builder $known) => $known
                 ->where(fn (Builder $held) => $held->chargeHeld())
+                ->orWhere(fn (Builder $sent) => $sent->unansweredCardPurchase()->where('status', 'pending'))
                 ->orWhere(fn (Builder $paid) => $paid->where('status', 'paid')
                     ->where('confirmed_at', '>=', now()->subMinutes(self::CARD_REPEAT_PURCHASE_WINDOW_MINUTES))
                     ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Paid->value))))
@@ -1705,23 +1708,38 @@ class CheckoutService
             ->where('status', '!=', 'cancelled')
             ->chunkById(100, $reconcile);
 
-        $this->unsentRenewalIntents($reference)
-            ->where(fn (Builder $asking) => $asking->whereNull('metadata->reconcile_attempts')
-                ->orWhere('metadata->reconcile_attempts', '<', self::UNSENT_RECONCILE_MAX_ATTEMPTS))
-            ->chunkById(100, $reconcile);
+        foreach ([$this->unsentRenewalIntents($reference), PaymentIntent::query()->unansweredCardPurchase()] as $unanswered) {
+            $unanswered
+                ->where(fn (Builder $asking) => $asking->whereNull('metadata->reconcile_attempts')
+                    ->orWhere('metadata->reconcile_attempts', '<', self::UNSENT_RECONCILE_MAX_ATTEMPTS))
+                ->chunkById(100, $reconcile);
+        }
 
         return $counts;
     }
 
-    public function heldRenewalIntent(Payment $payment): ?PaymentIntent
+    public function heldCardOrder(Payment $payment): ?PaymentIntent
     {
         $intent = $payment->intent;
 
         return $intent instanceof PaymentIntent
             && $payment->status !== PaymentStatus::Paid
-            && $this->isHeldRenewal($intent)
+            && ($this->isHeldRenewal($intent) || $this->isHeldPurchase($intent))
                 ? $intent
                 : null;
+    }
+
+    private function isHeldPurchase(PaymentIntent $intent): bool
+    {
+        if (! in_array($intent->status, ['pending', 'expired'], true)
+            || data_get($intent->metadata, 'renewal_origin')
+            || ! data_get($intent->metadata, 'charge_attempted_at')) {
+            return false;
+        }
+
+        return data_get($intent->metadata, 'charge_pending')
+            ? $this->chargeIsStale($intent)
+            : PaymentIntent::query()->overdueCardPurchase(now())->whereKey($intent->getKey())->exists();
     }
 
     public function isHeldRenewal(PaymentIntent $intent): bool
@@ -1751,7 +1769,7 @@ class CheckoutService
             throw new \Illuminate\Auth\Access\AuthorizationException;
         }
 
-        $intent = $this->heldRenewalIntent($payment);
+        $intent = $this->heldCardOrder($payment);
 
         if (! $intent instanceof PaymentIntent || ! in_array($outcome, ['paid', 'failed'], true)) {
             throw ValidationException::withMessages(['outcome' => __('admin.payments.resolve_held_renewal_not_held')]);
@@ -1828,7 +1846,7 @@ class CheckoutService
         $audit = fn (string $recorded, string $after) => app(\App\Services\Admin\AdminAuditLogService::class)->record(
             $actor,
             $intent->user,
-            'payment.renewal_resolved',
+            data_get($intent->metadata, 'renewal_origin') ? 'payment.renewal_resolved' : 'payment.purchase_resolved',
             __('admin.audit.summaries.payment_renewal_resolved'),
             before: ['payment_intent_id' => $intent->getKey(), 'status' => $before],
             after: ['payment_intent_id' => $intent->getKey(), 'status' => $after],

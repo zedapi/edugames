@@ -1,5 +1,7 @@
 <?php
 
+use App\Filament\Resources\Payments\Pages\ListPayments;
+use App\Models\AdminAuditLog;
 use App\Enums\PaymentStatus;
 use App\Mail\Billing\PaymentFailedMail;
 use App\Models\Notification;
@@ -18,7 +20,12 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\UserAuditLog;
 use App\Models\WebhookEvent;
+use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
 use App\Services\Billing\PremiumOfferCheckoutContext;
 use App\Support\Money;
 use Database\Seeders\PlansSeeder;
@@ -688,4 +695,242 @@ it('recognises the payment id a held order was given after a callback settled it
 
     expect($order->payment->fresh()->external_transaction_id)->toBe('40077')
         ->and(PaymentTransaction::query()->pluck('status', 'external_id')->all())->toBe([40077 => 'paid', 40078 => 'paid']);
+});
+
+function payAndLoseTheOutcome(User $user, array $extra = []): PaymentIntent
+{
+    $armed = true;
+    PaymentIntent::saving(function (PaymentIntent $intent) use (&$armed): void {
+        if ($armed && data_get($intent->metadata, 'charge_pending')) {
+            throw new RuntimeException('the outcome was not recorded');
+        }
+    });
+
+    payWithSavedCard($user, extra: $extra)->assertStatus(500);
+    $armed = false;
+
+    return savedCardOrders($user)->sole();
+}
+
+function unansweredPurchases(): int
+{
+    return app(BillingInvariantMonitor::class)->snapshot()['card_purchases_unanswered'];
+}
+
+function statusLookups(): int
+{
+    return Http::recorded(fn ($request) => str_contains($request->url(), 'payment/status'))->count();
+}
+
+function paymentsAdmin(): User
+{
+    test()->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->admin()->create();
+    $admin->assignRole(config('admin.roles.superadmin'));
+    test()->actingAs($admin);
+    test()->actingAs($admin, 'admin');
+    Filament::setCurrentPanel('admin');
+
+    return $admin;
+}
+
+it('notes the time on a purchase before the charge is sent, and only when a charge is sent', function (): void {
+    $noted = [];
+    savedCardGateway(function ($request) use (&$noted) {
+        $noted[] = data_get(chargedIntent($request)->metadata, 'charge_attempted_at');
+
+        return Http::response(['error_code' => 0, 'payment_id' => 5346, 'payment_status' => 2]);
+    });
+    $this->freezeSecond();
+    payWithSavedCard($this->buyer)->assertOk();
+    $free = User::factory()->create(['email_verified_at' => now()]);
+    PromoCode::query()->create(['code' => 'FREEONE', 'type' => 'percent', 'value_minor' => 10000, 'currency' => 'UZS', 'max_uses' => 5, 'per_user_limit' => 1, 'is_active' => true]);
+
+    payWithSavedCard($free, extra: ['promo_code' => 'FREEONE'])->assertOk()->assertJsonPath('status', 'paid');
+
+    expect($noted)->toBe([now()->toIso8601String()])
+        ->and(data_get(savedCardOrders($free)->sole()->metadata, 'charge_attempted_at'))->toBeNull();
+});
+
+it('settles a purchase whose outcome was never recorded and does not charge it again meanwhile', function (): void {
+    savedCardGateway(savedCardAnswer(1), clickAnswer(5346, 2));
+    $order = payAndLoseTheOutcome($this->buyer);
+
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending')
+        ->assertJsonPath('redirect_url', fn (string $url): bool => str_contains($url, $order->public_id));
+    expect(savedCardPaymentRequests())->toBe(1);
+
+    $this->travel(3)->minutes();
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+    $subscription = Subscription::query()->where('user_id', $this->buyer->getKey())->where('source', 'payment')->sole();
+
+    expect($order->fresh()->status)->toBe('paid')
+        ->and($order->payment->fresh()->external_transaction_id)->toBe('5346')
+        ->and($subscription->auto_renew)->toBeTrue()
+        ->and(savedCardPaymentRequests())->toBe(1);
+});
+
+it('charges again once an unanswered purchase has expired', function (): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $order->forceFill(['status' => 'expired'])->save();
+
+    payWithSavedCard($this->buyer)->assertOk();
+
+    expect(savedCardPaymentRequests())->toBe(2);
+});
+
+it('fails an unanswered purchase the provider never saw and stops counting it', function (): void {
+    config(['edugames.payments.click.not_found_error_codes' => [-44]]);
+    $promo = savedCardPromo();
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer, ['promo_code' => 'TENOFF']);
+
+    $this->travel(31)->minutes();
+    expect(unansweredPurchases())->toBe(1);
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect($order->fresh()->status)->toBe('failed')
+        ->and($promo->fresh()->uses_count)->toBe(0)
+        ->and(failureNotices($this->buyer))->toBe(1)
+        ->and(unansweredPurchases())->toBe(0);
+});
+
+it('counts an unanswered purchase after half an hour, open or expired', function (string $status): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $order->forceFill(['status' => $status])->save();
+
+    $this->travel(29)->minutes();
+    expect(unansweredPurchases())->toBe(0);
+    $this->travel(2)->minutes();
+    expect(unansweredPurchases())->toBe(1);
+})->with(['pending', 'expired']);
+
+it('stops asking about an unanswered purchase after the last allowed attempt', function (int $attempts, int $lookups): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $order->forceFill(['metadata' => [...$order->metadata, 'reconcile_attempts' => $attempts]])->save();
+    $this->travel(3)->minutes();
+
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect(statusLookups())->toBe($lookups)
+        ->and(data_get($order->fresh()->metadata, 'reconcile_attempts'))->toBe($attempts + $lookups);
+})->with(['one left' => [287, 1], 'none left' => [288, 0]]);
+
+it('leaves every other card order out of the unanswered purchases', function (array $attributes, array $metadata, string $provider = 'click_card'): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $order->forceFill([
+        'provider_id' => PaymentProvider::query()->where('code', $provider)->value('id'),
+        'metadata' => array_filter([...$order->metadata, ...$metadata], fn (mixed $value): bool => $value !== null),
+        ...$attributes,
+    ])->save();
+    $this->travel(31)->minutes();
+    paymentsAdmin();
+
+    expect(unansweredPurchases())->toBe(0);
+    Livewire::test(ListPayments::class)->assertActionHidden(TestAction::make('resolve_held_renewal')->table($order->payment));
+
+    if (! ($metadata['charge_pending'] ?? false)) {
+        $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+        expect(statusLookups())->toBe(0);
+    }
+})->with([
+    'created before the time was noted' => [[], ['charge_attempted_at' => null]],
+    'refused' => [['status' => 'failed'], []],
+    'cancelled' => [['status' => 'cancelled'], []],
+    'settled' => [['status' => 'paid'], []],
+    'held with a recorded outcome' => [[], ['charge_pending' => true]],
+    'another rail' => [[], [], 'click'],
+]);
+
+it('keeps a refused purchase out of the unanswered ones', function (): void {
+    savedCardGateway(['error_code' => -5017, 'error_note' => 'Declined']);
+    payWithSavedCard($this->buyer)->assertStatus(422);
+    $this->travel(31)->minutes();
+
+    $this->artisan('billing:reconcile-card-charges')->assertExitCode(0);
+
+    expect(data_get(savedCardOrders($this->buyer)->sole()->metadata, 'charge_attempted_at'))->not->toBeNull()
+        ->and(unansweredPurchases())->toBe(0)
+        ->and(statusLookups())->toBe(0);
+});
+
+it('leaves a renewal to the renewal count', function (): void {
+    savedCardGateway(savedCardAnswer(1));
+    $order = payAndLoseTheOutcome($this->buyer);
+    $order->forceFill(['metadata' => [...$order->metadata, 'renewal_origin' => true]])->save();
+    $this->travel(31)->minutes();
+
+    expect(unansweredPurchases())->toBe(0)
+        ->and(app(BillingInvariantMonitor::class)->snapshot()['renewal_intents_unsent_unresolved'])->toBe(1);
+});
+
+it('lets an operator settle or fail an unanswered purchase from the payments list', function (string $outcome, int $clickStatus): void {
+    savedCardGateway(savedCardAnswer(1), fn () => null);
+    $order = payAndLoseTheOutcome($this->buyer);
+    $status = clickAnswer(5346, $clickStatus);
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake(['*payment/status*' => $status]);
+    paymentsAdmin();
+    $action = TestAction::make('resolve_held_renewal')->table($order->payment);
+
+    $this->travel(29)->minutes();
+    Livewire::test(ListPayments::class)->assertActionHidden($action);
+    $this->travel(2)->minutes();
+    expect(unansweredPurchases())->toBe(1);
+
+    Livewire::test(ListPayments::class)
+        ->assertActionVisible($action)
+        ->callAction($action, ['outcome' => $outcome, 'click_payment_id' => '5346', 'reason' => 'Checked the cabinet.'])
+        ->assertHasNoActionErrors();
+
+    expect($order->fresh()->status)->toBe($outcome)
+        ->and(unansweredPurchases())->toBe(0)
+        ->and(AdminAuditLog::query()->where('action', 'payment.purchase_resolved')->sole()->summary)->toBe(__('admin.audit.summaries.payment_renewal_resolved'))
+        ->and(AdminAuditLog::query()->where('action', 'payment.renewal_resolved')->count())->toBe(0);
+})->with([
+    'paid' => ['paid', 2],
+    'failed' => ['failed', -1],
+]);
+
+it('offers a held purchase to the operator once the provider had two days to answer', function (): void {
+    savedCardGateway(savedCardAnswer(1), clickAnswer(errorCode: 0));
+    payWithSavedCard($this->buyer)->assertOk()->assertJsonPath('status', 'pending');
+    $order = savedCardOrders($this->buyer)->sole();
+    paymentsAdmin();
+    $action = TestAction::make('resolve_held_renewal')->table($order->payment);
+
+    $this->travel(47)->hours();
+    Livewire::test(ListPayments::class)->assertActionHidden($action);
+    $this->travel(2)->hours();
+
+    Livewire::test(ListPayments::class)
+        ->assertActionVisible($action)
+        ->callAction($action, ['outcome' => 'failed', 'reason' => 'Checked the cabinet.'])
+        ->assertHasNoActionErrors();
+
+    expect($order->fresh()->status)->toBe('failed')
+        ->and(data_get($order->fresh()->metadata, 'charge_pending'))->toBeFalse();
+});
+
+it('describes the operator action without calling the payment a renewal', function (string $locale, string $word): void {
+    $texts = collect(trans('admin.payments', locale: $locale))
+        ->filter(fn (mixed $text, string $key): bool => str_starts_with($key, 'resolve_held_renewal'))
+        ->push(trans('admin.actions.resolve_held_renewal', locale: $locale))
+        ->push(trans('admin.audit.summaries.payment_renewal_resolved', locale: $locale));
+
+    expect($texts->count())->toBe(25)
+        ->and($texts->filter(fn (string $text): bool => str_contains(mb_strtolower($text), $word))->all())->toBe([]);
+})->with([['en', 'renewal'], ['uz', 'uzaytir']]);
+
+it('decides from the loaded row that an ordinary open order is not held', function (): void {
+    $order = app(CheckoutService::class)->createIntent($this->buyer, 'premium', 'click', null)['intent']->fresh();
+    $payment = $order->payment()->with('intent')->sole();
+    DB::enableQueryLog();
+
+    expect(app(CheckoutService::class)->heldCardOrder($payment))->toBeNull()
+        ->and(DB::getQueryLog())->toBe([]);
 });
