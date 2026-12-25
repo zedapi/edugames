@@ -432,15 +432,15 @@ class I18n {
   }
 
   translateLinks() {
-    const localized = (url) =>
-      url.replace(/^\/(uz|ru|en|de|es)(?=\/|\?|$)/, `/${this.currentLang}`);
-    const config = window.__GAME_CONFIG__;
     const create = document.getElementById("resultCreateBtn");
-
-    if (config?.homeUrl) config.homeUrl = localized(config.homeUrl);
     const href = create?.getAttribute("href");
 
-    if (href) create.setAttribute("href", localized(href));
+    if (!href) return;
+
+    create.setAttribute(
+      "href",
+      href.replace(/^\/(uz|ru|en|de|es)(?=\/|\?|$)/, `/${this.currentLang}`),
+    );
   }
 
   translateServerTexts(page) {

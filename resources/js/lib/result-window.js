@@ -16,6 +16,8 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
     const offer = root.querySelector('[data-result-offer]');
     const notice = root.querySelector('.game-result__notice');
 
+    let noticeStood = false;
+
     const holdFocus = (change) => {
         const held = offer.contains(document.activeElement);
 
@@ -35,7 +37,11 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         const fits = () => {
             const style = getComputedStyle(root);
 
-            return content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+            const title = offer.querySelector('strong');
+            const cramped = title !== null && offer.parentElement.clientWidth <= 260
+                && title.offsetHeight > 2.5 * parseFloat(getComputedStyle(title).lineHeight);
+
+            return ! cramped && content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
                 && (! notice || notice.hidden || content.offsetTop >= notice.offsetTop + notice.offsetHeight);
         };
 
@@ -59,7 +65,11 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
             return;
         }
 
-        root.dataset.offerTight = '';
+        noticeStood ||= Boolean(notice) && ! notice.hidden;
+
+        if (! noticeStood) {
+            root.dataset.offerTight = '';
+        }
 
         if (! fits()) {
             delete root.dataset.offerTight;
@@ -135,6 +145,7 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         update,
 
         open(data = {}) {
+            noticeStood &&= release !== null;
             update(data);
             root.hidden = false;
             fitOffer();

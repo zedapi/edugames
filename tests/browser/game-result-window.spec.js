@@ -210,13 +210,13 @@ test.describe('the end of a round', () => {
         await expect(page.locator(OFFER)).toBeVisible();
     });
 
-    test('points the offer and the way home at the language the board was switched to', async ({ page }) => {
+    test('points the offer, not the way home, at the language the board was switched to', async ({ page }) => {
         await openRound(page);
         await expect(page.locator('#resultCreateBtn')).toHaveAttribute('href', '/uz/games/create?game=tug_of_war');
         await page.evaluate(() => { window.__GAME_CONFIG__.homeUrl = '/uz'; });
         await setLanguage(page, 'ru');
         await expect(page.locator('#resultCreateBtn')).toHaveAttribute('href', '/ru/games/create?game=tug_of_war');
-        expect(await page.evaluate(() => window.__GAME_CONFIG__.homeUrl)).toBe('/ru');
+        expect(await page.evaluate(() => window.__GAME_CONFIG__.homeUrl)).toBe('/uz');
     });
 
     test('keeps Tab going round both ways where the offer is left out by height', async ({ page }) => {
@@ -239,6 +239,23 @@ test.describe('the end of a round', () => {
             expect(visited.at(-1), key).toBe('playAgainBtn');
         }
     });
+
+    for (const [width, height] of [[550, 390], [480, 360], [629, 390]]) {
+        test(`never lets the offer run past two lines of text in a ${width}x${height} window`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page, { locale: 'ru' });
+            await winRound(page, 'ru');
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            await page.waitForTimeout(800);
+            const offer = page.locator(OFFER);
+            await expect(offer.locator('.game-result__offer-copy span')).toBeVisible({ visible: width === 629 && await offer.isVisible() });
+
+            if (await offer.isVisible()) {
+                expect(await offer.locator('strong').evaluate((title) => title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight))).toBeLessThan(2.5);
+                expect((await offer.boundingBox()).height).toBeLessThan(120);
+            }
+        });
+    }
 
     test('leaves the offer out on a screen 340 pixels tall, however wide', async ({ page }) => {
         await page.setViewportSize({ width: 1366, height: 340 });
@@ -306,6 +323,31 @@ test.describe('the end of a round', () => {
         await expect(notice).toHaveAttribute('data-state', 'failed', { timeout: 8_000 });
         expect((await insideTheScreen(page, '#winnerSaveNotice')).filter((part) => ! part.whole)).toEqual([]);
     });
+
+    for (const [outcome, status, state] of [['fails', 422, 'failed'], ['succeeds', 200, 'hidden']]) {
+        test(`keeps the buttons where they are when a slow save ${outcome}`, async ({ page }) => {
+            let answerStart;
+            const start = new Promise((resolve) => { answerStart = resolve; });
+            await page.setViewportSize({ width: 320, height: 568 });
+            await openRound(page, { server: { start: () => start, results: () => ({ status, body: {} }) } });
+            await winRound(page);
+            await expect(winner(page)).toBeVisible({ timeout: 3_000 });
+            const notice = page.locator('#winnerSaveNotice');
+            await expect(notice).toHaveAttribute('data-state', 'pending');
+            await page.waitForTimeout(800);
+            const before = await page.locator('#playAgainBtn').boundingBox();
+            answerStart({ body: { round_token: 'r'.repeat(40) } });
+
+            if (state === 'hidden') {
+                await expect(notice).toBeHidden({ timeout: 8_000 });
+            } else {
+                await expect(notice).toHaveAttribute('data-state', state, { timeout: 8_000 });
+            }
+
+            await page.waitForTimeout(400);
+            expect((await page.locator('#playAgainBtn').boundingBox()).y).toBeCloseTo(before.y, 0);
+        });
+    }
 
     test('keeps a three-line save notice clear of the trophy', async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 640 });
