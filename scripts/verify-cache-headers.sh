@@ -44,11 +44,13 @@ pass() {
     echo "  ok    $1"
 }
 
-# $1 path, $2 expected Cache-Control substring, $3 "revalidator" | "no-revalidator"
+# $1 path, $2 expected Cache-Control substring, $3 "revalidator" | "no-revalidator",
+# $4 expected Content-Type prefix or "-"
 check() {
     path="$1"
     expected="$2"
     revalidator="${3:-revalidator}"
+    type="${4:--}"
     url="${HOST}${path}"
     CHECKS=$((CHECKS + 1))
 
@@ -78,6 +80,16 @@ check() {
         case "$lowered" in
             *etag:*|*last-modified:*) pass "revalidator present" ;;
             *) fail "neither ETag nor Last-Modified — no 304 responses possible" ;;
+        esac
+    fi
+
+    if [ "$type" != "-" ]; then
+        case "$lowered" in
+            *"content-type: $type"*) pass "content-type: $type" ;;
+            *)
+                actual="$(printf '%s\n' "$lowered" | grep '^content-type:' || true)"
+                fail "content-type expected '$type', got '${actual:-<none>}'"
+                ;;
         esac
     fi
 }
@@ -385,6 +397,7 @@ check "/images/logo/logo-w.png" "public, max-age=86400, s-maxage=604800"
 # blaming this file.
 check "/sw.js" "public, max-age=0, must-revalidate"
 check "/service-worker.js" "public, max-age=0, must-revalidate"
+check "/manifest.webmanifest" "public, max-age=3600" "revalidator" "application/manifest+json"
 check "/bimi/logo.svg" "public, max-age=86400, s-maxage=604800"
 
 # gzip.conf: text compressed at the origin, already-compressed bytes untouched.

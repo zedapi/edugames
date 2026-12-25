@@ -17,6 +17,7 @@ final class CredentialPages
      * the request, so the parameter list alone does not reach them.
      */
     private const CREDENTIAL_ROUTES = [
+        'account.restore',
         'forgot-password',
         'forgot-password.*',
         'password.confirm',

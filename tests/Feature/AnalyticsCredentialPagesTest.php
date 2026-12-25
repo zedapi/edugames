@@ -2,6 +2,7 @@
 
 use App\Enums\EmailNotificationCategory;
 use App\Models\User;
+use App\Services\Profile\AccountDeletionService;
 use App\Support\CredentialPages;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,12 +60,31 @@ it('ships no analytics on any auth route that takes a credential from the visito
         ->toContain('enabled: false')
         ->not->toContain('enabled: true');
 })->with([
+    'account.restore',
     'forgot-password',
     'forgot-password.verify',
     'forgot-password.reset',
     'password.confirm',
     'register.verify',
 ]);
+
+it('ships no third-party script on the screen that takes the account restore code', function (): void {
+    config(['edugames.account_deletion.enabled' => true]);
+    $user = User::factory()->create();
+    app(AccountDeletionService::class)->delete($user);
+
+    $html = $this->withSession(['auth.pending_restore_user_id' => $user->getKey()])
+        ->get('/uz/account/restore')
+        ->assertOk()
+        ->assertSee('autocomplete="one-time-code"', false)
+        ->assertSee('enabled: false', false)
+        ->assertDontSee('enabled: true', false)
+        ->getContent();
+
+    preg_match_all('/<script[^>]*\bsrc="([^"]+)"/', $html, $sources);
+
+    expect($sources[1])->not->toBeEmpty()->each->toStartWith(url('/').'/');
+});
 
 it('ships no analytics when the credential is a route parameter', function (): void {
     bindCredentialPageRequest('/uz/organizations/invite/{token}', 'organization.invites.accept', '/uz/organizations/invite/3b9d4f1c8a2e5d7f');

@@ -107,3 +107,20 @@ describe('range-origin mirrors the committed nginx policy', () => {
         assert.doesNotMatch(served, /s-maxage=/);
     });
 });
+
+describe('cache.conf serves the web app manifest', () => {
+    const start = CACHE_CONF.indexOf('location = /manifest.webmanifest {');
+    const block = CACHE_CONF.slice(start, CACHE_CONF.indexOf('\n}', start));
+
+    it('as application/manifest+json', () => {
+        assert.notEqual(start, -1, 'cache.conf has no location block for the manifest');
+        assert.match(block, /types\s*\{\s*application\/manifest\+json\s+webmanifest;\s*\}/);
+    });
+
+    it('for one browser hour, and has the deployed host checked for both', () => {
+        const script = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../scripts/verify-cache-headers.sh'), 'utf8');
+
+        assert.match(block, /add_header Cache-Control "public, max-age=3600";/);
+        assert.match(script, /^check "\/manifest\.webmanifest" "public, max-age=3600" "revalidator" "application\/manifest\+json"$/m);
+    });
+});
