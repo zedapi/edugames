@@ -5,6 +5,11 @@
     $pairCount = count($cards);
     $seoTitle = __('games.match_pairs_title', ['title' => $contentSet->title]).' - EduGames.uz';
     $seoDescription = $seo['description'];
+    $resultFacts = [
+        'moves' => ['label' => __('game_shell.moves'), 'icon' => 'tap'],
+        'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
+        'accuracy' => ['label' => __('game_shell.accuracy'), 'icon' => 'trending-up'],
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}" class="match-pairs-loading">
@@ -106,7 +111,7 @@
             </section>
         </main>
 
-        <div class="view-controls is-collapsed" id="mpViewControls" role="group" aria-label="{{ __('games.match_pairs.play.view_settings') }}">
+        <div class="view-controls view-controls--card is-collapsed" id="mpViewControls" role="group" aria-label="{{ __('games.match_pairs.play.view_settings') }}">
             <div class="view-group view-group--primary">
                 <button type="button" id="mpHomeBtn" class="view-home-btn" aria-label="{{ __('games.match_pairs.play.home') }}" title="{{ __('games.match_pairs.play.home') }}">
                     <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -124,83 +129,34 @@
                 </button>
             </div>
 
-            <div class="view-controls-panel" id="mpViewControlsPanel" aria-hidden="true" hidden>
-                <button type="button" id="mpSoundBtn" class="view-btn" aria-pressed="true" data-sound-state="on" aria-label="{{ __('games.match_pairs.play.sound') }}" title="{{ __('games.match_pairs.play.sound_on') }}">
-                    <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
-                    <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
-                </button>
+            <x-game.settings-card id="mpViewControlsPanel">
+                <x-game.settings-switch id="mpSoundBtn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
-                <button type="button" id="mpRestartBtn" class="view-btn" aria-label="{{ __('games.match_pairs.play.restart') }}" title="{{ __('games.match_pairs.play.restart') }}">
+                <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="mpZoomLabel">
+                    <x-slot:down id="mpZoomOutBtn" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                    <x-slot:up id="mpZoomInBtn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+                </x-game.settings-stepper>
+
+                <x-game.settings-switch id="mpFullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+                <x-game.settings-action id="mpRestartBtn" tone="music" icon="refresh" :label="__('game_shell.restart')" />
+
+                <x-game.settings-ground />
+            </x-game.settings-card>
+        </div>
+
+        <x-game.result-window id="mpWinModal" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.score')" :facts="$resultFacts" :close-label="__('games.match_pairs.play.close')" copy>
+            <x-slot:actions>
+                <button class="game-result__action game-result__action--main" id="mpReplayBtn" type="button" data-result-main>
                     <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span>{{ __('game_shell.play_again') }}</span>
                 </button>
-
-                <span class="view-divider" aria-hidden="true"></span>
-
-                <div class="view-group view-group--zoom" role="group" aria-label="{{ __('games.match_pairs.play.zoom') }}">
-                    <button type="button" id="mpZoomOutBtn" class="view-btn" aria-label="{{ __('games.match_pairs.play.zoom_out') }}">
-                        <x-menu.icon name="minus" aria-hidden="true" />
-                    </button>
-                    <span class="view-label" id="mpZoomLabel">100%</span>
-                    <button type="button" id="mpZoomInBtn" class="view-btn" aria-label="{{ __('games.match_pairs.play.zoom_in') }}">
-                        <x-menu.icon name="plus" aria-hidden="true" />
-                    </button>
-                    <button type="button" id="mpFullscreenBtn" class="view-btn" aria-label="{{ __('games.match_pairs.play.fullscreen') }}">
-                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                    </button>
-                </div>
-
-                <div class="view-group view-group--background" role="group" aria-label="{{ __('game_background.title') }}">
-                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                </div>
-            </div>
-        </div>
-
-        <div id="mpWinModal" class="mp-modal" hidden>
-            <div class="mp-modal__backdrop" aria-hidden="true"></div>
-            <div id="mpConfetti" class="mp-confetti" aria-hidden="true"></div>
-            <div class="mp-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="mpWinTitle" tabindex="-1">
-                <button type="button" id="mpCloseModalBtn" class="mp-modal__close" aria-label="{{ __('games.match_pairs.play.close') }}">
-                    <x-menu.icon name="x" class="h-5 w-5" />
-                </button>
-
-                <div class="mp-modal__icon">
-                    <x-menu.icon name="shield-check" class="h-7 w-7" />
-                </div>
-                <h2 id="mpWinTitle">{{ __('games.match_pairs.play.win_title') }}</h2>
-                <p id="mpWinText">{{ __('games.match_pairs.play.win_text') }}</p>
-
-                <div class="mp-modal__stats">
-                    <article class="mp-modal__stat">
-                        <span>{{ __('games.match_pairs.play.score') }}</span>
-                        <strong id="mpFinalScore">0</strong>
-                    </article>
-                    <article class="mp-modal__stat">
-                        <span>{{ __('games.match_pairs.play.moves') }}</span>
-                        <strong id="mpFinalMoves">0</strong>
-                    </article>
-                    <article class="mp-modal__stat">
-                        <span>{{ __('games.match_pairs.play.timer') }}</span>
-                        <strong id="mpFinalTime">00:00</strong>
-                    </article>
-                    <article class="mp-modal__stat">
-                        <span>{{ __('games.match_pairs.play.accuracy') }}</span>
-                        <strong id="mpFinalAccuracy">0%</strong>
-                    </article>
-                </div>
-
-                <div class="mp-modal__actions">
-                    <button type="button" id="mpReplayBtn" class="mp-modal__primary">
-                        <x-menu.icon name="refresh" class="h-4 w-4" />
-                        <span>{{ __('games.match_pairs.play.restart') }}</span>
-                    </button>
-                    <a href="{{ route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}" class="mp-modal__secondary">
-                        <x-menu.icon name="article" class="h-4 w-4" />
-                        <span>{{ __('games.match_pairs.play.return_to_set') }}</span>
-                    </a>
-                </div>
-            </div>
-        </div>
+                <a class="game-result__action" href="{{ route('games.show', ['locale' => Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">
+                    <x-menu.icon name="article" aria-hidden="true" />
+                    <span>{{ __('game_shell.to_set') }}</span>
+                </a>
+            </x-slot:actions>
+        </x-game.result-window>
     </div>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
