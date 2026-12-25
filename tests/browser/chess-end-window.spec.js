@@ -215,6 +215,7 @@ test.describe('chess against the computer: the end', () => {
         await expect(page.locator('dialog[open]')).toHaveCount(0);
         await expect(page.locator(WINDOW)).toBeVisible();
 
+        await page.waitForTimeout(260);
         await Promise.all([page.waitForEvent('load'), page.locator(PART('new')).click()]);
         await expect(page.locator('.chess-moves__empty')).toBeVisible();
         await playBot(page, FOOL);

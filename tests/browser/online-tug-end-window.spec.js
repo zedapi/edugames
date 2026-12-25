@@ -291,7 +291,7 @@ test('opens the remembered card whole wherever the cluster stands, and puts the 
         await expect.poll(() => whole(page.locator(`${PANEL} .game-settings__title`))).toBe(true);
         expect(await whole(page.locator('#viewResetPositionBtn'))).toBe(true);
         expect(await whole(handle)).toBe(true);
-        expect(await gap(page)).toBeCloseTo(8, 0);
+        await expect.poll(() => gap(page)).toBeCloseTo(8, 0);
     }
 
     await page.locator('#viewResetPositionBtn').click();
