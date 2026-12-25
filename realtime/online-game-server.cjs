@@ -374,7 +374,7 @@ const cfg = {
   trustedProxyHops: toInt(process.env.GAME_ONLINE_TRUSTED_PROXY_HOPS, 1, 0, 10),
   maxSocketsPerIdentity: resolveSocketsPerIdentity(
     process.env.GAME_ONLINE_MAX_SOCKETS_PER_IDENTITY,
-    60,
+    200,
   ),
 };
 

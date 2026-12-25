@@ -117,7 +117,7 @@ async function startLive(t, load, prefix, path, audience, env = {}) {
     }
   }
   const port = await freePort();
-  const sessions = Array.from({ length: 50 }, (_, index) => ({ id: "session-" + (index + 1) }));
+  const sessions = Array.from({ length: 100 }, (_, index) => ({ id: "session-" + (index + 1) }));
   const harness = load({
     now: Date.now(),
     rowsFor: (sql) => (sql.includes("FROM sessions") ? sessions : []),
