@@ -118,6 +118,7 @@ return array_replace_recursive($base, [
             'plan_exhausted' => 'Tarifingizdagi barcha taqdimotlarni (:count ta) ishlatib bo\'ldingiz.',
         ],
         'renews_on' => 'Chegara :date sanasida yangilanadi.',
+        'renews_with_plan' => 'Chegara tarif uzaytirilganda yangilanadi.',
         'see_plans' => 'Tariflarni ko\'rish',
     ],
     'topic_official_subtitle' => 'Topshiriqlar, javoblar va eksport amallari bitta ish maydonida.',

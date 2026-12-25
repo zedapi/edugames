@@ -890,6 +890,7 @@ return [
             'fair_use' => 'So\'nggi :days kunda :limit ta to\'plam yaratdingiz — bu adolatli foydalanish chegarasi.',
         ],
         'renews_on' => 'Limit :date kuni yangilanadi.',
+        'renews_with_plan' => 'Limit tarif uzaytirilganda yangilanadi.',
         'actions' => [
             'edit_existing' => 'Mavjud to\'plamni tahrirlash',
             'play_other' => 'Boshqa o\'yinda o\'ynash',

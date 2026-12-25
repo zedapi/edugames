@@ -319,6 +319,7 @@ class GameSetQuota
                 ? $this->freeSurfacesLeft($user, $surface)
                 : [],
             planCode: $this->planCode($user),
+            renewsWithPlan: $renewsAt !== null && $this->nextMonthlyWindowAt($user) === null,
         );
     }
 
@@ -327,6 +328,13 @@ class GameSetQuota
         $subscription = $user->loadMissing('activeSubscription')->activeSubscription;
 
         return $subscription === null ? null : $this->usage->monthlyResetAt($subscription);
+    }
+
+    private function nextMonthlyWindowAt(User $user): ?Carbon
+    {
+        $subscription = $user->loadMissing('activeSubscription')->activeSubscription;
+
+        return $subscription === null ? null : $this->usage->nextMonthlyWindowAt($subscription);
     }
 
     private function latestOnSurface(User $user, string $surface): ContentSet|OnlineQuizSubject|null

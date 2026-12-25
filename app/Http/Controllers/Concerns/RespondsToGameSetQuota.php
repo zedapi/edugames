@@ -32,7 +32,7 @@ trait RespondsToGameSetQuota
             return $this->gameSetFairUseResponse($quota);
         }
 
-        return $this->gameSetLimitResponse($reason);
+        return $this->gameSetLimitResponse($reason, $gate->renewsWithPlan);
     }
 
     private function gameSetConsumeRefusal(GameSetQuota $quota, UserAuditLogService $audit, User $user, string $surface, Request $request): RedirectResponse
@@ -40,17 +40,17 @@ trait RespondsToGameSetQuota
         $gate = $quota->creationGate($user, $surface, false);
 
         if ($gate->allowed) {
-            $gate = new CreationGate($surface, false, true, $quota->exhaustedReason($user), 0, null, null, [], $gate->planCode);
+            $gate = new CreationGate($surface, false, true, $quota->exhaustedReason($user), 0, null, null, [], $gate->planCode, $gate->renewsWithPlan);
         }
 
         return $this->gameSetRefusalResponse($quota, $audit, $user, $gate, $request);
     }
 
-    private function gameSetLimitResponse(string $reason): RedirectResponse
+    private function gameSetLimitResponse(string $reason, bool $renewsWithPlan): RedirectResponse
     {
-        [$message, $linkKey] = match ($reason) {
-            CreationGate::REASON_FREE_SCOPED_USED => ['games.errors.game_set_limit_reached_scoped', 'games.errors.paid_plan_link'],
-            CreationGate::REASON_MONTHLY_EXHAUSTED => ['games.errors.game_set_limit_reached_monthly', 'games.errors.higher_plan_link'],
+        [$message, $linkKey] = match (true) {
+            $reason === CreationGate::REASON_FREE_SCOPED_USED => ['games.errors.game_set_limit_reached_scoped', 'games.errors.paid_plan_link'],
+            $reason === CreationGate::REASON_MONTHLY_EXHAUSTED && ! $renewsWithPlan => ['games.errors.game_set_limit_reached_monthly', 'games.errors.higher_plan_link'],
             default => ['games.errors.game_set_limit_reached', 'games.errors.higher_plan_link'],
         };
         $link = (string) __($linkKey);
@@ -188,9 +188,11 @@ trait RespondsToGameSetQuota
                 'limit' => $quota->fairUseLimit(),
                 'days' => $quota->fairUseWindowDays(),
             ]),
-            'renewal' => $gate->renewsAt === null
-                ? null
-                : (string) __('games.creation_gate.renews_on', ['date' => $gate->renewsAt->format('d.m.Y')]),
+            'renewal' => match (true) {
+                $gate->renewsAt === null => null,
+                $gate->renewsWithPlan => (string) __('games.creation_gate.renews_with_plan'),
+                default => (string) __('games.creation_gate.renews_on', ['date' => $gate->renewsAt->format('d.m.Y')]),
+            },
             'actions' => $actions,
             'freeGames' => array_map(fn (string $surface): array => $this->creationSurfaceLink($surface), $gate->freeSurfacesLeft),
         ];

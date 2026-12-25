@@ -17,6 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 class MaterialUsageService
 {
+    private const MIN_MONTHLY_WINDOW_DAYS = 15;
+
+    private const MONTHLY_WINDOW_RULE_FROM = '2027-01-01 00:00:00';
+
     /**
      * Per-request memo of each account's lifetime grant row: the dashboard meters
      * eight creation surfaces in one render and every one of them asks for it.
@@ -567,7 +571,8 @@ class MaterialUsageService
      * they are counted against — `starts_at`, which no activation and no resume ever
      * moves — so the bucket survives a paid period and the lapse after it;
      * per-period features key on the current period so each renewal is a new bucket,
-     * and monthly ones on the latest clamped month anniversary of that period start.
+     * and monthly ones on the latest clamped month anniversary of that period start that
+     * still had `MIN_MONTHLY_WINDOW_DAYS` of the paid period ahead of it.
      */
     public function anchorFor(Subscription $subscription, PlanFeature $feature): ?Carbon
     {
@@ -581,7 +586,7 @@ class MaterialUsageService
             return $start;
         }
 
-        $months = $this->elapsedMonths($start);
+        $months = $this->openMonths($subscription, $start);
 
         return $months > 0 ? $start->copy()->addMonthsNoOverflow($months) : $start;
     }
@@ -594,10 +599,45 @@ class MaterialUsageService
             return null;
         }
 
-        $next = $start->copy()->addMonthsNoOverflow($this->elapsedMonths($start) + 1);
+        return $this->nextMonthlyWindowAt($subscription) ?? $subscription->current_period_ends_at?->copy();
+    }
+
+    public function nextMonthlyWindowAt(Subscription $subscription): ?Carbon
+    {
+        $start = $subscription->current_period_starts_at;
+
+        if ($start === null) {
+            return null;
+        }
+
+        $month = $this->openMonths($subscription, $start) + 1;
+        $next = $start->copy()->addMonthsNoOverflow($month);
         $end = $subscription->current_period_ends_at;
 
-        return $end !== null && $end->lessThan($next) ? $end->copy() : $next;
+        return $this->monthlyWindowOpens($subscription, $start, $month) && ($end === null || $next->lessThan($end))
+            ? $next
+            : null;
+    }
+
+    private function openMonths(Subscription $subscription, Carbon $start): int
+    {
+        $months = $this->elapsedMonths($start);
+
+        while ($months > 0 && ! $this->monthlyWindowOpens($subscription, $start, $months)) {
+            $months--;
+        }
+
+        return $months;
+    }
+
+    private function monthlyWindowOpens(Subscription $subscription, Carbon $start, int $month): bool
+    {
+        $opensAt = $start->copy()->addMonthsNoOverflow($month);
+        $end = $subscription->current_period_ends_at;
+
+        return $end === null
+            || $opensAt->lessThan(Carbon::parse(self::MONTHLY_WINDOW_RULE_FROM))
+            || $opensAt->copy()->addDays(self::MIN_MONTHLY_WINDOW_DAYS)->lessThanOrEqualTo($end);
     }
 
     private function elapsedMonths(Carbon $start): int
