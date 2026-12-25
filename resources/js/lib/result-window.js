@@ -16,6 +16,16 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
     const offer = root.querySelector('[data-result-offer]');
     const notice = root.querySelector('.game-result__notice');
 
+    const holdFocus = (change) => {
+        const held = offer.contains(document.activeElement);
+
+        change();
+
+        if (held && (offer.hidden || offer.getAttribute('aria-hidden') === 'true')) {
+            root.focus({ preventScroll: true });
+        }
+    };
+
     const fitOffer = () => {
         if (! offer || root.hidden) {
             return;
@@ -25,12 +35,19 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
         const fits = () => {
             const style = getComputedStyle(root);
 
-            return content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            return content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+                && (! notice || notice.hidden || content.offsetTop >= notice.offsetTop + notice.offsetHeight);
         };
 
         offer.hidden = false;
         delete offer.dataset.compact;
         delete root.dataset.offerTight;
+
+        if (offer.getClientRects().length === 0) {
+            offer.hidden = true;
+
+            return;
+        }
 
         if (fits()) {
             return;
@@ -51,13 +68,17 @@ export function createResultWindow(root, { layerAbove = null, beside = null } = 
     };
 
     // aria-hidden keeps the reserved space and takes the link out of the focus trap.
-    const yieldToNotice = () => offer.setAttribute('aria-hidden', String(! notice.hidden));
+    const yieldToNotice = () => holdFocus(() => {
+        offer.setAttribute('aria-hidden', String(! notice.hidden));
+        fitOffer();
+    });
+    const refit = () => holdFocus(fitOffer);
 
     if (offer) {
-        window.addEventListener('resize', fitOffer);
+        window.addEventListener('resize', refit);
 
         if (notice) {
-            new MutationObserver(yieldToNotice).observe(notice, { attributeFilter: ['hidden'] });
+            new MutationObserver(yieldToNotice).observe(notice, { attributeFilter: ['hidden', 'data-state'] });
             yieldToNotice();
         }
     }

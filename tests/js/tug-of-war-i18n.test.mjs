@@ -11,7 +11,7 @@ describe('tug-of-war language switch', () => {
     it('re-translates the result-save notice', () => {
         const nodes = {};
         const element = (id) => {
-            nodes[id] ??= { textContent: '', setAttribute() {} };
+            nodes[id] ??= { textContent: '', setAttribute() {}, getAttribute: () => null };
 
             return nodes[id];
         };

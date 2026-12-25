@@ -58,6 +58,7 @@ window.__TUG_I18N__ = ${JSON.stringify(Object.fromEntries(['uz', 'en', 'ru', 'de
 export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0, server = null } = {}) {
     const html = playPage('tug-of-war', boot(locale, mode, server), { drop: "@include('partials.cookie-consent')" })
         .replace('<html lang="en">', `<html lang="${locale}">`)
+        .replace('id="resultCreateBtn" href=""', `id="resultCreateBtn" href="/${locale}/games/create?game=tug_of_war"`)
         .replace('</body>', `${server ? gateMarkup(null) : ''}${CONSENTS[locale]}</body>`);
     const questions = [{ question: question[0], options: question[1], h: hash(question[1][0]), ...(image ? { imageUrl: image } : {}) }];
 

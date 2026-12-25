@@ -23,16 +23,19 @@ use App\Support\GameBackground;
 use App\Support\GuestGateCopy;
 use App\Support\Localization;
 use App\Support\MediaAsset;
+use App\Support\SafeExternalFailure;
 use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class GamePlayController extends Controller
 {
@@ -1268,7 +1271,17 @@ class GamePlayController extends Controller
 
     private function tugOfWarCreateOfferUrl(?User $user): ?string
     {
-        if ($user === null || ! $this->gameSets->creationGate($user, GameContentService::GAME_TUG_OF_WAR, false)->allowed) {
+        if ($user === null) {
+            return null;
+        }
+
+        try {
+            if (! $this->gameSets->creationGate($user, GameContentService::GAME_TUG_OF_WAR, false)->allowed) {
+                return null;
+            }
+        } catch (Throwable $failure) {
+            Log::error('tug_offer.lookup_failed', SafeExternalFailure::context($failure));
+
             return null;
         }
 

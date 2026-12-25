@@ -11,6 +11,7 @@ use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 use Tests\Support\GameSetFactory;
@@ -106,4 +107,22 @@ it('offers nothing to an organization seat that has lost the right to create', f
     expect($teacher->activeSubscription()->exists())->toBeFalse();
     expectTugOffer($this->set, false);
     $this->get('/uz/games/create?game=tug_of_war')->assertRedirect();
+});
+
+it('points a Russian page at the Russian builder', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    $this->get('/ru/games/tug-of-war/biology')
+        ->assertOk()
+        ->assertSee('href="/ru/games/create?game=tug_of_war"', false);
+});
+
+it('serves the page without the offer when the gate cannot be read', function (): void {
+    $this->actingAs(User::factory()->create());
+    $this->mock(GameSetQuota::class)->shouldReceive('creationGate')->andThrow(new RuntimeException('quota store is down'));
+    Log::spy();
+
+    expectTugOffer($this->set, false);
+
+    Log::shouldHaveReceived('error')->with('tug_offer.lookup_failed', ['exception' => RuntimeException::class])->twice();
 });

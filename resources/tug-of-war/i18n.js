@@ -424,9 +424,23 @@ class I18n {
     syncQuestionPlaceholder("leftProblemText");
     syncQuestionPlaceholder("rightProblemText");
 
+    this.translateLinks();
+
     if (!isSubjectDemo()) return;
 
     if (demo.page) this.translateServerTexts(demo.page);
+  }
+
+  translateLinks() {
+    const localized = (url) =>
+      url.replace(/^\/(uz|ru|en|de|es)(?=\/|\?|$)/, `/${this.currentLang}`);
+    const config = window.__GAME_CONFIG__;
+    const create = document.getElementById("resultCreateBtn");
+
+    if (config?.homeUrl) config.homeUrl = localized(config.homeUrl);
+    const href = create?.getAttribute("href");
+
+    if (href) create.setAttribute("href", localized(href));
   }
 
   translateServerTexts(page) {
