@@ -33,6 +33,7 @@
 # Every service, a oneshot behind its timer included, must run with
 # NoNewPrivileges, PrivateTmp and ProtectSystem=full or strict as systemd itself
 # reports them, so a unit installed before the committed file gained them fails.
+# That is the loaded unit: a process started earlier needs a restart to get them.
 #
 # Exit 0 = every check holds. Exit 1 = at least one does
 # not. Exit 2 = the check could not run at all; that is not a pass.
@@ -193,9 +194,9 @@ while read -r UNIT; do
     printf '%s\n' "$HARDENING" | grep -qxE 'ProtectSystem=(full|strict)' || MISSING="$MISSING ProtectSystem"
 
     if [ -z "$MISSING" ]; then
-        pass "$UNIT runs hardened"
+        pass "$UNIT is set to run hardened"
     else
-        fail "$UNIT runs without$MISSING — the installed file predates deploy/systemd"
+        fail "$UNIT is set to run without$MISSING — the installed unit lacks the lines deploy/systemd carries"
     fi
 done < "$SERVICES"
 

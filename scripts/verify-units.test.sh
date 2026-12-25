@@ -162,27 +162,27 @@ check "--site: and names the prefixed unit" says site-staging-no-tz "lara-app-ga
 OPEN_UNITS="app-queue.service"
 run_case default-open "$ROOT" "$ALL_GREEN"
 check "default: a unit that runs without the hardening lines fails" rc_is default-open 1
-check "default: and names each missing line" says default-open "app-queue.service runs without NoNewPrivileges PrivateTmp ProtectSystem"
-check "default: a unit that has them is reported" says default-open "app-game-online.service runs hardened"
+check "default: and names each missing line" says default-open "app-queue.service is set to run without NoNewPrivileges PrivateTmp ProtectSystem"
+check "default: a unit that has them is reported" says default-open "app-game-online.service is set to run hardened"
 
 OPEN_UNITS="app-backup.service"
 run_case default-open-oneshot "$ROOT" "$ALL_GREEN"
 check "default: the service behind a timer is asked too" rc_is default-open-oneshot 1
 run_case site-open-oneshot "$ROOT" "$ALL_GREEN" --site=prod
 check "--site: the service behind a timer is asked too" rc_is site-open-oneshot 1
-check "--site: and is named" says site-open-oneshot "app-backup.service runs without NoNewPrivileges"
+check "--site: and is named" says site-open-oneshot "app-backup.service is set to run without NoNewPrivileges"
 
 OPEN_UNITS="lara-app-queue.service"
 run_case site-open-prefixed "$ROOT" "$STAGING_GREEN" --site=staging
 check "--site: a prefixed unit without the lines fails" rc_is site-open-prefixed 1
-check "--site: under its own name" says site-open-prefixed "lara-app-queue.service runs without NoNewPrivileges"
+check "--site: under its own name" says site-open-prefixed "lara-app-queue.service is set to run without NoNewPrivileges"
 OPEN_UNITS=""
 
 PROTECT=strict run_case default-strict "$ROOT" "$ALL_GREEN"
 check "default: a stricter file system setting passes" rc_is default-strict 0
 PROTECT=yes run_case default-yes "$ROOT" "$ALL_GREEN"
 check "default: a weaker file system setting fails" rc_is default-yes 1
-check "default: and only that line is named" says default-yes "app-queue.service runs without ProtectSystem"
+check "default: and only that line is named" says default-yes "app-queue.service is set to run without ProtectSystem"
 
 for unit in "$REPO"/deploy/systemd/*.service; do
     check "committed $(basename "$unit"): NoNewPrivileges" grep -qx 'NoNewPrivileges=true' "$unit"
