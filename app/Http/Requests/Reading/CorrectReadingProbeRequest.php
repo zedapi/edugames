@@ -16,6 +16,6 @@ class CorrectReadingProbeRequest extends FormRequest
      */
     public function rules(): array
     {
-        return SubmitReadingProbeRequest::markRules();
+        return SubmitReadingProbeRequest::markRules($this->input('marks'));
     }
 }
