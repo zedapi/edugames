@@ -25,5 +25,6 @@ return [
         'answer_false' => "Noto'g'ri",
         'question_alt' => 'Savol',
         'check_failed' => "Javobni tekshirib bo'lmadi. Qayta urinib ko'ring.",
+        'check_stale' => 'Sahifa eskirgan. Uni yangilang.',
     ],
 ];

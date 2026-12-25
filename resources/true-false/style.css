@@ -1111,6 +1111,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
+            width: max-content;
             max-width: min(92vw, 420px);
             padding: 10px 16px;
             border-radius: 12px;

@@ -1,0 +1,195 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const RESOURCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../resources');
+const ORIGIN = 'https://true-false-day-harness.test';
+const SERVED = /^\/(true-false|js\/lib|css\/components)\/[\w.-]+\.(js|css)$/;
+const DAY = '2026-12-25';
+const NOTICE_MS = 2500;
+
+const QUESTIONS = [1, 2, 3].map((id) => ({ id, type: 'text', content: `Statement number ${id}`, caption: null }));
+
+const CLOSED = { status: 409, body: { code: 'statement_day_closed' } };
+const FAILED = { status: 500, body: {} };
+const CORRECT = { status: 200, body: { data: { correct: true } } };
+
+const harness = (statementDay, checkStale) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="harness-token">
+<title>true false statement day harness</title>
+<link rel="stylesheet" href="/true-false/style.css">
+<script>window.__TRUE_FALSE__ = ${JSON.stringify({
+    questions: QUESTIONS,
+    statementDay,
+    checkUrl: '/check',
+    restartUrl: '/restart',
+    i18n: { checkFailed: 'FAILED', checkStale },
+})};</script>
+<script type="module" src="/true-false/script.js"></script>
+</head>
+<body>
+<div class="check-status" id="checkStatus" role="status" aria-live="polite" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 18H3z"/></svg>
+    <span data-check-status-text></span>
+</div>
+<template data-icon-template="x"><svg viewBox="0 0 24 24"><path d="M4 4l16 16"/></svg></template>
+<template data-icon-template="check"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></svg></template>
+<div class="zoom-wrapper"><main class="game-container"><div class="game-wrapper" id="cardStack"></div></main></div>
+</body></html>`;
+
+async function openGame(page, answers, statementDay = DAY, checkStale = 'STALE') {
+    const bodies = [];
+    const queue = [...answers];
+
+    await page.route(`${ORIGIN}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+
+        if (pathname === '/play') {
+            return route.fulfill({ contentType: 'text/html', body: harness(statementDay, checkStale) });
+        }
+
+        if (pathname === '/check') {
+            bodies.push(route.request().postDataJSON());
+            const { status, body, raw } = queue.shift() ?? CORRECT;
+
+            return route.fulfill({
+                status,
+                contentType: raw === undefined ? 'application/json' : 'text/html',
+                body: raw ?? JSON.stringify(body),
+            });
+        }
+
+        if (SERVED.test(pathname)) {
+            return route.fulfill({
+                contentType: pathname.endsWith('.css') ? 'text/css' : 'text/javascript',
+                path: path.join(RESOURCES, pathname),
+            });
+        }
+
+        return route.fulfill({ status: 404, body: '' });
+    });
+
+    await page.goto(`${ORIGIN}/play`);
+    await expect(page.locator('#questionCard')).toBeVisible();
+
+    return bodies;
+}
+
+const statement = (page) => page.locator('#questionCard .question-content');
+const notice = (page) => page.locator('#checkStatus');
+const noticeText = (page) => page.locator('#checkStatus [data-check-status-text]');
+
+async function expectBoardFree(page) {
+    await expect(page.locator('#yesBtn')).toBeEnabled();
+    await expect(page.locator('#noBtn')).toBeEnabled();
+}
+
+test.describe('True or false: the day the page was dealt', () => {
+    for (const { name, statementDay, extra } of [
+        { name: 'carries the day of the page', statementDay: DAY, extra: { statement_day: DAY } },
+        { name: 'has no day when the page has none', statementDay: null, extra: {} },
+    ]) {
+        test(`the answer ${name}`, async ({ page }) => {
+            const bodies = await openGame(page, [CORRECT], statementDay);
+            const shown = await statement(page).textContent();
+
+            await page.locator('#yesBtn').click();
+            await expect.poll(() => bodies.length).toBe(1);
+
+            expect(bodies[0]).toStrictEqual({
+                question_id: QUESTIONS.find((question) => question.content === shown).id,
+                answer: true,
+                ...extra,
+            });
+        });
+    }
+
+    for (const { name, refusal } of [
+        { name: 'a closed statement day', refusal: CLOSED },
+        { name: 'an expired session', refusal: { status: 419, body: { message: 'CSRF token mismatch.' } } },
+    ]) {
+        test(`${name} keeps the card and leaves the notice standing`, async ({ page }) => {
+            const bodies = await openGame(page, [refusal, refusal]);
+            const shown = await statement(page).textContent();
+
+            await page.locator('#yesBtn').click();
+
+            await expect(noticeText(page)).toHaveText('STALE');
+            await expect(statement(page)).toHaveText(shown);
+            await expectBoardFree(page);
+
+            await page.waitForTimeout(NOTICE_MS + 500);
+            await expect(notice(page)).toBeVisible();
+            await expect(noticeText(page)).toHaveText('STALE');
+
+            await page.locator('#yesBtn').click();
+            await expect.poll(() => bodies.length).toBe(2);
+            await expectBoardFree(page);
+            await expect(statement(page)).toHaveText(shown);
+        });
+    }
+
+    for (const { name, refusal } of [
+        { name: 'a plain 409', refusal: { status: 409, body: { message: '' } } },
+        { name: 'a 409 whose body is not JSON', refusal: { status: 409, raw: '<html>Conflict</html>' } },
+    ]) {
+        test(`${name} moves on without a notice`, async ({ page }) => {
+            await openGame(page, [refusal]);
+            const shown = await statement(page).textContent();
+
+            await page.locator('#yesBtn').click();
+
+            await expect(statement(page)).not.toHaveText(shown);
+            await expectBoardFree(page);
+            await expect(notice(page)).toBeHidden();
+            await expect(noticeText(page)).toHaveText('');
+        });
+    }
+
+    test('a server error shows the failure notice, which leaves', async ({ page }) => {
+        await openGame(page, [FAILED]);
+        const shown = await statement(page).textContent();
+
+        await page.locator('#yesBtn').click();
+
+        await expect(noticeText(page)).toHaveText('FAILED');
+        await expect(notice(page)).toBeVisible();
+        await expect(statement(page)).toHaveText(shown);
+        await expectBoardFree(page);
+        await expect(notice(page)).toBeHidden({ timeout: NOTICE_MS + 1500 });
+        await expect(statement(page)).toHaveText(shown);
+    });
+
+    test('a closed day right after a failure is not hidden by the earlier timer', async ({ page }) => {
+        await openGame(page, [FAILED, CLOSED]);
+
+        await page.locator('#yesBtn').click();
+        await expect(noticeText(page)).toHaveText('FAILED');
+
+        await page.locator('#yesBtn').click();
+        await expect(noticeText(page)).toHaveText('STALE', { timeout: 1000 });
+
+        await page.waitForTimeout(NOTICE_MS + 500);
+        await expect(notice(page)).toBeVisible();
+        await expect(noticeText(page)).toHaveText('STALE');
+    });
+
+    test('the standing notice leaves the statement readable on the narrowest phone', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await openGame(page, [CLOSED], DAY, 'Esta página ya no está al día. Vuelve a cargarla.');
+
+        await page.locator('#yesBtn').click();
+        await expect(noticeText(page)).toHaveText(/Esta página/);
+
+        const [box, lines] = await notice(page).evaluate((node) => {
+            const text = node.querySelector('[data-check-status-text]');
+
+            return [node.getBoundingClientRect().toJSON(), text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight)];
+        });
+
+        expect(Math.round(lines)).toBeLessThanOrEqual(2);
+        expect(box.left).toBeGreaterThanOrEqual(8);
+        expect(box.right).toBeLessThanOrEqual(312);
+    });
+});

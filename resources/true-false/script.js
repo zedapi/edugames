@@ -223,6 +223,7 @@
                     questionAlt: i18n.questionAlt || "Question",
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
+                    checkStale: i18n.checkStale || "This page is out of date. Reload it.",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
 
@@ -844,7 +845,7 @@
                 });
             }
 
-            announceCheckFailure() {
+            announceCheckFailure(closed = false) {
                 const el = document.getElementById("checkStatus");
                 if (!el) return;
 
@@ -854,18 +855,22 @@
                 // changes, or screen readers skip the announcement entirely.
                 el.hidden = false;
                 requestAnimationFrame(() => {
-                    text.textContent = this.labels.checkFailed;
+                    text.textContent = closed ? this.labels.checkStale : this.labels.checkFailed;
                 });
 
                 clearTimeout(this.checkStatusTimer);
-                this.checkStatusTimer = setTimeout(() => {
-                    el.hidden = true;
-                }, 2500);
+                if (!closed) {
+                    this.checkStatusTimer = setTimeout(() => {
+                        el.hidden = true;
+                    }, 2500);
+                }
             }
 
             /**
              * The statement payload carries no answer, so the verdict comes from
-             * the server. Returns null when the check could not be completed.
+             * the server. Returns null when the check could not be completed,
+             * "closed" when this page can no longer be graded and "stale" when
+             * the statement was already graded.
              */
             async gradeAnswer(question, userChoice) {
                 const url = this.boot.checkUrl;
@@ -888,13 +893,20 @@
                         body: JSON.stringify({
                             question_id: questionId,
                             answer: userChoice,
+                            ...(this.boot.statementDay ? { statement_day: this.boot.statementDay } : {}),
                         }),
                     });
+
+                    if (response.status === 419) return "closed";
 
                     // 409 means this statement was already graded in the current pass.
                     // Freezing the card would strand the player, so the round advances
                     // without a verdict instead.
-                    if (response.status === 409) return "stale";
+                    if (response.status === 409) {
+                        const refusal = await response.json().catch(() => null);
+
+                        return refusal?.code === "statement_day_closed" ? "closed" : "stale";
+                    }
 
                     if (!response.ok) return null;
 
@@ -984,7 +996,7 @@
                     return;
                 }
 
-                if (isCorrect === null) {
+                if (isCorrect === null || isCorrect === "closed") {
                     questionCard.classList.remove("is-answered", "is-correct", "is-wrong");
                     // A drag that reached the threshold left the card off-centre;
                     // without this the unresolved round keeps it there.
@@ -996,7 +1008,7 @@
                     if (noBtn) noBtn.disabled = false;
 
                     this.isProcessing = false;
-                    this.announceCheckFailure();
+                    this.announceCheckFailure(isCorrect === "closed");
 
                     return;
                 }
