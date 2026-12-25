@@ -11,6 +11,7 @@ use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\ReturnableGamePath;
 use Illuminate\Http\Request;
+use Throwable;
 
 class RegistrationReturn
 {
@@ -21,6 +22,8 @@ class RegistrationReturn
     private const SET_PAGE_ROUTE = 'games.show';
 
     private const DEMO_ROUTE = 'games.tug-of-war.demo.play';
+
+    private const FREE_GAME_ROUTE = 'games.free.show';
 
     private const GAME_BY_PLAY_ROUTE = [
         'games.tug-of-war.play' => GameContentService::GAME_TUG_OF_WAR,
@@ -54,16 +57,31 @@ class RegistrationReturn
         }
     }
 
-    public function destination(Request $request, string $fallback): string
+    public function destination(Request $request, string $fallback, ?string $locale): string
     {
-        $path = $this->carriedPath($request, $request->session()->pull(self::SESSION_KEY));
-        $match = $this->returnable((string) $path);
+        $stored = $request->session()->pull(self::SESSION_KEY);
 
-        if ($match === null || ! $this->openToAnyone($match)) {
+        if ($request->session()->has('url.intended')) {
             return $fallback;
         }
 
-        return Localization::appAbsoluteUrl($match['path']);
+        try {
+            $match = $this->returnable((string) $this->carriedPath($request, $stored));
+
+            if ($match !== null && ! in_array($match['route'], Localization::CONTENT_SET_ROUTES, true)) {
+                $match = $this->returnable(Localization::path($match['path'], $locale));
+            }
+
+            if ($match === null || ! $this->openToAnyone($match)) {
+                return $fallback;
+            }
+
+            return Localization::appAbsoluteUrl($match['path']);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $fallback;
+        }
     }
 
     private function carriedPath(Request $request, mixed $stored): ?string
@@ -113,7 +131,7 @@ class RegistrationReturn
         }
 
         if (! array_key_exists('contentSet', $parameters)) {
-            return true;
+            return $match['route'] === self::FREE_GAME_ROUTE;
         }
 
         $set = (new ContentSet)->resolveRouteBinding($parameters['contentSet']);
@@ -145,6 +163,6 @@ class RegistrationReturn
 
         $book = $books->first();
 
-        return $this->library->isReadable(null, $book) || $this->library->previewPages(null, $book) !== null;
+        return $this->library->previewPages(null, $book) !== null;
     }
 }

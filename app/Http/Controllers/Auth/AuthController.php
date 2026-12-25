@@ -502,7 +502,7 @@ class AuthController extends Controller
         $this->homeCards->recordRegistration($request);
         AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
 
-        return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath()))
+        return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath(), $user->locale))
             ->with('status', __('auth.messages.email_verified'));
     }
 

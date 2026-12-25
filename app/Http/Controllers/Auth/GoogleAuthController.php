@@ -363,7 +363,7 @@ class GoogleAuthController extends Controller
             $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
 
-            return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath()));
+            return redirect()->intended($this->registrationReturn->destination($request, $this->users->afterLoginPath(), $user->locale));
         }
 
         return redirect()->intended($this->users->afterLoginPath());
@@ -724,7 +724,7 @@ class GoogleAuthController extends Controller
             $this->guestQuota->recordRegistration($request);
             $this->homeCards->recordRegistration($request);
             AnalyticsGoals::queue(AnalyticsGoals::REGISTER_COMPLETE);
-            $fallback = $this->registrationReturn->destination($request, $fallback);
+            $fallback = $this->registrationReturn->destination($request, $fallback, $user->locale);
         }
 
         return response()->json([

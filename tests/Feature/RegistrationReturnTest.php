@@ -14,8 +14,9 @@ use App\Support\ReturnableGamePath;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
@@ -25,6 +26,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     publishLegalArchive();
     keepBrowserSession($this);
+    $this->withCookie('locale', 'uz');
     config()->set('edugames.google.client_id', 'google-client-id.apps.googleusercontent.com');
     config()->set('edugames.google.redirect_uri', 'https://edugames.test/auth/google/callback');
     config()->set('edugames.google.one_tap_registration', true);
@@ -369,14 +371,34 @@ it('matches a path without rebinding the route the running request holds', funct
         ->and($route->parameters())->toBe(['locale' => 'ru', 'game' => 'colors']);
 });
 
-it('counts a One Tap registration before it looks for the game', function (): void {
-    $this->mock(RegistrationReturn::class)->shouldReceive('destination')->andThrow(new RuntimeException('lookup failed'));
-    $this->withSession(['auth.google_one_tap_nonces' => ['return-nonce' => time() + 600]]);
-    session()->save();
+it('finishes the registration when the lookup of the game fails', function (string $way): void {
+    $page = 'http://localhost/uz/games/tug-of-war/'.returnSet()->uuid;
+    openFrom($this, '/uz/register', $page)->assertOk();
+    Exceptions::fake();
+    DB::listen(fn ($query) => str_contains($query->sql, 'content_sets') ? throw new RuntimeException('lookup failed') : null);
 
-    $this->postJson('/auth/google/one-tap', ['credential' => 'google-one-tap-id-token', 'locale' => 'uz'])->assertServerError();
+    match ($way) {
+        'email' => signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD),
+        'google' => signUpByGoogle($this, $page)->assertRedirectContains('/uz/dashboard'),
+        'one tap' => expect(signUpByOneTap($this, $page)->json('redirect'))->toBe(RETURN_DASHBOARD),
+    };
 
-    expect(RateLimiter::attempts('google-one-tap.registrations|127.0.0.1'))->toBe(1);
+    Exceptions::assertReported(RuntimeException::class);
+})->with(['email', 'google', 'one tap']);
+
+it('looks nothing up when another destination already decides', function (): void {
+    $page = 'http://localhost/uz/games/tug-of-war/'.returnSet()->uuid;
+    openFrom($this, '/uz/register', $page)->assertOk();
+    $this->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+    $lookups = 0;
+    DB::listen(function ($query) use (&$lookups): void {
+        $lookups += str_contains($query->sql, 'content_sets') ? 1 : 0;
+    });
+
+    signUpByEmail($this)->assertRedirect('http://localhost/uz/checkout?plan=premium');
+
+    expect($lookups)->toBe(0)
+        ->and(session()->has('post_register.game_path'))->toBeFalse();
 });
 
 it('returns to a tug of war demo only when the demo exists', function (bool $exists): void {
@@ -452,3 +474,67 @@ it('still sends the new account to an unpublished set it opened first, which ref
     signUpByEmail($this)->assertRedirect($page);
     $this->get($page)->assertForbidden();
 });
+
+it('returns the game in the language of the new account', function (string $way): void {
+    openFrom($this, '/ru/register', 'http://localhost/ru/games/flags')->assertOk();
+    $page = 'http://localhost/uz/games/flags';
+
+    match ($way) {
+        'email' => signUpByEmail($this)->assertRedirect($page),
+        'google' => signUpByGoogle($this, 'http://localhost/uz/register')->assertRedirect($page),
+        'one tap' => expect(signUpByOneTap($this, 'http://localhost/uz/register')->json('redirect'))->toBe($page),
+    };
+
+    expect($this->get($page)->assertOk()->getCookie('locale')?->getValue() ?? 'uz')->toBe('uz');
+})->with(['email', 'google', 'one tap']);
+
+it('leaves the address of a set as it was seen', function (string $route): void {
+    $path = route($route, ['locale' => 'ru', 'contentSet' => returnSet()], false);
+    openFrom($this, '/ru/register', 'http://localhost'.$path)->assertOk();
+
+    signUpByEmail($this)->assertRedirect('http://localhost'.$path);
+})->with(['games.show', 'games.tug-of-war.play']);
+
+const RETURN_PLAY_ROUTES = [
+    'games.tug-of-war.play' => GameContentService::GAME_TUG_OF_WAR,
+    'games.baraban.play' => GameContentService::GAME_BARABAN,
+    'games.match-pairs.play' => GameContentService::GAME_MATCH_PAIRS,
+    'games.grouping.play' => GameContentService::GAME_GROUPING,
+    'games.jeopardy.play' => GameContentService::GAME_JEOPARDY,
+    'games.tickets.play' => GameContentService::GAME_TICKETS,
+    'games.true-false.play' => GameContentService::GAME_TRUE_FALSE,
+    'games.odd-one-out.play' => GameContentService::GAME_ODD_ONE_OUT,
+];
+
+it('returns to the play page of an open set of every game', function (string $route): void {
+    $set = GameSetFactory::create(User::factory()->create(), RETURN_PLAY_ROUTES[$route], [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+    auth()->logout();
+    $page = route($route, ['locale' => 'uz', 'contentSet' => $set]);
+    openFrom($this, '/uz/register', $page)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($page);
+})->with(array_keys(RETURN_PLAY_ROUTES));
+
+it('knows a game key for exactly those play routes', function (): void {
+    expect((new ReflectionClass(RegistrationReturn::class))->getConstant('GAME_BY_PLAY_ROUTE'))->toBe(RETURN_PLAY_ROUTES);
+});
+
+it('treats a page it does not know as closed', function (): void {
+    $open = new ReflectionMethod(RegistrationReturn::class, 'openToAnyone');
+
+    expect($open->invoke(app(RegistrationReturn::class), [
+        'path' => '/uz/games/chess',
+        'route' => 'games.chess.hub',
+        'parameters' => ['locale' => 'uz'],
+    ]))->toBeFalse();
+});
+
+it('returns to no book while the library is off', function (string $suffix): void {
+    config()->set('edugames.library.enabled', false);
+    returnBook();
+    openFrom($this, '/uz/register', 'http://localhost/uz/library/return-book'.$suffix)->assertOk();
+
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with(['book page' => '', 'reader' => '/read']);
