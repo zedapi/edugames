@@ -37,8 +37,8 @@
     --mp-card-ratio: 1 / 1;
     --mp-card-text-min: 0.78rem;
     --mp-card-text-max: 1.5rem;
-    --mp-font-body: "Onest", "Segoe UI Variable", "Segoe UI", sans-serif;
-    --mp-font-display: "Onest", "Segoe UI Variable", "Segoe UI", sans-serif;
+    --mp-font-body: "Segoe UI Variable", "Segoe UI", sans-serif;
+    --mp-font-display: "Segoe UI Variable", "Segoe UI", sans-serif;
 }
 
 /* Dark theme. This page is JS-gated (the body is hidden until the bundle

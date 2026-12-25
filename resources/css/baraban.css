@@ -32,7 +32,7 @@
     --baraban-radius-lg: 16px;
     --baraban-radius-md: 12px;
     --baraban-radius-sm: 10px;
-    --baraban-font: "Onest", "Segoe UI", sans-serif;
+    --baraban-font: "Segoe UI", sans-serif;
     /* The empty wheel plate is canvas-drawn light in both themes, so text on it
        keeps light-theme colours; html.dark must not override these two. */
     --baraban-on-plate: #101828;

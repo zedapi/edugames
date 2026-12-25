@@ -589,7 +589,7 @@ class Wheel {
             ctx.textAlign = "right";
             ctx.textBaseline = "middle";
             ctx.fillStyle = "#ffffff";
-            ctx.font = `800 ${Math.max(14, width * 0.032)}px Onest, sans-serif`;
+            ctx.font = `800 ${Math.max(14, width * 0.032)}px sans-serif`;
             ctx.shadowColor = "transparent";
             ctx.shadowBlur = 0;
 
