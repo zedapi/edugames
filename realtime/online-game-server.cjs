@@ -19,6 +19,8 @@ const {
   authorizeSupportTicket,
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
+const { textOf } = require("./lib/client-text.cjs");
+const { createSocketHandler } = require("./lib/socket-handler.cjs");
 const {
   maskSpectatorEntry,
   maskSpectatorQuestions,
@@ -52,7 +54,7 @@ const envPath =
 dotenv.config({ path: envPath, quiet: true });
 
 function toInt(value, fallback, min, max) {
-  var num = parseInt(String(value == null ? "" : value), 10);
+  var num = parseInt(textOf(value), 10);
   if (!Number.isFinite(num)) num = fallback;
   if (typeof min === "number" && num < min) num = min;
   if (typeof max === "number" && num > max) num = max;
@@ -135,7 +137,7 @@ function buildDefaultCorsOrigins(values) {
 }
 
 function sanitizeTeamName(input, fallback) {
-  var text = String(input == null ? "" : input)
+  var text = textOf(input)
     .replace(/[<>]/g, "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s+/g, " ")
@@ -147,7 +149,7 @@ function sanitizeTeamName(input, fallback) {
 }
 
 function sanitizeRoomCode(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^0-9]/g, "")
     .slice(0, 6);
 }
@@ -175,7 +177,7 @@ const MATH_DIFFICULTY_LABELS = {
 };
 
 function normalizeRoomMode(value) {
-  var mode = String(value == null ? "" : value)
+  var mode = textOf(value)
     .toLowerCase()
     .trim();
   return ROOM_MODES.indexOf(mode) >= 0 ? mode : "subject";
@@ -184,21 +186,21 @@ function normalizeRoomMode(value) {
 // An unknown or absent visibility is private: the least-privileged sibling, so a
 // malformed payload can never publish a room.
 function normalizeRoomVisibility(value) {
-  var visibility = String(value == null ? "" : value)
+  var visibility = textOf(value)
     .toLowerCase()
     .trim();
   return ROOM_VISIBILITIES.indexOf(visibility) >= 0 ? visibility : "private";
 }
 
 function normalizeContentLanguage(value) {
-  var text = String(value == null ? "" : value)
+  var text = textOf(value)
     .toLowerCase()
     .trim();
   return /^[a-z]{2}$/.test(text) ? text : "";
 }
 
 function normalizeOpponentType(value) {
-  var type = String(value == null ? "" : value)
+  var type = textOf(value)
     .toLowerCase()
     .trim();
   return OPPONENT_TYPES.indexOf(type) >= 0 ? type : "human";
@@ -215,7 +217,7 @@ function normalizeMathOperations(list) {
   var out = [];
   var seen = new Set();
   input.forEach(function (item) {
-    var op = String(item == null ? "" : item).trim();
+    var op = textOf(item).trim();
     if (MATH_OPERATIONS.indexOf(op) === -1) return;
     if (seen.has(op)) return;
     seen.add(op);
@@ -225,7 +227,7 @@ function normalizeMathOperations(list) {
 }
 
 function normalizeMathDifficulty(value) {
-  var safe = String(value == null ? "" : value)
+  var safe = textOf(value)
     .toLowerCase()
     .trim();
   return MATH_DIFFICULTIES.indexOf(safe) >= 0 ? safe : "1";
@@ -1185,7 +1187,7 @@ function normalizeLobbyFilters(payload) {
   var source = payload && typeof payload === "object" ? payload : {};
   var filters =
     source.filters && typeof source.filters === "object" ? source.filters : {};
-  var mode = String(filters.mode == null ? "" : filters.mode)
+  var mode = textOf(filters.mode)
     .toLowerCase()
     .trim();
   var timeLimit = filters.timeLimitSec;
@@ -1197,7 +1199,7 @@ function normalizeLobbyFilters(payload) {
         ? null
         : toInt(timeLimit, -1, -1, 600),
     language: normalizeContentLanguage(filters.language),
-    cursor: String(source.cursor == null ? "" : source.cursor)
+    cursor: textOf(source.cursor)
       .trim()
       .slice(0, 64),
   };
@@ -1246,7 +1248,7 @@ function readLobbyPage(filters) {
 }
 
 function normalizeSupportPublicId(value) {
-  var text = String(value == null ? "" : value)
+  var text = textOf(value)
     .trim()
     .toLowerCase();
   if (!/^[a-f0-9-]{36}$/i.test(text)) return "";
@@ -1254,7 +1256,7 @@ function normalizeSupportPublicId(value) {
 }
 
 function normalizeSupportDateTime(value) {
-  var text = String(value == null ? "" : value).trim();
+  var text = textOf(value).trim();
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) {
     return text;
   }
@@ -1524,7 +1526,7 @@ function hitRateLimit(socket, eventName, ack) {
 }
 
 function sanitizeInviteToken(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 80);
 }
@@ -1569,7 +1571,7 @@ function clearRoomInviteTokens(roomCode) {
 }
 
 function sanitizeWatchToken(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 96);
 }
@@ -3690,6 +3692,19 @@ const realtimeAuthSweep = setInterval(function () {
 }, 30000);
 realtimeAuthSweep.unref();
 
+const HANDLER_FAILURE_ERROR = "Realtime ulanishda xatolik yuz berdi.";
+
+const on = createSocketHandler({
+  log: function (event, message) {
+    logServerError("handler:" + event, message);
+  },
+  failure: {
+    ok: false,
+    error: HANDLER_FAILURE_ERROR,
+    error_code: "server_error",
+  },
+});
+
 io.on("connection", function (socket) {
   var session = socket.data.session;
   var identityId = socket.data.identityId;
@@ -3701,12 +3716,12 @@ io.on("connection", function (socket) {
     expiresAt: toInt(session.exp, 0, 0),
   });
 
-  socket.on("session:refresh", function (payload, ack) {
+  on(socket, "session:refresh", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "session:refresh", reply)) return;
 
     var verified = verifySocketToken(
-      String(payload && payload.token ? payload.token : ""),
+      textOf(payload && payload.token),
     );
     if (!verified.ok || !sameSocketIdentity(session, verified.session)) {
       reply({
@@ -3776,7 +3791,7 @@ io.on("connection", function (socket) {
     );
   }
 
-  socket.on("notifications:subscribe", async function (payload, ack) {
+  on(socket, "notifications:subscribe", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:subscribe", reply)) return;
 
@@ -3813,7 +3828,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("notifications:ack", function (payload, ack) {
+  on(socket, "notifications:ack", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:ack", reply)) return;
 
@@ -3838,14 +3853,14 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("notifications:unsubscribe", function (_payload, ack) {
+  on(socket, "notifications:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:unsubscribe", reply)) return;
     removeNotificationSubscription(socket.id);
     reply({ ok: true });
   });
 
-  socket.on("support:subscribe", async function (payload, ack) {
+  on(socket, "support:subscribe", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "support:subscribe", reply)) return;
 
@@ -3932,14 +3947,14 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("support:unsubscribe", function (_payload, ack) {
+  on(socket, "support:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "support:unsubscribe", reply)) return;
     removeSupportSubscription(socket.id);
     reply({ ok: true });
   });
 
-  socket.on("host:subjects:list", async function (_payload, ack) {
+  on(socket, "host:subjects:list", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "host:subjects:list", reply)) return;
 
@@ -3956,7 +3971,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("room:invite:create", function (_payload, ack) {
+  on(socket, "room:invite:create", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:invite:create", reply)) return;
 
@@ -4004,11 +4019,11 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:resolve", function (payload, ack) {
+  on(socket, "room:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:resolve", reply)) return;
 
-    var code = String(payload && payload.code ? payload.code : "")
+    var code = textOf(payload && payload.code)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (!code || code.length !== 6) {
@@ -4057,7 +4072,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("invite:resolve", function (payload, ack) {
+  on(socket, "invite:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "invite:resolve", reply)) return;
 
@@ -4101,7 +4116,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:watch:create", function (_payload, ack) {
+  on(socket, "room:watch:create", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:watch:create", reply)) return;
 
@@ -4134,7 +4149,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("watch:resolve", function (payload, ack) {
+  on(socket, "watch:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "watch:resolve", reply)) return;
 
@@ -4171,7 +4186,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:watch:join", function (payload, ack) {
+  on(socket, "room:watch:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:watch:join", reply)) return;
 
@@ -4245,7 +4260,7 @@ io.on("connection", function (socket) {
   // half on, an unregistered handler never acks and the section holds its
   // loading block forever. lobbyAccessError() resolves the flag before any
   // directory work, so an off server costs one refusal and no listing.
-  socket.on("lobby:subscribe", function (payload, ack) {
+  on(socket, "lobby:subscribe", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:subscribe", reply)) return;
 
@@ -4268,7 +4283,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("lobby:unsubscribe", function (_payload, ack) {
+  on(socket, "lobby:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:unsubscribe", reply)) return;
 
@@ -4280,7 +4295,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("lobby:page", function (payload, ack) {
+  on(socket, "lobby:page", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:page", reply)) return;
 
@@ -4299,7 +4314,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:create", async function (payload, ack) {
+  on(socket, "room:create", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:create", reply)) return;
 
@@ -4375,7 +4390,9 @@ io.on("connection", function (socket) {
 
       if (createMode === "math") {
         var mathPayload =
-          payload && typeof payload.math === "object" ? payload.math : {};
+          payload && payload.math && typeof payload.math === "object"
+            ? payload.math
+            : {};
         var operations = normalizeMathOperations(mathPayload.operations);
         if (!operations.length) {
           operations = ["+"];
@@ -4593,7 +4610,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("room:join", function (payload, ack) {
+  on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
     var existingPresence = socketPresence.get(socket.id);
@@ -4702,7 +4719,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:joinByInvite", function (payload, ack) {
+  on(socket, "room:joinByInvite", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:joinByInvite", reply)) return;
 
@@ -4811,7 +4828,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:sync", function (_payload, ack) {
+  on(socket, "room:sync", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:sync", reply)) return;
 
@@ -4830,7 +4847,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:ready", function (payload, ack) {
+  on(socket, "room:ready", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:ready", reply)) return;
     var info = ensureSocketInRoom(socket, "guest");
@@ -4858,7 +4875,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, state: makeState(room) });
   });
 
-  socket.on("room:start", function (_payload, ack) {
+  on(socket, "room:start", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:start", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4909,7 +4926,7 @@ io.on("connection", function (socket) {
     emitTick(room);
     reply({ ok: true, state: makeState(room) });
   });
-  socket.on("room:rematch", async function (_payload, ack) {
+  on(socket, "room:rematch", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:rematch", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4973,7 +4990,7 @@ io.on("connection", function (socket) {
     emitTick(room);
     reply({ ok: true, state: makeState(room) });
   });
-  socket.on("room:resume", function (_payload, ack) {
+  on(socket, "room:resume", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:resume", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4999,7 +5016,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, state: makeState(room) });
   });
 
-  socket.on("voice:toggle", function (payload, ack) {
+  on(socket, "voice:toggle", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "voice:toggle", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5044,7 +5061,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, enabled: enabled });
   });
 
-  socket.on("voice:signal", function (payload, ack) {
+  on(socket, "voice:signal", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "voice:signal", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5080,12 +5097,15 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var data = payload && typeof payload.data === "object" ? payload.data : {};
+    var data =
+      payload && payload.data && typeof payload.data === "object"
+        ? payload.data
+        : {};
     var outbound = {};
 
     if (data.description && typeof data.description === "object") {
-      var descType = String(data.description.type || "").toLowerCase();
-      var descSdp = String(data.description.sdp || "");
+      var descType = textOf(data.description.type).toLowerCase();
+      var descSdp = textOf(data.description.sdp);
       if (
         (descType === "offer" || descType === "answer") &&
         descSdp &&
@@ -5099,11 +5119,11 @@ io.on("connection", function (socket) {
     }
 
     if (data.candidate && typeof data.candidate === "object") {
-      var candValue = String(data.candidate.candidate || "");
+      var candValue = textOf(data.candidate.candidate);
       if (candValue && candValue.length <= 4000) {
         outbound.candidate = {
           candidate: candValue,
-          sdpMid: String(data.candidate.sdpMid || "").slice(0, 120),
+          sdpMid: textOf(data.candidate.sdpMid).slice(0, 120),
           sdpMLineIndex: toInt(data.candidate.sdpMLineIndex, 0, 0, 1000),
         };
       }
@@ -5121,7 +5141,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("game:answer", function (payload, ack) {
+  on(socket, "game:answer", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "game:answer", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5153,9 +5173,7 @@ io.on("connection", function (socket) {
 
     var seq = toInt(payload && payload.seq, 0, 0);
     var optionIndex = toInt(payload && payload.optionIndex, -1, -1, 10);
-    var actionId = String(
-      payload && payload.actionId ? payload.actionId : "",
-    ).slice(0, 64);
+    var actionId = textOf(payload && payload.actionId).slice(0, 64);
 
     if (actionId && actionId === player.lastActionId) {
       reply({ ok: true, duplicate: true });
@@ -5187,7 +5205,8 @@ io.on("connection", function (socket) {
 
   // O-92: public-room report before the directory flag may flip. The server
   // names the other seat; the client only chooses a fixed reason code.
-  socket.on(
+  on(
+    socket,
     "room:report",
     createRoomReportHandler({
       socket: socket,
@@ -5204,7 +5223,7 @@ io.on("connection", function (socket) {
     }),
   );
 
-  socket.on("room:leave", function (_payload, ack) {
+  on(socket, "room:leave", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:leave", reply)) return;
 
@@ -5278,7 +5297,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("room:close", async function (_payload, ack) {
+  on(socket, "room:close", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:close", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5332,7 +5351,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("disconnect", function () {
+  on(socket, "disconnect", function () {
     clearSocketEventRate(socket.id);
     removeNotificationSubscription(socket.id);
     removeSupportSubscription(socket.id);
@@ -5517,8 +5536,14 @@ process.on("SIGTERM", function () {
 });
 
 process.on("uncaughtException", function (err) {
-  logServerError("uncaughtException", err);
-  process.exit(1);
+  try {
+    logServerError("uncaughtException", err);
+    rooms.forEach(function (room) {
+      deadLetterMatch(room, "uncaught_exception");
+    });
+  } finally {
+    process.exit(1);
+  }
 });
 
 process.on("unhandledRejection", function (reason) {

@@ -1,5 +1,7 @@
 "use strict";
 
+const { textOf } = require("./client-text.cjs");
+
 const REASON_CODES = Object.freeze([
   "inappropriate_name",
   "inappropriate_behaviour",
@@ -17,7 +19,7 @@ const COLUMNS = [
 ];
 
 function normalizeReasonCode(value) {
-  var code = String(value == null ? "" : value)
+  var code = textOf(value)
     .trim()
     .toLowerCase();
   return REASON_CODES.indexOf(code) >= 0 ? code : "";
