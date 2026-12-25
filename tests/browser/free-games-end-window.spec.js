@@ -6,7 +6,7 @@ import {
 
 const WINDOW = '#resultWindow';
 const MATCH = '#mpResultWindow';
-const SIZES = [[320, 568], [390, 844], [740, 360], [1366, 768]];
+const SIZES = [[320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 const REFUSED = { '/rankings': { status: 503, body: {} } };
 
 const presses = (page) => page.evaluate(() => window.__presses);
@@ -151,7 +151,7 @@ test.describe('free games: the end of a round', () => {
         await expect(page.locator('#result-restart-btn')).toBeFocused();
         await expect(page.locator('#result-games-link')).toHaveAttribute('href', /\/ru\/games$/);
         expect(requests.filter(({ method, path }) => method === 'POST' && path.endsWith('/rankings'))).toHaveLength(1);
-        await expectWholeAtEverySize(page, WINDOW, [...SIZES, [390, 664]]);
+        await expectWholeAtEverySize(page, WINDOW);
         await page.setViewportSize({ width: 320, height: 568 });
         expect(await page.locator(`${WINDOW} .game-result__fact`).evaluateAll((facts) => new Set(facts.map((item) => item.offsetTop)).size), 'the facts share one row').toBe(1);
 

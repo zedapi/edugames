@@ -4,7 +4,7 @@ import { gamePages, openGame } from './support/game-pages.mjs';
 const WINDOW = '#finishModal';
 const PANEL = '#viewControlsPanel';
 const CELL = 'button.zk-value-cell:not(.used)';
-const SIZES = [[320, 480], [320, 568], [390, 844], [740, 360], [1366, 768]];
+const SIZES = [[320, 480], [320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 const SIX = [10000, 700, 400, 100, 0, -500].map((score, index) => ({ name: `${index + 1}-jamoa Buyuk ipak yo'lining bilimdonlari`.slice(0, 40), score }));
 
 const open = (page, options = {}) => openGame(page, { game: 'jeopardy', answer: { '/plays': { ok: true } }, ...options });

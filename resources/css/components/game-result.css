@@ -426,7 +426,7 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
   flex: none;
 }
 
-@media (max-height: 640px) {
+@media (max-height: 700px) {
   .game-result__window {
     gap: 16px;
   }
@@ -436,6 +436,18 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
     height: 44px;
   }
 
+  .game-result__action {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 479.98px) and (max-height: 700px) {
+  .game-result:has(.game-result__facts) .game-result__trophy {
+    display: none;
+  }
+}
+
+@media (max-height: 640px) {
   .game-result__title {
     font-size: 28px;
   }
@@ -455,10 +467,6 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
 
   .game-result__score {
     font-size: 30px;
-  }
-
-  .game-result__action {
-    min-height: 48px;
   }
 
   .game-result__choices {
@@ -812,7 +820,9 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
   .game-result__art > * {
     max-height: 96px;
   }
+}
 
+@media (max-height: 700px) {
   .game-result__total,
   .game-result__facts {
     margin-top: 6px;

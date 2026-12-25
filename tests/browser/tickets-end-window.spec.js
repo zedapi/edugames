@@ -3,7 +3,7 @@ import { gamePages, openGame } from './support/game-pages.mjs';
 
 const WINDOW = '#tkResultWindow';
 const PANEL = '#tkViewPanel';
-const SIZES = [[320, 568], [390, 844], [740, 360], [1366, 768]];
+const SIZES = [[320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 
 const open = (page, options = {}) => openGame(page, { game: 'tickets', answer: { '/plays': { ok: true } }, ...options });
 const cards = (page) => page.locator('.tk-card:visible');

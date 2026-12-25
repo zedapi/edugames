@@ -495,9 +495,3 @@
         justify-content: space-between;
     }
 }
-
-@media (max-width: 479.98px) and (max-height: 700px) {
-    .free-game-page[data-game="flags"] .game-result__trophy {
-        display: none;
-    }
-}

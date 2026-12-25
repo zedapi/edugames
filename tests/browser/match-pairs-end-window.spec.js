@@ -3,7 +3,7 @@ import { gamePages, openGame } from './support/game-pages.mjs';
 
 const WINDOW = '#mpWinModal';
 const PANEL = '#mpViewControlsPanel';
-const SIZES = [[320, 568], [390, 844], [740, 360], [1366, 768]];
+const SIZES = [[320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 
 const open = async (page, { pairs = 1, still = true, ...options } = {}) => {
     await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });

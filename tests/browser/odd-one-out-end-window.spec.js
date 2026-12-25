@@ -7,7 +7,7 @@ const FORM = `${WINDOW} [data-rank-form]`;
 const STATUS = `${WINDOW} [data-rank-status]`;
 const ADVANCE_MS = 1300;
 const QUESTIONS = 4;
-const SIZES = [[320, 568], [390, 844], [740, 360], [1366, 768]];
+const SIZES = [[320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 const RANKINGS = Array.from({ length: 10 }, (_, index) => ({ rank: index + 1, username: index === 3 ? 'Aziza' : `Player ${index + 1}`, score: 10 - index, time: 30 + index }));
 const SAVED = { data: { ranked: true, updated: true, duration: 80, rankings: RANKINGS, personal_best: { username: 'Aziza', score: 7, time: 33 } } };
 
