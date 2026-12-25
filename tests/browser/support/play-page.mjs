@@ -52,12 +52,15 @@ export const translate = (key) => {
     return match ? match[2].replace(/\\(['"])/g, '$1') : key;
 };
 
+const mediaUrl = (source) => `/assets/${JSON.parse(read('public/assets/media-manifest.json'))[source] ?? source}`;
+
 const renderBlade = (source) => expandResultWindow(expandPlayTopbar(source, translate), translate)
     .replace(/\{\{--[\s\S]*?--\}\}/g, '')
     .replace(/\{!![\s\S]*?!!\}/g, '')
     .replace(/@json\(\\App\\Support\\LegalDocuments[^;]*;/g, "'2026-01-01';")
     .replace(/@php[\s\S]*?@endphp/g, '')
     .replace(/\{\{\s*__\('([^']+)'[^}]*\}\}/g, (_, key) => translate(key))
+    .replace(/\{\{\s*\\App\\Support\\MediaAsset::url\('([^']+)'\)\s*\}\}/g, (_, source) => mediaUrl(source))
     .replace(/\{\{[\s\S]*?\}\}/g, '')
     .replace(/^\s*@(if|elseif|else|endif|foreach|endforeach|include|auth|endauth)\b.*$/gm, '')
     .replace(/<x-menu\.icon\s+name="[^"]*"([^>]*?)\s*\/>/g, '<svg viewBox="0 0 24 24" width="24" height="24"$1></svg>');

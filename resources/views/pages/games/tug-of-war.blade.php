@@ -33,7 +33,13 @@
     <meta property="twitter:title" content="{{ $seoTitle }}">
     <meta property="twitter:description" content="{{ $seoDescription }}">
     @include('partials.seo-alternates')
+@isset($seo['json_ld'])
+    <script type="application/ld+json">
+        {!! json_encode($seo['json_ld'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) !!}
+    </script>
+@endisset
     @include('partials.app-icons')
+    @include('partials.service-worker')
     @include('partials.mathjax-head')
     @include('partials.analytics-head')
 
@@ -421,10 +427,8 @@
 
                     <div class="arena">
                         <div class="center-line"></div>
-                        <div class="rope-container" id="ropeContainer">
-                            <video id="ropeVideo" autoplay loop muted playsinline>
-                                <source src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" type="video/mp4">
-                            </video>
+                        <div class="rope-container" id="ropeContainer" aria-hidden="true">
+                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" loop muted playsinline></video>
                         </div>
 
                         <div id="win-video" class="win-video-wrap" style="display:none;" aria-hidden="true">

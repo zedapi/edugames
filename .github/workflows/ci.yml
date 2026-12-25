@@ -413,7 +413,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
       - name: Checkout
@@ -483,7 +483,7 @@ jobs:
 
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser -- --shard=${{ matrix.shard }}/5
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/8
 
   browser:
     needs: [scope, browser-shard]
