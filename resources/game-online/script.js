@@ -20,11 +20,12 @@
   var resolveDisplayedWinner =
     typeof window.resolveGameOnlineWinner === "function"
       ? window.resolveGameOnlineWinner
-      : function (serverWinner, hostScore, guestScore) {
+      : function (serverWinner, hostScore, guestScore, finishReason) {
           var winner = String(serverWinner || "");
           if (winner === "host" || winner === "guest" || winner === "draw") {
             return winner;
           }
+          if (finishReason === "unfinished") return "";
           var host = Number(hostScore || 0);
           var guest = Number(guestScore || 0);
           if (host === guest) return "draw";
@@ -85,6 +86,8 @@
     sessionExpiredNotified: false,
     tokenRotationTimer: null,
     tokenRotationFailures: 0,
+    refusedReconnectTimer: null,
+    refusedReconnectCount: 0,
     pendingInviteToken: String(cfg.inviteToken || "").trim(),
     pendingInviteMeta: null,
     inviteData: null,
@@ -4486,23 +4489,21 @@
     }
   }
 
+  function isVoiceAllowed() {
+    return !!(state.roomState && state.roomState.voiceAllowed === true);
+  }
+
   function updateVoiceControls() {
     var side = getYouSide();
     var playerMode = isPlayerSide(side);
-    // Voice chat is peer-to-peer between two humans; a bot opponent has no
-    // socket, so hide the control entirely in bot rooms.
-    var botOpponent = !!(state.roomState && state.roomState.opponentType === "bot");
-    // D-3(a): voice is off in a public room, so the control is never rendered
-    // alongside a server refusal it cannot satisfy.
-    var publicRoom = isPublicRoom(state.roomState);
+    var voiceAllowed = isVoiceAllowed();
     if (els.voiceControls) {
       els.voiceControls.classList.toggle(
         "hidden",
         !playerMode ||
           !state.roomCode ||
           state.spectatorMode ||
-          botOpponent ||
-          publicRoom,
+          !voiceAllowed,
       );
     }
 
@@ -4510,8 +4511,7 @@
       !playerMode ||
       state.spectatorMode ||
       !state.roomCode ||
-      botOpponent ||
-      publicRoom
+      !voiceAllowed
     ) {
       if (els.voiceToggleBtn) {
         els.voiceToggleBtn.classList.remove("is-on");
@@ -4608,6 +4608,16 @@
     }
     state.socket.emit("voice:toggle", { enabled: !!enabled }, function (res) {
       done(res || null);
+    });
+  }
+
+  function requestVoicePermission() {
+    return new Promise(function (resolve) {
+      state.socket
+        .timeout(LOBBY_ACK_TIMEOUT_MS)
+        .emit("voice:toggle", { enabled: false }, function (err, res) {
+          resolve(err ? null : res);
+        });
     });
   }
 
@@ -4812,7 +4822,7 @@
     var oppSide = side === "host" ? "guest" : "host";
     var opp = players && players[oppSide] ? players[oppSide] : null;
 
-    if (!self || !self.connected) {
+    if (!self || !self.connected || !room.voiceAllowed) {
       state.voiceEnabled = false;
       state.peerVoiceEnabled = false;
       stopVoicePeerConnection();
@@ -4861,11 +4871,21 @@
       showAlert("error", "Socket ulanmagan.");
       return;
     }
+    if (!isVoiceAllowed()) return;
 
     state.voiceBusy = true;
     updateVoiceControls();
     try {
+      var permission = await requestVoicePermission();
+      if (!permission || !permission.ok) {
+        showAlert("error", (permission && permission.error) || "Voice yoqilmadi.");
+        return;
+      }
       await ensureVoiceLocalStream();
+      if (!isVoiceAllowed()) {
+        stopVoiceLocalStream();
+        return;
+      }
       ensureVoicePeerConnection();
       state.voiceEnabled = true;
       emitVoiceToggle(true, function (res) {
@@ -5148,6 +5168,7 @@
     removeWinnerOverlay();
 
     var isDraw = winnerSide === "draw";
+    var isDecided = winnerSide === "host" || winnerSide === "guest";
     var players = room && room.players ? room.players : {};
     var hostS = players.host ? players.host.score || 0 : 0;
     var guestS = players.guest ? players.guest.score || 0 : 0;
@@ -5162,12 +5183,14 @@
 
     var winnerName = isDraw
       ? translateText("Durang")
-      : winnerSide === "host"
-        ? hName
-        : gName;
+      : !isDecided
+        ? translateText("O'yin yarim qoldi, g'olib yo'q")
+        : winnerSide === "host"
+          ? hName
+          : gName;
 
     if (els.winnerCaptionText) {
-      if (isDraw) {
+      if (!isDecided) {
         els.winnerCaptionText.textContent = translateText("O'yin natijasi");
       } else {
         els.winnerCaptionText.textContent = translateText("G'olib");
@@ -5183,7 +5206,7 @@
 
     if (els.winnerModalHeader) {
       els.winnerModalHeader.classList.toggle("is-guest", winnerSide === "guest");
-      els.winnerModalHeader.classList.toggle("is-draw", isDraw);
+      els.winnerModalHeader.classList.toggle("is-draw", !isDecided);
     }
     if (els.winnerHostCol) {
       els.winnerHostCol.classList.toggle("is-winner", winnerSide === "host");
@@ -5205,7 +5228,7 @@
       els.guestScore.classList.toggle("is-winner", winnerSide === "guest");
     }
 
-    if (isDraw) {
+    if (!isDecided) {
       hideWinVideos();
       showArenaMainVideo();
     } else {
@@ -5773,7 +5796,12 @@
         room.players && room.players.host ? Number(room.players.host.score || 0) : 0;
       var guestScore =
         room.players && room.players.guest ? Number(room.players.guest.score || 0) : 0;
-      var winner = resolveDisplayedWinner(room.winner, hostScore, guestScore);
+      var winner = resolveDisplayedWinner(
+        room.winner,
+        hostScore,
+        guestScore,
+        room.finishReason,
+      );
       var finishedSignature =
         String(room.code || state.roomCode || "") +
         "|" +
@@ -6018,6 +6046,23 @@
     }, 350);
   }
 
+  function clearRefusedReconnect() {
+    clearTimeout(state.refusedReconnectTimer);
+    state.refusedReconnectTimer = null;
+    state.refusedReconnectCount = 0;
+  }
+
+  function scheduleRefusedReconnect() {
+    var socket = state.socket;
+    if (!socket || socket.active) return;
+    clearTimeout(state.refusedReconnectTimer);
+    var delay = Math.min(60000, 5000 * Math.pow(2, state.refusedReconnectCount));
+    state.refusedReconnectCount += 1;
+    state.refusedReconnectTimer = setTimeout(function () {
+      if (state.socket === socket && !socket.connected) socket.connect();
+    }, delay * (1 + Math.random()));
+  }
+
   function requestHostSubjects() {
     if (!els.subjectSelect) return;
     if (!state.socket || !state.socket.connected || !state.authenticated)
@@ -6107,6 +6152,7 @@
       showAlert("", "");
       state.sessionExpiredNotified = false;
       state.originFallbackTried = false;
+      clearRefusedReconnect();
       if (state.spectatorMode) {
         resolvePendingWatchToken();
       } else {
@@ -6159,6 +6205,7 @@
         }
       } else {
         setConnectionState("connecting", "Realtime serverga ulanmoqda");
+        scheduleRefusedReconnect();
       }
     });
 
@@ -6284,7 +6331,7 @@
       var winner = String(payload.winner || "");
       var hs = Number(payload && payload.scores ? payload.scores.host || 0 : 0);
       var gs = Number(payload && payload.scores ? payload.scores.guest || 0 : 0);
-      winner = resolveDisplayedWinner(winner, hs, gs);
+      winner = resolveDisplayedWinner(winner, hs, gs, payload.reason);
 
       playMatchEndSound(winner);
       pauseBackgroundMusic(false);
@@ -6304,6 +6351,7 @@
         }
         state.roomState.status = "finished";
         state.roomState.winner = winner;
+        state.roomState.finishReason = payload.reason;
       }
 
       state.lastFinishedSignature =

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\MediaAsset;
 use App\Services\Media\CdnMediaClient;
+use App\Services\Media\CdnTimeBudget;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,9 +21,11 @@ class DeleteCdnObject implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
+    private const CDN_SECONDS = 60;
+
     public int $tries = 8;
 
-    public int $timeout = 60;
+    public int $timeout = 75;
 
     public function __construct(
         public readonly string $cdnUuid,
@@ -56,7 +59,7 @@ class DeleteCdnObject implements ShouldQueue
             throw new RuntimeException('cdn_media_not_configured');
         }
 
-        $cdn->deleteByUuid($this->cdnUuid, $this->userId);
+        app(CdnTimeBudget::class)->within(self::CDN_SECONDS, fn () => $cdn->deleteByUuid($this->cdnUuid, $this->userId));
     }
 
     /**

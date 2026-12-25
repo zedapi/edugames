@@ -36,6 +36,8 @@ class OrganizationMember extends Model
 
     public const RELEASE_LICENCE_EXPIRED = 'licence_expired';
 
+    public const RELEASE_EXPIRED_WHILE_SUSPENDED = 'expired_while_suspended';
+
     protected $fillable = [
         'organization_id',
         'user_id',
@@ -139,5 +141,17 @@ class OrganizationMember extends Model
     public function hasLiveSeat(): bool
     {
         return SeatStatus::normalize($this->seat_status) === SeatStatus::Active;
+    }
+
+    public function expiredWhileSuspended(): bool
+    {
+        return SeatStatus::normalize($this->seat_status) === SeatStatus::Removed
+            && $this->seat_released_reason === self::RELEASE_EXPIRED_WHILE_SUSPENDED;
+    }
+
+    public function awaitsResume(): bool
+    {
+        return SeatStatus::normalize($this->seat_status) === SeatStatus::Suspended
+            || $this->expiredWhileSuspended();
     }
 }

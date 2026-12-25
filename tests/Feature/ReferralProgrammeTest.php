@@ -11,8 +11,11 @@ use App\Services\Admin\AdminSettingsService;
 use App\Services\Materials\MaterialUsageService;
 use App\Services\Referrals\ReferralService;
 use Database\Seeders\PlansSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Tests\Feature\Billing\RowLockQueryLog;
 
 uses(RefreshDatabase::class);
 
@@ -296,6 +299,18 @@ it('11: refuses a second invite from the same mailbox alias', function (): void 
         ->and($referral->rejected_reason)->toBe(Referral::REASON_SELF);
 });
 
+it('11a: reads both Gmail domains as one mailbox', function (): void {
+    $service = app(ReferralService::class);
+    $referrer = referrerWithCode();
+    invite($referrer, 'colleague@gmail.com');
+    $second = invite($referrer, 'colle.ague@googlemail.com');
+
+    expect(Referral::query()->where('invitee_user_id', $second->getKey())->value('rejected_reason'))
+        ->toBe(Referral::REASON_SELF)
+        ->and($service->sameMailbox('teacher@googlemail.com', 'teacher@gmail.com'))->toBeTrue()
+        ->and($service->sameMailbox('teacher@example.com', 'teacher@gmail.com'))->toBeFalse();
+});
+
 it('12: an account can be referred only once, by one person', function (): void {
     $first = referrerWithCode();
     $second = referrerWithCode();
@@ -425,6 +440,65 @@ it('19: stops granting at the daily cap', function (): void {
 
     expect(Referral::query()->where('invitee_user_id', $second->getKey())->value('rejected_reason'))
         ->toBe(Referral::REASON_CAPPED);
+});
+
+it('19a: counts the caps and stores the outcome under the referrer lock, then settles', function (): void {
+    $referrer = referrerWithCode();
+    $invitee = invite($referrer, verified: false);
+    $outside = DB::transactionLevel();
+    $levels = [];
+    DB::listen(function (QueryExecuted $query) use (&$levels): void {
+        $levels[] = [$query->sql, DB::transactionLevel()];
+    });
+
+    $statements = RowLockQueryLog::capture(
+        fn () => $invitee->forceFill(['email_verified_at' => now()])->save(),
+    );
+
+    $position = function (string $pattern) use ($statements): int {
+        $found = array_keys(array_filter($statements, fn (string $sql): bool => preg_match($pattern, $sql) === 1));
+        expect($found)->not->toBeEmpty($pattern);
+
+        return $found[0];
+    };
+
+    $lock = $position('#^select \* from "users".*/\* for update \*/$#');
+    $count = $position('#^select count\(\*\) as aggregate from "referrals"#');
+    $save = $position('#^update "referrals" set "status"#');
+    $reward = $position('#^insert into "referral_rewards"#');
+    $level = fn (int $at): int => $levels[$at][1];
+
+    expect($lock)->toBeLessThan($count)
+        ->and($count)->toBeLessThan($save)
+        ->and($save)->toBeLessThan($reward)
+        ->and($level($lock))->toBe($outside + 1)
+        ->and($level($count))->toBe($outside + 1)
+        ->and($level($save))->toBe($outside + 1)
+        ->and(collect(array_slice($levels, $save + 1, $reward - $save - 1))
+            ->contains(fn (array $entry): bool => str_ends_with($entry[0], RowLockQueryLog::MARKER)
+                && str_starts_with($entry[0], 'select * from "users"')))->toBeTrue();
+});
+
+it('19b: leaves a referral another request has already decided', function (): void {
+    $referrer = referrerWithCode();
+    $invitee = invite($referrer, verified: false);
+    $decided = false;
+    DB::listen(function (QueryExecuted $query) use (&$decided, $invitee): void {
+        if (! $decided && preg_match('#^select \* from "referrals" where "invitee_user_id"#', $query->sql) === 1) {
+            $decided = true;
+            DB::table('referrals')->where('invitee_user_id', $invitee->getKey())
+                ->update(['status' => 'rejected', 'rejected_reason' => 'capped']);
+        }
+    });
+
+    $invitee->forceFill(['email_verified_at' => now()])->save();
+
+    $referral = Referral::query()->where('invitee_user_id', $invitee->getKey())->sole();
+
+    expect($decided)->toBeTrue()
+        ->and($referral->status)->toBe('rejected')
+        ->and($referral->rejected_reason)->toBe('capped')
+        ->and(ReferralReward::query()->count())->toBe(0);
 });
 
 it('20: a ban voids a qualified referral without clawing back what was granted', function (): void {

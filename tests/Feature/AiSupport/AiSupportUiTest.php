@@ -7,7 +7,6 @@ use App\Models\AiSupportSession;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Testing\TestAction;
@@ -101,7 +100,7 @@ it('refuses feedback from anyone but the owner, under impersonation, or with an 
     $this->actingAs($this->staff)->postJson('/uz/support/'.$ticket->public_id.'/ai-feedback', ['feedback' => 'helped'])->assertForbidden();
     $this->actingAs($this->user)->postJson('/uz/support/'.$ticket->public_id.'/ai-feedback', ['feedback' => 'love'])->assertUnprocessable();
 
-    $this->partialMock(AdminImpersonationService::class, fn ($mock) => $mock->shouldReceive('isActive')->andReturn(true));
+    $this->withSession(impersonationSession(User::factory()->create(), $this->user));
     $this->actingAs($this->user)->postJson('/uz/support/'.$ticket->public_id.'/ai-feedback', ['feedback' => 'helped'])->assertStatus(403);
 
     expect(AiSupportSession::query()->where('ticket_id', $ticket->getKey())->value('state'))->toBe(AiSupportSession::STATE_AI_ACTIVE);
@@ -124,7 +123,7 @@ it('UI-03 hides the feedback buttons from an impersonating admin', function (): 
     Ai::enable();
     Ai::fakeAnswer();
     $ticket = Ai::createTicket($this->user);
-    $this->partialMock(AdminImpersonationService::class, fn ($mock) => $mock->shouldReceive('isActive')->andReturn(true));
+    $this->withSession(impersonationSession(User::factory()->create(), $this->user));
 
     $config = aiPageConfig($this->actingAs($this->user)->get('/uz/support/'.$ticket->public_id)->assertOk()->getContent());
 

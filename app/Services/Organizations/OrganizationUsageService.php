@@ -99,7 +99,7 @@ class OrganizationUsageService
         }
 
         $handle = fopen('php://temp', 'r+');
-        fputcsv($handle, $header);
+        fputcsv($handle, $header, ',', '"', '');
 
         foreach ($summary['rows'] as $row) {
             $line = [
@@ -115,7 +115,7 @@ class OrganizationUsageService
                 $line[] = $limit === null ? (string) $used : $used.'/'.$limit;
             }
 
-            fputcsv($handle, $line);
+            fputcsv($handle, $line, ',', '"', '');
         }
 
         rewind($handle);
@@ -127,12 +127,13 @@ class OrganizationUsageService
 
     /**
      * A member name is user input, and Excel and Sheets execute a cell that opens with
-     * a formula character when the export is opened. The leading apostrophe is what
-     * keeps the export data rather than code.
+     * a formula character when the export is opened. The apostrophe is what keeps the
+     * export data rather than code, after a separator as well as at the start: a regional
+     * list separator can split one value into several cells.
      */
     private function spreadsheetSafe(string $value): string
     {
-        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+        return (string) preg_replace('/(?<![^;,"\t\r\n])(?=\s*[=+\-@])/', "'", $value);
     }
 
     /**

@@ -44,7 +44,76 @@ it('stores Telegram link challenges hashed at rest and consumes them once', func
 
     expect($service->consumeStartPayload($token, '9001', '9001', 'private'))->toBe(TelegramLinkService::RESULT_LINKED)
         ->and(TelegramConnection::query()->where('user_id', $user->getKey())->where('telegram_user_id', '9001')->exists())->toBeTrue()
-        ->and($service->consumeStartPayload($token, '9001', '9001', 'private'))->toBe(TelegramLinkService::RESULT_INVALID);
+        ->and($service->consumeStartPayload($token, '9002', '9002', 'private'))->toBe(TelegramLinkService::RESULT_INVALID)
+        ->and(TelegramConnection::query()->count())->toBe(1);
+});
+
+it('answers a repeated link request as linked while its own connection is active', function (bool $manual): void {
+    $user = User::factory()->create(['locale' => 'en']);
+    $service = app(TelegramLinkService::class);
+    $challenge = $service->issue($user);
+    parse_str((string) parse_url((string) $challenge['deep_link'], PHP_URL_QUERY), $query);
+    $consume = fn (string $identity): string => $manual
+        ? $service->consumeManualCode($challenge['manual_code'], $identity, $identity, 'private')
+        : $service->consumeStartPayload((string) $query['start'], $identity, $identity, 'private');
+
+    expect($consume('9101'))->toBe('linked');
+    $linkedAt = TelegramConnection::query()->sole()->linked_at;
+
+    $this->travel(20)->minutes();
+
+    expect($consume('9101'))->toBe('linked')
+        ->and($consume('9102'))->toBe('invalid_or_expired')
+        ->and(TelegramConnection::query()->sole()->linked_at->equalTo($linkedAt))->toBeTrue();
+
+    $service->revokeByUser($user);
+
+    expect($consume('9101'))->toBe('invalid_or_expired')
+        ->and(TelegramConnection::query()->whereNull('revoked_at')->exists())->toBeFalse();
+})->with(['deep link' => [false], 'typed code' => [true]]);
+
+it('does not answer a used link as linked for a chat that belongs to another account', function (): void {
+    $service = app(TelegramLinkService::class);
+    $used = $service->issue(User::factory()->create());
+    $service->consumeManualCode($used['manual_code'], '9201', '9201', 'private');
+    $other = $service->issue(User::factory()->create());
+    $service->consumeManualCode($other['manual_code'], '9202', '9202', 'private');
+
+    expect($service->consumeManualCode($used['manual_code'], '9202', '9202', 'private'))->toBe('invalid_or_expired');
+});
+
+it('does not answer a used link as linked while the connection is disabled', function (): void {
+    $service = app(TelegramLinkService::class);
+    $code = $service->issue(User::factory()->create())['manual_code'];
+    $service->consumeManualCode($code, '9401', '9401', 'private');
+    TelegramConnection::query()->update(['disabled_at' => now()]);
+
+    expect($service->consumeManualCode($code, '9401', '9401', 'private'))->toBe('invalid_or_expired');
+});
+
+it('consumes a fresh link even when the chat is already connected', function (): void {
+    $user = User::factory()->create();
+    $service = app(TelegramLinkService::class);
+    $service->consumeManualCode($service->issue($user)['manual_code'], '9501', '9501', 'private');
+
+    expect($service->consumeManualCode($service->issue($user)['manual_code'], '9501', '9501', 'private'))->toBe('linked')
+        ->and(TelegramLinkChallenge::query()->whereNull('consumed_at')->count())->toBe(0);
+});
+
+it('neither spends nor restores the guessing budget on a repeated code', function (): void {
+    $service = app(TelegramLinkService::class);
+    $code = $service->issue(User::factory()->create())['manual_code'];
+    $guess = fn (string $value): string => $service->consumeManualCode($value, '9301', '9301', 'private');
+
+    expect($guess($code))->toBe('linked');
+
+    foreach (range(1, 4) as $ignored) {
+        expect($guess('BADKEYAA'))->toBe('invalid_or_expired')
+            ->and($guess($code))->toBe('linked');
+    }
+
+    expect($guess('BADKEYAA'))->toBe('invalid_or_expired')
+        ->and($guess('BADKEYAA'))->toBe('too_many_attempts');
 });
 
 it('rejects group chats and refuses Telegram identity takeover', function (): void {

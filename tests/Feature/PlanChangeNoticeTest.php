@@ -91,6 +91,23 @@ it('announces a plan change at the end of a covered period without a renew promp
         && ! str_contains($mail->render(), '/pricing'));
 });
 
+it('announces a plan change once however many times the day is run', function (): void {
+    Mail::fake();
+    $user = User::factory()->create(['locale' => 'en']);
+    $paid = $this->grantPaidPlan($user, 'premium');
+    $this->grantPlan($user, 'plus');
+    $noticeDay = $paid->current_period_ends_at->copy()->subDays(3);
+    $counts = [];
+
+    foreach ([9, 10, 20] as $hour) {
+        $this->travelTo($noticeDay->copy()->setTime($hour, 0));
+        $counts[] = app(SubscriptionReminderService::class)->sendDueReminders();
+    }
+
+    expect($counts)->toBe([1, 0, 0])
+        ->and(Notification::query()->where('message_key', 'notifications.billing.subscription_plan_change_message')->count())->toBe(1);
+});
+
 it('sends no reminder and names no queued period for a zero-length card row behind the gift', function (): void {
     $this->fakeClick();
     $user = User::factory()->create(['locale' => 'en']);

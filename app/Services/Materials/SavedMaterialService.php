@@ -136,7 +136,7 @@ class SavedMaterialService
     public function publicFeedPaginated(?string $type = null, ?int $perPage = null): LengthAwarePaginator
     {
         return SavedItem::query()
-            ->where('visibility', SavedItem::VISIBILITY_PUBLIC)
+            ->publiclyVisible()
             ->when(
                 $type !== null && in_array($type, self::TYPES, true),
                 fn ($query) => $query->where('item_type', $type),
@@ -159,7 +159,7 @@ class SavedMaterialService
     /**
      * Resolve a material for read access. The owner may always view their own
      * item (even private/draft); everyone else may view it only when it is
-     * public and not trashed. 404 (not 403) on mismatch to avoid disclosing
+     * public, not trashed and its author is not banned (content staff may). 404 (not 403) on mismatch to avoid disclosing
      * that a private item exists.
      */
     public function findForViewer(?User $user, SavedItem $savedItem): SavedItem
@@ -170,7 +170,8 @@ class SavedMaterialService
 
         abort_if($savedItem->trashed(), 404);
         abort_unless(
-            $this->normalizeVisibility($savedItem->visibility) === SavedItem::VISIBILITY_PUBLIC,
+            $savedItem->isPubliclyVisible()
+                || ($savedItem->isHiddenByBan() && $user?->hasAdminPermission(config('admin.permissions.content_manage'))),
             404,
         );
 
@@ -381,7 +382,7 @@ class SavedMaterialService
         abort_if($shareLink->expires_at?->isPast(), 404);
         abort_unless($shareLink->savedItem instanceof SavedItem, 404);
         abort_if($shareLink->savedItem->trashed(), 404);
-        abort_unless($this->normalizeVisibility($shareLink->savedItem->visibility) === SavedItem::VISIBILITY_PUBLIC, 404);
+        abort_unless($shareLink->savedItem->isPubliclyVisible(), 404);
 
         return $shareLink;
     }
@@ -541,7 +542,7 @@ class SavedMaterialService
             'last_opened_at' => optional($item->last_opened_at)?->toIso8601String(),
             'last_opened_at_label' => optional($item->last_opened_at)?->format('d.m.Y H:i'),
             'author' => [
-                'name' => (string) ($item->user?->name ?? ''),
+                'name' => (string) ($item->user?->name ?? __('games.deleted_author')),
                 'is_verified' => $item->user !== null && (bool) $item->user->is_verified,
             ],
             'is_trashed' => $item->trashed(),

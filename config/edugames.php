@@ -35,7 +35,7 @@ $envList = static function (string $key): array {
     return array_values(array_filter(array_map('trim', explode(',', (string) env($key, '')))));
 };
 
-$isProduction = env('APP_ENV') === 'production';
+$isProduction = env('APP_ENV', 'production') === 'production';
 
 return [
     'legacy' => [
@@ -343,6 +343,7 @@ return [
             'api_prefix' => '/api/v1',
             'timeout' => 60,
             'connect_timeout' => 10,
+            'web_budget_seconds' => 45,
             'poll_ready_attempts' => 8,
             'poll_ready_sleep_ms' => 250,
             // The CDN's own per-user upload ceiling. Bulk writers pace themselves

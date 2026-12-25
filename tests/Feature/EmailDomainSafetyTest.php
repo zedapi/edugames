@@ -398,3 +398,82 @@ it('carries the refusal and blocked copy in all five locales', function (string 
         ->and(__('organization.console.members.invite_not_delivered', [], $locale))
         ->not->toBe('organization.console.members.invite_not_delivered');
 })->with(['en', 'uz', 'ru', 'de', 'es']);
+
+it('writes a mail domain in its ASCII form', function (?string $domain, string $expected): void {
+    expect(EmailDomainVerdict::normalizeDomain($domain))->toBe($expected);
+})->with([
+    'ascii' => [' Gmail.com. ', 'gmail.com'],
+    'punycode' => ['xn--gmil-6na.com', 'xn--gmil-6na.com'],
+    'ascii the converter refuses' => ['ab--cd.com', 'ab--cd.com'],
+    'accent' => ['gmáil.com', 'xn--gmil-6na.com'],
+    'sharp s' => ['straße.de', 'xn--strae-oqa.de'],
+    'ideographic full stop' => ['gmáil.com。', 'xn--gmil-6na.com'],
+    'space inside the name' => ['gmá il.com', ''],
+    'invalid bytes' => ["gm\xffil.com", ''],
+    'missing' => [null, ''],
+]);
+
+it('names the same domain the mailer delivers to', function (string $domain): void {
+    $delivered = (new Symfony\Component\Mime\Encoder\IdnAddressEncoder)->encodeString('teacher@'.$domain);
+
+    expect('teacher@'.EmailDomainVerdict::normalizeDomain($domain))->toBe($delivered);
+})->with(['gmáil.com', 'straße.de', 'пример.рф']);
+
+it('checks a non-ASCII domain under its own ASCII name', function (): void {
+    $real = EmailDomainVerdict::query()->create(['domain' => 'gmail.com', 'verdict' => EmailDomainStatus::Ok]);
+    $resolver = new class extends App\Services\Mail\EmailDomainResolver
+    {
+        /** @var list<string> */
+        public array $names = [];
+
+        public function lookup(string $domain): EmailDomainStatus
+        {
+            $this->names[] = $domain;
+
+            return EmailDomainStatus::Dead;
+        }
+    };
+
+    (new App\Jobs\CheckEmailDomainJob('gmáil.com'))->handle($resolver);
+    (new App\Jobs\CheckEmailDomainJob("gm\xffil.com"))->handle($resolver);
+
+    expect($resolver->names)->toBe(['xn--gmil-6na.com'])
+        ->and($real->fresh()->verdict)->toBe(EmailDomainStatus::Ok)
+        ->and(EmailDomainVerdict::query()->pluck('verdict', 'domain')->all())->toEqual([
+            'gmail.com' => EmailDomainStatus::Ok,
+            'xn--gmil-6na.com' => EmailDomainStatus::Dead,
+        ]);
+});
+
+it('has no verdict for an address whose domain cannot be written in ASCII', function (): void {
+    config()->set('edugames.mail.domain_guard_enabled', true);
+
+    expect(App\Jobs\CheckEmailDomainJob::forAddress("teacher@gm\xffil.com"))->toBeNull()
+        ->and(app(EmailDomainGuard::class)->verdictFor("teacher@gm\xffil.com"))->toBe(EmailGuardVerdict::Allowed)
+        ->and(UserInfolist::emailDomainStateLabel(new User(['email' => "teacher@gm\xffil.com"])))->toBeNull();
+});
+
+it('uses a stored verdict only for the identical domain', function (): void {
+    markDomainDead('stored.example');
+
+    expect((new EmailDomainGuard)->verdictFor('teacher@stored.example'))->toBe(EmailGuardVerdict::BlockedDead);
+
+    EmailDomainVerdict::retrieved(function (EmailDomainVerdict $found): void {
+        $found->setRawAttributes(['domain' => 'stóred.example'] + $found->getAttributes(), true);
+    });
+
+    expect((new EmailDomainGuard)->verdictFor('teacher@stored.example'))->toBe(EmailGuardVerdict::Allowed);
+});
+
+it('keeps one waiting check per domain and frees it after five minutes', function (): void {
+    Illuminate\Support\Facades\Queue::fake();
+
+    App\Jobs\CheckEmailDomainJob::dispatchFor('one@example.com');
+    App\Jobs\CheckEmailDomainJob::dispatchFor('two@Example.com');
+    App\Jobs\CheckEmailDomainJob::dispatchFor('three@example.org');
+    Illuminate\Support\Facades\Queue::assertPushed(App\Jobs\CheckEmailDomainJob::class, 2);
+
+    $this->travel(301)->seconds();
+    App\Jobs\CheckEmailDomainJob::dispatchFor('four@example.com');
+    Illuminate\Support\Facades\Queue::assertPushed(App\Jobs\CheckEmailDomainJob::class, 3);
+});

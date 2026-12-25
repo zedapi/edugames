@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\VideoLesson;
 use App\Models\WebhookEvent;
 use App\Models\Withdrawal;
+use App\Observers\BannedAccountObserver;
 use App\Observers\ReferralQualificationObserver;
 use App\Observers\SuppressionLinkObserver;
 use App\Policies\AnnouncementPolicy;
@@ -71,12 +72,16 @@ use App\Services\Library\LibraryCdnReadMemo;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationMeter;
 use App\Services\Materials\AiMaterialAttemptState;
+use App\Services\Media\CdnTimeBudget;
 use App\Support\ApiResponse;
+use App\Support\BannedAccounts;
 use App\Support\GuestBinding;
 use App\Support\RequestCountry;
+use App\Support\SchedulerHeartbeat;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Vite as ViteManager;
@@ -120,6 +125,7 @@ class AppServiceProvider extends ServiceProvider
         // Same reason: the freeze memoizes the allowance and the editable id list per
         // owner, and a hub renders the same owner once per card.
         $this->app->scoped(ContentFreeze::class);
+        $this->app->scoped(BannedAccounts::class);
 
         $this->app->scoped(RequestCountry::class);
         $this->app->scoped(AiMaterialAttemptState::class);
@@ -131,6 +137,10 @@ class AppServiceProvider extends ServiceProvider
         // One CDN read per asset per request. The management service is resolved fresh per
         // admin-table row, so an instance memo would not bound the call.
         $this->app->scoped(LibraryCdnReadMemo::class);
+
+        $this->app->scoped(CdnTimeBudget::class, fn (): CdnTimeBudget => new CdnTimeBudget(
+            $this->app->runningInConsole() ? null : CdnTimeBudget::webSeconds(),
+        ));
     }
 
     /**
@@ -200,6 +210,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerSearchIndexObservers();
         User::observe(SuppressionLinkObserver::class);
         User::observe(ReferralQualificationObserver::class);
+        User::observe(BannedAccountObserver::class);
         $this->registerMediaHygieneSchedule();
 
         // Every web login guarantees the user is on at least the free plan, so
@@ -214,6 +225,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PasswordReset::class, FinalizePasswordReset::class);
 
         Event::listen(MessageSending::class, ApplyMailReturnPath::class);
+
+        Event::listen(CommandFinished::class, SchedulerHeartbeat::class);
 
         RateLimiter::for('auth.login', function (Request $request) {
             $login = app(LoginUserResolver::class)->bucketKey((string) $request->input('username', 'guest')) ?: 'guest';
@@ -1148,6 +1161,10 @@ class AppServiceProvider extends ServiceProvider
         Schedule::command('media:prune-orphans')
             ->monthlyOn(1, '04:30')
             ->withoutOverlapping(120);
+
+        Schedule::command('media:prune-orphans --disk=cdn')
+            ->monthlyOn(1, '04:40')
+            ->withoutOverlapping(120);
     }
 
     private function registerSearchIndexObservers(): void
@@ -1309,12 +1326,33 @@ class AppServiceProvider extends ServiceProvider
 
     private function enforceProductionSecurityConfig(): void
     {
-        if (! app()->isProduction()) {
+        if (app()->environment(['local', 'testing'])) {
             return;
         }
 
         if ((bool) config('app.debug', false)) {
             throw new \RuntimeException('APP_DEBUG must be disabled in production.');
+        }
+
+        if (! (bool) config('session.encrypt', false)) {
+            throw new \RuntimeException('SESSION_ENCRYPT must be enabled in production.');
+        }
+
+        if (! (bool) config('session.secure', false)) {
+            throw new \RuntimeException('SESSION_SECURE_COOKIE must be enabled in production.');
+        }
+
+        if (config('session.driver') !== 'database') {
+            throw new \RuntimeException('SESSION_DRIVER must be database in production so realtime revocation is enforceable.');
+        }
+
+        $sessionConnection = trim((string) config('session.connection', ''));
+        if ($sessionConnection !== '' && $sessionConnection !== config('database.default')) {
+            throw new \RuntimeException('SESSION_CONNECTION must use the default realtime MySQL database in production.');
+        }
+
+        if (! app()->isProduction()) {
+            return;
         }
 
         foreach (['APP_URL' => config('app.url'), 'PUBLIC_APP_URL' => config('app.public_url')] as $key => $url) {
@@ -1350,6 +1388,10 @@ class AppServiceProvider extends ServiceProvider
                     throw new \RuntimeException($key.' must be configured when browser push is enabled.');
                 }
             }
+
+            if (! (bool) config('edugames.notifications.browser_push.http_verify', true)) {
+                throw new \RuntimeException('BROWSER_PUSH_HTTP_VERIFY must be enabled in production.');
+            }
         }
 
         // Telegram is toggled from Admin -> Settings, so an incomplete configuration
@@ -1375,23 +1417,6 @@ class AppServiceProvider extends ServiceProvider
                     ]);
                 }
             }
-        }
-
-        if (! (bool) config('session.encrypt', false)) {
-            throw new \RuntimeException('SESSION_ENCRYPT must be enabled in production.');
-        }
-
-        if (! (bool) config('session.secure', false)) {
-            throw new \RuntimeException('SESSION_SECURE_COOKIE must be enabled in production.');
-        }
-
-        if (config('session.driver') !== 'database') {
-            throw new \RuntimeException('SESSION_DRIVER must be database in production so realtime revocation is enforceable.');
-        }
-
-        $sessionConnection = trim((string) config('session.connection', ''));
-        if ($sessionConnection !== '' && $sessionConnection !== config('database.default')) {
-            throw new \RuntimeException('SESSION_CONNECTION must use the default realtime MySQL database in production.');
         }
 
         if (! (bool) config('edugames.mail.http_verify', true)) {

@@ -8,6 +8,7 @@ use App\Services\Admin\AdminAuditLogService;
 use App\Support\AdminSupport;
 use App\Support\Localization;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,10 @@ class AdminImpersonationService
     private const SESSION_TARGET_ID = 'admin.impersonation_target_id';
 
     private const SESSION_RETURN_URL = 'admin.impersonation_return_url';
+
+    private const SESSION_STARTED_AT = 'admin.impersonation_started_at';
+
+    private const SESSION_AUTHORITY_EPOCH = 'admin.impersonation_epoch';
 
     private const HANDOFF_TTL_SECONDS = 60;
 
@@ -179,6 +184,11 @@ class AdminImpersonationService
 
     private function begin(Request $request, User $actor, User $target, ?string $returnUrl): string
     {
+        // The first remembered sign-in fills an empty token, which would read as a revocation.
+        if (blank($actor->getRememberToken())) {
+            $actor->forceFill(['remember_token' => Str::random(60)])->save();
+        }
+
         $request->attributes->set(NotifyNewDeviceSignIn::IMPERSONATION_ATTRIBUTE, true);
         $this->webGuard()->login($target);
         $request->session()->regenerate();
@@ -187,6 +197,8 @@ class AdminImpersonationService
             self::SESSION_IMPERSONATOR_NAME => $actor->name,
             self::SESSION_TARGET_ID => $target->getKey(),
             self::SESSION_RETURN_URL => $returnUrl,
+            self::SESSION_STARTED_AT => now()->timestamp,
+            self::SESSION_AUTHORITY_EPOCH => self::authorityEpoch($actor),
         ]);
 
         $target->forceFill(['last_login_at' => now()])->save();
@@ -206,6 +218,12 @@ class AdminImpersonationService
 
     public function stop(Request $request): string
     {
+        $refusal = $this->authorityRefusal($request);
+
+        if ($refusal !== null) {
+            return $this->abandon($request, $refusal);
+        }
+
         $impersonated = $request->user();
         $impersonatorId = (int) $request->session()->pull(self::SESSION_IMPERSONATOR_ID, 0);
         $impersonatorName = (string) $request->session()->pull(self::SESSION_IMPERSONATOR_NAME, '');
@@ -214,15 +232,15 @@ class AdminImpersonationService
         $impersonator = $impersonatorId > 0 ? User::query()->find($impersonatorId) : null;
 
         if (! $impersonator instanceof User || ! $impersonator->hasAdminAccess()) {
-            return $this->abandon($request, $impersonatorId, 'impersonator_not_admin');
+            return $this->abandon($request, 'impersonator_not_admin', $impersonatorId);
         }
 
         if ($targetId <= 0) {
-            return $this->abandon($request, $impersonatorId, 'target_missing');
+            return $this->abandon($request, 'target_missing', $impersonatorId);
         }
 
         if (! $impersonated instanceof User || (int) $impersonated->getKey() !== $targetId) {
-            return $this->abandon($request, $impersonatorId, 'target_mismatch');
+            return $this->abandon($request, 'target_mismatch', $impersonatorId);
         }
 
         $request->attributes->set(NotifyNewDeviceSignIn::IMPERSONATION_ATTRIBUTE, true);
@@ -230,7 +248,7 @@ class AdminImpersonationService
         $request->session()->regenerate();
         $impersonator->forceFill(['last_login_at' => now()])->save();
         $this->devices->clearRevokedFingerprintForCurrentRequest($request, $impersonator);
-        $this->devices->syncCurrentSession($request, $impersonator, true);
+        $this->devices->syncCurrentSession($request, $impersonator, true, signedInAt: now());
 
         $this->audit->record(
             $impersonator,
@@ -243,14 +261,58 @@ class AdminImpersonationService
         return $returnUrl !== '' ? $returnUrl : AdminSupport::panelUrl();
     }
 
-    private function abandon(Request $request, int $impersonatorId, string $reason): string
+    public function endWithoutAuthority(Request $request): ?string
     {
-        Log::warning('admin.impersonation.stop_refused', [
+        if (! $request->hasSession() || ! $this->isActive($request)) {
+            return null;
+        }
+
+        $refusal = $this->authorityRefusal($request);
+
+        return $refusal === null
+            ? null
+            : $this->abandon($request, $refusal, event: 'admin.impersonation.ended');
+    }
+
+    private function authorityRefusal(Request $request): ?string
+    {
+        $impersonator = $this->impersonator($request);
+        $target = $this->webGuard()->user();
+        $startedAt = (int) $request->session()->get(self::SESSION_STARTED_AT, 0);
+        $epoch = (string) $request->session()->get(self::SESSION_AUTHORITY_EPOCH, '');
+
+        return match (true) {
+            ! $impersonator instanceof User => 'impersonator_missing',
+            ! $target instanceof User || ! $this->mayImpersonate($impersonator, $target) => 'impersonation_not_allowed',
+            ! hash_equals(self::authorityEpoch($impersonator), $epoch) => 'authority_changed',
+            now()->timestamp - $startedAt > (int) config('admin.impersonation.max_minutes', 60) * 60 => 'expired',
+            default => null,
+        };
+    }
+
+    private static function authorityEpoch(User $administrator): string
+    {
+        return hash_hmac(
+            'sha256',
+            $administrator->getAuthPassword().'|'.$administrator->getRememberToken(),
+            (string) config('app.key'),
+        );
+    }
+
+    private function abandon(
+        Request $request,
+        string $reason,
+        ?int $impersonatorId = null,
+        string $event = 'admin.impersonation.stop_refused',
+    ): string {
+        Log::warning($event, [
             'reason' => $reason,
-            'impersonator_id' => $impersonatorId,
+            'impersonator_id' => $impersonatorId ?? (int) $request->session()->get(self::SESSION_IMPERSONATOR_ID, 0),
         ]);
 
-        $this->webGuard()->logout();
+        // logout() would also rotate the entered account's remember token on its own devices.
+        $guard = $this->webGuard();
+        $guard instanceof SessionGuard ? $guard->logoutCurrentDevice() : $guard->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
@@ -273,6 +335,8 @@ class AdminImpersonationService
             self::SESSION_IMPERSONATOR_NAME,
             self::SESSION_TARGET_ID,
             self::SESSION_RETURN_URL,
+            self::SESSION_STARTED_AT,
+            self::SESSION_AUTHORITY_EPOCH,
         ]);
     }
 

@@ -223,7 +223,7 @@
                     <form class="oo-form" data-rank-form novalidate>
                         <label class="oo-form__label" for="{{ $nameInputId }}">{{ __('odd_one_out.play.name_label') }}</label>
                         <div class="oo-form__row">
-                            <input class="oo-input" id="{{ $nameInputId }}" name="username" type="text" maxlength="64" autocomplete="nickname" value="{{ $signedInName }}" placeholder="{{ __('odd_one_out.play.name_placeholder') }}" @readonly($signedInName !== null)>
+                            <input class="oo-input ym-disable-keys" id="{{ $nameInputId }}" name="username" type="text" maxlength="64" autocomplete="nickname" value="{{ $signedInName }}" placeholder="{{ __('odd_one_out.play.name_placeholder') }}" @readonly($signedInName !== null)>
                             <button class="oo-btn oo-btn--primary" type="submit" data-rank-submit>
                                 <x-menu.icon name="check" aria-hidden="true" />
                                 {{ __('odd_one_out.play.save') }}

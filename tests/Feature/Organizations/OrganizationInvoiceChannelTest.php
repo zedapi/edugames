@@ -1,17 +1,24 @@
 <?php
 
 use App\Enums\OrganizationInvoiceStatus;
+use App\Filament\Resources\Payments\Pages\ListPayments;
+use App\Models\AppSetting;
 use App\Models\OrganizationBillingProfile;
 use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -158,4 +165,111 @@ it('refuses to mark an invoice paid for a user without the payments permission',
         ->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
 
     expect(OrganizationInvoiceStatus::normalize($invoice->fresh()->status))->not->toBe(OrganizationInvoiceStatus::Paid);
+});
+
+it('confirms two invoices that carry the same bank reference', function (): void {
+    [, $firstLicence, $first] = issuedInvoice(3);
+    [, $secondLicence, $second] = issuedInvoice(3);
+
+    $admin = invoiceStaff();
+    $service = app(OrganizationInvoiceService::class);
+
+    $service->markPaid($first, $admin, '15');
+    $service->markPaid($second, $admin, '15');
+    $service->markPaid($second->refresh(), $admin, '15');
+
+    expect($first->refresh()->status)->toBe(OrganizationInvoiceStatus::Paid)
+        ->and($second->refresh()->status)->toBe(OrganizationInvoiceStatus::Paid)
+        ->and($first->payment_reference)->toBe('15')
+        ->and($second->payment_reference)->toBe('15')
+        ->and(Payment::query()->where('organization_subscription_id', $firstLicence->getKey())->count())->toBe(1)
+        ->and(Payment::query()->where('organization_subscription_id', $secondLicence->getKey())->count())->toBe(1);
+});
+
+it('shows the bank reference as it was typed on the receipt and in the payments table', function (): void {
+    [, $licence, $invoice] = issuedInvoice(3);
+    $admin = invoiceStaff();
+
+    app(OrganizationInvoiceService::class)->markPaid($invoice, $admin, 'MT-940/15');
+
+    $payment = Payment::query()->where('organization_subscription_id', $licence->getKey())->firstOrFail();
+
+    expect(app(PaymentReceiptService::class)->data($payment, 'uz')['providerReference'])->toBe('MT-940/15');
+
+    $this->actingAs($admin, 'admin');
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(ListPayments::class)
+        ->searchTable('MT-940/15')
+        ->assertCanSeeTableRecords([$payment])
+        ->assertTableColumnStateSet('external_transaction_id', 'MT-940/15', $payment);
+});
+
+it('keeps showing and matching a payment stored with the bare bank reference', function (): void {
+    [, $licence, $invoice] = issuedInvoice(3);
+    $service = app(OrganizationInvoiceService::class);
+    $admin = invoiceStaff();
+
+    $service->markPaid($invoice, $admin, 'REF-OLD');
+
+    $payment = Payment::query()->where('organization_subscription_id', $licence->getKey())->firstOrFail();
+    $payment->forceFill(['external_transaction_id' => 'REF-OLD'])->save();
+
+    $service->markPaid($invoice->refresh(), $admin, 'REF-OLD');
+
+    expect(app(PaymentReceiptService::class)->data($payment->refresh(), 'uz')['providerReference'])->toBe('REF-OLD')
+        ->and(Payment::query()->where('organization_subscription_id', $licence->getKey())->count())->toBe(1);
+});
+
+it('stores the longest bank reference the form accepts without losing a character', function (): void {
+    [, $licence, $invoice] = issuedInvoice(3);
+    $reference = str_repeat('я', 120);
+
+    app(OrganizationInvoiceService::class)->markPaid($invoice, invoiceStaff(), $reference);
+
+    $payment = Payment::query()->where('organization_subscription_id', $licence->getKey())->firstOrFail();
+
+    expect(mb_strlen((string) $payment->external_transaction_id))->toBeLessThanOrEqual(255)
+        ->and(OrganizationInvoiceService::typedReference($payment))->toBe($reference);
+});
+
+it('starts the yearly invoice counter at one and keeps a single counter row', function (): void {
+    $this->travelTo('2031-01-02 10:00:00');
+
+    [, , $first] = issuedInvoice(3);
+    [, , $second] = issuedInvoice(3);
+
+    $counter = AppSetting::query()->where('group', 'organizations')->where('key', 'org_invoice_seq_2031')->get();
+
+    expect($first->number)->toBe('EG-2031-000001')
+        ->and($second->number)->toBe('EG-2031-000002')
+        ->and($counter)->toHaveCount(1)
+        ->and($counter->first()->value)->toBe(2)
+        ->and($counter->first()->type)->toBe('integer')
+        ->and($counter->first()->created_at)->not->toBeNull();
+});
+
+// SQLite has no row locks, so the other writer is played by a row that appears right after the first counter lookup.
+it('issues an invoice when another writer creates the yearly counter at the same moment', function (): void {
+    $this->travelTo('2031-01-02 10:00:00');
+    $appeared = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$appeared): void {
+        if ($appeared || ! str_starts_with($query->sql, 'select') || ! in_array('org_invoice_seq_2031', $query->bindings, true)) {
+            return;
+        }
+
+        $appeared = true;
+        DB::table('app_settings')->insert([
+            'group' => 'organizations',
+            'key' => 'org_invoice_seq_2031',
+            'type' => 'integer',
+            'value' => '1',
+        ]);
+    });
+
+    [, , $invoice] = issuedInvoice(3);
+
+    expect($appeared)->toBeTrue()
+        ->and($invoice->number)->toBe('EG-2031-000002');
 });

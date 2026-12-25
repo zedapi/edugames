@@ -14,6 +14,9 @@
 
   var TOKEN_ROTATION_LEAD_MS = 60000;
   var TOKEN_ROTATION_MAX_RETRIES = 5;
+  var SEAT_RETRY_MAX = 6;
+  var SEAT_RETRY_BASE_MS = 5000;
+  var SEAT_RETRY_CAP_MS = 60000;
 
   var iconTemplates = new Map(
     Array.prototype.map.call(
@@ -40,6 +43,12 @@
     connected: false,
     tokenRotationTimer: null,
     tokenRotationFailures: 0,
+    refusedReconnectTimer: null,
+    refusedReconnectCount: 0,
+    seatRetryTimer: null,
+    seatRetryCount: 0,
+    seatRetryTurn: 0,
+    seatNoticeTarget: null,
     joining: false,
     pinChecking: false,
     autoPinCheckAttempted: false,
@@ -305,7 +314,7 @@
     if (on) {
       showAlert(el.lobbyAlert, tr("status_connecting"), "info", true);
     } else if (state.lobbyLaunchingAlert) {
-      hideAlert(el.lobbyAlert);
+      showAlert(el.lobbyAlert, "", "");
     }
     state.lobbyLaunchingAlert = on;
   }
@@ -1372,6 +1381,7 @@
     var text = localizeMessage(message);
     if (!text) {
       hideAlert(target);
+      if (target === state.seatNoticeTarget) showSeatReturning();
       return;
     }
     if (alertTimers.has(target)) {
@@ -1414,7 +1424,7 @@
     );
     if (sticky) return;
     var tid = setTimeout(function () {
-      hideAlert(target);
+      showAlert(target, "", "");
     }, 5200);
     alertTimers.set(target, tid);
   }
@@ -1742,6 +1752,23 @@
     } catch (_) {}
   }
 
+  function clearRefusedReconnect() {
+    clearTimeout(state.refusedReconnectTimer);
+    state.refusedReconnectTimer = null;
+    state.refusedReconnectCount = 0;
+  }
+
+  function scheduleRefusedReconnect() {
+    var socket = state.socket;
+    if (!socket || socket.active) return;
+    clearTimeout(state.refusedReconnectTimer);
+    var delay = Math.min(60000, 5000 * Math.pow(2, state.refusedReconnectCount));
+    state.refusedReconnectCount += 1;
+    state.refusedReconnectTimer = setTimeout(function () {
+      if (state.socket === socket && !socket.connected) socket.connect();
+    }, delay * (1 + Math.random()));
+  }
+
   function emitAck(eventName, payload, timeoutMs) {
     return new Promise(function (resolve, reject) {
       if (!state.socket || !state.socket.connected) {
@@ -1797,6 +1824,11 @@
 
   function clearSession() {
     clearStoredSession();
+    resetSeatState();
+  }
+
+  function resetSeatState() {
+    clearSeatRetry();
     state.pin = "";
     state.participantId = "";
     state.reconnectToken = "";
@@ -1894,6 +1926,92 @@
   function isMissingRoomError(message) {
     var text = String(message || "").toLowerCase();
     return text.indexOf("room topilmadi") !== -1 || text.indexOf("room ma'lumoti topilmadi") !== -1;
+  }
+
+  function isSeatGone(message) {
+    return isMissingRoomError(message) || message === "Reconnect ma'lumotlari noto'g'ri.";
+  }
+
+  function isTemporaryRefusal(message) {
+    return (
+      message === "Juda ko'p urinish." ||
+      message === "Server band. Birozdan so'ng qayta urinib ko'ring."
+    );
+  }
+
+  function clearSeatRetry() {
+    clearTimeout(state.seatRetryTimer);
+    state.seatRetryTimer = null;
+    state.seatRetryCount = 0;
+    state.seatRetryTurn += 1;
+    var target = state.seatNoticeTarget;
+    state.seatNoticeTarget = null;
+    if (target) hideAlert(target);
+  }
+
+  function isRoomShown() {
+    return !!el.room && !el.room.classList.contains("hidden");
+  }
+
+  function showSeatReturning() {
+    state.seatNoticeTarget = isRoomShown() ? el.roomAlert : el.lobbyAlert;
+    showAlert(state.seatNoticeTarget, tr("seat_returning"), "info", true);
+  }
+
+  function holdForSeatReturn(pin) {
+    if (!state.seatNoticeTarget) return false;
+    if (state.seatRetryTimer && pin) {
+      var saved = loadSession();
+      if (!saved || saved.pin !== pin) return false;
+    }
+    showSeatReturning();
+    return true;
+  }
+
+  function scheduleSeatRetry(turn) {
+    if (turn !== state.seatRetryTurn) return true;
+    if (state.seatRetryTimer) return true;
+    if (state.seatRetryCount >= SEAT_RETRY_MAX) return false;
+    var delay = Math.min(
+      SEAT_RETRY_CAP_MS,
+      SEAT_RETRY_BASE_MS * Math.pow(2, state.seatRetryCount),
+    );
+    state.seatRetryCount += 1;
+    state.seatRetryTimer = setTimeout(retrySeatReturn, delay * (1 + Math.random()));
+    if (!state.seatNoticeTarget) showSeatReturning();
+    return true;
+  }
+
+  async function retrySeatReturn() {
+    state.seatRetryTimer = null;
+    if (!state.socket || !state.socket.connected) {
+      clearSeatRetry();
+      return;
+    }
+    if (state.joining || state.pinChecking) {
+      state.seatRetryTimer = setTimeout(retrySeatReturn, SEAT_RETRY_BASE_MS);
+      return;
+    }
+    var turn = state.seatRetryTurn;
+    if (await tryRestoreHostFromQuery()) return;
+    if (turn !== state.seatRetryTurn) return;
+    if (await tryReconnectStored()) return;
+    if (state.seatRetryTimer) return;
+    await endSeatReturn();
+  }
+
+  async function endSeatReturn() {
+    clearSeatRetry();
+    if (isRoomShown()) {
+      resetSeatState();
+      switchToLobby();
+      state.autoPinCheckAttempted = false;
+    }
+    var turn = state.seatRetryTurn;
+    showAlert(el.lobbyAlert, tr("seat_return_failed"), "error", true);
+    await tryAutoCheckJoinPin();
+    if (turn !== state.seatRetryTurn) return;
+    showAlert(el.lobbyAlert, tr("seat_return_failed"), "error", true);
   }
 
   function redirectToHomeAfterRoomLoss() {
@@ -5444,6 +5562,7 @@
 
   function applyRoomState(packet) {
     if (!packet || typeof packet !== "object") return;
+    clearSeatRetry();
     var nextStatus = String(packet.status || "");
     var prevStatus = String(state.lastStatus || "");
     syncServerClock(packet);
@@ -6116,6 +6235,7 @@
   }
 
   function openCreateConfirm(request, alertNode) {
+    if (holdForSeatReturn("")) return;
     state.pendingCreate = { request: request, alertNode: alertNode };
     if (!el.createConfirmModal) {
       confirmPendingCreate();
@@ -6129,6 +6249,7 @@
     state.pendingCreate = null;
     closeModal(el.createConfirmModal);
     if (!pending || !pending.request) return;
+    if (holdForSeatReturn("")) return;
     var attemptId = newCreateAttemptId();
     writeCreateAttempt({
       id: attemptId,
@@ -6150,6 +6271,7 @@
       showAlert(el.lobbyAlert, tr("pin_length_error"), "error");
       return;
     }
+    if (holdForSeatReturn(pin)) return;
     if (state.pinVerified !== pin) {
       showAlert(el.lobbyAlert, tr("pin_verify_first"), "error");
       showJoinStep(1);
@@ -6163,6 +6285,7 @@
       return;
     }
     var name = validatedName.value;
+    clearSeatRetry();
     state.joining = true;
     if (el.joinRoomBtn) el.joinRoomBtn.disabled = true;
     try {
@@ -6207,16 +6330,23 @@
     var saved = loadSession();
     if (!saved || !state.socket || !state.socket.connected) return false;
     if (!canRestoreRoleOnCurrentPage(saved.role)) return false;
+    var turn = state.seatRetryTurn;
     if (String(saved.role || "") === "player") {
       var requestedPin = sanitizePin(String(cfg.joinPin || ""));
       var savedPin = sanitizePin(String(saved.pin || ""));
       if (requestedPin && requestedPin !== savedPin) return false;
     }
     try {
-      var res = await emitAck("quiz:reconnect", saved, 9000);
+      var res;
+      try {
+        res = await emitAck("quiz:reconnect", saved, 9000);
+      } catch (_) {
+        return scheduleSeatRetry(turn);
+      }
       if (!res || !res.ok) {
-        clearSession();
-        return false;
+        var refusal = String((res && res.error) || "");
+        if (isSeatGone(refusal)) clearSession();
+        return isTemporaryRefusal(refusal) && scheduleSeatRetry(turn);
       }
       if (!res.state || !String(res.state.status || "").trim()) {
         clearSession();
@@ -6239,9 +6369,13 @@
     if (pageRoleMode() !== "host" || !cfg.isAuthenticated) return false;
     var pin = sanitizePin(String(cfg.joinPin || ""));
     if (pin.length !== 6) return false;
+    var turn = state.seatRetryTurn;
     try {
       var res = await emitAck("quiz:host:restore", { pin: pin }, 9000);
-      if (!res || !res.ok) return false;
+      if (!res || !res.ok) {
+        if (isTemporaryRefusal(String((res && res.error) || ""))) scheduleSeatRetry(turn);
+        return false;
+      }
       if (!res.state || !String(res.state.status || "").trim()) return false;
       state.role = "host";
       state.pin = String(res.pin || pin);
@@ -7243,9 +7377,11 @@
       if (el.joinPin) el.joinPin.focus();
       return;
     }
+    if (holdForSeatReturn(pin)) return;
     setPinNextBusy(true);
     try {
       var checked = await checkJoinPin(pin);
+      if (!holdForSeatReturn(pin) && state.seatNoticeTarget) clearSeatRetry();
       setVerifiedPin(pin, checked.state || {});
       showAlert(el.lobbyAlert, "", "");
       showJoinStep(2);
@@ -7708,6 +7844,7 @@
 
     state.socket.on("connect", function () {
       state.connected = true;
+      clearRefusedReconnect();
       setConnState("online", tr("status_connected"));
       var marker = pendingCreateAttempt();
       Promise.resolve()
@@ -7736,6 +7873,7 @@
       state.connected = false;
       setConnState("error", tr("status_disconnected"));
       clearTokenRotation();
+      clearSeatRetry();
       // Socket.IO never auto-reconnects after a server-side disconnect, so an
       // expired realtime token would otherwise strand the client permanently.
       if (String(reason || "") === "io server disconnect") {
@@ -7746,7 +7884,10 @@
     state.socket.on("connect_error", async function (err) {
       var msg = String(err && err.message ? err.message : "").trim();
       setConnState("error", msg ? tr("status_connection_issue") : tr("status_connection_issue"));
-      if (!isUnauthorizedSocketError(err)) return;
+      if (!isUnauthorizedSocketError(err)) {
+        scheduleRefusedReconnect();
+        return;
+      }
       try {
         var token = await refreshToken();
         if (!token || !state.socket) return;

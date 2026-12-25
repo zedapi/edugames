@@ -118,6 +118,7 @@ return array_replace_recursive($base, [
             'plan_exhausted' => 'Вы использовали все презентации тарифа (:count).',
         ],
         'renews_on' => 'Лимит обновится :date.',
+        'renews_with_plan' => 'Лимит обновится после продления тарифа.',
         'see_plans' => 'Посмотреть тарифы',
     ],
     'topic_official_subtitle' => 'Задания, ответы и экспорт собраны в одном рабочем пространстве.',

@@ -12,7 +12,7 @@ class ForgotPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email:rfc', 'max:191'],
+            'email' => ['bail', 'required', 'ascii', 'email:rfc', 'max:191'],
             'g-recaptcha-response' => $this->recaptchaRules(config('edugames.recaptcha.actions.password_request', 'auth_password_request')),
         ];
     }
@@ -24,7 +24,9 @@ class ForgotPasswordRequest extends FormRequest
 
     public function messages(): array
     {
-        return $this->recaptchaMessages();
+        return [
+            'email.ascii' => __('auth.validation.email_format'),
+        ] + $this->recaptchaMessages();
     }
 
     public function attributes(): array

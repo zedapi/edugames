@@ -22,6 +22,9 @@ WorkingDirectory=/www/wwwroot/edugames/current
 ExecStart=/www/server/php/83/bin/php -d error_reporting=0 artisan reverb:start --host=127.0.0.1 --port=8080
 Restart=always
 RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=edugames-reverb

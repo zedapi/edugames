@@ -18,6 +18,7 @@ class ChangePendingEmailRequest extends FormRequest
         return [
             'email' => [
                 'required',
+                'ascii',
                 'email:rfc',
                 'max:191',
                 Rule::unique('users', 'email')->ignore((int) $this->session()->get('auth.pending_verification_user_id')),
@@ -35,6 +36,7 @@ class ChangePendingEmailRequest extends FormRequest
     {
         return [
             'email.required' => __('auth.validation.email_required'),
+            'email.ascii' => __('auth.validation.email_format'),
             'email.email' => __('auth.validation.email_format'),
             'email.unique' => __('auth.validation.email_registered'),
         ] + $this->recaptchaMessages();

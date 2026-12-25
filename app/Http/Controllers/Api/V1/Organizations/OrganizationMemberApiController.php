@@ -116,9 +116,13 @@ class OrganizationMemberApiController extends Controller
                 // resolved here; otherwise a rejected action still answers 200 success.
                 $status = SeatStatus::normalize($member->seat_status);
 
+                if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
+                    Gate::authorize('suspendOrResume', $member);
+                }
+
                 match (true) {
                     $action === 'suspend' && $status === SeatStatus::Active => $seats->suspend($member),
-                    $action === 'resume' && $status === SeatStatus::Suspended => $seats->resume($member),
+                    $action === 'resume' && $member->awaitsResume() => $seats->resume($member),
                     $action === 'resume' && $status === SeatStatus::Removed => $seats->activate($member),
                     default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
                 };
@@ -147,7 +151,7 @@ class OrganizationMemberApiController extends Controller
         // A management role outlives its seat, so refusing on the seat alone leaves a
         // seatless admin — the state an ownership transfer produces — unremovable here
         // while `manage` still answers yes for them.
-        if (! $member->hasConsoleAccess()) {
+        if (! $member->hasConsoleAccess() && ! $member->expiredWhileSuspended()) {
             return ApiResponse::error(
                 'seat_not_held',
                 'organization.errors.seat_not_held',

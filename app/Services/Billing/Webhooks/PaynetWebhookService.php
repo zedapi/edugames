@@ -37,6 +37,8 @@ class PaynetWebhookService
      */
     private const LOOKUP_METHODS = ['GetInformation', 'GetStatement', 'ChangePassword'];
 
+    private const STATEMENT_ROW_LIMIT = 5000;
+
     /**
      * The answers whose delivery the handler already recorded as applied, so the seam that
      * classifies a refusal from the response body skips them.
@@ -201,7 +203,7 @@ class PaynetWebhookService
         $fields = $resolved['fields'];
         $user = $resolved['user'];
 
-        if (! $user) {
+        if (! $user || $this->checkout->refusesPaynetPayer($user)) {
             return $this->error($id, 302, 'Client not found');
         }
 
@@ -572,8 +574,17 @@ class PaynetWebhookService
                 $query->whereIn('status', [PaymentStatus::Refunded->value, PaymentStatus::Cancelled->value]);
             })
             ->whereBetween('created_at', [$from, $to])
-            ->limit(5000)
+            ->orderBy('id')
+            ->limit(self::STATEMENT_ROW_LIMIT)
             ->get();
+
+        if ($rows->count() === self::STATEMENT_ROW_LIMIT) {
+            Log::warning('paynet.statement_row_limit_reached', [
+                'from' => $from,
+                'to' => $to,
+                'limit' => self::STATEMENT_ROW_LIMIT,
+            ]);
+        }
 
         return $this->result($id, [
             'statements' => $rows->map(fn (PaymentTransaction $row): array => [

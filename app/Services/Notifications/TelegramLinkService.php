@@ -248,7 +248,9 @@ class TelegramLinkService
             return self::RESULT_TOO_MANY_ATTEMPTS;
         }
 
-        $result = DB::transaction(function () use ($hash, $telegramUserId, $telegramChatId, $manual): string {
+        $repeated = false;
+
+        $result = DB::transaction(function () use ($hash, $telegramUserId, $telegramChatId, $manual, &$repeated): string {
             $query = TelegramLinkChallenge::query()
                 ->where($manual ? 'code_hash' : 'token_hash', $hash)
                 ->lockForUpdate();
@@ -259,11 +261,21 @@ class TelegramLinkService
                 return self::RESULT_INVALID;
             }
 
+            $identity = TelegramConnection::identityKey($telegramUserId, $telegramChatId);
+
+            if ($challenge->consumed_at && TelegramConnection::query()
+                ->active()
+                ->where('user_id', $challenge->user_id)
+                ->where('active_identity', $identity)
+                ->exists()) {
+                $repeated = true;
+
+                return self::RESULT_LINKED;
+            }
+
             if ($challenge->consumed_at || $challenge->revoked_at || $challenge->expires_at?->isPast()) {
                 return self::RESULT_INVALID;
             }
-
-            $identity = TelegramConnection::identityKey($telegramUserId, $telegramChatId);
 
             // Must mirror `telegram_connections_active_identity_unique` exactly,
             // otherwise a refused takeover surfaces as a database error.
@@ -326,7 +338,7 @@ class TelegramLinkService
             return self::RESULT_LINKED;
         });
 
-        if ($manual) {
+        if ($manual && ! $repeated) {
             if ($result === self::RESULT_LINKED) {
                 RateLimiter::clear($limiterKey);
             } elseif ($result === self::RESULT_INVALID) {

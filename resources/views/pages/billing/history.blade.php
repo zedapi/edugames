@@ -356,11 +356,12 @@
                 x-show="activePaymentTab === 'auto'"
                 x-cloak
             >
-            @if ($providerSubscription ?? null)
+            @foreach ($providerSubscriptions as $providerSubscription)
                 @php
                     $providerRenewsOn = ($providerSubscription->renews_at ?: $providerSubscription->effectivePeriodEndsAt())?->format('d.m.Y');
                     $cancelRenewalScheduled = (bool) $providerSubscription->cancel_at_period_end;
                     $providerRenewalPastDue = \App\Enums\SubscriptionStatus::normalize($providerSubscription->status) === \App\Enums\SubscriptionStatus::PastDue;
+                    $providerPlanName = $providerSubscription->plan?->name ?: __('billing.unknown_plan');
                 @endphp
                 <div class="dashboard-surface-body pt-0" x-data="{ cancelRenewalOpen: false }">
                     <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-5">
@@ -371,7 +372,7 @@
 
                         <div class="mt-4 flex flex-col gap-3 rounded-[10px] border border-gray-200 p-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
                             <div class="min-w-0">
-                                <p class="font-medium text-gray-900 dark:text-white">{{ $providerSubscription->plan?->name ?: __('billing.unknown_plan') }}</p>
+                                <p class="font-medium text-gray-900 dark:text-white">{{ $providerPlanName }}</p>
                                 @if ($providerRenewalPastDue)
                                     <p class="mt-1 flex items-start gap-1.5 text-xs leading-5 text-warning-700 dark:text-warning-300">
                                         <x-menu.icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -419,11 +420,16 @@
                             open="cancelRenewalOpen"
                             cancel="cancelRenewalOpen = false"
                             :title="__('billing.subscription.cancel_confirm_title')"
-                            :description="__('billing.subscription.cancel_confirm_text')"
                             icon="refresh"
                             tone="warning"
-                            title-id="provider-subscription-cancel-title"
+                            :title-id="'provider-subscription-cancel-title'.($loop->first ? '' : '-'.$providerSubscription->id)"
                         >
+                            <p class="font-semibold text-gray-900 dark:text-white">{{ $providerPlanName }}</p>
+                            @if ($providerRenewsOn && ! $providerRenewalPastDue)
+                                <p>{{ __('billing.subscription.renews_on', ['date' => $providerRenewsOn]) }}</p>
+                            @endif
+                            <p class="mt-2">{{ __('billing.subscription.cancel_confirm_text') }}</p>
+
                             <x-slot:actions>
                                 <button
                                     type="button"
@@ -448,7 +454,7 @@
                         </x-ui.confirm-modal>
                     @endunless
                 </div>
-            @endif
+            @endforeach
 
             @if (($savedCards ?? collect())->isNotEmpty())
                 <div class="dashboard-surface-body pt-0">
@@ -514,7 +520,7 @@
                     </div>
                 </div>
             @endif
-            @if (! ($providerSubscription ?? null) && ($savedCards ?? collect())->isEmpty())
+            @if ($providerSubscriptions->isEmpty() && ($savedCards ?? collect())->isEmpty())
                 <div class="dashboard-empty-state">
                     <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                         <x-menu.icon name="refresh" class="h-8 w-8" aria-hidden="true" />

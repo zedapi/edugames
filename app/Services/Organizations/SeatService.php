@@ -44,9 +44,9 @@ class SeatService
     /**
      * @throws SeatConflictException
      */
-    public function activate(OrganizationMember $member, bool $forfeitPersonal = false, bool $ignoreCooldown = false): OrganizationMember
+    public function activate(OrganizationMember $member, bool $forfeitPersonal = false, bool $ignoreCooldown = false, bool $resuming = false): OrganizationMember
     {
-        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown): OrganizationMember {
+        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown, $resuming): OrganizationMember {
             $licence = $this->lockLicence($member);
             $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
@@ -55,6 +55,11 @@ class SeatService
             // moderation one, and `release()` is the path that does it.
             if (! $licence->isUsable() || $this->organizationIsSuspended($member)) {
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+            }
+
+            if (SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended
+                || (! $resuming && $member->expiredWhileSuspended())) {
+                throw SeatConflictException::of(SeatConflictException::SEAT_SUSPENDED);
             }
 
             if ($member->consumesSeat() && $member->hasLiveSeat()) {
@@ -175,7 +180,14 @@ class SeatService
             $this->revokeManagementRole($member, $reason);
 
             if (! $member->consumesSeat()) {
-                return $member;
+                return $reason === OrganizationMember::RELEASE_ADMIN_REMOVED && $member->expiredWhileSuspended()
+                    ? $this->removeExpiredSuspendedSeat($member)
+                    : $member;
+            }
+
+            if ($reason === OrganizationMember::RELEASE_LICENCE_EXPIRED
+                && SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended) {
+                $reason = OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED;
             }
 
             $now = now();
@@ -233,6 +245,26 @@ class SeatService
 
             return $member->refresh();
         });
+    }
+
+    private function removeExpiredSuspendedSeat(OrganizationMember $member): OrganizationMember
+    {
+        $member->forceFill([
+            'seat_released_at' => now(),
+            'seat_released_reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ])->save();
+
+        $this->audit->record($member->organization_id, 'seat.released', null, (int) $member->user_id, [
+            'member_id' => (int) $member->getKey(),
+            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ]);
+
+        Log::info('organization.seat.released', [
+            'organization_id' => (int) $member->organization_id,
+            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+        ]);
+
+        return $member->refresh();
     }
 
     public function suspend(OrganizationMember $member): OrganizationMember
@@ -294,6 +326,10 @@ class SeatService
         return DB::transaction(function () use ($member): OrganizationMember {
             $licence = $this->lockLicence($member);
             $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($member->expiredWhileSuspended()) {
+                return $this->activate($member, resuming: true);
+            }
 
             if (SeatStatus::normalize($member->seat_status) !== SeatStatus::Suspended) {
                 return $member;

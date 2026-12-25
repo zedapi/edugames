@@ -11,11 +11,8 @@ return [
         3 => '/ 3 Monate',
         12 => '/ Jahr',
     ],
-    'features' => [
-        'Einmalzahlung — ein Jahr VIP',
-        'Unbegrenzte Spielsets und Arbeitsblätter',
-        'Alle VIP-Funktionen',
-    ],
+    'payment_line' => 'Einmalzahlung — ein Jahr VIP',
+    'everything_line' => 'Alle VIP-Funktionen',
     'stages' => [
         30 => [
             'eyebrow' => 'Ein besonderes Angebot für Sie',

@@ -362,7 +362,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'copy_failed' => 'No se pudo completar la acción.',
     'no_description' => 'Todavía no se ha añadido ninguna descripción.',
     'unknown_author' => 'Autor desconocido',
-    'deleted_author' => 'Usuario eliminado',
+    'deleted_author' => 'Material de la comunidad',
     'coming_soon_title' => 'Muy pronto',
     'coming_soon_text' => 'Se están preparando más tipos de juego.',
     'by_author' => 'Autor: :name',
@@ -875,6 +875,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'fair_use' => 'Has creado :limit conjuntos en los últimos :days días: este es el límite de uso justo.',
         ],
         'renews_on' => 'El límite se renueva el :date.',
+        'renews_with_plan' => 'El límite se renueva cuando se renueva el plan.',
         'actions' => [
             'edit_existing' => 'Editar conjunto existente',
             'play_other' => 'Jugar en otro juego',

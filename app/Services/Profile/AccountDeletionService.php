@@ -22,7 +22,9 @@ use App\Services\Legal\ConsentService;
 use App\Services\Media\MediaUploadService;
 use App\Services\Organizations\SeatService;
 use App\Support\AccountDeletionWindow;
+use App\Support\MediaAssetReferences;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -226,6 +228,11 @@ class AccountDeletionService
         });
     }
 
+    public function isOpen(User $user): bool
+    {
+        return rescue(fn (): bool => User::query()->whereKey($user->getKey())->exists(), true);
+    }
+
     public function ownsOrganization(int $userId): bool
     {
         return $this->hasColumns('organizations', ['owner_user_id', 'deleted_at'])
@@ -280,14 +287,14 @@ class AccountDeletionService
             ->merge($this->pluckColumnForUserTable('online_quiz_subjects', 'cover_media_id', 'user_id', $userId))
             ->merge($this->pluckOnlineQuizQuestionMediaIds($userId))
             ->merge($this->pluckSupportAttachmentMediaIds($userId))
-            ->merge($this->pluckColumnForUserTable('blog_posts', 'cover_image_media_id', 'author_id', $userId))
-            ->merge($this->pluckColumnForUserTable('blog_categories', 'image_media_id', 'created_by_id', $userId));
+            ->map(fn (mixed $id): int => (int) $id);
 
         // O-131: the published sets survive the account (O-102, terms §4), so the images they show do too.
-        $kept = $this->liveSetMediaIds($userId) + $this->publicPassageMediaIds($userId);
+        $kept = $this->liveSetMediaIds($userId)
+            + $this->publicPassageMediaIds($userId)
+            + array_fill_keys(MediaAssetReferences::editorialReferencedIds($ids->all()), true);
 
         return $ids
-            ->map(fn (mixed $id): int => (int) $id)
             ->filter(fn (int $id): bool => $id > 0 && ! isset($kept[$id]))
             ->unique()
             ->values()
@@ -399,7 +406,9 @@ class AccountDeletionService
                 ->where('host_user_id', $userId);
 
             if ($subjectIds !== []) {
-                $roomQuery->orWhereIn('subject_id', $subjectIds);
+                $roomQuery->orWhere(fn (QueryBuilder $rooms) => $rooms
+                    ->whereNull('host_user_id')
+                    ->whereIn('subject_id', $subjectIds));
             }
 
             $roomIds = $roomQuery
@@ -427,16 +436,8 @@ class AccountDeletionService
             $this->deleteByIds('online_quiz_answers', 'room_id', $roomIds);
         }
 
-        if ($includeContent && $this->hasColumns('online_quiz_answers', ['question_id']) && $questionIds !== []) {
-            $this->deleteByIds('online_quiz_answers', 'question_id', $questionIds);
-        }
-
         if ($this->hasColumns('online_quiz_room_question_stats', ['room_id'])) {
             $this->deleteByIds('online_quiz_room_question_stats', 'room_id', $roomIds);
-        }
-
-        if ($includeContent && $this->hasColumns('online_quiz_room_question_stats', ['question_id']) && $questionIds !== []) {
-            $this->deleteByIds('online_quiz_room_question_stats', 'question_id', $questionIds);
         }
 
         if ($this->hasColumns('online_quiz_room_players', ['room_id'])) {
@@ -452,8 +453,31 @@ class AccountDeletionService
         // The subject and its questions are teacher content: a live room ends with the close,
         // the material it was built from waits for the erasure.
         if ($includeContent) {
+            $this->deleteRoomlessQuizRows('online_quiz_answers', $questionIds);
+            $this->deleteRoomlessQuizRows('online_quiz_room_question_stats', $questionIds);
             $this->deleteByIds('online_quiz_questions', 'subject_id', $subjectIds);
             $this->deleteByIds('online_quiz_subjects', 'id', $subjectIds);
+        }
+    }
+
+    /**
+     * @param  array<int, int>  $questionIds
+     */
+    private function deleteRoomlessQuizRows(string $table, array $questionIds): void
+    {
+        if ($questionIds === []
+            || ! $this->hasColumns($table, ['room_id', 'question_id'])
+            || ! $this->hasColumns('online_quiz_rooms', ['id'])) {
+            return;
+        }
+
+        foreach (array_chunk($questionIds, 500) as $chunk) {
+            DB::table($table)
+                ->whereIn('question_id', $chunk)
+                ->whereNotExists(fn (QueryBuilder $rooms) => $rooms
+                    ->from('online_quiz_rooms')
+                    ->whereColumn('online_quiz_rooms.id', $table.'.room_id'))
+                ->delete();
         }
     }
 
@@ -688,6 +712,7 @@ class AccountDeletionService
 
         $this->purgeTrashedSets($userId);
         $this->purgePrivateReadingPassages($userId);
+        $this->blankTrashedPublicPassages($userId);
 
         if ($this->hasColumns('saved_items', ['user_id'])) {
             DB::table('saved_items')->where('user_id', $userId)->delete();
@@ -741,6 +766,20 @@ class AccountDeletionService
         }
 
         $this->deleteByIds('reading_passages', 'id', $passageIds);
+    }
+
+    // The row stays: other readers' results cascade from it.
+    private function blankTrashedPublicPassages(int $userId): void
+    {
+        if (! $this->hasColumns('reading_passages', ['user_id', 'visibility', 'title', 'body', 'cover_media_id', 'deleted_at'])) {
+            return;
+        }
+
+        DB::table('reading_passages')
+            ->where('user_id', $userId)
+            ->where('visibility', 'public')
+            ->whereNotNull('deleted_at')
+            ->update(['title' => '', 'body' => '', 'cover_media_id' => null]);
     }
 
     /**

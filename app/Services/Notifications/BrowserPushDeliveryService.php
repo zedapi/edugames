@@ -32,6 +32,8 @@ class BrowserPushDeliveryService
             ->find($recipientId);
 
         if (! $recipient instanceof NotificationRecipient) {
+            $this->suppressUnclaimed($recipientId, 'recipient_unavailable');
+
             return;
         }
 
@@ -42,7 +44,13 @@ class BrowserPushDeliveryService
     {
         $recipient->loadMissing(['notification', 'user']);
 
-        if (! $recipient->user || ! $recipient->notification || ! $this->subscriptions->isConfigured()) {
+        if (! $recipient->user || ! $recipient->notification) {
+            $this->suppressUnclaimed((int) $recipient->getKey(), 'recipient_unavailable');
+
+            return;
+        }
+
+        if (! $this->subscriptions->isConfigured()) {
             return;
         }
 
@@ -68,6 +76,8 @@ class BrowserPushDeliveryService
             ->get();
 
         if ($subscriptions->isEmpty()) {
+            $this->suppressUnclaimed((int) $recipient->getKey(), 'browser_push_subscription_missing');
+
             return;
         }
 
@@ -210,6 +220,11 @@ class BrowserPushDeliveryService
         $this->failAttempt($attempt, 'browser_push_delivery_failed');
 
         throw new RuntimeException('browser_push_delivery_failed');
+    }
+
+    private function suppressUnclaimed(int $recipientId, string $code): void
+    {
+        NotificationDeliveryAttempt::suppressUnclaimed($recipientId, NotificationDeliveryAttempt::CHANNEL_BROWSER_PUSH, $code);
     }
 
     private function failAttempt(NotificationDeliveryAttempt $attempt, string $code): void

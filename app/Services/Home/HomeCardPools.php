@@ -81,7 +81,7 @@ class HomeCardPools
             ->whereIn('config->'.OfficialSetImporter::SOURCE_KEY, $sources)
             ->where('type', GameContentService::SET_TYPE)
             ->where('status', 'published')
-            ->where('visibility', GameContentService::VISIBILITY_PUBLIC)
+            ->publiclyVisible()
             ->where('config->game_key', $gameKey)
             ->where('language', $language)
             ->where('items_count', '>=', (int) config('home.cards.pool_min_questions', 20))

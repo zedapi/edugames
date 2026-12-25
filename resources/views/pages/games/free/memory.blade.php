@@ -219,7 +219,7 @@
                             @foreach ([1, 2, 3, 4] as $n)
                                 <div class="mp-name" data-mp-name-row @if ($n > 2) hidden @endif>
                                     <label for="mp-name-{{ $n }}">{{ __($mp.'player_n', ['number' => $n]) }}</label>
-                                    <input type="text" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
+                                    <input type="text" class="ym-disable-keys" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
                                         placeholder="{{ __($mp.'player_n', ['number' => $n]) }}"
                                         aria-describedby="mp-name-error-{{ $n }}">
                                     <p class="mp-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
@@ -330,7 +330,7 @@
                 <label class="player-name-label" for="player-name">{{ __('games.free_games.common.name') }}</label>
                 <div class="leaderboard-input">
                     <x-menu.icon name="user-profile" aria-hidden="true" />
-                    <input type="text" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
+                    <input type="text" class="ym-disable-keys" id="player-name" aria-describedby="player-name-hint" value="{{ $currentUsername }}" placeholder="{{ __('games.free_games.common.name_placeholder') }}" maxlength="64" autocomplete="nickname">
                 </div>
                 <div class="leaderboard-hint" id="player-name-hint" aria-live="polite">{{ __('games.free_games.common.name_hint') }}</div>
 

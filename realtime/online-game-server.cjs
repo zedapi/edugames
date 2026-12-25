@@ -20,6 +20,13 @@ const {
 } = require("./lib/socket-token.cjs");
 const { clientIpFromHandshake } = require("./lib/client-ip.cjs");
 const {
+  TOO_MANY_CONNECTIONS,
+  admitSocket,
+  resolveSocketsPerIdentity,
+} = require("./lib/socket-cap.cjs");
+const { textOf } = require("./lib/client-text.cjs");
+const { createSocketHandler } = require("./lib/socket-handler.cjs");
+const {
   maskSpectatorEntry,
   maskSpectatorQuestions,
   maskLiveSpectatorEntry,
@@ -52,7 +59,7 @@ const envPath =
 dotenv.config({ path: envPath, quiet: true });
 
 function toInt(value, fallback, min, max) {
-  var num = parseInt(String(value == null ? "" : value), 10);
+  var num = parseInt(textOf(value), 10);
   if (!Number.isFinite(num)) num = fallback;
   if (typeof min === "number" && num < min) num = min;
   if (typeof max === "number" && num > max) num = max;
@@ -135,7 +142,7 @@ function buildDefaultCorsOrigins(values) {
 }
 
 function sanitizeTeamName(input, fallback) {
-  var text = String(input == null ? "" : input)
+  var text = textOf(input)
     .replace(/[<>]/g, "")
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s+/g, " ")
@@ -147,7 +154,7 @@ function sanitizeTeamName(input, fallback) {
 }
 
 function sanitizeRoomCode(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^0-9]/g, "")
     .slice(0, 6);
 }
@@ -175,7 +182,7 @@ const MATH_DIFFICULTY_LABELS = {
 };
 
 function normalizeRoomMode(value) {
-  var mode = String(value == null ? "" : value)
+  var mode = textOf(value)
     .toLowerCase()
     .trim();
   return ROOM_MODES.indexOf(mode) >= 0 ? mode : "subject";
@@ -184,21 +191,21 @@ function normalizeRoomMode(value) {
 // An unknown or absent visibility is private: the least-privileged sibling, so a
 // malformed payload can never publish a room.
 function normalizeRoomVisibility(value) {
-  var visibility = String(value == null ? "" : value)
+  var visibility = textOf(value)
     .toLowerCase()
     .trim();
   return ROOM_VISIBILITIES.indexOf(visibility) >= 0 ? visibility : "private";
 }
 
 function normalizeContentLanguage(value) {
-  var text = String(value == null ? "" : value)
+  var text = textOf(value)
     .toLowerCase()
     .trim();
   return /^[a-z]{2}$/.test(text) ? text : "";
 }
 
 function normalizeOpponentType(value) {
-  var type = String(value == null ? "" : value)
+  var type = textOf(value)
     .toLowerCase()
     .trim();
   return OPPONENT_TYPES.indexOf(type) >= 0 ? type : "human";
@@ -215,7 +222,7 @@ function normalizeMathOperations(list) {
   var out = [];
   var seen = new Set();
   input.forEach(function (item) {
-    var op = String(item == null ? "" : item).trim();
+    var op = textOf(item).trim();
     if (MATH_OPERATIONS.indexOf(op) === -1) return;
     if (seen.has(op)) return;
     seen.add(op);
@@ -225,7 +232,7 @@ function normalizeMathOperations(list) {
 }
 
 function normalizeMathDifficulty(value) {
-  var safe = String(value == null ? "" : value)
+  var safe = textOf(value)
     .toLowerCase()
     .trim();
   return MATH_DIFFICULTIES.indexOf(safe) >= 0 ? safe : "1";
@@ -365,6 +372,10 @@ const cfg = {
   redisDb: toInt(process.env.REDIS_DB, 0, 0, 15),
   redisTimeout: toFloat(process.env.REDIS_TIMEOUT, 1.5, 0.2, 10),
   trustedProxyHops: toInt(process.env.GAME_ONLINE_TRUSTED_PROXY_HOPS, 1, 0, 10),
+  maxSocketsPerIdentity: resolveSocketsPerIdentity(
+    process.env.GAME_ONLINE_MAX_SOCKETS_PER_IDENTITY,
+    200,
+  ),
 };
 
 if (cfg.corsOrigins.length === 0) {
@@ -1114,10 +1125,21 @@ const PUBLIC_ROOM_SIGN_IN_ERROR =
   "Ochiq roomga qo'shilish uchun tizimga kiring.";
 const SAME_ACCOUNT_ERROR =
   "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
+const VOICE_SIGN_IN_ERROR =
+  "Ovozli aloqa uchun ikkala o'yinchi ham hisobiga kirgan bo'lishi kerak.";
+const PAUSE_BUDGET_GRACES = 3;
 const REMATCH_PENDING_ERROR = "Qayta o'ynash boshlanmoqda.";
 
 function isRoomPublic(room) {
   return !!room && String(room.visibility || "") === lobby.VISIBILITY_PUBLIC;
+}
+
+function isVoiceAllowed(room) {
+  return (
+    !isRoomPublic(room) &&
+    toInt(room.players.host.userId, 0, 0) > 0 &&
+    toInt(room.players.guest.userId, 0, 0) > 0
+  );
 }
 
 function roomWaitTimeoutSecondsFor(room) {
@@ -1185,7 +1207,7 @@ function normalizeLobbyFilters(payload) {
   var source = payload && typeof payload === "object" ? payload : {};
   var filters =
     source.filters && typeof source.filters === "object" ? source.filters : {};
-  var mode = String(filters.mode == null ? "" : filters.mode)
+  var mode = textOf(filters.mode)
     .toLowerCase()
     .trim();
   var timeLimit = filters.timeLimitSec;
@@ -1197,7 +1219,7 @@ function normalizeLobbyFilters(payload) {
         ? null
         : toInt(timeLimit, -1, -1, 600),
     language: normalizeContentLanguage(filters.language),
-    cursor: String(source.cursor == null ? "" : source.cursor)
+    cursor: textOf(source.cursor)
       .trim()
       .slice(0, 64),
   };
@@ -1246,7 +1268,7 @@ function readLobbyPage(filters) {
 }
 
 function normalizeSupportPublicId(value) {
-  var text = String(value == null ? "" : value)
+  var text = textOf(value)
     .trim()
     .toLowerCase();
   if (!/^[a-f0-9-]{36}$/i.test(text)) return "";
@@ -1254,7 +1276,7 @@ function normalizeSupportPublicId(value) {
 }
 
 function normalizeSupportDateTime(value) {
-  var text = String(value == null ? "" : value).trim();
+  var text = textOf(value).trim();
   if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)) {
     return text;
   }
@@ -1524,7 +1546,7 @@ function hitRateLimit(socket, eventName, ack) {
 }
 
 function sanitizeInviteToken(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 80);
 }
@@ -1569,7 +1591,7 @@ function clearRoomInviteTokens(roomCode) {
 }
 
 function sanitizeWatchToken(input) {
-  return String(input == null ? "" : input)
+  return textOf(input)
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 96);
 }
@@ -2174,6 +2196,7 @@ function makeState(room, revealSpectatorAnswers) {
     timeLimitSec: room.timeLimitSec,
     remainingSec: room.remainingSec,
     visibility: isRoomPublic(room) ? "public" : "private",
+    voiceAllowed: isVoiceAllowed(room),
     waitTimeoutSec: roomWaitTimeoutSecondsFor(room),
     waitDeadlineAt: Number(room.waitDeadlineAt || 0),
     waitRemainingSec: getRoomWaitRemainingSec(room),
@@ -2613,10 +2636,17 @@ function finalizeGame(room, reason, forcedWinner) {
     finishedAt: room.endedAt,
   });
 
-  persistFinishedMatch(room).catch(function (err) {
-    room.resultPersisted = false;
-    logServerError("persist-finished-finalize", err);
-  });
+  if (room.finishReason === "unfinished") {
+    room.resultPersisted = true;
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-unfinished", err);
+    });
+  } else {
+    persistFinishedMatch(room).catch(function (err) {
+      room.resultPersisted = false;
+      logServerError("persist-finished-finalize", err);
+    });
+  }
 
   scheduleRoomCleanup(room);
 }
@@ -2720,6 +2750,15 @@ function resetMatchState(room) {
 
   host.seq = 0;
   guest.seq = 0;
+
+  host.pauseUsedMs = 0;
+  guest.pauseUsedMs = 0;
+  host.pauseSince = 0;
+  guest.pauseSince = 0;
+  host.absenceSpent = false;
+  guest.absenceSpent = false;
+  guest.resumeUsedMs = 0;
+  guest.resumeSince = 0;
 
   room.startedAt = Date.now();
   room.lastActivityAt = room.startedAt;
@@ -2980,13 +3019,111 @@ function advanceAfterAnswer(room, side) {
   maybeFinishByExhaustion(room);
 }
 
-function armResume(room) {
+function pauseBudgetMs() {
+  return cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
+}
+
+function pauseUsedMs(player, atMs) {
+  return (
+    toInt(player.pauseUsedMs, 0, 0) +
+    (player.pauseSince ? atMs - player.pauseSince : 0)
+  );
+}
+
+function stopPauseClock(player) {
+  player.pauseUsedMs = pauseUsedMs(player, Date.now());
+  player.pauseSince = 0;
+}
+
+function stopResumeClock(player) {
+  if (!player.resumeSince) return;
+  clearTimeout(player.resumeTimer);
+  player.resumeUsedMs =
+    toInt(player.resumeUsedMs, 0, 0) + (Date.now() - player.resumeSince);
+  player.resumeSince = 0;
+}
+
+function startPauseClock(room, side) {
+  var player = room.players[side];
+  var other = room.players[side === "host" ? "guest" : "host"];
+  if (other.connected) stopPauseClock(other);
+  if (!player.pauseSince) player.pauseSince = Date.now();
+}
+
+function sidesOutOfPauseTime(room, atMs) {
+  var budgetMs = pauseBudgetMs();
+  return ["host", "guest"].filter(function (side) {
+    var player = room.players[side];
+    return player.pauseSince && pauseUsedMs(player, atMs) >= budgetMs;
+  });
+}
+
+function settleSpentPause(room, atMs) {
+  var sides = sidesOutOfPauseTime(room, atMs);
+  if (!sides.length) return false;
+  if (room.players.host.connected && room.players.guest.connected) {
+    resumeMatch(room);
+    return true;
+  }
+  sides.forEach(function (side) {
+    settleSpentAbsence(room, side);
+  });
+  return room.status === "finished";
+}
+
+function settleSpentAbsence(room, side) {
+  var otherSide = side === "host" ? "guest" : "host";
+  var other = room.players[otherSide];
+  room.players[side].absenceSpent = true;
+  if (other.connected) {
+    finalizeGame(room, "disconnect", otherSide);
+  } else if (other.absenceSpent) {
+    finalizeGame(room, "unfinished", null);
+  }
+}
+
+function resumeAfterCountdown(room, atMs) {
+  if (
+    room.status !== "paused" ||
+    !room.resumeDeadlineAt ||
+    atMs < room.resumeDeadlineAt
+  ) {
+    return false;
+  }
+  resumeMatch(room);
+  return true;
+}
+
+function armResume(room, side) {
   if (room.status !== "paused" || room.resumeDeadlineAt) return;
-  if (!room.players.host.connected || !room.players.guest.connected) return;
-  room.resumeDeadlineAt = Date.now() + cfg.matchGraceSeconds * 1000;
+  if (!room.players.host.connected || !room.players.guest.connected) {
+    stopPauseClock(room.players[side]);
+    return;
+  }
+  var countdownMs = cfg.matchGraceSeconds * 1000;
+  if (side === "guest") {
+    var guest = room.players.guest;
+    stopPauseClock(guest);
+    countdownMs = Math.min(
+      countdownMs,
+      pauseBudgetMs() - toInt(guest.resumeUsedMs, 0, 0),
+    );
+    if (countdownMs <= 0) {
+      resumeMatch(room);
+      return;
+    }
+    guest.resumeSince = Date.now();
+    guest.resumeTimer = setTimeout(function () {
+      resumeAfterCountdown(room, Date.now());
+    }, countdownMs);
+  }
+  room.resumeDeadlineAt = Date.now() + countdownMs;
 }
 
 function resumeMatch(room) {
+  stopPauseClock(room.players.host);
+  stopPauseClock(room.players.guest);
+  stopResumeClock(room.players.guest);
   room.status = "active";
   room.pausedAt = 0;
   room.resumeDeadlineAt = 0;
@@ -3017,6 +3154,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   player.connected = true;
   player.disconnectedAt = 0;
   player.voiceEnabled = false;
+  if (!isVoiceAllowed(room)) setPlayerVoiceEnabled(room, "host", false);
 
   socket.join(room.code);
   if (cfg.publicRoomsEnabled) {
@@ -3040,11 +3178,14 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
   });
 
   clearDisconnectTimer(room.code, side);
-  armResume(room);
   emitToSide(room, side, "room:you", {
     side: side,
     code: room.code,
   });
+  if (room.players[side === "host" ? "guest" : "host"].absenceSpent) {
+    finalizeGame(room, "disconnect", side);
+  }
+  armResume(room, side);
 }
 
 // Fail-closed: a session that belongs to one of the room's players (by userId
@@ -3123,6 +3264,7 @@ function clearGuestSeat(room) {
     seq: 0,
     lastActionId: "",
   };
+  setPlayerVoiceEnabled(room, "host", false);
   clearSpectatorQuestionEntry(room, "guest");
 }
 
@@ -3361,8 +3503,7 @@ function scheduleDisconnectAction(room, side) {
     if (!player || player.connected) return;
 
     if (currentRoom.status === "active" || currentRoom.status === "paused") {
-      var winner = side === "host" ? "guest" : "host";
-      finalizeGame(currentRoom, "disconnect", winner);
+      settleSpentAbsence(currentRoom, side);
       return;
     }
 
@@ -3659,6 +3800,12 @@ io.use(function (socket, next) {
         return;
       }
 
+      if (!admitSocket(io, socket, verified.session, cfg.maxSocketsPerIdentity)) {
+        console.error("[online-game:auth] too many connections uid=" + (Number(verified.session.uid) || 0));
+        next(new Error(TOO_MANY_CONNECTIONS));
+        return;
+      }
+
       socket.data.session = verified.session;
       socket.data.identityId = buildIdentity(verified.session);
       socket.data.roomCodeHint = roomCodeHint;
@@ -3690,6 +3837,19 @@ const realtimeAuthSweep = setInterval(function () {
 }, 30000);
 realtimeAuthSweep.unref();
 
+const HANDLER_FAILURE_ERROR = "Realtime ulanishda xatolik yuz berdi.";
+
+const on = createSocketHandler({
+  log: function (event, message) {
+    logServerError("handler:" + event, message);
+  },
+  failure: {
+    ok: false,
+    error: HANDLER_FAILURE_ERROR,
+    error_code: "server_error",
+  },
+});
+
 io.on("connection", function (socket) {
   var session = socket.data.session;
   var identityId = socket.data.identityId;
@@ -3701,12 +3861,12 @@ io.on("connection", function (socket) {
     expiresAt: toInt(session.exp, 0, 0),
   });
 
-  socket.on("session:refresh", function (payload, ack) {
+  on(socket, "session:refresh", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "session:refresh", reply)) return;
 
     var verified = verifySocketToken(
-      String(payload && payload.token ? payload.token : ""),
+      textOf(payload && payload.token),
     );
     if (!verified.ok || !sameSocketIdentity(session, verified.session)) {
       reply({
@@ -3776,7 +3936,7 @@ io.on("connection", function (socket) {
     );
   }
 
-  socket.on("notifications:subscribe", async function (payload, ack) {
+  on(socket, "notifications:subscribe", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:subscribe", reply)) return;
 
@@ -3813,7 +3973,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("notifications:ack", function (payload, ack) {
+  on(socket, "notifications:ack", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:ack", reply)) return;
 
@@ -3838,14 +3998,14 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("notifications:unsubscribe", function (_payload, ack) {
+  on(socket, "notifications:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:unsubscribe", reply)) return;
     removeNotificationSubscription(socket.id);
     reply({ ok: true });
   });
 
-  socket.on("support:subscribe", async function (payload, ack) {
+  on(socket, "support:subscribe", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "support:subscribe", reply)) return;
 
@@ -3932,14 +4092,14 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("support:unsubscribe", function (_payload, ack) {
+  on(socket, "support:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "support:unsubscribe", reply)) return;
     removeSupportSubscription(socket.id);
     reply({ ok: true });
   });
 
-  socket.on("host:subjects:list", async function (_payload, ack) {
+  on(socket, "host:subjects:list", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "host:subjects:list", reply)) return;
 
@@ -3956,7 +4116,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("room:invite:create", function (_payload, ack) {
+  on(socket, "room:invite:create", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:invite:create", reply)) return;
 
@@ -4004,11 +4164,11 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:resolve", function (payload, ack) {
+  on(socket, "room:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:resolve", reply)) return;
 
-    var code = String(payload && payload.code ? payload.code : "")
+    var code = textOf(payload && payload.code)
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (!code || code.length !== 6) {
@@ -4057,7 +4217,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("invite:resolve", function (payload, ack) {
+  on(socket, "invite:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "invite:resolve", reply)) return;
 
@@ -4101,7 +4261,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:watch:create", function (_payload, ack) {
+  on(socket, "room:watch:create", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:watch:create", reply)) return;
 
@@ -4134,7 +4294,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("watch:resolve", function (payload, ack) {
+  on(socket, "watch:resolve", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "watch:resolve", reply)) return;
 
@@ -4171,7 +4331,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:watch:join", function (payload, ack) {
+  on(socket, "room:watch:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:watch:join", reply)) return;
 
@@ -4245,7 +4405,7 @@ io.on("connection", function (socket) {
   // half on, an unregistered handler never acks and the section holds its
   // loading block forever. lobbyAccessError() resolves the flag before any
   // directory work, so an off server costs one refusal and no listing.
-  socket.on("lobby:subscribe", function (payload, ack) {
+  on(socket, "lobby:subscribe", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:subscribe", reply)) return;
 
@@ -4268,7 +4428,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("lobby:unsubscribe", function (_payload, ack) {
+  on(socket, "lobby:unsubscribe", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:unsubscribe", reply)) return;
 
@@ -4280,7 +4440,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("lobby:page", function (payload, ack) {
+  on(socket, "lobby:page", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:page", reply)) return;
 
@@ -4299,7 +4459,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:create", async function (payload, ack) {
+  on(socket, "room:create", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:create", reply)) return;
 
@@ -4375,7 +4535,9 @@ io.on("connection", function (socket) {
 
       if (createMode === "math") {
         var mathPayload =
-          payload && typeof payload.math === "object" ? payload.math : {};
+          payload && payload.math && typeof payload.math === "object"
+            ? payload.math
+            : {};
         var operations = normalizeMathOperations(mathPayload.operations);
         if (!operations.length) {
           operations = ["+"];
@@ -4593,7 +4755,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  socket.on("room:join", function (payload, ack) {
+  on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
     var existingPresence = socketPresence.get(socket.id);
@@ -4702,7 +4864,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:joinByInvite", function (payload, ack) {
+  on(socket, "room:joinByInvite", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:joinByInvite", reply)) return;
 
@@ -4811,7 +4973,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:sync", function (_payload, ack) {
+  on(socket, "room:sync", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:sync", reply)) return;
 
@@ -4830,7 +4992,7 @@ io.on("connection", function (socket) {
     });
   });
 
-  socket.on("room:ready", function (payload, ack) {
+  on(socket, "room:ready", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:ready", reply)) return;
     var info = ensureSocketInRoom(socket, "guest");
@@ -4858,7 +5020,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, state: makeState(room) });
   });
 
-  socket.on("room:start", function (_payload, ack) {
+  on(socket, "room:start", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:start", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4909,7 +5071,7 @@ io.on("connection", function (socket) {
     emitTick(room);
     reply({ ok: true, state: makeState(room) });
   });
-  socket.on("room:rematch", async function (_payload, ack) {
+  on(socket, "room:rematch", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:rematch", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4973,7 +5135,7 @@ io.on("connection", function (socket) {
     emitTick(room);
     reply({ ok: true, state: makeState(room) });
   });
-  socket.on("room:resume", function (_payload, ack) {
+  on(socket, "room:resume", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:resume", reply)) return;
     var info = ensureHostSocketInRoom(socket);
@@ -4999,7 +5161,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, state: makeState(room) });
   });
 
-  socket.on("voice:toggle", function (payload, ack) {
+  on(socket, "voice:toggle", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "voice:toggle", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5017,6 +5179,11 @@ io.on("connection", function (socket) {
 
     if (isRoomPublic(room)) {
       reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      return;
+    }
+
+    if (!isVoiceAllowed(room)) {
+      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
       return;
     }
 
@@ -5044,7 +5211,7 @@ io.on("connection", function (socket) {
     reply({ ok: true, enabled: enabled });
   });
 
-  socket.on("voice:signal", function (payload, ack) {
+  on(socket, "voice:signal", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "voice:signal", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5059,6 +5226,11 @@ io.on("connection", function (socket) {
 
     if (isRoomPublic(room)) {
       reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      return;
+    }
+
+    if (!isVoiceAllowed(room)) {
+      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
       return;
     }
 
@@ -5080,12 +5252,15 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var data = payload && typeof payload.data === "object" ? payload.data : {};
+    var data =
+      payload && payload.data && typeof payload.data === "object"
+        ? payload.data
+        : {};
     var outbound = {};
 
     if (data.description && typeof data.description === "object") {
-      var descType = String(data.description.type || "").toLowerCase();
-      var descSdp = String(data.description.sdp || "");
+      var descType = textOf(data.description.type).toLowerCase();
+      var descSdp = textOf(data.description.sdp);
       if (
         (descType === "offer" || descType === "answer") &&
         descSdp &&
@@ -5099,11 +5274,11 @@ io.on("connection", function (socket) {
     }
 
     if (data.candidate && typeof data.candidate === "object") {
-      var candValue = String(data.candidate.candidate || "");
+      var candValue = textOf(data.candidate.candidate);
       if (candValue && candValue.length <= 4000) {
         outbound.candidate = {
           candidate: candValue,
-          sdpMid: String(data.candidate.sdpMid || "").slice(0, 120),
+          sdpMid: textOf(data.candidate.sdpMid).slice(0, 120),
           sdpMLineIndex: toInt(data.candidate.sdpMLineIndex, 0, 0, 1000),
         };
       }
@@ -5121,7 +5296,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("game:answer", function (payload, ack) {
+  on(socket, "game:answer", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "game:answer", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5153,9 +5328,7 @@ io.on("connection", function (socket) {
 
     var seq = toInt(payload && payload.seq, 0, 0);
     var optionIndex = toInt(payload && payload.optionIndex, -1, -1, 10);
-    var actionId = String(
-      payload && payload.actionId ? payload.actionId : "",
-    ).slice(0, 64);
+    var actionId = textOf(payload && payload.actionId).slice(0, 64);
 
     if (actionId && actionId === player.lastActionId) {
       reply({ ok: true, duplicate: true });
@@ -5187,7 +5360,8 @@ io.on("connection", function (socket) {
 
   // O-92: public-room report before the directory flag may flip. The server
   // names the other seat; the client only chooses a fixed reason code.
-  socket.on(
+  on(
+    socket,
     "room:report",
     createRoomReportHandler({
       socket: socket,
@@ -5204,7 +5378,7 @@ io.on("connection", function (socket) {
     }),
   );
 
-  socket.on("room:leave", function (_payload, ack) {
+  on(socket, "room:leave", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:leave", reply)) return;
 
@@ -5278,7 +5452,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("room:close", async function (_payload, ack) {
+  on(socket, "room:close", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:close", reply)) return;
     var info = ensureSocketInRoom(socket);
@@ -5332,7 +5506,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  socket.on("disconnect", function () {
+  on(socket, "disconnect", function () {
     clearSocketEventRate(socket.id);
     removeNotificationSubscription(socket.id);
     removeSupportSubscription(socket.id);
@@ -5356,12 +5530,22 @@ io.on("connection", function (socket) {
       return;
     }
 
+    if (!room.players[side === "host" ? "guest" : "host"].connected) {
+      settleSpentPause(room, Date.now());
+    }
+
     player.connected = false;
     player.socketId = "";
     player.disconnectedAt = Date.now();
     player.voiceEnabled = false;
     room.resumeDeadlineAt = 0;
+    stopResumeClock(room.players.guest);
     emitVoicePresence(room);
+
+    if (room.status === "active" || room.status === "paused") {
+      startPauseClock(room, side);
+      if (settleSpentPause(room, player.disconnectedAt)) return;
+    }
 
     if (room.status === "active") {
       room.status = "paused";
@@ -5407,12 +5591,10 @@ setInterval(function () {
       return;
     }
 
-    if (
-      room.status === "paused" &&
-      room.resumeDeadlineAt &&
-      nowMs >= room.resumeDeadlineAt
-    ) {
-      resumeMatch(room);
+    if (resumeAfterCountdown(room, nowMs)) return;
+
+    if (room.status === "paused") {
+      settleSpentPause(room, nowMs);
       return;
     }
 
@@ -5517,8 +5699,14 @@ process.on("SIGTERM", function () {
 });
 
 process.on("uncaughtException", function (err) {
-  logServerError("uncaughtException", err);
-  process.exit(1);
+  try {
+    logServerError("uncaughtException", err);
+    rooms.forEach(function (room) {
+      deadLetterMatch(room, "uncaught_exception");
+    });
+  } finally {
+    process.exit(1);
+  }
 });
 
 process.on("unhandledRejection", function (reason) {

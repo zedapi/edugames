@@ -163,7 +163,7 @@ class SearchDocumentIndexer
         }
 
         $locale = $this->locale($set->language);
-        $visibility = $set->visibility === GameContentService::VISIBILITY_PUBLIC
+        $visibility = $set->isPubliclyVisible()
             ? SearchDocument::VISIBILITY_PUBLIC
             : SearchDocument::VISIBILITY_OWNER;
         $gameKey = (string) data_get($set->config, 'game_key', GameContentService::GAME_TUG_OF_WAR);
@@ -212,9 +212,9 @@ class SearchDocumentIndexer
 
         // Match the public browse/view rule (SavedMaterialService::publicFeed /
         // findForViewer): a material is publicly discoverable when its visibility
-        // is public (and not trashed, already checked above) — status is not part
+        // is public and its author is not banned (trashed is checked above) — status is not part
         // of the public rule. Private items stay owner-scoped.
-        $isPublic = $item->visibility === SavedItem::VISIBILITY_PUBLIC;
+        $isPublic = $item->isPubliclyVisible();
         $visibility = $isPublic
             ? SearchDocument::VISIBILITY_PUBLIC
             : SearchDocument::VISIBILITY_OWNER;

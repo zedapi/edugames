@@ -2,6 +2,7 @@
 
 namespace App\Mail\Billing;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\Localization;
@@ -15,12 +16,17 @@ use Illuminate\Support\Str;
 
 class PaymentFailedMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     public function __construct(
         public User $user,
         public Payment $payment,
     ) {}
+
+    public function send($mailer)
+    {
+        return $this->payerHasPaidSince() ? null : parent::send($mailer);
+    }
 
     public function envelope(): Envelope
     {
@@ -55,5 +61,15 @@ class PaymentFailedMail extends Mailable implements ShouldQueue
     public function recipientName(): string
     {
         return trim((string) ($this->user->name ?: $this->user->username ?: Str::before((string) $this->user->email, '@')));
+    }
+
+    private function payerHasPaidSince(): bool
+    {
+        return Payment::query()
+            ->where('user_id', $this->payment->user_id)
+            ->where('is_synthetic', false)
+            ->whereNull('organization_subscription_id', not: $this->payment->organization_subscription_id !== null)
+            ->where('paid_at', '>=', $this->payment->created_at)
+            ->exists();
     }
 }

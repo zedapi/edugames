@@ -2,6 +2,7 @@
 
 namespace App\Mail\Billing;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\SubscriptionReminderService;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 
 class SubscriptionReminderMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     private const SHAPE_EXPIRING = 'expiring';
 

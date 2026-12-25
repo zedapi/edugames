@@ -27,6 +27,7 @@
         $premiumAmounts = $premiumOffer === null ? null : $offerService->displayAmounts(auth()->user(), $premiumOffer);
 
         if ($premiumOffer && $premiumAmounts) {
+            $premiumOffer->loadMissing('plan.features');
             $offerService->markShown($premiumOffer);
             $offerService->recordSurface($premiumOffer, \App\Services\Billing\PremiumOfferService::SURFACE_OVERLAY);
         }

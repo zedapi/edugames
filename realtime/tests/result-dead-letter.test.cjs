@@ -101,6 +101,21 @@ test("a result of a deleted question set is discarded by the replay", async () =
   assert.equal(fs.existsSync(file), false);
 });
 
+test("a replay keeps another host's result after the question set and its author are gone", async () => {
+  const file = tempFile();
+  const db = fakeDatabase();
+  db.deletedSubjects.add(3);
+  db.erasedUsers.add(9);
+  const hosted = payload("111111");
+  hosted.room.subject_owner_id = 9;
+  appendDeadLetter(file, "abandoned", hosted);
+
+  const summary = await replayDeadLetters(file, async () => db.connection(), storeQuizResult);
+
+  assert.deepEqual([summary.stored, summary.duplicate, summary.discarded, summary.failed], [1, 0, 0, 0]);
+  assert.equal(db.rooms.length, 1);
+});
+
 test("a game dead-letter line is replayed once through the game store", async () => {
   const file = tempFile();
   const db = fakeGameDatabase();

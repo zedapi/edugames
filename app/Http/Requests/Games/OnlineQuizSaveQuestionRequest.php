@@ -75,17 +75,13 @@ class OnlineQuizSaveQuestionRequest extends FormRequest
             return;
         }
 
-        $count = (int) $subject->questions()->count();
+        $max = app(GameSetQuota::class)->questionLimitReached(
+            $user,
+            GameSetQuota::SURFACE_ONLINE_QUIZ,
+            (int) $subject->questions()->count(),
+        );
 
-        // Below the lowest cap no plan can refuse, so the snapshot stays off the
-        // happy path of a subject that is nowhere near its ceiling.
-        if ($count < min((int) config('games.questions.free_max', 10), (int) config('games.questions.paid_max', 60))) {
-            return;
-        }
-
-        $max = app(GameSetQuota::class)->questionCeiling($user, GameSetQuota::SURFACE_ONLINE_QUIZ);
-
-        if ($count < $max) {
+        if ($max === null) {
             return;
         }
 

@@ -183,3 +183,18 @@ it('prints and logs the CDN HTTP status of a failed migration without the respon
     'rate limited' => [429],
     'bad gateway' => [502],
 ]);
+
+it('uploads a reading passage cover as public', function (): void {
+    $asset = localMediaAsset(User::factory()->create(), 'reading-passage-cover', 'reading/covers/a.webp');
+
+    Http::fake([
+        'https://cdn.test/api/v1/media/upload' => Http::response([
+            'data' => ['uuid' => (string) Str::uuid(), 'status' => 'ready', 'scan_status' => 'clean'],
+        ], 201),
+    ]);
+
+    $this->artisan('media:push-to-cdn', ['--apply' => true])->assertSuccessful();
+
+    expect($asset->fresh()->disk)->toBe('cdn')
+        ->and((string) Http::recorded()[0][0]->body())->toMatch('/name="visibility"[^p]*\r\n\r\npublic/');
+});

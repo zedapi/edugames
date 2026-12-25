@@ -58,7 +58,12 @@ function loadQuizServer(options = {}) {
   const logs = [];
   const sockets = new Map();
   const subjects = new Map();
+  const exits = [];
+  const processHandlers = new Map();
+  const broken = { emit: false, log: false };
+  const bannedOwners = new Set();
   let connectionHandler = null;
+  let handshakeHandler = null;
   let socketSeq = 0;
 
   const stalls = new Map();
@@ -69,12 +74,18 @@ function loadQuizServer(options = {}) {
         const stalled = stalls.get(Number(params[0]));
         if (stalled) await stalled;
         const subject = subjects.get(Number(params[0]));
-        const visible = subject && (subject.ownerId === Number(params[1]) || subject.visibility === "public");
+        const hidden =
+          subject &&
+          bannedOwners.has(subject.ownerId) &&
+          sql.includes("NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.is_ban = 1)");
+        const visible =
+          subject && (subject.ownerId === Number(params[1]) || (subject.visibility === "public" && !hidden));
         if (!visible) return [[]];
         // Only the columns the statement actually names come back, so dropping one from the query
         // reddens the case that needs it instead of being covered by the fixture
         return [[selected(sql, {
           id: subject.id,
+          user_id: subject.ownerId,
           name: subject.name,
           language: "uz",
           config: subject.config || "{}",
@@ -90,7 +101,7 @@ function loadQuizServer(options = {}) {
         // that needs it instead of coming back from the fixture anyway
         return [subject ? subject.rows.map((row) => selected(sql, row)) : []];
       }
-      return [[]];
+      return [options.rowsFor ? options.rowsFor(sql) : []];
     },
     async query() {
       return [[]];
@@ -107,14 +118,21 @@ function loadQuizServer(options = {}) {
       this.sockets = { sockets };
     }
 
-    use() {}
+    use(handler) {
+      handshakeHandler = handler;
+    }
 
     on(event, handler) {
       if (event === "connection") connectionHandler = handler;
     }
 
     to(target) {
-      return { emit: (event, payload) => emitted.push({ to: target, event, payload }) };
+      return {
+        emit: (event, payload) => {
+          if (broken.emit) throw new Error("emit failed");
+          emitted.push({ to: target, event, payload });
+        },
+      };
     }
 
     adapter() {}
@@ -141,6 +159,7 @@ function loadQuizServer(options = {}) {
     "socket.io": { Server: FakeServer },
     "@socket.io/redis-adapter": { createAdapter: () => ({}) },
     http: { createServer: () => ({ listen() {}, close() {}, on() {} }) },
+    ...(options.stubs || {}),
   };
   const localRequire = (id) => {
     if (Object.prototype.hasOwnProperty.call(stubs, id)) return stubs[id];
@@ -152,8 +171,10 @@ function loadQuizServer(options = {}) {
   const fakeProcess = {
     env: { ONLINE_QUIZ_TOKEN_SECRET: require("node:crypto").randomBytes(16).toString("hex"), ...(options.env || {}) },
     cwd: () => detachedDir,
-    on() {},
+    on: (event, handler) => processHandlers.set(event, handler),
+    stderr: { write: (message) => logs.push(String(message)) },
     exit(code) {
+      exits.push(code);
       throw new Error("process.exit(" + code + ")");
     },
     pid: 1,
@@ -161,7 +182,10 @@ function loadQuizServer(options = {}) {
   const fakeConsole = {
     log() {},
     warn: (message) => logs.push(String(message)),
-    error: (message) => logs.push(String(message)),
+    error: (message) => {
+      if (broken.log) throw new Error("log failed");
+      logs.push(String(message));
+    },
   };
   const timer = () => ({ unref() {} });
 
@@ -198,7 +222,7 @@ function loadQuizServer(options = {}) {
   );
 
   const sweep = intervals.find((entry) => entry.ms === 5000);
-  if (!connectionHandler || !sweep) throw new Error("quiz server did not register its connection handler or room sweep");
+  if ((!connectionHandler && !options.stubs) || !sweep) throw new Error("quiz server did not register its connection handler or room sweep");
 
   function connect(identity = {}) {
     socketSeq += 1;
@@ -235,6 +259,16 @@ function loadQuizServer(options = {}) {
 
     return {
       id,
+      events: () => Array.from(handlers.keys()),
+      send(event, args) {
+        const sent = { failure: null };
+        try {
+          Promise.resolve(handlers.get(event)(...args)).catch((error) => { sent.failure = error; });
+        } catch (error) {
+          sent.failure = error;
+        }
+        return sent;
+      },
       call(event, payload) {
         const handler = handlers.get(event);
         if (!handler) throw new Error("no handler for " + event);
@@ -262,7 +296,34 @@ function loadQuizServer(options = {}) {
   return {
     clock,
     logs,
+    emitted,
+    exits,
+    broken,
     connect,
+    raise(event, value) {
+      try {
+        processHandlers.get(event)(value);
+      } catch (error) {
+        if (!/^process\.exit\(/.test(error.message)) throw error;
+      }
+    },
+    handshake(auth) {
+      return new Promise((resolve, reject) => {
+        try {
+          handshakeHandler({ data: {}, handshake: { headers: {}, auth } }, resolve);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+    unsavedResults() {
+      const dir = path.join(appRoot, "storage", "logs");
+      const file = fs.existsSync(dir) ? fs.readdirSync(dir).find((name) => name.endsWith("-unsaved.jsonl")) : "";
+      return file ? fs.readFileSync(path.join(dir, file), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+    },
+    makeLogDirectory() {
+      fs.mkdirSync(path.join(appRoot, "storage", "logs"), { recursive: true });
+    },
     addSubject(id, ownerId, rows = playableRows(5), visibility = "private", cover = null) {
       subjects.set(id, {
         id,
@@ -275,6 +336,10 @@ function loadQuizServer(options = {}) {
         coverDisk: cover ? cover.disk : null,
         coverMetadata: cover && cover.metadata ? JSON.stringify(cover.metadata) : null,
       });
+    },
+    banOwner(ownerId, banned = true) {
+      if (banned) bannedOwners.add(ownerId);
+      else bannedOwners.delete(ownerId);
     },
     // Holds one subject's load open, so a case can prove one stalled query owns one lane only.
     stallSubject(id) {
@@ -289,6 +354,11 @@ function loadQuizServer(options = {}) {
       const file = path.join(appRoot, "storage", "app", relativePath);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, "image");
+    },
+    async settle() {
+      for (let turn = 0; turn < 10; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
     },
     dispose() {
       fs.rmSync(appRoot, { recursive: true, force: true });

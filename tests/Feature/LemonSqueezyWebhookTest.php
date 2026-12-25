@@ -19,6 +19,7 @@ use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Billing\RefundRules;
 use App\Services\Billing\RefundService;
 use App\Services\Billing\WebhookAuditService;
+use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1084,6 +1085,35 @@ it('records no renewal against a subscription a refund already ended', function 
         // No renewal intent, no renewal payment: the charge is left in the audit row.
         ->and(PaymentIntent::query()->count())->toBe(1)
         ->and(Payment::query()->count())->toBe(1);
+
+    expect(PaymentEvent::query()->where('event', PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)->sole())
+        ->severity->toBe(PaymentEvent::SEVERITY_ERROR)
+        ->subscription_id->toBe($subscription->getKey());
+});
+
+it('reports a deferred renewal charge at error level once its subscription is refunded', function (): void {
+    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => Http::response([], 500)]);
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::orderCreated($intent))->assertOk();
+    $subscription = LemonSqueezyTestSupport::linkProviderSubscription(
+        Subscription::query()->where('user_id', $user->getKey())->firstOrFail(),
+    );
+
+    LemonSqueezyTestSupport::post($this, LemonSqueezyTestSupport::invoiceEvent(
+        'subscription_payment_success',
+        (string) $subscription->provider_subscription_id,
+        ['billing_reason' => 'renewal', 'total' => (int) $intent->amount_minor, 'identifier' => 'INV-deferred'],
+        'inv-deferred-1',
+    ))->assertStatus(503);
+
+    RefundRules::returnSubscriptionToFree($subscription->fresh(), Plan::query()->where('code', 'free')->firstOrFail(), 'Refunded by support.');
+    $this->travel(6)->minutes();
+    app(LemonSqueezyWebhookService::class)->settleDeferredEvents();
+
+    expect(PaymentEvent::query()->where('event', PaymentEvent::WEBHOOK_REFUSED_LEMON_SQUEEZY)->sole())
+        ->severity->toBe(PaymentEvent::SEVERITY_ERROR)
+        ->subscription_id->toBe($subscription->getKey());
 });
 
 /**

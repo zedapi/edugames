@@ -1,15 +1,20 @@
 <?php
 
 use App\Enums\PaymentStatus;
+use App\Jobs\SendPaymentReceiptEmailJob;
+use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
 use App\Models\PaymentProvider;
 use App\Models\PaymentTransaction;
+use App\Models\PremiumOffer;
+use App\Models\PremiumOfferCampaign;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Services\Analytics\DailyAnalyticsService;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\RefundRules;
@@ -17,13 +22,18 @@ use App\Services\Billing\RefundService;
 use App\Services\Billing\SubscriptionQueue;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\Money;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\Billing\LemonSqueezyTestSupport;
+use Tests\Feature\Billing\RowLockQueryLog;
 use Tests\Feature\Billing\SubscriptionQueueTestSupport;
 
 uses(RefreshDatabase::class, SubscriptionQueueTestSupport::class);
@@ -69,14 +79,18 @@ function unlockedReads(Closure $action): array
     return $reads->reject(fn (string $sql): bool => str_contains($sql, '/* locked */'))->values()->all();
 }
 
-it('expires pending orders before the closure transaction opens', function (string $door): void {
+it('expires pending orders in a transaction of their own that ends before the account closure begins', function (string $door): void {
     $user = lockBuyer();
     $intent = app(CheckoutService::class)->createIntent($user, 'plus', 'click', null)['intent'];
     $baseline = DB::transactionLevel();
-    $levels = [];
-    DB::listen(function ($query) use (&$levels): void {
-        if (preg_match('/^update "(payment_intents|payments)"/', $query->sql) === 1) {
-            $levels[] = DB::transactionLevel();
+    $opened = 0;
+    $writes = [];
+    Event::listen(TransactionBeginning::class, function () use (&$opened, $baseline): void {
+        $opened += DB::transactionLevel() === $baseline + 1 ? 1 : 0;
+    });
+    DB::listen(function ($query) use (&$writes, &$opened, $baseline): void {
+        if (preg_match('/^update "(payment_intents|payments|users)"/', $query->sql, $table) === 1) {
+            $writes[DB::transactionLevel() > $baseline ? $opened : 0][] = $table[1];
         }
     });
 
@@ -84,10 +98,78 @@ it('expires pending orders before the closure transaction opens', function (stri
         ? app(AdminUserManagementService::class)->softDeleteByAdmin(auth('admin')->user(), $user)
         : app(AccountDeletionService::class)->delete($user);
 
+    $order = collect($writes)->filter(fn (array $tables): bool => in_array('payment_intents', $tables, true));
+    $closure = collect($writes)->filter(fn (array $tables): bool => in_array('users', $tables, true));
+
     expect($intent->fresh()->status)->toBe('expired')
-        ->and($levels)->not->toBeEmpty()
-        ->and(array_unique($levels))->toBe([$baseline]);
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Expired)
+        ->and($order->values()->all())->toBe([['payment_intents', 'payments']])
+        ->and($order->keys()->first())->toBeGreaterThan(0)
+        ->and($closure)->not->toBeEmpty()
+        ->and($closure->keys()->min())->toBeGreaterThan($order->keys()->first());
 })->with(['self', 'admin']);
+
+function expiringOrder(string $path): array
+{
+    $user = lockBuyer();
+    $intent = app(CheckoutService::class)->createIntent($user, 'plus', 'click', null)['intent']->fresh();
+    $service = app(CheckoutService::class);
+
+    if ($path === 'campaign') {
+        $intent->forceFill(['metadata' => array_merge((array) $intent->metadata, ['campaign_discount_minor' => 100])])->save();
+        $keep = $service->createIntent($user, 'plus', 'click', null)['intent']->fresh();
+    }
+
+    if ($path === 'overdue') {
+        $intent->forceFill(['expires_at' => now()->subMinute()])->save();
+    }
+
+    return [$intent, match ($path) {
+        'closed account' => fn () => $service->expireOrdersFor((int) $user->getKey()),
+        'campaign' => fn () => (new ReflectionMethod($service, 'expireOtherPendingCampaignIntents'))->invoke($service, $user, $keep),
+        'overdue' => fn () => $service->expirePendingIntents(),
+    }];
+}
+
+it('keeps an order open when its payment cannot be expired with it', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+    DB::statement('CREATE TRIGGER refuse_payment_expiry BEFORE UPDATE OF status ON payments BEGIN SELECT RAISE(ABORT, \'payment write failed\'); END');
+
+    expect($expire)->toThrow(QueryException::class, 'payment write failed');
+    DB::statement('DROP TRIGGER refuse_payment_expiry');
+
+    expect($intent->fresh()->status)->toBe('pending')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Pending);
+
+    $expire();
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Expired);
+})->with(['closed account', 'campaign', 'overdue']);
+
+it('leaves a payment that is already paid as paid when its order expires', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+    $intent->payment->forceFill(['status' => PaymentStatus::Paid->value])->save();
+
+    $expire();
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Paid);
+})->with(['closed account', 'campaign', 'overdue']);
+
+it('locks the payment before it expires the order', function (string $path): void {
+    [$intent, $expire] = expiringOrder($path);
+
+    $statements = RowLockQueryLog::capture($expire);
+
+    $paymentLock = collect($statements)->search(fn (string $sql): bool => str_contains($sql, 'from "payments"') && str_contains($sql, RowLockQueryLog::MARKER));
+    $orderWrite = collect($statements)->search(fn (string $sql): bool => str_starts_with($sql, 'update "payment_intents"'));
+
+    expect($intent->fresh()->status)->toBe('expired')
+        ->and($paymentLock)->toBeInt()
+        ->and($orderWrite)->toBeInt()
+        ->and($paymentLock)->toBeLessThan($orderWrite);
+})->with(['closed account', 'campaign', 'overdue']);
 
 it('asks for three attempts and settles the same on a second run', function (): void {
     $user = lockBuyer();
@@ -143,7 +225,7 @@ it('leaves a taken card charge for the reconcile when recording it fails', funct
         }
     });
 
-    expect(fn () => app(CheckoutService::class)->chargeWithToken($user, 'plus', $card, null, false))->toThrow(RuntimeException::class);
+    expect(app(CheckoutService::class)->chargeWithToken($user, 'plus', $card, null, false)['status'])->toBe('pending');
     $intent = App\Models\PaymentIntent::query()->where('user_id', $user->getKey())->sole();
     expect(data_get($intent->metadata, 'charge_pending'))->toBeTrue();
 
@@ -455,4 +537,89 @@ it('asks for three attempts when a paynet cancel opens its transaction', functio
 
     expect($thrown)->toBe(2)
         ->and($intent->fresh()->status)->toBe('cancelled');
+});
+
+function hostedOrder(): array
+{
+    LemonSqueezyTestSupport::configure();
+    LemonSqueezyTestSupport::fakeCheckoutApi();
+    $user = lockBuyer();
+    $intent = LemonSqueezyTestSupport::startCheckout($user, 'premium');
+
+    return [$user, $intent, LemonSqueezyTestSupport::orderCreated($intent)];
+}
+
+it('locks the payment before the order when a hosted order is settled', function (): void {
+    [, $intent, $payload] = hostedOrder();
+
+    $statements = RowLockQueryLog::capture(fn () => LemonSqueezyTestSupport::post($this, $payload)->assertOk()->assertJsonPath('result', 'activated'));
+
+    $tables = collect(RowLockQueryLog::locked($statements))
+        ->map(fn (string $sql): string => preg_match('/ from "(\w+)"/', $sql, $table) === 1 ? $table[1] : '')
+        ->filter(fn (string $table): bool => in_array($table, ['payments', 'payment_intents'], true))
+        ->values();
+
+    expect($intent->fresh()->status)->toBe('paid')
+        ->and($tables->take(2)->all())->toBe(['payments', 'payment_intents']);
+});
+
+it('settles a hosted order once when its last write deadlocks once', function (): void {
+    [$user, $intent, $payload] = hostedOrder();
+    $campaign = PremiumOfferCampaign::query()->create(['key' => 'lock-order', 'plan_id' => $intent->plan_id, 'is_active' => true, 'rollout_percentage' => 100, 'granted_cap' => 1000, 'offer_lifetime_hours' => 72, 'stage_gap_days' => 7, 'cooldown_days' => 30, 'min_charge_minor' => 1_000_000]);
+    PremiumOffer::query()->create([
+        'public_id' => 'lock-order-offer',
+        'user_id' => $user->getKey(),
+        'campaign_id' => $campaign->getKey(),
+        'plan_id' => $intent->plan_id,
+        'stage' => 1,
+        'attempt' => 1,
+        'discount_bps' => 3000,
+        'status' => PremiumOffer::STATUS_CLICKED,
+        'granted_at' => now(),
+        'expires_at' => now()->addDay(),
+        'payment_intent_id' => $intent->getKey(),
+    ]);
+    $analytics = $this->spy(DailyAnalyticsService::class);
+    $thrown = deadlockOnCreating(PaymentTransaction::class, 1);
+
+    retryOutermostTransactions(fn () => LemonSqueezyTestSupport::post($this, $payload))
+        ->assertOk()
+        ->assertJsonPath('result', 'activated');
+
+    expect($thrown())->toBe(1)
+        ->and(Notification::query()->where('message_key', 'like', 'notifications.billing.payment_success%')->count())->toBe(1);
+    expectSingleSettlement($user, $intent);
+    Queue::assertPushed(SendPaymentReceiptEmailJob::class, 1);
+    $analytics->shouldHaveReceived('recordUserEvent')->withArgs(fn (string $event): bool => $event === 'payment_success')->once();
+    $analytics->shouldHaveReceived('recordUserEvent')->withArgs(fn (string $event): bool => $event === 'offer_purchased')->once();
+});
+
+it('leaves a hosted order open for the next delivery when it deadlocks on every attempt', function (): void {
+    [$user, $intent, $payload] = hostedOrder();
+    $thrown = deadlockOnCreating(PaymentTransaction::class, 3);
+
+    retryOutermostTransactions(fn () => LemonSqueezyTestSupport::post($this, $payload))->assertServerError();
+
+    expect($thrown())->toBe(3)
+        ->and($intent->fresh()->status)->toBe('pending')
+        ->and($intent->payment->fresh()->status)->toBe(PaymentStatus::Pending)
+        ->and(Subscription::query()->where('user_id', $user->getKey())->where('source', 'payment')->count())->toBe(0);
+    Queue::assertNotPushed(SendPaymentReceiptEmailJob::class);
+
+    LemonSqueezyTestSupport::post($this, $payload)->assertOk()->assertJsonPath('result', 'activated');
+    expectSingleSettlement($user, $intent);
+});
+
+it('queues the receipt of a hosted order whose settlement had to be repeated', function (): void {
+    [$user, $intent, $payload] = hostedOrder();
+    config(['queue.default' => 'database']);
+    Queue::swap(Queue::getFacadeRoot()->queue);
+    Queue::connection('database');
+    $thrown = deadlockOnCreating(PaymentTransaction::class, 1);
+
+    retryOutermostTransactions(fn () => LemonSqueezyTestSupport::post($this, $payload))->assertOk();
+
+    expect($thrown())->toBe(1)
+        ->and(DB::table('jobs')->where('payload', 'like', '%SendPaymentReceiptEmailJob%')->count())->toBe(1);
+    expectSingleSettlement($user, $intent);
 });

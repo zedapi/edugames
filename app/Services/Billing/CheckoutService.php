@@ -130,6 +130,12 @@ class CheckoutService
 
     private const CARD_REGISTER_LOCK_WAIT_SECONDS = 3;
 
+    private const CARD_CHARGE_LOCK_SECONDS = 120;
+
+    private const CARD_CHARGE_LOCK_WAIT_SECONDS = 3;
+
+    private const CARD_REPEAT_PURCHASE_WINDOW_MINUTES = 10;
+
     /**
      * Per-request memo of each user's current access-granting subscription, so proration
      * lookups on the checkout page (once per plan) do not re-query for every plan card.
@@ -932,19 +938,43 @@ class CheckoutService
      */
     private function assertNoProviderManagedSubscription(User $user): void
     {
-        $renewing = Subscription::query()
-            ->renewingWithProvider()
-            ->where('user_id', $user->getKey())
-            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
-            ->exists();
-
-        if (! $renewing) {
+        if (! $this->renewingProviderSubscription((int) $user->getKey()) instanceof Subscription) {
             return;
         }
 
         throw ValidationException::withMessages([
             'plan_code' => __('billing.errors.provider_subscription_active', ['link' => __('billing.history_title')]),
         ]);
+    }
+
+    private function renewingProviderSubscription(int $userId): ?Subscription
+    {
+        return Subscription::query()
+            ->renewingWithProvider()
+            ->where('user_id', $userId)
+            ->whereIn('status', SubscriptionStatus::accessGrantingValues())
+            ->latest('id')
+            ->first();
+    }
+
+    public function refusesBesideProviderRenewal(PaymentIntent $intent): bool
+    {
+        return $intent->organization_subscription_id === null
+            && ! data_get($intent->metadata, 'renewal_origin')
+            && ! data_get($intent->metadata, 'charge_pending')
+            && ! data_get($intent->metadata, 'charge_attempted_at')
+            && $this->renewingProviderSubscription((int) $intent->user_id) instanceof Subscription;
+    }
+
+    public function refusesPaynetPayer(User $user): bool
+    {
+        return $this->renewingProviderSubscription((int) $user->getKey()) instanceof Subscription
+            && ! PaymentIntent::query()
+                ->where('user_id', $user->getKey())
+                ->whereNotNull('organization_subscription_id')
+                ->where('status', 'pending')
+                ->whereHas('provider', fn (Builder $provider) => $provider->where('code', 'paynet'))
+                ->exists();
     }
 
     /**
@@ -1410,7 +1440,7 @@ class CheckoutService
     /**
      * Charge a verified saved card for the selected plan and (optionally) enable auto-renew.
      *
-     * @return array{intent: PaymentIntent, status: string}
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
      */
     public function chargeWithToken(User $user, string $planCode, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress = null, ?string $renewalAcceptedVia = null, ?int $expectedAmountMinor = null): array
     {
@@ -1432,6 +1462,39 @@ class CheckoutService
             );
         }
 
+        // Written into the intent the charge is about to be sent against, in the transaction that
+        // creates it. The shared consent row is a no-op for an account that already holds the offer
+        // version, so on this rail the intent is the only evidence of the act, and it has to exist
+        // before the money moves.
+        $acceptance = $autoRenew
+            ? ['renewal_terms_acceptance' => self::renewalTermsAcceptance($renewalAcceptedVia, app()->getLocale())]
+            : [];
+
+        try {
+            return Cache::lock('billing.card-charge:'.$user->getKey(), self::CARD_CHARGE_LOCK_SECONDS)
+                ->block(
+                    self::CARD_CHARGE_LOCK_WAIT_SECONDS,
+                    fn (): array => $this->chargeWithTokenOnce($user, $plan, $method, $promoCode, $autoRenew, $ipAddress, $acceptance, $expectedAmountMinor),
+                );
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages([
+                'payment_method' => __('billing.errors.card_payment_in_progress'),
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $acceptance
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
+     */
+    private function chargeWithTokenOnce(User $user, Plan $plan, PaymentMethod $method, ?string $promoCode, bool $autoRenew, ?string $ipAddress, array $acceptance, ?int $expectedAmountMinor): array
+    {
+        $existing = $this->unfinishedOrJustPaidCardOrder($user, $plan);
+
+        if ($existing instanceof PaymentIntent) {
+            return ['intent' => $existing, 'status' => $existing->status === 'paid' ? 'paid' : 'pending', 'existing' => true];
+        }
+
         $quote = $this->quote($plan, $user, $promoCode, 'click_card', true);
         $this->assertPersonalPurchaseAllowed($quote);
         // This rail charges inside the same request, so the screen the buyer pressed pay on is
@@ -1439,19 +1502,17 @@ class CheckoutService
         // must refuse the charge, not take the list price against a screen that said otherwise.
         $this->assertQuotedAmountMatches($quote, $expectedAmountMinor);
         $this->assertNoProviderManagedSubscription($user);
-        // Written into the intent the charge is about to be sent against, in the transaction that
-        // creates it. The shared consent row is a no-op for an account that already holds the offer
-        // version, so on this rail the intent is the only evidence of the act, and it has to exist
-        // before the money moves.
         try {
-            $intent = $this->createTokenIntent($user, $plan, $quote, $method, $autoRenew, $ipAddress, $autoRenew
-                ? ['renewal_terms_acceptance' => self::renewalTermsAcceptance($renewalAcceptedVia, app()->getLocale())]
-                : []);
+            $intent = $this->createTokenIntent($user, $plan, $quote, $method, $autoRenew, $ipAddress, $acceptance);
         } catch (PromoLimitReachedException $exception) {
             throw ValidationException::withMessages([
                 'promo_code' => __('billing.errors.'.($exception->reason === 'promo_user_limit' ? 'promo_user_limit' : 'promo_limit')),
             ]);
         }
+        if ((int) ($quote['campaign_discount_minor'] ?? 0) > 0) {
+            $this->expireOtherPendingCampaignIntents($user, $intent);
+        }
+
         $this->analytics->recordUserEvent(DailyAnalyticsService::EVENT_CHECKOUT_START, $user, 'click_card:'.$plan->code);
 
         // Fully discounted → no card charge needed.
@@ -1459,7 +1520,7 @@ class CheckoutService
             $this->confirmTokenIntent($intent, 'promo-'.$intent->public_id, [], false);
             $this->linkAutoRenew($intent, $method, $autoRenew);
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+            return $this->cardOrderResult($intent, 'paid');
         }
 
         if (! $this->upgradeCreditStands($intent)) {
@@ -1468,26 +1529,79 @@ class CheckoutService
             throw $this->upgradeCreditRefusal($intent);
         }
 
-        $charge = $this->cardTokenGateway->payByToken($method->card_token, (int) $quote['amount_after_minor'], $intent->public_id);
+        $cardToken = $method->card_token;
+        $intent->forceFill([
+            'metadata' => array_merge((array) $intent->metadata, ['charge_attempted_at' => now()->toIso8601String()]),
+            'expires_at' => now()->addHours(self::CARD_CHARGE_STALE_AFTER_HOURS + 24),
+        ])->save();
+        $charge = $this->cardTokenGateway->payByToken($cardToken, (int) $quote['amount_after_minor'], $intent->public_id);
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_FAILED) {
             $this->logRefusedCharge($intent, $charge);
-            if ($this->failTokenCharge($intent)) {
-                throw ValidationException::withMessages(['payment_method' => __($this->cardChargeRefusalMessageKey($charge))]);
+            $this->failTokenCharge($intent);
+
+            return $this->paidCardOrderOrRefuse($intent, $charge);
+        }
+
+        try {
+            if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
+                return $this->holdPendingCharge($intent, $charge)
+                    ? $this->cardOrderResult($intent, 'pending')
+                    : $this->paidCardOrderOrRefuse($intent, $charge);
             }
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+            $this->settleTokenCharge($intent, (string) $charge['payment_id'], $this->safeCardChargePayload($charge));
+        } catch (\Throwable $exception) {
+            if (! PaymentIntent::query()->whereKey($intent->getKey())->chargeUnsettled()->exists()) {
+                throw $exception;
+            }
+
+            report($exception);
+
+            return $this->cardOrderResult($intent, 'pending');
         }
 
-        if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
-            $held = $this->holdPendingCharge($intent, $charge);
+        return $this->cardOrderResult($intent, 'paid');
+    }
 
-            return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => $held ? 'pending' : 'paid'];
+    /**
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
+     */
+    private function cardOrderResult(PaymentIntent $intent, string $status): array
+    {
+        return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => $status, 'existing' => false];
+    }
+
+    /**
+     * @param  array<string, mixed>  $charge
+     * @return array{intent: PaymentIntent, status: string, existing: bool}
+     */
+    private function paidCardOrderOrRefuse(PaymentIntent $intent, array $charge): array
+    {
+        $result = $this->cardOrderResult($intent, 'paid');
+
+        if ($result['intent']->status !== 'paid') {
+            throw ValidationException::withMessages(['payment_method' => __($this->cardChargeRefusalMessageKey($charge))]);
         }
 
-        $this->settleTokenCharge($intent, (string) $charge['payment_id'], $this->safeCardChargePayload($charge));
+        return $result;
+    }
 
-        return ['intent' => $intent->fresh(['payment', 'plan', 'provider']) ?? $intent, 'status' => 'paid'];
+    private function unfinishedOrJustPaidCardOrder(User $user, Plan $plan): ?PaymentIntent
+    {
+        return PaymentIntent::query()
+            ->with(['payment', 'plan', 'provider'])
+            ->where('user_id', $user->getKey())
+            ->where('plan_id', $plan->getKey())
+            ->where('provider_id', $this->resolveProviderRow('click_card')->getKey())
+            ->whereNull('metadata->renewal_origin')
+            ->where(fn (Builder $known) => $known
+                ->where(fn (Builder $unsettled) => $unsettled->chargeUnsettled())
+                ->orWhere(fn (Builder $paid) => $paid->where('status', 'paid')
+                    ->where('confirmed_at', '>=', now()->subMinutes(self::CARD_REPEAT_PURCHASE_WINDOW_MINUTES))
+                    ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Paid->value))))
+            ->latest('id')
+            ->first();
     }
 
     /**
@@ -1576,13 +1690,14 @@ class CheckoutService
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_FAILED) {
             $this->logRefusedCharge($intent, $charge);
+            $this->failTokenCharge($intent);
 
-            return ! $this->failTokenCharge($intent);
+            return $intent->status === 'paid';
         }
 
         if ($charge['outcome'] === ClickCardTokenGateway::OUTCOME_PENDING) {
             if (! $this->holdPendingCharge($intent, $charge)) {
-                return true;
+                return $intent->status === 'paid';
             }
             $subscription->forceFill(['auto_renew_last_attempt_at' => now()])->save();
 
@@ -1623,25 +1738,41 @@ class CheckoutService
         PaymentIntent::query()
             ->where('provider_id', $this->resolveProviderRow('click_card')->getKey())
             ->where('metadata->charge_pending', true)
+            ->where('status', '!=', 'cancelled')
             ->chunkById(100, $reconcile);
 
-        $this->unsentRenewalIntents($reference)
-            ->where(fn (Builder $asking) => $asking->whereNull('metadata->reconcile_attempts')
-                ->orWhere('metadata->reconcile_attempts', '<', self::UNSENT_RECONCILE_MAX_ATTEMPTS))
-            ->chunkById(100, $reconcile);
+        foreach ([$this->unsentRenewalIntents($reference), PaymentIntent::query()->unansweredCardPurchase()] as $unanswered) {
+            $unanswered
+                ->where(fn (Builder $asking) => $asking->whereNull('metadata->reconcile_attempts')
+                    ->orWhere('metadata->reconcile_attempts', '<', self::UNSENT_RECONCILE_MAX_ATTEMPTS))
+                ->chunkById(100, $reconcile);
+        }
 
         return $counts;
     }
 
-    public function heldRenewalIntent(Payment $payment): ?PaymentIntent
+    public function heldCardOrder(Payment $payment): ?PaymentIntent
     {
         $intent = $payment->intent;
 
         return $intent instanceof PaymentIntent
             && $payment->status !== PaymentStatus::Paid
-            && $this->isHeldRenewal($intent)
+            && ($this->isHeldRenewal($intent) || $this->isHeldPurchase($intent))
                 ? $intent
                 : null;
+    }
+
+    private function isHeldPurchase(PaymentIntent $intent): bool
+    {
+        if (! in_array($intent->status, ['pending', 'expired'], true)
+            || data_get($intent->metadata, 'renewal_origin')
+            || ! data_get($intent->metadata, 'charge_attempted_at')) {
+            return false;
+        }
+
+        return data_get($intent->metadata, 'charge_pending')
+            ? $this->chargeIsStale($intent)
+            : PaymentIntent::query()->overdueCardPurchase(now())->whereKey($intent->getKey())->exists();
     }
 
     public function isHeldRenewal(PaymentIntent $intent): bool
@@ -1657,7 +1788,7 @@ class CheckoutService
         return (bool) data_get($intent->metadata, 'charge_pending') && $this->chargeIsStale($intent);
     }
 
-    public function heldRenewalStoredClickId(Payment $payment): string
+    public function storedClickPaymentId(Payment $payment): string
     {
         return trim((string) (data_get($payment->intent?->metadata, 'click_payment_id') ?: $payment->external_transaction_id));
     }
@@ -1671,13 +1802,13 @@ class CheckoutService
             throw new \Illuminate\Auth\Access\AuthorizationException;
         }
 
-        $intent = $this->heldRenewalIntent($payment);
+        $intent = $this->heldCardOrder($payment);
 
         if (! $intent instanceof PaymentIntent || ! in_array($outcome, ['paid', 'failed'], true)) {
             throw ValidationException::withMessages(['outcome' => __('admin.payments.resolve_held_renewal_not_held')]);
         }
 
-        $storedId = $this->heldRenewalStoredClickId($payment);
+        $storedId = $this->storedClickPaymentId($payment);
         $lookupDays = [];
         $click = $this->lookUpCardCharge($intent, $storedId, $this->chargeAttemptedAt($intent), now()->toImmutable(), $lookupDays);
         $unansweredDays = [];
@@ -1748,7 +1879,7 @@ class CheckoutService
         $audit = fn (string $recorded, string $after) => app(\App\Services\Admin\AdminAuditLogService::class)->record(
             $actor,
             $intent->user,
-            'payment.renewal_resolved',
+            data_get($intent->metadata, 'renewal_origin') ? 'payment.renewal_resolved' : 'payment.purchase_resolved',
             __('admin.audit.summaries.payment_renewal_resolved'),
             before: ['payment_intent_id' => $intent->getKey(), 'status' => $before],
             after: ['payment_intent_id' => $intent->getKey(), 'status' => $after],
@@ -2006,21 +2137,29 @@ class CheckoutService
      */
     private function holdPendingCharge(PaymentIntent $intent, array $charge): bool
     {
+        $held = DB::transaction(function () use ($intent, $charge): bool {
+            $locked = $this->lockOpenCardOrder($intent);
+
+            $locked?->forceFill([
+                'metadata' => array_merge((array) $locked->metadata, [
+                    'charge_pending' => true,
+                    'charge_attempted_at' => now()->toIso8601String(),
+                    'click_payment_id' => $charge['payment_id'] ?? null,
+                ]),
+                'expires_at' => now()->addHours(self::CARD_CHARGE_STALE_AFTER_HOURS + 24),
+            ])->save();
+
+            return $locked instanceof PaymentIntent;
+        }, 3);
         $intent->refresh();
-        if ($intent->status === 'paid') {
-            $this->finishSavedCardCharge($intent);
+
+        if (! $held) {
+            if ($intent->status === 'paid') {
+                $this->finishSavedCardCharge($intent);
+            }
 
             return false;
         }
-
-        $intent->forceFill([
-            'metadata' => array_merge((array) $intent->metadata, [
-                'charge_pending' => true,
-                'charge_attempted_at' => now()->toIso8601String(),
-                'click_payment_id' => $charge['payment_id'] ?? null,
-            ]),
-            'expires_at' => now()->addHours(self::CARD_CHARGE_STALE_AFTER_HOURS + 24),
-        ])->save();
 
         if (! empty($charge['payment_id'])) {
             $intent->payment?->forceFill(['external_transaction_id' => (string) $charge['payment_id']])->save();
@@ -2093,59 +2232,102 @@ class CheckoutService
 
     private function failTokenCharge(PaymentIntent $intent): bool
     {
-        $failed = DB::transaction(function () use ($intent): bool {
-            PaymentIntent::query()->whereKey($intent->getKey())->lockForUpdate()->first();
+        if ($this->closeUnpaidCardOrder($intent, PaymentStatus::Failed)) {
+            return true;
+        }
 
-            return PaymentIntent::query()
-                ->whereKey($intent->getKey())
-                ->whereIn('status', ['pending', 'expired'])
-                ->update(['status' => 'failed', 'updated_at' => now()]) === 1;
-        });
+        if ($intent->status === 'paid') {
+            $this->finishSavedCardCharge($intent);
+        }
+
+        return false;
+    }
+
+    public function closeUnpaidCardOrder(PaymentIntent $intent, PaymentStatus $outcome): bool
+    {
+        $closed = DB::transaction(function () use ($intent, $outcome): bool {
+            $locked = $this->lockOpenCardOrder($intent);
+
+            if (! $locked instanceof PaymentIntent
+                || PaymentIntent::query()
+                    ->whereKey($locked->getKey())
+                    ->whereIn('status', ['pending', 'expired'])
+                    ->update(['status' => $outcome->value, 'updated_at' => now()]) !== 1) {
+                return false;
+            }
+
+            $this->clearChargePending($locked);
+            $payment = $locked->payment;
+            $notify = $payment instanceof Payment && $payment->status->canTransitionTo($outcome);
+
+            if ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
+                $payment->forceFill(['status' => $outcome])->save();
+            }
+
+            $renewal = $this->recordRenewalFailure($locked);
+            $this->releasePromoRedemption($locked);
+
+            DB::afterCommit(function () use ($locked, $payment, $notify, $renewal): void {
+                try {
+                    if ($notify) {
+                        $this->failureMail->queue($payment);
+                        $this->notifyPaymentFailed($payment);
+                    }
+
+                    $this->analytics->recordUserEvent(
+                        DailyAnalyticsService::EVENT_PAYMENT_FAILED,
+                        $locked->user,
+                        $renewal instanceof Subscription ? 'click_card:renewal' : 'click_card:'.data_get($locked->metadata, 'plan_code', ''),
+                    );
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            });
+
+            return true;
+        }, 3);
 
         $intent->refresh();
 
-        if (! $failed) {
-            if ($intent->status === 'paid') {
-                $this->finishSavedCardCharge($intent);
-            }
+        return $closed;
+    }
 
-            return false;
+    private function lockOpenCardOrder(PaymentIntent $intent): ?PaymentIntent
+    {
+        $payment = Payment::query()->where('payment_intent_id', $intent->getKey())->lockForUpdate()->first();
+        $locked = PaymentIntent::query()
+            ->whereKey($intent->getKey())
+            ->whereIn('status', ['pending', 'expired'])
+            ->lockForUpdate()
+            ->first();
+
+        return $locked?->setRelation('payment', $payment);
+    }
+
+    private function recordRenewalFailure(PaymentIntent $intent): ?Subscription
+    {
+        if (! data_get($intent->metadata, 'renewal_origin')) {
+            return null;
         }
 
-        $this->clearChargePending($intent);
-        $this->markPaymentFailed($intent->payment);
-        $this->releasePromoRedemption($intent);
+        $row = Subscription::query()
+            ->whereKey((int) data_get($intent->metadata, 'renewal_subscription_id'))
+            ->lockForUpdate()
+            ->first();
 
-        $renewal = data_get($intent->metadata, 'renewal_origin')
-            ? DB::transaction(function () use ($intent): ?Subscription {
-                $row = Subscription::query()
-                    ->whereKey((int) data_get($intent->metadata, 'renewal_subscription_id'))
-                    ->lockForUpdate()
-                    ->first();
+        if ($row instanceof Subscription) {
+            $failures = (int) $row->auto_renew_failures + 1;
+            $maxFailures = max(1, (int) config('edugames.payments.click.recurring_max_failures', 4));
+            $row->forceFill([
+                'auto_renew_failures' => $failures,
+                'auto_renew_last_attempt_at' => now(),
+                'auto_renew' => $row->auto_renew && $failures < $maxFailures,
+                'renewal_claimed_period' => null,
+                'renewal_claimed_at' => null,
+            ])->save();
+        }
 
-                if ($row instanceof Subscription) {
-                    $failures = (int) $row->auto_renew_failures + 1;
-                    $maxFailures = max(1, (int) config('edugames.payments.click.recurring_max_failures', 4));
-                    $row->forceFill([
-                        'auto_renew_failures' => $failures,
-                        'auto_renew_last_attempt_at' => now(),
-                        'auto_renew' => $row->auto_renew && $failures < $maxFailures,
-                        'renewal_claimed_period' => null,
-                        'renewal_claimed_at' => null,
-                    ])->save();
-                }
-
-                return $row;
-            })
-            : null;
-
-        $this->analytics->recordUserEvent(
-            DailyAnalyticsService::EVENT_PAYMENT_FAILED,
-            $intent->user,
-            $renewal instanceof Subscription ? 'click_card:renewal' : 'click_card:'.data_get($intent->metadata, 'plan_code', ''),
-        );
-
-        return true;
+        return $row;
     }
 
     private function clearChargePending(PaymentIntent $intent): void
@@ -2255,6 +2437,12 @@ class CheckoutService
                     subscription: $locked,
                     context: ['renewal_period' => $periodKey, 'claimed_period' => $locked->renewal_claimed_period],
                 );
+
+                return null;
+            }
+
+            if ($this->renewingProviderSubscription((int) $locked->user_id) instanceof Subscription) {
+                Log::info('billing.renewal.skipped_beside_provider_renewal', ['subscription_id' => $locked->getKey()]);
 
                 return null;
             }
@@ -2564,14 +2752,18 @@ class CheckoutService
      * at the moment the buyer agreed to it — a later price change may not reach them.
      */
     /**
-     * The reduction a premium offer put on this intent, or zero. Read from the offer row's own
-     * link, never from the code: a code the buyer typed carries no such link and so can never
-     * reach a renewal.
+     * The reduction a premium offer put on this intent, or zero. The buyer's offer is found by its
+     * link to the intent or by its generated code, because a charge can settle before the link is
+     * written; an ordinary typed code belongs to no offer and so can never reach a renewal.
      */
     private function premiumOfferDiscountMinor(PaymentIntent $intent): int
     {
+        $promoId = (int) data_get($intent->metadata, 'promo.id');
         $soldOnOffer = PremiumOffer::query()
-            ->where('payment_intent_id', $intent->getKey())
+            ->where('user_id', $intent->user_id)
+            ->where(fn (Builder $offer) => $offer
+                ->where('payment_intent_id', $intent->getKey())
+                ->when($promoId > 0, fn (Builder $offer) => $offer->orWhere('promo_code_id', $promoId)))
             ->exists();
 
         if (! $soldOnOffer) {
@@ -3061,6 +3253,11 @@ class CheckoutService
                 return $locked->fresh(['payment', 'plan', 'provider']);
             }
 
+            $renewingBeside = $locked->organization_subscription_id === null
+                && in_array((string) $locked->provider?->code, self::SIBLING_BOOKABLE_PROVIDERS, true)
+                    ? $this->renewingProviderSubscription((int) $locked->user_id)
+                    : null;
+
             // A team intent buys a licence, not a personal subscription: the seat rows
             // it creates are owned by OrganizationLicenceService.
             $subscription = null;
@@ -3113,6 +3310,22 @@ class CheckoutService
             }
 
             $payment->forceFill($paymentAttributes)->save();
+
+            if ($renewingBeside instanceof Subscription) {
+                Log::error('billing.checkout.charge_beside_provider_renewal', [
+                    'payment_id' => $payment->getKey(),
+                    'subscription_id' => $renewingBeside->getKey(),
+                ]);
+                $this->events->record(
+                    PaymentEvent::CHARGE_BESIDE_PROVIDER_RENEWAL,
+                    PaymentEvent::SEVERITY_ERROR,
+                    payment: $payment,
+                    intent: $locked,
+                    subscription: $renewingBeside,
+                    amountMinor: (int) $payment->amount_minor,
+                    externalId: $externalId,
+                );
+            }
 
             $creditWithheld = ($activation['mode'] ?? null) === 'withheld';
 
@@ -3190,7 +3403,8 @@ class CheckoutService
             });
 
             if (! $creditWithheld && ! $licenceDeferred) {
-                SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey())->afterCommit();
+                $paymentId = (int) $payment->getKey();
+                DB::afterCommit(fn () => SendPaymentReceiptEmailJob::dispatch($paymentId));
             }
 
             $settled = true;
@@ -3244,24 +3458,34 @@ class CheckoutService
     public function expireOrdersFor(int $userId): void
     {
         PaymentIntent::query()
-            ->with('payment')
             ->where('user_id', $userId)
             ->where('status', 'pending')
             ->get()
             ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
-            ->each(function (PaymentIntent $intent): void {
-                $transitioned = PaymentIntent::query()
-                    ->whereKey($intent->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'expired']);
+            ->each(fn (PaymentIntent $intent): bool => $this->expireOpenOrder($intent));
+    }
 
-                if ($transitioned !== 0 && $intent->payment !== null) {
-                    Payment::query()
-                        ->whereKey($intent->payment->getKey())
-                        ->where('status', PaymentStatus::Pending->value)
-                        ->update(['status' => PaymentStatus::Expired->value]);
-                }
-            });
+    private function expireOpenOrder(PaymentIntent $intent): bool
+    {
+        return DB::transaction(function () use ($intent): bool {
+            $payment = Payment::query()->where('payment_intent_id', $intent->getKey())->lockForUpdate()->first();
+
+            if (PaymentIntent::query()
+                ->whereKey($intent->getKey())
+                ->where('status', 'pending')
+                ->update(['status' => 'expired']) === 0) {
+                return false;
+            }
+
+            if ($payment instanceof Payment) {
+                Payment::query()
+                    ->whereKey($payment->getKey())
+                    ->where('status', PaymentStatus::Pending->value)
+                    ->update(['status' => PaymentStatus::Expired->value]);
+            }
+
+            return true;
+        }, 3);
     }
 
     public function campaignServes(Plan $plan, ?string $providerCode): bool
@@ -3280,7 +3504,6 @@ class CheckoutService
     private function expireOtherPendingCampaignIntents(User $user, PaymentIntent $keep): void
     {
         PaymentIntent::query()
-            ->with('payment')
             ->where('user_id', $user->getKey())
             ->whereKeyNot($keep->getKey())
             ->where('status', 'pending')
@@ -3289,20 +3512,8 @@ class CheckoutService
             ->get()
             ->reject(fn (PaymentIntent $intent): bool => (bool) data_get($intent->metadata, 'charge_pending'))
             ->each(function (PaymentIntent $intent): void {
-                $transitioned = PaymentIntent::query()
-                    ->whereKey($intent->getKey())
-                    ->where('status', 'pending')
-                    ->update(['status' => 'expired']);
-
-                if ($transitioned === 0) {
+                if (! $this->expireOpenOrder($intent)) {
                     return;
-                }
-
-                if ($intent->payment !== null) {
-                    Payment::query()
-                        ->whereKey($intent->payment->getKey())
-                        ->where('status', PaymentStatus::Pending->value)
-                        ->update(['status' => PaymentStatus::Expired->value]);
                 }
 
                 Log::info('billing.campaign.pending_intent_superseded', [
@@ -3317,29 +3528,12 @@ class CheckoutService
         $expired = 0;
 
         PaymentIntent::query()
-            ->with('payment')
             ->where('status', 'pending')
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', now())
             ->chunkById(100, function (Collection $intents) use (&$expired): void {
                 foreach ($intents as $intent) {
-                    $transitioned = PaymentIntent::query()
-                        ->whereKey($intent->getKey())
-                        ->where('status', 'pending')
-                        ->update(['status' => 'expired']);
-
-                    if ($transitioned === 0) {
-                        continue;
-                    }
-
-                    if ($intent->payment !== null) {
-                        Payment::query()
-                            ->whereKey($intent->payment->getKey())
-                            ->where('status', PaymentStatus::Pending->value)
-                            ->update(['status' => PaymentStatus::Expired->value]);
-                    }
-
-                    $expired++;
+                    $expired += $this->expireOpenOrder($intent) ? 1 : 0;
                 }
             });
 
@@ -4008,9 +4202,10 @@ class CheckoutService
             throw ValidationException::withMessages([
                 'intent' => __(match (true) {
                     in_array((string) $intent->status, ['pending', 'expired', 'cancelled', 'failed'], true) && $this->chargeMayBeInFlight($intent) => 'billing.result.pending.message',
+                    (string) $intent->status === 'pending' && $this->refusesBesideProviderRenewal($intent) => 'billing.errors.provider_subscription_active',
                     $this->purchaseSettledSince($intent) => 'billing.errors.order_overtaken',
                     default => 'billing.errors.payment_session_expired',
-                }),
+                }, ['link' => __('billing.history_title')]),
             ]);
         }
 
@@ -4072,6 +4267,10 @@ class CheckoutService
             return 'pending';
         }
 
+        if ($status === 'pending' && $this->refusesBesideProviderRenewal($intent)) {
+            return 'renewing';
+        }
+
         if ($this->purchaseSettledSince($intent)) {
             return 'overtaken';
         }
@@ -4088,10 +4287,7 @@ class CheckoutService
         if (PaymentIntent::query()
             ->where('user_id', $intent->user_id)
             ->whereNull('organization_subscription_id')
-            ->where('metadata->charge_pending', true)
-            ->where(fn (Builder $held) => $held->where('status', 'pending')
-                ->orWhere(fn (Builder $expired) => $expired->where('status', 'expired')
-                    ->where('expires_at', '>', now())))
+            ->chargeUnsettled()
             ->exists()) {
             return true;
         }
@@ -4549,6 +4745,10 @@ class CheckoutService
         }
 
         if ($active) {
+            if ($renewalTarget <= 0 && $intent->provider?->code === LemonSqueezyPaymentProvider::CODE) {
+                $this->reportOverwrittenLocalTime($intent, $active);
+            }
+
             $months = max(1, (int) $plan->duration_months);
             // A credited upgrade was paid out for its remainder at checkout, and a period with
             // no unused value has no remainder at all: both start a fresh period. Every other
@@ -4772,6 +4972,39 @@ class CheckoutService
             intent: $intent,
             amountMinor: (int) $intent->amount_minor,
             context: ['other_payment_id' => $other, 'other_subscription_id' => $renewing->getKey()],
+        );
+    }
+
+    private function reportOverwrittenLocalTime(PaymentIntent $intent, Subscription $row): void
+    {
+        $end = $row->effectivePeriodEndsAt();
+        $planCode = (string) $row->plan?->code;
+
+        if ($end === null
+            || ! $end->greaterThan(now())
+            || $planCode === FreeSubscriptionService::PLAN_CODE
+            || $this->awaitsProviderLink($row, $intent)) {
+            return;
+        }
+
+        $context = [
+            'subscription_id' => (int) $row->getKey(),
+            'plan_code' => $planCode,
+            'source' => (string) $row->source,
+            'period_starts_at' => ($row->current_period_starts_at ?? $row->starts_at)?->toIso8601String(),
+            'period_ends_at' => $end->toIso8601String(),
+            'days_left' => intdiv($end->getTimestamp() - now()->getTimestamp(), 86400),
+        ];
+
+        Log::error(PaymentEvent::LOCAL_TIME_OVERWRITTEN, ['payment_id' => $intent->payment?->getKey(), ...$context]);
+        $this->events->record(
+            PaymentEvent::LOCAL_TIME_OVERWRITTEN,
+            PaymentEvent::SEVERITY_ERROR,
+            payment: $intent->payment,
+            intent: $intent,
+            subscription: $row,
+            amountMinor: (int) $intent->amount_minor,
+            context: $context,
         );
     }
 

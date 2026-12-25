@@ -162,6 +162,30 @@ class LemonSqueezyClient
     }
 
     /**
+     * @return array{ok:bool, attributes:array<string, mixed>, error:string}
+     */
+    public function subscriptionState(string $subscriptionId, ?int $timeoutSeconds = null): array
+    {
+        if (trim($subscriptionId) === '') {
+            return ['ok' => false, 'attributes' => [], 'error' => 'subscription_id_missing'];
+        }
+
+        $response = $this->send('get', 'subscriptions/'.rawurlencode($subscriptionId), [], $timeoutSeconds);
+
+        if (! $response['ok']) {
+            return ['ok' => false, 'attributes' => [], 'error' => $response['error']];
+        }
+
+        $attributes = data_get($response['data'], 'data.attributes');
+        $attributes = is_array($attributes) ? $attributes : [];
+        unset($attributes['urls']);
+
+        return trim((string) ($attributes['status'] ?? '')) === ''
+            ? ['ok' => false, 'attributes' => [], 'error' => 'provider_response_unusable']
+            : ['ok' => true, 'attributes' => $attributes, 'error' => ''];
+    }
+
+    /**
      * The vendor's own application host, which serves invoices, `my-orders` receipts and
      * the customer portal for every store. It is reserved by the vendor and is not a
      * merchant store slug, so naming it here does not widen the set to other merchants.

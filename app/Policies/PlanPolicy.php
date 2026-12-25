@@ -43,8 +43,12 @@ class PlanPolicy
             return Response::deny(__('admin.plans.errors.delete_has_subscriptions'));
         }
 
-        return $this->hasFinancialHistory($plan)
-            ? Response::deny(__('admin.plans.errors.delete_has_financial_history'))
+        if ($this->hasFinancialHistory($plan)) {
+            return Response::deny(__('admin.plans.errors.delete_has_financial_history'));
+        }
+
+        return $this->hasCampaigns($plan)
+            ? Response::deny(__('admin.plans.errors.delete_has_campaigns'))
             : Response::allow();
     }
 
@@ -67,6 +71,13 @@ class PlanPolicy
                 'promo_code_redemptions_count',
                 fn (): bool => PromoCodeRedemption::query()->where('plan_id', $plan->getKey())->exists(),
             );
+    }
+
+    private function hasCampaigns(Plan $plan): bool
+    {
+        return $this->hasRelatedRows($plan, 'price_campaigns_count', fn (): bool => $plan->priceCampaigns()->exists())
+            || $this->hasRelatedRows($plan, 'premium_offer_campaigns_count', fn (): bool => $plan->premiumOfferCampaigns()->exists())
+            || $this->hasRelatedRows($plan, 'premium_offers_count', fn (): bool => $plan->premiumOffers()->exists());
     }
 
     private function hasRelatedRows(Plan $plan, string $countAttribute, Closure $fallback): bool

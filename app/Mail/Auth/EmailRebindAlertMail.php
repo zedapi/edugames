@@ -2,6 +2,7 @@
 
 namespace App\Mail\Auth;
 
+use App\Mail\Concerns\RetriesThroughMailOutage;
 use App\Support\BrandAssets;
 use App\Support\Localization;
 use Illuminate\Bus\Queueable;
@@ -13,7 +14,7 @@ use Illuminate\Queue\SerializesModels;
 
 class EmailRebindAlertMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use Queueable, RetriesThroughMailOutage, SerializesModels;
 
     /**
      * Only the masked new address is carried: the previous inbox is not proven

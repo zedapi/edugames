@@ -17,6 +17,7 @@ use App\Services\Library\LibraryBookManagementService;
 use App\Services\Library\LibraryCoverAccess;
 use App\Services\Library\LibraryCoverUrlService;
 use App\Services\Media\CdnMediaClient;
+use App\Services\Media\CdnTimeBudget;
 use App\Support\CdnAssetMetadata;
 use App\Support\MediaAssetUrl;
 use App\Support\QueryParam;
@@ -130,10 +131,11 @@ class MediaImageController extends Controller
             : ContentSet::withTrashed()
                 ->whereIn('id', $holders['sets'])
                 ->get()
-                ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set));
+                ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set)
+                    || $this->games->lessonContinues($request, $set));
 
         if ($sets->isNotEmpty()) {
-            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->visibility === GameContentService::VISIBILITY_PUBLIC);
+            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->isPubliclyVisible());
 
             return $this->serveAsset(
                 $request,
@@ -148,13 +150,13 @@ class MediaImageController extends Controller
                 ->whereIn('id', $holders['quizzes'])
                 ->get()
                 ->filter(fn (OnlineQuizSubject $subject): bool => ($user && (int) $subject->user_id === (int) $user->getKey())
-                    || (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+                    || $subject->isPubliclyVisible());
 
         $admittedByRoomGrant = $subjects->isEmpty();
 
         abort_if($admittedByRoomGrant && ! $this->roomGrantAdmits($request, $holders['quizzes']), 404);
 
-        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC);
+        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => $subject->isPubliclyVisible());
 
         return $this->serveAsset(
             $request,
@@ -166,38 +168,43 @@ class MediaImageController extends Controller
 
     private function serveCoverImage(Request $request, MediaAsset $mediaAsset): Response
     {
-        $set = ContentSet::query()
-            ->withTrashed()
+        $user = $request->user();
+
+        $sets = ContentSet::query()
             ->where('cover_media_id', $mediaAsset->getKey())
-            ->first();
+            ->get()
+            ->filter(fn (ContentSet $set): bool => $this->games->canView($user, $set));
 
-        if ($set) {
-            abort_unless($this->games->canView($request->user(), $set), 404);
+        if ($sets->isNotEmpty()) {
+            $isPublic = $sets->contains(fn (ContentSet $set): bool => $set->isPubliclyVisible());
 
-            $cacheControl = $set->visibility === GameContentService::VISIBILITY_PUBLIC
-                ? 'public, max-age=86400, immutable'
-                : 'private, max-age=3600';
-
-            return $this->serveAsset($request, $mediaAsset, $cacheControl);
+            return $this->serveAsset(
+                $request,
+                $mediaAsset,
+                $isPublic ? 'public, max-age=86400, immutable' : 'private, max-age=3600',
+            );
         }
 
-        $subject = OnlineQuizSubject::query()
+        $holders = OnlineQuizSubject::query()
             ->where('cover_media_id', $mediaAsset->getKey())
-            ->firstOrFail();
+            ->get();
 
-        $user = $request->user();
-        $canManage = $user && (int) $subject->user_id === (int) $user->getKey();
-        $isPublic = (string) $subject->visibility === GameContentService::VISIBILITY_PUBLIC;
+        $subjects = $holders
+            ->filter(fn (OnlineQuizSubject $subject): bool => ($user && (int) $subject->user_id === (int) $user->getKey())
+                || $subject->isPubliclyVisible());
 
-        $admittedByRoomGrant = ! $canManage && ! $isPublic;
+        $admittedByRoomGrant = $subjects->isEmpty();
 
-        abort_unless($canManage || $isPublic || $this->roomGrantAdmits($request, [$subject->getKey()]), 404);
+        abort_if($admittedByRoomGrant && ! $this->roomGrantAdmits($request, $holders->modelKeys()), 404);
 
-        $cacheControl = $isPublic
-            ? 'public, max-age=86400, immutable'
-            : 'private, max-age=3600';
+        $isPublic = $subjects->contains(fn (OnlineQuizSubject $subject): bool => $subject->isPubliclyVisible());
 
-        return $this->serveAsset($request, $mediaAsset, $cacheControl, $admittedByRoomGrant);
+        return $this->serveAsset(
+            $request,
+            $mediaAsset,
+            $isPublic ? 'public, max-age=86400, immutable' : 'private, max-age=3600',
+            $admittedByRoomGrant,
+        );
     }
 
     private function serveBlogCategoryImage(Request $request, MediaAsset $mediaAsset): Response
@@ -358,7 +365,7 @@ class MediaImageController extends Controller
         }
 
         // A reveal is simultaneous for the whole room, so without this every player mints its own
-        $lock = Cache::lock('media.room-grant.'.$mediaAsset->getKey().':lock', 15);
+        $lock = Cache::lock('media.room-grant.'.$mediaAsset->getKey().':lock', CdnTimeBudget::lockSeconds());
 
         try {
             return $lock->block(2, fn (): ?string => $this->mintRoomGrantUrl($mediaAsset, $failureKey));
@@ -415,7 +422,7 @@ class MediaImageController extends Controller
             return $cached === '' ? null : $cached;
         }
 
-        $lock = Cache::lock($cacheKey.':lock', 15);
+        $lock = Cache::lock($cacheKey.':lock', CdnTimeBudget::lockSeconds());
 
         try {
             return $lock->block(2, fn (): ?string => $this->resolveCdnPreviewUrl($mediaAsset, $cacheKey));
@@ -438,16 +445,8 @@ class MediaImageController extends Controller
             return null;
         }
 
-        $metadata = (array) ($mediaAsset->metadata ?? []);
-        $existing = (array) ($metadata['cdn'] ?? []);
-        $metadata['cdn'] = array_merge($existing, CdnAssetMetadata::project($data, $existing));
-
         // Persist metadata after the response is sent — keeps GET idempotent under load
-        $assetId = $mediaAsset->getKey();
-        $savedMetadata = $metadata;
-        app()->terminating(static function () use ($assetId, $savedMetadata): void {
-            MediaAsset::find($assetId)?->forceFill(['metadata' => $savedMetadata])->save();
-        });
+        app()->terminating(static fn () => CdnAssetMetadata::store($mediaAsset, $data));
 
         // Return URL directly from fetched data without waiting for the DB write
         $resolved = MediaAssetUrl::cdnStateIsServable($data['status'] ?? null, $data['scan_status'] ?? null)

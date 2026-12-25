@@ -134,7 +134,8 @@ it('names a passage whose owner row is gone as a deleted author', function (): v
 
     $this->get('/uz/games/speed-reading')
         ->assertOk()
-        ->assertSee(e(__('games.by_author', ['name' => __('games.deleted_author')])), false);
+        ->assertSee('>Hamjamiyat materiali</span>', false)
+        ->assertDontSee('Muallif: Hamjamiyat materiali');
 });
 
 it('shows the settings menu to the owner only', function (): void {

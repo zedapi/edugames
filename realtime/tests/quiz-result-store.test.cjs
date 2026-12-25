@@ -71,7 +71,7 @@ test("the quiz server persists through the shared store", () => {
   assert.doesNotMatch(server, /INSERT INTO online_quiz_/);
 });
 
-test("a result is stored only under a locked, existing question set", async () => {
+test("a result is stored only after its question set row is locked", async () => {
   const db = fakeDatabase();
   await storeQuizResult(db.connection(), payload("123456"));
 
@@ -90,4 +90,54 @@ test("a result of a deleted question set is not stored and not retried", async (
   assert.equal(db.children.length, 0);
   assert.equal(db.commits, 1);
   assert.equal(db.locks.size, 0);
+});
+
+function hostedResult(hostId, ownerId) {
+  const result = payload("123456");
+  result.room.host_user_id = hostId;
+  if (ownerId !== undefined) result.room.subject_owner_id = ownerId;
+  return result;
+}
+
+for (const [name, hostId, ownerId] of [
+  ["the author hosted", 7, 7],
+  ["the author hosted and one id is text", 7, "7"],
+  ["the author is not recorded", 7, undefined],
+  ["the author is empty", 7, null],
+  ["the author is zero", 7, 0],
+  ["the host is empty", null, 9],
+]) {
+  test("a result of a deleted question set is dropped when " + name, async () => {
+    const db = fakeDatabase();
+    db.deletedSubjects.add(3);
+
+    assert.deepEqual(await storeQuizResult(db.connection(), hostedResult(hostId, ownerId)), { stored: false, roomId: 0 });
+    assert.equal(db.rooms.length, 0);
+    assert.equal(db.children.length, 0);
+    assert.equal(db.locks.size, 0);
+  });
+}
+
+test("a result of a deleted question set stays with another host, complete and once", async () => {
+  const db = fakeDatabase();
+  db.deletedSubjects.add(3);
+
+  assert.equal((await storeQuizResult(db.connection(), hostedResult(7, 9))).stored, true);
+  assert.equal((await storeQuizResult(db.connection(), hostedResult(7, 9))).stored, false);
+  assert.equal(db.rooms.length, 1);
+  assert.deepEqual(db.rooms[0].slice(0, 4), ["123456", 3, "Matematika", 7]);
+  assert.deepEqual(
+    db.children.map((row) => row.table),
+    ["online_quiz_room_players", "online_quiz_room_players", "online_quiz_answers", "online_quiz_room_question_stats"],
+  );
+  assert.deepEqual(db.children[3].params.slice(1, 6), [11, 0, "2+2", "[]", 2]);
+});
+
+test("the author of the question set is never written with the result", async () => {
+  const db = fakeDatabase();
+  await storeQuizResult(db.connection(), hostedResult(7, 987654321));
+
+  assert.equal(db.rooms.length, 1);
+  assert.ok(db.sql.every((sql) => !sql.includes("owner")));
+  assert.ok(!JSON.stringify([db.rooms, db.children]).includes("987654321"));
 });

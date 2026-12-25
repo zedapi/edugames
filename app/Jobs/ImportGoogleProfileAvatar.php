@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\User;
 use App\Services\Auth\GoogleProfileAvatarService;
+use App\Services\Media\CdnTimeBudget;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
@@ -16,6 +17,10 @@ class ImportGoogleProfileAvatar implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
+
+    private const CDN_SECONDS = 45;
+
+    public int $timeout = 80;
 
     public function __construct(
         public readonly int $userId,
@@ -30,6 +35,6 @@ class ImportGoogleProfileAvatar implements ShouldQueue
             return;
         }
 
-        $avatars->syncFromUrl($user, $this->pictureUrl, $this->providerId);
+        app(CdnTimeBudget::class)->within(self::CDN_SECONDS, fn () => $avatars->syncFromUrl($user, $this->pictureUrl, $this->providerId));
     }
 }

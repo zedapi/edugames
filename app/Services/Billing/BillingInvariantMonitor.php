@@ -102,6 +102,7 @@ class BillingInvariantMonitor
                 ->whereHas('payment', fn ($query) => $query->where('status', 'paid'))
                 ->count(),
             'renewal_intents_unsent_unresolved' => PaymentIntent::query()->unsentCardRenewal(now())->count(),
+            'card_purchases_unanswered' => PaymentIntent::query()->overdueCardPurchase(now())->count(),
             'paid_payments_outside_published_prices' => $this->paidPaymentsOutsidePublishedPrices(),
             'campaign_renewals_below_their_opening_amount' => $this->campaignRenewalsBelowOpeningAmount(),
             ...$this->organizationSnapshot(),

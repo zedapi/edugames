@@ -153,6 +153,27 @@ run_case(
     CLEAN, 'GHSA-fc5q-39xc-vjpf 2026-12-17 no patched version\n', 0, 'no longer reported',
 )
 
+with open(os.path.join(ROOT, 'package-lock.json'), encoding='utf-8') as handle:
+    packages = {
+        name: entry for name, entry in json.load(handle)['packages'].items()
+        if name and not entry.get('inBundle')
+    }
+
+elsewhere = [
+    name for name, entry in packages.items()
+    if not entry.get('resolved', '').startswith('https://registry.npmjs.org/')
+]
+unpinned = [name for name, entry in packages.items() if not entry.get('integrity', '').startswith('sha512-')]
+
+for case, names in {
+    'every locked package comes from the official registry': elsewhere,
+    'every locked package is pinned by a sha512 hash': unpinned,
+}.items():
+    if packages and not names:
+        ok(case)
+    else:
+        bad(case, ', '.join(names) or 'no packages in the lock file')
+
 if failures:
     print(f'\n{len(failures)} case(s) failed')
     sys.exit(1)

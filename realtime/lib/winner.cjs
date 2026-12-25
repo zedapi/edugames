@@ -29,6 +29,7 @@ function resolveWinner(params) {
   var p = params || {};
   var forced = p.forcedWinner;
   if (forced === "host" || forced === "guest") return forced;
+  if (p.reason === "unfinished") return "";
   if (p.reason === "rope") return ropeWinner(p.ropePosition);
   return scoreWinner(p.hostScore, p.guestScore);
 }

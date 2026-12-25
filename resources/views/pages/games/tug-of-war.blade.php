@@ -190,7 +190,7 @@
                                     <span class="team-color-dot" aria-hidden="true"></span>
                                 </div>
                                 <h3 id="team1Label">{{ __('tug_of_war.team1Label') }}</h3>
-                                <input type="text" id="teamLeftName" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team1Label">
+                                <input type="text" class="ym-disable-keys" id="teamLeftName" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team1Label">
                             </div>
 
                             <div class="vs-divider"><span>VS</span></div>
@@ -201,7 +201,7 @@
                                     <span class="team-color-dot" aria-hidden="true"></span>
                                 </div>
                                 <h3 id="team2Label">{{ __('tug_of_war.team2Label') }}</h3>
-                                <input type="text" id="teamRightName" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team2Label">
+                                <input type="text" class="ym-disable-keys" id="teamRightName" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team2Label">
                             </div>
                         </div>
                     </div>
@@ -279,7 +279,7 @@
                                     <span class="team-color-dot" aria-hidden="true"></span>
                                 </div>
                                 <h3 id="team1LabelMath">{{ __('tug_of_war.team1Label') }}</h3>
-                                <input type="text" id="teamLeftNameMath" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team1LabelMath">
+                                <input type="text" class="ym-disable-keys" id="teamLeftNameMath" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team1LabelMath">
                             </div>
 
                             <div class="vs-divider"><span>VS</span></div>
@@ -290,7 +290,7 @@
                                     <span class="team-color-dot" aria-hidden="true"></span>
                                 </div>
                                 <h3 id="team2LabelMath">{{ __('tug_of_war.team2Label') }}</h3>
-                                <input type="text" id="teamRightNameMath" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team2LabelMath">
+                                <input type="text" class="ym-disable-keys" id="teamRightNameMath" placeholder="{{ __('tug_of_war.teamPlaceholder') }}" maxlength="20" minlength="3" autocomplete="off" aria-labelledby="team2LabelMath">
                             </div>
                         </div>
                     </div>

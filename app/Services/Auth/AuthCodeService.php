@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Enums\MailSendResult;
 use App\Models\AuthVerificationCode;
 use App\Models\User;
+use App\Support\EmailAddress;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -234,14 +235,14 @@ class AuthCodeService
             ->where('purpose', $purpose)
             ->whereNull('consumed_at');
 
-        $email = strtolower(trim((string) $email));
+        $email = EmailAddress::normalize($email);
         if ($email !== '') {
             $query->where('email', $email);
         }
 
         $record = $query->latest('id')->first();
 
-        if (! $record) {
+        if (! $record || ($email !== '' && ! EmailAddress::matches($record->email, $email))) {
             return $unusable();
         }
 

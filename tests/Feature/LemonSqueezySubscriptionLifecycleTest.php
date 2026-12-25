@@ -351,7 +351,7 @@ it('cancels a provider-managed subscription at the provider when a refund settle
 
 /**
  * The money is already back with the payer, so a provider that refuses the cancellation
- * leaves a warning rather than reversing a settled refund.
+ * leaves it open for a retry rather than reversing a settled refund.
  */
 it('settles a refund even when the provider refuses the cancellation', function (): void {
     config(['edugames.payments.lemon_squeezy.refund_contract_certified' => true]);

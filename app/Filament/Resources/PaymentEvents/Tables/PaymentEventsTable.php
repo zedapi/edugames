@@ -152,9 +152,7 @@ class PaymentEventsTable
      */
     private static function eventLabel(?string $event): string
     {
-        $key = 'admin.payment_events.events.'.(string) $event;
-
-        return __($key) !== $key ? __($key) : (string) $event;
+        return __('admin.payment_events.events')[(string) $event] ?? (string) $event;
     }
 
     private static function severityColor(PaymentEvent $event): string

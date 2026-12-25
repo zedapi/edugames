@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Notifications\TelegramNotificationDeliveryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
@@ -136,6 +137,39 @@ it('makes a Telegram 403 rejection terminal and stops the scheduler re-queueing 
     $this->artisan('notifications:dispatch-pending-deliveries')->assertSuccessful();
 
     Queue::assertNotPushed(SendTelegramForRecipientJob::class);
+});
+
+it('keeps the connection and schedules a retry when Telegram refuses the application token', function (): void {
+    Http::fake([
+        'https://api.telegram.org/*' => Http::response(['ok' => false, 'error_code' => 401], 401),
+    ]);
+    Log::spy();
+
+    $user = User::factory()->create(['locale' => 'en']);
+    $connection = TelegramConnection::query()->create([
+        'user_id' => $user->getKey(),
+        'telegram_user_id' => '7013',
+        'telegram_chat_id' => '7013',
+        'active_identity' => '7013:7013',
+        'categories' => ['billing'],
+        'linked_at' => now(),
+    ]);
+    $recipient = telegramBillingRecipient($user, 1);
+
+    expect(fn () => app(TelegramNotificationDeliveryService::class)->sendForRecipient($recipient))
+        ->toThrow(RuntimeException::class, 'telegram_token_refused');
+
+    $attempt = NotificationDeliveryAttempt::query()->where('channel', NotificationDeliveryAttempt::CHANNEL_TELEGRAM)->sole();
+
+    expect($connection->fresh()->disabled_at)->toBeNull()
+        ->and($attempt->state)->toBe('failed')
+        ->and($attempt->failure_code)->toBe('telegram_token_refused')
+        ->and((int) now()->diffInSeconds($attempt->next_retry_at))->toBeBetween(290, 300);
+
+    Log::shouldHaveReceived('error')->withArgs(
+        fn (string $message, array $context = []): bool => $message === 'telegram.bot_api.token_refused'
+            && ! str_contains((string) json_encode($context), 'test-token')
+    )->once();
 });
 
 it('retries a transient Telegram rejection until the attempt ceiling', function (): void {

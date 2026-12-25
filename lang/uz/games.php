@@ -343,7 +343,7 @@ return [
     'copy_failed' => "Amalni bajarib bo'lmadi.",
     'no_description' => 'Qisqacha tavsif kiritilmagan.',
     'unknown_author' => "Noma'lum muallif",
-    'deleted_author' => "O'chirilgan foydalanuvchi",
+    'deleted_author' => 'Hamjamiyat materiali',
     'coming_soon_title' => 'Tez orada',
     'coming_soon_text' => "Yangi o'yin turlari tayyorlanmoqda. Kuzatib boring!",
 
@@ -890,6 +890,7 @@ return [
             'fair_use' => 'So\'nggi :days kunda :limit ta to\'plam yaratdingiz — bu adolatli foydalanish chegarasi.',
         ],
         'renews_on' => 'Limit :date kuni yangilanadi.',
+        'renews_with_plan' => 'Limit tarif uzaytirilganda yangilanadi.',
         'actions' => [
             'edit_existing' => 'Mavjud to\'plamni tahrirlash',
             'play_other' => 'Boshqa o\'yinda o\'ynash',
