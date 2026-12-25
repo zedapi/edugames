@@ -5,16 +5,19 @@ namespace App\Jobs;
 use App\Models\EmailDomainVerdict;
 use App\Services\Mail\EmailDomainResolver;
 use App\Support\PlaceholderEmail;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class CheckEmailDomainJob implements ShouldQueue
+class CheckEmailDomainJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
     public int $tries = 3;
+
+    public int $uniqueFor = 300;
 
     public function __construct(private readonly string $domain) {}
 

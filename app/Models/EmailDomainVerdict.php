@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EmailDomainStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -32,7 +33,19 @@ class EmailDomainVerdict extends Model
 
     public static function normalizeDomain(?string $domain): string
     {
-        return strtolower(trim((string) $domain, " \t\n\r\0\x0B."));
+        $domain = strtolower(trim((string) $domain, " \t\n\r\0\x0B."));
+
+        if (Str::isAscii($domain)) {
+            return $domain;
+        }
+
+        $ascii = idn_to_ascii(
+            $domain,
+            IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII,
+            INTL_IDNA_VARIANT_UTS46,
+        );
+
+        return is_string($ascii) ? trim($ascii, '.') : '';
     }
 
     public static function domainOf(?string $email): string
