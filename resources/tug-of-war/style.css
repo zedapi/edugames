@@ -3334,7 +3334,7 @@ html.dark .lang-menu .lang-btn.active {
 
 /* A phone held on its side has the width for three columns and no height to spare. The
    same query is read by script.js, which picks the answers' columns and their size. */
-@media (orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
   body {
     --gpt-height: 44px;
     --game-play-topbar-block: calc(var(--gpt-height) + env(safe-area-inset-top, 0px));
@@ -3401,7 +3401,6 @@ html.dark .lang-menu .lang-btn.active {
     max-height: calc(100dvh - var(--game-bg-sheet-offset) - 8px);
   }
 
-  /* Beside an open window the round buttons stand in a column of their own. */
   body:is(.tug-modal-open, .is-tug-game-over) .view-controls {
     --gvc-size: 40px;
     --gvc-size-sm: 40px;
@@ -3440,8 +3439,7 @@ html.dark .lang-menu .lang-btn.active {
     background: rgba(15, 23, 42, 0.76);
   }
 
-  /* The panels repeat the winner's name right behind the result. */
-  body.is-tug-game-over .calculator-panel > * {
+  body.is-tug-game-over :is(.calculator-panel, .arena-container) > * {
     visibility: hidden;
   }
 
@@ -3531,6 +3529,7 @@ html.dark .lang-menu .lang-btn.active {
 
   #startScreen .start-modal {
     padding: 0 16px;
+    scroll-padding-block: 8px 80px;
   }
 
   #startScreen .setup-header {
@@ -3659,6 +3658,14 @@ html.dark .lang-menu .lang-btn.active {
     min-height: min(27cqh, 100cqh - 188px);
   }
 
+  html:not(.dark) .panel-left .problem-display:not(.correct, .wrong) {
+    color: #1565c0;
+  }
+
+  html:not(.dark) .panel-right .problem-display:not(.correct, .wrong) {
+    color: #c62828;
+  }
+
   .problem-display[data-has-image='true'] {
     flex-direction: row;
     align-items: center;
@@ -3716,6 +3723,7 @@ html.dark .lang-menu .lang-btn.active {
     border-radius: var(--radius-sm);
   }
 
+  .quiz-keypad[data-tight] .quiz-btn::after,
   .quiz-keypad:not([data-layout='stack']) .quiz-btn::before,
   .quiz-keypad:not([data-layout='stack']) .quiz-btn::after {
     display: none;
@@ -3730,6 +3738,10 @@ html.dark .lang-menu .lang-btn.active {
     height: clamp(36px, 15cqh, 48px);
     min-height: 0;
     padding: 2px 8px;
+  }
+
+  body[data-game-mode='math'] .problem-display > span {
+    white-space: nowrap;
   }
 
   body[data-game-mode='math'] .math-answer-display {
@@ -3753,7 +3765,6 @@ html.dark .lang-menu .lang-btn.active {
     min-height: 40px;
   }
 
-  /* The lowest phones with the cookie notice open: four answers of 40px and two lines above. */
   @container (max-height: 215px) {
     .problem-display:has(+ .quiz-keypad[data-layout='stack']) {
       min-height: 0;
@@ -3769,7 +3780,6 @@ html.dark .lang-menu .lang-btn.active {
     }
   }
 
-  /* The typed answer moves beside the question, and the keys spread over four columns. */
   @container (max-height: 270px) {
     body[data-game-mode='math'] .problem-display:has(~ .math-keypad:not([hidden])) {
       width: calc(56% - 6px);
@@ -3790,7 +3800,7 @@ html.dark .lang-menu .lang-btn.active {
   }
 }
 
-@media (orientation: landscape) and (max-height: 340px) and (min-aspect-ratio: 7/5) {
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 340px) and (min-aspect-ratio: 7/5) {
   body {
     --gpt-height: 40px;
   }

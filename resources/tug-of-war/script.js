@@ -14,7 +14,7 @@ import {
 
 const MIN_TARGET_CSS_PX = 24;
 const SIDEWAYS_PHONE_QUERY =
-  "(orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
+  "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
@@ -167,6 +167,7 @@ class TugOfWarGame {
     this.setupSetupWizard();
     this.setupTeamNameInputs();
     this.setupEventListeners();
+    this.refitWhenFormulasRender();
     if (this.isSecurityEnabled()) {
       this.setupSecurityMeasures();
       this.disableCopyPaste();
@@ -397,6 +398,9 @@ class TugOfWarGame {
     this.elements.openSettingsBtn?.addEventListener("click", () =>
       this.openSettings(),
     );
+    document.querySelector(".demo-about")?.addEventListener("toggle", (event) => {
+      if (event.target.open) event.target.scrollIntoView({ block: "nearest" });
+    });
     this.elements.copyGameLinkBtn?.addEventListener("click", () =>
       this.copyGameLink(),
     );
@@ -4317,6 +4321,7 @@ class TugOfWarGame {
       return;
     }
 
+    keypadEl.removeAttribute("data-tight");
     keypadEl.dataset.layout = this.resolveQuizOptionLayout(keypadEl, buttons);
 
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
@@ -4336,37 +4341,62 @@ class TugOfWarGame {
     });
   }
 
+  refitWhenFormulasRender() {
+    if (typeof window.MutationObserver !== "function") return;
+
+    ["left", "right"].forEach((side) => {
+      let frame = 0;
+      const observer = new window.MutationObserver((changes) => {
+        const typeset = changes.some(({ target }) =>
+          target.closest?.(".quiz-formula-inline, .quiz-formula-block"),
+        );
+        if (!typeset || frame) return;
+
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          this.autoFitProblemText(side);
+          this.autoFitOptionTexts(side);
+        });
+      });
+
+      [this.elements[`${side}ProblemText`], this.elements[`${side}QuizKeypad`]]
+        .filter(Boolean)
+        .forEach((node) => observer.observe(node, { childList: true, subtree: true }));
+    });
+  }
+
   isSidewaysPhone() {
     return window.matchMedia?.(SIDEWAYS_PHONE_QUERY).matches ?? false;
   }
 
-  /*
-   * One size for the whole question, whole words only. Two by two gives the
-   * bigger targets and one column gives a long word its width, so both are
-   * tried and the one that reads larger is kept.
-   */
   fitSidewaysPanel(side, keypadEl, buttons) {
     SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
 
     const labels = buttons.map((btn) => btn.querySelector(".quiz-btn-text") || btn);
-    const layouts = buttons.length === 4 ? ["grid", "stack"] : ["stack"];
-    const tried = layouts.map((layout) => {
+    const tryLayout = (layout, tight = false) => {
       keypadEl.dataset.layout = layout;
+      keypadEl.toggleAttribute("data-tight", tight);
       const questionPx = this.fitSidewaysQuestion(side);
 
-      return { layout, questionPx, optionPx: this.fitSidewaysLabels(labels, buttons) };
-    });
-    const best =
-      tried
-        .filter(({ questionPx, optionPx }) => questionPx && optionPx)
-        .sort((left, right) => right.optionPx - left.optionPx)[0] || null;
+      return { layout, tight, questionPx, optionPx: this.fitSidewaysLabels(labels, buttons) };
+    };
+    const whole = ({ questionPx, optionPx }) => questionPx && optionPx;
+    const tried = (buttons.length === 4 ? ["grid", "stack"] : ["stack"]).map((layout) => tryLayout(layout));
+    let best = tried
+      .filter(whole)
+      .sort((left, right) => right.optionPx - left.optionPx)[0];
 
-    keypadEl.dataset.layout = best?.layout ?? layouts[0];
+    if (!best) {
+      const tight = tryLayout("stack", true);
+      best = tight.questionPx ? tight : tried[0];
+    }
+
+    keypadEl.dataset.layout = best.layout;
+    keypadEl.toggleAttribute("data-tight", best.tight);
     if (!this.fitSidewaysQuestion(side)) this.autoFitProblemText(side);
 
     if (this.fitSidewaysLabels(labels, buttons)) return;
 
-    // No column is wide enough for the longest word: only that one is broken, never cut.
     labels.forEach((label, index) => {
       label.classList.toggle(
         "is-force-wrap",
