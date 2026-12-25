@@ -185,7 +185,7 @@ function loadGameServer(options = {}) {
     (fn, ms) => {
       timeoutSeq += 1;
       const handle = { id: timeoutSeq, unref() {} };
-      timeouts.set(timeoutSeq, { fn, ms });
+      timeouts.set(timeoutSeq, { fn, ms, at: clock.now + ms });
       return handle;
     },
     (handle) => {
@@ -317,6 +317,15 @@ function loadGameServer(options = {}) {
     },
     tick(ms) {
       intervals.filter((entry) => entry.ms === ms).forEach((entry) => entry.fn());
+    },
+    runDueTimeouts() {
+      const due = Array.from(timeouts.entries())
+        .filter(([, entry]) => entry.at <= clock.now)
+        .sort(([, a], [, b]) => a.at - b.at);
+      due.forEach(([key, entry]) => {
+        if (!timeouts.delete(key)) return;
+        entry.fn();
+      });
     },
     flushTimeouts() {
       const pending = Array.from(timeouts.values());

@@ -19,3 +19,10 @@ test("display winner falls back to scores only without a valid server winner", a
   assert.equal(resolve("unknown", 3, 12), "guest");
   assert.equal(resolve(null, 4, 4), "draw");
 });
+
+test("display winner stays empty for a match that ended unfinished", async () => {
+  const resolve = await loadResolver();
+  assert.equal(resolve("", 15, 13, "unfinished"), "");
+  assert.equal(resolve("", 4, 4, "unfinished"), "");
+  assert.equal(resolve("", 15, 13, "time"), "host");
+});

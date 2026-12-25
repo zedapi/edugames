@@ -40,6 +40,14 @@ test("resolveWinner: forced winner (disconnect/forfeit) passes straight through"
   );
 });
 
+test("resolveWinner: an unfinished match has no winner whatever the score and the rope say", () => {
+  assert.equal(
+    resolveWinner({ reason: "unfinished", forcedWinner: null, hostScore: 15, guestScore: 13, ropePosition: -120 }),
+    "",
+  );
+  assert.equal(resolveWinner({ reason: "unfinished", hostScore: 4, guestScore: 4, ropePosition: 0 }), "");
+});
+
 test("resolveWinner: rope finish uses the rope sign, not the raw score", () => {
   // Host reached the -limit first: host wins even if scores were close.
   assert.equal(

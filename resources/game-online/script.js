@@ -20,11 +20,12 @@
   var resolveDisplayedWinner =
     typeof window.resolveGameOnlineWinner === "function"
       ? window.resolveGameOnlineWinner
-      : function (serverWinner, hostScore, guestScore) {
+      : function (serverWinner, hostScore, guestScore, finishReason) {
           var winner = String(serverWinner || "");
           if (winner === "host" || winner === "guest" || winner === "draw") {
             return winner;
           }
+          if (finishReason === "unfinished") return "";
           var host = Number(hostScore || 0);
           var guest = Number(guestScore || 0);
           if (host === guest) return "draw";
@@ -5167,6 +5168,7 @@
     removeWinnerOverlay();
 
     var isDraw = winnerSide === "draw";
+    var isDecided = winnerSide === "host" || winnerSide === "guest";
     var players = room && room.players ? room.players : {};
     var hostS = players.host ? players.host.score || 0 : 0;
     var guestS = players.guest ? players.guest.score || 0 : 0;
@@ -5181,12 +5183,14 @@
 
     var winnerName = isDraw
       ? translateText("Durang")
-      : winnerSide === "host"
-        ? hName
-        : gName;
+      : !isDecided
+        ? translateText("O'yin yarim qoldi, g'olib yo'q")
+        : winnerSide === "host"
+          ? hName
+          : gName;
 
     if (els.winnerCaptionText) {
-      if (isDraw) {
+      if (!isDecided) {
         els.winnerCaptionText.textContent = translateText("O'yin natijasi");
       } else {
         els.winnerCaptionText.textContent = translateText("G'olib");
@@ -5202,7 +5206,7 @@
 
     if (els.winnerModalHeader) {
       els.winnerModalHeader.classList.toggle("is-guest", winnerSide === "guest");
-      els.winnerModalHeader.classList.toggle("is-draw", isDraw);
+      els.winnerModalHeader.classList.toggle("is-draw", !isDecided);
     }
     if (els.winnerHostCol) {
       els.winnerHostCol.classList.toggle("is-winner", winnerSide === "host");
@@ -5224,7 +5228,7 @@
       els.guestScore.classList.toggle("is-winner", winnerSide === "guest");
     }
 
-    if (isDraw) {
+    if (!isDecided) {
       hideWinVideos();
       showArenaMainVideo();
     } else {
@@ -5792,7 +5796,12 @@
         room.players && room.players.host ? Number(room.players.host.score || 0) : 0;
       var guestScore =
         room.players && room.players.guest ? Number(room.players.guest.score || 0) : 0;
-      var winner = resolveDisplayedWinner(room.winner, hostScore, guestScore);
+      var winner = resolveDisplayedWinner(
+        room.winner,
+        hostScore,
+        guestScore,
+        room.finishReason,
+      );
       var finishedSignature =
         String(room.code || state.roomCode || "") +
         "|" +
@@ -6322,7 +6331,7 @@
       var winner = String(payload.winner || "");
       var hs = Number(payload && payload.scores ? payload.scores.host || 0 : 0);
       var gs = Number(payload && payload.scores ? payload.scores.guest || 0 : 0);
-      winner = resolveDisplayedWinner(winner, hs, gs);
+      winner = resolveDisplayedWinner(winner, hs, gs, payload.reason);
 
       playMatchEndSound(winner);
       pauseBackgroundMusic(false);
@@ -6342,6 +6351,7 @@
         }
         state.roomState.status = "finished";
         state.roomState.winner = winner;
+        state.roomState.finishReason = payload.reason;
       }
 
       state.lastFinishedSignature =

@@ -330,6 +330,7 @@ return [
         'Durang' => 'Durang',
         'O\'yin natijasi' => 'O\'yin natijasi',
         'G\'olib' => 'G\'olib',
+        'O\'yin yarim qoldi, g\'olib yo\'q' => 'O\'yin yarim qoldi, g\'olib yo\'q',
         'Room yopildi.' => 'Room yopildi.',
         'Host xonadan chiqdi.' => 'Host roomdan chiqdi.',
         'Ochiq roomlar hozircha yoqilmagan.' => 'Ommaviy roomlar hozircha yoqilmagan.',
