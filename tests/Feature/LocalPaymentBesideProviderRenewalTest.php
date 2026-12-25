@@ -317,3 +317,102 @@ it('keeps the other resume answers beside a renewing subscription', function (st
     'expired order' => ['expired order', 'billing.errors.payment_session_expired'],
     'charge opened' => ['charge opened', 'billing.result.pending.message'],
 ]);
+
+function orderPage(PaymentIntent $order, string $locale = 'uz'): TestResponse
+{
+    return test()->actingAs($order->user)
+        ->get("/{$locale}/payments/return/click?intent={$order->public_id}")
+        ->assertOk();
+}
+
+function orderPageMain(TestResponse $page): string
+{
+    return Str::betweenFirst((string) $page->getContent(), '<div class="dashboard-page">', '</section>');
+}
+
+function renewalSentence(string $locale): string
+{
+    return e(__('billing.errors.provider_subscription_active', ['link' => __('billing.history_title', [], $locale)], $locale));
+}
+
+it('asks on the result page to stop the renewal before an open order is paid', function (string $rail, string $locale, string $title): void {
+    $order = localOrder($this->payer, $rail);
+    providerPlanOf($this->payer);
+
+    $main = orderPageMain(orderPage($order, $locale)->assertViewHas('state', 'renewing'));
+
+    expect($main)
+        ->toContain('<h1 class="dashboard-page-title">'.e($title).'</h1>')
+        ->toContain('<p class="dashboard-page-subtitle">'.renewalSentence($locale).'</p>')
+        ->toMatch('#<a href="[^"]*/'.$locale.'/payments\#auto" class="[^"]*bg-brand-500[^>]*>.*?</svg>\s*'.preg_quote(e(__('billing.history_title', [], $locale)), '#').'\s*</a>#s')
+        ->not->toContain(e(__('billing.result.pending.title', [], $locale)))
+        ->not->toContain(e(__('billing.result.pending.message', [], $locale)))
+        ->not->toContain('/checkout/resume')
+        ->not->toContain('/pricing')
+        ->and($order->fresh()->status)->toBe('pending');
+})->with(['click', 'paynet', 'click_card'])->with([
+    'en' => ['en', 'Stop the automatic renewal first'],
+    'uz' => ['uz', "Avval avtomatik uzaytirishni to'xtating"],
+    'ru' => ['ru', 'Сначала остановите автопродление'],
+    'de' => ['de', 'Beenden Sie zuerst die automatische Verlängerung'],
+    'es' => ['es', 'Detenga primero la renovación automática'],
+]);
+
+it('makes the open order payable again on the result page once the renewal is off', function (): void {
+    $order = localOrder($this->payer, 'click');
+    $subscription = providerPlanOf($this->payer);
+    orderPage($order)->assertViewHas('state', 'renewing')->assertViewHas('resumable', false);
+
+    $subscription->forceFill(['auto_renew' => false, 'cancel_at_period_end' => true])->save();
+
+    expect(orderPageMain(orderPage($order)->assertViewHas('state', 'pending')->assertViewHas('resumable', true)))
+        ->toContain('/uz/checkout/resume')
+        ->not->toContain(renewalSentence('uz'));
+});
+
+it('keeps an order pending beside a renewal while its money may be on the way', function (string $case): void {
+    $order = localOrder($this->payer, $case === 'card charge sent' ? 'click_card' : 'click');
+
+    match ($case) {
+        'charge opened' => clickCall($order->public_id, (int) $order->amount_minor, 700020)->assertJsonPath('error', 0),
+        'card charge sent' => $order->forceFill(['metadata' => [...(array) $order->metadata, 'charge_pending' => true]])->save(),
+    };
+
+    providerPlanOf($this->payer);
+
+    expect(orderPageMain(orderPage($order)->assertViewHas('state', 'pending')))
+        ->toContain(e(__('billing.result.pending.message', [], 'uz')))
+        ->not->toContain(renewalSentence('uz'));
+})->with(['charge opened', 'card charge sent']);
+
+it('shows a settled or closed order beside a renewal as it is', function (string $status): void {
+    $order = localOrder($this->payer, 'click', ['status' => $status]);
+    providerPlanOf($this->payer);
+
+    expect(orderPageMain(orderPage($order)->assertViewHas('state', $status)))->not->toContain(renewalSentence('uz'));
+})->with(['paid', 'expired', 'cancelled', 'failed']);
+
+it('shows a licence order beside a personal renewal as pending', function (): void {
+    $order = licenceOrder($this->payer, 'click');
+    providerPlanOf($this->payer);
+
+    orderPage($order)->assertViewHas('state', 'pending');
+});
+
+it('gives the result page and the resume refusal the same answer after another payment', function (): void {
+    $order = localOrder($this->payer, 'click');
+    $this->travel(1)->minutes();
+    $subscription = providerPlanOf($this->payer);
+    localOrderPayment($order);
+
+    orderPage($order)->assertViewHas('state', 'renewing');
+    $this->from("/uz/payments/return/click?intent={$order->public_id}")->followingRedirects()
+        ->post('/uz/checkout/resume', ['intent' => $order->public_id])
+        ->assertOk()
+        ->assertViewHas('state', 'renewing')
+        ->assertSee(html_entity_decode(renewalSentence('uz'), ENT_QUOTES));
+
+    $subscription->forceFill(['auto_renew' => false, 'cancel_at_period_end' => true])->save();
+
+    orderPage($order)->assertViewHas('state', 'overtaken');
+});

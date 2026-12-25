@@ -233,6 +233,9 @@ return [
             'title' => 'Confirmando el pago',
             'message' => 'Esperando la confirmación del proveedor. Puede tardar unos minutos; tu suscripción se activa automáticamente una vez confirmada.',
         ],
+        'renewing' => [
+            'title' => 'Detenga primero la renovación automática',
+        ],
         'failed' => [
             'title' => 'El pago no se completó',
             'message' => 'El pago no se completó y no se cobró ningún importe. Inténtalo de nuevo.',

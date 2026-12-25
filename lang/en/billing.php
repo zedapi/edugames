@@ -233,6 +233,9 @@ return [
             'title' => 'Confirming payment',
             'message' => 'Waiting for the provider to confirm. This can take a few minutes — your subscription activates automatically once confirmed.',
         ],
+        'renewing' => [
+            'title' => 'Stop the automatic renewal first',
+        ],
         'failed' => [
             'title' => 'Payment did not go through',
             'message' => 'The payment was not completed and no money was charged. Please try again.',

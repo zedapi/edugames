@@ -4267,6 +4267,10 @@ class CheckoutService
             return 'pending';
         }
 
+        if ($status === 'pending' && $this->refusesBesideProviderRenewal($intent)) {
+            return 'renewing';
+        }
+
         if ($this->purchaseSettledSince($intent)) {
             return 'overtaken';
         }

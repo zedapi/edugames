@@ -233,6 +233,9 @@ return [
             'title' => "To'lov tekshirilmoqda",
             'message' => "Provider tasdig'i kutilmoqda. Bu bir necha daqiqa olishi mumkin — tasdiqlangach obuna avtomatik faollashadi.",
         ],
+        'renewing' => [
+            'title' => "Avval avtomatik uzaytirishni to'xtating",
+        ],
         'failed' => [
             'title' => "To'lov amalga oshmadi",
             'message' => "To'lov yakunlanmadi va hech qanday mablag' yechilmadi. Iltimos, qayta urinib ko'ring.",

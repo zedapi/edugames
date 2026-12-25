@@ -233,6 +233,9 @@ return [
             'title' => 'Zahlung wird bestätigt',
             'message' => 'Warten auf die Bestätigung des Anbieters. Das kann einige Minuten dauern — nach der Bestätigung wird das Abonnement automatisch aktiviert.',
         ],
+        'renewing' => [
+            'title' => 'Beenden Sie zuerst die automatische Verlängerung',
+        ],
         'failed' => [
             'title' => 'Zahlung fehlgeschlagen',
             'message' => 'Die Zahlung wurde nicht abgeschlossen und es wurde kein Betrag abgebucht. Bitte versuchen Sie es erneut.',
