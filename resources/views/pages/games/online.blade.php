@@ -743,6 +743,15 @@
                         <span>{{ __('online-game.winner.close') }}</span>
                     </button>
                 </x-slot:actions>
+
+                @if ($publicRoomsEnabled)
+                    <x-slot:links>
+                        <button class="game-result__link" id="winnerReportBtn" type="button" hidden>
+                            <x-menu.icon name="warning" aria-hidden="true" />
+                            <span>{{ __('online-game.public_rooms.report') }}</span>
+                        </button>
+                    </x-slot:links>
+                @endif
             </x-game.result-window>
 
             <div class="view-controls view-controls--card is-collapsed hidden" id="viewControls" role="group" aria-label="{{ __('online-game.view.controls') }}">
