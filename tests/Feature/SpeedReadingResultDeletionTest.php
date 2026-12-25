@@ -5,7 +5,6 @@ use App\Models\ReadingPassage;
 use App\Models\ReadingProbe;
 use App\Models\ReadingProbeTranscript;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -125,7 +124,7 @@ it('blocks the deletion while an administrator is acting as the reader', functio
     $probe = savedReading($reader);
 
     $this->actingAs($reader)
-        ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->withSession(impersonationSession($admin, $reader))
         ->delete('/uz/games/speed-reading/history/'.$probe->public_id)
         ->assertSessionHas('impersonation_blocked');
 

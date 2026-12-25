@@ -3,7 +3,6 @@
 use App\Models\OnlineQuizQuestion;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
-use App\Services\Auth\AdminImpersonationService;
 use App\Services\Games\OnlineQuizReportService;
 use App\Services\Games\OnlineQuizService;
 use App\Services\Profile\AccountDeletionService;
@@ -192,7 +191,7 @@ it('blocks the deletion while an administrator is acting as the host', function 
     $room = hostReportSession(hostReportSet($host, 'Mevalar'), $host, '111111', 'Pupil-Alisher');
 
     $this->actingAs($host)
-        ->withSession([AdminImpersonationService::SESSION_IMPERSONATOR_ID => $admin->getKey()])
+        ->withSession(impersonationSession($admin, $host))
         ->delete('/uz/games/online-quiz/reports/'.$room)
         ->assertSessionHas('impersonation_blocked');
 
