@@ -22,6 +22,7 @@
                 'groups' => $grouping['groups'],
                 'elements' => $grouping['elements'],
                 'labels' => array_merge((array) __('grouping.play_ui'), [
+                    'again' => __('game_shell.play_again'),
                     'image_unavailable' => __('uploads.image_unavailable'),
                 ]),
             ] + array_filter(['statement_day' => $statementDay]);
@@ -82,7 +83,7 @@
             <a class="gg-empty__back" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('grouping.play_ui.back') }}</a>
         </section>
 
-        <div class="view-controls is-collapsed" data-view-controls>
+        <div class="view-controls view-controls--card is-collapsed" data-view-controls>
             <div class="view-group view-group--primary">
                 <button type="button" class="view-home-btn" data-home aria-label="{{ __('grouping.play_ui.home') }}" title="{{ __('grouping.play_ui.home') }}">
                     <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -92,41 +93,32 @@
                 </button>
             </div>
 
-            <div class="view-controls-panel" id="ggViewControlsPanel" data-view-panel aria-hidden="true" hidden>
-                <div class="view-group">
-                    <button type="button" class="view-btn" data-restart aria-label="{{ __('grouping.play_ui.restart') }}" title="{{ __('grouping.play_ui.restart') }}">
-                        <x-menu.icon name="refresh" aria-hidden="true" />
-                    </button>
-                    <button type="button" class="view-btn" data-fullscreen aria-label="{{ __('grouping.play_ui.fullscreen') }}" title="{{ __('grouping.play_ui.fullscreen') }}" data-fullscreen-state="enter">
-                        <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                        <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                    </button>
-                    <button type="button" class="view-btn" data-sound aria-pressed="true" aria-label="{{ __('grouping.play_ui.sound_on') }}" title="{{ __('grouping.play_ui.sound_on') }}" data-sound-state="on">
-                        <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
-                        <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
-                    </button>
-                </div>
+            <x-game.settings-card id="ggViewControlsPanel" data-view-panel>
+                <x-game.settings-switch data-sound tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
-                <div class="view-group view-group--background">
-                    @include('partials.game-background-picker', ['tailwind' => true, 'direction' => 'up'])
-                </div>
-            </div>
+                <x-game.settings-switch data-fullscreen tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+                <x-game.settings-action data-restart tone="size" icon="refresh" :label="__('game_shell.restart')" />
+
+                <x-game.settings-ground />
+            </x-game.settings-card>
         </div>
 
-        <div class="gg-modal" data-modal hidden>
-            <div class="gg-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="grouping-complete-title" tabindex="-1">
-                <div class="gg-modal__body">
-                    <img class="gg-modal__art" src="{{ asset('images/games/grouping/sorted.webp') }}" alt="" width="560" height="413" loading="lazy" decoding="async">
-                    <h2 id="grouping-complete-title">{{ __('grouping.play_ui.complete_title') }}</h2>
-                    <p>{{ __('grouping.play_ui.complete_text') }}</p>
-                </div>
-                <div class="gg-modal__actions">
-                    <button type="button" class="gg-modal__again" data-play-again><x-menu.icon name="refresh" aria-hidden="true" />{{ __('grouping.play_ui.again') }}</button>
-                    <a class="gg-modal__back" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('grouping.play_ui.back') }}</a>
-                </div>
-                <button type="button" class="gg-modal__close" data-modal-close aria-label="{{ __('navigation.close') }}" title="{{ __('navigation.close') }}"><x-menu.icon name="x" aria-hidden="true" /></button>
-            </div>
-        </div>
+        <x-game.result-window id="resultWindow" :eyebrow="__('game_shell.result_over')" :close-label="__('navigation.close')" copy>
+            <x-slot:art>
+                <img class="gg-result-art" src="{{ asset('images/games/grouping/sorted.webp') }}" alt="" width="560" height="413" loading="lazy" decoding="async">
+            </x-slot:art>
+            <x-slot:actions>
+                <button type="button" class="game-result__action game-result__action--main" data-play-again data-result-main>
+                    <x-menu.icon name="refresh" aria-hidden="true" />
+                    <span>{{ __('game_shell.play_again') }}</span>
+                </button>
+                <a class="game-result__action" href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">
+                    <x-menu.icon name="article" aria-hidden="true" />
+                    <span>{{ __('game_shell.to_set') }}</span>
+                </a>
+            </x-slot:actions>
+        </x-game.result-window>
     </div>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 @endsection
