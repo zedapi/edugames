@@ -14,12 +14,14 @@
 #     (docs/production-operations.md, "PHP-FPM pool sizing"), so only its presence
 #     is checked, while pm.max_requests is pinned at 500 by the runbook;
 #   * the Redis eviction policy and persistence, because the queue shares the
-#     instance with the cache and an evicting policy discards queued jobs silently.
+#     instance with the cache and an evicting policy discards queued jobs silently;
+#     the instance asked is the one the booted application is configured for.
 #   * explicit_defaults_for_timestamp on the application's own DB session, because
 #     a migration run without it gives a NOT NULL TIMESTAMP an implicit default.
 #
 # Override the discovered paths with PHP_FPM_CONF_DIR, PHP_FPM_POOL_DIR and
-# REDIS_CLI when this host lays them out differently.
+# REDIS_CLI when this host lays them out differently. Run by root, the application
+# boots as the owner of bootstrap/cache; override that with APP_USER.
 #
 # Exit 0 = every checked setting holds. Exit 1 = at least one does not.
 # Exit 2 = the check could not run at all; that is not a pass.
@@ -44,6 +46,16 @@ pass() {
 
 count() {
     CHECKED=$((CHECKED + 1))
+}
+
+APP_USER="${APP_USER:-$(stat -c '%U' "$ROOT/bootstrap/cache" 2>/dev/null || id -un)}"
+
+as_app() {
+    if [ "$(id -u)" != 0 ] || [ "$APP_USER" = "$(id -un)" ]; then
+        "$@"
+    else
+        runuser -u "$APP_USER" -- "$@"
+    fi
 }
 
 if [ ! -f "$OPCACHE_INI" ] || [ ! -f "$REDIS_CONF" ]; then
@@ -142,9 +154,38 @@ echo "Redis (deploy/redis/edugames.conf)"
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
 
-if command -v "$REDIS_CLI" >/dev/null 2>&1; then
+REDIS_TARGET="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$redis = (new Illuminate\Support\ConfigurationUrlParser)->parseConfiguration($app["config"]["database.redis.default"]);
+foreach (["host", "port", "username", "password"] as $key) { echo "redis.", $key, "=", $redis[$key] ?? "", "\n"; }
+' 2>/dev/null || true)"
+
+redis_target() {
+    printf '%s\n' "$REDIS_TARGET" | sed -n "s/^redis\.$1=//p" | head -n 1
+}
+
+REDIS_HOST="$(redis_target host)"
+REDIS_PORT="$(redis_target port)"
+REDIS_USERNAME="$(redis_target username)"
+REDIS_PASSWORD="$(redis_target password)"
+
+if [ -z "$REDIS_HOST" ] || [ -z "$REDIS_PORT" ]; then
+    count
+    fail "could not read the Redis host and port through the application configuration"
+elif command -v "$REDIS_CLI" >/dev/null 2>&1; then
+    echo "  asking $REDIS_HOST:$REDIS_PORT"
+
     redis_get() {
-        "$REDIS_CLI" config get "$1" 2>/dev/null | tail -n 1
+        KEY="$1"
+        set -- -h "$REDIS_HOST" -p "$REDIS_PORT"
+        [ -z "$REDIS_USERNAME" ] || set -- "$@" --user "$REDIS_USERNAME"
+        if [ -n "$REDIS_PASSWORD" ]; then
+            REDISCLI_AUTH="$REDIS_PASSWORD" "$REDIS_CLI" "$@" config get "$KEY" 2>/dev/null | tail -n 1
+        else
+            "$REDIS_CLI" "$@" config get "$KEY" 2>/dev/null | tail -n 1
+        fi
     }
 
     count
@@ -179,7 +220,7 @@ echo
 echo "Database session (config/database.php)"
 
 count
-DB_TIMESTAMPS="$(cd "$ROOT" && php -d error_reporting=0 -r '
+DB_TIMESTAMPS="$(cd "$ROOT" && as_app php -d error_reporting=0 -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
