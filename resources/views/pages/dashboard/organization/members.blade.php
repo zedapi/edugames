@@ -23,6 +23,7 @@
     $memberRows = $members->map(static function ($row) use ($member): array {
         $status = SeatStatus::normalize($row->seat_status);
         $isOwner = $row->role->value === 'owner';
+        $outranks = $row->role->value !== 'admin' || $member->role->value === 'owner';
         $name = trim((string) $row->user?->name) ?: __('organization.console.members.deleted_user');
         $email = trim((string) $row->user?->email);
 
@@ -36,10 +37,10 @@
             'joined' => $row->seat_activated_at?->format('d.m.Y'),
             'last_login' => $row->user?->last_login_at,
             'update_url' => Localization::path('/dashboard/organization/members/'.$row->id),
-            'can_suspend' => ! $isOwner && $status === SeatStatus::Active,
-            'can_resume' => ! $isOwner && $status === SeatStatus::Suspended,
+            'can_suspend' => ! $isOwner && $outranks && $status === SeatStatus::Active,
+            'can_resume' => ! $isOwner && $outranks && $status === SeatStatus::Suspended,
             'can_remove' => ! $isOwner && $status !== SeatStatus::Removed
-                && ($row->role->value !== 'admin' || $member->role->value === 'owner' || $row->user_id === $member->user_id),
+                && ($outranks || $row->user_id === $member->user_id),
             'can_readd' => ! $isOwner && $status === SeatStatus::Removed && $email !== '',
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
             'muted' => $status === SeatStatus::Removed,

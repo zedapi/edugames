@@ -57,6 +57,10 @@ class SeatService
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
             }
 
+            if (SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended) {
+                throw SeatConflictException::of(SeatConflictException::SEAT_SUSPENDED);
+            }
+
             if ($member->consumesSeat() && $member->hasLiveSeat()) {
                 return $member;
             }

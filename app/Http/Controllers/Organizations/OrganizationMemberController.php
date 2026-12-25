@@ -73,7 +73,17 @@ class OrganizationMemberController extends Controller
             ]);
         }
 
-        return back()->with('status', __('organization.flash.invites_sent', ['count' => count($emails)]));
+        if ($issued === []) {
+            throw ValidationException::withMessages(['emails' => __('auth.validation.email_format')]);
+        }
+
+        $sent = count($issued);
+        $response = back()->with('status', __('organization.flash.invites_sent', ['count' => $sent]));
+        $distinct = array_unique(array_map(static fn (string $email): string => strtolower(trim($email)), $emails));
+
+        return count($distinct) > $sent
+            ? $response->withErrors(['emails' => __('auth.validation.email_format')])
+            : $response;
     }
 
     public function revokeInvite(Request $request, string $locale, int $invite): RedirectResponse
@@ -118,6 +128,10 @@ class OrganizationMemberController extends Controller
             // Each seat service call no-ops outside its own state, so the state has to
             // be resolved here; otherwise a rejected action still flashes success.
             $status = SeatStatus::normalize($member->seat_status);
+
+            if ($status !== SeatStatus::Removed) {
+                Gate::authorize('suspendOrResume', $member);
+            }
 
             match (true) {
                 $action === 'suspend' && $status === SeatStatus::Active => $this->seats->suspend($member),

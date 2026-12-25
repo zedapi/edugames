@@ -293,7 +293,7 @@ class PaymentReceiptService
 
     private function providerReference(Payment $payment): ?string
     {
-        $reference = trim((string) $payment->external_transaction_id);
+        $reference = trim(OrganizationInvoiceService::typedReference($payment));
 
         // A bank-transfer reference is admin-typed and up to 120 characters, wider than the
         // value column the receipt prints it in.

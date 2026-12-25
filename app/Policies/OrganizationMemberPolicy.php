@@ -62,19 +62,28 @@ class OrganizationMemberPolicy
 
     public function delete(User $user, OrganizationMember $member): bool
     {
-        if (! $this->manage($user, $member)) {
-            return false;
-        }
+        return $this->manage($user, $member)
+            && ((int) $member->user_id === (int) $user->getKey() || $this->outranks($user, $member));
+    }
 
-        return OrganizationRole::normalize($member->role) !== OrganizationRole::Admin
-            || (int) $member->user_id === (int) $user->getKey()
-            || $this->staffCanManage($user)
-            || OrganizationRole::normalize($this->membership($user, $member)?->role) === OrganizationRole::Owner;
+    public function suspendOrResume(User $user, OrganizationMember $member): bool
+    {
+        return $this->manage($user, $member) && $this->outranks($user, $member);
     }
 
     public function deleteAny(User $user): bool
     {
         return false;
+    }
+
+    /**
+     * An admin's seat answers to the owner and to entitled staff, never to an admin.
+     */
+    private function outranks(User $user, OrganizationMember $member): bool
+    {
+        return OrganizationRole::normalize($member->role) !== OrganizationRole::Admin
+            || $this->staffCanManage($user)
+            || OrganizationRole::normalize($this->membership($user, $member)?->role) === OrganizationRole::Owner;
     }
 
     private function staffCanRead(User $user): bool
