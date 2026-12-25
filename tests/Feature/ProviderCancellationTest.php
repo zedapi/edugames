@@ -12,6 +12,7 @@ use App\Models\PaymentProvider;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\UserAuditLog;
 use App\Services\Auth\AdminUserManagementService;
 use App\Services\Billing\ProviderCancellationService;
 use App\Services\Billing\Providers\ClickCardTokenGateway;
@@ -583,3 +584,91 @@ it('asks for no further cancellation while the reported state does not renew or 
     'banned, unknown state' => fn (): array => ['banned', 'mystery', [], 'status_unmapped'],
     'in good standing, resumed' => ['holder', 'active', [], 'subscription_synced'],
 ]);
+
+function buyerStopsRenewal(Subscription $row, int $refusal, int $stateStatus, string $state = ''): Illuminate\Testing\TestResponse
+{
+    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => fn (Request $request) => $request->method() === 'DELETE'
+        ? Http::response([], $refusal)
+        : Http::response($state === '' ? [] : ['data' => ['attributes' => ['status' => $state]]], $stateStatus)]);
+
+    return test()->actingAs($row->user)->post('/uz/payments/subscriptions/'.$row->getKey().'/cancel');
+}
+
+it('stops the renewal for the buyer when the subscription has already ended at the provider', function (string $state): void {
+    $row = closureRow();
+
+    buyerStopsRenewal($row, 422, 200, $state)
+        ->assertSessionHas('success', __('billing.subscription.cancel_scheduled', [], 'uz'))
+        ->assertSessionMissing('error');
+
+    $fresh = $row->fresh();
+    expect($fresh->cancel_at_period_end)->toBeTrue()
+        ->and($fresh->auto_renew)->toBeFalsy()
+        ->and($fresh->cancel_requested_at)->not->toBeNull()
+        ->and($fresh->provider_cancel_requested_at)->toBeNull()
+        ->and($fresh->provider_cancel_confirmed_at)->toBeNull()
+        ->and($fresh->statusValue())->toBe('active')
+        ->and(UserAuditLog::query()->where('action', 'billing.subscription.cancel_requested')->count())->toBe(1);
+})->with(['cancelled', 'expired']);
+
+it('keeps the renewal on for the buyer when the provider does not report the subscription as ended', function (int $refusal, int $stateStatus, string $state): void {
+    $row = closureRow();
+    $requestedAt = now()->subHour()->startOfSecond();
+    $row->forceFill(['provider_cancel_requested_at' => $requestedAt])->save();
+
+    buyerStopsRenewal($row, $refusal, $stateStatus, $state)
+        ->assertSessionHas('error', __('billing.errors.provider_unavailable', [], 'uz'))
+        ->assertSessionMissing('success');
+
+    $fresh = $row->fresh();
+    expect($fresh->cancel_at_period_end)->toBeFalse()
+        ->and($fresh->auto_renew)->toBeTrue()
+        ->and($fresh->cancel_requested_at)->toBeNull()
+        ->and($fresh->provider_cancel_requested_at->equalTo($requestedAt))->toBeTrue()
+        ->and($fresh->provider_cancel_confirmed_at)->toBeNull()
+        ->and(UserAuditLog::query()->where('action', 'billing.subscription.cancel_requested')->count())->toBe(0);
+})->with([
+    'unknown to the provider' => [404, 404, ''],
+    'unknown, with a state in the answer' => [404, 404, 'cancelled'],
+    'still active' => [422, 200, 'active'],
+    'past due' => [422, 200, 'past_due'],
+    'state unreadable' => [500, 500, ''],
+]);
+
+it('closes an earlier cancellation request when the buyer stops the renewal', function (int $answer): void {
+    $row = closureRow();
+    $row->forceFill(['provider_cancel_requested_at' => now()->subHours(25)])->save();
+
+    buyerStopsRenewal($row, $answer, 200, 'cancelled')->assertSessionHas('success');
+
+    expectConfirmed($row);
+    Queue::fake();
+    expect(app(ProviderCancellationService::class)->retryOverdue())->toBe(0);
+    Queue::assertNothingPushed();
+})->with(['accepted' => [200], 'already ended' => [422]]);
+
+it('asks the provider again when the buyer stops a renewal that was resumed after a confirmed cancellation', function (): void {
+    closureProviderAnswers(200);
+    $row = closureRow();
+    $confirmedAt = now()->subDay()->startOfSecond();
+    $row->forceFill(['provider_cancel_requested_at' => $confirmedAt, 'provider_cancel_confirmed_at' => $confirmedAt])->save();
+
+    $this->actingAs($row->user)->post('/uz/payments/subscriptions/'.$row->getKey().'/cancel')->assertSessionHas('success');
+
+    expect(closureCancelCalls())->toBe(1)
+        ->and($row->fresh()->cancel_at_period_end)->toBeTrue()
+        ->and($row->fresh()->provider_cancel_confirmed_at->equalTo($confirmedAt))->toBeTrue();
+});
+
+it('closes a cancellation request recorded while the provider was answering the buyer', function (): void {
+    $row = closureRow();
+    Http::fake(['api.lemonsqueezy.com/v1/subscriptions/*' => function () use ($row) {
+        Subscription::query()->whereKey($row->getKey())->update(['provider_cancel_requested_at' => now()]);
+
+        return Http::response(['data' => ['attributes' => ['status' => 'cancelled']]]);
+    }]);
+
+    $this->actingAs($row->user)->post('/uz/payments/subscriptions/'.$row->getKey().'/cancel')->assertSessionHas('success');
+
+    expectConfirmed($row);
+});
