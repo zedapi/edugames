@@ -303,6 +303,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'Durang' => 'Unentschieden',
         'O\'yin natijasi' => 'Spielergebnis',
         'G\'olib' => 'Gewinner',
+        'O\'yin yarim qoldi, g\'olib yo\'q' => 'Spiel abgebrochen, kein Gewinner',
         'Room yopildi.' => 'Der Raum wurde geschlossen.',
         'Host xonadan chiqdi.' => 'Der Host hat den Raum verlassen.',
         'Ochiq roomlar hozircha yoqilmagan.' => 'Öffentliche Räume sind derzeit deaktiviert.',

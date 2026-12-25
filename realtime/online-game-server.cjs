@@ -2636,10 +2636,17 @@ function finalizeGame(room, reason, forcedWinner) {
     finishedAt: room.endedAt,
   });
 
-  persistFinishedMatch(room).catch(function (err) {
-    room.resultPersisted = false;
-    logServerError("persist-finished-finalize", err);
-  });
+  if (room.finishReason === "unfinished") {
+    room.resultPersisted = true;
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-unfinished", err);
+    });
+  } else {
+    persistFinishedMatch(room).catch(function (err) {
+      room.resultPersisted = false;
+      logServerError("persist-finished-finalize", err);
+    });
+  }
 
   scheduleRoomCleanup(room);
 }
@@ -2748,6 +2755,8 @@ function resetMatchState(room) {
   guest.pauseUsedMs = 0;
   host.pauseSince = 0;
   guest.pauseSince = 0;
+  host.absenceSpent = false;
+  guest.absenceSpent = false;
 
   room.startedAt = Date.now();
   room.lastActivityAt = room.startedAt;
@@ -3027,25 +3036,36 @@ function startPauseClock(room, side) {
   if (!player.pauseSince) player.pauseSince = Date.now();
 }
 
-function sideOutOfPauseTime(room, atMs) {
+function sidesOutOfPauseTime(room, atMs) {
   var budgetMs = cfg.matchGraceSeconds * PAUSE_BUDGET_GRACES * 1000;
-  var host = room.players.host;
-  var guest = room.players.guest;
-  var hostMs = host.pauseSince ? pauseUsedMs(host, atMs) : 0;
-  var guestMs = guest.pauseSince ? pauseUsedMs(guest, atMs) : 0;
-  if (Math.max(hostMs, guestMs) < budgetMs) return "";
-  return hostMs > guestMs ? "host" : "guest";
+  return ["host", "guest"].filter(function (side) {
+    var player = room.players[side];
+    return player.pauseSince && pauseUsedMs(player, atMs) >= budgetMs;
+  });
 }
 
 function settleSpentPause(room, atMs) {
-  var side = sideOutOfPauseTime(room, atMs);
-  if (!side) return false;
+  var sides = sidesOutOfPauseTime(room, atMs);
+  if (!sides.length) return false;
   if (room.players.host.connected && room.players.guest.connected) {
     resumeMatch(room);
-  } else {
-    finalizeGame(room, "disconnect", side === "host" ? "guest" : "host");
+    return true;
   }
-  return true;
+  sides.forEach(function (side) {
+    settleSpentAbsence(room, side);
+  });
+  return room.status === "finished";
+}
+
+function settleSpentAbsence(room, side) {
+  var otherSide = side === "host" ? "guest" : "host";
+  var other = room.players[otherSide];
+  room.players[side].absenceSpent = true;
+  if (other.absenceSpent) {
+    finalizeGame(room, "unfinished", null);
+  } else if (other.connected) {
+    finalizeGame(room, "disconnect", otherSide);
+  }
 }
 
 function armResume(room, side) {
@@ -3119,6 +3139,9 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
     side: side,
     code: room.code,
   });
+  if (room.players[side === "host" ? "guest" : "host"].absenceSpent) {
+    finalizeGame(room, "disconnect", side);
+  }
 }
 
 // Fail-closed: a session that belongs to one of the room's players (by userId
@@ -3436,8 +3459,7 @@ function scheduleDisconnectAction(room, side) {
     if (!player || player.connected) return;
 
     if (currentRoom.status === "active" || currentRoom.status === "paused") {
-      var winner = side === "host" ? "guest" : "host";
-      finalizeGame(currentRoom, "disconnect", winner);
+      settleSpentAbsence(currentRoom, side);
       return;
     }
 
@@ -5462,6 +5484,10 @@ io.on("connection", function (socket) {
     if (player.socketId && player.socketId !== socket.id) {
       // Ignore stale disconnect from an older socket after session handoff.
       return;
+    }
+
+    if (!room.players[side === "host" ? "guest" : "host"].connected) {
+      settleSpentPause(room, Date.now());
     }
 
     player.connected = false;

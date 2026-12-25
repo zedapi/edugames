@@ -340,6 +340,7 @@ return [
         'Durang' => 'Draw',
         'O\'yin natijasi' => 'Game result',
         'G\'olib' => 'Winner',
+        'O\'yin yarim qoldi, g\'olib yo\'q' => 'Match cut short, no winner',
         'Room yopildi.' => 'Room closed.',
         'Host xonadan chiqdi.' => 'The host left the room.',
         'Ochiq roomlar hozircha yoqilmagan.' => 'Public rooms are turned off right now.',

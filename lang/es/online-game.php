@@ -303,6 +303,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'Durang' => 'Empate',
         'O\'yin natijasi' => 'Resultado de la partida',
         'G\'olib' => 'Ganador',
+        'O\'yin yarim qoldi, g\'olib yo\'q' => 'Partida interrumpida, sin ganador',
         'Room yopildi.' => 'La sala se ha cerrado.',
         'Host xonadan chiqdi.' => 'El anfitrión ha salido de la sala.',
         'Ochiq roomlar hozircha yoqilmagan.' => 'Las salas públicas están desactivadas ahora mismo.',
