@@ -492,6 +492,8 @@ return [
         'pin_verify_first' => 'Verify the PIN code first.',
         'room_join_failed' => 'Could not join the room.',
         'room_joined' => 'You joined the room.',
+        'seat_returning' => 'Returning you to the room. Please wait a moment.',
+        'seat_return_failed' => 'Could not return you to the room. Refresh the page to try again.',
         'join_name_length_error' => 'Name must be 1-24 characters long.',
         'settings_saved' => 'Settings saved.',
         'settings_device_visibility_failed' => 'Could not save the device question visibility setting.',

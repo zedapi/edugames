@@ -12,7 +12,7 @@ function page({ answers, stored = SEAT, role = 'player', joinPin = '', showsRoom
     const timers = [];
     const applied = [];
     const page = { calls, timers, applied, stored, cleared: 0 };
-    const state = { socket: { connected: true }, joining: false, seatRetryTimer: null, seatRetryCount: 0 };
+    const state = { socket: { connected: true }, joining: false, seatRetryTimer: null, seatRetryCount: 0, seatRetryTurn: 0, seatNoticeTarget: null };
     const functions = loadOnlineQuizFunctions(
         [
             'isMissingRoomError',
@@ -21,11 +21,19 @@ function page({ answers, stored = SEAT, role = 'player', joinPin = '', showsRoom
             'clearSeatRetry',
             'scheduleSeatRetry',
             'retrySeatReturn',
+            'endSeatReturn',
+            'isRoomShown',
+            'showSeatReturning',
             'tryReconnectStored',
             'tryRestoreHostFromQuery',
         ],
         {
             state,
+            el: { room: null, lobbyAlert: {}, roomAlert: {} },
+            tr: (key) => key,
+            showAlert: () => {},
+            hideAlert: () => {},
+            tryAutoCheckJoinPin: async () => false,
             cfg: { joinPin, isAuthenticated: role === 'host' },
             SEAT_RETRY_MAX: 6,
             SEAT_RETRY_BASE_MS: 5000,

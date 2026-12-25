@@ -492,6 +492,8 @@ return [
         'pin_verify_first' => 'Verifique primero el código PIN.',
         'room_join_failed' => 'No se pudo entrar en la sala.',
         'room_joined' => 'Ha entrado en la sala.',
+        'seat_returning' => 'Le estamos devolviendo a la sala. Espere un momento.',
+        'seat_return_failed' => 'No se pudo devolverle a la sala. Actualice la página para intentarlo de nuevo.',
         'join_name_length_error' => 'El nombre debe tener entre 1 y 24 caracteres.',
         'settings_saved' => 'Ajustes guardados.',
         'settings_device_visibility_failed' => 'No se pudo guardar el ajuste de visibilidad de preguntas en los dispositivos.',

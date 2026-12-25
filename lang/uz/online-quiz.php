@@ -491,6 +491,8 @@ return array_replace_recursive(require __DIR__.'/../en/online-quiz.php', [
         'pin_verify_first' => 'Avval PIN kodni tekshiring.',
         'room_join_failed' => "Xonaga kirib bo'lmadi.",
         'room_joined' => 'Xonaga ulandingiz.',
+        'seat_returning' => 'Sizni xonaga qaytaryapmiz. Biroz kuting.',
+        'seat_return_failed' => "Sizni xonaga qaytarib bo'lmadi. Qayta urinish uchun sahifani yangilang.",
         'join_name_length_error' => "Ism 1-24 belgidan iborat bo'lishi kerak.",
         'settings_saved' => 'Sozlamalar saqlandi.',
         'settings_device_visibility_failed' => "Qurilmadagi savol ko'rinishini saqlab bo'lmadi.",
