@@ -275,7 +275,7 @@
             }
         }
 
-        @media (orientation: landscape) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+        @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
             .edugames-cookie-consent {
                 bottom: calc(6px + var(--app-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px));
             }

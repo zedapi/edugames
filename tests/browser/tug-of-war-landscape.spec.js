@@ -340,8 +340,9 @@ test.describe('what the smallest sideways phones still show', () => {
 
     test('an upright phone with its keyboard open is not taken for a sideways one', async ({ page }) => {
         await page.setViewportSize({ width: 360, height: 250 });
-        await openPage(page);
+        await openPage(page, { notice: true });
         await expect(page.locator('#startScreen .setup-header').first()).toHaveCSS('display', /flex|block|grid/);
+        expect((await page.locator('.edugames-cookie-consent__card').boundingBox()).height).toBeGreaterThan(60);
     });
 
     for (const [width, height, above] of [[640, 360, 160], [844, 390, 170], [932, 430, 190]]) {
