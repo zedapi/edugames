@@ -9,6 +9,7 @@ import { playClip } from '../shared/sound';
 import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
+import { createSetupSteps } from '../../js/lib/setup-steps';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 let level = 1;
@@ -106,16 +107,13 @@ const sounds = {
 const grid = document.getElementById('grid');
 const timerDisplay = document.getElementById('timer-display');
 const timerBar = document.getElementById('timer-bar');
-const timerSection = document.querySelector('.timer-section');
 const readyBtn = document.getElementById('ready-btn');
 const prepSkipBtn = document.getElementById('prep-skip-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
-const gamePlay = document.getElementById('game-play');
-const gameContainer = document.querySelector('.game-container');
+const stageEl = document.getElementById('memory-stage');
 const appRoot = document.querySelector('.free-game-app');
 const highScoreDisplay = document.getElementById('high-score-val');
-const identityCard = document.getElementById('identity-card');
 const playerDisplayName = document.getElementById('player-display-name');
 const editNameBtn = document.getElementById('edit-name-btn');
 const nameInput = document.getElementById('player-name');
@@ -183,7 +181,8 @@ function setRestartBusy(busy) {
 
 function setRestartButtonVisible(visible) {
     if (!restartInlineBtn) return;
-    restartInlineBtn.classList.toggle('hidden', !visible);
+    restartInlineBtn.hidden = !visible;
+    timerDisplay.hidden = visible;
 }
 
 function maxCorrectForLevel(levelValue) {
@@ -490,7 +489,7 @@ function buildPreviewGrid() {
 }
 
 function setStartButton(mode) {
-    prepSkipBtn?.classList.toggle('hidden', mode !== 'ready');
+    if (prepSkipBtn) prepSkipBtn.hidden = mode !== 'ready';
 }
 
 function getPlayerName() {
@@ -598,18 +597,6 @@ function updateNameState(rawValue) {
     }
     clearNameHint();
     return true;
-}
-
-function showNameSection() {
-    if (identityCard) {
-        identityCard.classList.remove('hidden');
-    }
-}
-
-function hideNameSection() {
-    if (identityCard) {
-        identityCard.classList.add('hidden');
-    }
 }
 
 function canStartGame() {
@@ -940,8 +927,6 @@ function initLeaderboard() {
         });
     }
 
-    showNameSection();
-
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
     }
@@ -955,21 +940,15 @@ function showStartState() {
     clearPendingFlow();
     gameOver = false;
     canClick = false;
-    if (gamePlay) gamePlay.classList.remove('hidden');
-    if (timerSection) timerSection.classList.add('hidden');
     setNewRecordText(false);
-    showNameSection();
     setBoardInteraction(false);
     setBoardPhase('idle');
     setRestartButtonVisible(false);
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
-        readyBtn.style.display = 'flex';
         setStartButton('start');
     }
-    if (gameContainer) {
-        gameContainer.classList.add('is-start');
-    }
+    stageEl.hidden = true;
     if (appRoot) {
         appRoot.dataset.screen = 'settings';
     }
@@ -1004,7 +983,6 @@ async function startGame() {
 
     if (readyBtn) {
         readyBtn.disabled = true;
-        readyBtn.style.display = 'flex';
         setStartButton('start');
         readyBtn.setAttribute('aria-busy', 'true');
     }
@@ -1038,18 +1016,12 @@ async function startGame() {
     closeResultModal();
 
     gameRunId += 1;
-    hideNameSection();
     playSound(sounds.intro);
-    if (gamePlay) gamePlay.classList.remove('hidden');
-    if (timerSection) timerSection.classList.remove('hidden');
     if (readyBtn) {
         readyBtn.disabled = false;
-        readyBtn.style.display = 'flex';
         setStartButton('ready');
     }
-    if (gameContainer) {
-        gameContainer.classList.remove('is-start');
-    }
+    stageEl.hidden = false;
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
@@ -1073,7 +1045,6 @@ function initLevel() {
     userStep = 1;
     gameTimeLeft = GAME_TIME_SECONDS;
     prepTimeLeft = PREP_TIME_SECONDS;
-    readyBtn.style.display = 'flex';
     timerBar.style.width = '100%';
     setBoardInteraction(false);
     updateTimerBadge(prepTimeLeft, 'prep');
@@ -1128,7 +1099,8 @@ function startPrepCountdown() {
     }, 1000);
 }
 
-const memorySettingsRoot = document.getElementById('memory-settings');
+const setupRoot = document.getElementById('memory-setup');
+const setupSteps = createSetupSteps(setupRoot, { path: ['who'], alert: startNotice });
 const mpStage = document.getElementById('mp-stage');
 
 async function startMultiplayer() {
@@ -1492,12 +1464,12 @@ document.getElementById('mp-result-again')?.addEventListener('click', () => {
     launchMultiplayer(mpLastSelection);
 });
 document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
-if (memorySettingsRoot) {
-    memorySettingsRoot.addEventListener('input', (event) => {
+if (setupRoot) {
+    setupRoot.addEventListener('input', (event) => {
         if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-mp-name')) setMpNameError(event.target, '');
     });
     mpSettings = initMultiplayerSettings({
-        root: memorySettingsRoot,
+        root: setupRoot,
         onChange: () => {
             if (readyBtn) readyBtn.disabled = !canStartGame();
         },
@@ -1544,3 +1516,4 @@ if (FREE_GAME_CONFIG.securityEnabled === true) {
     setupSecurityMeasures();
 }
 showStartState();
+setupSteps.go('who', { focus: false });

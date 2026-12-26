@@ -36,6 +36,10 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
     padding-bottom: calc(16px + var(--ma-consent-clearance));
 }
 
+.free-game-app:not([data-screen="settings"]):has(.game-stage) .setup-steps {
+    display: none;
+}
+
 .game-stage {
     position: relative;
     flex: 1 1 auto;
