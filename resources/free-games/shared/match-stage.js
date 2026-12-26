@@ -62,7 +62,15 @@ function createStrip(panels, i18n, title) {
     list.append(...scores.items);
     node.append(clock.node, make('p', 'match-strip__title', title), list);
 
-    return { node, clock: clock.value, values: scores.values };
+    return {
+        node,
+        clock: clock.value,
+        values: scores.values,
+        fit() {
+            node.toggleAttribute('data-tight', false);
+            node.toggleAttribute('data-tight', scores.items.some((item) => item.children[1].scrollWidth > item.children[1].clientWidth));
+        },
+    };
 }
 
 function createPanel(panel, { i18n, icon, boardClass, noteInHead, ready }) {
@@ -89,6 +97,8 @@ function createPanel(panel, { i18n, icon, boardClass, noteInHead, ready }) {
     const field = make('div', 'match-panel__field');
     const board = make('div', `match-board ${boardClass}`);
     board.dataset.panel = String(panel.id);
+    board.setAttribute('role', 'group');
+    board.setAttribute('aria-labelledby', name.id);
     field.append(board);
 
     const note = hide(make('span', 'match-panel__note'));
@@ -205,6 +215,9 @@ export function createMatchStage({ stage, clockPill, topScores, panels, game, bo
             Object.entries(layout).forEach(([key, value]) => {
                 stage.style.setProperty(`--match-${key}`, ['columns', 'rows'].includes(key) ? String(value) : `${value}px`);
             });
+
+            stage.dataset.columns = String(layout.columns);
+            strip.fit();
 
             return { side: layout.side, whole: playersFit(panels.length, room) };
         },

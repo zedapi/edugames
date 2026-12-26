@@ -5,6 +5,9 @@ const DEFAULT_MINUTES = 2;
 const NAMES = 4;
 const NAME_MAX = 20;
 const SOLO = 1;
+const SETTLE_MS = 1000;
+
+const isTyped = (node) => node?.matches?.('input[type="text"]') ?? false;
 
 export function normalizeSelection(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
@@ -41,9 +44,13 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
     const names = Array.from(root.querySelectorAll('input[data-mp-name]'));
     const smallNote = root.querySelector('[data-mp-small]');
     const tooSmallNote = root.querySelector('[data-mp-too-small]');
+    const togetherLine = root.querySelector('[data-mp-together-line]');
     const wanted = readStored(storage, storageKey);
     let players = wanted.count === SOLO ? PLAYER_COUNTS[0] : wanted.count;
     let offered = [];
+    let droppedFromMatch = false;
+    let heldRoom = null;
+    let settleTimer = 0;
 
     const read = () => ({ ...wanted, names: [...wanted.names], count: settleCount(wanted.count, offered) });
 
@@ -84,14 +91,25 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
             const row = input.closest('[data-mp-name-row]');
             if (row) row.hidden = index >= shown;
         });
-        if (tooSmallNote) tooSmallNote.hidden = offered.length > 0;
+        if (tooSmallNote) {
+            tooSmallNote.hidden = offered.length > 0;
+            togetherLine.hidden = ! tooSmallNote.hidden;
+        }
         if (smallNote) smallNote.hidden = offered.length === 0 || offered.length === PLAYER_COUNTS.length;
 
         steps.setPath(together ? ['who', 'match'] : ['who']);
-        if (! together && steps.current === 'match') steps.go('who', { focus: root.contains(document.activeElement) });
+        const focus = root.contains(document.activeElement);
+        if (! together && steps.current === 'match') {
+            droppedFromMatch = wanted.count !== SOLO;
+            steps.go('who', { focus });
+        } else if (together && droppedFromMatch) {
+            droppedFromMatch = false;
+            steps.go('match', { focus });
+        }
     }
 
     function refresh() {
+        if (heldRoom !== null) return;
         const next = enabled ? offeredCounts(measureRoom(shell)) : [];
         if (next.join() === offered.join()) return;
         offered = next;
@@ -99,8 +117,31 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
         onChange();
     }
 
-    function refreshWhenFree() {
-        if (root.getClientRects().length > 0 && ! names.includes(document.activeElement)) refresh();
+    function refreshShown() {
+        if (root.getClientRects().length > 0) refresh();
+    }
+
+    function release() {
+        clearTimeout(settleTimer);
+        heldRoom = null;
+        refreshShown();
+    }
+
+    function hold({ target }) {
+        if (! isTyped(target)) return;
+        clearTimeout(settleTimer);
+        heldRoom ??= { width: window.innerWidth, height: window.innerHeight };
+    }
+
+    function settleRoom() {
+        if (heldRoom === null) {
+            refreshShown();
+            return;
+        }
+        clearTimeout(settleTimer);
+        if (isTyped(document.activeElement)) return;
+        if (window.innerWidth === heldRoom.width && window.innerHeight >= heldRoom.height) release();
+        else settleTimer = setTimeout(release, SETTLE_MS);
     }
 
     names.forEach((input, index) => {
@@ -110,6 +151,7 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
     render();
 
     root.addEventListener('change', ({ target }) => {
+        if (target.name === 'mp-mode') droppedFromMatch = false;
         if (target.name === 'mp-mode') wanted.count = target.value === 'solo' ? SOLO : players;
         else if (target.name === 'mp-count') wanted.count = players = Number(target.value);
         else if (target.name === 'mp-minutes') wanted.minutes = Number(target.value);
@@ -125,8 +167,9 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
         setError(target);
         persist();
     });
-    root.addEventListener('focusout', () => window.setTimeout(refreshWhenFree, 0));
-    window.addEventListener('resize', refreshWhenFree);
+    document.addEventListener('focusin', hold);
+    document.addEventListener('focusout', () => setTimeout(settleRoom, 0));
+    window.addEventListener('resize', settleRoom);
 
     return {
         read,
@@ -134,15 +177,15 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
         open() {
             steps.go(steps.last, { focus: false });
         },
-        refuseNames(isBlocked, message) {
-            const { count } = read();
+        refuseNames({ count }, isBlocked, message) {
             const blocked = names.filter((input, index) => {
                 const refused = index < count && input.value.trim() !== '' && isBlocked(input.value.trim());
                 setError(input, refused ? message : '');
 
                 return refused;
             });
-            blocked[0]?.focus();
+            blocked[0]?.focus({ preventScroll: true });
+            blocked[0]?.closest('[data-mp-name-row]').scrollIntoView({ block: 'nearest', behavior: 'instant' });
 
             return blocked.length > 0;
         },

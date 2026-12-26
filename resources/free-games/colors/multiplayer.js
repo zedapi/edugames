@@ -39,6 +39,10 @@ function rules({ i18n, playSound, side, viewOf, showScore }, checkIcon) {
         board.replaceChildren(...tiles);
     }
 
+    function refit(panel) {
+        if (panel.hold === '' && ! panel.out && sideFor(panel) !== panel.side) drawBoard(panel);
+    }
+
     function release(panel) {
         const held = panel.hold;
         clearTimeout(panel.holdTimer);
@@ -54,8 +58,12 @@ function rules({ i18n, playSound, side, viewOf, showScore }, checkIcon) {
         panel.holdDue = performance.now() + ms;
         viewOf(panel).section.toggleAttribute('data-locked', kind === 'wrong');
         panel.holdTimer = setTimeout(() => {
-            if (release(panel) === 'right') drawBoard(panel);
-            else viewOf(panel).showNote();
+            if (release(panel) === 'right') {
+                drawBoard(panel);
+                return;
+            }
+            viewOf(panel).showNote();
+            refit(panel);
         }, ms);
     }
 
@@ -75,9 +83,7 @@ function rules({ i18n, playSound, side, viewOf, showScore }, checkIcon) {
             viewOf(panel).showTime(PLAYER_TIME_MS, PLAYER_TIME_MS);
             drawBoard(panel);
         },
-        fit(panel) {
-            if (panel.hold === '' && ! panel.out && sideFor(panel) !== panel.side) drawBoard(panel);
-        },
+        fit: refit,
         press(panel, tile, now) {
             if (panel.out || panel.hold !== '') return;
 

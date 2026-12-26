@@ -112,6 +112,7 @@ const troubles = (page) => page.evaluate(() => {
     });
     const strip = all('.match-strip')[0];
     if (strip) {
+        all('.match-strip .match-score__name').filter((node) => node.scrollWidth > node.clientWidth && node.clientWidth > 1).forEach((node) => found.push(`"${node.textContent}" is cut in the strip`));
         [...strip.children].filter(shown).filter((node) => box(node).right > box(strip).right || node.scrollWidth > node.clientWidth + 1).forEach((node) => found.push(`${node.className} leaves the strip`));
     }
     const logo = box(all('.game-play-topbar__brand')[0]);
@@ -152,6 +153,53 @@ for (const game of GAMES) {
             }
         }
 
+        test('three players on an upright tablet have boards no smaller than four', async ({ page }) => {
+            const boards = {};
+
+            for (const players of [3, 4]) {
+                const visitor = await page.context().browser().newPage();
+                await openMatch(visitor, { game, players, size: [820, 1180] });
+
+                for (const size of [[820, 1180], [768, 1024]]) {
+                    await resize(visitor, size);
+                    expect(await troubles(visitor), size.join('x')).toEqual([]);
+                    boards[`${players} at ${size}`] = await visitor.locator('.match-board').first().evaluate((node) => node.clientWidth);
+                    if (players === 3) {
+                        expect(await panel(visitor, 2).evaluate((node) => {
+                            const { left, width } = node.getBoundingClientRect();
+
+                            return Math.abs(left + width / 2 - innerWidth / 2);
+                        })).toBeLessThan(2);
+                    }
+                }
+                await visitor.close();
+            }
+
+            expect(boards['3 at 820,1180']).toBeGreaterThanOrEqual(boards['4 at 820,1180']);
+            expect(boards['3 at 768,1024']).toBeGreaterThanOrEqual(boards['4 at 768,1024']);
+        });
+
+        test('the strip names whoever has room for it and numbers the rest', async ({ page }) => {
+            await openMatch(page, { game, size: [390, 844] });
+            const name = page.locator('.match-strip .match-score__name').first();
+
+            await expect(page.locator('.match-strip')).toHaveAttribute('data-tight', '');
+            await expect(name).toHaveText(NAMES.uz[0]);
+            await expect(page.locator('.match-strip .match-seat').first()).toBeVisible();
+            await expect(page.locator('.match-strip .match-score__value').first()).toBeVisible();
+            await resize(page, [1366, 641]);
+            await expect(page.locator('.match-strip')).not.toHaveAttribute('data-tight', '');
+            expect((await name.boundingBox()).width).toBeGreaterThan(100);
+        });
+
+        test('every board is a group with the name of its player', async ({ page }) => {
+            await openMatch(page, { game, players: 4, size: [1366, 641] });
+
+            for (const name of NAMES.uz) {
+                await expect(page.getByRole('group', { name, exact: true })).toHaveClass(/match-board/);
+            }
+        });
+
         for (const [width, height] of TURNED) {
             test(`turned to ${width}x${height} in mid-round it is played to its end`, async ({ page }) => {
                 await openMatch(page, { game, minutes: 1, size: [height < 360 ? 360 : height, height < 360 ? 640 : width] });
@@ -182,6 +230,7 @@ for (const game of GAMES) {
 
             await resize(page, TOO_SMALL);
             await expect(page.locator('.match-wait')).toBeVisible();
+            await expect(page.locator('.match-wait__text')).toContainText('telefonni avvalgi holatiga buring');
             await expect(page.locator('.match-board').first()).toBeHidden();
             expect(await page.locator('.match-grid').evaluate((node) => node.inert)).toBe(true);
             await page.clock.runFor(200_000);
@@ -264,5 +313,25 @@ for (const game of GAMES) {
             await page.clock.runFor(1500);
             await expect(panel(page, 0).locator('.match-panel__note')).toBeHidden();
         });
+    });
+}
+
+for (const [theme, ring, ground] of [['light', 'rgb(70, 95, 255)', [255, 255, 255]], ['dark', 'rgb(156, 185, 255)', [16, 24, 40]]]) {
+    test(`the focus ring and the edge of a turned card stand out, ${theme}`, async ({ page }) => {
+        await openMatch(page, { game: 'memory', size: [1366, 641], theme });
+        await page.keyboard.press('Tab');
+        await page.locator('.match-panel__ready').first().focus();
+        await expect(page.locator('.match-panel__ready').first()).toHaveCSS('outline-color', ring);
+        await expect(page.locator('.match-panel__ready').first()).toHaveCSS('outline-style', 'solid');
+
+        expect(await page.locator('.match-card[data-val="0"]').first().evaluate((node, under) => {
+            const light = (channels) => channels.slice(0, 3).map((value) => value / 255)
+                .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+                .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+            const line = getComputedStyle(node).borderTopColor.match(/[\d.]+/g).map(Number);
+            const [dark, bright] = [light(line), light(under)].sort((a, b) => a - b);
+
+            return line.length === 3 ? (bright + 0.05) / (dark + 0.05) : 0;
+        }, ground)).toBeGreaterThanOrEqual(3);
     });
 }
