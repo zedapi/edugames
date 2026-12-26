@@ -233,7 +233,7 @@ describe('the setup of the boards', () => {
         const stays = () => assert.deepEqual([steps.current, setup.read().count], ['match', 2]);
         setup.open();
         enter(names[0]);
-        resize([390, 420]);
+        resize([390, 300]);
         mock.timers.tick(60_000);
         stays();
         leave();
@@ -244,7 +244,7 @@ describe('the setup of the boards', () => {
         stays();
         leave();
         mock.timers.tick(900);
-        resize([390, 600]);
+        resize([390, 320]);
         mock.timers.tick(900);
         stays();
         resize([390, 844]);

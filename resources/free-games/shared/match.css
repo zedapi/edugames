@@ -529,11 +529,7 @@
 }
 
 @container match-panel (max-width: 224.98px) {
-    .dark .match-panel__ready:focus-visible {
-    outline-color: var(--color-brand-300);
-}
-
-.match-panel__ready svg {
+    .match-panel__ready svg {
         display: block;
     }
 

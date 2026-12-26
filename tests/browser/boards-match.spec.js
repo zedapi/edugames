@@ -153,6 +153,16 @@ for (const game of GAMES) {
             }
         }
 
+        test('two players side by side in a nearly square window are whole', async ({ page }) => {
+            await openMatch(page, { game, locale: 'ru', minutes: 5, size: [1366, 641] });
+
+            for (const size of [[390, 508], [412, 560], [600, 640], [640, 700], [1024, 1000]]) {
+                await resize(page, size);
+                await expect(page.locator('#mp-stage')).not.toHaveAttribute('data-waiting', '');
+                expect.soft(await troubles(page), size.join('x')).toEqual([]);
+            }
+        });
+
         test('three players on an upright tablet have boards no smaller than four', async ({ page }) => {
             const boards = {};
 

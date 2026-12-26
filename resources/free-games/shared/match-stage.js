@@ -60,7 +60,10 @@ function createStrip(panels, i18n, title) {
     const scores = createScores(panels, i18n);
     const list = make('ul', 'match-scores');
     list.append(...scores.items);
-    node.append(clock.node, make('p', 'match-strip__title', title), list);
+    const heading = make('p', 'match-strip__title', title);
+    const names = scores.items.map((item) => item.children[1]);
+    const cut = (part) => part.scrollWidth > part.clientWidth;
+    node.append(clock.node, heading, list);
 
     return {
         node,
@@ -68,7 +71,7 @@ function createStrip(panels, i18n, title) {
         values: scores.values,
         fit() {
             node.toggleAttribute('data-tight', false);
-            node.toggleAttribute('data-tight', scores.items.some((item) => item.children[1].scrollWidth > item.children[1].clientWidth));
+            node.toggleAttribute('data-tight', [heading, ...names].some(cut) || heading.offsetHeight > node.clientHeight);
         },
     };
 }
