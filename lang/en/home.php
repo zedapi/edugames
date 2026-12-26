@@ -119,8 +119,8 @@ return [
         ],
     ],
     'cards' => [
-        'title' => 'Today\'s games',
-        'subtitle' => 'A new selection every day. Pick one and play right away.',
+        'title' => 'Math and logic games',
+        'subtitle' => 'Quick sums, clever puzzles and team contests: pick one and start with your class.',
         'tug_of_war' => 'Two teams answer questions and pull the rope',
         'true_false' => 'Decide quickly whether it is true or false',
         'odd_one_out' => 'Find the one of four that does not belong',
