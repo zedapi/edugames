@@ -367,6 +367,25 @@ for (const game of GAMES) {
     });
 }
 
+test('the title in the strip stays whole when the scores gain a digit', async ({ page }) => {
+    await openMatch(page, { game: 'memory', locale: 'de', minutes: 5, size: [800, 1180] });
+    await page.evaluate(() => document.fonts.ready);
+    const title = page.locator('.match-strip__title');
+    const cut = () => title.evaluate((node) => node.scrollWidth > node.clientWidth);
+    const scores = page.locator('.match-strip .match-score__value');
+    expect(await cut()).toBe(false);
+
+    for (const seat of [0, 1]) {
+        await ready(page, seat);
+        while (Number(await scores.nth(seat).textContent()) < 10) {
+            await press(page, seat, true);
+            await page.clock.runFor(300);
+        }
+    }
+    await expect(scores).toHaveText(['10', '10']);
+    expect(await cut()).toBe(false);
+});
+
 for (const [theme, ring, ground] of [['light', 'rgb(70, 95, 255)', [255, 255, 255]], ['dark', 'rgb(156, 185, 255)', [16, 24, 40]]]) {
     test(`the focus ring and the edge of a turned card stand out, ${theme}`, async ({ page }) => {
         await openMatch(page, { game: 'memory', size: [1366, 641], theme });

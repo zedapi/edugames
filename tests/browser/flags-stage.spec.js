@@ -673,6 +673,7 @@ test('"play again" that is refused lands in the setup with the reason', async ({
     await expect(page.locator('#resultWindow')).toBeHidden();
     await expect(page.locator('#ready-btn')).toBeEnabled();
     await expect(page.locator('#result-restart-btn')).not.toHaveAttribute('aria-busy');
+    await expect(page.locator('#ready-btn')).toBeFocused();
 });
 
 test('the settings card leads back to the number of flags after a round, never during one', async ({ page }) => {

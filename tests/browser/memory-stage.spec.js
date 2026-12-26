@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
-import { awaitResult, memoryLevel, openFreeGame, startRound } from './support/free-game-round.mjs';
-import { boardSide, contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, sentAfterStart, STAGE_BACK, STAGE_SIZES } from './support/board-stage.mjs';
+import { awaitResult, memoryLevel, memoryMistake, openFreeGame, startRound } from './support/free-game-round.mjs';
+import { boardSide, contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, refuseAgain, sentAfterStart, STAGE_BACK, STAGE_SIZES } from './support/board-stage.mjs';
 
 const card = (page, value) => page.locator(`#grid .card[data-val="${value}"]`).first();
 const ready = (page) => page.locator('#prep-skip-btn');
@@ -355,6 +355,10 @@ test.describe('memory played alone', () => {
         expect(await page.evaluate(() => localStorage.getItem('edugames:cookie-consent'))).toBeNull();
         await page.locator('#result-restart-btn').click();
         await expect(banner(page)).toBeHidden();
+    });
+
+    test('"play again" that is refused leaves the focus on the start button', async ({ page }) => {
+        await refuseAgain(page, { game: 'memory', lose: () => memoryMistake(page) });
     });
 
     test('a turned or resized screen goes on with the same round', async ({ page }) => {

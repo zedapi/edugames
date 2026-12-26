@@ -1328,6 +1328,7 @@ async function startGame() {
 
         if (!error?.guestGate) {
             setupSteps.say(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
+            readyBtn?.focus({ preventScroll: true });
         }
 
         return;

@@ -201,6 +201,7 @@ describe('the setup of the boards', () => {
     it('explains what the screen refuses and nothing else', () => {
         assert.deepEqual([mount({ size: [320, 568] })].map(({ small, tooSmall }) => [small.hidden, tooSmall.hidden]), [[true, false]]);
         assert.deepEqual([mount({ size: [390, 844] })].map(({ small, tooSmall }) => [small.hidden, tooSmall.hidden]), [[false, true]]);
+        assert.deepEqual([mount({ size: [700, 560] })].map(({ small, tooSmall, counts }) => [small.hidden, tooSmall.hidden, counts.map((item) => item.disabled)]), [[true, true, [false, false, true]]]);
         assert.deepEqual([mount()].map(({ small, tooSmall }) => [small.hidden, tooSmall.hidden]), [[true, true]]);
         assert.equal(mount({ size: [320, 568] }).notes['[data-mp-together-line]'].hidden, true);
         assert.equal(mount().notes['[data-mp-together-line]'].hidden, false);

@@ -723,6 +723,18 @@
     opacity: 0.78;
 }
 
+#ready-btn[aria-busy='true'] svg {
+    box-sizing: border-box;
+    border: 3px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+#ready-btn[aria-busy='true'] svg > * {
+    display: none;
+}
+
+#ready-btn[aria-busy='true'] svg,
 .game-result__action[aria-busy='true'] svg,
 .game-line__again[aria-busy='true'] svg {
     animation: game-restart-busy 0.9s linear infinite;
@@ -735,6 +747,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #ready-btn[aria-busy='true'] svg,
     .game-result__action[aria-busy='true'] svg,
     .game-line__again[aria-busy='true'] svg {
         animation: none;

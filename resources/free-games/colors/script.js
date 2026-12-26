@@ -25,7 +25,7 @@ let canClick = false;
 let mpSettings = null;
 let mpSession = null;
 let mpLastSelection = null;
-let mpStarting = false;
+let mpPending = null;
 let mpStopUi = null;
 let mpResultUi = null;
 let roundTimer = null;
@@ -955,6 +955,7 @@ async function startGame() {
     if (roundStartInFlight) {
         return;
     }
+    dropPendingMatch();
     clearPendingFlow();
     const name = getPlayerName();
     if (!name) {
@@ -992,6 +993,7 @@ async function startGame() {
             openNameModal();
         } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
+            readyBtn?.focus({ preventScroll: true });
         }
         if (readyBtn) {
             readyBtn.disabled = !canStartGame();
@@ -1031,7 +1033,7 @@ async function startGame() {
 }
 
 const setupRoot = document.getElementById('colors-setup');
-const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: syncStartButton });
+const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: enterSetupStep });
 const mpStage = document.getElementById('mp-stage');
 
 function syncStartButton() {
@@ -1040,12 +1042,25 @@ function syncStartButton() {
     }
 }
 
+function enterSetupStep(step) {
+    syncStartButton();
+    if (step === 'who' && mpPending && mpSettings.read().count >= 2) dropPendingMatch();
+}
+
+function dropPendingMatch() {
+    if (!mpPending) return;
+    mpPending = null;
+    readyBtn?.removeAttribute('aria-busy');
+}
+
 async function startMultiplayer() {
     const selection = mpSettings.read();
-    if (mpStarting || !mpStage || selection.count < 2) return;
-    mpStarting = true;
+    if (mpPending || roundStartInFlight || !mpStage || selection.count < 2) return;
+    mpPending = selection;
+    readyBtn?.setAttribute('aria-busy', 'true');
     try {
         await loadBadWords();
+        if (mpPending !== selection) return;
         const refused = mpSettings.refuseNames(
             selection,
             (name) => !isNameAllowed(name),
@@ -1053,7 +1068,7 @@ async function startMultiplayer() {
         );
         if (!refused) launchMultiplayer(selection);
     } finally {
-        mpStarting = false;
+        if (mpPending === selection) dropPendingMatch();
     }
 }
 
