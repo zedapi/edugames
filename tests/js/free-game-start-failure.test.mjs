@@ -14,6 +14,8 @@ const MESSAGE = 'Localized start failure';
 const NETWORK_ERROR = 'Failed to fetch';
 const SETUP_ALERT = /<x-menu\.icon name="warning"[^>]*\/>\s*<p \{\{ \(\$alert/;
 
+const gameConfig = (game) => (game === 'flags' ? { dataset: Array.from({ length: 200 }, (_, index) => ({ code: `c${index}`, name: `Country ${index}`, image: `/c${index}.svg` })) } : {});
+
 async function failFirstStart(game, failure) {
     const fetch = async (url) => {
         if (String(url).startsWith('/round') && failure === 'network') {
@@ -26,7 +28,7 @@ async function failFirstStart(game, failure) {
 
         return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
     };
-    const harness = loadFreeGame(game, { fetch, i18n: { roundBlocked: MESSAGE } });
+    const harness = loadFreeGame(game, { fetch, config: gameConfig(game), i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE } });
 
     for (let pass = 0; pass < 5; pass += 1) await settle();
 
@@ -75,7 +77,7 @@ describe('mental arithmetic guest gate refusal', () => {
 });
 
 describe('free game first start failure', () => {
-    for (const game of ['colors', 'memory', 'mental-arithmetic']) {
+    for (const game of ['colors', 'memory', 'flags', 'mental-arithmetic']) {
         for (const failure of ['refused', 'network']) {
             it(`shows the localized start failure on the ${game} start screen when the round is ${failure}`, async () => {
                 const { shown, leaked, nodes } = await failFirstStart(game, failure);
@@ -135,7 +137,7 @@ async function quotaRefusedStart(game) {
         return { ok: true, status: 200, text: async () => '{"ok":true,"words":[]}', json: async () => ({ ok: true, words: [] }) };
     };
 
-    const harness = loadFreeGame(game, { fetch, i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE } });
+    const harness = loadFreeGame(game, { fetch, config: gameConfig(game), i18n: { roundBlocked: MESSAGE, startFailed: MESSAGE } });
 
     for (let pass = 0; pass < 5; pass += 1) await settle();
 
@@ -149,7 +151,7 @@ async function quotaRefusedStart(game) {
 }
 
 describe('free game quota refusal', () => {
-    for (const game of ['colors', 'memory', 'mental-arithmetic']) {
+    for (const game of ['colors', 'memory', 'flags', 'mental-arithmetic']) {
         it(`shows no reload notice when the ${game} round is refused by the quota`, async () => {
             const shown = await quotaRefusedStart(game);
 

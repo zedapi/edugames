@@ -415,7 +415,8 @@ describe('home cards in colors, several players', () => {
             ...opened,
             launch: () => startMultiplayerSession({
                 stage: node('div'),
-                countdownPill: node('div'),
+                clockPill: node('div'),
+                topScores: node('ul'),
                 resultUi: modal,
                 stopUi: modal,
                 resultList: node('ol'),
@@ -425,9 +426,6 @@ describe('home cards in colors, several players', () => {
                 defaultNames: ['1', '2'],
                 isNameBlocked: () => false,
                 analytics: null,
-                lockIcon: null,
-                checkIcon: null,
-                timeIcon: null,
             }),
         };
     }

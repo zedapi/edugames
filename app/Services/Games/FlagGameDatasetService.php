@@ -17,7 +17,56 @@ class FlagGameDatasetService
             'de' => 'Kosovo',
             'es' => 'Kosovo',
         ],
+        'hk' => [
+            'uz' => 'Gonkong',
+            'ru' => 'Гонконг',
+            'en' => 'Hong Kong',
+            'de' => 'Hongkong',
+            'es' => 'Hong Kong',
+        ],
+        'mo' => [
+            'uz' => 'Makao',
+            'ru' => 'Макао',
+            'en' => 'Macau',
+            'de' => 'Macau',
+            'es' => 'Macao',
+        ],
+        'ps' => [
+            'uz' => 'Falastin',
+            'ru' => 'Палестина',
+            'en' => 'Palestine',
+            'de' => 'Palästina',
+            'es' => 'Palestina',
+        ],
+        'fm' => [
+            'uz' => 'Mikroneziya',
+            'ru' => 'Микронезия',
+            'en' => 'Micronesia',
+            'de' => 'Mikronesien',
+            'es' => 'Micronesia',
+        ],
+        'cg' => [
+            'uz' => 'Kongo (Brazzavil)',
+            'ru' => 'Конго (Браззавиль)',
+            'en' => 'Congo (Brazzaville)',
+            'de' => 'Kongo (Brazzaville)',
+            'es' => 'Congo (Brazzaville)',
+        ],
+        'cd' => [
+            'uz' => 'Kongo (Kinshasa)',
+            'ru' => 'Конго (Киншаса)',
+            'en' => 'Congo (Kinshasa)',
+            'de' => 'Kongo (Kinshasa)',
+            'es' => 'Congo (Kinshasa)',
+        ],
+        'sz' => [
+            'uz' => 'Esvatini',
+        ],
     ];
+
+    private const CURLY_APOSTROPHES = ["\u{2018}", "\u{2019}", "\u{02BB}", "\u{02BC}"];
+
+    private const PICTURES = 'assets/free-games/flags/world-c09927e';
 
     private ?array $cache = null;
 
@@ -31,7 +80,7 @@ class FlagGameDatasetService
         return array_map(function (string $code) use ($normalized): array {
             return [
                 'code' => $code,
-                'image' => asset(sprintf('assets/free-games/flags/flags/%s.svg', $code)),
+                'image' => asset(sprintf('%s/%s.svg', self::PICTURES, $code)),
                 'name' => $this->localizedName($code, $normalized),
             ];
         }, $this->raw());
@@ -65,7 +114,7 @@ class FlagGameDatasetService
             : '';
 
         if ($name !== '') {
-            return $name;
+            return $locale === 'uz' ? str_replace(self::CURLY_APOSTROPHES, "'", $name) : $name;
         }
 
         $fallback = class_exists(Locale::class)

@@ -149,6 +149,7 @@ for (const state of ['de_read_aloud', 'ru_read_aloud']) {
     test(`the result keeps its number and every action on the screen in ${state}`, async ({ page }) => {
         await open(page, state);
         await board(page, { prepareOpen: false, phase: 'finished', effectiveMode: 'read_aloud', durationSeconds: 60, result: NAMED, resultOpen: true });
+        await page.locator('#speedReadingResult .game-result__window').evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)).then(() => null));
 
         for (const [width, height] of [[320, 568], [390, 664], [390, 844], [568, 320], [740, 360], [768, 1024], [1024, 600], [1366, 641], [1366, 768], [1920, 1080]]) {
             await page.setViewportSize({ width, height });

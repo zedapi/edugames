@@ -7,8 +7,10 @@ import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { playClip } from '../shared/sound';
 import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
-import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
+import { createSetupSteps } from '../../js/lib/setup-steps';
+import { initBoardsSetup } from '../shared/boards-setup';
+import { createStageLine, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 import * as homeCardRound from '../../js/lib/home-cards-play.js';
 
@@ -58,6 +60,7 @@ const LEVEL_MIN_ANSWER_STEP_MS = 10;
 const MAX_MIN_ANSWER_MS = 850;
 
 const STORAGE_KEY = 'edugames:free-games:colors:high-score';
+const BOARD_FADE_MS = 150;
 const START_TIME = 20;
 const MAX_TIME = 20;
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -125,13 +128,11 @@ const sounds = {
 const board = document.getElementById('color-board');
 const timerDisplay = document.getElementById('timer-display');
 const timerBar = document.getElementById('timer-bar');
-const timerSection = document.querySelector('.timer-section');
+const stageLine = createStageLine(document.getElementById('colors-line'), { fill: timerBar, time: timerDisplay });
 const readyBtn = document.getElementById('ready-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
-const gamePlay = document.getElementById('game-play');
 const highScoreDisplay = document.getElementById('high-score-val');
-const identityCard = document.getElementById('identity-card');
 const playerDisplayName = document.getElementById('player-display-name');
 const editNameBtn = document.getElementById('edit-name-btn');
 const nameInput = document.getElementById('player-name');
@@ -161,7 +162,8 @@ function iconNode(name) {
     return source ? source.cloneNode(true) : null;
 }
 
-const gameContainer = document.querySelector('.game-container');
+const stageEl = document.getElementById('colors-stage');
+const shell = document.getElementById('colors-shell');
 const appRoot = document.querySelector('.free-game-app');
 
 function setRestartBusy(busy) {
@@ -178,7 +180,8 @@ function setRestartBusy(busy) {
 
 function setRestartButtonVisible(visible) {
     if (!restartInlineBtn) return;
-    restartInlineBtn.classList.toggle('hidden', !visible);
+    restartInlineBtn.hidden = !visible;
+    timerDisplay.hidden = visible;
 }
 
 function setBoardPhase(phase) {
@@ -196,7 +199,7 @@ function clearPendingFlow() {
     submitPendingResult?.();
 }
 
-const TILE_ALLOWED_CLASSES = new Set(['color-tile', 'correct', 'wrong', 'reveal', 'is-hidden-preview']);
+const TILE_ALLOWED_CLASSES = new Set(['color-tile', 'correct', 'wrong', 'reveal']);
 const TILE_INLINE_RESET_PROPS = [
     'background',
     'background-color',
@@ -681,54 +684,36 @@ function buildBoard() {
         recordTileState(tile, tileColor, i === oddIndex);
         board.appendChild(tile);
     }
+    fadeBoardIn();
     integritySuspended = false;
     integrityGraceUntil = performance.now() + INTEGRITY_GRACE_MS;
     startIntegrityWatcher();
 }
 
-function buildPreviewBoard() {
+function fadeBoardIn() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    board.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BOARD_FADE_MS, easing: 'ease-out' });
+}
+
+function clearBoard() {
     if (!board) return;
 
     stopIntegrityWatcher();
-    integritySuspended = true;
     board.innerHTML = '';
-    board.style.setProperty('--grid-size', '3');
-    expectedTileCount = 9;
+    expectedTileCount = 0;
     oddTile = null;
-    tileStateMap = new WeakMap();
-
-    for (let i = 0; i < expectedTileCount; i++) {
-        const tile = document.createElement('div');
-        tile.className = 'color-tile is-hidden-preview';
-        const tileColor = 'rgba(71, 85, 105, 0.18)';
-        tile.style.setProperty('--tile-color', tileColor, 'important');
-        recordTileState(tile, tileColor, false);
-        board.appendChild(tile);
-    }
-
     setBoardPhase('idle');
-    integritySuspended = false;
 }
 
-function updateTimerBadge(time) {
-    if (!timerDisplay) return;
-    timerDisplay.innerText = time;
-    timerDisplay.classList.remove('warning', 'danger');
-    if (time <= 3) {
-        timerDisplay.classList.add('danger');
-    } else if (time <= 6) {
-        timerDisplay.classList.add('warning');
-    }
+function showTime() {
+    stageLine.show(timeLeft, MAX_TIME);
 }
 
 function startTimer() {
     clearInterval(roundTimer);
     roundTimer = setInterval(() => {
         timeLeft = Math.max(0, timeLeft - 1);
-        updateTimerBadge(timeLeft);
-        if (timerBar) {
-            timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
-        }
+        showTime();
         if (timeLeft <= 0) {
             clearInterval(roundTimer);
             playSound(sounds.gameOver);
@@ -741,10 +726,15 @@ function startTimer() {
 
 function startRound() {
     canClick = true;
-    updateTimerBadge(timeLeft);
-    if (timerBar) timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
+    showTime();
     if (statusText) statusText.innerText = tr('statusFind', 'Find the different color');
     buildBoard();
+}
+
+function showEnding(reason) {
+    if (!statusText) return;
+    if (reason === 'wrong') statusText.innerText = tr('mpWrong', 'Wrong');
+    if (reason === 'timeout') statusText.innerText = tr('mpTimeUp', 'Time is up');
 }
 
 function revealOddTile() {
@@ -833,9 +823,7 @@ function setStartNotice(message = '') {
         return;
     }
 
-    const next = String(message || '').trim();
-    startNotice.textContent = next;
-    startNotice.hidden = next === '';
+    setupSteps.say(String(message || '').trim());
 }
 
 function clearNameHint() {
@@ -860,21 +848,10 @@ function updateNameState(rawValue) {
     return true;
 }
 
-function showNameSection() {
-    if (identityCard) {
-        identityCard.classList.remove('hidden');
-    }
-}
-
-function hideNameSection() {
-    if (identityCard) {
-        identityCard.classList.add('hidden');
-    }
-}
-
 function canStartGame() {
     if (mpSettings && mpSettings.read().count >= 2) return true;
-    return isNameAllowed(getPlayerName());
+    const name = getPlayerName();
+    return name === '' || isNameAllowed(name);
 }
 
 function syncNameModalDraft() {
@@ -957,23 +934,16 @@ function showStartState() {
     gameOver = false;
     setRestartButtonVisible(false);
     setNewRecordText(false);
-    if (gamePlay) gamePlay.classList.remove('hidden');
-    if (timerSection) timerSection.classList.add('hidden');
-    showNameSection();
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
-        readyBtn.style.display = 'inline-flex';
     }
-    if (gameContainer) {
-        gameContainer.classList.add('is-start');
-    }
+    stageEl.hidden = true;
     if (appRoot) {
         appRoot.dataset.screen = 'settings';
     }
-    buildPreviewBoard();
-    timeLeft = START_TIME;
-    updateTimerBadge(timeLeft);
-    if (timerBar) timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
+    mpSettings?.refresh();
+    noticeAside(false);
+    clearBoard();
     updateHighScoreDisplay();
 }
 
@@ -1005,7 +975,6 @@ async function startGame() {
 
     if (readyBtn) {
         readyBtn.disabled = true;
-        readyBtn.style.display = 'flex';
         readyBtn.setAttribute('aria-busy', 'true');
     }
 
@@ -1037,20 +1006,14 @@ async function startGame() {
     closeResultModal();
 
     gameRunId += 1;
-    hideNameSection();
     playSound(sounds.intro);
-    if (gamePlay) gamePlay.classList.remove('hidden');
-    if (timerSection) timerSection.classList.remove('hidden');
     setRestartButtonVisible(false);
-    if (readyBtn) {
-        readyBtn.style.display = 'none';
-    }
-    if (gameContainer) {
-        gameContainer.classList.remove('is-start');
-    }
+    stageEl.hidden = false;
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
+    shell?.focus({ preventScroll: true });
+    noticeAside(true);
     gameOver = false;
     level = 1;
     score = 0;
@@ -1067,59 +1030,44 @@ async function startGame() {
     homeCardRound.start();
 }
 
-const colorsSettingsRoot = document.getElementById('colors-settings');
+const setupRoot = document.getElementById('colors-setup');
+const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: syncStartButton });
 const mpStage = document.getElementById('mp-stage');
 
+function syncStartButton() {
+    if (readyBtn) {
+        readyBtn.disabled = !canStartGame();
+    }
+}
+
 async function startMultiplayer() {
-    if (mpStarting || !mpStage) return;
+    const selection = mpSettings.read();
+    if (mpStarting || !mpStage || selection.count < 2) return;
     mpStarting = true;
     try {
         await loadBadWords();
-        const selection = mpSettings.read();
-        if (reportBlockedMpNames(selection)) return;
-        launchMultiplayer(selection);
+        const refused = mpSettings.refuseNames(
+            selection,
+            (name) => !isNameAllowed(name),
+            tr('nameForbidden', 'This name contains blocked words. Please choose another one.'),
+        );
+        if (!refused) launchMultiplayer(selection);
     } finally {
         mpStarting = false;
     }
-}
-
-function mpNameInputs() {
-    return Array.from(document.querySelectorAll('[data-mp-name]'));
-}
-
-function setMpNameError(input, message) {
-    const error = input.closest('[data-mp-name-row]')?.querySelector('[data-mp-name-error]');
-    if (error) {
-        error.textContent = message;
-        error.hidden = message === '';
-    }
-    if (message === '') input.removeAttribute('aria-invalid');
-    else input.setAttribute('aria-invalid', 'true');
-}
-
-function reportBlockedMpNames(selection) {
-    let first = null;
-
-    mpNameInputs().forEach((input, index) => {
-        const typed = String(selection.names[index] || '').trim();
-        const blocked = index < selection.count && typed !== '' && !isNameAllowed(typed);
-        setMpNameError(input, blocked ? tr('nameForbidden', 'This name contains blocked words. Please choose another one.') : '');
-        if (blocked && !first) first = input;
-    });
-    first?.focus();
-
-    return first !== null;
 }
 
 function launchMultiplayer(selection) {
     mpSession?.destroy();
     mpLastSelection = selection;
     setStartNotice('');
+    noticeAside(true);
     mpStage.hidden = false;
     if (appRoot) appRoot.dataset.screen = 'multiplayer';
     mpSession = startMultiplayerSession({
         stage: mpStage,
-        countdownPill: document.getElementById('mp-countdown'),
+        clockPill: document.getElementById('mp-countdown'),
+        topScores: document.getElementById('mp-scores'),
         resultUi: mpResultUi,
         stopUi: mpStopUi,
         resultList: document.getElementById('mp-ranking'),
@@ -1127,12 +1075,11 @@ function launchMultiplayer(selection) {
         i18n: TEXT,
         title: tr('gameTitle', ''),
         playSound: (name) => playClip(sounds[name]),
-        defaultNames: Array.from(document.querySelectorAll('[data-mp-name]')).map((input) => input.placeholder),
+        defaultNames: mpSettings.placeholders,
         isNameBlocked: (name) => !isNameAllowed(name),
         analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
-        lockIcon: iconNode('mp-lock'),
-        checkIcon: iconNode('mp-check'),
-        timeIcon: iconNode('mp-time'),
+        icon: (name) => iconNode(`mp-${name}`),
+        onFinish: () => noticeAside(false),
     });
 }
 
@@ -1142,6 +1089,7 @@ function exitMultiplayer() {
     mpStopUi?.closeModal({ restoreFocus: false });
     mpResultUi?.close();
     if (mpStage) mpStage.hidden = true;
+    noticeAside(false);
     showStartState();
     readyBtn?.focus();
 }
@@ -1192,6 +1140,7 @@ function showResult(reason, options = {}) {
     canClick = false;
     clearInterval(roundTimer);
     setRestartButtonVisible(reason !== 'victory');
+    showEnding(reason);
     setBoardPhase('reveal');
     const activeRunId = gameRunId;
 
@@ -1245,6 +1194,7 @@ function showResult(reason, options = {}) {
         saveLocalHighScore(score);
 
         updateHighScoreDisplay();
+        noticeAside(false);
         resultUi?.open({
             tone: finalReason === 'victory' ? 'won' : 'lost',
             title,
@@ -1547,8 +1497,6 @@ function initLeaderboard() {
         });
     }
 
-    showNameSection();
-
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
     }
@@ -1636,11 +1584,11 @@ mpStopUi = initFreeGamePage({
     lockBody: true,
     onCloseRequest: () => {
         mpStopUi.closeModal();
-        mpSession?.resume();
+        mpSession?.resume('stop');
     },
 });
 document.getElementById('mp-stop')?.addEventListener('click', () => {
-    mpSession?.pause();
+    mpSession?.pause('stop');
     mpStopUi.openModal();
 });
 document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
@@ -1649,14 +1597,16 @@ document.getElementById('mp-result-again')?.addEventListener('click', () => {
     launchMultiplayer(mpLastSelection);
 });
 document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
-if (colorsSettingsRoot) {
-    colorsSettingsRoot.addEventListener('input', (event) => {
-        if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-mp-name')) setMpNameError(event.target, '');
-    });
-    mpSettings = initMultiplayerSettings({
-        root: colorsSettingsRoot,
+if (setupRoot) {
+    mpSettings = initBoardsSetup({
+        root: setupRoot,
+        shell: document.getElementById('colors-shell'),
+        steps: setupSteps,
+        storageKey: 'edugames:free-games:colors:multiplayer',
+        enabled: mpStage !== null,
         onChange: () => {
-            if (readyBtn) readyBtn.disabled = !canStartGame();
+            setStartNotice('');
+            syncStartButton();
         },
     });
 }
@@ -1689,8 +1639,10 @@ const viewCard = initViewControls({
 });
 resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
 mpResultUi = initFreeGameResult(document.getElementById('mpResultWindow'), viewCard);
+board?.setAttribute('role', 'group');
+board?.setAttribute('aria-label', tr('gameTitle'));
 bindPressFeedback(board, '[data-phase="play"] .color-tile');
-bindPressFeedback(mpStage, '.mp-panel:not([data-locked], [data-over]) .color-tile');
+bindPressFeedback(mpStage, '.match-panel:not([data-locked], [data-over]) .match-tile');
 
 window.closeResultModal = closeResultModal;
 window.resetGame = resetGame;
@@ -1701,4 +1653,5 @@ if (FREE_GAME_CONFIG.securityEnabled === true) {
     setupSecurityMeasures();
 }
 showStartState();
+mpSettings?.open();
 })();

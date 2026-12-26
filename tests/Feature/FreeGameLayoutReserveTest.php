@@ -5,13 +5,12 @@
  * shift. Measured on 2026-09-07 under the 4x CPU / Slow-4G mobile profile:
  * CLS 0.4477 before, 0.000 after, on `/uz/games/colors` and `/uz/games/memory`.
  */
-it('renders the play area unhidden so the board reserves its square', function (string $game): void {
+it('ships the setup shown and the stage hidden, as the module leaves them on load', function (string $game): void {
     $html = $this->get('/uz/games/'.$game)->assertOk()->getContent();
 
-    // showStartState() removes this class on load anyway, so shipping it hidden
-    // only delays the board's box until the module runs — 320px of shift.
-    expect($html)->toContain('<div class="game-play" id="game-play">')
-        ->and($html)->not->toContain('<div class="game-play hidden" id="game-play">');
+    expect($html)->toContain('data-game="'.$game.'" data-screen="settings"')
+        ->and($html)->toContain('<div class="game-stage" id="'.$game.'-stage" hidden>')
+        ->and($html)->not->toMatch('/id="'.$game.'-setup"[^>]*\shidden/');
 })->with(['colors', 'memory']);
 
 it('reserves the leaderboard loading line in a slot the script never toggles', function (string $game): void {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { amount, holdEnter, openPage, openWindow, ORIGIN, panelConfig, panelMarkup, paymentHold, shop, translator } from './support/checkout-window.mjs';
+import { amount, holdEnter, openerOver, openPage, openWindow, ORIGIN, panelConfig, panelMarkup, paymentHold, pressNow, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -575,8 +575,9 @@ test('NEW-01 a double click on confirm never pays an amount that changed between
     await reachCode(page);
     server.total = 18900000;
     await codeButton(page).click();
-    await expect(pay(page, 18900000)).toBeEnabled();
-    await codeButton(page).click();
+    await expect(pay(page, 18900000)).toBeVisible();
+    await expect(pay(page, 18900000)).toHaveAttribute('aria-disabled', 'true');
+    await pressNow(codeButton(page));
     await page.waitForTimeout(200);
     expect(server.count('checkout/card/verify')).toBe(1);
     await expect(codeButton(page)).toBeFocused();
@@ -595,7 +596,7 @@ test('NEW-01 a promo that changes the total holds the card request too', async (
     await typePromo(page);
     await page.locator('.checkout-promo__apply').tap();
     await expect(total(page)).toHaveText("181 300 so'm");
-    await connect(page).click();
+    await pressNow(connect(page));
     await page.waitForTimeout(200);
     expect(server.count('checkout/card/request')).toBe(0);
 
@@ -663,4 +664,194 @@ test('NEW-03 a promo that is too short leads back to its field', async ({ page }
     await page.locator('.checkout-promo__apply').tap();
     await expect(page.locator('#checkout-promo-msg')).toHaveText(__('billing.errors.promo_length'));
     await expect(page.locator('#checkout-promo')).toBeFocused();
+});
+
+for (const [how, open] of Object.entries({
+    click: (page, [x, y]) => page.mouse.click(x, y),
+    tap: (page, [x, y]) => page.touchscreen.tap(x, y),
+})) {
+    for (const minor of [25900000, 18900000]) test(`REG-01 a double ${how} on the opener charges nothing with a typed code left behind: ${minor}`, async ({ page }) => {
+        const server = shop();
+        await page.setViewportSize({ width: 1280, height: 1600 });
+        await openPage(page, server);
+        await openWindow(page);
+        await reachCode(page);
+        const point = await openerOver(page, codeButton(page));
+        await page.getByRole('dialog').getByRole('button', { name: 'close' }).tap();
+        await expect(page.getByRole('dialog')).toBeHidden();
+
+        server.total = minor;
+        await open(page, point);
+        await expect(pay(page, minor)).toBeVisible();
+        await open(page, point);
+        await page.waitForTimeout(200);
+        expect(server.count('checkout/card/verify')).toBe(0);
+
+        await paymentHold(page);
+        await open(page, point);
+        await expect.poll(() => server.charges).toEqual([minor]);
+    });
+}
+
+for (const minor of [25900000, 18900000]) test(`REG-01 a second Enter after opening charges nothing with a typed code left behind: ${minor}`, async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'close' }).tap();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    server.total = minor;
+    await page.locator('[data-pay]').focus();
+    await page.keyboard.press('Enter');
+    await expect(pay(page, minor)).toBeVisible();
+    for (const place of ['#card-otp', '[x-ref=codeButton]']) {
+        await page.locator(place).focus();
+        await page.keyboard.press('Enter');
+    }
+    await page.waitForTimeout(200);
+    expect(server.count('checkout/card/verify')).toBe(0);
+
+    await paymentHold(page);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => server.charges).toEqual([minor]);
+});
+
+const waits = (locator) => locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+
+    return { said: element.getAttribute('aria-disabled'), background: style.backgroundImage + style.backgroundColor, box: [box.width, box.height], text: element.innerText };
+});
+
+for (const [name, button, arrive] of [
+    ['connect', connect, typeCard],
+    ['confirm', codeButton, reachCode],
+]) {
+    test(`REG-03 the ${name} button shows and says that it waits and keeps the focus and its size`, async ({ page }) => {
+        await openPage(page, shop());
+        await openWindow(page);
+        await arrive(page);
+        await button(page).focus();
+        await page.waitForTimeout(300);
+        const ready = await waits(button(page));
+        expect(ready.said).toBe(null);
+
+        await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await page.waitForTimeout(300);
+        const waiting = await waits(button(page));
+        expect(waiting).toEqual({ ...ready, said: 'true', background: waiting.background });
+        expect(waiting.background).not.toBe(ready.background);
+        await expect(button(page)).toBeFocused();
+
+        await paymentHold(page);
+        await page.waitForTimeout(300);
+        expect(await waits(button(page))).toEqual(ready);
+        await expect(button(page)).toBeFocused();
+    });
+}
+
+test('REG-01 a double press on Back stays at the card and asks for no code', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    const back = page.getByRole('button', { name: __('billing.card.back'), exact: true });
+    await back.scrollIntoViewIfNeeded();
+    const box = await back.boundingBox();
+    const press = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await press();
+    await expect(connect(page)).toBeVisible();
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('button')?.getAttribute('x-ref'), [box.x + box.width / 2, box.y + box.height / 2])).toBe('cardButton');
+    await press();
+    await page.waitForTimeout(200);
+    await expect(page.locator('#card-otp')).toBeHidden();
+    expect(server.count('checkout/card/request')).toBe(1);
+
+    await paymentHold(page);
+    await connect(page).tap();
+    await expect(page.locator('#card-otp')).toBeFocused();
+});
+
+const painted = async (page, locator, dark) => {
+    await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+
+    return locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+
+        return `${style.backgroundImage} ${style.backgroundColor} ${style.color}`;
+    });
+};
+
+for (const [name, provider, openCharge, find] of [
+    ['confirm', 'click_card', null, codeButton],
+    ['send a new code', 'click_card', null, resend],
+    ['pay', 'click', null, (page) => page.locator('.checkout-primary-button--pay')],
+    ['pay under a notice', 'click', { summary: 'x', url: `${ORIGIN}/x` }, (page) => page.locator('.checkout-primary-button--pay')],
+    ['connect under a notice', 'click_card', { summary: 'x', url: `${ORIGIN}/x` }, connect],
+]) {
+    test(`HOLD-05 ${name} looks waiting in light and dark, also under the pointer`, async ({ page }) => {
+        const server = shop();
+        await page.setViewportSize({ width: 1280, height: 1600 });
+        await openPage(page, server, { panel: { config: panelConfig(provider), openCharge } });
+        await openWindow(page);
+        if (provider === 'click_card' && !openCharge) {
+            await reachCode(page);
+            await page.evaluate(() => {
+                const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+                panel.stopCodeWait();
+                panel.codeWaitSeconds = 0;
+            });
+        }
+        await paymentHold(page);
+        await page.addStyleTag({ content: '* { transition: none !important; }' });
+        const button = find(page);
+        await expect(button).toBeEnabled();
+        const looks = {};
+        for (const pointer of ['away', 'over']) {
+            if (pointer === 'over') await button.hover();
+            else await page.mouse.move(0, 0);
+            for (const dark of [false, true]) looks[`ready ${pointer} ${dark}`] = await painted(page, button, dark);
+            await page.evaluate(() => {
+                const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+                panel.holdTurn += 1;
+                panel.paymentHeld = true;
+            });
+            await expect(button).toHaveAttribute('aria-disabled', 'true');
+            for (const dark of [false, true]) looks[`waiting ${pointer} ${dark}`] = await painted(page, button, dark);
+            await page.evaluate(() => { window.Alpine.$data(document.querySelector('.checkout-panel')).paymentHeld = false; });
+        }
+        const grey = await page.evaluate(() => Object.fromEntries([false, true].map((dark) => {
+            document.documentElement.classList.toggle('dark', dark);
+            const sample = document.body.appendChild(document.createElement('button'));
+            sample.className = 'checkout-primary-button';
+            sample.disabled = true;
+            sample.style.transition = 'none';
+            const style = getComputedStyle(sample);
+            const look = `${style.backgroundImage} ${style.backgroundColor} ${style.color}`;
+            sample.remove();
+
+            return [dark, look];
+        })));
+        expect(grey.true).not.toBe(grey.false);
+        for (const dark of [false, true]) {
+            for (const pointer of ['away', 'over']) {
+                expect(looks[`waiting ${pointer} ${dark}`]).toBe(grey[dark]);
+                expect(looks[`ready ${pointer} ${dark}`]).not.toBe(grey[dark]);
+            }
+        }
+    });
+}
+
+test('HOLD-02 a clock put back never lengthens the wait for a new code', async ({ page }) => {
+    await openPage(page, shop());
+    await openWindow(page);
+    await reachCode(page);
+    await page.evaluate(() => {
+        const real = Date.now.bind(Date);
+        Date.now = () => real() - 86400000;
+    });
+    await page.waitForTimeout(2200);
+    const left = await page.evaluate(() => window.Alpine.$data(document.querySelector('.checkout-panel')).codeWaitSeconds);
+    expect(left).toBeGreaterThan(50);
+    expect(left).toBeLessThan(60);
 });
