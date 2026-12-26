@@ -7,9 +7,10 @@ import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { playClip } from '../shared/sound';
 import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
-import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
 import { createSetupSteps } from '../../js/lib/setup-steps';
+import { initBoardsSetup } from '../shared/boards-setup';
+import { noticeAside } from '../shared/stage';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 let level = 1;
@@ -572,9 +573,7 @@ function setStartNotice(message = '') {
         return;
     }
 
-    const next = String(message || '').trim();
-    startNotice.textContent = next;
-    startNotice.hidden = next === '';
+    setupSteps.say(String(message || '').trim());
 }
 
 function clearNameHint() {
@@ -601,7 +600,8 @@ function updateNameState(rawValue) {
 
 function canStartGame() {
     if (mpSettings && mpSettings.read().count >= 2) return true;
-    return isNameAllowed(getPlayerName());
+    const name = getPlayerName();
+    return name === '' || isNameAllowed(name);
 }
 
 function syncNameModalDraft() {
@@ -952,6 +952,7 @@ function showStartState() {
     if (appRoot) {
         appRoot.dataset.screen = 'settings';
     }
+    mpSettings?.refresh();
     buildGrid(false);
 }
 
@@ -1100,59 +1101,41 @@ function startPrepCountdown() {
 }
 
 const setupRoot = document.getElementById('memory-setup');
-const setupSteps = createSetupSteps(setupRoot, { path: ['who'], alert: startNotice });
+const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: syncStartButton });
 const mpStage = document.getElementById('mp-stage');
+
+function syncStartButton() {
+    if (readyBtn) {
+        readyBtn.disabled = !canStartGame();
+    }
+}
 
 async function startMultiplayer() {
     if (mpStarting || !mpStage) return;
     mpStarting = true;
     try {
         await loadBadWords();
-        const selection = mpSettings.read();
-        if (reportBlockedMpNames(selection)) return;
-        launchMultiplayer(selection);
+        const refused = mpSettings.refuseNames(
+            (name) => !isNameAllowed(name),
+            tr('nameForbidden', 'This name contains blocked words. Please choose another one.'),
+        );
+        if (!refused) launchMultiplayer(mpSettings.read());
     } finally {
         mpStarting = false;
     }
-}
-
-function mpNameInputs() {
-    return Array.from(document.querySelectorAll('[data-mp-name]'));
-}
-
-function setMpNameError(input, message) {
-    const error = input.closest('[data-mp-name-row]')?.querySelector('[data-mp-name-error]');
-    if (error) {
-        error.textContent = message;
-        error.hidden = message === '';
-    }
-    if (message === '') input.removeAttribute('aria-invalid');
-    else input.setAttribute('aria-invalid', 'true');
-}
-
-function reportBlockedMpNames(selection) {
-    let first = null;
-
-    mpNameInputs().forEach((input, index) => {
-        const typed = String(selection.names[index] || '').trim();
-        const blocked = index < selection.count && typed !== '' && !isNameAllowed(typed);
-        setMpNameError(input, blocked ? tr('nameForbidden', 'This name contains blocked words. Please choose another one.') : '');
-        if (blocked && !first) first = input;
-    });
-    first?.focus();
-
-    return first !== null;
 }
 
 function launchMultiplayer(selection) {
     mpSession?.destroy();
     mpLastSelection = selection;
     setStartNotice('');
+    noticeAside(true);
     mpStage.hidden = false;
     if (appRoot) appRoot.dataset.screen = 'multiplayer';
     mpSession = startMultiplayerSession({
         stage: mpStage,
-        countdownPill: document.getElementById('mp-countdown'),
+        clockPill: document.getElementById('mp-countdown'),
+        topScores: document.getElementById('mp-scores'),
         resultUi: mpResultUi,
         stopUi: mpStopUi,
         resultList: document.getElementById('mp-ranking'),
@@ -1160,11 +1143,11 @@ function launchMultiplayer(selection) {
         i18n: TEXT,
         title: tr('gameTitle', ''),
         playSound: (name) => playClip(sounds[name]),
-        defaultNames: Array.from(document.querySelectorAll('[data-mp-name]')).map((input) => input.placeholder),
+        defaultNames: mpSettings.placeholders,
         isNameBlocked: (name) => !isNameAllowed(name),
         analytics: { endpoint: String(FREE_GAME_CONFIG.analyticsUrl || ''), playTokens },
-        lockIcon: iconNode('mp-lock'),
-        skipIcon: iconNode('mp-skip'),
+        icon: (name) => iconNode(`mp-${name}`),
+        onFinish: () => noticeAside(false),
     });
 }
 
@@ -1174,6 +1157,7 @@ function exitMultiplayer() {
     mpStopUi?.closeModal({ restoreFocus: false });
     mpResultUi?.close();
     if (mpStage) mpStage.hidden = true;
+    noticeAside(false);
     showStartState();
     readyBtn?.focus();
 }
@@ -1451,11 +1435,11 @@ mpStopUi = initFreeGamePage({
     lockBody: true,
     onCloseRequest: () => {
         mpStopUi.closeModal();
-        mpSession?.resume();
+        mpSession?.resume('stop');
     },
 });
 document.getElementById('mp-stop')?.addEventListener('click', () => {
-    mpSession?.pause();
+    mpSession?.pause('stop');
     mpStopUi.openModal();
 });
 document.getElementById('mp-stop-confirm')?.addEventListener('click', () => exitMultiplayer());
@@ -1465,13 +1449,15 @@ document.getElementById('mp-result-again')?.addEventListener('click', () => {
 });
 document.getElementById('mp-result-setup')?.addEventListener('click', () => exitMultiplayer());
 if (setupRoot) {
-    setupRoot.addEventListener('input', (event) => {
-        if (event.target instanceof HTMLInputElement && event.target.hasAttribute('data-mp-name')) setMpNameError(event.target, '');
-    });
-    mpSettings = initMultiplayerSettings({
+    mpSettings = initBoardsSetup({
         root: setupRoot,
+        shell: document.getElementById('memory-shell'),
+        steps: setupSteps,
+        storageKey: 'edugames:free-games:memory:multiplayer',
+        enabled: mpStage !== null,
         onChange: () => {
-            if (readyBtn) readyBtn.disabled = !canStartGame();
+            setStartNotice('');
+            syncStartButton();
         },
     });
 }
@@ -1505,7 +1491,7 @@ const viewCard = initViewControls({
 resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
 mpResultUi = initFreeGameResult(document.getElementById('mpResultWindow'), viewCard);
 bindPressFeedback(grid, '.game-board:not(.is-locked) .card:not(.correct)');
-bindPressFeedback(mpStage, '.mp-panel:not([data-locked], [data-over], :has(.mp-panel__skip:not([hidden]))) .card');
+bindPressFeedback(mpStage, '.match-panel[data-phase="play"]:not([data-over]) .match-card');
 
 window.closeResultModal = closeResultModal;
 window.resetGame = resetGame;
@@ -1516,4 +1502,4 @@ if (FREE_GAME_CONFIG.securityEnabled === true) {
     setupSecurityMeasures();
 }
 showStartState();
-setupSteps.go('who', { focus: false });
+mpSettings?.open();

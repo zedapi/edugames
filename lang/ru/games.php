@@ -584,6 +584,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'stop_confirm' => 'Остановить игру?',
             'stop_note' => 'Игра закончится сейчас, и результат не будет показан.',
             'mistakes' => 'Ошибки',
+            'wrong' => 'Неверно',
             'winner' => 'Победил :name',
             'draw' => 'Ничья',
             'not_saved' => 'Этот результат не попадает в рейтинг.',

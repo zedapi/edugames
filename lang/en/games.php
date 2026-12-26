@@ -417,6 +417,7 @@ return [
             'stop_confirm' => 'Stop the game?',
             'stop_note' => 'The round ends now and no result is shown.',
             'mistakes' => 'Mistakes',
+            'wrong' => 'Wrong',
             'winner' => ':name wins',
             'draw' => 'Draw',
             'not_saved' => 'This result is not saved to the leaderboard.',

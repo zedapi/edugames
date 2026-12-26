@@ -417,6 +417,7 @@ return [
             'stop_confirm' => 'O\'yin to\'xtatilsinmi?',
             'stop_note' => 'O\'yin shu yerda tugaydi va natija ko\'rsatilmaydi.',
             'mistakes' => 'Xatolar',
+            'wrong' => 'Xato',
             'winner' => ':name g\'olib',
             'draw' => 'Durang',
             'not_saved' => 'Bu natija reytingga yozilmaydi.',

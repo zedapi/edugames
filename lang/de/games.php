@@ -440,6 +440,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'stop_confirm' => 'Spiel beenden?',
             'stop_note' => 'Die Runde endet jetzt und es wird kein Ergebnis gezeigt.',
             'mistakes' => 'Fehler',
+            'wrong' => 'Falsch',
             'winner' => ':name gewinnt',
             'draw' => 'Unentschieden',
             'not_saved' => 'Dieses Ergebnis kommt nicht in die Bestenliste.',

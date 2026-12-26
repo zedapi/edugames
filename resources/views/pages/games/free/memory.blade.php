@@ -74,10 +74,15 @@
         'roundBlocked' => __('games.free_games.flags.start_failed'),
         'gameTitle' => __('games.memory_title'),
         'mpLevel' => __('games.free_games.common.level'),
+        'mpTimeUp' => __('games.free_games.multiplayer.time_up'),
+        'mpPlayerTime' => __('games.free_games.multiplayer.your_time'),
         'mpTimeLeft' => __('games.free_games.multiplayer.time_left'),
         'mpScore' => __('games.free_games.common.score'),
         'mpWinner' => __('games.free_games.multiplayer.winner', ['name' => ':name']),
         'mpDraw' => __('games.free_games.multiplayer.draw'),
+        'mpWrong' => __('games.free_games.multiplayer.wrong'),
+        'mpWaitTitle' => __('games.free_games.multiplayer.wait_title'),
+        'mpWaitText' => __('games.free_games.multiplayer.wait_text'),
         'mpNotSaved' => __('games.free_games.multiplayer.not_saved'),
     ];
     $resultFacts = [
@@ -101,8 +106,9 @@
         <template data-icon-template="rank-top"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
         <template data-icon-template="rank-plain"><x-menu.icon name="hashtag" aria-hidden="true" /></template>
         @if ($multiplayerEnabled)
-            <template data-icon-template="mp-lock"><x-menu.icon name="lock" aria-hidden="true" /></template>
-            <template data-icon-template="mp-skip"><x-menu.icon name="check" aria-hidden="true" /></template>
+            @foreach (['lock' => 'lock', 'check' => 'check', 'time' => 'clock', 'wrong' => 'x', 'level' => 'layer-group', 'score' => 'bolt', 'wait' => 'fullscreen-enter'] as $name => $icon)
+                <template data-icon-template="mp-{{ $name }}"><x-menu.icon :name="$icon" aria-hidden="true" /></template>
+            @endforeach
         @endif
 
         <x-games.play-topbar :brand-href="$homeUrl">
@@ -117,6 +123,10 @@
                     aria-label="{{ __($mp.'stop') }}" title="{{ __($mp.'stop') }}">
                     <x-menu.icon name="x" aria-hidden="true" />
                 </button>
+
+                <x-games.play-topbar-pill id="mp-countdown" icon="clock" :label="__($mp.'time_left')">
+                    <strong>0:00</strong>
+                </x-games.play-topbar-pill>
                 @endif
 
                 <x-games.play-topbar-pill icon="layer-group" :label="__('games.free_games.common.level')">
@@ -125,9 +135,7 @@
             </x-slot:start>
             <x-slot:end>
                 @if ($multiplayerEnabled)
-                <x-games.play-topbar-pill id="mp-countdown" icon="clock" :label="__($mp.'time_left')">
-                    <strong>0:00</strong>
-                </x-games.play-topbar-pill>
+                <ul class="match-scores match-scores--top" id="mp-scores" aria-label="{{ __($mp.'players_label') }}"></ul>
                 @endif
                 <x-games.play-topbar-pill class="memory-stat memory-stat--score" icon="bolt" :label="__('games.free_games.common.score')">
                     <strong id="score-val">0</strong>
@@ -156,14 +164,14 @@
                 <x-game.setup-step name="who" :ask="__($mp.'ask_who')">
                     <x-game.setup-options class="boards-modes" step="who">
                         <x-game.setup-option class="boards-mode" name="mp-mode" value="solo" checked>
-                            <span class="boards-mode__art" data-boards-art="solo" aria-hidden="true"></span>
+                            <x-game.boards-art game="memory" :boards="1" />
                             <span class="boards-mode__text">
                                 <span class="boards-mode__name">{{ __($mp.'players_single') }}</span>
                                 <span class="boards-mode__line">{{ __($mp.'solo_line') }}</span>
                             </span>
                         </x-game.setup-option>
                         <x-game.setup-option class="boards-mode" name="mp-mode" value="together" :disabled="! $multiplayerEnabled">
-                            <span class="boards-mode__art" data-boards-art="together" aria-hidden="true"></span>
+                            <x-game.boards-art game="memory" :boards="2" />
                             <span class="boards-mode__text">
                                 <span class="boards-mode__name">{{ __($mp.'together') }}</span>
                                 <span class="boards-mode__line">{{ __($mp.'together_line') }}</span>
@@ -202,16 +210,22 @@
                                 <x-game.setup-option name="mp-minutes" :value="$m" :checked="$m === 2">{{ __($mp.'minutes', ['count' => $m]) }}</x-game.setup-option>
                             @endforeach
                         </x-game.setup-options>
-                        <div class="boards-names" data-mp-names>
-                            @foreach ([1, 2, 3, 4] as $n)
-                                <div class="boards-name" data-mp-name-row @if ($n > 2) hidden @endif>
-                                    <label for="mp-name-{{ $n }}">{{ __($mp.'player_n', ['number' => $n]) }}</label>
-                                    <input type="text" class="ym-disable-keys" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
-                                        placeholder="{{ __($mp.'player_n', ['number' => $n]) }}"
-                                        aria-describedby="mp-name-error-{{ $n }}">
-                                    <p class="boards-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
-                                </div>
-                            @endforeach
+                        <div class="setup-group boards-names" role="group" aria-labelledby="boards-names-label" data-mp-names>
+                            <p class="setup-group__label" id="boards-names-label">{{ __($mp.'names_label') }}</p>
+                            <div class="boards-names__rows">
+                                @foreach ([1, 2, 3, 4] as $n)
+                                    <div class="boards-name" data-mp-name-row @if ($n > 2) hidden @endif>
+                                        <label class="match-seat" for="mp-name-{{ $n }}" data-seat="{{ $n - 1 }}">
+                                            <span aria-hidden="true">{{ $n }}</span>
+                                            <span class="sr-only">{{ __($mp.'player_n', ['number' => $n]) }}</span>
+                                        </label>
+                                        <input type="text" class="ym-disable-keys" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
+                                            placeholder="{{ __($mp.'player_n', ['number' => $n]) }}"
+                                            aria-describedby="mp-name-error-{{ $n }}">
+                                        <p class="boards-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                         <p class="boards-note" data-mp-hint>
                             <x-menu.icon name="info" aria-hidden="true" />
@@ -230,7 +244,7 @@
             </x-game.setup-steps>
 
             @if ($multiplayerEnabled)
-            <div class="free-game-mp" id="mp-stage" hidden></div>
+            <div class="match-stage" id="mp-stage" hidden></div>
             @endif
 
             <div class="game-stage" id="memory-stage" hidden>
