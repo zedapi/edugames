@@ -41,6 +41,7 @@ beforeEach(function (): void {
             'iat' => time() - 60,
         ]),
     ]);
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {
@@ -95,14 +96,14 @@ it('counts a sign-up once, under the first label and day, until the last second 
     homeCardSignUp($this, $way, 'first-account');
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1, 'registered|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'registered|' => 1],
         '||' => ['events_accepted|' => 1],
     ]);
 
     homeCardSignOut();
     homeCardSignUp($this, $way, 'second-account');
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1, 'registered|' => 1]);
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1, 'registered|' => 1]);
 })->with('sign-up ways')->with(['the same day' => '2027-02-03 23:59:59', 'six days later' => '2027-02-09 23:59:59']);
 
 it('counts a sign-up after play as well', function (string $way): void {
@@ -110,7 +111,7 @@ it('counts a sign-up after play as well', function (string $way): void {
     $this->cards->send('one', null, [['event' => 'finished', 'game' => 'colors', 'round' => str_repeat('b2', 16)]])->assertOk();
     homeCardSignUp($this, $way, 'player-account');
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru']['registered|'])->toBe(1);
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru']['registered|'])->toBe(1);
 })->with('sign-up ways');
 
 it('counts no sign-up after the window', function (string $way): void {
@@ -119,7 +120,7 @@ it('counts no sign-up after the window', function (string $way): void {
     homeCardSignUp($this, $way, 'late-account');
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ]);
 })->with('sign-up ways');
@@ -131,7 +132,7 @@ it('counts no sign-up of a browser first seen as a member', function (string $wa
     homeCardSignUp($this, $way, 'other-account');
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|member|ru' => ['exposed|' => 1],
+        'five_games_daily|member|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ]);
 })->with('sign-up ways');
@@ -144,7 +145,7 @@ it('counts no sign-up of a visitor who had not seen the cards yet', function (st
     homeCardSee($this);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|member|ru' => ['exposed|' => 1],
+        'five_games_daily|member|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ]);
 })->with('sign-up ways');
@@ -162,7 +163,7 @@ it('counts no sign-up when a known account signs in', function (string $way): vo
         : $this->postJson('/auth/google/one-tap', ['credential' => 'google-one-tap-id-token', 'locale' => 'uz'])->assertOk();
 
     expect(auth()->user()?->email)->toBe('known-account@example.com')
-        ->and($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1]);
+        ->and($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1]);
 })->with(['google', 'one tap']);
 
 it('signs up without the counter when it cannot or must not count', function (string $way, string $state): void {
@@ -179,7 +180,7 @@ it('signs up without the counter when it cannot or must not count', function (st
 
     $state === 'a script error'
         ? expect(Redis::get($this->cards->key('count:20270203')))->toBe('broken')
-        : expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1]);
+        : expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1]);
 })->with('sign-up ways')->with(['switched off', 'a script error', 'Redis away']);
 
 it('counts the exposure with a sign-up whose own exposed was never counted', function (): void {
@@ -188,7 +189,7 @@ it('counts the exposure with a sign-up whose own exposed was never counted', fun
     Redis::del($this->cards->key('count:20270203'));
     homeCardSignUp($this, 'google', 'repaired-account');
 
-    expect($this->cards->counted('20270203'))->toBe(['games_random|soft|ru' => ['exposed|' => 1, 'registered|' => 1, 'repaired_exposed|' => 1]]);
+    expect($this->cards->counted('20270203'))->toBe(['five_games_daily|soft|ru' => ['exposed|' => 1, 'registered|' => 1, 'repaired_exposed|' => 1]]);
 });
 
 it('counts a return through any page once, on the next day only', function (string $path): void {
@@ -197,7 +198,7 @@ it('counts a return through any page once, on the next day only', function (stri
     $this->cards->at('2027-02-03 23:59:59');
     $this->cards->browse('one')->get($path)->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1]);
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1]);
 
     $this->cards->at('2027-02-04 00:00:00');
     $this->cards->browse('one')->get($path)->assertOk();
@@ -205,7 +206,7 @@ it('counts a return through any page once, on the next day only', function (stri
     $this->cards->at('2027-02-05 00:00:00');
     $this->cards->browse('one')->get($path)->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1, 'returned|' => 1]);
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1, 'returned|' => 1]);
 })->with(['/uz', '/ru/pricing', '/uz/games/colors', '/en/games']);
 
 it('counts no return on the second day after, of a bot, of a page that is no visit, or without a cohort', function (string $moment, string $browser, string $path, array $headers): void {
@@ -214,7 +215,7 @@ it('counts no return on the second day after, of a bot, of a page that is no vis
     $this->cards->browse($browser)->get($path, $headers);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ])->and($this->cards->keys('home-cards:*:count:*'))->toHaveCount(1);
 })->with([
@@ -237,5 +238,5 @@ it('counts no return with the switch off or from an excluded network', function 
 
     $this->cards->browse('one')->get('/uz/pricing')->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(['exposed|' => 1]);
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(['exposed|' => 1]);
 })->with(['switched off', 'an excluded network']);
