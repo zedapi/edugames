@@ -194,9 +194,12 @@ export function createMatchStage({ stage, clockPill, topScores, panels, game, bo
         },
         showScore(panel) {
             views.get(panel.id).showStats();
+            const text = String(panel.score);
+            const wider = text.length !== strip.values.get(panel.id).textContent.length;
             [strip, top].forEach(({ values }) => {
-                values.get(panel.id).textContent = String(panel.score);
+                values.get(panel.id).textContent = text;
             });
+            if (wider) strip.fit();
         },
         cover(on) {
             grid.inert = on;

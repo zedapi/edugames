@@ -9,7 +9,7 @@ import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
-import { createStageLine, noticeAside } from '../shared/stage.js';
+import { createStageLine, focusIfFree, noticeAside } from '../shared/stage.js';
 import { createFlagQueue, pickAnswers } from './core.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -1328,6 +1328,7 @@ async function startGame() {
 
         if (!error?.guestGate) {
             setupSteps.say(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
+            focusIfFree(readyBtn, shell);
         }
 
         return;

@@ -95,7 +95,7 @@ export function initBoardsSetup({ root, shell, steps, storageKey, enabled, stora
             tooSmallNote.hidden = offered.length > 0;
             togetherLine.hidden = ! tooSmallNote.hidden;
         }
-        if (smallNote) smallNote.hidden = offered.length === 0 || offered.length === PLAYER_COUNTS.length;
+        if (smallNote) smallNote.hidden = offered.length !== 1;
 
         steps.setPath(together ? ['who', 'match'] : ['who']);
         const focus = root.contains(document.activeElement);

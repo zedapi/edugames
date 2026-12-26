@@ -5,6 +5,14 @@ export function noticeAside(aside) {
     window.edugamesCookieConsent?.place(aside ? 'away' : null);
 }
 
+export function focusIfFree(button, shell) {
+    const held = document.activeElement;
+
+    if (!held || held === document.body || held === shell || held.getClientRects().length === 0) {
+        button?.focus({ preventScroll: true });
+    }
+}
+
 export function createStageLine(line, { fill, time, danger = DANGER_SECONDS } = {}) {
     let shown = null;
     let part = 0;

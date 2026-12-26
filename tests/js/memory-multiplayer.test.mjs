@@ -182,6 +182,43 @@ describe('memory multiplayer session', () => {
         assert.equal(panels[0].score, 10);
     });
 
+    it('takes a second press on a found card for nothing', () => {
+        const { panels, stage } = boot(1);
+        tickTo(PREP_TIME_SECONDS * 1000);
+        const first = cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 1);
+
+        [1, 2].forEach(() => {
+            tap(stage, panels[0], first);
+            release();
+        });
+        assert.deepEqual([panels[0].score, panels[0].wrongTaps, panels[0].step, panels[0].phase], [5, 0, 2, 'play']);
+        assert.equal(first.dataset.look, 'found');
+    });
+
+    it('fits the strip again when a score gains a digit and not on every point', () => {
+        const { panels, stage } = boot(1);
+        const strip = stage.querySelectorAll('.match-strip')[0];
+        const change = strip.toggleAttribute.bind(strip);
+        let fits = 0;
+        strip.toggleAttribute = (name, on) => {
+            if (name === 'data-tight' && ! on) fits += 1;
+            change(name, on);
+        };
+        const seen = {};
+
+        while (panels[0].score < 100) {
+            const { score } = panels[0];
+            const before = fits;
+            if (panels[0].phase === 'preview') tickTo(clock + PREP_TIME_SECONDS * 1000);
+            tap(stage, panels[0], cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === panels[0].step));
+            release();
+            if (panels[0].phase === 'beat') tickTo(clock + 600);
+            if (fits > before) seen[`${score} to ${panels[0].score}`] = true;
+        }
+
+        assert.deepEqual(Object.keys(seen), ['5 to 10', '95 to 100']);
+    });
+
     it('takes no press while the match waits', () => {
         const { panels, stage, session } = boot(1);
         tickTo(PREP_TIME_SECONDS * 1000);

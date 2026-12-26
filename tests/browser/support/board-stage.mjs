@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { awaitResult, openFreeGame, startRound } from './free-game-round.mjs';
 
 export const STAGE_SIZES = [
     [320, 568], [360, 640], [390, 664], [390, 844], [568, 320], [740, 360], [844, 390], [820, 1180], [1366, 641], [1504, 725], [1920, 953],
@@ -89,6 +90,25 @@ export const contrast = (one, other) => {
     const [dark, bright] = [light(one), light(other)].sort((a, b) => a - b);
 
     return (bright + 0.05) / (dark + 0.05);
+};
+
+export const refuseAgain = async (page, { game, lose }) => {
+    let asked = 0;
+    const rounds = () => {
+        asked += 1;
+
+        return asked === 1 ? { ok: true, round_token: 'round' } : { status: 503, body: {} };
+    };
+    await openFreeGame(page, { game, answer: { '/rounds': rounds } });
+    await startRound(page);
+    await lose();
+    await awaitResult(page);
+    await page.locator('#result-restart-btn').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#start-notice')).toBeVisible();
+    await expect(page.locator('#resultWindow')).toBeHidden();
+    await expect(page.locator('#ready-btn')).toBeEnabled();
+    await expect(page.locator('#ready-btn')).toBeFocused();
 };
 
 export const focusedId = (page) => page.evaluate(() => document.activeElement.id);

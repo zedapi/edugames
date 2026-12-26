@@ -40,7 +40,7 @@ async function prepareRetry(response, data, playTokens, delay) {
     return false;
 }
 
-function withTimeout(timeoutMs) {
+export function withTimeout(timeoutMs) {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 

@@ -229,40 +229,42 @@ test.describe('320x568, the round', () => {
         expect(await focused(page)).toBe('window');
     });
 
-    test('the team name being typed is whole above an open keyboard', async ({ page }) => {
-        await openPage(page, { notice: true });
+    for (const [name, notice] of [['the notice open', true], ['the notice answered', false]]) {
+        test(`the team name being typed is whole above an open keyboard, ${name}`, async ({ page }) => {
+            await openPage(page, { notice });
 
-        for (const [width, height, above] of KEYBOARD_SIZES) {
-            await page.setViewportSize({ width, height });
-            await page.reload();
-            await lastStep(page);
-
-            for (const field of ['#teamLeftName', '#teamRightName']) {
+            for (const [width, height, above] of KEYBOARD_SIZES) {
                 await page.setViewportSize({ width, height });
-                await page.locator(field).tap();
-                await page.setViewportSize({ width, height: above });
-                await page.keyboard.type('a');
-                await page.waitForTimeout(200);
-                await expectWhole(page, field, `${field} at ${width}x${above}`);
+                await page.reload();
+                await lastStep(page);
+
+                for (const field of ['#teamLeftName', '#teamRightName']) {
+                    await page.setViewportSize({ width, height });
+                    await page.locator(field).tap();
+                    await page.setViewportSize({ width, height: above });
+                    await page.keyboard.type('a');
+                    await page.waitForTimeout(200);
+                    await expectWhole(page, field, `${field} at ${width}x${above}`);
+                }
             }
-        }
-    });
+        });
 
-    test('the reason of a called-off countdown is whole above the buttons', async ({ page }) => {
-        await page.route('**/questions', (route) => route.fulfill({ status: 500, body: '' }));
+        test(`the reason of a called-off countdown is whole above the buttons, ${name}`, async ({ page }) => {
+            await page.route('**/questions', (route) => route.fulfill({ status: 500, body: '' }));
 
-        for (const [width, height, locale] of MESSAGES) {
-            await page.setViewportSize({ width, height });
-            await openPage(page, { notice: true, locale });
-            await lastStep(page);
-            await page.locator('#startGameBtn').tap();
-            await expect(page.locator('#setupStatusHint')).toBeVisible();
-            await page.waitForTimeout(500);
-            await expectWhole(page, '#setupStatusHint', `${width}x${height} ${locale}`);
-            await expectWhole(page, '#startGameBtn', `${width}x${height} ${locale}`);
-            await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
-        }
-    });
+            for (const [width, height, locale] of MESSAGES) {
+                await page.setViewportSize({ width, height });
+                await openPage(page, { notice, locale });
+                await lastStep(page);
+                await page.locator('#startGameBtn').tap();
+                await expect(page.locator('#setupStatusHint')).toBeVisible();
+                await page.waitForTimeout(500);
+                await expectWhole(page, '#setupStatusHint', `${width}x${height} ${locale}`);
+                await expectWhole(page, '#startGameBtn', `${width}x${height} ${locale}`);
+                await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+            }
+        });
+    }
 
     test('text at twice its size leaves the choices more room than the buttons take', async ({ page }) => {
         await openPage(page, { notice: true });

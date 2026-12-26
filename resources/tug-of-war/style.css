@@ -3072,7 +3072,7 @@ html.dark .lang-menu .lang-btn.active {
 @media (max-width: 639.98px) {
   /* The controls and consent banner reserve space below the dialog. */
   #startScreen .start-modal {
-    max-height: min(620px, calc(100dvh - max(12px, env(safe-area-inset-top)) - var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))))));
+    max-height: min(760px, calc(100dvh - max(12px, env(safe-area-inset-top)) - var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))))));
   }
 }
 
@@ -3080,21 +3080,59 @@ html.dark .lang-menu .lang-btn.active {
   #startScreen .difficulty-btn { gap: 6px; padding: 10px 24px 10px 8px; }
 }
 
-:where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen {
+#startScreen {
   container: setup / size;
 }
 
-@container setup (min-height: 200px) {
-  :where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen .start-modal {
-    scroll-padding-block: 8px 80px;
+@media (min-width: 340px) and (max-width: 480px) and (max-height: 760px) {
+  #startScreen .operation-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  :where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen .setup-nav {
+  #startScreen .operation-btn {
+    gap: 6px;
+    padding: 6px;
+    font-family: inherit;
+  }
+
+  #startScreen .operation-btn--compare { grid-column: span 2; }
+
+  #startScreen .op-symbol {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+
+  #startScreen .op-text { font-size: 13px; }
+
+  #startScreen .operation-btn .setup-card-check {
+    top: 3px;
+    right: 3px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@container setup (min-height: 200px) {
+  #startScreen .start-modal {
+    scroll-padding-block: 8px 100px;
+  }
+
+  #startScreen .setup-nav {
     position: sticky;
     bottom: -8px;
     z-index: 2;
     background: var(--bg-secondary);
-    box-shadow: 0 16px 0 var(--bg-secondary);
+  }
+
+  #startScreen .setup-nav::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    z-index: -1;
+    height: 16px;
+    background: inherit;
   }
 }
 
@@ -3356,6 +3394,10 @@ body:has(.guest-gate:not([hidden])) .edugames-cookie-consent {
     margin-top: 10px;
     padding-block: 8px;
     background: var(--bg-secondary);
+  }
+
+  #startScreen .setup-nav::after {
+    content: none;
   }
 
   .lang-menu {
