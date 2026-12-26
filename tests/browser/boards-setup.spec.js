@@ -18,7 +18,7 @@ const option = (page, name, value) => page.locator('.setup-option', { has: input
 const start = (page) => page.locator('#ready-btn');
 const stored = (page, game) => page.evaluate((key) => JSON.parse(localStorage.getItem(`edugames:free-games:${key}:multiplayer`)), game);
 
-const open = async (page, { game, choice = null, ...options }) => {
+const openStored = async (page, { game, choice = null, ...options }) => {
     if (choice) {
         await page.addInitScript(({ key, value }) => {
             localStorage.getItem(key) ?? localStorage.setItem(key, value);
@@ -52,7 +52,7 @@ const troubles = (page) => page.evaluate(() => {
     const uncovered = (node) => {
         const { left, top, width, height } = node.getBoundingClientRect();
 
-        return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        return (node.closest('.setup-option') ?? node).contains(document.elementFromPoint(left + width / 2, top + height / 2));
     };
     const fixed = [...setup.querySelectorAll('.setup-steps__foot button'), ...document.querySelectorAll('.view-controls button')].filter(shown);
 
@@ -64,7 +64,7 @@ const troubles = (page) => page.evaluate(() => {
         if (node.scrollWidth > node.clientWidth + 1) found.push(`${named(node)} is cut`);
     });
 
-    const body = [...scroller.querySelectorAll('.setup-option, .boards-name input, .boards-note, .setup-step__ask, .setup-group__label')].filter(shown);
+    const body = [...scroller.querySelectorAll('.setup-option, .boards-name input, .boards-note, .boards-mode__line, .setup-step__ask, .setup-group__label')].filter(shown);
 
     body.forEach((node) => {
         const seen = scroller.getBoundingClientRect();
@@ -99,7 +99,7 @@ for (const game of GAMES) {
 
                     for (const consent of ['none', 'accepted']) {
                         const visitor = await page.context().browser().newPage();
-                        const { errors } = await open(visitor, { game, locale, choice, consent, size: SIZES[0] });
+                        const { errors } = await openStored(visitor, { game, locale, choice, consent, size: SIZES[0] });
 
                         for (const size of SIZES) {
                             await resize(visitor, size);
@@ -114,7 +114,7 @@ for (const game of GAMES) {
         }
 
         test('a first visitor sees one step, no path, and starts alone with one press', async ({ page }) => {
-            await open(page, { game });
+            await openStored(page, { game });
 
             await at(page, 'who');
             await expect(input(page, 'mp-mode', 'solo')).toBeChecked();
@@ -126,7 +126,7 @@ for (const game of GAMES) {
         });
 
         test('the card of several opens the second step and the way back', async ({ page }) => {
-            await open(page, { game, size: [1366, 641] });
+            await openStored(page, { game, size: [1366, 641] });
             await option(page, 'mp-mode', 'together').click();
             await expect(page.locator('.setup-steps__path')).toBeVisible();
             await expect(start(page)).toBeHidden();
@@ -141,7 +141,7 @@ for (const game of GAMES) {
         });
 
         test('a returning match starts with one press from what was stored', async ({ page }) => {
-            await open(page, { game, choice: MATCH, size: [1366, 641] });
+            await openStored(page, { game, choice: MATCH, size: [1366, 641] });
 
             await at(page, 'match');
             await expect(input(page, 'mp-count', 4)).toBeChecked();
@@ -151,7 +151,7 @@ for (const game of GAMES) {
         });
 
         test('a choice is stored in the shape it always had', async ({ page }) => {
-            await open(page, { game, size: [1366, 641] });
+            await openStored(page, { game, size: [1366, 641] });
             await chooseMatch(page, { players: 3, minutes: 5 });
             await page.locator('#mp-name-3').fill('Vali');
 
@@ -160,7 +160,7 @@ for (const game of GAMES) {
         });
 
         test('a match the screen refuses opens the first step alone, says why and can start', async ({ page }) => {
-            await open(page, { game, choice: MATCH, size: [320, 568] });
+            await openStored(page, { game, choice: MATCH, size: [320, 568] });
 
             await at(page, 'who');
             await expect(input(page, 'mp-mode', 'solo')).toBeChecked();
@@ -170,8 +170,112 @@ for (const game of GAMES) {
             expect((await stored(page, game)).count).toBe(4);
         });
 
+        test('the reason of a closed card is read on the card without scrolling', async ({ page }) => {
+            test.setTimeout(150_000);
+
+            for (const [reason, settings] of [['[data-mp-too-small]', {}], ['.boards-mode__line a', PLUS_ONLY]]) {
+                for (const locale of LOCALES) {
+                    const visitor = await page.context().browser().newPage();
+                    await openStored(visitor, { game, locale, size: [320, 568], settings });
+                    const line = visitor.locator('.boards-mode', { has: input(visitor, 'mp-mode', 'together') }).locator(reason);
+
+                    await expect(line).toBeVisible();
+                    expect(await line.evaluate((node) => {
+                        const { left, bottom, width, height } = node.getBoundingClientRect();
+                        const view = document.querySelector('[data-setup-scroll]').getBoundingClientRect();
+
+                        return bottom <= view.bottom && (! node.matches('a') || node.contains(document.elementFromPoint(left + width / 2, bottom - height / 2)));
+                    }), `${reason}, ${locale}`).toBe(true);
+                    await expect(visitor.locator('[data-mp-together-line]:visible')).toHaveCount(0);
+                    await visitor.close();
+                }
+            }
+        });
+
+        for (const [size, shrunk, players] of [[[390, 844], 508, 2], [[360, 640], 380, 2], [[412, 915], 575, 2], [[1280, 800], 440, 4], [[1024, 768], 420, 4]]) {
+            test(`the keyboard of a phone takes no player away, ${size.join('x')}`, async ({ page }) => {
+                const words = async () => {
+                    await new Promise((resolve) => { setTimeout(resolve, 200); });
+
+                    return [];
+                };
+                const keyboard = (shown) => resize(page, [size[0], shown ? shrunk : size[1]]);
+                const whole = async () => {
+                    await at(page, 'match');
+                    await expect(input(page, 'mp-count', players)).toBeChecked();
+                };
+                await openStored(page, { game, choice: { count: players, minutes: 2, names: ['', '', '', ''] }, size, answer: { '/bad-words': words } });
+                await page.locator('#mp-name-1').click();
+                await keyboard(true);
+                await whole();
+                await keyboard(false);
+                await whole();
+                await keyboard(true);
+                await page.locator('#mp-name-1').blur();
+                await page.clock.runFor(400);
+                await whole();
+                await keyboard(false);
+                await whole();
+
+                await page.locator('#mp-name-1').click();
+                await keyboard(true);
+                await page.locator('#mp-name-1').fill('Ali');
+                await start(page).click();
+                await expect(page.locator('.match-panel')).toHaveCount(players);
+                await keyboard(false);
+                await expect(page.locator('#mp-stage')).not.toHaveAttribute('data-waiting', '');
+                await expect(page.locator('.match-panel__name').first()).toHaveText('Ali');
+                await expect(page.locator('.match-board').first()).toBeVisible();
+            });
+        }
+
+        test('a start that waits for the words keeps its players when the room is lost, and says so', async ({ page }) => {
+            let answer = null;
+            const words = () => new Promise((resolve) => { answer = () => resolve([]); });
+            await openStored(page, { game, choice: { count: 2, minutes: 2, names: ['', '', '', ''] }, size: [390, 844], answer: { '/bad-words': words } });
+            await start(page).click();
+            await expect.poll(() => answer !== null).toBe(true);
+            await resize(page, [320, 480]);
+            await at(page, 'who');
+            answer();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+            await expect(page.locator('.match-wait')).toBeVisible();
+            await resize(page, [390, 844]);
+            await expect(page.locator('.match-wait')).toBeHidden();
+        });
+
+        test('a room lost for good and found again gives back the step and the count', async ({ page }) => {
+            await openStored(page, { game, choice: MATCH, size: [1366, 641] });
+            await page.locator('#mp-name-1').click();
+            await resize(page, [1366, 240]);
+            await page.locator('#mp-name-1').blur();
+            await page.clock.runFor(1100);
+            await at(page, 'who');
+            await resize(page, [1366, 641]);
+            await at(page, 'match');
+            await expect(input(page, 'mp-count', 4)).toBeChecked();
+        });
+
+        test('the sentence about a refused name is in sight at every size', async ({ page }) => {
+            await openStored(page, { game, answer: { '/bad-words': ['yomon'] }, choice: { count: 2, minutes: 2, names: ['Ada', 'yomon', '', ''] }, size: [360, 640] });
+
+            for (const size of SIZES.slice(1)) {
+                await resize(page, size);
+                await page.locator('[data-setup-scroll]').evaluate((node) => { node.scrollTop = 0; });
+                await start(page).click();
+                await expect(page.locator('#mp-name-error-2')).toBeVisible();
+                await expect.poll(() => page.locator('#mp-name-error-2').evaluate((node) => {
+                    const { top, bottom } = node.getBoundingClientRect();
+                    const view = document.querySelector('[data-setup-scroll]').getBoundingClientRect();
+
+                    return top >= view.top && bottom <= view.bottom && scrollY === 0;
+                }), { message: size.join('x'), timeout: 3000 }).toBe(true);
+                await page.locator('#mp-name-2').blur();
+            }
+        });
+
         test('three and four are refused on a phone and come back on a large screen', async ({ page }) => {
-            await open(page, { game, choice: MATCH, size: [390, 844] });
+            await openStored(page, { game, choice: MATCH, size: [390, 844] });
 
             await expect(input(page, 'mp-count', 2)).toBeChecked();
             await expect(input(page, 'mp-count', 3)).toBeDisabled();
@@ -187,12 +291,12 @@ for (const game of GAMES) {
 
             for (const size of [[320, 568], [568, 320], [1366, 641]]) {
                 const visitor = await page.context().browser().newPage();
-                await open(visitor, { game, choice: MATCH, size, settings: PLUS_ONLY });
+                await openStored(visitor, { game, choice: MATCH, size, settings: PLUS_ONLY });
 
                 await at(visitor, 'who');
                 await expect(input(visitor, 'mp-mode', 'solo')).toBeChecked();
                 await expect(input(visitor, 'mp-mode', 'together')).toBeDisabled();
-                await expect(visitor.locator('.boards-note a')).toHaveAttribute('href', '/uz/pricing');
+                await expect(visitor.locator('.boards-mode__line a')).toHaveAttribute('href', '/uz/pricing');
                 await expect(visitor.locator('.setup-steps__path')).toBeHidden();
                 await expect(visitor.locator('#mp-stage, #mp-stop, #mp-scores, [data-setup-step="match"]')).toHaveCount(0);
                 expect(await troubles(visitor), size.join('x')).toEqual([]);
@@ -203,7 +307,7 @@ for (const game of GAMES) {
         });
 
         test('refused names are marked at their fields and the first one gets the focus', async ({ page }) => {
-            await open(page, { game, size: [1366, 641], answer: { '/bad-words': ['yomon'] } });
+            await openStored(page, { game, size: [1366, 641], answer: { '/bad-words': ['yomon'] } });
             await chooseMatch(page);
             await page.locator('#mp-name-1').fill('Ada');
             await page.locator('#mp-name-2').fill('yomon');
@@ -221,7 +325,7 @@ for (const game of GAMES) {
         });
 
         test('a visitor without a name is asked for it and not stopped by a dead button', async ({ page }) => {
-            await open(page, {
+            await openStored(page, {
                 game,
                 edit: (html) => html.replace('<head>', '<head><script>localStorage.removeItem("edugames:free-games:player-name")</script>'),
             });

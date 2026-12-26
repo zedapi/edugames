@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { GAME_TIME_SECONDS, MP_MAX_LEVEL, PREP_TIME_SECONDS, nextPanelLevel } from '../../resources/free-games/memory/core.js';
 import { startMultiplayerSession } from '../../resources/free-games/memory/multiplayer.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
+import { FakeElement, clock, installPage, press, release, resizeTo, resized, restorePage, tickTo, timers } from './support/match-page.mjs';
+
+beforeEach(installPage);
+afterEach(restorePage);
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });
 
@@ -30,159 +34,6 @@ describe('memory multiplayer rules', () => {
         assert.equal(nextPanelLevel(MP_MAX_LEVEL), 10);
     });
 });
-
-class FakeElement {
-    constructor(tag) {
-        this.tag = tag;
-        this.children = [];
-        this.parent = null;
-        this.listeners = {};
-        this.dataset = {};
-        this.attributes = new Set();
-        this.style = { values: {}, setProperty: (name, value) => { this.style.values[name] = value; } };
-        this.clientWidth = 0;
-        this.clientHeight = 0;
-        this.classes = new Set();
-        this.textContent = '';
-        this.hidden = false;
-        this.className = '';
-        this.classList = {
-            add: (...names) => names.forEach((name) => this.classes.add(name)),
-            remove: (...names) => names.forEach((name) => this.classes.delete(name)),
-            contains: (name) => this.classes.has(name) || this.className.split(' ').includes(name),
-        };
-    }
-
-    append(...nodes) {
-        nodes.forEach((node) => {
-            node.parent = this;
-            this.children.push(node);
-        });
-    }
-
-    replaceChildren(...nodes) {
-        this.children = [];
-        this.append(...nodes);
-    }
-
-    focus() {
-        globalThis.document.activeElement = this;
-    }
-
-    setAttribute(name) {
-        this.attributes.add(name);
-    }
-
-    toggleAttribute(name, on) {
-        if (on) this.attributes.add(name);
-        else this.attributes.delete(name);
-    }
-
-    addEventListener(type, handler) {
-        (this.listeners[type] ||= []).push(handler);
-    }
-
-    removeEventListener(type, handler) {
-        this.listeners[type] = (this.listeners[type] || []).filter((item) => item !== handler);
-    }
-
-    all() {
-        return this.children.flatMap((child) => [child, ...child.all()]);
-    }
-
-    querySelectorAll(selector) {
-        const name = selector.replace('.', '');
-        return this.all().filter((node) => node.classList.contains(name));
-    }
-
-    querySelector(selector) {
-        return selector === 'strong' ? this.all().find((node) => node.tag === 'strong') ?? null : null;
-    }
-
-    contains(node) {
-        return node === this || this.all().includes(node);
-    }
-
-    closest(selector) {
-        const name = selector.replace('.', '');
-        for (let node = this; node; node = node.parent) if (node.classList.contains(name)) return node;
-        return null;
-    }
-
-    cloneNode() {
-        return new FakeElement(this.tag);
-    }
-
-    fire(type, event) {
-        (this.listeners[type] || []).forEach((handler) => handler({ currentTarget: this, target: event.target ?? this, ...event }));
-    }
-}
-
-const realGlobals = {};
-let clock;
-let timers;
-let resized;
-
-function tickTo(ms) {
-    while (true) {
-        const due = timers.filter((timer) => !timer.cleared && timer.at <= ms).sort((a, b) => a.at - b.at)[0];
-        if (!due) break;
-        clock = due.at;
-        if (due.every) due.at += due.every;
-        else due.cleared = true;
-        due.fn();
-    }
-    clock = ms;
-}
-
-beforeEach(() => {
-    clock = 0;
-    timers = [];
-    ['document', 'window', 'ResizeObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'Element', 'performance', 'setInterval', 'setTimeout', 'clearInterval', 'clearTimeout', 'fetch'].forEach((key) => {
-        realGlobals[key] = Object.getOwnPropertyDescriptor(globalThis, key);
-    });
-    const define = (key, value) => Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-    define('document', { createElement: (tag) => new FakeElement(tag), activeElement: null });
-    define('window', {
-        innerWidth: 1366,
-        innerHeight: 641,
-        matchMedia: () => ({ matches: window.innerHeight <= 480 && window.innerWidth >= window.innerHeight * 1.5 }),
-        getComputedStyle: () => ({ getPropertyValue: () => '0px' }),
-    });
-    define('ResizeObserver', class {
-        constructor(handler) { resized = handler; }
-        observe() {}
-        disconnect() {}
-    });
-    define('requestAnimationFrame', (handler) => { handler(); return 0; });
-    define('cancelAnimationFrame', () => {});
-    define('Element', FakeElement);
-    define('performance', { now: () => clock });
-    define('setInterval', (fn, every) => {
-        const timer = { fn, every, at: clock + every, cleared: false };
-        timers.push(timer);
-        return timer;
-    });
-    define('setTimeout', (fn, delay) => {
-        const timer = { fn, at: clock + delay, cleared: false };
-        timers.push(timer);
-        return timer;
-    });
-    define('clearInterval', (timer) => { if (timer) timer.cleared = true; });
-    define('clearTimeout', (timer) => { if (timer) timer.cleared = true; });
-});
-
-afterEach(() => {
-    Object.entries(realGlobals).forEach(([key, descriptor]) => {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else delete globalThis[key];
-    });
-});
-
-function resizeTo(stage, [width, height]) {
-    Object.assign(window, { innerWidth: width, innerHeight: height });
-    Object.assign(stage, { clientWidth: width, clientHeight: height - 56 });
-}
 
 function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () => false, size = null } = {}) {
     const stage = new FakeElement('div');
@@ -215,8 +66,7 @@ function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () =>
 
 const boardOf = (stage, item) => stage.querySelectorAll('.match-board')[item.id];
 const cardsOf = (stage, item) => boardOf(stage, item).querySelectorAll('.match-card');
-const tap = (stage, item, card) => boardOf(stage, item).fire('pointerdown', { target: card, pointerId: 1, pointerType: 'touch' });
-const release = (stage) => stage.fire('pointerup', { pointerId: 1 });
+const tap = (stage, item, card) => press(boardOf(stage, item), card);
 
 function tapSequence(item, stage) {
     for (let position = 1; position <= item.sequence.length; position += 1) {
@@ -322,12 +172,60 @@ describe('memory multiplayer session', () => {
     it('ignores a second tap from a pointer that was not released', () => {
         const { panels, stage } = boot(1);
         tickTo(PREP_TIME_SECONDS * 1000);
+        const cardOf = (value) => cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === value);
+
+        tap(stage, panels[0], cardOf(1));
+        tap(stage, panels[0], cardOf(2));
+        assert.equal(panels[0].score, 5);
+        release(stage);
+        tap(stage, panels[0], cardOf(2));
+        assert.equal(panels[0].score, 10);
+    });
+
+    it('takes no press while the match waits', () => {
+        const { panels, stage, session } = boot(1);
+        tickTo(PREP_TIME_SECONDS * 1000);
         const first = cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 1);
 
+        session.pause();
         tap(stage, panels[0], first);
+        release(stage);
+        assert.equal(panels[0].score, 0);
+        session.resume();
         tap(stage, panels[0], first);
-
         assert.equal(panels[0].score, 5);
+    });
+
+    it('keeps the rest of the beat after a mistake through a pause', () => {
+        const { panels, stage, session } = boot(2);
+        tickTo(PREP_TIME_SECONDS * 1000);
+        tap(stage, panels[0], cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 0));
+        tickTo(clock + 1000);
+        session.pause();
+        tickTo(clock + 20_000);
+        assert.equal(panels[0].phase, 'beat');
+        session.resume();
+        tickTo(clock + 400);
+        assert.equal(panels[0].phase, 'beat');
+        tickTo(clock + 200);
+        assert.equal(panels[0].phase, 'preview');
+    });
+
+    it('shows a spent time in words, with the card that was due, and deals the level again', () => {
+        const { panels, stage } = boot(1);
+        tickTo((PREP_TIME_SECONDS + GAME_TIME_SECONDS) * 1000);
+        const note = stage.querySelectorAll('.match-panel__note')[0];
+
+        assert.equal(panels[0].phase, 'beat');
+        assert.equal(note.hidden, false);
+        assert.equal(note.dataset.kind, 'time');
+        assert.equal(note.children[0].textContent, 'Time up');
+        assert.deepEqual(cardsOf(stage, panels[0]).filter((node) => node.dataset.due === '').map((node) => node.dataset.val), ['1']);
+        assert.equal(panels[0].wrongTaps, 0);
+        tickTo(clock + 1500);
+        assert.equal(panels[0].phase, 'preview');
+        assert.equal(note.hidden, true);
+        assert.equal(panels[0].level, 1);
     });
 
     it('keeps every score and the clock in the strip and in the top bar', () => {

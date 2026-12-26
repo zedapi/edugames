@@ -433,7 +433,7 @@ return [
             'together' => 'Bir ekranda birga',
             'together_line' => '2–4 kishi, har kim o\'z maydonida',
             'wait_title' => 'Ekran kichik',
-            'wait_text' => 'O\'yin to\'xtab turibdi. Davom etish uchun telefonni qaytaring yoki oynani kattalashtiring.',
+            'wait_text' => 'O\'yin to\'xtab turibdi. Davom etish uchun telefonni avvalgi holatiga buring yoki oynani kattalashtiring.',
         ],
         'colors' => [
             'status_find' => 'Farqli rangni toping',

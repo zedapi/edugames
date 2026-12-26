@@ -1041,15 +1041,17 @@ function syncStartButton() {
 }
 
 async function startMultiplayer() {
-    if (mpStarting || !mpStage) return;
+    const selection = mpSettings.read();
+    if (mpStarting || !mpStage || selection.count < 2) return;
     mpStarting = true;
     try {
         await loadBadWords();
         const refused = mpSettings.refuseNames(
+            selection,
             (name) => !isNameAllowed(name),
             tr('nameForbidden', 'This name contains blocked words. Please choose another one.'),
         );
-        if (!refused) launchMultiplayer(mpSettings.read());
+        if (!refused) launchMultiplayer(selection);
     } finally {
         mpStarting = false;
     }

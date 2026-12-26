@@ -174,24 +174,18 @@
                             <x-game.boards-art game="memory" :boards="2" />
                             <span class="boards-mode__text">
                                 <span class="boards-mode__name">{{ __($mp.'together') }}</span>
-                                <span class="boards-mode__line">{{ __($mp.'together_line') }}</span>
+                                @if ($multiplayerEnabled)
+                                    <span class="boards-mode__line" data-mp-together-line>{{ __($mp.'together_line') }}</span>
+                                    <span class="boards-mode__line" data-mp-too-small hidden>{{ __($mp.'too_small') }}</span>
+                                @else
+                                    @php
+                                        $plusLink = '<a href="'.e(Localization::path('/pricing')).'">'.e(__($mp.'plus_action')).'</a>';
+                                    @endphp
+                                    <span class="boards-mode__line">{!! __($mp.'plus_only', ['link' => $plusLink]) !!}</span>
+                                @endif
                             </span>
                         </x-game.setup-option>
                     </x-game.setup-options>
-                    @if ($multiplayerEnabled)
-                        <p class="boards-note" data-mp-too-small hidden>
-                            <x-menu.icon name="warning" aria-hidden="true" />
-                            <span>{{ __($mp.'too_small') }}</span>
-                        </p>
-                    @else
-                        @php
-                            $plusLink = '<a href="'.e(Localization::path('/pricing')).'">'.e(__($mp.'plus_action')).'</a>';
-                        @endphp
-                        <p class="boards-note">
-                            <x-menu.icon name="lock" aria-hidden="true" />
-                            <span>{!! __($mp.'plus_only', ['link' => $plusLink]) !!}</span>
-                        </p>
-                    @endif
                 </x-game.setup-step>
 
                 @if ($multiplayerEnabled)

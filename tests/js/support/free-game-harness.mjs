@@ -329,7 +329,6 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         createStageLine,
         noticeAside: () => {},
         ignoreEarlyPresses: () => {},
-        modalLayerIsOpen: () => false,
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 

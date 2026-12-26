@@ -18,16 +18,7 @@ const SMALL_WIDTH_PX = 640;
 const SMALL_HEIGHT_PX = 480;
 const SMALL_COUNT = 2;
 
-function columnsFor(count, width, height) {
-    if (count < 2) return 1;
-    if (count === 4) return width >= ROW_WIDTH_PX ? 4 : 2;
-    if (count === 3) return width >= ROW_WIDTH_PX || width > height ? 3 : 1;
-
-    return width > height ? 2 : 1;
-}
-
-export function panelLayout({ count, width, height, low = false }) {
-    const columns = columnsFor(count, width, height);
+function layoutOf(columns, { count, width, height, low = false }) {
     const rows = Math.ceil(count / columns);
     const strip = low ? 0 : Math.min(64, Math.max(40, Math.round(height * 0.065)));
     const left = low ? CORNER_WIDTH_PX : EDGE_PX;
@@ -39,6 +30,14 @@ export function panelLayout({ count, width, height, low = false }) {
     const panel = Math.floor(Math.min(columnWidth, Math.max(side + 2 * PANEL_PAD_PX, PANEL_WIDTH_PX)));
 
     return { columns, rows, strip, left, top, bottom, gap: GAP_PX, edge: EDGE_PX, pad: PANEL_PAD_PX, side, panel };
+}
+
+export function panelLayout(room) {
+    const { count, width } = room;
+    if (count === 4) return layoutOf(width >= ROW_WIDTH_PX ? 4 : 2, room);
+
+    return Array.from({ length: count }, (_, index) => layoutOf(count - index, room))
+        .reduce((best, next) => (next.side > best.side ? next : best));
 }
 
 export function cardSide(side) {
