@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'O\'qituvchilar uchun blog: dars, metodika va o\'yinlar',
     'page_description' => "EduGames.uz yangiliklari, qo'llanmalari va platforma bo'yicha foydali maqolalarni shu yerda o'qing.",
     'overview_title' => "Yangiliklar va qo'llanmalar",
     'latest' => "So'nggi",

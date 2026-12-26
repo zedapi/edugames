@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'Teacher blog: lessons, methods and games',
     'page_description' => 'Read EduGames.uz news, guides, and useful platform articles here.',
     'overview_title' => 'News and guides',
     'latest' => 'Latest',

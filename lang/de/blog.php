@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'Blog für Lehrkräfte: Unterricht, Methodik und Spiele',
     'page_description' => 'Lesen Sie hier Neuigkeiten, Anleitungen und hilfreiche Artikel zur EduGames.uz-Plattform.',
     'overview_title' => 'Neuigkeiten und Anleitungen',
     'latest' => 'Neueste',

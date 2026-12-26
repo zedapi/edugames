@@ -451,6 +451,20 @@ it('records a blog post view without moving the post timestamp', function () {
         ->and($updated->updated_at->equalTo($before))->toBeTrue();
 });
 
+it('titles the blog index for search in each language and keeps the visible heading', function (string $locale, string $seoTitle): void {
+    $html = $this->get('/'.$locale.'/blog')->assertOk()->getContent();
+
+    expect($html)->toContain('<title>'.e($seoTitle.' - EduGames.uz').'</title>')
+        ->and(trans('blog.seo_title', [], $locale))->toBe($seoTitle)
+        ->and($html)->not->toContain('<h1 class="dashboard-page-title">'.e($seoTitle));
+})->with([
+    ['uz', "O'qituvchilar uchun blog: dars, metodika va o'yinlar"],
+    ['ru', 'Блог для учителей: уроки, методика и игры'],
+    ['en', 'Teacher blog: lessons, methods and games'],
+    ['de', 'Blog für Lehrkräfte: Unterricht, Methodik und Spiele'],
+    ['es', 'Blog para docentes: clases, metodología y juegos'],
+]);
+
 function createBlogCategory(User $author, array $overrides = []): BlogCategory
 {
     return BlogCategory::query()->create(array_merge([

@@ -42,7 +42,7 @@ class BlogController extends Controller
         return view('pages.blog.index', [
             'title' => __('blog.page_title'),
             'seo' => [
-                'title' => __('blog.page_title').' - EduGames.uz',
+                'title' => __('blog.seo_title').' - EduGames.uz',
                 'description' => __('blog.page_description'),
                 'canonical' => url()->current(),
                 'page' => $posts,
