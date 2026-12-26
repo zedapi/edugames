@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
-import { awaitResult, openFreeGame, startRound, tapColor } from './support/free-game-round.mjs';
+import { awaitResult, openFreeGame, pressColor, startRound, tapColor } from './support/free-game-round.mjs';
 import { contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, sentAfterStart, STAGE_BACK } from './support/board-stage.mjs';
 
 const LARGEST_BOARD_LEVEL = 14;
@@ -213,6 +213,33 @@ test.describe('colors played alone', () => {
         expect(await crosses(page)).toEqual([]);
     });
 
+    test('a second press in the same half second counts for nothing', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        const score = page.locator('#score-val');
+
+        await pressColor(page, true);
+        await pressColor(page, true);
+        await pressColor(page, false);
+        await expect(score).toHaveText('10');
+        await expect(page.locator('#level-val')).toHaveText('2');
+        await expect(page.locator('#restart-inline-btn')).toBeHidden();
+
+        await page.clock.runFor(600);
+        await pressColor(page, true);
+        await expect(score).toHaveText('20');
+    });
+
+    test('the clock stands after the end', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        await tapColor(page, false);
+        const left = await page.locator('#timer-display').textContent();
+        await page.clock.runFor(3000);
+        expect(await page.locator('#timer-display').textContent()).toBe(left);
+        await expect(page.locator('#resultWindow')).toBeHidden();
+    });
+
     test('the end by time is named in the line', async ({ page }) => {
         await play(page);
         await freezeClock(page);
@@ -263,6 +290,8 @@ test.describe('colors played alone', () => {
         const line = page.locator('#colors-line');
         const time = page.locator('#timer-display');
         const bar = () => page.locator('#timer-bar').evaluate((node) => parseFloat(node.style.width));
+        const tone = () => page.locator('#timer-bar').evaluate((node) => getComputedStyle(node).backgroundColor);
+        const calm = await tone();
 
         while (Number(await time.textContent()) > 4) {
             const before = Number(await time.textContent());
@@ -275,13 +304,15 @@ test.describe('colors played alone', () => {
         await page.clock.runFor(1000);
         await expect(time).toHaveText('3');
         await expect(line).toHaveAttribute('data-tone', 'danger');
-        const calm = await page.locator('#timer-bar').evaluate((node) => getComputedStyle(node).backgroundColor);
-        expect(calm).toBe(await time.evaluate((node) => getComputedStyle(node).color));
+        const danger = await tone();
+        expect(danger).not.toBe(calm);
+        expect(danger).toBe(await time.evaluate((node) => getComputedStyle(node).color));
         expect(await page.locator('#colors-stage').evaluate((stage) => stage.getAnimations({ subtree: true }).filter((move) => move.animationName).length), 'nothing blinks').toBe(0);
 
         await tapColor(page, true);
         await expect(time).toHaveText('4');
         await expect(line).toHaveAttribute('data-tone', 'calm');
+        expect(await tone()).toBe(calm);
         await page.clock.runFor(4000);
         await expect(time).toBeHidden();
         await expect(page.locator('#restart-inline-btn')).toBeVisible();

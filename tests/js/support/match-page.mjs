@@ -91,7 +91,7 @@ export let timers;
 export let resized;
 
 export const press = (board, cell, pointerId = 1) => board.fire('pointerdown', { target: cell, pointerId, pointerType: 'touch' });
-export const release = (stage, pointerId = 1) => stage.fire('pointerup', { pointerId });
+export const release = (pointerId = 1, type = 'pointerup') => window.fire(type, { pointerId });
 
 export function tickTo(ms) {
     while (true) {
@@ -113,12 +113,12 @@ export function installPage() {
     });
     const define = (key, value) => Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
     define('document', { createElement: (tag) => new FakeElement(tag), activeElement: null });
-    define('window', {
+    define('window', Object.assign(new FakeElement('window'), {
         innerWidth: 1366,
         innerHeight: 641,
         matchMedia: () => ({ matches: window.innerHeight <= 480 && window.innerWidth >= window.innerHeight * 1.5 }),
         getComputedStyle: () => ({ getPropertyValue: () => '0px' }),
-    });
+    }));
     define('ResizeObserver', class {
         constructor(handler) { resized = handler; }
         observe() {}

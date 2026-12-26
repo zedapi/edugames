@@ -29,8 +29,7 @@ export const startRound = async (page) => {
     await page.locator('.free-game-app[data-screen="play"]').waitFor();
 };
 
-export const tapColor = async (page, right) => {
-    await page.clock.fastForward(1000);
+export const pressColor = async (page, right) => {
     const { x, y } = await page.evaluate((wanted) => {
         const tiles = [...document.querySelectorAll('#color-board .color-tile')];
         const colour = (tile) => tile.style.getPropertyValue('--tile-color');
@@ -44,6 +43,11 @@ export const tapColor = async (page, right) => {
         return { x: left + width / 2, y: top + height / 2 };
     }, right);
     await page.mouse.click(x, y);
+};
+
+export const tapColor = async (page, right) => {
+    await page.clock.fastForward(1000);
+    await pressColor(page, right);
 };
 
 export const memoryLevel = async (page) => {
@@ -69,14 +73,20 @@ export const shortFlagRound = (html) => html
     .replace('name="flags-count" value="20"', `name="flags-count" value="${FLAG_QUESTIONS}"`);
 
 export const tapFlag = async (page, right) => {
-    const code = await page.evaluate((wanted) => {
+    const open = await page.waitForFunction((wanted) => {
+        const options = [...document.querySelectorAll('.flag-option')];
+
+        if (document.getElementById('flags-picture').dataset.state !== 'shown' || options.length !== 4 || options.some(({ disabled }) => disabled)) {
+            return null;
+        }
+
         const shown = document.getElementById('flag-image').getAttribute('src');
         const answer = window.__FREE_GAME_CONFIG__.dataset.find(({ image }) => image === shown).code;
 
-        return [...document.querySelectorAll('.flag-option')].map((option) => option.dataset.optionCode)
+        return options.map((option) => option.dataset.optionCode)
             .find((option) => (option === answer) === wanted);
     }, right);
-    await page.locator(`.flag-option[data-option-code="${code}"]`).click();
+    await page.locator(`.flag-option[data-option-code="${await open.jsonValue()}"]`).click();
 };
 
 export const flagRound = async (page, answers) => {
