@@ -118,3 +118,10 @@ it('gives the long official names their common form in every language', function
     ['cg', ['uz' => 'Kongo (Brazzavil)', 'ru' => 'Конго (Браззавиль)', 'en' => 'Congo (Brazzaville)', 'de' => 'Kongo (Brazzaville)', 'es' => 'Congo (Brazzaville)']],
     ['cd', ['uz' => 'Kongo (Kinshasa)', 'ru' => 'Конго (Киншаса)', 'en' => 'Congo (Kinshasa)', 'de' => 'Kongo (Kinshasa)', 'es' => 'Congo (Kinshasa)']],
 ]);
+
+it('writes the Uzbek country names with the plain apostrophe', function (): void {
+    $names = array_column(app(FlagGameDatasetService::class)->forLocale('uz'), 'name', 'code');
+
+    expect($names['us'])->toBe("Amerika Qo'shma Shtatlari")
+        ->and(array_filter($names, fn (string $name): bool => preg_match('/[\x{2018}\x{2019}\x{02BB}\x{02BC}]/u', $name) === 1))->toBe([]);
+});

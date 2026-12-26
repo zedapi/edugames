@@ -61,6 +61,8 @@ class FlagGameDatasetService
         ],
     ];
 
+    private const CURLY_APOSTROPHES = ["\u{2018}", "\u{2019}", "\u{02BB}", "\u{02BC}"];
+
     private const PICTURES = 'assets/free-games/flags/world-c09927e';
 
     private ?array $cache = null;
@@ -109,7 +111,7 @@ class FlagGameDatasetService
             : '';
 
         if ($name !== '') {
-            return $name;
+            return $locale === 'uz' ? str_replace(self::CURLY_APOSTROPHES, "'", $name) : $name;
         }
 
         $fallback = class_exists(Locale::class)
