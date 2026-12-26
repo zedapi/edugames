@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import {
-    awaitMatchResult, awaitResult, flagRound, loseRound, openFreeGame, shortFlagRound, startMatch, startRound, tapColor,
+    awaitMatchResult, awaitResult, chooseMatch, flagRound, loseRound, openFreeGame, shortFlagRound, startMatch, startRound, tapColor,
 } from './support/free-game-round.mjs';
 
 const WINDOW = '#resultWindow';
@@ -160,22 +160,25 @@ test.describe('free games: the end of a round', () => {
 
         await page.keyboard.down('Enter');
         await expect(page.locator(WINDOW)).toBeHidden();
-        await expect(page.locator('.question-count-btn.is-active')).toBeFocused();
+        await expect(page.locator('#game-screen')).toBeVisible();
         await page.keyboard.down('Enter');
         await page.keyboard.up('Enter');
-        expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts nothing').toHaveLength(1);
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#game-screen')).toBeVisible();
+        expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts one round').toHaveLength(2);
         await expect(page.locator('#correct-val')).toHaveText('0');
         await expect(page.locator('#streak-val')).toHaveText('0');
-        await expect(page.locator('#q-number')).toHaveText(/1 .* 4$/);
+        await expect(page.locator('#q-number')).toHaveText('1 / 4');
         expect(errors).toEqual([]);
     });
 
     test('flags calls a round without a correct answer lost, with no record and nothing saved', async ({ page }) => {
         const { requests } = await openFlags(page);
         await startRound(page);
-        await page.clock.runFor(33_000);
+
+        for (let question = 0; question < 4; question += 1) {
+            await expect(page.locator('.flag-option:enabled')).toHaveCount(4);
+            await page.clock.runFor(8600);
+        }
+
         await awaitResult(page);
 
         await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'lost');
@@ -286,7 +289,7 @@ test.describe('free games: the end of a round', () => {
     for (const game of ['colors', 'memory']) {
         test(`${game} names the places of several players and leads to a new round or a new setup`, async ({ page }) => {
             await openFreeGame(page, { game, locale: 'de', size: [1366, 768] });
-            await page.locator('.mp-chip:has(input[name="mp-count"][value="2"])').click();
+            await chooseMatch(page);
             await page.locator('#mp-name-1').fill('Ada');
             await page.locator('#mp-name-2').fill('Bek');
             await startMatch(page);
@@ -303,7 +306,7 @@ test.describe('free games: the end of a round', () => {
             await page.setViewportSize({ width: 1366, height: 768 });
             await page.locator('#mp-result-again').click();
             await expect(page.locator(MATCH)).toBeHidden();
-            await expect(page.locator('.mp-panel')).toHaveCount(2);
+            await expect(page.locator('.match-panel')).toHaveCount(2);
             await awaitMatchResult(page);
             await page.locator('#mp-result-setup').click();
             await expect(page.locator(MATCH)).toBeHidden();

@@ -84,7 +84,7 @@ async function playMemory(page) {
 }
 
 async function playFlags(page) {
-    await tapControl(page, '.question-count-btn', { center: true });
+    await tapControl(page, '#ready-btn', { center: true });
     await expect(page.locator('#flag-options .flag-option').first()).toBeVisible();
 
     await driveUntilResult(page, 'flags', async () => {
