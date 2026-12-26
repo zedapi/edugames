@@ -380,6 +380,43 @@ html.dark[data-game-bg-active] .free-game-app[data-screen="abacus"] .free-game-s
     }
 }
 
+@media (min-width: 1600px) and (min-height: 800px) {
+    .ma-abacus-panel__total {
+        font-size: clamp(72px, 9dvh, 112px);
+    }
+
+    .ma-abacus-panel__tools {
+        gap: 32px;
+        padding-top: 24px;
+    }
+
+    .ma-abacus-rods__label,
+    .ma-abacus-clear {
+        font-size: 22px;
+    }
+
+    .ma-abacus-rods__btn {
+        width: 62px;
+        height: 62px;
+    }
+
+    .ma-abacus-clear {
+        height: 64px;
+        padding: 0 28px;
+    }
+
+    .ma-abacus-rods__count {
+        min-width: 44px;
+        font-size: 26px;
+    }
+
+    .ma-abacus-rods__btn svg,
+    .ma-abacus-clear svg {
+        width: 26px;
+        height: 26px;
+    }
+}
+
 @media (max-width: 479.98px) {
     .ma-abacus-panel__tools {
         justify-content: space-between;
