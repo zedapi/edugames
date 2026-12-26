@@ -177,7 +177,7 @@ class LibraryController extends Controller
             trim((string) $book->subject?->localizedName($locale)),
             GradeBadge::format(array_column($card['grades'], 'number'), $locale),
             (string) ($book->publish_year ?: ''),
-            $book->pages_count === null
+            (int) $book->pages_count < 1
                 ? null
                 : trans_choice('library.seo.pages', $book->pages_count, ['count' => $book->pages_count], $locale),
         ], static fn (?string $fact): bool => filled($fact)));
