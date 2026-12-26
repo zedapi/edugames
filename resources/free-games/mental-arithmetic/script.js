@@ -7,9 +7,11 @@ import { initViewControls } from '../shared/view-controls';
 import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { createResultWindow } from '../../js/lib/result-window.js';
 import { setSwitch } from '../../js/lib/settings-card.js';
+import { createSetupSteps } from '../../js/lib/setup-steps.js';
 import { generateSession, LIMITS } from './generator.js';
-import { createAbacus, createInteractiveAbacus, fitValue } from './abacus.js';
-import { STAGES, isStageNumber, matchesLegacyDefaults, matchesStage, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
+import { createAbacus } from './abacus.js';
+import { createAbacusScreen } from './abacus-screen.js';
+import { STAGES, isStageNumber, matchesLegacyDefaults, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -32,9 +34,8 @@ const HIGH_SCORE_KEY = 'edugames:free-games:mental-arithmetic:high-score';
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
 const ABACUS_KEY = 'edugames:free-games:mental-arithmetic:abacus';
-const ABACUS_WIDE_QUERY = '(min-width: 768px)';
-const ABACUS_RODS = Object.freeze({ narrow: 5, wide: 9 });
 const ADVANCE_GUARD_MS = 250;
+const ANSWER_DIGITS = 5;
 const CORRECT_HOLD_MS = 950;
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
 
@@ -55,6 +56,13 @@ const TEXT = Object.freeze({
     shownProgress: 'Shown :current of :total',
     answerPrompt: 'What is the result?',
     stageName: 'Stage :n',
+    stagesPassed: ':n of 3 passed',
+    modeSolo: 'Solo',
+    modeClass: 'Classroom',
+    opAdd: 'Addition',
+    opSub: 'Subtraction',
+    opMultiply: 'Multiplication',
+    opDivide: 'Division',
     modeAbacus: 'Abacus',
     rodLabel: 'Place value :place',
     digitChip: ':n-digit',
@@ -77,10 +85,14 @@ const TEXT = Object.freeze({
     lawFive: 'Brothers',
     lawTen: 'Friends',
     lawMix: 'Mixed',
-    comboUnavailable: 'This combination is too long or unsupported — pick another value.',
+    comboUnavailable: 'No example fits these choices. Take fewer numbers or another exercise type.',
     zoomReset: 'Reset zoom',
     scoreNotSaved: 'This result was not saved to the leaderboard. Check your connection and play again.',
     secondsShort: 's',
+    decimalMark: '.',
+    toStages: 'Stages',
+    toSetup: 'Back to setup',
+    settingsName: 'Settings',
     roundBlocked: 'Secure game start failed. Please reload and try again.',
     ...(FREE_GAME_CONFIG.i18n || {}),
 });
@@ -309,13 +321,12 @@ const boardEl = $('ma-board');
 const startBtn = $('ma-start-btn');
 const startHint = $('ma-start-hint');
 const startSummary = $('ma-start-summary');
-const footEl = $('ma-foot');
-const customToggle = $('ma-custom-toggle');
-const customPanel = $('ma-custom');
-const abacusPanel = $('ma-abacus-panel');
-const abacusBoard = $('ma-abacus-board');
-const abacusTotal = $('ma-abacus-total');
-const abacusClearBtn = $('ma-abacus-clear');
+const abacusOpenBtn = $('ma-abacus-open');
+const abacusScreen = createAbacusScreen({
+    group: tr('modeAbacus', 'Abacus'),
+    rod: (place) => formatText(tr('rodLabel', 'Place value :place'), { place }),
+    total: (value) => formatText(tr('abacusLabel', ':value on the abacus'), { value }),
+});
 const backControl = $('ma-back');
 const abortControl = $('ma-back-abort');
 
@@ -331,6 +342,7 @@ const answerEl = $('ma-answer');
 const answerPrompt = $('ma-answer-prompt');
 const answerInput = $('ma-answer-input');
 const keypad = $('ma-keypad');
+const okKey = $('ma-answer-ok');
 const feedbackEl = $('ma-feedback');
 const feedbackIcon = $('ma-feedback-icon');
 const feedbackTitle = $('ma-feedback-title');
@@ -359,6 +371,7 @@ const volLabel = $('ma-vol-label');
 const zoomOutBtn = $('ma-zoom-out');
 const zoomInBtn = $('ma-zoom-in');
 const zoomLabel = $('ma-zoom-label');
+const sizeRow = $('ma-size-row');
 const fullscreenBtn = $('ma-fullscreen');
 const viewControls = $('ma-view-controls');
 const viewSettingsBtn = $('ma-view-settings');
@@ -426,8 +439,10 @@ const CHAIN_OPS = ['add', 'sub', 'addsub'];
 const isChainOp = (op) => CHAIN_OPS.includes(op);
 
 let settings = { ...DEFAULT_SETTINGS };
+let setup = null;
+let abacusChosen = false;
+let ownDrill = null;
 let passedStages = [];
-let abacus = null;
 let abacusActive = false;
 let session = null;
 let runId = 0;
@@ -495,7 +510,7 @@ function loadSettings() {
     next.pause_ms = snapToPreset(next.pause_ms, PRESETS.pause_ms);
     next.soundEnabled = stored.soundEnabled !== false;
     next.volumePercent = Math.round(clampInt(stored.volumePercent, 0, 100, DEFAULT_SETTINGS.volumePercent) / 10) * 10;
-    next.zoomPercent = clampInt(stored.zoomPercent, 60, 150, DEFAULT_SETTINGS.zoomPercent);
+    next.zoomPercent = Math.round(clampInt(stored.zoomPercent, ZOOM.min, ZOOM.max, DEFAULT_SETTINGS.zoomPercent) / ZOOM.step) * ZOOM.step;
     // Optional "no repeat" memory for music; -1 (or out of range) means "no
     // previous track", so the first pick is uniform.
     next.lastMusicIndex = Number.isInteger(stored.lastMusicIndex)
@@ -585,17 +600,11 @@ function submissionSettings() {
 // Settings UI wiring.
 // ---------------------------------------------------------------------------
 function setStartHint(message) {
-    if (!startHint) return;
-    startHint.textContent = String(message || '');
-    startHint.hidden = !message;
-    if (footEl) footEl.dataset.alert = message ? 'true' : 'false';
+    setup?.say(String(message || ''));
 }
 
 function clearStartHint() {
-    if (!startHint) return;
-    startHint.textContent = '';
-    startHint.hidden = true;
-    if (footEl) footEl.dataset.alert = 'false';
+    setup?.say('');
 }
 
 // Trial generation guard: generateSession() throws for infeasible combos (e.g.
@@ -637,216 +646,220 @@ function probeCombo() {
     return feasible;
 }
 
+function drillIsBlocked() {
+    return !abacusChosen && settings.stage === null && !probeCombo();
+}
+
 function refreshComboFeasibility() {
-    const feasible = probeCombo();
-    if (startBtn) startBtn.disabled = !feasible;
-    if (feasible) clearStartHint();
-    else setStartHint(tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.'));
-    return feasible;
+    const refused = ['numbers', 'pace'].includes(setup?.current) && drillIsBlocked();
+    setup?.refuse(refused ? tr('comboUnavailable', 'No example fits these choices. Take fewer numbers or another exercise type.') : '');
+}
+
+function inputsNamed(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]`));
+}
+
+function checkInput(name, value) {
+    inputsNamed(name).forEach((el) => {
+        el.checked = el.value === String(value);
+    });
+}
+
+function selectedOps() {
+    return settings.operation === 'addsub' ? ['add', 'sub'] : [settings.operation];
 }
 
 function setOpsActive() {
-    const op = settings.operation;
-    const activeMap = {
-        add: op === 'add' || op === 'addsub',
-        sub: op === 'sub' || op === 'addsub',
-        multiply: op === 'multiply',
-        divide: op === 'divide',
-    };
-    document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
-        const active = !!activeMap[btn.dataset.op];
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const chosen = selectedOps();
+    inputsNamed('ma-op').forEach((el) => {
+        el.checked = chosen.includes(el.value);
     });
 }
 
-function setChipGroupActive(container, value) {
-    if (!container) return;
-    container.querySelectorAll('.ma-chip[data-value]').forEach((btn) => {
-        const active = Number(btn.dataset.value) === Number(value);
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
+function readFormulas(name) {
+    const chosen = inputsNamed(name).filter((el) => el.checked && el.value !== 'any').map((el) => Number(el.value));
+
+    return chosen.length ? chosen : 'any';
 }
 
-function readFormulaChips(container) {
-    const anyBtn = container.querySelector('[data-any]');
-    if (anyBtn && anyBtn.classList.contains('is-active')) return 'any';
-    const nums = Array.from(container.querySelectorAll('[data-formula].is-active'))
-        .map((b) => parseInt(b.dataset.formula, 10))
-        .filter((n) => Number.isFinite(n));
-    return nums.length ? nums : 'any';
-}
-
-function setFormulaChip(btn, active) {
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-}
-
-function applyFormulaChips(container, value) {
-    const anyBtn = container.querySelector('[data-any]');
-    const isAny = value === 'any' || !Array.isArray(value) || value.length === 0;
-    if (anyBtn) setFormulaChip(anyBtn, isAny);
-    container.querySelectorAll('[data-formula]').forEach((b) => {
-        const n = parseInt(b.dataset.formula, 10);
-        setFormulaChip(b, !isAny && Array.isArray(value) && value.includes(n));
+function applyFormulas(name, value) {
+    const chosen = Array.isArray(value) && value.length ? value.map(String) : ['any'];
+    inputsNamed(name).forEach((el) => {
+        el.checked = chosen.includes(el.value);
     });
 }
 
 function updateConditionalVisibility() {
     const chain = isChainOp(settings.operation);
-    document.querySelectorAll('.ma-addsub-only').forEach((el) => {
-        el.hidden = !chain;
+    const { law } = settings;
+    const shown = {
+        'ma-law-section': chain,
+        'ma-five-field': chain && (law === 'five' || law === 'mix'),
+        'ma-ten-field': chain && (law === 'ten' || law === 'mix'),
+        'ma-numbers-section': chain,
+    };
+    Object.entries(shown).forEach(([id, visible]) => {
+        const row = $(id);
+        if (row) row.hidden = !visible;
     });
-
-    if (chain) {
-        const lawSection = $('ma-law-section');
-        const fiveField = $('ma-five-field');
-        const tenField = $('ma-ten-field');
-        const numbersSection = $('ma-numbers-section');
-        if (lawSection) lawSection.hidden = false;
-        if (numbersSection) numbersSection.hidden = false;
-        if (fiveField) fiveField.hidden = !(settings.law === 'five' || settings.law === 'mix');
-        if (tenField) tenField.hidden = !(settings.law === 'ten' || settings.law === 'mix');
-    }
 
     // digit "3" is chain-op only; drop to 2 if an invalid state is left over.
     if (!chain && settings.digits > 2) {
         settings.digits = 2;
     }
-    setChipGroupActive($('ma-digits-chips'), settings.digits);
+    inputsNamed('ma-digits').forEach((el) => {
+        const option = el.closest('label');
+        if (option && el.value === '3') option.hidden = !chain;
+    });
+    checkInput('ma-digits', settings.digits);
 }
 
-// Segmented Rejim control: one shared hint line shows the copy for the selected
-// mode (the hint strings ride on data-attributes of the control container).
-function updateMethodHint() {
-    const group = document.querySelector('.ma-method');
-    const hintEl = $('ma-method-hint');
-    if (!group || !hintEl) return;
-    let hint = group.dataset.hintIndividual || '';
-    if (abacusActive) hint = group.dataset.hintAbacus || '';
-    else if (settings.method === 'group') hint = group.dataset.hintGroup || '';
-    hintEl.textContent = hint;
+function setupPath() {
+    if (abacusChosen) return ['mode', 'abacus'];
+
+    return settings.stage === null
+        ? ['mode', 'exercise', 'operations', 'numbers', 'pace']
+        : ['mode', 'exercise', 'stage'];
+}
+
+function refreshSetup() {
+    setup?.setPath(setupPath());
+    if (startBtn) startBtn.hidden = abacusChosen;
+    if (abacusOpenBtn) abacusOpenBtn.hidden = !abacusChosen;
+    refreshComboFeasibility();
+    updateStartSummary();
+}
+
+function openSetup({ focus = false } = {}) {
+    refreshSetup();
+    setup?.go(drillIsBlocked() ? 'numbers' : setup.last, { focus });
 }
 
 function applySettingsToUi() {
-    document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
-        el.checked = el.value === (abacusActive ? 'abacus' : settings.method);
-    });
-    updateMethodHint();
+    checkInput('ma-method', abacusChosen ? 'abacus' : settings.method);
     setOpsActive();
-    document.querySelectorAll('input[name="ma-law"]').forEach((el) => {
-        el.checked = el.value === settings.law;
-    });
-    applyFormulaChips($('ma-five-chips'), settings.fiveFormulas);
-    applyFormulaChips($('ma-ten-chips'), settings.tenFormulas);
-
-    setChipGroupActive($('ma-digits-chips'), settings.digits);
-    setChipGroupActive($('ma-numbers-chips'), settings.numbers);
-    setChipGroupActive($('ma-examples-chips'), settings.examples);
-    setChipGroupActive($('ma-pause-chips'), settings.pause_ms);
+    checkInput('ma-law', settings.law);
+    applyFormulas('ma-five', settings.fiveFormulas);
+    applyFormulas('ma-ten', settings.tenFormulas);
+    checkInput('ma-numbers', settings.numbers);
+    checkInput('ma-examples', settings.examples);
+    checkInput('ma-pause', settings.pause_ms);
 
     updateConditionalVisibility();
-    refreshComboFeasibility();
     applyStageToUi();
-    updateStartSummary();
+    refreshSetup();
     updateVolumeControls();
     fitStage();
     syncSoundButton();
 }
 
-function stageRadios() {
-    return Array.from(document.querySelectorAll('input[name="ma-stage"]'));
+function stagesOf(law) {
+    return STAGES.filter((stage) => stage.law === law);
 }
 
 function updateStageBadges() {
-    stageRadios().forEach((el) => {
-        const done = el.closest('.ma-stage-opt')?.querySelector('.ma-stage-opt__done');
+    document.querySelectorAll('[data-ma-passed]').forEach((el) => {
+        const passed = stagesOf(el.dataset.maPassed).filter(({ id }) => passedStages.includes(id)).length;
+        el.textContent = formatText(tr('stagesPassed', ':n of 3 passed'), { n: passed });
+        el.classList.toggle('is-complete', passed === 3);
+    });
+    inputsNamed('ma-stage').forEach((el) => {
+        const done = el.closest('label')?.querySelector('[data-ma-stage="done"]');
         if (done) done.hidden = !passedStages.includes(Number(el.value));
     });
 }
 
 function applyStageToUi() {
-    stageRadios().forEach((el) => {
-        el.checked = Number(el.value) === settings.stage;
+    checkInput('ma-exercise', settings.stage === null ? 'custom' : settings.law);
+    const stages = stagesOf(settings.law);
+    inputsNamed('ma-stage').forEach((el, index) => {
+        const stage = stages[index];
+        const card = el.closest('label');
+        el.value = String(stage.id);
+        el.checked = stage.id === settings.stage;
+        const words = {
+            num: stage.id,
+            name: formatText(tr('stageName', 'Stage :n'), { n: stage.id }),
+            numbers: formatText(tr('stageNumbers', ':n numbers'), { n: stage.numbers }),
+            pace: `${formatText(tr('digitChip', ':n-digit'), { n: stage.digits })} · ${formatPause(stage.pause_ms)}`,
+        };
+        Object.entries(words).forEach(([part, text]) => {
+            card.querySelector(`[data-ma-stage="${part}"]`).textContent = String(text);
+        });
     });
     updateStageBadges();
 }
 
 function selectStage(n) {
     if (!isStageNumber(n)) return;
+    if (settings.stage === null) ownDrill = ownDrillOf(settings);
     settings.stage = n;
     Object.assign(settings, stageSettings(n));
     applySettingsToUi();
     saveSettings();
 }
 
-function reconcileStage() {
-    if (settings.stage === null || matchesStage(settings, settings.stage)) return false;
-    settings.stage = null;
-    applyStageToUi();
-    updateStartSummary();
+function ownDrillOf(source) {
+    return Object.fromEntries(Object.keys(stageSettings(1)).map((key) => [key, source[key]]));
+}
 
-    return true;
+function selectExercise(value) {
+    if (value === 'custom') {
+        if (settings.stage === null) return;
+        Object.assign(settings, ownDrill ?? {}, { stage: null });
+        applySettingsToUi();
+        saveSettings();
+
+        return;
+    }
+    const stages = stagesOf(value).map(({ id }) => id);
+    if (stages.includes(settings.stage)) return;
+    selectStage(stages.find((id) => !passedStages.includes(id)) ?? stages[0]);
 }
 
 function commitCustomChange() {
-    readSettingsFromUi();
-    if (reconcileStage()) saveSettings();
-}
-
-function abacusRods() {
-    return window.matchMedia?.(ABACUS_WIDE_QUERY).matches ? ABACUS_RODS.wide : ABACUS_RODS.narrow;
-}
-
-function renderAbacusTotal(value) {
-    if (abacusTotal) abacusTotal.textContent = String(value);
-    if (abacusClearBtn) abacusClearBtn.setAttribute('aria-disabled', value === 0 ? 'true' : 'false');
-}
-
-function mountAbacus() {
-    if (!abacusBoard) return;
-    const rods = abacusRods();
-    if (abacus && abacus.rods === rods) return;
-    const carried = abacus ? fitValue(abacus.getValue(), rods) : 0;
-    const next = createInteractiveAbacus({
-        rods,
-        onChange: renderAbacusTotal,
-        labels: {
-            group: tr('modeAbacus', 'Abacus'),
-            rod: (place) => formatText(tr('rodLabel', 'Place value :place'), { place }),
-        },
-    });
-    next.setValue(carried);
-    abacusBoard.replaceChildren(next.element);
-    abacusPanel?.style.setProperty('--ma-abacus-ratio', next.ratio.toFixed(4));
-    abacus = next;
-    renderAbacusTotal(carried);
+    updateConditionalVisibility();
+    refreshSetup();
+    saveSettings();
 }
 
 function setAbacusMode(on) {
+    const leaving = abacusActive && !on;
     abacusActive = on;
-    if (settingsPanel) settingsPanel.dataset.mode = on ? 'abacus' : 'drill';
-    if (abacusPanel) abacusPanel.hidden = !on;
-    if (on) mountAbacus();
-    updateMethodHint();
-}
-
-function setCustomOpen(open) {
-    if (customToggle) customToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (customPanel) customPanel.hidden = !open;
+    saveAbacusActive(on);
+    if (on) {
+        abortRun();
+        showAbacus();
+    } else if (leaving) {
+        showSettings();
+    }
 }
 
 function formatPause(ms) {
-    return `${ms / 1000}\u00a0${tr('secondsShort', 's')}`;
+    return `${String(ms / 1000).replace('.', tr('decimalMark', '.'))}\u00a0${tr('secondsShort', 's')}`;
+}
+
+function drillName() {
+    if (settings.stage !== null) {
+        const technique = { simple: 'lawSimple', five: 'lawFive', ten: 'lawTen', mix: 'lawMix' }[settings.law];
+
+        return `${tr(technique, '')} · ${formatText(tr('stageName', ':n'), { n: settings.stage })}`;
+    }
+    const names = { add: 'opAdd', sub: 'opSub', multiply: 'opMultiply', divide: 'opDivide' };
+
+    return selectedOps().map((op) => tr(names[op], '')).join(', ');
 }
 
 function updateStartSummary() {
     if (!startSummary) return;
+    if (abacusChosen) {
+        startSummary.replaceChildren();
+
+        return;
+    }
     const sub = submissionSettings();
-    const chain = isChainOp(sub.operation);
     const text = formatText(
-        chain ? tr('sessionSummary', '') : tr('sessionSummaryPair', ''),
+        isChainOp(sub.operation) ? tr('sessionSummary', '') : tr('sessionSummaryPair', ''),
         {
             examples: sub.examples,
             numbers: sub.numbers,
@@ -854,151 +867,99 @@ function updateStartSummary() {
             pause: formatPause(sub.pause_ms),
         },
     );
-    startSummary.textContent = settings.stage
-        ? `${formatText(tr('stageName', ':n'), { n: settings.stage })} · ${text}`
-        : text;
+    const mode = settings.method === 'group' ? tr('modeClass', '') : tr('modeSolo', '');
+    const drill = document.createElement('strong');
+    drill.textContent = `${mode} · ${drillName()}`.replaceAll(' · ', '\u00a0· ');
+    const details = document.createElement('span');
+    details.textContent = text.replaceAll(': ', ':\u00a0').replaceAll(' · ', '\u00a0· ');
+    startSummary.replaceChildren(drill, details);
 }
 
 function readSettingsFromUi() {
-    const method = document.querySelector('input[name="ma-method"]:checked');
-    if (method && method.value !== 'abacus') settings.method = method.value === 'group' ? 'group' : 'individual';
-    updateMethodHint();
-
-    const law = document.querySelector('input[name="ma-law"]:checked');
-    settings.law = law && ['simple', 'five', 'ten', 'mix'].includes(law.value) ? law.value : 'simple';
-
-    settings.fiveFormulas = readFormulaChips($('ma-five-chips'));
-    settings.tenFormulas = readFormulaChips($('ma-ten-chips'));
-
-    // numbers / examples / pause_ms / digits / operation are chip-driven and set
-    // directly by their click handlers, so they are not re-read here. Sound is
-    // controlled solely by the toolbar toggle (no settings checkbox).
+    const method = inputsNamed('ma-method').find((el) => el.checked)?.value;
+    if (method === 'individual' || method === 'group') settings.method = method;
     if (!isChainOp(settings.operation) && settings.digits > 2) settings.digits = 2;
 
     syncSoundButton();
-    refreshComboFeasibility();
-    updateStartSummary();
+    refreshSetup();
     saveSettings();
 }
 
 function wireSettingsControls() {
-    document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
+    inputsNamed('ma-method').forEach((el) => {
         el.addEventListener('change', () => {
-            if (el.value === 'abacus') {
-                setAbacusMode(true);
-                saveAbacusActive(true);
-                return;
-            }
-            setAbacusMode(false);
-            saveAbacusActive(false);
+            abacusChosen = el.value === 'abacus';
             readSettingsFromUi();
         });
     });
 
-    abacusClearBtn?.addEventListener('click', () => {
-        if (abacusClearBtn.getAttribute('aria-disabled') === 'true') return;
-        abacus?.clear();
+    abacusOpenBtn?.addEventListener('click', () => setAbacusMode(true));
+
+    inputsNamed('ma-exercise').forEach((el) => {
+        el.addEventListener('change', () => selectExercise(el.value));
     });
 
-    const wideQuery = window.matchMedia?.(ABACUS_WIDE_QUERY);
-    wideQuery?.addEventListener?.('change', () => {
-        if (abacusActive) mountAbacus();
-    });
-
-    document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
-        btn.addEventListener('click', () => onOpChipClick(btn.dataset.op));
-    });
-
-    document.querySelectorAll('input[name="ma-law"]').forEach((el) => {
-        el.addEventListener('change', () => {
-            settings.law = el.value;
-            updateConditionalVisibility();
-            commitCustomChange();
-        });
-    });
-
-    wireFormulaChips($('ma-five-chips'));
-    wireFormulaChips($('ma-ten-chips'));
-
-    document.querySelectorAll('#ma-digits-chips .ma-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            if (btn.hidden) return;
-            settings.digits = Number(btn.dataset.value) || 1;
-            setChipGroupActive($('ma-digits-chips'), settings.digits);
-            commitCustomChange();
-        });
-    });
-
-    stageRadios().forEach((el) => {
+    inputsNamed('ma-stage').forEach((el) => {
         el.addEventListener('change', () => selectStage(Number(el.value)));
     });
 
-    customToggle?.addEventListener('click', () => setCustomOpen(customToggle.getAttribute('aria-expanded') !== 'true'));
+    inputsNamed('ma-op').forEach((el) => {
+        el.addEventListener('change', () => toggleOperation(el.value));
+    });
 
-    wirePresetChips('ma-numbers-chips', 'numbers');
-    wirePresetChips('ma-examples-chips', 'examples');
-    wirePresetChips('ma-pause-chips', 'pause_ms');
+    inputsNamed('ma-law').forEach((el) => {
+        el.addEventListener('change', () => {
+            settings.law = el.value;
+            commitCustomChange();
+        });
+    });
+
+    wireFormulas('ma-five', 'fiveFormulas');
+    wireFormulas('ma-ten', 'tenFormulas');
+    wirePresets('ma-digits', 'digits');
+    wirePresets('ma-numbers', 'numbers');
+    wirePresets('ma-examples', 'examples');
+    wirePresets('ma-pause', 'pause_ms');
 }
 
-// Operation chips: Qo'shish (add) and Ayirish (sub) are a multi-selectable
-// family (both on => 'addsub'); Ko'paytirish (multiply) and Bo'lish (divide) are
-// exclusive single choices. At least one chip is always selected — clicking the
-// last active add/sub chip is a no-op rather than clearing the selection.
-function onOpChipClick(op) {
-    const cur = settings.operation;
+// Qo'shish (add) and Ayirish (sub) are a multi-selectable family (both on =>
+// 'addsub'); Ko'paytirish (multiply) and Bo'lish (divide) are exclusive single
+// choices. At least one is always selected: the last one cannot be cleared.
+function toggleOperation(op) {
     if (op === 'multiply' || op === 'divide') {
         settings.operation = op;
     } else {
-        const fromChain = isChainOp(cur);
-        let addOn = fromChain && (cur === 'add' || cur === 'addsub');
-        let subOn = fromChain && (cur === 'sub' || cur === 'addsub');
-        if (!fromChain) {
-            // coming from multiply/divide: start the family at just this chip.
-            addOn = op === 'add';
-            subOn = op === 'sub';
-        } else if (op === 'add') {
-            addOn = !addOn;
-        } else {
-            subOn = !subOn;
-        }
-        if (!addOn && !subOn) return; // keep the last selected chip active
-        settings.operation = addOn && subOn ? 'addsub' : (addOn ? 'add' : 'sub');
+        const family = selectedOps().filter((name) => name === 'add' || name === 'sub');
+        const next = family.includes(op) ? family.filter((name) => name !== op) : [...family, op];
+        if (next.length) settings.operation = next.length === 2 ? 'addsub' : next[0];
     }
     setOpsActive();
-    updateConditionalVisibility();
     commitCustomChange();
 }
 
-function wirePresetChips(containerId, key) {
-    const container = $(containerId);
-    if (!container) return;
-    container.querySelectorAll('.ma-chip[data-value]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const value = Number(btn.dataset.value);
-            if (!Number.isFinite(value)) return;
-            settings[key] = value;
-            setChipGroupActive(container, value);
+function wirePresets(name, key) {
+    inputsNamed(name).forEach((el) => {
+        el.addEventListener('change', () => {
+            settings[key] = Number(el.value);
             commitCustomChange();
         });
     });
 }
 
-function wireFormulaChips(container) {
-    if (!container) return;
-    container.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const anyBtn = container.querySelector('[data-any]');
-            if (btn.dataset.any) {
-                container.querySelectorAll('[data-formula]').forEach((b) => setFormulaChip(b, false));
-                setFormulaChip(btn, true);
-            } else {
-                setFormulaChip(btn, !btn.classList.contains('is-active'));
-                if (anyBtn) setFormulaChip(anyBtn, false);
-                const anySelected = container.querySelector('[data-formula].is-active');
-                if (!anySelected && anyBtn) setFormulaChip(anyBtn, true);
-            }
+function wireFormulas(name, key) {
+    inputsNamed(name).forEach((el) => {
+        el.addEventListener('change', () => {
+            settings[key] = el.value === 'any' ? 'any' : readFormulas(name);
+            applyFormulas(name, settings[key]);
             commitCustomChange();
         });
+    });
+}
+
+function mountSamples() {
+    document.querySelectorAll('[data-ma-sample]').forEach((host) => {
+        const value = Number(host.dataset.maSample);
+        host.replaceChildren(createAbacus({ value, rods: value > 99 ? 3 : 2, decorative: true, showDigits: false }));
     });
 }
 
@@ -1006,10 +967,10 @@ function wireFormulaChips(container) {
 // Screen switching.
 // ---------------------------------------------------------------------------
 // One screen is mounted at a time. data-screen drives the shell's scroll mode,
-// the pinned counter and the identity control, so CSS never has to guess which
-// surface the fitter is measuring.
+// the pinned counter and the identity control.
 function setScreen(name) {
     if (appRoot) {
+        if (appRoot.dataset.screen !== name) window.scrollTo?.(0, 0);
         appRoot.dataset.screen = name;
         // The play screen describes the running session, the settings screen the chips.
         appRoot.dataset.method = name === 'play' && session ? session.method : settings.method;
@@ -1018,27 +979,35 @@ function setScreen(name) {
 }
 
 function showSettings() {
+    abacusScreen.close();
     if (settingsPanel) settingsPanel.hidden = false;
     if (stage) stage.hidden = true;
     hideAllStageScreens();
     setScreen('settings');
     updateBackControl(false);
-    clearAutoFitZoom();
     fitStage();
+    openSetup();
+}
+
+function showAbacus() {
+    if (settingsPanel) settingsPanel.hidden = true;
+    if (stage) stage.hidden = true;
+    hideAllStageScreens();
+    setScreen('abacus');
+    updateBackControl(true);
+    fitStage();
+    abacusScreen.open();
+    shellEl?.focus({ preventScroll: true });
 }
 
 function showStage() {
+    abacusScreen.close();
     if (settingsPanel) settingsPanel.hidden = true;
     if (stage) stage.hidden = false;
     setScreen('play');
     updateBackControl(true);
-    armAutoFitZoom();
-    if (stage) stage.style.transition = 'none';
+    measureSession();
     fitStage();
-    if (stage) {
-        void stage.offsetWidth;
-        stage.style.transition = '';
-    }
     shellEl?.focus({ preventScroll: true });
 }
 
@@ -1051,7 +1020,11 @@ function isStageActive() {
 // aborts (stop timers/audio, exit fullscreen) without navigating.
 function updateBackControl(inSession) {
     if (backControl) backControl.hidden = inSession;
-    if (abortControl) abortControl.hidden = !inSession;
+    if (!abortControl) return;
+    const target = !abacusActive && session?.stage ? tr('toStages', 'Stages') : tr('toSetup', 'Back to setup');
+    abortControl.hidden = !inSession;
+    abortControl.setAttribute('aria-label', target);
+    abortControl.setAttribute('title', target);
 }
 
 function hideAllStageScreens() {
@@ -1065,7 +1038,6 @@ function showScreen(name) {
     const map = { countdown: countdownEl, flash: flashEl, answer: answerEl, feedback: feedbackEl, ask: askEl, reveal: revealEl };
     const el = map[name];
     if (el) el.hidden = false;
-    scheduleFit();
 }
 
 // ---------------------------------------------------------------------------
@@ -1085,15 +1057,28 @@ function chainString(example) {
     if (example.op === 'divide') return `${example.a} ÷ ${example.b} = ${example.answer}`;
     const parts = example.terms.map((t, i) => {
         if (i === 0) return String(t);
-        return t < 0 ? ` − ${Math.abs(t)}` : ` + ${t}`;
+        return t < 0 ? ` −\u00a0${Math.abs(t)}` : ` +\u00a0${t}`;
     });
-    return `${parts.join('')} = ${example.answer}`;
+    return `${parts.join('')} =\u00a0${example.answer}`;
+}
+
+const GLYPH_WIDTH = Object.freeze({ ' ': 0.42, '+': 0.9, '−': 0.9, '×': 0.9, '÷': 0.9 });
+
+function digitWidths(text) {
+    return Array.from(text).reduce((sum, glyph) => sum + (GLYPH_WIDTH[glyph] ?? 1), 0);
+}
+
+function measureSession() {
+    const examples = session?.examples ?? [];
+    if (!stage || examples.length === 0) return;
+    const widest = (texts) => Math.max(...texts.map(digitWidths)).toFixed(2);
+    stage.style.setProperty('--ma-chars', widest(examples.flatMap((example) => termParts(example).map(({ text }) => text))));
+    stage.style.setProperty('--ma-answer-chars', widest(examples.map(({ answer }) => String(answer))));
 }
 
 function renderTerm(part) {
     termEl.textContent = part.text;
     termEl.classList.toggle('is-negative', part.negative);
-    termEl.classList.toggle('is-expr', /[×÷]/.test(part.text));
     termEl.classList.remove('is-pop');
     void termEl.offsetWidth;
     termEl.classList.add('is-pop');
@@ -1121,6 +1106,7 @@ function showAbacusImage(host, value, { decorative = false, showDigits = true } 
 function buildDots(count) {
     if (!dotsEl) return;
     dotsEl.innerHTML = '';
+    dotsEl.style.setProperty('--ma-dots', String(count));
     for (let i = 0; i < count; i++) {
         const dot = document.createElement('span');
         dot.className = 'ma-dot';
@@ -1166,6 +1152,7 @@ function updateProgress(index, total) {
 async function runCountdown(my) {
     showScreen('countdown');
     const goText = tr('go', 'Go');
+    countdownEl.style.setProperty('--ma-word', String(goText.length));
     const steps = ['3', '2', '1', goText];
     for (const step of steps) {
         if (my !== runId) return;
@@ -1186,6 +1173,7 @@ async function flashExample(my, example, index, total) {
     if (flashAbacus) flashAbacus.hidden = !withAbacus;
     buildDots(parts.length);
     const gap = Math.min(80, settings.pause_ms * 0.1);
+    flashEl.classList.toggle('has-abacus', withAbacus);
 
     for (let i = 0; i < parts.length; i++) {
         if (my !== runId) return;
@@ -1207,7 +1195,7 @@ function askAnswer(my) {
         pendingAnswerResolve = resolve;
         showScreen('answer');
         answerPrompt.textContent = tr('answerPrompt', 'Enter the answer:');
-        answerInput.value = '';
+        setAnswer('');
         exampleStartAt = performance.now();
         setTimeout(() => {
             if (my === runId) answerInput.focus();
@@ -1306,6 +1294,7 @@ async function showFeedback(my, example, userAnswer, correct) {
     playSound(sounds.wrong);
     feedbackGiven.textContent = String(userAnswer);
     feedbackAnswer.textContent = String(example.answer);
+    feedbackTiles.style.setProperty('--ma-value-chars', String(Math.max(feedbackGiven.textContent.length, feedbackAnswer.textContent.length)));
     feedbackChain.textContent = chainString(example);
     await waitForAdvance(feedbackNext);
 }
@@ -1318,7 +1307,6 @@ async function revealGroupAnswer(my, example, last) {
     if (my !== runId) return;
     showScreen('reveal');
     revealValue.textContent = String(example.answer);
-    revealValue.classList.toggle('is-long', String(example.answer).length >= 4);
     showAbacusImage(revealAbacus, example.answer);
     revealChain.textContent = chainString(example);
     if (revealNextLabel) revealNextLabel.textContent = last ? tr('finish', 'Finish') : tr('nextExample', 'Next example');
@@ -1496,6 +1484,8 @@ function finishSession(my) {
     if (nextBtn) nextBtn.hidden = !upcoming;
     const againBtn = $('ma-again-btn');
     againBtn?.classList.toggle('game-result__action--main', !upcoming);
+    const wayBack = $('ma-to-settings-label');
+    if (wayBack) wayBack.textContent = session?.stage ? tr('toStages', 'Stages') : tr('settingsName', 'Settings');
 
     renderReview(individual);
     setNewRecordText(false);
@@ -1629,14 +1619,15 @@ async function startGame() {
         showSettings();
         if (startBtn) startBtn.disabled = true;
         stopMusic();
-        setStartHint(tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.'));
+        setStartHint(tr('comboUnavailable', 'No example fits these choices. Take fewer numbers or another exercise type.'));
         return;
     }
 
     if (settings.method === 'individual') {
         try {
-            await startServerRound(submissionSettings());
+            await startServerRound(submissionSettings(), my);
         } catch (error) {
+            if (my !== runId) return;
             startBtn.disabled = false;
             showSettings();
             stopMusic();
@@ -1688,9 +1679,14 @@ function backToSettings() {
             document.exitFullscreen();
         } catch (e) { /* ignore */ }
     }
-    showSettings();
+    if (abacusActive) {
+        setAbacusMode(false);
+        applySettingsToUi();
+    } else {
+        showSettings();
+    }
     updateHighScoreDisplay();
-    startBtn?.focus({ preventScroll: true });
+    (abacusChosen ? abacusOpenBtn : startBtn)?.focus({ preventScroll: true });
 }
 
 function playAgain() {
@@ -1714,7 +1710,7 @@ function playNextStage() {
 // The settings travel with the round start, not with the submit: the server
 // binds them there and recomputes the score from its own copy, so the tier it
 // returns is the one the result will be judged against.
-async function startServerRound(sub) {
+async function startServerRound(sub, my) {
     if (!ROUND_ENDPOINT) return true;
 
     const { response, data } = await sendFreeGameRequest({
@@ -1736,6 +1732,8 @@ async function startServerRound(sub) {
         error.nameRefused = usernameRefusal(response?.status, data);
         throw error;
     }
+
+    if (my !== runId) return false;
 
     mentalRoundToken = String(data.round_token || '');
     armGuestGate(data);
@@ -1839,113 +1837,17 @@ async function submitScore(durationSeconds, previousBestScore) {
 }
 
 // ---------------------------------------------------------------------------
-// Zoom + fullscreen.
-//
-// The shell measures, the stage scales, nothing else moves. --game-scale is
-// fit-to-shell times the user's zoom, and the zoom ceiling is recomputed from
-// whatever headroom the fit left over, so zooming in can never push the board
-// past the shell it lives in. Mirrors baraban's board fitter.
+// Size.
 // ---------------------------------------------------------------------------
-const ZOOM = Object.freeze({ min: 60, max: 150, fullscreenMax: 220, step: 10 });
-
-let zoomMaxPercent = ZOOM.max;
-let fitScheduled = false;
-// The session zoom, held apart from settings.zoomPercent on purpose: saveSettings()
-// serialises the whole settings object, so storing it here would persist a fitted
-// (or fullscreen-era) value as the player's own preference.
-let autoFitZoom = null;
-
-function isFlowLayout() {
-    if (!appRoot) return true;
-    return window.getComputedStyle(appRoot).getPropertyValue('--ma-flow').trim() === '1';
-}
-
-function effectiveZoomPercent() {
-    return autoFitZoom ?? settings.zoomPercent;
-}
-
-// Only a player who has never moved the zoom gets the fit handed to them; below
-// the flow breakpoint nothing scales, so an override there would label a board
-// that never changed size.
-function armAutoFitZoom() {
-    if (isFlowLayout()) return;
-    if (settings.zoomPercent !== DEFAULT_SETTINGS.zoomPercent) return;
-    autoFitZoom = zoomMaxPercent;
-}
-
-function clearAutoFitZoom() {
-    autoFitZoom = null;
-}
+const ZOOM = Object.freeze({ min: 50, max: 100, step: 10, leastSide: 480 });
 
 function fitStage() {
     if (!shellEl || !stage) return;
-
-    // Phones run the fluid flow board: scaling a 1000px canvas onto a 360px
-    // screen would leave the keypad untappable, which is what flow removes.
-    if (stage.hidden || isFlowLayout()) {
-        stage.style.setProperty('--game-scale', '1');
-        setStageMargin('0px');
-        zoomMaxPercent = ZOOM.max;
-        clearAutoFitZoom();
-        updateZoomControls();
-        return;
-    }
-
-    const shellStyle = window.getComputedStyle(shellEl);
-    const padX = parseFloat(shellStyle.paddingLeft || '0') + parseFloat(shellStyle.paddingRight || '0');
-    const padY = parseFloat(shellStyle.paddingTop || '0') + parseFloat(shellStyle.paddingBottom || '0');
-    const availW = Math.max(0, shellEl.clientWidth - padX);
-    const availH = Math.max(0, shellEl.clientHeight - padY);
-    // offsetWidth/offsetHeight report the untransformed layout box, so the
-    // intrinsic canvas can be measured without first resetting --game-scale --
-    // which would restart the transition on every fit.
-    const measured = boardEl || stage;
-    const baseW = measured.offsetWidth || 1;
-    const baseH = measured.offsetHeight || 1;
-
-    const maxFitScale = Math.min(availW / baseW, availH / baseH);
-    const fitScale = Math.min(maxFitScale, 1);
-    const headroomPercent = Math.floor((maxFitScale / Math.max(fitScale, 0.0001)) * 100 + 0.0001);
-    const ceiling = document.fullscreenElement ? ZOOM.fullscreenMax : ZOOM.max;
-    zoomMaxPercent = Math.max(ZOOM.min, Math.min(ceiling, headroomPercent));
-
-    if (autoFitZoom !== null) {
-        // Snapped down to the manual step, and never above the containment ceiling.
-        autoFitZoom = Math.max(ZOOM.min, Math.floor(zoomMaxPercent / ZOOM.step) * ZOOM.step);
-    } else {
-        const clamped = Math.min(zoomMaxPercent, Math.max(ZOOM.min, settings.zoomPercent));
-        if (clamped !== settings.zoomPercent) {
-            settings.zoomPercent = clamped;
-            saveSettings();
-        }
-    }
-
-    const finalScale = fitScale * (effectiveZoomPercent() / 100);
-    stage.style.setProperty('--game-scale', finalScale.toFixed(4));
-    // A scaled element keeps its unscaled layout box, which would leave the shell
-    // centring the design height instead of what is actually drawn. Trimming the
-    // difference makes the visual box the layout box.
-    setStageMargin(`${Math.round(baseH * (finalScale - 1))}px`);
+    const box = stage.hidden ? shellEl : boardEl;
+    const sizeable = Math.min(box.clientWidth, box.clientHeight) >= ZOOM.leastSide;
+    if (sizeRow) sizeRow.hidden = !sizeable;
+    stage.style.setProperty('--ma-size', String(sizeable ? settings.zoomPercent / 100 : 1));
     updateZoomControls();
-}
-
-// The stage lives inside the observed shell, so an unconditional write re-sizes the
-// box that triggered the fit. Writing only a changed value lets the loop settle.
-function setStageMargin(value) {
-    if (stage && stage.style.marginBottom !== value) {
-        stage.style.marginBottom = value;
-    }
-}
-
-// Coalesces the observer's notifications into one fit per frame, which is what keeps
-// a layout-triggered resize from re-entering the callback that caused it.
-function scheduleFit() {
-    if (fitScheduled) return;
-    fitScheduled = true;
-    requestAnimationFrame(() => {
-        fitScheduled = false;
-        fitStage();
-    });
 }
 
 function setLabelNum(label, text) {
@@ -1953,35 +1855,15 @@ function setLabelNum(label, text) {
 }
 
 function updateZoomControls() {
-    const percent = effectiveZoomPercent();
+    const percent = settings.zoomPercent;
     setLabelNum(zoomLabel, `${percent}%`);
     if (zoomOutBtn) zoomOutBtn.disabled = percent <= ZOOM.min;
-    if (zoomInBtn) zoomInBtn.disabled = percent >= zoomMaxPercent;
+    if (zoomInBtn) zoomInBtn.disabled = percent >= ZOOM.max;
 }
 
-// A percent above the windowed ceiling is only reachable in fullscreen; it is
-// persisted anyway and clamped back by loadSettings on the next visit.
 function setZoom(percent) {
-    // The fitted value was never stored, so the first manual press has to claim
-    // the control even when it lands on the same number.
-    const wasAutoFit = autoFitZoom !== null;
-    clearAutoFitZoom();
-    const next = Math.min(zoomMaxPercent, Math.max(ZOOM.min, Math.round(percent / ZOOM.step) * ZOOM.step));
-    if (next === settings.zoomPercent && !wasAutoFit) {
-        updateZoomControls();
-        return;
-    }
-    settings.zoomPercent = next;
+    settings.zoomPercent = clampInt(Math.round(percent / ZOOM.step) * ZOOM.step, ZOOM.min, ZOOM.max, DEFAULT_SETTINGS.zoomPercent);
     saveSettings();
-    fitStage();
-}
-
-// The only reset control returns to the fit, not to a literal 100%, so it does
-// not fight the size the session opened at.
-function resetZoom() {
-    settings.zoomPercent = DEFAULT_SETTINGS.zoomPercent;
-    saveSettings();
-    armAutoFitZoom();
     fitStage();
 }
 
@@ -2044,10 +1926,9 @@ function wireViewControls() {
     volDownBtn?.addEventListener('click', () => setVolume(settings.volumePercent - 10));
     volUpBtn?.addEventListener('click', () => setVolume(settings.volumePercent + 10));
 
-    // Zoom controls (unchanged logic)
-    zoomOutBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() - 10));
-    zoomInBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() + 10));
-    zoomLabel?.addEventListener('dblclick', () => resetZoom());
+    zoomOutBtn?.addEventListener('click', () => setZoom(settings.zoomPercent - ZOOM.step));
+    zoomInBtn?.addEventListener('click', () => setZoom(settings.zoomPercent + ZOOM.step));
+    zoomLabel?.addEventListener('dblclick', () => setZoom(ZOOM.max));
     zoomLabel?.setAttribute('title', tr('zoomReset', 'Reset zoom'));
 
     viewCard = initViewControls({
@@ -2056,7 +1937,6 @@ function wireViewControls() {
         panel: zoomGroup,
         fullscreenButton: fullscreenBtn,
         fullscreenTarget,
-        onFullscreenChange: fitStage,
     });
     resultUi = createResultWindow(resultWindow, {
         layerAbove: () => modalLayerIsOpen() || viewCard.isOpen,
@@ -2069,8 +1949,10 @@ function wireViewControls() {
 // ---------------------------------------------------------------------------
 // Answer input wiring.
 // ---------------------------------------------------------------------------
-function sanitizeAnswerInput() {
-    answerInput.value = String(answerInput.value || '').replace(/[^0-9]/g, '');
+function setAnswer(text) {
+    const digits = String(text || '').replace(/[^0-9]/g, '').slice(0, ANSWER_DIGITS);
+    if (answerInput.value !== digits) answerInput.value = digits;
+    okKey?.setAttribute('aria-disabled', digits === '' ? 'true' : 'false');
 }
 
 function pressKey(key) {
@@ -2080,10 +1962,10 @@ function pressKey(key) {
         return;
     }
     if (key === 'del') {
-        answerInput.value = String(answerInput.value || '').slice(0, -1);
+        setAnswer(answerInput.value.slice(0, -1));
         return;
     }
-    answerInput.value = String(answerInput.value || '') + key;
+    setAnswer(answerInput.value + key);
 }
 
 function wireAnswerControls() {
@@ -2091,7 +1973,7 @@ function wireAnswerControls() {
         btn.addEventListener('click', () => pressKey(btn.dataset.key));
     });
 
-    answerInput?.addEventListener('input', sanitizeAnswerInput);
+    answerInput?.addEventListener('input', () => setAnswer(answerInput.value));
     answerInput?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -2477,6 +2359,7 @@ function onDevToolsDetected(reason = 'unknown') {
 // ---------------------------------------------------------------------------
 function init() {
     passedStages = loadPassedStages();
+    const returning = Object.keys(readStoredSettings()).length > 0;
     settings = loadSettings();
 
     nameModalUi = initFreeGamePage({
@@ -2492,13 +2375,11 @@ function init() {
         onCloseRequest: () => closeLeaderboardModal(),
     });
 
-    applySettingsToUi();
-    setCustomOpen(settings.stage === null);
+    setup = createSetupSteps(settingsPanel, { path: setupPath(), alert: startHint, onStep: refreshComboFeasibility });
+    mountSamples();
     wireSettingsControls();
-    if (loadAbacusActive()) {
-        setAbacusMode(true);
-        applySettingsToUi();
-    }
+    abacusChosen = loadAbacusActive();
+    applySettingsToUi();
     wireAnswerControls();
     wireAdvanceControls();
     wireViewControls();
@@ -2529,24 +2410,18 @@ function init() {
         }
     });
 
-    // The shell is the measured box, so observe it rather than the window: it
-    // also changes on rotation, on the consent banner dismissal and when the
-    // browser chrome collapses, none of which fire a useful resize.
     if (typeof ResizeObserver !== 'undefined' && shellEl) {
-        new ResizeObserver(scheduleFit).observe(shellEl);
+        const sizeObserver = new ResizeObserver(fitStage);
+        [shellEl, boardEl].forEach((box) => box && sizeObserver.observe(box));
     } else {
-        window.addEventListener('resize', scheduleFit);
-    }
-
-    if (typeof ResizeObserver !== 'undefined' && footEl && appRoot) {
-        new ResizeObserver(() => {
-            appRoot.style.setProperty('--ma-foot-reserve', `${Math.ceil(footEl.getBoundingClientRect().height)}px`);
-        }).observe(footEl);
+        window.addEventListener('resize', fitStage);
     }
 
     updateHighScoreDisplay();
     initLeaderboard();
     showSettings();
+    if (!returning && !abacusChosen) setup.go('mode', { focus: false });
+    if (abacusChosen) setAbacusMode(true);
     updateVolumeControls();
     fitStage();
 

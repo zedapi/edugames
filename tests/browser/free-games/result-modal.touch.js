@@ -93,10 +93,14 @@ async function playFlags(page) {
 }
 
 async function playMentalArithmetic(page) {
-    await tapControl(page, '#ma-custom-toggle', { center: true });
-    await tapControl(page, '#ma-numbers-chips .ma-chip[data-value="2"]', { center: true });
-    await tapControl(page, '#ma-examples-chips .ma-chip[data-value="5"]', { center: true });
-    await tapControl(page, '#ma-pause-chips .ma-chip[data-value="500"]', { center: true });
+    await tapControl(page, '[data-setup-next]', { center: true });
+    await tapControl(page, '.setup-option:has([name="ma-exercise"][value="custom"])', { center: true });
+    await tapControl(page, '[data-setup-next]', { center: true });
+    await tapControl(page, '[data-setup-next]', { center: true });
+    await tapControl(page, '.setup-option:has([name="ma-numbers"][value="2"])', { center: true });
+    await tapControl(page, '[data-setup-next]', { center: true });
+    await tapControl(page, '.setup-option:has([name="ma-examples"][value="5"])', { center: true });
+    await tapControl(page, '.setup-option:has([name="ma-pause"][value="500"])', { center: true });
     await tapControl(page, '#ma-start-btn', { center: true });
 
     const answerScreen = page.locator('#ma-answer');

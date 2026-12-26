@@ -30,4 +30,7 @@ return [
     'places' => 'Plätze',
     'answers' => 'Antworten',
     'no_correct' => 'Leider wurden keine richtigen Antworten gegeben',
+    'step_next' => 'Weiter',
+    'step_back' => 'Zurück',
+    'steps' => 'Schritte der Einrichtung',
 ];

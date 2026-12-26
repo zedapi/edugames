@@ -25,8 +25,6 @@ export default defineConfig({
     projects: [
         { name: 'laptop-1366', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
         { name: 'desktop-1920', use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } } },
-        // Below 768px the stage is not scaled at all, so this project covers the
-        // flow fallback and the two-row header rather than the fit.
         { name: 'phone-390', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true } },
     ],
     webServer: externalBaseUrl
