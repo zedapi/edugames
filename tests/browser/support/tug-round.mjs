@@ -92,8 +92,7 @@ export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = fa
             : route.fulfill({ status: 404, body: '' });
     });
 
-    // The setup window covers the notice, so only a visitor who has answered it before
-    // starts a round without it.
+    // Without `notice` the visitor has answered it on an earlier page.
     if (! notice) {
         await page.addInitScript((value) => window.localStorage.setItem('edugames:cookie-consent', value), DECIDED);
     }

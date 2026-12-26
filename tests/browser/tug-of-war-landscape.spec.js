@@ -3,8 +3,8 @@ import { QUIZ, insideTheScreen, openPage, openRound } from './support/tug-round.
 
 /**
  * A running round on a phone held sideways: every answer of both teams is on the screen,
- * can be pressed, and shows whole words. The cookie notice is the shipped one, open and
- * closed, because a first round is usually played with it open.
+ * can be pressed, and shows whole words. The cookie notice is the shipped one, answered and
+ * not: a visitor who has not answered plays the round without it on the screen.
  */
 const SIZES = [[568, 320], [640, 360], [667, 375], [740, 360], [812, 375], [844, 390], [915, 412], [932, 430]];
 
@@ -91,11 +91,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
                     expect(targets.filter((target) => ! target.reached).map((target) => target.text)).toEqual([]);
                     expect(Math.min(...targets.map((target) => Math.min(target.width, target.height)))).toBeGreaterThanOrEqual(40);
                     expect(targets.filter((target) => target.cut).map((target) => target.text)).toEqual([]);
-
-                    // One named limit: with a picture, the notice and 320px of height, a word of
-                    // eighteen letters has no column wide enough at 12px.
-                    const smallest = options.image && notice && height === 320;
-                    expect([...new Set(targets.flatMap((target) => target.broken))]).toEqual(smallest ? ['Industrializatsiya'] : []);
+                    expect([...new Set(targets.flatMap((target) => target.broken))]).toEqual([]);
                 });
             }
         }

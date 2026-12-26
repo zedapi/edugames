@@ -102,7 +102,7 @@
     <audio id="backgroundMusic" src="{{ \App\Support\MediaAsset::url('tug-of-war/audio.mp3') }}" loop preload="none"></audio>
 
     <div id="startScreen" class="modal-overlay" aria-hidden="false">
-        <div class="modal-content start-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+        <div class="modal-content start-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-owns="cookieConsentBanner" tabindex="-1">
             <header class="setup-header">
                 <span class="setup-header__icon" aria-hidden="true"><x-menu.icon name="settings" /></span>
                 <div class="setup-header__text">
@@ -428,7 +428,7 @@
                     <div class="arena">
                         <div class="center-line"></div>
                         <div class="rope-container" id="ropeContainer" aria-hidden="true">
-                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" loop muted playsinline></video>
+                            <video id="ropeVideo" preload="none" data-src="{{ \App\Support\MediaAsset::url('tug-of-war/main.mp4') }}" poster="{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}" style="background:url('{{ \App\Support\MediaAsset::url('tug-of-war/main-still.webp') }}') center / contain no-repeat" tabindex="-1" loop muted playsinline></video>
                         </div>
 
                         <div id="win-video" class="win-video-wrap" style="display:none;" aria-hidden="true">
