@@ -766,7 +766,7 @@ function storeCount() {
     try {
         localStorage.setItem(COUNT_KEY, String(selectedCount));
     } catch (error) {
-        // Ignore storage failures.
+        return;
     }
 }
 
