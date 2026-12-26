@@ -275,7 +275,7 @@
         <section aria-labelledby="home-subjects-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8"@if ($homeCards['context'] !== null) data-home-cards="{{ $homeCards['context'] }}" data-home-cards-day="{{ $homeCards['day'] }}" data-home-cards-url="{{ route('api.home-cards.events.store') }}"@endif>
             <div class="{{ $sectionHeaderClass }}">
                 <span class="dashboard-page-icon">
-                    <x-menu.icon name="book-open" class="h-6 w-6" aria-hidden="true" />
+                    <x-menu.icon :name="$homeCards['daily'] ? 'game' : 'book-open'" class="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h2 id="home-subjects-title" class="dashboard-page-title">{{ $homeCards['daily'] ? __('home.cards.title') : __('home.subjects.title') }}</h2>
             </div>
@@ -291,9 +291,9 @@
                         @endif
                         <div class="flex flex-1 flex-col p-4">
                             @if ($card['label'] !== null)
-                                <p class="text-xs font-semibold leading-5 text-brand-600 dark:text-brand-400">{{ $card['label'] }}</p>
+                                <p class="mb-1 text-sm font-semibold leading-5 text-brand-600 dark:text-brand-400">{{ $card['label'] }}</p>
                             @endif
-                            <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white{{ $card['label'] !== null ? ' line-clamp-2' : '' }}">{{ $cardName }}</h3>
+                            <h3 class="{{ $card['label'] !== null ? 'line-clamp-4 text-base font-semibold leading-6 lg:text-lg lg:leading-7' : 'text-lg font-semibold leading-7' }} text-gray-900 dark:text-white">{{ $cardName }}</h3>
                             <p class="mt-1 mb-4 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $card['text'] }}</p>
                             <span class="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-sm transition group-hover:bg-brand-600 group-hover:shadow-theme-md">
                                 <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
@@ -309,7 +309,7 @@
                     <ul class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
                         @foreach ($homeCards['subjects'] as $subject)
                             <li>
-                                <a href="{{ $subject['url'] }}" class="inline-flex min-h-11 items-center rounded-[10px] px-1 text-sm font-medium text-brand-600 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ $subject['name'] }}</a>
+                                <a href="{{ $subject['url'] }}" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-1 text-sm font-medium text-brand-600 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ $subject['name'] }}</a>
                             </li>
                         @endforeach
                     </ul>

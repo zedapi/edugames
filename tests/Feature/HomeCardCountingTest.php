@@ -50,7 +50,7 @@ function homeCardOpening(): array
 function homeCardOpeningCounted(): array
 {
     return [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'clicked|' => 1,
             'started|' => 1,
@@ -67,7 +67,7 @@ function homeCardOpeningCounted(): array
             'card_played_60s|card:true_false_math' => 1,
             'card_finished|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:tug_math:1' => 1,
             'slot_seen|card_slot:true_false_math:2' => 1,
             'slot_seen|card_slot:odd_one_out_math:3' => 1,
@@ -127,11 +127,11 @@ it('counts a single message, and the same message again, as the step and the ste
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted($expected));
 })->with([
     'exposed' => ['', 'exposed', [
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ]],
     'seen, without a cohort' => ['', 'seen', [
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:tug_math:1' => 1,
             'slot_seen|card_slot:true_false_math:2' => 1,
             'slot_seen|card_slot:odd_one_out_math:3' => 1,
@@ -139,32 +139,32 @@ it('counts a single message, and the same message again, as the step and the ste
         '||' => ['events_accepted|' => 1],
     ]],
     'click' => ['', 'click', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'repaired_exposed|' => 1,
             'clicked|' => 1,
             'card_clicked|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1,
         ],
         '||' => ['events_accepted|' => 1],
     ]],
     'arrived' => ['', 'arrived', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'repaired_exposed|' => 1,
             'clicked|' => 1, 'repaired_clicked|' => 1,
             'card_clicked|card:true_false_math' => 1, 'repaired_card_clicked|' => 1,
             'card_arrived|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
         ],
         '||' => ['events_accepted|' => 1],
     ]],
     'round_started' => ['exposed', 'round_started', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'clicked|' => 1, 'repaired_clicked|' => 1,
             'started|' => 1,
@@ -174,14 +174,14 @@ it('counts a single message, and the same message again, as the step and the ste
             'card_arrived|card:true_false_math' => 1, 'repaired_card_arrived|' => 1,
             'card_started|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
         ],
         '||' => ['events_accepted|' => 2],
     ]],
     'played_60s' => ['exposed', 'played_60s', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'started|' => 1, 'repaired_started|' => 1,
             'started|game:true_false' => 1,
@@ -191,7 +191,7 @@ it('counts a single message, and the same message again, as the step and the ste
         '||' => ['events_accepted|' => 2],
     ]],
     'card_played_60s' => ['exposed', 'card_played_60s', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'clicked|' => 1, 'repaired_clicked|' => 1,
             'started|' => 1, 'repaired_started|' => 1,
@@ -203,14 +203,14 @@ it('counts a single message, and the same message again, as the step and the ste
             'card_started|card:true_false_math' => 1, 'repaired_card_started|' => 1,
             'card_played_60s|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
         ],
         '||' => ['events_accepted|' => 2],
     ]],
     'finished' => ['exposed', 'finished', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'clicked|' => 1, 'repaired_clicked|' => 1,
             'started|' => 1, 'repaired_started|' => 1,
@@ -224,7 +224,7 @@ it('counts a single message, and the same message again, as the step and the ste
             'card_started|card:true_false_math' => 1, 'repaired_card_started|' => 1,
             'card_finished|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
         ],
@@ -238,29 +238,29 @@ it('counts the whole opening and names the added steps when one message is lost'
     expect($this->cards->counted('20270203'))->toBe(homeCardChanged(['||' => ['events_accepted|' => 7], ...$changes]));
 })->with([
     'without exposed' => ['seen click arrived round_started played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_exposed|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_exposed|' => 1],
     ]],
     'without seen' => ['exposed click arrived round_started played_60s card_played_60s finished', [
-        'games_random||' => ['slot_seen|card_slot:tug_math:1' => 0, 'slot_seen|card_slot:odd_one_out_math:3' => 0, 'repaired_slot_seen|' => 1],
+        'five_games_daily||' => ['slot_seen|card_slot:tug_math:1' => 0, 'slot_seen|card_slot:odd_one_out_math:3' => 0, 'repaired_slot_seen|' => 1],
     ]],
     'without click' => ['exposed seen arrived round_started played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_clicked|' => 1, 'repaired_card_clicked|' => 1],
-        'games_random||' => ['repaired_slot_clicked|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_clicked|' => 1, 'repaired_card_clicked|' => 1],
+        'five_games_daily||' => ['repaired_slot_clicked|' => 1],
     ]],
     'without arrived' => ['exposed seen click round_started played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_card_arrived|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_card_arrived|' => 1],
     ]],
     'without round_started' => ['exposed seen click arrived played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_started|' => 1, 'repaired_rounds_started|' => 1, 'repaired_card_started|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_started|' => 1, 'repaired_rounds_started|' => 1, 'repaired_card_started|' => 1],
     ]],
     'without played_60s' => ['exposed seen click arrived round_started card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_played_60s|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_played_60s|' => 1],
     ]],
     'without card_played_60s' => ['exposed seen click arrived round_started played_60s finished', [
-        'games_random|soft|ru' => ['card_played_60s|card:true_false_math' => 0],
+        'five_games_daily|soft|ru' => ['card_played_60s|card:true_false_math' => 0],
     ]],
     'without finished' => ['exposed seen click arrived round_started played_60s card_played_60s', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'finished|' => 0,
             'finished|game:true_false' => 0,
             'rounds_finished|game:true_false' => 0,
@@ -276,37 +276,37 @@ it('counts the whole opening once when messages change places', function (string
 })->with([
     'seen, exposed' => ['seen exposed click arrived round_started played_60s card_played_60s finished', []],
     'click before exposed' => ['seen click exposed arrived round_started played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_exposed|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_exposed|' => 1],
     ]],
     'click before seen' => ['exposed click seen arrived round_started played_60s card_played_60s finished', [
-        'games_random||' => ['repaired_slot_seen|' => 1],
+        'five_games_daily||' => ['repaired_slot_seen|' => 1],
     ]],
     'arrived before click' => ['exposed seen arrived click round_started played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_clicked|' => 1, 'repaired_card_clicked|' => 1],
-        'games_random||' => ['repaired_slot_clicked|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_clicked|' => 1, 'repaired_card_clicked|' => 1],
+        'five_games_daily||' => ['repaired_slot_clicked|' => 1],
     ]],
     'round_started before arrived' => ['exposed seen click round_started arrived played_60s card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_card_arrived|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_card_arrived|' => 1],
     ]],
     'played_60s before round_started' => ['exposed seen click arrived played_60s round_started card_played_60s finished', [
-        'games_random|soft|ru' => ['repaired_started|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_started|' => 1],
     ]],
     'card_played_60s before played_60s' => ['exposed seen click arrived round_started card_played_60s played_60s finished', [
-        'games_random|soft|ru' => ['repaired_played_60s|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_played_60s|' => 1],
     ]],
     'finished before card_played_60s' => ['exposed seen click arrived round_started played_60s finished card_played_60s', []],
     'finished before everything of the round' => ['exposed seen click arrived finished round_started played_60s card_played_60s', [
-        'games_random|soft|ru' => ['repaired_started|' => 1, 'repaired_rounds_started|' => 1, 'repaired_card_started|' => 1],
+        'five_games_daily|soft|ru' => ['repaired_started|' => 1, 'repaired_rounds_started|' => 1, 'repaired_card_started|' => 1],
     ]],
     'backwards, the play steps before any cohort' => ['finished card_played_60s played_60s round_started arrived click seen exposed', [
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'repaired_exposed|' => 1, 'repaired_clicked|' => 1, 'repaired_card_clicked|' => 1,
             'started|' => 0, 'started|game:true_false' => 0, 'rounds_started|game:true_false' => 0,
             'played_60s|' => 0, 'played_60s|game:true_false' => 0,
             'finished|' => 0, 'finished|game:true_false' => 0, 'rounds_finished|game:true_false' => 0,
             'card_started|card:true_false_math' => 0, 'card_played_60s|card:true_false_math' => 0, 'card_finished|card:true_false_math' => 0,
         ],
-        'games_random||' => ['repaired_slot_seen|' => 1, 'repaired_slot_clicked|' => 1],
+        'five_games_daily||' => ['repaired_slot_seen|' => 1, 'repaired_slot_clicked|' => 1],
         '||' => ['events_accepted|' => 4, 'events_ignored|' => 4],
     ]],
 ]);
@@ -314,7 +314,7 @@ it('counts the whole opening once when messages change places', function (string
 it('keeps every numerator within its denominator in lossy, repeated and shuffled traffic', function (int $seed, bool $idsUsedAgain): void {
     $random = new Randomizer(new Mt19937($seed));
     $slots = array_values(HomeCardRun::SLOTS);
-    $games = ['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'colors', 'tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'tug_of_war', 'tug_of_war', 'tug_of_war'];
+    $games = ['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'baraban', 'tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'tug_of_war', 'odd_one_out', 'baraban'];
     $ids = [HOME_CARD_VISIT, HOME_CARD_ROUND];
     $id = fn (): string => $idsUsedAgain ? $ids[$random->getInt(0, 1)] : bin2hex($random->getBytes(16));
 
@@ -323,7 +323,7 @@ it('keeps every numerator within its denominator in lossy, repeated and shuffled
         $context = $this->cards->context(
             $browser,
             '20270203',
-            ['games_random', 'subjects_random'][$browser % 2],
+            language: ['ru', 'de'][$browser % 2],
             render: bin2hex($random->getBytes(8)),
             slots: array_map(fn (int $position): string => $slots[$position], $order),
         );
@@ -405,11 +405,11 @@ it('keeps every numerator within its denominator in lossy, repeated and shuffled
 
     expect($broken)->toBe([])
         ->and($pairs)->toBeGreaterThan(150)
-        ->and($counted['games_random|soft|ru']['repaired_clicked|'])->toBeGreaterThan(0)
-        ->and($counted['subjects_random|soft|ru']['repaired_card_arrived|'])->toBeGreaterThan(0);
+        ->and($counted['five_games_daily|soft|ru']['repaired_clicked|'])->toBeGreaterThan(0)
+        ->and($counted['five_games_daily|soft|de']['repaired_card_arrived|'])->toBeGreaterThan(0);
 })->with([11, 2026, 90210])->with(['ids of their own' => false, 'two ids for everything' => true]);
 
-it('counts every game of the five through its own card', function (int $slot, string $game, string $card): void {
+it('counts every game of a card through its own card', function (int $slot, string $game, string $card): void {
     $visit = ['slot' => $slot, 'visit' => HOME_CARD_VISIT];
     $round = ['game' => $game, 'round' => HOME_CARD_ROUND];
 
@@ -423,38 +423,37 @@ it('counts every game of the five through its own card', function (int $slot, st
     ])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'clicked|' => 1, 'started|' => 1, 'finished|' => 1,
             'started|game:'.$game => 1, 'finished|game:'.$game => 1,
             'rounds_started|game:'.$game => 1, 'rounds_finished|game:'.$game => 1,
             'card_clicked|card:'.$card => 1, 'card_arrived|card:'.$card => 1,
             'card_started|card:'.$card => 1, 'card_finished|card:'.$card => 1,
         ],
-        'games_random||' => ['slot_seen|card_slot:'.$card.':'.$slot => 1, 'slot_clicked|card_slot:'.$card.':'.$slot => 1],
+        'five_games_daily||' => ['slot_seen|card_slot:'.$card.':'.$slot => 1, 'slot_clicked|card_slot:'.$card.':'.$slot => 1],
         '||' => ['events_accepted|' => 6],
     ]));
 })->with([
     'tug of war' => [1, 'tug_of_war', 'tug_math'],
-    'true or false' => [7, 'true_false', 'true_false_english'],
+    'true or false' => [7, 'true_false', 'true_false_other'],
     'odd one out' => [3, 'odd_one_out', 'odd_one_out_math'],
-    'jeopardy' => [9, 'jeopardy', 'jeopardy_english'],
-    'colors' => [5, 'colors', 'colors'],
+    'jeopardy' => [9, 'jeopardy', 'jeopardy_other'],
+    'the wheel' => [5, 'baraban', 'baraban_math'],
 ]);
 
-it('counts a game outside the five once for a browser, in all and for its game', function (): void {
-    $games = ['baraban', 'match_pairs', 'grouping', 'tickets', 'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess'];
+it('counts a game that is not counted by rounds once for a browser, in all and for its game', function (): void {
+    $games = ['match_pairs', 'grouping', 'tickets', 'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess'];
     $opened = array_map(fn (string $game): array => ['event' => 'opened', 'game' => $game], $games);
 
     $this->cards->send('one', null, $opened)->assertOk()
-        ->assertExactJson(['accepted' => 0, 'ignored' => 9, 'refused' => 0, 'cohort' => null]);
+        ->assertExactJson(['accepted' => 0, 'ignored' => 8, 'refused' => 0, 'cohort' => null]);
     homeCardSend($this, 'exposed');
     $this->cards->send('one', null, [...$opened, ...$opened])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1,
             'opened_other|' => 1,
-            'opened_other|game:baraban' => 1,
             'opened_other|game:match_pairs' => 1,
             'opened_other|game:grouping' => 1,
             'opened_other|game:tickets' => 1,
@@ -464,7 +463,7 @@ it('counts a game outside the five once for a browser, in all and for its game',
             'opened_other|game:speed_reading' => 1,
             'opened_other|game:chess' => 1,
         ],
-        '||' => ['events_ignored|' => 9, 'events_accepted|' => 19],
+        '||' => ['events_ignored|' => 8, 'events_accepted|' => 17],
     ]));
 });
 
@@ -483,7 +482,7 @@ it('ignores what a browser played before it joined, and starts no cohort for it'
         ->assertExactJson(['accepted' => 1, 'ignored' => 0, 'refused' => 0, 'cohort' => $this->cards->id.'|20270203']);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1, 'events_ignored|' => 4],
     ]);
 });
@@ -505,7 +504,7 @@ it('counts a play reached from search for the cohort and for no card', function 
     ])->assertOk()->assertExactJson(['accepted' => 3, 'ignored' => 0, 'refused' => 0, 'cohort' => $this->cards->id.'|20270203']);
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'started|' => 1, 'started|game:true_false' => 1, 'rounds_started|game:true_false' => 1,
             'played_60s|' => 1, 'played_60s|game:true_false' => 1,
             'finished|' => 1, 'finished|game:true_false' => 1, 'rounds_finished|game:true_false' => 1,
@@ -528,7 +527,7 @@ it('counts two different finished messages of one round once, and a second round
     ])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(homeCardChanged([
-        'games_random|soft|ru' => ['rounds_started|game:true_false' => 2, 'rounds_finished|game:true_false' => 2],
+        'five_games_daily|soft|ru' => ['rounds_started|game:true_false' => 2, 'rounds_finished|game:true_false' => 2],
         '||' => ['events_accepted|' => 12],
     ]));
 });
@@ -542,7 +541,7 @@ it('keeps the games apart that use one round id', function (): void {
         ['event' => 'finished', 'game' => 'colors', ...$round],
     ])->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru'])->toBe(HomeCardRun::sorted([[
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru'])->toBe(HomeCardRun::sorted([[
         'exposed|' => 1, 'started|' => 1, 'started|game:true_false' => 1, 'started|game:colors' => 1,
         'rounds_started|game:true_false' => 1, 'rounds_started|game:colors' => 1, 'repaired_rounds_started|' => 1,
         'finished|' => 1, 'finished|game:colors' => 1, 'rounds_finished|game:colors' => 1,
@@ -551,7 +550,7 @@ it('keeps the games apart that use one round id', function (): void {
 
 it('keeps the cards apart that use one visit id, by slot and by page view', function (): void {
     $visit = ['visit' => HOME_CARD_VISIT];
-    $turned = $this->cards->context('one', '20270203', render: '00000000000000bb', slots: array_reverse(HomeCardRun::SLOTS));
+    $turned = $this->cards->context('one', '20270203', render: '00000000000000bb', slots: array_replace(HomeCardRun::SLOTS, [2 => 'tug_of_war_other']));
     $this->cards->send('one', $this->cards->context('one', '20270203'), [
         ['event' => 'exposed'],
         ['event' => 'click', 'slot' => 2, ...$visit],
@@ -563,27 +562,63 @@ it('keeps the cards apart that use one visit id, by slot and by page view', func
     ])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'clicked|' => 1, 'repaired_card_clicked|' => 2,
             'card_clicked|card:true_false_math' => 1,
             'card_clicked|card:odd_one_out_math' => 1, 'card_arrived|card:odd_one_out_math' => 1,
-            'card_clicked|card:tug_biology' => 1, 'card_arrived|card:tug_biology' => 1,
+            'card_clicked|card:tug_of_war_other' => 1, 'card_arrived|card:tug_of_war_other' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'slot_clicked|card_slot:true_false_math:2' => 1,
             'slot_seen|card_slot:odd_one_out_math:3' => 1, 'slot_clicked|card_slot:odd_one_out_math:3' => 1,
-            'slot_seen|card_slot:tug_biology:2' => 1, 'slot_clicked|card_slot:tug_biology:2' => 1,
+            'slot_seen|card_slot:tug_of_war_other:2' => 1, 'slot_clicked|card_slot:tug_of_war_other:2' => 1,
             'repaired_slot_seen|' => 3, 'repaired_slot_clicked|' => 2,
         ],
         '||' => ['events_accepted|' => 5],
     ]));
 });
 
+it('counts two cards of one page with the same key as two openings', function (): void {
+    $visit = ['visit' => HOME_CARD_VISIT];
+
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [
+        ['event' => 'exposed'],
+        ['event' => 'click', 'slot' => 3, ...$visit],
+        ['event' => 'click', 'slot' => 11, ...$visit],
+    ])->assertOk();
+
+    expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'clicked|' => 1, 'card_clicked|card:odd_one_out_math' => 2],
+        'five_games_daily||' => [
+            'slot_seen|card_slot:odd_one_out_math:3' => 1, 'slot_clicked|card_slot:odd_one_out_math:3' => 1,
+            'slot_seen|card_slot:odd_one_out_math:11' => 1, 'slot_clicked|card_slot:odd_one_out_math:11' => 1,
+            'repaired_slot_seen|' => 2,
+        ],
+        '||' => ['events_accepted|' => 3],
+    ]));
+});
+
+it('counts a round of the wheel through its card and without one', function (): void {
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [
+        ['event' => 'exposed'],
+        ['event' => 'round_started', 'game' => 'baraban', 'round' => HOME_CARD_ROUND, 'slot' => 5, 'visit' => HOME_CARD_VISIT],
+    ])->assertOk()->assertJsonPath('accepted', 2);
+    $this->cards->send('one', null, [['event' => 'round_started', 'game' => 'baraban', 'round' => str_repeat('c3', 16)]])
+        ->assertOk()->assertJsonPath('accepted', 1);
+
+    $counted = $this->cards->counted('20270203')['five_games_daily|soft|ru'];
+
+    expect($counted['started|game:baraban'])->toBe(1)
+        ->and($counted['rounds_started|game:baraban'])->toBe(2)
+        ->and($counted['card_started|card:baraban_math'])->toBe(1)
+        ->and($counted)->not->toHaveKey('opened_other|');
+});
+
 it('counts a double click as one opening and a second click as a second one', function (): void {
     homeCardSend($this, 'exposed seen click click');
     $expected = [
-        'games_random|soft|ru' => ['exposed|' => 1, 'clicked|' => 1, 'card_clicked|card:true_false_math' => 1],
-        'games_random||' => [
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'clicked|' => 1, 'card_clicked|card:true_false_math' => 1],
+        'five_games_daily||' => [
             'slot_seen|card_slot:tug_math:1' => 1,
             'slot_seen|card_slot:true_false_math:2' => 1,
             'slot_seen|card_slot:odd_one_out_math:3' => 1,
@@ -595,14 +630,14 @@ it('counts a double click as one opening and a second click as a second one', fu
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted($expected));
 
     $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'click', 'slot' => 2, 'visit' => str_repeat('d4', 16)]])->assertOk();
-    $expected['games_random|soft|ru']['card_clicked|card:true_false_math'] = 2;
+    $expected['five_games_daily|soft|ru']['card_clicked|card:true_false_math'] = 2;
     $expected['||']['events_accepted|'] = 5;
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted($expected));
 });
 
 it('reads the card from the order of the page that was clicked', function (): void {
-    $turned = [1 => 'colors', 2 => 'tug_history', ...array_slice(HomeCardRun::SLOTS, 2)];
+    $turned = [1 => 'baraban_other', 2 => 'tug_of_war_other', ...array_slice(HomeCardRun::SLOTS, 2)];
     $first = $this->cards->context('one', '20270203');
     $second = $this->cards->context('one', '20270203', render: '00000000000000bb', slots: $turned);
 
@@ -610,13 +645,13 @@ it('reads the card from the order of the page that was clicked', function (): vo
     $this->cards->send('one', $second, [['event' => 'click', 'slot' => 1, 'visit' => str_repeat('e5', 16)]])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1,
-            'card_clicked|card:tug_math' => 1, 'card_clicked|card:colors' => 1,
+            'card_clicked|card:tug_math' => 1, 'card_clicked|card:baraban_other' => 1,
         ],
-        'games_random||' => [
-            'slot_seen|card_slot:tug_math:1' => 1, 'slot_seen|card_slot:colors:1' => 1, 'repaired_slot_seen|' => 2,
-            'slot_clicked|card_slot:tug_math:1' => 1, 'slot_clicked|card_slot:colors:1' => 1,
+        'five_games_daily||' => [
+            'slot_seen|card_slot:tug_math:1' => 1, 'slot_seen|card_slot:baraban_other:1' => 1, 'repaired_slot_seen|' => 2,
+            'slot_clicked|card_slot:tug_math:1' => 1, 'slot_clicked|card_slot:baraban_other:1' => 1,
         ],
         '||' => ['events_accepted|' => 2],
     ]));
@@ -628,11 +663,11 @@ it('counts slot 12 for a page scrolled to the end and not for one that was not',
         ['event' => 'seen', 'slots' => [1, 2, 3, 4, 5, 6]],
         ['event' => 'seen', 'slots' => [6, 7, 8, 9, 10, 11, 12]],
     ])->assertOk();
-    $counted = $this->cards->counted('20270203')['games_random||'];
+    $counted = $this->cards->counted('20270203')['five_games_daily||'];
 
     expect($counted['slot_seen|card_slot:tug_math:1'])->toBe(2)
-        ->and($counted['slot_seen|card_slot:tug_english:6'])->toBe(1)
-        ->and($counted['slot_seen|card_slot:tug_informatics:12'])->toBe(1)
+        ->and($counted['slot_seen|card_slot:tug_of_war_math:6'])->toBe(1)
+        ->and($counted['slot_seen|card_slot:baraban_other:12'])->toBe(1)
         ->and($counted)->toHaveCount(12);
 });
 
@@ -649,7 +684,7 @@ it('counts an empty pool once for each render, with its first counted event', fu
     $this->cards->send('one', $context('00000000000000aa'), [['event' => 'exposed'], ['event' => 'seen', 'slots' => [1]]])->assertOk();
     $this->cards->send('one', $context('00000000000000bb'), [['event' => 'exposed']])->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random||'])->toBe([
+    expect($this->cards->counted('20270203')['five_games_daily||'])->toBe([
         'slot_seen|card_slot:tug_math:1' => 1,
         'substituted|pool:jeopardy_math' => 2,
         'substituted|pool:true_false_math' => 2,
@@ -669,7 +704,7 @@ it('keeps the first group, limit label, language and day of a browser', function
     ])->assertOk()->assertJsonPath('cohort', $this->cards->id.'|20270203');
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'clicked|' => 1,
             'started|' => 1, 'repaired_started|' => 1, 'started|game:colors' => 1,
             'rounds_started|game:colors' => 1, 'repaired_rounds_started|' => 1,
@@ -677,10 +712,10 @@ it('keeps the first group, limit label, language and day of a browser', function
         ],
         '||' => ['events_accepted|' => 1],
     ]))->and($this->cards->counted('20270205'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|de' => ['card_clicked|card:colors' => 1],
-        'games_random||' => [
-            'slot_seen|card_slot:colors:5' => 1, 'repaired_slot_seen|' => 1,
-            'slot_clicked|card_slot:colors:5' => 1,
+        'five_games_daily|soft|de' => ['card_clicked|card:baraban_math' => 1],
+        'five_games_daily||' => [
+            'slot_seen|card_slot:baraban_math:5' => 1, 'repaired_slot_seen|' => 1,
+            'slot_clicked|card_slot:baraban_math:5' => 1,
         ],
         '||' => ['events_accepted|' => 3],
     ]));
@@ -688,10 +723,10 @@ it('keeps the first group, limit label, language and day of a browser', function
 
 it('keeps the first of two cohort records written at the same moment', function (): void {
     $store = app(HomeCardStore::class);
-    $first = $store->join('browser', 'games_random', 'soft', 'ru', '20270203');
-    $second = $store->join('browser', 'subjects_fixed', 'hard', 'uz', '20270204');
+    $first = $store->join('browser', 'five_games_daily', 'soft', 'ru', '20270203');
+    $second = $store->join('browser', 'another_group', 'hard', 'uz', '20270204');
 
-    expect([$first['group'], $first['gate'], $first['language'], $first['day']])->toBe(['games_random', 'soft', 'ru', '20270203'])
+    expect([$first['group'], $first['gate'], $first['language'], $first['day']])->toBe(['five_games_daily', 'soft', 'ru', '20270203'])
         ->and($second)->toBe($first)
         ->and($this->cards->keys('home-cards:*:limits:*'))->toBe([$this->cards->key('limits:20270203')])
         ->and(Redis::ttl($this->cards->key('limits:20270203')))->toBeGreaterThan(172740)->toBeLessThanOrEqual(172800);
@@ -708,7 +743,7 @@ it('labels a browser by the guest limit it stands under', function (bool $gate, 
     homeCardSend($this, 'exposed');
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|'.$label.'|ru' => ['exposed|' => 1],
+        'five_games_daily|'.$label.'|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ]));
 })->with([
@@ -734,13 +769,13 @@ it('gives a browser first seen after midnight the new day and its page the old o
     homeCardSend($this, 'click');
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => ['card_clicked|card:true_false_math' => 1],
-        'games_random||' => [
+        'five_games_daily|soft|ru' => ['card_clicked|card:true_false_math' => 1],
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1,
         ],
     ]))->and($this->cards->counted('20270204'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1],
         '||' => ['events_accepted|' => 1],
     ]));
 });
@@ -772,15 +807,15 @@ it('takes a click until the last second of the day after the page, and its card 
     ])->assertOk()->assertJsonPath('accepted', 1)->assertJsonPath('refused', 1);
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'card_clicked|card:true_false_math' => 1,
             'card_arrived|card:true_false_math' => 1,
             'card_started|card:true_false_math' => 1,
             'card_played_60s|card:true_false_math' => 1,
         ],
-        'games_random||' => ['slot_seen|card_slot:true_false_math:2' => 1, 'slot_clicked|card_slot:true_false_math:2' => 1],
+        'five_games_daily||' => ['slot_seen|card_slot:true_false_math:2' => 1, 'slot_clicked|card_slot:true_false_math:2' => 1],
     ]))->and($this->cards->counted('20270204'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'clicked|' => 1, 'started|' => 1, 'started|game:true_false' => 1, 'rounds_started|game:true_false' => 1,
             'played_60s|' => 1, 'repaired_played_60s|' => 1, 'played_60s|game:true_false' => 1,
             'finished|' => 1, 'finished|game:true_false' => 1, 'rounds_finished|game:true_false' => 1,
@@ -799,15 +834,15 @@ it('starts a cohort with an arrival in the last second of the second day after t
         ->assertExactJson(['accepted' => 1, 'ignored' => 0, 'refused' => 0, 'cohort' => $this->cards->id.'|20270205']);
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'card_clicked|card:true_false_math' => 1, 'repaired_card_clicked|' => 1, 'card_arrived|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1, 'repaired_slot_clicked|' => 1,
         ],
     ]))->and($this->cards->counted('20270205'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1, 'repaired_clicked|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1, 'repaired_clicked|' => 1],
         '||' => ['events_accepted|' => 1],
     ]));
 });
@@ -843,14 +878,14 @@ it('counts browser results through cohort day plus six and only the card path af
     ])->assertOk()->assertJsonPath('accepted', 2);
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'started|' => 1, 'started|game:tug_of_war' => 1, 'rounds_started|game:tug_of_war' => 1,
             'opened_other|' => 1, 'opened_other|game:chess' => 1,
         ],
         '||' => ['events_accepted|' => 1],
     ]))->and($this->cards->counted('20270210'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => ['card_clicked|card:tug_math' => 1, 'card_arrived|card:tug_math' => 1],
-        'games_random||' => [
+        'five_games_daily|soft|ru' => ['card_clicked|card:tug_math' => 1, 'card_arrived|card:tug_math' => 1],
+        'five_games_daily||' => [
             'slot_seen|card_slot:tug_math:1' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:tug_math:1' => 1,
         ],
@@ -875,10 +910,10 @@ it('counts a write that failed and was sent again once', function (): void {
     $this->cards->send('one', $context, $click)->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'repaired_exposed|' => 1, 'clicked|' => 1, 'card_clicked|card:true_false_math' => 1,
         ],
-        'games_random||' => [
+        'five_games_daily||' => [
             'slot_seen|card_slot:true_false_math:2' => 1, 'repaired_slot_seen|' => 1,
             'slot_clicked|card_slot:true_false_math:2' => 1,
         ],
@@ -894,7 +929,7 @@ it('counts a cohort whose own exposed was never counted with the next result', f
     $this->cards->send('one', null, [['event' => $event, 'game' => $event === 'opened' ? 'flags' : 'colors']])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, ...$counted],
+        'five_games_daily|soft|ru' => ['exposed|' => 1, 'repaired_exposed|' => 1, ...$counted],
         '||' => ['events_accepted|' => 1],
     ]));
 })->with([

@@ -34,21 +34,6 @@ class HomeCards
         'turkish' => ['slug' => 'tr', 'image' => 'images/games/tug-of-war-demo/a8cf034d-745f-5d7b-a6e3-05b0f344bb39-textless.png'],
     ];
 
-    private const OLD_GAMES_LIST = [
-        'tug_math',
-        'true_false_math',
-        'odd_one_out_math',
-        'jeopardy_math',
-        'colors',
-        'tug_english',
-        'true_false_english',
-        'odd_one_out_english',
-        'jeopardy_english',
-        'tug_history',
-        'tug_biology',
-        'tug_informatics',
-    ];
-
     private const ENGLISH_IMAGES = [
         'true_false' => 'images/games/english-true-false.webp',
         'odd_one_out' => 'images/games/english-odd-one-out.webp',
@@ -67,16 +52,6 @@ class HomeCards
         private readonly HomeCardContexts $contexts,
         private readonly HomeCardDeal $deal,
     ) {}
-
-    /**
-     * @return list<string>
-     */
-    public static function keysFor(string $variant): array
-    {
-        return in_array($variant, [HomeCardExperiment::GAMES_FIXED, HomeCardExperiment::GAMES_RANDOM], true)
-            ? self::OLD_GAMES_LIST
-            : array_map(fn (string $subject): string => self::DEMO_PREFIX.$subject, array_keys(self::DEMOS));
-    }
 
     public static function gameFor(string $cardKey): ?string
     {
@@ -231,10 +206,10 @@ class HomeCards
      */
     private function labelledDemoCard(string $subject, string $locale): array
     {
-        $card = $this->demoCard($subject, $locale);
-        $label = __((string) config('games.supported_games.tug_of_war.label'));
-
-        return [...$card, 'label' => $label, 'name' => $card['name'].': '.$label];
+        return [
+            ...$this->demoCard($subject, $locale),
+            'label' => __((string) config('games.supported_games.tug_of_war.label')),
+        ];
     }
 
     /**

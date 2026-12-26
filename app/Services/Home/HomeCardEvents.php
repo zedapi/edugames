@@ -18,10 +18,10 @@ use Throwable;
  */
 class HomeCardEvents
 {
-    public const COUNTED_GAMES = ['tug_of_war', 'colors', 'true_false', 'jeopardy', 'odd_one_out'];
+    public const COUNTED_GAMES = ['tug_of_war', 'colors', 'true_false', 'jeopardy', 'odd_one_out', 'baraban'];
 
     public const OTHER_GAMES = [
-        'baraban', 'match_pairs', 'grouping', 'tickets',
+        'match_pairs', 'grouping', 'tickets',
         'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess',
     ];
 

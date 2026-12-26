@@ -38,7 +38,7 @@ it('counts three hundred new keys of a browser in a day and not the next one', f
     $before = $this->cards->counted('20270203');
 
     expect($before['||'])->toBe(['events_accepted|' => 300])
-        ->and($before['games_random|soft|ru']['rounds_started|game:colors'])->toBe(298);
+        ->and($before['five_games_daily|soft|ru']['rounds_started|game:colors'])->toBe(298);
 
     $this->cards->send('one', $context, [
         homeCardRound(299),
@@ -48,11 +48,11 @@ it('counts three hundred new keys of a browser in a day and not the next one', f
     ])->assertOk()->assertExactJson(['accepted' => 4, 'ignored' => 0, 'refused' => 0, 'cohort' => $this->cards->id.'|20270203']);
 
     $expected = $before;
-    $expected['games_random|soft|ru'] = [
-        ...$before['games_random|soft|ru'],
+    $expected['five_games_daily|soft|ru'] = [
+        ...$before['five_games_daily|soft|ru'],
         'finished|' => 1, 'finished|game:colors' => 1, 'rounds_finished|game:colors' => 1, 'card_arrived|card:true_false_math' => 1,
     ];
-    $expected['games_random||']['slot_seen|card_slot:colors:5'] = 1;
+    $expected['five_games_daily||']['slot_seen|card_slot:baraban_math:5'] = 1;
     $expected['||'] = ['events_accepted|' => 304, 'events_over_limit|' => 1];
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted($expected))
@@ -63,7 +63,7 @@ it('counts three hundred new keys of a browser in a day and not the next one', f
     $this->cards->send('two', $this->cards->context('two', '20270203'), [['event' => 'exposed'], homeCardRound(299)])->assertOk();
     $this->cards->at('2027-02-04 00:00:00')->send('one', $context, [homeCardRound(299)])->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru']['rounds_started|game:colors'])->toBe(300)
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru']['rounds_started|game:colors'])->toBe(300)
         ->and($this->cards->keys('home-cards:*:round:*'))->toHaveCount(300);
 });
 
@@ -76,7 +76,7 @@ it('counts one hundred thousand new keys of the experiment in a day and marks th
 
     $this->cards->send('one', $yesterday, [homeCardRound(1)])->assertOk();
 
-    expect($this->cards->counted('20270203')['games_random|soft|ru']['rounds_started|game:colors'])->toBe(1)
+    expect($this->cards->counted('20270203')['five_games_daily|soft|ru']['rounds_started|game:colors'])->toBe(1)
         ->and($this->cards->limited('20270203'))->toBeFalse()
         ->and($warnings->getArrayCopy())->toBe([]);
 
@@ -84,7 +84,7 @@ it('counts one hundred thousand new keys of the experiment in a day and marks th
     $this->cards->send('one', $yesterday, [homeCardRound(3)])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => HomeCardRun::sorted([[
+        'five_games_daily|soft|ru' => HomeCardRun::sorted([[
             'exposed|' => 1, 'started|' => 1, 'started|game:colors' => 1, 'rounds_started|game:colors' => 1,
             'finished|' => 1, 'finished|game:colors' => 1, 'rounds_finished|game:colors' => 1,
         ]])[0],
@@ -109,8 +109,13 @@ it('counts each new card under one visit id as a new key at the limit', function
     $this->cards->send('one', $context, [$click(1, 'arrived')])->assertOk();
 
     $counted = $this->cards->counted('20270203');
-    $cards = array_filter($counted['games_random|soft|ru'], fn (string $name): bool => str_starts_with($name, 'card_'), ARRAY_FILTER_USE_KEY);
-    $expected = ['card_arrived|card:tug_math' => 1, ...array_fill_keys(array_map(fn (string $card): string => 'card_clicked|card:'.$card, array_diff(HomeCardRun::SLOTS, $lost)), 1)];
+    $cards = array_filter($counted['five_games_daily|soft|ru'], fn (string $name): bool => str_starts_with($name, 'card_'), ARRAY_FILTER_USE_KEY);
+    $expected = ['card_arrived|card:tug_math' => 1];
+
+    foreach (array_count_values(array_diff(HomeCardRun::SLOTS, $lost)) as $card => $openings) {
+        $expected['card_clicked|card:'.$card] = $openings;
+    }
+
     ksort($expected);
 
     expect($cards)->toBe($expected)
@@ -120,7 +125,7 @@ it('counts each new card under one visit id as a new key at the limit', function
         ->and($this->cards->keys('home-cards:*:visit:*'))->toHaveCount(1);
 })->with([
     'room for the page view and twelve cards' => [99987, []],
-    'room for one less' => [99988, ['tug_informatics']],
+    'room for one less' => [99988, ['baraban_other']],
 ]);
 
 it('starts twenty thousand cohorts in a day and marks the day that lost one', function (): void {
@@ -140,7 +145,7 @@ it('starts twenty thousand cohorts in a day and marks the day that lost one', fu
     $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'opened', 'game' => 'chess']])->assertOk();
     $counted = $this->cards->counted('20270203');
 
-    expect($counted['games_random|soft|ru'])->toBe(['exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1])
+    expect($counted['five_games_daily|soft|ru'])->toBe(['exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1])
         ->and($counted['||']['events_over_limit|'])->toBe(2)
         ->and($this->cards->keys('home-cards:*:cohort:*'))->toHaveCount(1)
         ->and($this->cards->limited('20270203'))->toBeTrue()
@@ -169,7 +174,7 @@ it('refuses a new browser at three hundred thousand cohorts of the run, also on 
 
     $counted = $this->cards->counted('20270203');
 
-    expect($counted['games_random|soft|ru'])->toBe(['exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1])
+    expect($counted['five_games_daily|soft|ru'])->toBe(['exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1])
         ->and($counted['||']['events_over_limit|'])->toBe(1)
         ->and($this->cards->limited('20270203'))->toBeTrue()
         ->and($warnings->getArrayCopy())->toBe([['warning', 'home_cards.limit_reached', []]]);

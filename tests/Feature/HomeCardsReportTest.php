@@ -138,7 +138,7 @@ function homeCardResult(): array
             'rounds_started|game:jeopardy' => 40, 'rounds_started|game:colors' => 10, 'repaired_rounds_started|' => 5,
             'rounds_finished|game:jeopardy' => 25,
             'finished|' => 5, 'finished|game:jeopardy' => 5,
-            'opened_other|' => 5, 'opened_other|game:chess' => 3, 'opened_other|game:flags' => 4,
+            'opened_other|' => 5, 'opened_other|game:chess' => 3, 'opened_other|game:flags' => 4, 'opened_other|game:baraban' => 2,
         ],
         'games_random|hard|uz' => ['exposed|' => 40, 'clicked|' => 20, 'registered|' => 3],
         '||' => [
@@ -230,7 +230,7 @@ it('compares two sides by adding browsers, never shares', function (): void {
         ->and(homeCardRowsOf($interaction, 'Clicked a card', 'soft'))->toBe([['Clicked a card', 'soft', '–', '–']]);
 });
 
-it('prints repaired shares, answers, games outside the five and rounds', function (): void {
+it('prints repaired shares, answers, games outside the five and rounds of the four-group run', function (): void {
     homeCardStore($this, '2027-02-03', homeCardResult());
     $report = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-03']);
     $term = 'Uzbekistan school term';
@@ -256,6 +256,11 @@ it('prints repaired shares, answers, games outside the five and rounds', functio
         ->and(homeCardRowsOf($other, 'chess', 'games_random'))->toBe([['chess', 'games_random', '3', '100', '3.00 %', '1.03 to 8.45 %']])
         ->and(homeCardRowsOf($other, 'flags', 'games_random')[0][2])->toBe('4')
         ->and($other)->toHaveCount(1 + 10 * 4)
+        ->and(array_values(array_unique(array_column(array_slice($other, 1), 0))))->toBe([
+            'all', 'baraban', 'match_pairs', 'grouping', 'tickets', 'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess',
+        ])
+        ->and(homeCardRowsOf($other, 'baraban', 'games_random'))->toBe([['baraban', 'games_random', '2', '100', '2.00 %', '0.55 to 7.00 %']])
+        ->and($report['text'])->not->toContain('Click rate by')
         ->and(homeCardRowsOf($rounds, 'jeopardy', 'games_random'))->toBe([['jeopardy', 'games_random', '40', '25']])
         ->and(homeCardRowsOf($rounds, 'colors', 'games_random'))->toBe([['colors', 'games_random', '10', '0']])
         ->and($rounds)->toHaveCount(1 + 5 * 4)
@@ -307,7 +312,10 @@ it('prints the path of a card, its slots, and the same by day and by language', 
             ['games_random', 'colors', 'hard', '', '16', '14/16 87.50 %', '4/14 28.57 %', '0/4 0.00 %', '0/16 0.00 %', '0/4 0.00 %', '0/16 0.00 %'],
             ['games_random', 'colors', 'member', '', '0', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –', '0/0 –'],
         ])
-        ->and($path)->toHaveCount(1 + 4 * 12 * 5)
+        ->and($path)->toHaveCount(1 + 2 * 5)
+        ->and($report['text'])->toContain('Compare a card with the same card in another group, not with another game.')
+        ->toContain('Inside the two random groups this is an observation, not a ranking of games or slots.')
+        ->not->toContain('Click rate by')
         ->and(homeCardTable($report, $term, 'Click rate of a card in a slot'))->toBe([
             ['Group', 'Card', 'Slot', 'Seen', 'Clicked', 'Share'],
             ['games_random', 'colors', '5', '80', '30', '37.50 %'],
@@ -401,7 +409,7 @@ it('gives the first 48 hours their figures while every day is pending', function
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps', 1), 'games_fixed', 'all')[0][2])->toBe('1/50 2.00 %')
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired page views'), 'games_fixed')[0][1])->toBe('8/200 4.00 %')
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Messages received'), 'refused, context_invalid'))->toBe([['refused, context_invalid', '7', '7.00 %']])
-        ->and(homeCardTable($report, $health, 'Pool cards replaced'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
+        ->and(homeCardTable($report, $health, 'Cards replaced because a set was not offered'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
 });
 
 it('prints a p-value on the side of the limit where it lies', function (array $browsers, string $p): void {
@@ -433,11 +441,11 @@ it('keeps a day of a second run out of the first 48 hours', function (): void {
     $this->cards->at('2027-02-12 00:05:00')->fold();
     $report = homeCardReport(['--from' => '2027-02-03']);
 
-    expect($this->cards->stored('2027-02-11')['games_random|soft|ru'])->toMatchArray(['exposed|' => 2])
+    expect($this->cards->stored('2027-02-11')['five_games_daily|soft|ru'])->toMatchArray(['exposed|' => 2])
         ->and(homeCardRowsOf(homeCardTable($report, 'Days left out', ''), '2027-02-11'))->toBe([['2027-02-11', 'incomplete: new run', 'incomplete: new run']])
         ->and(preg_match('/^Days: .*$/m', $report['text'], $days))->toBe(1)
         ->and($days[0])->toBe('Days: 2027-02-03.')
-        ->and(array_column(homeCardTable($report, 'Health of the run', 'Browsers in the cohort'), 5))->toBe(['all', '0', '0', '0', '1']);
+        ->and(array_column(homeCardTable($report, 'Health of the run', 'Browsers in the cohort'), 5))->toBe(['all', '1']);
 });
 
 it('splits a range at the start of term and adds nothing over it', function (): void {
@@ -473,7 +481,7 @@ it('names the day and the pool of a replaced card, and the sets missing today', 
     $options = ['--from' => '2027-02-03', '--to' => '2027-02-04'];
 
     expect(homeCardReport($options)['text'])
-        ->toContain('2027-02-03: pool jeopardy_math was empty on 7 page views. An empty pool ends the run.')
+        ->toContain('2027-02-03: pool jeopardy_math fell short on 7 page views.')
         ->toContain('Today every set of the manifest is offered.');
 
     $sets[0]->update(['visibility' => 'private']);
@@ -506,7 +514,7 @@ it('reads nothing of another experiment on the same day', function (): void {
     $report = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-03']);
 
     expect($report['text'])->toContain('Figures of browsers: 1 finished days.')
-        ->toContain('pool jeopardy_math was empty on 2 page views.')
+        ->toContain('pool jeopardy_math fell short on 2 page views.')
         ->not->toContain('more than one run number')
         ->and(collect($report['tables'])->flatten(1)->pluck('rows')->flatten(1)->contains(fn (array $row): bool => in_array('7', $row, true)))->toBeTrue()
         ->and(collect($report['tables'])->flatten(1)->pluck('rows')->flatten(1)->contains(fn (array $row): bool => in_array('47', $row, true)))->toBeFalse();
@@ -539,14 +547,14 @@ it('carries one played opening from the requests to one line of the report', fun
     $path = homeCardTable($report, $term, 'Clicked and not arrived');
 
     expect(homeCardTable($pending, 'Days left out', '')[1])->toBe(['2027-02-03', 'pending: open until the end of 2027-02-09 is folded', 'complete'])
-        ->and(homeCardRowsOf($path, 'games_random', 'true_false_math', 'all'))->toBe([
-            ['games_random', 'true_false_math', 'all', '1', '1', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %'],
+        ->and(homeCardRowsOf($path, 'five_games_daily', 'true_false_math', 'all'))->toBe([
+            ['five_games_daily', 'true_false_math', 'all', '1', '1', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %', '1/1 100.00 %'],
         ])
-        ->and(homeCardRowsOf($path, 'games_random', 'odd_one_out_math', 'all'))->toBe([
-            ['games_random', 'odd_one_out_math', 'all', '1', '1', '0/1 0.00 %', '0/0 –', '0/0 –', '0/1 0.00 %', '0/0 –', '0/1 0.00 %'],
+        ->and(homeCardRowsOf($path, 'five_games_daily', 'odd_one_out_math', 'all'))->toBe([
+            ['five_games_daily', 'odd_one_out_math', 'all', '1', '1', '0/1 0.00 %', '0/0 –', '0/0 –', '0/1 0.00 %', '0/0 –', '0/1 0.00 %'],
         ])
-        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Out of the browsers'), 'Finished a round, true_false', 'games_random', 'all')[0][3])->toBe('1')
-        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Rounds, plain counts'), 'true_false', 'games_random'))->toBe([['true_false', 'games_random', '3', '3']]);
+        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Out of the browsers'), 'Finished a round, true_false', 'five_games_daily', 'all')[0][3])->toBe('1')
+        ->and(homeCardRowsOf(homeCardTable($report, $term, 'Rounds, plain counts'), 'true_false', 'five_games_daily'))->toBe([['true_false', 'five_games_daily', '3', '3']]);
 });
 
 it('prints what the fold found for a lost run number, and counts neither run', function (): void {
@@ -568,4 +576,102 @@ it('prints what the fold found for a lost run number, and counts neither run', f
         ['2027-02-04', 'no data', 'no data'],
         ['2027-02-05', 'incomplete: new run', 'incomplete: new run'],
     ])->and($report['text'])->toContain('This experiment has more than one run number.');
+});
+
+/**
+ * @return array<string, array<string, int>>
+ */
+function homeCardDaily(): array
+{
+    return [
+        'five_games_daily|soft|uz' => [
+            'exposed|' => 10, 'clicked|' => 6, 'started|' => 3, 'started|game:baraban' => 3,
+            'rounds_started|game:baraban' => 7, 'rounds_finished|game:baraban' => 1,
+            'opened_other|' => 1, 'opened_other|game:chess' => 1,
+            'card_clicked|card:tug_math' => 5, 'card_started|card:tug_math' => 4, 'card_played_60s|card:tug_math' => 1, 'card_finished|card:tug_math' => 2,
+            'card_clicked|card:tug_chemistry' => 3, 'card_started|card:tug_chemistry' => 1,
+            'card_clicked|card:true_false_other' => 2, 'card_started|card:true_false_other' => 2, 'card_finished|card:true_false_other' => 1,
+            'card_clicked|card:baraban_math' => 4, 'card_arrived|card:baraban_math' => 4, 'card_started|card:baraban_math' => 3,
+            'card_played_60s|card:baraban_math' => 2, 'card_finished|card:baraban_math' => 1,
+        ],
+        'five_games_daily|hard|de' => [
+            'card_clicked|card:baraban_other' => 2, 'card_started|card:baraban_other' => 2, 'card_played_60s|card:baraban_other' => 1,
+        ],
+        'five_games_daily||' => [
+            'slot_seen|card_slot:tug_math:1' => 40, 'slot_clicked|card_slot:tug_math:1' => 10,
+            'slot_seen|card_slot:tug_chemistry:2' => 10, 'slot_clicked|card_slot:tug_chemistry:2' => 5,
+            'slot_seen|card_slot:true_false_other:2' => 10, 'slot_clicked|card_slot:true_false_other:2' => 1,
+            'slot_seen|card_slot:odd_one_out_math:3' => 8, 'slot_seen|card_slot:jeopardy_math:4' => 4,
+            'slot_seen|card_slot:baraban_math:5' => 20, 'slot_clicked|card_slot:baraban_math:5' => 5,
+            'slot_seen|card_slot:baraban_other:12' => 30, 'slot_clicked|card_slot:baraban_other:12' => 3,
+        ],
+    ];
+}
+
+it('prints the one-look run without groups to compare, with clicks by game and by place', function (): void {
+    homeCardStore($this, '2027-02-03', homeCardResult());
+    DB::table('daily_home_card_stats')->update(['experiment' => 'the-old-run']);
+    homeCardStore($this, '2027-02-03', homeCardDaily());
+    $report = homeCardReport(['--from' => '2027-02-03', '--to' => '2027-02-03', '--cards' => true, '--daily' => true]);
+    $term = 'Uzbekistan school term';
+    $figures = homeCardTable($report, $term, 'Out of the browsers that saw the cards');
+    $names = array_values(array_unique(array_column(array_slice($figures, 1), 0)));
+    $rounds = homeCardTable($report, $term, 'Rounds, plain counts');
+    $path = homeCardTable($report, $term, 'Clicked and not arrived');
+    $places = array_map(fn (int $place): array => [(string) $place, '0', '0', '–'], range(1, 12));
+    $places[0] = ['1', '40', '10', '25.00 %'];
+    $places[1] = ['2', '20', '6', '30.00 %'];
+    $places[2] = ['3', '8', '0', '0.00 %'];
+    $places[3] = ['4', '4', '0', '0.00 %'];
+    $places[4] = ['5', '20', '5', '25.00 %'];
+    $places[11] = ['12', '30', '3', '10.00 %'];
+
+    expect(homeCardTable($report, $term, 'Browsers in the cohort'))->toBe([
+        ['Group', 'control', 'soft', 'hard', 'member', 'all', 'Share'],
+        ['five_games_daily', '0', '10', '0', '0', '10', '100.00 %'],
+    ])
+        ->and($report['text'])->not->toContain('Chi-square')
+        ->not->toContain('Order:')
+        ->not->toContain('Card list:')
+        ->not->toContain('Interaction:')
+        ->not->toContain('games_random')
+        ->not->toContain('subjects_fixed')
+        ->not->toContain('Compare a card with')
+        ->not->toContain('random groups')
+        ->toContain('Cards of one page view are not independent, and a game stands in two or three places of a page.')
+        ->toContain('Click rate of a card in a slot, out of the page views where that slot was seen. A pair that is not listed was never seen.')
+        ->toContain('Opened a game whose rounds are not counted, out of the browsers that saw the cards:')
+        ->and($names)->toBe([
+            'Clicked a card',
+            'Played 60 s', 'Played 60 s, tug_of_war', 'Played 60 s, colors', 'Played 60 s, true_false', 'Played 60 s, jeopardy', 'Played 60 s, odd_one_out', 'Played 60 s, baraban',
+            'Finished a round', 'Finished a round, tug_of_war', 'Finished a round, colors', 'Finished a round, true_false', 'Finished a round, jeopardy', 'Finished a round, odd_one_out',
+            'Registered', 'Returned the next day',
+        ])
+        ->and(homeCardTable($report, $term, 'Opened a game whose'))->toHaveCount(1 + 9)
+        ->and(homeCardRowsOf($rounds, 'baraban'))->toBe([['baraban', 'five_games_daily', '7', '–']])
+        ->and($rounds)->toHaveCount(1 + 6)
+        ->and(homeCardTable($report, $term, 'Click rate by game'))->toBe([
+            ['Game', 'Seen', 'Clicked', 'Share', 'Started / clicked', 'Played 60 s / started', 'Finished / started'],
+            ['tug_of_war', '50', '15', '30.00 %', '5/8 62.50 %', '1/5 20.00 %', '2/5 40.00 %'],
+            ['true_false', '10', '1', '10.00 %', '2/2 100.00 %', '0/2 0.00 %', '1/2 50.00 %'],
+            ['odd_one_out', '8', '0', '0.00 %', '0/0 –', '0/0 –', '0/0 –'],
+            ['jeopardy', '4', '0', '0.00 %', '0/0 –', '0/0 –', '0/0 –'],
+            ['baraban', '50', '8', '16.00 %', '5/6 83.33 %', '3/5 60.00 %', '–'],
+        ])
+        ->and(homeCardTable($report, $term, 'Click rate by place'))->toBe([['Place', 'Seen', 'Clicked', 'Share'], ...$places])
+        ->and(homeCardRowsOf($path, 'five_games_daily', 'baraban_math', 'all'))->toBe([
+            ['five_games_daily', 'baraban_math', 'all', '20', '4', '4/4 100.00 %', '3/4 75.00 %', '2/3 66.67 %', '2/4 50.00 %', '–', '–'],
+        ])
+        ->and(array_slice(homeCardRowsOf($path, 'five_games_daily', 'baraban_other', 'all')[0], 9))->toBe(['–', '–'])
+        ->and(array_slice(homeCardRowsOf($path, 'five_games_daily', 'tug_math', 'all')[0], 9))->toBe(['2/4 50.00 %', '2/5 40.00 %'])
+        ->and(array_slice(homeCardRowsOf(homeCardTable($report, $term, 'Path of a card by day'), '2027-02-03', 'five_games_daily', 'baraban_math', 'all')[0], 10))->toBe(['–', '–'])
+        ->and(array_slice(homeCardRowsOf(homeCardTable($report, $term, 'The same by the language'), '2027-02-03', 'de', 'five_games_daily', 'baraban_other', 'all')[0], 10))->toBe(['–', '–']);
+});
+
+it('takes a run with one old group for the four-group run', function (): void {
+    homeCardStore($this, '2027-02-03', ['subjects_fixed|soft|uz' => ['exposed|' => 10]]);
+    homeCardStore($this, '2027-02-04', ['five_games_daily|soft|uz' => ['exposed|' => 10]]);
+    $text = homeCardReport(['--from' => '2027-02-04', '--to' => '2027-02-04'])['text'];
+
+    expect($text)->toContain('Chi-square test')->not->toContain('Click rate by');
 });

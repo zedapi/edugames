@@ -424,7 +424,7 @@ it('prints the twelve demos to everybody under the subjects layout, without coun
         ->and($page->getContent())->not->toContain('data-home-cards=')
         ->not->toContain('data-home-card-slot')
         ->not->toContain('home-more-subjects-title')
-        ->not->toContain('line-clamp-2"><')
+        ->not->toContain('line-clamp-4')
         ->and(homeCardsText($page, '//h2'))->toBe(__('home.subjects.title'))
         ->and($queries->getArrayCopy())->toBe([]);
 })->with([
@@ -553,11 +553,9 @@ it('prints twelve cards of the five games in the language of the page', function
         expect($printed['alt'])->toBe($printed['name']);
 
         if ($card['set'] === null) {
-            $label = __('games.tug_of_war_hub_title', [], $locale);
-
             expect([$printed['label'], $printed['name'], $printed['text']])->toBe([
-                $label,
-                __('home.subjects.items.math.name', [], $locale).': '.$label,
+                __('games.tug_of_war_hub_title', [], $locale),
+                __('home.subjects.items.math.name', [], $locale),
                 __('home.subjects.items.math.text', [], $locale),
             ]);
 

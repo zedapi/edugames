@@ -30,14 +30,14 @@ final class HomeCardRun
         2 => 'true_false_math',
         3 => 'odd_one_out_math',
         4 => 'jeopardy_math',
-        5 => 'colors',
-        6 => 'tug_english',
-        7 => 'true_false_english',
-        8 => 'odd_one_out_english',
-        9 => 'jeopardy_english',
-        10 => 'tug_history',
-        11 => 'tug_biology',
-        12 => 'tug_informatics',
+        5 => 'baraban_math',
+        6 => 'tug_of_war_math',
+        7 => 'true_false_other',
+        8 => 'odd_one_out_other',
+        9 => 'jeopardy_other',
+        10 => 'tug_of_war_other',
+        11 => 'odd_one_out_math',
+        12 => 'baraban_other',
     ];
 
     private const PREFIX = 'home-cards-test-';
@@ -121,7 +121,7 @@ final class HomeCardRun
     public function context(
         string|int $browser,
         string $day,
-        string $group = 'games_random',
+        string $group = 'five_games_daily',
         string $language = 'ru',
         string $render = '00000000000000aa',
         array $slots = self::SLOTS,

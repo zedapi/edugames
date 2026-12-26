@@ -8,21 +8,6 @@ use Illuminate\Http\Request;
 
 class HomeCardExperiment
 {
-    public const SUBJECTS_FIXED = 'subjects_fixed';
-
-    public const SUBJECTS_RANDOM = 'subjects_random';
-
-    public const GAMES_FIXED = 'games_fixed';
-
-    public const GAMES_RANDOM = 'games_random';
-
-    public const VARIANTS = [
-        self::SUBJECTS_FIXED,
-        self::SUBJECTS_RANDOM,
-        self::GAMES_FIXED,
-        self::GAMES_RANDOM,
-    ];
-
     public const FIVE_GAMES = 'five_games_daily';
 
     private const ID_PATTERN = '/\A[a-z0-9-]{1,64}\z/';

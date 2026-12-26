@@ -44,7 +44,7 @@ function homeCardFoldAt(Tests\TestCase $test, string $moment): void
 function homeCardVisitStored(array $state, int $browsers = 1): array
 {
     return HomeCardRun::sorted([
-        'games_random|soft|ru' => ['exposed|' => $browsers, 'opened_other|' => $browsers, 'opened_other|game:chess' => $browsers],
+        'five_games_daily|soft|ru' => ['exposed|' => $browsers, 'opened_other|' => $browsers, 'opened_other|game:chess' => $browsers],
         '||' => ['events_accepted|' => 2 * $browsers, ...$state],
     ]);
 }
@@ -80,7 +80,7 @@ it('is finished once the last day of the window is folded', function (): void {
     homeCardFoldAt($this, '2027-02-10 00:00:00');
 
     expect($this->cards->stored('2027-02-03'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'opened_other|' => 1, 'opened_other|game:chess' => 1,
             'started|' => 1, 'repaired_started|' => 1, 'started|game:colors' => 1,
             'played_60s|' => 1, 'played_60s|game:colors' => 1,
@@ -104,7 +104,7 @@ it('marks a day whose counters no longer agree, for good, and lowers nothing', f
     $after = $this->cards->stored('2027-02-03');
 
     expect($after['||']['incomplete|'])->toBe(1)
-        ->and($after['games_random|soft|ru'])->toBe($before['games_random|soft|ru'])
+        ->and($after['five_games_daily|soft|ru'])->toBe($before['five_games_daily|soft|ru'])
         ->and($after['||']['events_accepted|'])->toBe(4);
 
     Redis::del($this->cards->key('count:20270203'));
@@ -114,8 +114,8 @@ it('marks a day whose counters no longer agree, for good, and lowers nothing', f
 
     expect($this->cards->stored('2027-02-03')['||']['incomplete|'])->toBe(1);
 })->with([
-    'a lower value' => [fn (HomeCardRun $cards) => Redis::hIncrBy($cards->key('count:20270203'), 'games_random|soft|ru|exposed|', -1)],
-    'a counter that is gone' => [fn (HomeCardRun $cards) => Redis::hDel($cards->key('count:20270203'), 'games_random|soft|ru|opened_other|game:chess')],
+    'a lower value' => [fn (HomeCardRun $cards) => Redis::hIncrBy($cards->key('count:20270203'), 'five_games_daily|soft|ru|exposed|', -1)],
+    'a counter that is gone' => [fn (HomeCardRun $cards) => Redis::hDel($cards->key('count:20270203'), 'five_games_daily|soft|ru|opened_other|game:chess')],
     'the counter hash is gone' => [fn (HomeCardRun $cards) => Redis::del($cards->key('count:20270203'))],
     'the run number is gone' => [fn (HomeCardRun $cards) => Redis::del($cards->key('run'))],
     'another run number' => [fn (HomeCardRun $cards) => Redis::set($cards->key('run'), 'ffffffffffffffff')],
@@ -259,7 +259,7 @@ it('writes a day of more than one batch whole or not at all', function (): void 
     $counters = [];
 
     foreach (range(1, 1100) as $number) {
-        $counters['games_random|||slot_seen|card_slot:card_'.$number.':1'] = $number;
+        $counters['five_games_daily|||slot_seen|card_slot:card_'.$number.':1'] = $number;
     }
 
     Redis::set($this->cards->key('run'), 'aaaaaaaaaaaaaaaa');
@@ -279,8 +279,8 @@ it('writes a day of more than one batch whole or not at all', function (): void 
     $this->cards->fold();
     $stored = $this->cards->stored('2027-02-03');
 
-    expect($stored['games_random||'])->toHaveCount(1100)
-        ->and(array_sum($stored['games_random||']))->toBe(605550)
+    expect($stored['five_games_daily||'])->toHaveCount(1100)
+        ->and(array_sum($stored['five_games_daily||']))->toBe(605550)
         ->and($stored['||'])->toBe(['cut|' => 0, 'folded_through|' => 20270203, 'incomplete|' => 0, 'run|run:aaaaaaaaaaaaaaaa' => 1]);
 });
 
@@ -315,7 +315,7 @@ it('waits for a fold that is running and writes nothing beside it', function ():
 
 it('holds one row for an identity, under the named index, without an empty key column', function (): void {
     $row = [
-        'stat_date' => '2027-02-03', 'experiment' => 'run', 'variant' => 'games_random', 'gate_variant' => 'soft',
+        'stat_date' => '2027-02-03', 'experiment' => 'run', 'variant' => 'five_games_daily', 'gate_variant' => 'soft',
         'locale' => 'ru', 'metric' => 'exposed', 'dimension' => '', 'value' => 1,
     ];
     $unique = array_values(array_filter(Schema::getIndexes('daily_home_card_stats'), fn (array $index): bool => $index['unique'] && ! $index['primary']));

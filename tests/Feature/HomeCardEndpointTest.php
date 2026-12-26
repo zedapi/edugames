@@ -3,7 +3,6 @@
 use App\Models\User;
 use App\Services\Auth\IpLocationService;
 use App\Services\Games\GameContentService;
-use App\Services\Home\HomeCardExperiment;
 use App\Services\Reading\ReadingPassageText;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,17 +25,6 @@ afterEach(function (): void {
     $this->cards->stop();
 });
 
-function homeCardBrowserIn(Tests\TestCase $test, string $group): string
-{
-    foreach (range(1, 200) as $number) {
-        if (app(HomeCardExperiment::class)->variantFor($test->cards->hash('visitor-'.$number)) === $group) {
-            return 'visitor-'.$number;
-        }
-    }
-
-    throw new RuntimeException('No browser of group '.$group);
-}
-
 function homeCardPageAttribute(string $html, string $name): ?string
 {
     return preg_match('/ '.$name.'="([^"]*)"/', $html, $found) === 1 ? html_entity_decode($found[1]) : null;
@@ -56,8 +44,8 @@ function homeCardScripts(string $html): array
     ));
 }
 
-it('prints on the home page a context of its own cards, signed for this browser', function (string $group): void {
-    $browser = homeCardBrowserIn($this, $group);
+it('prints on the home page a context of its own cards, signed for this browser', function (): void {
+    $browser = 'one';
     $html = $this->cards->browse($browser)->get('/de')->assertOk()->getContent();
     $context = (string) homeCardPageAttribute($html, 'data-home-cards');
     [$encoded, $signature] = explode('.', $context);
@@ -67,29 +55,28 @@ it('prints on the home page a context of its own cards, signed for this browser'
 
     expect($signature)->toBe(hash_hmac('sha256', 'home-cards|context|'.$json.'|'.$this->cards->hash($browser), 'home-cards-test-salt'))
         ->and($fields['experiment'])->toBe($this->cards->id)
-        ->and($fields['group'])->toBe($group)
+        ->and($fields['group'])->toBe('five_games_daily')
         ->and($fields['day'])->toBe('20270203')
         ->and($fields['language'])->toBe('de')
         ->and($fields['render'])->toMatch('/\A[0-9a-f]{16}\z/')
         ->and($fields['slots'])->toHaveCount(12)
         ->and($links[2])->toBe(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'])
         ->and(array_map(fn (string $url): string => basename((string) parse_url($url, PHP_URL_PATH)), $links[1]))->toBe(array_column($fields['slots'], 1))
-        ->and($fields['pools'])->toBe(str_starts_with($group, 'games')
-            ? ['true_false_math', 'odd_one_out_math', 'jeopardy_math', 'true_false_english', 'odd_one_out_english', 'jeopardy_english']
-            : [])
+        ->and($fields['pools'])->toHaveCount(11)
+        ->and(preg_grep('/\A(tug_of_war|true_false|odd_one_out|jeopardy|baraban)_(math|other)\z/', $fields['pools']))->toBe($fields['pools'])
         ->and(homeCardPageAttribute($html, 'data-home-cards-day'))->toBe('20270203')
         ->and((string) homeCardPageAttribute($html, 'data-home-cards-url'))->toEndWith('/api/v1/home-cards/events')
         ->and(homeCardScripts($html))->toBe(['resources/js/home-cards.js']);
 
     $this->cards->send($browser, $context, [['event' => 'click', 'slot' => 12, 'visit' => HOME_CARD_OPENING]])->assertOk();
 
-    expect($this->cards->counted('20270203')[$group.'|soft|de'])->toBe([
+    expect($this->cards->counted('20270203')['five_games_daily|soft|de'])->toBe([
         'card_clicked|card:'.$fields['slots'][11][0] => 1,
         'clicked|' => 1,
         'exposed|' => 1,
         'repaired_exposed|' => 1,
     ]);
-})->with(['subjects_fixed', 'subjects_random', 'games_fixed', 'games_random']);
+});
 
 it('prints nothing of the counter without a group', function (string $setting, mixed $value, string $agent): void {
     config()->set($setting, $value);
@@ -156,7 +143,7 @@ it('names its game to the counter on every play page', function (): void {
 
     expect($printed)->toBe([
         'tug_of_war' => ['tug_of_war', true],
-        'baraban' => ['baraban', false],
+        'baraban' => ['baraban', true],
         'match_pairs' => ['match_pairs', false],
         'grouping' => ['grouping', false],
         'jeopardy' => ['jeopardy', true],
@@ -223,7 +210,7 @@ it('counts a round for the cohort when only its card part is refused', function 
     ])->assertOk()->assertExactJson(['accepted' => 2, 'ignored' => 0, 'refused' => 1, 'cohort' => $this->cards->id.'|20270203']);
 
     expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted([
-        'games_random|soft|ru' => [
+        'five_games_daily|soft|ru' => [
             'exposed|' => 1, 'started|' => 1, 'started|game:true_false' => 1, 'rounds_started|game:true_false' => 1,
             'finished|' => 1, 'finished|game:true_false' => 1, 'rounds_finished|game:true_false' => 1,
         ],
@@ -242,14 +229,14 @@ it('refuses a card step whose game is not the game of the slot', function (int $
     ])->assertStatus(422)->assertJsonPath('refused', 3);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 3],
     ]);
 })->with([
     'a demo is tug of war' => [1, 'true_false'],
     'true or false is not odd one out' => [2, 'odd_one_out'],
     'jeopardy is not tug of war' => [4, 'tug_of_war'],
-    'colors is not jeopardy' => [5, 'jeopardy'],
+    'a wheel is not jeopardy' => [5, 'jeopardy'],
 ]);
 
 it('refuses each malformed event and lets the good one of the same request count', function (): void {
@@ -274,13 +261,14 @@ it('refuses each malformed event and lets the good one of the same request count
         'upper case' => [...$click, 'visit' => strtoupper(HOME_CARD_OPENING)],
         'no round' => ['event' => 'round_started', 'game' => 'true_false'],
         'a round that is a list' => [...$round, 'round' => [HOME_CARD_GAME_ROUND]],
-        'a round of a game outside the five' => [...$round, 'game' => 'chess'],
+        'a round of a game that is not counted' => [...$round, 'game' => 'chess'],
         'a round of no game' => ['event' => 'finished', 'round' => HOME_CARD_GAME_ROUND],
         'a slot without its visit' => [...$round, 'slot' => 2],
         'a visit without its slot' => [...$round, 'visit' => HOME_CARD_OPENING],
-        '60 seconds of a game outside the five' => ['event' => 'played_60s', 'game' => 'flags'],
+        '60 seconds of a game that is not counted' => ['event' => 'played_60s', 'game' => 'flags'],
         '60 seconds of a card without a visit' => ['event' => 'card_played_60s', 'game' => 'true_false', 'slot' => 2],
-        'one of the five as opened' => ['event' => 'opened', 'game' => 'colors'],
+        'a counted game as opened' => ['event' => 'opened', 'game' => 'colors'],
+        'the wheel as opened' => ['event' => 'opened', 'game' => 'baraban'],
         'an unknown game' => ['event' => 'opened', 'game' => 'edu_quiz'],
         'opened without a game' => ['event' => 'opened'],
     ];
@@ -292,15 +280,15 @@ it('refuses each malformed event and lets the good one of the same request count
         expect([$name, $answer->status(), $answer->json('refused'), $answer->json('cohort')])->toBe([$name, 422, 1, null]);
     }
 
-    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 27]])
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 28]])
         ->and($this->cards->keys('home-cards:*'))->toBe(['home-cards:experiments', $this->cards->key('count:20270203'), $this->cards->key('run')]);
 
     $this->cards->send('one', $context, [$malformed['slot 13'], ['event' => 'exposed']])->assertOk()
         ->assertExactJson(['accepted' => 1, 'ignored' => 0, 'refused' => 1, 'cohort' => $this->cards->id.'|20270203']);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
-        '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 28],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
+        '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 29],
     ]);
 });
 
@@ -338,7 +326,7 @@ it('takes a body of 65,536 bytes and refuses one more byte', function (): void {
     $this->cards->browse('two')->postJson(HomeCardRun::URL, [...$body, 'padding' => $body['padding'].'a'], [...$headers, 'User-Agent' => 'bingbot/2.0'])->assertStatus(413);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1, 'events_ignored|' => 1, 'events_refused_event_invalid|' => 1],
     ]);
 });
@@ -359,7 +347,7 @@ it('refuses an event with a field its row does not list', function (array $event
     $this->cards->send('one', $context, [$event])->assertStatus(422);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 2],
     ])->and($this->cards->keys('home-cards:*:round:*'))->toBe([]);
 })->with(function (): array {
@@ -421,7 +409,7 @@ it('counts nothing from an excluded network', function (): void {
         ->assertExactJson(['accepted' => 0, 'ignored' => 1, 'refused' => 0, 'cohort' => $this->cards->id.'|20270203']);
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 1],
+        'five_games_daily|soft|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1, 'events_ignored|' => 2],
     ]);
 });
@@ -533,7 +521,7 @@ it('serves a class behind one address', function (): void {
     }
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|soft|ru' => ['exposed|' => 30],
+        'five_games_daily|soft|ru' => ['exposed|' => 30],
         '||' => ['events_accepted|' => 150],
     ]);
 });

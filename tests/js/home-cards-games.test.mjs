@@ -699,3 +699,108 @@ describe('home cards in jeopardy', () => {
         assert.deepEqual(story(browser), []);
     });
 });
+
+describe('home cards in baraban', () => {
+    const questions = [1, 2, 3].map((id) => ({ id, type: 'multiple_choice', prompt: `Q${id}`, grade_token: `token-${id}`, options: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b' }] }));
+
+    async function openBaraban() {
+        const opened = await openGamePage('baraban', {
+            view: 'resources/views/pages/games/baraban.blade.php',
+            playRecord: RECORD,
+            serve: (path) => (path === '/questions' ? reply(200, { questions, answer_salt: 'salt' }) : reply(200, { data: { counted: true } })),
+            globals: {
+                __BARABAN__: { questionsUrl: '/questions', i18n: {} },
+                NodeFilter: { SHOW_TEXT: 4 },
+                HTMLAudioElement: class {},
+                HTMLCanvasElement: class {
+                    static [Symbol.hasInstance](value) {
+                        return typeof value?.classList === 'object';
+                    }
+                },
+            },
+        });
+        const { page, clock } = opened;
+
+        page.document.createTreeWalker = () => ({ nextNode: () => false });
+        const byId = page.document.getElementById;
+
+        page.document.getElementById = (id) => {
+            const element = byId(id);
+
+            if (element) element.toggleAttribute ??= () => {};
+
+            return element;
+        };
+
+        const { BarabanApp } = page.load('resources/js/baraban.js', ['BarabanApp']);
+        const context2d = new Proxy({}, { get: (target, key) => target[key] ?? (() => ({ addColorStop() {}, width: 0 })) });
+        let app;
+
+        page.document.getElementById('wheelCanvas').getContext = () => context2d;
+
+        const { init } = BarabanApp.prototype;
+
+        BarabanApp.prototype.init = function start() {
+            app = this;
+
+            return init.call(this);
+        };
+
+        await page.dispatch('DOMContentLoaded');
+        await clock.advance(1);
+
+        return {
+            ...opened,
+            app,
+            async spin() {
+                page.document.getElementById('spinButton').listeners.click.forEach((listener) => listener({}));
+                await settle();
+                await clock.advance(5_000);
+            },
+        };
+    }
+
+    for (const mode of ['questions', 'students']) {
+        it(`tells one round from the first spin that starts, with ${mode} on the wheel, and no end`, async () => {
+            const { browser, app, spin, clock } = await openBaraban();
+
+            if (mode === 'students') {
+                app.state.wheelSource = 'students';
+                app.state.activeStudents = ['A', 'B'];
+                app.wheel.setNames(['A', 'B']);
+            }
+
+            await clock.advance(100_000);
+            assert.deepEqual(story(browser), []);
+
+            const { spin: turn } = app.wheel;
+            let refused = 0;
+
+            app.wheel.spin = () => {
+                refused += 1;
+
+                return false;
+            };
+            await spin();
+            assert.equal(refused, 1);
+            assert.deepEqual(story(browser), []);
+
+            let turned = 0;
+
+            app.wheel.spin = (onComplete) => {
+                turned += 1;
+
+                return turn.call(app.wheel, onComplete);
+            };
+            await spin();
+            await spin();
+            assert.equal(turned, 2);
+            assert.deepEqual(story(browser), ['round_started']);
+
+            await clock.advance(100_000);
+            assert.deepEqual(story(browser), ['round_started', 'played_60s', 'card_played_60s']);
+            assert.equal(browser.sent('round_started')[0].game, 'baraban');
+            assert.deepEqual(browser.sent('finished'), []);
+        });
+    }
+});
