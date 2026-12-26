@@ -1,0 +1,236 @@
+{
+  "source": "math-uz-picture-pizza",
+  "game_key": "tug_of_war",
+  "title": "Rasmli matematika: Pitsa va kasrlar — O'rta",
+  "description": "Pitsa bo'laklariga qarab kasrlarni toping, qo'shing va taqqoslang: 20 ta rasmli savol, 4–6-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4,
+    5,
+    6
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Pitsa 3 ta teng bo'lakka kesildi, 1 tasi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-01.webp",
+      "options": [
+        "1/3",
+        "2/3",
+        "3/4",
+        "1/2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Rasmda pitsaning 4/10 qismi qoldi. Qaysi kasr shunga teng?",
+      "image": "pictures/math-uz-pizza-02.webp",
+      "options": [
+        "3/5",
+        "4/5",
+        "2/5",
+        "1/4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Pitsa 8 ta teng bo'lakka kesildi, 3 tasi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-03.webp",
+      "options": [
+        "5/8",
+        "3/5",
+        "5/3",
+        "3/8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ikkita bir xil pitsadan qaysi biri ko'proq qoldi?",
+      "image": "pictures/math-uz-pizza-04.webp",
+      "options": [
+        "Ikkalasi ham to'liq",
+        "Ikkalasi teng",
+        "Chapdagisi",
+        "O'ngdagisi"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Pitsaning 1/4 va 2/4 qismi birga qancha bo'ladi?",
+      "image": "pictures/math-uz-pizza-05.webp",
+      "options": [
+        "1/2",
+        "1/4",
+        "3/8",
+        "3/4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bitta pitsaning qaysi qismi eng katta?",
+      "image": "pictures/math-uz-pizza-06.webp",
+      "options": [
+        "1/4",
+        "1/2",
+        "1/3",
+        "1/8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Pitsa 8 ta teng bo'lakka kesildi. Yarim pitsa nechta bo'lak bo'ladi?",
+      "image": "pictures/math-uz-pizza-07.webp",
+      "options": [
+        "3",
+        "6",
+        "2",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Pitsaning 2/6 va 3/6 qismi birga qancha bo'ladi?",
+      "image": "pictures/math-uz-pizza-08.webp",
+      "options": [
+        "5/6",
+        "1/6",
+        "2/3",
+        "5/12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Rasmda pitsaning 2/6 qismi qoldi. Qaysi kasr shunga teng?",
+      "image": "pictures/math-uz-pizza-09.webp",
+      "options": [
+        "2/3",
+        "1/3",
+        "1/4",
+        "1/2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Pitsa 6 ta teng bo'lakka kesildi, 4 tasi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-10.webp",
+      "options": [
+        "1/3",
+        "1/6",
+        "1/2",
+        "2/3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Rasmda pitsaning 6/8 qismi qoldi. Qaysi kasr shunga teng?",
+      "image": "pictures/math-uz-pizza-11.webp",
+      "options": [
+        "4/3",
+        "3/4",
+        "2/3",
+        "3/5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Pitsaning 3/8 va 1/8 qismi birga qancha bo'ladi?",
+      "image": "pictures/math-uz-pizza-12.webp",
+      "options": [
+        "1/4",
+        "5/8",
+        "1/2",
+        "3/4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Pitsa 4 ta teng bo'lakka kesildi, 1 tasi yeyildi. Qancha qismi yeyildi?",
+      "image": "pictures/math-uz-pizza-13.webp",
+      "options": [
+        "1/3",
+        "1/2",
+        "3/4",
+        "1/4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Pitsa 8 ta teng bo'lakka kesildi, 2 tasi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-14.webp",
+      "options": [
+        "3/4",
+        "2/3",
+        "1/2",
+        "1/4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Pitsa 10 ta teng bo'lakka kesildi, 4 tasi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-15.webp",
+      "options": [
+        "2/5",
+        "3/5",
+        "1/4",
+        "4/5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Pitsa 5 ta teng bo'lakka kesildi, 2 tasi yeyildi. Qancha qismi yeyildi?",
+      "image": "pictures/math-uz-pizza-16.webp",
+      "options": [
+        "1/5",
+        "2/3",
+        "3/5",
+        "2/5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Yarim pitsani 4 bola teng bo'lishdi. Har biriga butun pitsaning qancha qismi tegdi?",
+      "image": "pictures/math-uz-pizza-17.webp",
+      "options": [
+        "1/4",
+        "1/2",
+        "1/8",
+        "1/6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Pitsa 8 ta teng bo'lakka kesilgan. Uning 3/4 qismi nechta bo'lak?",
+      "image": "pictures/math-uz-pizza-18.webp",
+      "options": [
+        "4",
+        "3",
+        "6",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Pitsaning 7/8 qismi bor edi, 2/8 qismi yeyildi. Qancha qismi qoldi?",
+      "image": "pictures/math-uz-pizza-19.webp",
+      "options": [
+        "1/2",
+        "3/8",
+        "9/8",
+        "5/8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Pitsaning 6 ta teng bo'lagidan 3 tasi qoldi. Bu qancha qismi?",
+      "image": "pictures/math-uz-pizza-20.webp",
+      "options": [
+        "1/2",
+        "3/4",
+        "2/3",
+        "1/3"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

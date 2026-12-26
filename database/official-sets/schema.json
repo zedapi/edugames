@@ -256,6 +256,10 @@
           "minLength": 1,
           "maxLength": 160
         },
+        "image": {
+          "type": "string",
+          "minLength": 1
+        },
         "options": {
           "type": "array",
           "minItems": 4,
