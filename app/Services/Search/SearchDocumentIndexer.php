@@ -177,7 +177,7 @@ class SearchDocumentIndexer
             'category' => self::CATEGORY_GAMES,
             'visibility' => $visibility,
             'title' => (string) $set->title,
-            'description' => (string) $set->description,
+            'description' => (string) $set->ownerDescription(),
             'facets' => $this->contentSetGradeFacets($set),
             'keywords' => implode(' ', array_filter([
                 $gameKey,

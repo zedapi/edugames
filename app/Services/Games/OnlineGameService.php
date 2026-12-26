@@ -424,11 +424,11 @@ class OnlineGameService
         $texts = $options
             ->map(fn (ContentItemOption $option): string => trim((string) $option->text))
             ->filter(fn (string $text): bool => $text !== '')
-            ->unique()
+            ->unique(null, true)
             ->values();
 
         $correctText = trim((string) $correct->text);
-        if ($correctText === '' || $texts->count() < 2 || ! $texts->contains($correctText)) {
+        if ($correctText === '' || $texts->count() < 2 || ! $texts->containsStrict($correctText)) {
             return null;
         }
 

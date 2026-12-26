@@ -3,8 +3,10 @@
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
+use App\Models\SearchDocument;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Search\SearchDocumentIndexer;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -608,3 +610,31 @@ it('keeps the question mark of a sample and never adds a full stop after it', fu
     ['3 + 3 =?', ' Masalan: 3 + 3.'],
     ['Poytaxt ___?', ' Masalan: Poytaxt.'],
 ]);
+
+it('keeps a description without letters off the hub card', function (): void {
+    $set = ownerlessDescriptionSet(User::factory()->create(), 'Geografiya savollari');
+    $set->forceFill([
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'status' => 'published',
+        'language' => 'uz',
+        'description' => '.',
+    ])->save();
+    auth()->logout();
+
+    $html = $this->get('/uz/games/tug-of-war')->assertOk()->getContent();
+    $card = (string) collect(explode('<article', $html))->first(fn (string $chunk): bool => str_contains($chunk, 'Geografiya savollari'));
+
+    expect($card)->toContain('Geografiya savollari')
+        ->and(substr_count($card, 'class="mt-1 line-clamp-2 text-sm leading-6'))->toBe(0);
+});
+
+it('keeps a description without letters out of the search document', function (): void {
+    $set = ownerlessDescriptionSet(User::factory()->create(), 'Geografiya savollari');
+    $set->forceFill(['description' => '.'])->save();
+
+    app(SearchDocumentIndexer::class)->indexModel($set->fresh());
+
+    $document = SearchDocument::query()->where('searchable_type', 'content_set')->where('searchable_id', $set->getKey())->firstOrFail();
+
+    expect($document->description)->toBeNull();
+});

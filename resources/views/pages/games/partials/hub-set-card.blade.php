@@ -151,8 +151,8 @@
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <h2 class="line-clamp-2 text-base font-semibold tracking-tight text-gray-900 dark:text-white/90 sm:text-lg">{{ $set->title }}</h2>
-                @if (filled($set->description))
-                    <p class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $set->description }}</p>
+                @if ($set->ownerDescription() !== null)
+                    <p class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $set->ownerDescription() }}</p>
                 @endif
             </div>
             {{-- `display:none` inline, not a `hidden` class: Tailwind emits `.inline-flex`

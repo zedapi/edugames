@@ -114,3 +114,16 @@ it('serves a typed baraban question whose only accepted answer is zero', functio
 
     expect($question['answer_hashes'] ?? [])->toHaveCount(1);
 });
+
+it('keeps an online question whose options compare loosely equal', function (): void {
+    $owner = User::factory()->create();
+    $set = zeroAnswerSet($owner);
+    zeroAnswerOptions($set->items->sortBy('sort_order')->first(), ['0', '0.0', '1'], 1);
+
+    $bundle = app(OnlineGameService::class)->questionBundleForUser($owner, (int) $set->getKey());
+
+    expect($bundle['questions'])->toHaveCount(10)
+        ->and($bundle['questions'][0]['correct'])->toBe('0.0')
+        ->and($bundle['questions'][0]['options'])->toEqualCanonicalizing(['0', '0.0', '1'])
+        ->and($bundle['questions'][0]['options'])->toContain('0.0');
+});
