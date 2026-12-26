@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import { awaitResult, memoryLevel, openFreeGame, startRound } from './support/free-game-round.mjs';
-import { boardSide, contrast, expectWholeBoard, freezeClock, STAGE_SIZES } from './support/board-stage.mjs';
+import { boardSide, contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, sentAfterStart, STAGE_BACK, STAGE_SIZES } from './support/board-stage.mjs';
 
 const card = (page, value) => page.locator(`#grid .card[data-val="${value}"]`).first();
 const ready = (page) => page.locator('#prep-skip-btn');
@@ -111,6 +111,94 @@ test.describe('memory played alone', () => {
         });
     }
 
+    for (const [pressed, kind, least] of [[3, 'a number', 0.2], [0, 'an empty card', 0.38]]) {
+        test(`a wrong press on ${kind} is named in the line and crossed on that card`, async ({ page }) => {
+            await play(page);
+            await ready(page).click();
+            expect(await crosses(page)).toEqual([]);
+            await card(page, pressed).click();
+            await expect(status(page)).toHaveRole('status');
+            await expect(status(page)).toHaveText('Xato');
+            const marks = await crosses(page);
+            expect(marks).toHaveLength(1);
+            expect(marks[0]).toMatchObject({ value: String(pressed), right: false, colour: 'rgb(255, 255, 255)' });
+            expect(marks[0].part).toBeGreaterThanOrEqual(least);
+            expect((await paint(page, pressed)).text).toBe(pressed ? String(pressed) : '');
+
+            await page.locator('#restart-inline-btn').click();
+            await expect(status(page)).toHaveText('Raqamlarni eslab qoling');
+            expect(await crosses(page)).toEqual([]);
+        });
+    }
+
+    test('the board is a named group, a card is a button whose name keeps the order to itself', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        await expect(page.getByRole('group', { name: 'Xotira mashqi', exact: true })).toHaveAttribute('id', 'grid');
+        const names = () => page.locator('#grid .card').evaluateAll((cards) => cards.map((node) => node.getAttribute('aria-label')));
+        const values = await page.locator('#grid .card').evaluateAll((cards) => cards.map((node) => Number(node.dataset.val)));
+        const withDigits = values.map((value, index) => (value ? `${index + 1}-karta: ${value}` : `${index + 1}-karta`));
+        const plain = values.map((_, index) => `${index + 1}-karta`);
+        const buttons = page.locator('#grid').getByRole('button');
+
+        await expect(buttons).toHaveCount(16);
+        expect(await names()).toEqual(withDigits);
+        await expect(card(page, 1)).toBeDisabled();
+        await ready(page).click();
+        expect(await names()).toEqual(plain);
+        await expect(card(page, 1)).toBeEnabled();
+        await card(page, 1).click();
+        expect(await names()).toEqual(plain.map((name, index) => (values[index] === 1 ? `${name}: 1` : name)));
+        await card(page, 3).click();
+        expect(await names()).toEqual(withDigits);
+        await expect(card(page, 2)).toBeDisabled();
+    });
+
+    test('a round is played by the keyboard, and the focus never leaves the stage', async ({ page }) => {
+        await openFreeGame(page, { game: 'memory' });
+        await page.locator('#ready-btn').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.free-game-app[data-screen="play"]').waitFor();
+        await expect.poll(() => focusedId(page)).toBe('memory-shell');
+
+        await ready(page).focus();
+        await page.keyboard.press('Enter');
+        expect(await focusedId(page)).toBe('memory-shell');
+        const count = await page.locator('#grid .card:not([data-val="0"])').count();
+
+        for (let value = 1; value <= count; value += 1) {
+            await card(page, value).focus();
+            await page.keyboard.press(value % 2 ? 'Enter' : 'Space');
+        }
+
+        await expect(page.locator('#score-val')).toHaveText(String(count * 5));
+        expect(await focusedId(page)).toBe('memory-shell');
+        await page.clock.runFor(700);
+        await expect(page.locator('#level-val')).toHaveText('2');
+        await page.keyboard.press('Enter');
+        expect(await phase(page)).toBe('play');
+
+        await card(page, 0).focus();
+        await page.keyboard.press('Enter');
+        await expect(status(page)).toHaveText('Xato');
+        expect(await focusedId(page)).toBe('memory-shell');
+        await page.locator('#restart-inline-btn').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#restart-inline-btn')).toBeHidden();
+        await expect.poll(() => focusedId(page)).toBe('memory-shell');
+    });
+
+    for (const theme of ['light', 'dark']) {
+        test(`the ring of every focused button is seen, ${theme}`, async ({ page }) => {
+            await play(page, { theme });
+            await focusRing(page, '#prep-skip-btn', STAGE_BACK[theme]);
+            await ready(page).click();
+            await focusRing(page, '#grid .card[data-val="1"]', STAGE_BACK[theme]);
+            await card(page, 0).click();
+            await focusRing(page, '#restart-inline-btn', STAGE_BACK[theme]);
+        });
+    }
+
     test('the line names both phases, says the change and fills the bar again', async ({ page }) => {
         await play(page);
         await freezeClock(page);
@@ -140,6 +228,7 @@ test.describe('memory played alone', () => {
         await page.clock.runFor(3000);
         await expect(page.locator('#restart-inline-btn')).toBeVisible();
         await expect(time).toBeHidden();
+        await expect(status(page)).toHaveText('Vaqt tugadi');
     });
 
     for (const key of ['Enter', 'Space']) {
@@ -251,5 +340,25 @@ test.describe('memory played alone', () => {
         await card(page, 2).click();
         await expect(page.locator('#score-val')).toHaveText('30');
         expect(requests.filter(({ path }) => path.endsWith('/rounds'))).toHaveLength(1);
+    });
+
+    test('every right card sends the score so far, a wrong one sends nothing, and the result follows', async ({ page }) => {
+        const { requests } = await play(page);
+        await ready(page).click();
+        const count = await page.locator('#grid .card:not([data-val="0"])').count();
+
+        for (let value = 1; value <= count; value += 1) {
+            await page.clock.fastForward(1000);
+            await card(page, value).click();
+            await expect.poll(() => progressOf(requests)).toHaveLength(value);
+        }
+
+        await page.clock.runFor(700);
+        await ready(page).click();
+        await card(page, 0).click();
+        await awaitResult(page);
+        const scores = Array.from({ length: count }, (_, index) => (index + 1) * 5);
+        await expect.poll(() => sentAfterStart(requests)).toEqual([...scores.map(() => 'progress'), 'rankings']);
+        expect(progressOf(requests)).toEqual(scores.map((score) => ({ round_token: 'round', score })));
     });
 });

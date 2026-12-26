@@ -475,6 +475,7 @@ return [
         'memory' => [
             'status_memorize' => 'Memorize the numbers',
             'status_repeat' => 'Press in order',
+            'card_name' => 'Card :number',
             'ready' => 'Ready',
             'leaderboard_subtitle' => 'Players with the highest scores and fastest finishes.',
             'timeout_title' => 'Time is up!',

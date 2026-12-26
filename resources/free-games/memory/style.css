@@ -77,6 +77,22 @@
     background: var(--color-error-600);
 }
 
+.free-game-page[data-game="memory"] .card.wrong:not([data-val="0"])::after {
+    inset: 9% 9% auto auto;
+    width: 22%;
+    margin: 0;
+}
+
+.free-game-page[data-game="memory"] .card:focus-visible {
+    z-index: 2;
+    outline: 3px solid var(--color-brand-500);
+    outline-offset: 2px;
+}
+
+.dark .free-game-page[data-game="memory"] .card:focus-visible {
+    outline-color: var(--color-brand-300);
+}
+
 .free-game-page[data-game="memory"] .card.reveal {
     z-index: 1;
     outline: max(3px, calc(var(--board-side, 320px) * 0.008)) solid var(--color-white);

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import { awaitResult, openFreeGame, startRound, tapColor } from './support/free-game-round.mjs';
-import { contrast, expectWholeBoard, freezeClock } from './support/board-stage.mjs';
+import { contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, sentAfterStart, STAGE_BACK } from './support/board-stage.mjs';
 
 const LARGEST_BOARD_LEVEL = 14;
 const tiles = (page) => page.locator('#color-board .color-tile');
@@ -188,6 +188,75 @@ test.describe('colors played alone', () => {
         });
     }
 
+    test('a wrong press is named in the line and crossed on the pressed tile, not on the right one', async ({ page }) => {
+        await play(page);
+        const status = page.locator('#status-text');
+        await expect(status).toHaveText('Farqli rangni toping');
+        await reach(page, LARGEST_BOARD_LEVEL);
+        expect(await crosses(page)).toEqual([]);
+        await tapColor(page, false);
+        await expect(status).toHaveRole('status');
+        await expect(status).toHaveText('Xato');
+
+        for (const [width, height] of [[390, 844], [844, 390], [1504, 725], [568, 320]]) {
+            await page.setViewportSize({ width, height });
+            const marks = await crosses(page);
+            expect(marks).toHaveLength(1);
+            expect(marks[0].right).toBe(false);
+            expect(marks[0].width).toBeGreaterThanOrEqual(8);
+            const disc = await page.locator('.color-tile.wrong').evaluate((tile) => getComputedStyle(tile, '::before').backgroundColor);
+            expect(contrast(marks[0].colour, disc)).toBeGreaterThanOrEqual(4.5);
+        }
+
+        await page.locator('#restart-inline-btn').click();
+        await expect(status).toHaveText('Farqli rangni toping');
+        expect(await crosses(page)).toEqual([]);
+    });
+
+    test('the end by time is named in the line', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        await page.clock.runFor(21_000);
+        await expect(page.locator('#restart-inline-btn')).toBeVisible();
+        await expect(page.locator('#status-text')).toHaveText('Vaqt tugadi');
+        expect(await crosses(page)).toEqual([]);
+    });
+
+    test('the focus stays on the stage at the start, after the inline restart and after "play again"', async ({ page }) => {
+        await openFreeGame(page, { game: 'colors' });
+        await page.locator('#ready-btn').click({ trial: true });
+        await page.locator('#ready-btn').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.free-game-app[data-screen="play"]').waitFor();
+        await expect.poll(() => focusedId(page)).toBe('colors-shell');
+
+        await tapColor(page, false);
+        await page.locator('#restart-inline-btn').focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#restart-inline-btn')).toBeHidden();
+        await expect.poll(() => focusedId(page)).toBe('colors-shell');
+
+        await tapColor(page, false);
+        await awaitResult(page);
+        await page.locator('#result-restart-btn').click();
+        await expect(page.locator('#resultWindow')).toBeHidden();
+        await page.clock.runFor(500);
+        expect(await focusedId(page)).toBe('colors-shell');
+    });
+
+    test('the board is a group with the name of the game', async ({ page }) => {
+        await play(page);
+        await expect(page.getByRole('group', { name: 'Farqli rangni toping', exact: true })).toHaveAttribute('id', 'color-board');
+    });
+
+    for (const theme of ['light', 'dark']) {
+        test(`the ring of the focused restart is seen, ${theme}`, async ({ page }) => {
+            await play(page, { theme });
+            await tapColor(page, false);
+            await focusRing(page, '#restart-inline-btn', STAGE_BACK[theme]);
+        });
+    }
+
     test('time runs in the line, turns red for the last three seconds and gives its place to the restart', async ({ page }) => {
         await play(page);
         await freezeClock(page);
@@ -267,5 +336,19 @@ test.describe('colors played alone', () => {
         await tapColor(page, true);
         await expect(page.locator('#level-val')).toHaveText('7');
         expect(requests.filter(({ path }) => path.endsWith('/rounds'))).toHaveLength(1);
+    });
+
+    test('every right press sends the score so far, a wrong one sends nothing, and the result follows', async ({ page }) => {
+        const { requests } = await play(page);
+
+        for (let right = 1; right <= 3; right += 1) {
+            await tapColor(page, true);
+            await expect.poll(() => progressOf(requests)).toHaveLength(right);
+        }
+
+        await tapColor(page, false);
+        await awaitResult(page);
+        await expect.poll(() => sentAfterStart(requests)).toEqual(['progress', 'progress', 'progress', 'rankings']);
+        expect(progressOf(requests)).toEqual([10, 20, 30].map((score) => ({ round_token: 'round', score })));
     });
 });

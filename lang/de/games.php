@@ -498,6 +498,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'memory' => [
             'status_memorize' => 'Merken Sie sich die Zahlen',
             'status_repeat' => 'Drücke der Reihe nach',
+            'card_name' => 'Karte :number',
             'ready' => 'Bereit',
             'leaderboard_subtitle' => 'Spieler mit den höchsten Punktzahlen und den schnellsten Abschlüssen.',
             'timeout_title' => 'Zeit ist um!',

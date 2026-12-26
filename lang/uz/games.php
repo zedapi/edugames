@@ -475,6 +475,7 @@ return [
         'memory' => [
             'status_memorize' => 'Raqamlarni eslab qoling',
             'status_repeat' => 'Tartib bilan bosing',
+            'card_name' => ':number-karta',
             'ready' => 'Tayyor',
             'leaderboard_subtitle' => "Eng yuqori ball olgan va eng tez yakunlagan o'yinchilar.",
             'timeout_title' => 'Vaqt tugadi!',

@@ -642,6 +642,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'memory' => [
             'status_memorize' => 'Запомните числа',
             'status_repeat' => 'Нажимайте по порядку',
+            'card_name' => 'Карточка :number',
             'ready' => 'Готово',
             'leaderboard_subtitle' => 'Игроки с наибольшим количеством очков и самым быстрым завершением.',
             'timeout_title' => 'Время вышло!',

@@ -163,6 +163,7 @@ function iconNode(name) {
 }
 
 const stageEl = document.getElementById('colors-stage');
+const shell = document.getElementById('colors-shell');
 const appRoot = document.querySelector('.free-game-app');
 
 function setRestartBusy(busy) {
@@ -730,6 +731,12 @@ function startRound() {
     buildBoard();
 }
 
+function showEnding(reason) {
+    if (!statusText) return;
+    if (reason === 'wrong') statusText.innerText = tr('mpWrong', 'Wrong');
+    if (reason === 'timeout') statusText.innerText = tr('mpTimeUp', 'Time is up');
+}
+
 function revealOddTile() {
     if (oddTile) {
         oddTile.classList.add('reveal');
@@ -1005,6 +1012,7 @@ async function startGame() {
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
+    shell?.focus({ preventScroll: true });
     noticeAside(true);
     gameOver = false;
     level = 1;
@@ -1130,6 +1138,7 @@ function showResult(reason, options = {}) {
     canClick = false;
     clearInterval(roundTimer);
     setRestartButtonVisible(reason !== 'victory');
+    showEnding(reason);
     setBoardPhase('reveal');
     const activeRunId = gameRunId;
 
@@ -1628,6 +1637,8 @@ const viewCard = initViewControls({
 });
 resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
 mpResultUi = initFreeGameResult(document.getElementById('mpResultWindow'), viewCard);
+board?.setAttribute('role', 'group');
+board?.setAttribute('aria-label', tr('gameTitle'));
 bindPressFeedback(board, '[data-phase="play"] .color-tile');
 bindPressFeedback(mpStage, '.match-panel:not([data-locked], [data-over]) .match-tile');
 

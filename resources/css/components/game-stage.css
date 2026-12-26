@@ -175,8 +175,12 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
 }
 
 .game-line__again:focus-visible {
-    outline: 3px solid var(--color-brand-300);
+    outline: 3px solid var(--color-brand-500);
     outline-offset: 2px;
+}
+
+.dark .game-line__again:focus-visible {
+    outline-color: var(--color-brand-300);
 }
 
 @container game-stage (max-aspect-ratio: 1 / 1) {
@@ -243,6 +247,17 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
     -webkit-tap-highlight-color: transparent;
 }
 
+.board-field .wrong::after {
+    position: absolute;
+    inset: 0;
+    width: var(--board-cross, 40%);
+    aspect-ratio: 1;
+    margin: auto;
+    background: var(--color-white);
+    clip-path: polygon(0 14%, 14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%);
+    content: "";
+}
+
 .board-ready {
     display: flex;
     grid-area: right;
@@ -279,8 +294,12 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
 }
 
 .board-ready__btn:focus-visible {
-    outline: 3px solid var(--color-brand-300);
+    outline: 3px solid var(--color-brand-500);
     outline-offset: 2px;
+}
+
+.dark .board-ready__btn:focus-visible {
+    outline-color: var(--color-brand-300);
 }
 
 @container game-stage (max-aspect-ratio: 4 / 3) {

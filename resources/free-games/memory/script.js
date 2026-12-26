@@ -113,6 +113,7 @@ const prepSkipBtn = document.getElementById('prep-skip-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
 const stageEl = document.getElementById('memory-stage');
+const shell = document.getElementById('memory-shell');
 const appRoot = document.querySelector('.free-game-app');
 const highScoreDisplay = document.getElementById('high-score-val');
 const playerDisplayName = document.getElementById('player-display-name');
@@ -155,8 +156,16 @@ function clearPendingFlow() {
     }
 }
 
+function keepFocusFrom(node) {
+    if (node?.contains(document.activeElement)) shell?.focus({ preventScroll: true });
+}
+
 function setBoardInteraction(enabled) {
     if (!grid) return;
+    if (!enabled) keepFocusFrom(grid);
+    grid.querySelectorAll('.card').forEach((card) => {
+        card.disabled = !enabled;
+    });
     grid.classList.toggle('is-locked', !enabled);
     grid.setAttribute('aria-disabled', enabled ? 'false' : 'true');
 }
@@ -460,29 +469,40 @@ function updateHighScoreDisplay() {
     }
 }
 
+function writeCard(card, value = '') {
+    const name = formatText(tr('cardName', 'Card :number'), { number: Array.from(grid.children).indexOf(card) + 1 });
+    card.innerText = value;
+    card.setAttribute('aria-label', value === '' ? name : `${name}: ${value}`);
+}
+
 function buildGrid(showSequence) {
     grid.innerHTML = '';
     setBoardPhase(showSequence ? 'preview' : 'idle');
     for (let i = 0; i < 16; i++) {
-        const card = document.createElement('div');
+        const card = document.createElement('button');
+        card.type = 'button';
         card.className = 'card';
+        card.disabled = true;
         card.dataset.val = '0';
+        grid.appendChild(card);
+        writeCard(card);
         if (showSequence) {
             const idx = sequence.indexOf(i);
             if (idx !== -1) {
-                card.innerText = idx + 1;
+                writeCard(card, idx + 1);
                 card.classList.add('active');
                 card.dataset.val = idx + 1;
             }
         } else {
             card.classList.add('hidden');
         }
-        grid.appendChild(card);
     }
 }
 
 function setPrepSkipVisible(visible) {
-    if (prepSkipBtn) prepSkipBtn.hidden = !visible;
+    if (!prepSkipBtn) return;
+    if (!visible) keepFocusFrom(prepSkipBtn);
+    prepSkipBtn.hidden = !visible;
 }
 
 function getPlayerName() {
@@ -1016,6 +1036,7 @@ async function startGame() {
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
+    shell?.focus({ preventScroll: true });
     noticeAside(true);
     clearPendingFlow();
     setBoardInteraction(false);
@@ -1167,7 +1188,7 @@ function hideNumbers() {
     setBoardPhase('play');
 
     grid.querySelectorAll('.card').forEach(card => {
-        card.innerText = '';
+        writeCard(card);
         card.classList.remove('active');
         card.classList.add('hidden');
     });
@@ -1182,7 +1203,7 @@ function revealSequenceNumbers() {
     grid.querySelectorAll('.card').forEach(card => {
         const val = parseInt(card.dataset.val || '0', 10);
         if (val === 0) return;
-        card.innerText = val;
+        writeCard(card, val);
         card.classList.remove('hidden');
         if (!card.classList.contains('correct') && !card.classList.contains('wrong')) {
             card.classList.add('active');
@@ -1218,7 +1239,7 @@ grid.onclick = (e) => {
     const val = parseInt(card.dataset.val || '0', 10);
 
     if (val === userStep && val !== 0) {
-        card.innerText = val;
+        writeCard(card, val);
         card.classList.remove('hidden');
         card.classList.add('correct');
         playSound(sounds.correct);
@@ -1249,6 +1270,12 @@ grid.onclick = (e) => {
     }
 };
 
+function showEnding(reason) {
+    if (!statusText) return;
+    if (reason === 'wrong') statusText.innerText = tr('mpWrong', 'Wrong');
+    if (reason === 'timeout') statusText.innerText = tr('mpTimeUp', 'Time is up');
+}
+
 function showResult(reason, options = {}) {
     if (gameOver) return;
     gameOver = true;
@@ -1260,6 +1287,7 @@ function showResult(reason, options = {}) {
     clearPendingFlow();
     setBoardInteraction(false);
     setRestartButtonVisible(true);
+    showEnding(reason);
     if (options.revealSequence) {
         revealSequenceNumbers();
     }
@@ -1478,6 +1506,8 @@ const viewCard = initViewControls({
 });
 resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
 mpResultUi = initFreeGameResult(document.getElementById('mpResultWindow'), viewCard);
+grid?.setAttribute('role', 'group');
+grid?.setAttribute('aria-label', tr('gameTitle'));
 bindPressFeedback(grid, '.game-board:not(.is-locked) .card:not(.correct)');
 bindPressFeedback(mpStage, '.match-panel[data-phase="play"]:not([data-over]) .match-card');
 

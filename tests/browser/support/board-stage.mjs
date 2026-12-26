@@ -11,7 +11,7 @@ export const LEAST_BOARD = {
     '820x1180': 760, '1366x641': 480, '1504x725': 561, '1920x953': 789,
 };
 
-export const freezeClock = async (page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 20));
+export const freezeClock = async (page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 200));
 
 const settleBoard = (page) => page.evaluate(() => Promise.allSettled(
     document.querySelector('.board-field').getAnimations({ subtree: true }).map(({ finished }) => finished),
@@ -90,3 +90,37 @@ export const contrast = (one, other) => {
 
     return (bright + 0.05) / (dark + 0.05);
 };
+
+export const focusedId = (page) => page.evaluate(() => document.activeElement.id);
+
+export const focusRing = async (page, selector, back) => {
+    await page.locator(selector).evaluate((node) => {
+        node.focus({ focusVisible: true });
+    });
+    const { style, width, colour } = await page.locator(selector).evaluate((node) => {
+        const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(node);
+
+        return { style: outlineStyle, width: parseFloat(outlineWidth), colour: outlineColor };
+    });
+
+    expect(style).toBe('solid');
+    expect(width).toBeGreaterThanOrEqual(2.9);
+    expect(contrast(colour, back), `the ring of ${selector} on ${back}`).toBeGreaterThanOrEqual(3);
+};
+
+export const STAGE_BACK = { light: 'rgb(255, 255, 255)', dark: 'rgb(16, 24, 40)' };
+
+export const crosses = (page) => page.locator('.board-field > *').evaluateAll((cells) => cells.map((cell) => {
+    const { content, width, clipPath, backgroundColor } = getComputedStyle(cell, '::after');
+
+    return { cell, width: parseFloat(width), colour: backgroundColor, drawn: content !== 'none' && clipPath.startsWith('polygon') };
+}).filter(({ drawn }) => drawn).map(({ cell, width, colour }) => ({
+    value: cell.dataset.val, right: cell.classList.contains('reveal'), part: width / cell.getBoundingClientRect().width, width, colour,
+})));
+
+const posted = (requests, end) => requests.filter(({ method, path }) => method === 'POST' && path.endsWith(end));
+
+export const progressOf = (requests) => posted(requests, '/progress').map(({ body }) => JSON.parse(body));
+
+export const sentAfterStart = (requests) => requests.filter((request) => ['/progress', '/rankings'].some((end) => posted([request], end).length))
+    .map(({ path }) => path.split('/').at(-1));
