@@ -123,5 +123,6 @@ it('writes the Uzbek country names with the plain apostrophe', function (): void
     $names = array_column(app(FlagGameDatasetService::class)->forLocale('uz'), 'name', 'code');
 
     expect($names['us'])->toBe("Amerika Qo'shma Shtatlari")
+        ->and($names['sz'])->toBe('Esvatini')
         ->and(array_filter($names, fn (string $name): bool => preg_match('/[\x{2018}\x{2019}\x{02BB}\x{02BC}]/u', $name) === 1))->toBe([]);
 });

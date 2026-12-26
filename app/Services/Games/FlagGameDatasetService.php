@@ -59,6 +59,9 @@ class FlagGameDatasetService
             'de' => 'Kongo (Kinshasa)',
             'es' => 'Congo (Kinshasa)',
         ],
+        'sz' => [
+            'uz' => 'Esvatini',
+        ],
     ];
 
     private const CURLY_APOSTROPHES = ["\u{2018}", "\u{2019}", "\u{02BB}", "\u{02BC}"];
