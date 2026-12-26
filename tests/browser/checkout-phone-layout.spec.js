@@ -377,6 +377,9 @@ for (const locale of LOCALES) {
             const before = sent.length;
 
             await page.locator('#payments-panel-auto').getByRole('button', { name: __(press), exact: true }).tap();
+            await expect(question.getByRole('button', { name: __(confirm), exact: true })).toHaveAttribute('aria-disabled', 'true');
+            await question.getByRole('button', { name: __(confirm), exact: true }).click({ force: true });
+            await page.waitForTimeout(100);
             expect(sent).toHaveLength(before);
             await question.getByRole('button', { name: __(confirm), exact: true }).tap();
             await expect.poll(() => sent.at(-1)).toEqual(body);
@@ -461,4 +464,36 @@ test('the notice of a paid order fits a phone and keeps the pay button', async (
     expect(await sideways(page)).toEqual(still);
     await payButton(page).tap();
     await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+test('HOLD-05 a question opened again within its second waits a whole second again', async ({ page }) => {
+    const __ = translator('uz');
+    await openShippedPage(page, 'history-uz', { width: 360, height: 640 });
+    const sent = [];
+    await page.context().route(/\/payments\/(cards|subscriptions)\//, (route) => {
+        sent.push(route.request().url());
+
+        return route.fulfill({ status: 204, body: '' });
+    });
+    await page.getByRole('tab').nth(1).tap();
+    const open = page.locator('#payments-panel-auto').getByRole('button', { name: __('billing.cards.remove'), exact: true });
+    const question = page.locator('[aria-modal=true]', { hasText: __('billing.cards.remove_confirm_title') });
+    const confirm = question.getByRole('button', { name: __('billing.cards.remove'), exact: true });
+    await open.evaluate(async (button) => {
+        const cancel = [...document.querySelectorAll('[aria-modal=true]')].find((dialog) => dialog.querySelector('input[value=DELETE]')).querySelector('[data-modal-cancel]');
+        const wait = (ms) => new Promise((done) => { window.setTimeout(done, ms); });
+        button.click();
+        await wait(300);
+        cancel.click();
+        await wait(400);
+        button.click();
+        await wait(500);
+    });
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true', { timeout: 1 });
+    await confirm.click({ force: true });
+    await page.waitForTimeout(100);
+    expect(sent).toEqual([]);
+    await expect(confirm).not.toHaveAttribute('aria-disabled', /./);
+    await confirm.tap();
+    await expect.poll(() => sent.length).toBe(1);
 });

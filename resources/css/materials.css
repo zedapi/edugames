@@ -2750,12 +2750,21 @@ html.dark .material-workspace {
   transition: background-color 0.2s ease;
 }
 
-.checkout-primary-button:hover:not(:disabled) {
+.checkout-primary-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--color-brand-600);
 }
 
 .checkout-primary-button:disabled {
   pointer-events: none;
+}
+
+.checkout-primary-button[aria-disabled='true'],
+.checkout-ghost-button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.checkout-primary-button:is(:disabled, [aria-disabled='true']),
+.checkout-ghost-button[aria-disabled='true'] {
   background: var(--color-gray-300);
   color: var(--color-gray-500);
   box-shadow: none;
@@ -2771,22 +2780,22 @@ html.dark .material-workspace {
   box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--color-brand-500) 55%, transparent);
 }
 
-.checkout-primary-button--pay:hover:not(:disabled) {
+.checkout-primary-button--pay:hover:not(:disabled, [aria-disabled='true']) {
   background: linear-gradient(135deg, var(--color-brand-600) 0%, var(--color-brand-700) 100%);
 }
 
-.checkout-primary-button--pay:disabled {
+.checkout-primary-button--pay:is(:disabled, [aria-disabled='true']) {
   background: var(--color-gray-300);
 }
 
-.checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+.checkout-primary-button.checkout-primary-button--quiet:not(:disabled, [aria-disabled='true']) {
   border: 1px solid var(--color-gray-300);
   background: transparent;
   color: var(--color-gray-700);
   box-shadow: none;
 }
 
-html.dark .checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+html.dark .checkout-primary-button.checkout-primary-button--quiet:not(:disabled, [aria-disabled='true']) {
   border-color: var(--color-gray-600);
   color: var(--color-gray-200);
 }
@@ -2795,8 +2804,15 @@ html.dark .checkout-primary-button.checkout-primary-button--quiet:not(:disabled)
   transition: transform 0.2s ease;
 }
 
-.checkout-primary-button--pay:hover:not(:disabled) .checkout-primary-button__arrow {
+.checkout-primary-button--pay:hover:not(:disabled, [aria-disabled='true']) .checkout-primary-button__arrow {
   transform: translateX(0.2rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout-primary-button,
+  .checkout-primary-button__arrow {
+    transition: none;
+  }
 }
 
 .checkout-action {
@@ -3770,12 +3786,13 @@ html.dark .checkout-ghost-button:hover {
   color: #fff;
 }
 
-html.dark .checkout-primary-button:disabled {
+html.dark .checkout-primary-button:is(:disabled, [aria-disabled='true']),
+html.dark .checkout-ghost-button[aria-disabled='true'] {
   background: var(--color-gray-700);
   color: var(--color-gray-400);
 }
 
-html.dark .checkout-primary-button--pay:disabled {
+html.dark .checkout-primary-button--pay:is(:disabled, [aria-disabled='true']) {
   background: var(--color-gray-700);
 }
 
