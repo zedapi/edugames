@@ -214,6 +214,7 @@
     grid-template-areas: "." "total" "board" "." "tools";
     justify-items: center;
     width: 100%;
+    container-type: inline-size;
 }
 
 .ma-abacus-panel[data-cramped="true"] {
@@ -225,14 +226,15 @@
 }
 
 .ma-abacus-panel__total {
+    --ma-total: clamp(40px, 7dvh, 72px);
     grid-area: total;
     max-width: 100%;
     margin: 0;
     padding-bottom: 8px;
     color: var(--game-text);
-    font-size: clamp(40px, 7dvh, 72px);
+    font-size: min(var(--ma-total), 100cqi / (var(--ma-total-chars, 1) * 0.62));
     font-weight: 800;
-    line-height: 1.1;
+    line-height: calc(var(--ma-total) * 1.1);
     text-align: center;
     white-space: nowrap;
     word-spacing: -0.06em;
@@ -374,7 +376,7 @@
 
 @media (min-width: 1600px) and (min-height: 800px) {
     .ma-abacus-panel__total {
-        font-size: clamp(72px, 9dvh, 112px);
+        --ma-total: clamp(72px, 9dvh, 112px);
     }
 
     .ma-abacus-panel__tools {

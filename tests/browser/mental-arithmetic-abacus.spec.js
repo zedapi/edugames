@@ -106,8 +106,8 @@ const layoutProblems = (page) => page.evaluate((selector) => {
             problems.push(`${name} under 44 px`);
         }
     });
-    ['label', 'clear', 'total'].forEach((name) => {
-        if (parseFloat(getComputedStyle(parts[name]).fontSize) < (name === 'total' ? 40 : 16)) {
+    ['label', 'clear'].forEach((name) => {
+        if (parseFloat(getComputedStyle(parts[name]).fontSize) < 16) {
             problems.push(`${name} too small`);
         }
 
@@ -120,6 +120,18 @@ const layoutProblems = (page) => page.evaluate((selector) => {
 
     if (bead.width < 39.9) {
         problems.push('a rod under 40 px');
+    }
+
+    const text = document.createRange();
+    text.selectNodeContents(parts.total);
+    const total = text.getBoundingClientRect();
+
+    if (total.left < 0 || total.right > innerWidth) {
+        problems.push(`the total runs ${Math.round(total.right - innerWidth)} px off the screen`);
+    }
+
+    if (parseFloat(getComputedStyle(parts.total).fontSize) < 40 && total.width < box(document.querySelector('#ma-abacus-panel')).width * 0.8) {
+        problems.push('total smaller than its room');
     }
 
     if (bead.height < 23) {
@@ -295,6 +307,17 @@ test.describe('mental arithmetic: the abacus', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await expect(rods(page)).toHaveCount(8);
         await expect(page.locator(TOTAL)).toHaveText('276');
+    });
+
+    test('a long number stays whole on the screen when the phone is turned upright', async ({ page }) => {
+        await open(page, { rods: 13, size: [844, 390] });
+        await setNumber(page, '9'.repeat(13));
+
+        for (const [width, height] of [[390, 844], [412, 915], [360, 640], [820, 1180], [844, 390]]) {
+            await page.setViewportSize({ width, height });
+            await expect(page.locator(TOTAL)).toHaveText('9 999 999 999 999');
+            await expect.poll(() => layoutProblems(page).then((found) => found.filter((problem) => problem.includes('total'))), `${width}x${height}`).toEqual([]);
+        }
     });
 
     test('a reload keeps the abacus and its rods, the cross leads back to the setup for good', async ({ page }) => {

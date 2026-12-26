@@ -472,6 +472,65 @@ describe('createInteractiveAbacus', () => {
         assert.equal(abacus.getValue(), 0);
     });
 
+    it('keeps going while the clock of the frames stands still, a held bead included', () => {
+        const { abacus, rested } = build();
+        const up = heights(build().abacus, 0)[4];
+        const stand = (count) => {
+            for (let step = 0; step < count && frames.length > 0; step += 1) frames.splice(0).forEach((frame) => frame(now));
+        };
+
+        press(abacus, 0, '9');
+        stand(5);
+        assert.equal(frames.length, 1, 'the loop gave up before the beads arrived');
+        runFrames();
+        assert.ok(heights(abacus, 0)[4] < up, 'the picture stayed at 0');
+        assert.deepEqual(rested, [9]);
+        assert.equal(frames.length, 0);
+
+        send(abacus, 'pointerdown', beadOf(abacus, 0, 4));
+        press(abacus, 1, '4');
+        stand(5);
+        runFrames();
+        assert.equal(heights(abacus, 1)[4], heights(abacus, 0)[4]);
+        assert.equal(frames.length, 0, 'the loop runs under a finger that rests');
+    });
+
+    it('forgets the speed of a flick when the finger paused before it let go', () => {
+        const { abacus } = build();
+
+        send(abacus, 'pointerdown', beadOf(abacus, 0, 1), { at: 1000 });
+        send(abacus, 'pointermove', null, { y: -travel.lower * 0.2, at: 1010 });
+        send(abacus, 'pointermove', null, { y: -travel.lower * 0.4, at: 1020 });
+        send(abacus, 'pointerup', null, { y: -travel.lower * 0.4, at: 1200 });
+        assert.equal(abacus.getValue(), 0);
+    });
+
+    it('leaves a held rod to the finger when a key asks for another digit', () => {
+        const { abacus } = build();
+
+        send(abacus, 'pointerdown', beadOf(abacus, 0, 1));
+        assert.ok(press(abacus, 0, '7').prevented);
+        assert.equal(abacus.getValue(), 0);
+        press(abacus, 1, '7');
+        assert.equal(abacus.getValue(), 70, 'a free rod was locked too');
+        send(abacus, 'pointerup', null);
+        press(abacus, 0, '7');
+        assert.equal(abacus.getValue(), 77);
+    });
+
+    it('takes the beads out of the fingers when it is cleared', () => {
+        const { abacus } = build();
+
+        send(abacus, 'pointerdown', beadOf(abacus, 1, 4));
+        send(abacus, 'pointermove', null, { y: -travel.lower, at: 200 });
+        assert.equal(abacus.getValue(), 40);
+        abacus.clear();
+        send(abacus, 'pointermove', null, { y: -travel.lower * 1.1, at: 400 });
+        send(abacus, 'pointerup', null, { y: -travel.lower * 1.1, at: 500 });
+        runFrames();
+        assert.equal(abacus.getValue(), 0);
+    });
+
     it('catches a bead on its way and goes on from there', () => {
         const { abacus } = build();
         const start = heights(abacus, 0)[1];

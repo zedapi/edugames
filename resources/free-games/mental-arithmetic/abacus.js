@@ -463,7 +463,9 @@ export function createInteractiveAbacus({ rods, onChange = null, onRest = null, 
         rod.positions = held ? pushBeads(next, held.bead, next[held.bead]) : next;
         drawRod(rod);
 
-        return rod.positions.some((position, bead) => position !== before[bead]);
+        return held && elapsed > 0
+            ? rod.positions.some((position, bead) => position !== before[bead])
+            : rod.positions.some((position, bead) => position !== rod.targets[bead]);
     }
 
     function stepShown(elapsed, jump) {

@@ -51,7 +51,9 @@ export function createAbacusScreen(names) {
     function render() {
         const value = abacus.getValue();
         const rods = abacus.rods;
-        if (total) total.textContent = groupDigits(value);
+        const digits = groupDigits(value);
+        if (total) total.textContent = digits;
+        panel.style.setProperty('--ma-total-chars', String(digits.length));
         if (count) count.textContent = String(rods);
         setOff(clearButton, value === 0);
         setOff(removeButton, rods <= 1);
