@@ -56,6 +56,10 @@ const brokenWords = (page) => page.evaluate((css) => [...document.querySelectorA
     const bad = [];
 
     while (walker.nextNode()) {
+        if (getComputedStyle(walker.currentNode.parentElement).clipPath === 'inset(50%)') {
+            continue;
+        }
+
         for (const word of walker.currentNode.data.matchAll(/\S+/g)) {
             range.setStart(walker.currentNode, word.index);
             range.setEnd(walker.currentNode, word.index + word[0].length);
@@ -285,7 +289,11 @@ test.describe('the end of a round', () => {
             await expect(winner(page)).toBeVisible({ timeout: 3_000 });
             await page.waitForTimeout(800);
             const offer = page.locator(OFFER);
-            await expect(offer.locator('.game-result__offer-copy span')).toBeVisible({ visible: width === 629 && await offer.isVisible() });
+            await expect(offer.locator('.game-result__offer-copy span')).toBeHidden();
+
+            if (width === 629) {
+                await expect(offer).toBeVisible();
+            }
 
             if (await offer.isVisible()) {
                 expect(await offer.locator('strong').evaluate((title) => title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight))).toBeLessThan(2.5);
