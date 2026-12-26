@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'O\'qituvchilar uchun blog: dars, metodika va o\'yinlar',
     'page_description' => "EduGames.uz yangiliklari, qo'llanmalari va platforma bo'yicha foydali maqolalarni shu yerda o'qing.",
     'overview_title' => "Yangiliklar va qo'llanmalar",
     'latest' => "So'nggi",
@@ -34,6 +35,11 @@ return [
     'published' => 'Chop etilgan',
     'no_posts_title' => "Hozircha maqolalar yo'q",
     'no_posts_text' => "Yangi maqolalar chop etilgach shu yerda ko'rinadi.",
+    'game_card' => [
+        'heading' => 'Darsda sinab ko\'ring',
+        'action' => 'O\'yinni ochish',
+        'action_all' => 'O\'yinlarni ko\'rish',
+    ],
     'related_posts' => "O'xshash postlar",
     'written_by' => 'Muallif:',
     'minute_read' => "1 daq. o'qish",

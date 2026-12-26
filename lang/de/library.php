@@ -6,6 +6,8 @@ return [
     'seo' => [
         'index_title' => 'Bibliothek - EduGames.uz',
         'index_description' => 'Schulbücher, Arbeitshefte und Nachschlagewerke zum Lesen im Browser.',
+        'book_description' => ':title: :facts. Online im Browser lesen.',
+        'pages' => ':count Seite|:count Seiten',
     ],
     'filters' => [
         'toggle' => 'Filter',

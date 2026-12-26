@@ -816,6 +816,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'page' => 'Dieses Set wurde für :game erstellt: :facts. Kostenlos im Unterricht oder zu Hause spielen.',
         'page_plain' => 'Dieses Set wurde für :game erstellt. Kostenlos im Unterricht oder zu Hause spielen.',
         'questions' => '{1} :count Frage|[2,*] :count Fragen',
+        'samples' => ' Zum Beispiel: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',
@@ -852,6 +853,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'title' => 'Über die Demo :subject',
         'meta' => 'Gezeigte Beispielfragen: :count. Sprache der Fragen: :language.',
         'samples' => 'Beispielfragen',
+        'how_title' => 'So wird gespielt',
+        'how' => 'Zwei Teams spielen an einem Bildschirm. Die Lehrkraft wählt die Rechenart, die Stellenzahl und die Zeit. Eine richtige Antwort zieht das Seil zum eigenen Team.',
+        'guest' => 'Sie können sofort ohne Konto beginnen. Nach mehreren Runden am Tag werden Sie eventuell gebeten, sich anzumelden.',
     ],
     'creation_gate' => [
         'title' => [

@@ -140,6 +140,26 @@
             </div>
         </article>
 
+        @if ($gameCard)
+            <section class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white/90">{{ __('blog.game_card.heading') }}</h2>
+
+                <a href="{{ $gameCard['url'] }}" class="blog-game-card group mt-4 flex min-w-0 gap-3 rounded-[10px] border border-gray-200 p-4 transition hover:border-brand-200 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.04]">
+                    <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+                        <x-menu.icon name="game" class="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span class="min-w-0">
+                        <span class="line-clamp-2 text-sm font-semibold leading-6 text-gray-900 transition group-hover:text-brand-600 dark:text-white/90 dark:group-hover:text-brand-300">{{ $gameCard['title'] }}</span>
+                        <span class="mt-1 line-clamp-3 text-sm leading-6 sm:line-clamp-2 text-gray-500 dark:text-gray-400">{{ $gameCard['text'] }}</span>
+                        <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-500 dark:text-brand-300">
+                            {{ $gameCard['action'] }}
+                            <x-menu.icon name="arrow-right" class="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                    </span>
+                </a>
+            </section>
+        @endif
+
         @if ($relatedPosts->isNotEmpty())
             <section class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
                 <div class="flex items-center justify-between gap-3">
@@ -182,10 +202,18 @@
             'description' => $post->meta_description ?: $post->excerpt,
             'datePublished' => $post->published_at?->toAtomString(),
             'dateModified' => $post->updated_at?->toAtomString(),
-            'author' => $post->author?->name ? [
-                '@type' => 'Person',
-                'name' => $post->author->name,
-            ] : null,
+            'author' => $post->author?->name ? (
+                (int) $post->author_id === config('edugames.blog.platform_author.id')
+                    ? [
+                        '@type' => 'Person',
+                        'name' => config('edugames.blog.platform_author.name'),
+                        'jobTitle' => config('edugames.blog.platform_author.job_title'),
+                    ]
+                    : [
+                        '@type' => 'Person',
+                        'name' => $post->author->name,
+                    ]
+            ) : null,
             'image' => $post->cover_url ? [$post->cover_url] : null,
             'mainEntityOfPage' => url()->current(),
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) !!}

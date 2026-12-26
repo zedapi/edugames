@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'Blog für Lehrkräfte: Unterricht, Methodik und Spiele',
     'page_description' => 'Lesen Sie hier Neuigkeiten, Anleitungen und hilfreiche Artikel zur EduGames.uz-Plattform.',
     'overview_title' => 'Neuigkeiten und Anleitungen',
     'latest' => 'Neueste',
@@ -34,6 +35,11 @@ return [
     'published' => 'Veröffentlicht',
     'no_posts_title' => 'Noch keine Artikel',
     'no_posts_text' => 'Neue Artikel erscheinen hier nach der Veröffentlichung.',
+    'game_card' => [
+        'heading' => 'Im Unterricht ausprobieren',
+        'action' => 'Spiel öffnen',
+        'action_all' => 'Spiele ansehen',
+    ],
     'related_posts' => 'Ähnliche Beiträge',
     'written_by' => 'Geschrieben von',
     'minute_read' => '1 Min. Lesezeit',

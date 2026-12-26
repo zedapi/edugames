@@ -6,6 +6,8 @@ return [
     'seo' => [
         'index_title' => 'Library - EduGames.uz',
         'index_description' => 'School textbooks, workbooks and reference books you can read in the browser.',
+        'book_description' => ':title: :facts. Read it online in your browser.',
+        'pages' => ':count page|:count pages',
     ],
     'filters' => [
         'toggle' => 'Filters',

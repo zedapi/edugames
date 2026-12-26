@@ -6,9 +6,12 @@ use App\Http\Controllers\Concerns\RedirectsPastLastPage;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Blog\BlogViewService;
+use App\Services\Games\TugOfWarDemoCatalog;
+use App\Support\Localization;
 use App\Support\QueryParam;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class BlogController extends Controller
@@ -17,6 +20,7 @@ class BlogController extends Controller
 
     public function __construct(
         private readonly BlogViewService $views,
+        private readonly TugOfWarDemoCatalog $demos,
     ) {}
 
     public function index(Request $request): RedirectResponse|View
@@ -42,7 +46,7 @@ class BlogController extends Controller
         return view('pages.blog.index', [
             'title' => __('blog.page_title'),
             'seo' => [
-                'title' => __('blog.page_title').' - EduGames.uz',
+                'title' => __('blog.seo_title').' - EduGames.uz',
                 'description' => __('blog.page_description'),
                 'canonical' => url()->current(),
                 'page' => $posts,
@@ -140,7 +144,44 @@ class BlogController extends Controller
             ],
             'post' => $post,
             'relatedPosts' => $relatedPosts,
+            'gameCard' => $this->gameCard($post),
         ]);
+    }
+
+    /**
+     * @return array{url: string, title: string, text: string, action: string}|null
+     */
+    private function gameCard(BlogPost $post): ?array
+    {
+        $path = config('edugames.blog.game_links.'.$post->translation_key);
+
+        if (! is_string($path)) {
+            return null;
+        }
+
+        $locale = (string) $post->locale;
+
+        if (Str::startsWith($path, '/games/tug-of-war/')) {
+            $demo = $this->demos->demo(Str::after($path, '/games/tug-of-war/'), $locale);
+
+            if ($demo === null) {
+                return null;
+            }
+
+            $title = __('games.tug_of_war_title', ['title' => $demo['title']], $locale);
+            $text = $demo['description'];
+        } else {
+            $key = 'seo.pages.'.($path === '/games' ? 'games_index' : 'games_'.Str::after($path, '/games/').'_hub');
+            $title = Str::before((string) __($key.'.title', [], $locale), ' - '.__('seo.site_name', [], $locale));
+            $text = __($key.'.description', [], $locale);
+        }
+
+        return [
+            'url' => Localization::path($path, $locale),
+            'title' => (string) $title,
+            'text' => (string) $text,
+            'action' => (string) __($path === '/games' ? 'blog.game_card.action_all' : 'blog.game_card.action', [], $locale),
+        ];
     }
 
     private function categoryNavigation(string $locale)

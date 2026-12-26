@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'Teacher blog: lessons, methods and games',
     'page_description' => 'Read EduGames.uz news, guides, and useful platform articles here.',
     'overview_title' => 'News and guides',
     'latest' => 'Latest',
@@ -34,6 +35,11 @@ return [
     'published' => 'Published',
     'no_posts_title' => 'No articles yet',
     'no_posts_text' => 'New articles will appear here after publication.',
+    'game_card' => [
+        'heading' => 'Try it in class',
+        'action' => 'Open the game',
+        'action_all' => 'See the games',
+    ],
     'related_posts' => 'Related posts',
     'written_by' => 'Written by',
     'minute_read' => '1 min read',

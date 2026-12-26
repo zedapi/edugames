@@ -6,6 +6,8 @@ return [
     'seo' => [
         'index_title' => 'Kutubxona - EduGames.uz',
         'index_description' => 'Brauzerda o\'qish mumkin bo\'lgan darsliklar, mashq daftarlari va ma\'lumotnomalar.',
+        'book_description' => ':title: :facts. Brauzerda onlayn o\'qing.',
+        'pages' => '{1} :count bet|[2,*] :count bet',
     ],
     'filters' => [
         'toggle' => 'Filtrlar',

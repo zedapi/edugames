@@ -48,7 +48,7 @@
                             </a>
                             <div class="min-w-0 flex-1">
                                 <h1 class="text-2xl font-semibold text-gray-900 dark:text-white/90">{{ $set->title }}</h1>
-                                <p class="mt-2 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $set->description ?: $set->pageSummary() }}</p>
+                                <p class="mt-2 max-w-3xl text-sm leading-7 text-gray-500 dark:text-gray-400">{{ $set->ownerDescription() ?? $set->pageSummary() }}</p>
                                 <div class="mt-3 flex flex-wrap gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                                     @if ($subjectLabel)
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300">

@@ -2,6 +2,7 @@
 
 return [
     'page_title' => 'Blog',
+    'seo_title' => 'Blog para docentes: clases, metodología y juegos',
     'page_description' => 'Lea aquí noticias, guías y artículos útiles sobre la plataforma EduGames.uz.',
     'overview_title' => 'Noticias y guías',
     'latest' => 'Recientes',
@@ -34,6 +35,11 @@ return [
     'published' => 'Publicado',
     'no_posts_title' => 'Aún no hay artículos',
     'no_posts_text' => 'Los nuevos artículos aparecerán aquí tras su publicación.',
+    'game_card' => [
+        'heading' => 'Pruébelo en clase',
+        'action' => 'Abrir el juego',
+        'action_all' => 'Ver los juegos',
+    ],
     'related_posts' => 'Artículos relacionados',
     'written_by' => 'Escrito por',
     'minute_read' => '1 min de lectura',

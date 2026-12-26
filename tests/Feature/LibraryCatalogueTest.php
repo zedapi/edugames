@@ -664,3 +664,45 @@ it('shows no chips when nothing is applied', function (): void {
 
     expect($html)->not->toContain('library-chip--applied');
 });
+
+function bookMetaDescription(LibraryBook $book, string $locale = 'uz'): string
+{
+    $html = test()->get('/'.$locale.'/library/'.$book->active_slug)->assertOk()->getContent();
+    preg_match('/<meta name="description" content="([^"]*)"/', $html, $matches);
+
+    return html_entity_decode($matches[1] ?? '', ENT_QUOTES);
+}
+
+it('builds a book meta description from the facts, not the stored description', function (): void {
+    $subject = EducationSubject::query()->where('slug', 'matematika')->firstOrFail();
+    $first = catalogueBook(['title' => 'Algebra', 'description' => 'Умумий тавсиф', 'subject_id' => $subject->getKey(), 'publish_year' => 2022, 'pages_count' => 144], [7]);
+    $second = catalogueBook(['title' => 'Geometriya', 'description' => 'Умумий тавсиф', 'book_type' => 'workbook', 'pages_count' => 21], [8]);
+
+    expect(bookMetaDescription($first))->toBe("Algebra: Darslik, Matematika, 7-sinf, 2022, 144 bet. Brauzerda onlayn o'qing.")
+        ->and(bookMetaDescription($second))->toBe("Geometriya: Mashq daftari, 8-sinf, 21 bet. Brauzerda onlayn o'qing.")
+        ->and(bookMetaDescription($first, 'ru'))->toBe('Algebra: Учебник, '.$subject->localizedName('ru').', 7 класс, 2022, 144 страницы. Читайте онлайн в браузере.');
+
+    $this->get('/uz/library/'.$first->active_slug)->assertSee('Умумий тавсиф');
+});
+
+it('leaves no empty comma where a book fact is missing', function (): void {
+    $book = catalogueBook(['title' => 'Alifbo']);
+
+    expect(bookMetaDescription($book))->toBe("Alifbo: Darslik, 40 bet. Brauzerda onlayn o'qing.");
+});
+
+it('keeps the book meta description inside the limit without cutting the title', function (int $length): void {
+    $title = str_repeat('a', $length);
+    $book = catalogueBook(['title' => $title, 'publish_year' => 2022], [7]);
+    $description = bookMetaDescription($book);
+
+    expect(mb_strlen($description))->toBeLessThanOrEqual(160)
+        ->and($description)->toStartWith($title)
+        ->and($description)->not->toContain(', .');
+})->with([100, 150]);
+
+it('drops book facts from the end first', function (): void {
+    $book = catalogueBook(['title' => str_repeat('a', 105), 'publish_year' => 2022], [7]);
+
+    expect(bookMetaDescription($book))->toBe(str_repeat('a', 105).": Darslik, 7-sinf, 2022. Brauzerda onlayn o'qing.");
+});

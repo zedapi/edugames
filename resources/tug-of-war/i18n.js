@@ -355,6 +355,9 @@ class I18n {
 
       demoAboutTitle: demo.demoAboutTitle,
       demoAboutLead: demo.demoAboutLead,
+      demoAboutHowTitle: demo.demoAboutHowTitle,
+      demoAboutHow: demo.demoAboutHow,
+      demoAboutGuest: demo.demoAboutGuest,
       demoAboutMeta: demo.demoAboutMeta,
       demoAboutSamples: demo.demoAboutSamples,
     };

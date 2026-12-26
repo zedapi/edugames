@@ -820,6 +820,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'page' => 'Este conjunto se creó para :game: :facts. Juega gratis en clase o en casa.',
         'page_plain' => 'Este conjunto se creó para :game. Juega gratis en clase o en casa.',
         'questions' => '{1} :count pregunta|[2,*] :count preguntas',
+        'samples' => ' Por ejemplo: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',
@@ -856,6 +857,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'title' => 'Sobre la demo de :subject',
         'meta' => 'Preguntas de ejemplo mostradas: :count. Idioma de las preguntas: :language.',
         'samples' => 'Preguntas de ejemplo',
+        'how_title' => 'Cómo se juega',
+        'how' => 'Dos equipos juegan en una sola pantalla. El docente elige la operación, el número de cifras y el tiempo. Una respuesta correcta tira de la cuerda hacia su equipo.',
+        'guest' => 'Puede empezar de inmediato sin cuenta. Tras varias rondas en un día es posible que se le pida iniciar sesión.',
     ],
     'creation_gate' => [
         'title' => [

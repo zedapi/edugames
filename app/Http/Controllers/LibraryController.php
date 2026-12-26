@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RedirectsPastLastPage;
+use App\Models\ContentSet;
 use App\Models\LibraryBook;
 use App\Models\LibraryBookSave;
 use App\Models\MediaAsset;
@@ -95,9 +96,7 @@ class LibraryController extends Controller
             'title' => $book->title,
             'seo' => [
                 'title' => $book->title.' - '.__('library.title'),
-                'description' => $book->description
-                    ? \Illuminate\Support\Str::limit(strip_tags((string) $book->description), 155, '')
-                    : __('library.seo.index_description'),
+                'description' => $this->metaDescription($book, $card, $pageLocale),
                 'canonical' => url()->current(),
                 'type' => 'article',
                 'image' => $image,
@@ -166,6 +165,35 @@ class LibraryController extends Controller
                 'login_url' => route('games.guest-gate.login', ['locale' => $pageLocale, 'source' => 'library']),
             ],
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $card
+     */
+    private function metaDescription(LibraryBook $book, array $card, string $locale): string
+    {
+        $facts = array_values(array_filter([
+            $card['typeLabel'],
+            trim((string) $book->subject?->localizedName($locale)),
+            GradeBadge::format(array_column($card['grades'], 'number'), $locale),
+            (string) ($book->publish_year ?: ''),
+            (int) $book->pages_count < 1
+                ? null
+                : trans_choice('library.seo.pages', $book->pages_count, ['count' => $book->pages_count], $locale),
+        ], static fn (?string $fact): bool => filled($fact)));
+
+        for (; $facts !== []; array_pop($facts)) {
+            $description = __('library.seo.book_description', [
+                'title' => (string) $book->title,
+                'facts' => implode(', ', $facts),
+            ], $locale);
+
+            if (mb_strlen($description) <= ContentSet::SEO_SUMMARY_LIMIT) {
+                return $description;
+            }
+        }
+
+        return (string) $book->title;
     }
 
     private function readerContext(LibraryBook $book, string $locale): ?string

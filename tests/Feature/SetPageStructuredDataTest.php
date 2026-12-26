@@ -63,7 +63,7 @@ it('describes the set and its trail in structured data', function (): void {
 
     expect($game['name'])->toBe('Kasrlar ustida amallar')
         ->and($game['url'])->toBe(url('/uz/games/'.$set->uuid))
-        ->and($game['description'])->toBe("Kasrlar ustida amallar - Arqon tortish o'yini uchun savol to'plami: 5-sinf, 10 ta savol.")
+        ->and($game['description'])->toBe("Kasrlar ustida amallar - Arqon tortish o'yini uchun savol to'plami: 5-sinf, 10 ta savol. Masalan: QA-PROMPT-01; QA-PROMPT-02; QA-PROMPT-03.")
         ->and($game['author'])->toBe(['@type' => 'Person', 'name' => 'Dilnoza Karimova'])
         ->and($game['inLanguage'])->toBe('uz')
         ->and($game['@context'])->toBe('https://schema.org');
@@ -172,7 +172,7 @@ it('states the set facts in the set language however the reader kept theirs', fu
         $this->withCookie('locale', 'ru')->get('/uz/games/'.$set->uuid)->assertOk()->getContent()
     )[0];
 
-    expect($game['description'])->toBe("Kasrlar ustida amallar - Arqon tortish o'yini uchun savol to'plami: Matematika, 5-sinf, 10 ta savol.")
+    expect($game['description'])->toBe("Kasrlar ustida amallar - Arqon tortish o'yini uchun savol to'plami: Matematika, 5-sinf, 10 ta savol. Masalan: QA-PROMPT-01; QA-PROMPT-02; QA-PROMPT-03.")
         ->and($game['about'])->toBe(['@type' => 'Thing', 'name' => 'Matematika'])
         ->and($game['inLanguage'])->toBe('uz')
         ->and($game['publisher']['name'])->toBe(trans('seo.site_name', [], 'uz'))

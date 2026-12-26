@@ -332,6 +332,22 @@
                     <div class="demo-about__body">
                         <p id="demoAboutLead" class="demo-about__lead">{{ $demoAbout['description'] }}</p>
 
+                        @if ($demoAbout['mathSamples'] !== [])
+                            <h3 id="demoAboutHowTitle" class="demo-about__title">{{ __('games.demo_about.how_title') }}</h3>
+                            <p id="demoAboutHow" class="demo-about__lead">{{ __('games.demo_about.how') }}</p>
+                            <p id="demoAboutGuest" class="demo-about__lead">{{ __('games.demo_about.guest') }}</p>
+                            <details id="demoAboutSamplesBlock" class="demo-about__samples">
+                                <summary id="demoAboutSamples" class="demo-about__subtitle">{{ __('games.demo_about.samples') }}</summary>
+                                <ol class="demo-about__list">
+                                    @foreach ($demoAbout['mathSamples'] as $mathSample)
+                                        <li class="demo-about__item">
+                                            <span class="demo-about__question">{{ $mathSample['expression'] }}</span>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </details>
+                        @endif
+
                         @if ($demoAbout['questions'] !== [])
                             <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['languageName']]) }}</p>
                             <details id="demoAboutSamplesBlock" class="demo-about__samples">
