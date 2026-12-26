@@ -1,0 +1,235 @@
+{
+  "source": "math-uz-picture-shop",
+  "game_key": "tug_of_war",
+  "title": "Rasmli matematika: Do'konda hisob-kitob — Oson",
+  "description": "Narxlarga qarab qaytimni, umumiy summani va narxlar farqini toping: 20 ta rasmli savol, 3–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Bitta kitob 38 000 so'm. 2 ta kitob necha so'm?",
+      "image": "pictures/math-uz-shop-01.webp",
+      "options": [
+        "76 000 so'm",
+        "86 000 so'm",
+        "66 000 so'm",
+        "40 000 so'm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "1 kg olma 18 000 so'm, 1 kg banan 24 000 so'm. Ikkalasi necha so'm?",
+      "image": "pictures/math-uz-shop-02.webp",
+      "options": [
+        "44 000 so'm",
+        "42 000 so'm",
+        "32 000 so'm",
+        "6 000 so'm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Daftar 8 000 so'm. 20 000 so'm berilsa, qancha qaytim beriladi?",
+      "image": "pictures/math-uz-shop-03.webp",
+      "options": [
+        "18 000 so'm",
+        "28 000 so'm",
+        "12 000 so'm",
+        "10 000 so'm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bitta daftar 8 000 so'm. 3 ta daftar necha so'm bo'ladi?",
+      "image": "pictures/math-uz-shop-04.webp",
+      "options": [
+        "24 000 so'm",
+        "21 000 so'm",
+        "11 000 so'm",
+        "32 000 so'm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 ta qalam uchun 18 000 so'm to'landi. Bitta qalam necha so'm?",
+      "image": "pictures/math-uz-shop-05.webp",
+      "options": [
+        "2 000 so'm",
+        "12 000 so'm",
+        "3 000 so'm",
+        "4 000 so'm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Koptok 45 000 so'm. Sotuvchiga 50 000 so'm berildi. Qaytim necha so'm?",
+      "image": "pictures/math-uz-shop-06.webp",
+      "options": [
+        "10 000 so'm",
+        "5 000 so'm",
+        "15 000 so'm",
+        "4 000 so'm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Sumka 120 000 so'm. Xaridor 200 000 so'm berdi. Qaytimi qancha?",
+      "image": "pictures/math-uz-shop-07.webp",
+      "options": [
+        "100 000 so'm",
+        "70 000 so'm",
+        "80 000 so'm",
+        "90 000 so'm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Qalam 3 000 so'm. Malika 10 000 so'm berdi. Qaytimi qancha?",
+      "image": "pictures/math-uz-shop-08.webp",
+      "options": [
+        "13 000 so'm",
+        "6 000 so'm",
+        "8 000 so'm",
+        "7 000 so'm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "1 kg banan 1 kg olmadan necha so'm qimmat?",
+      "image": "pictures/math-uz-shop-09.webp",
+      "options": [
+        "42 000 so'm",
+        "4 000 so'm",
+        "16 000 so'm",
+        "6 000 so'm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kitob 38 000 so'm. Aziz 50 000 so'm to'ladi. Unga qancha qaytim beriladi?",
+      "image": "pictures/math-uz-shop-10.webp",
+      "options": [
+        "2 000 so'm",
+        "22 000 so'm",
+        "12 000 so'm",
+        "18 000 so'm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 ta daftar uchun 32 000 so'm to'landi. Bitta daftar necha so'm?",
+      "image": "pictures/math-uz-shop-11.webp",
+      "options": [
+        "8 000 so'm",
+        "6 000 so'm",
+        "28 000 so'm",
+        "9 000 so'm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Daftar 8 000 so'm, qalam 3 000 so'm. Ikkalasi birga qancha turadi?",
+      "image": "pictures/math-uz-shop-12.webp",
+      "options": [
+        "5 000 so'm",
+        "12 000 so'm",
+        "10 000 so'm",
+        "11 000 so'm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Dilshod sumka va koptok oldi: 120 000 va 45 000 so'm. Jami qancha to'ladi?",
+      "image": "pictures/math-uz-shop-13.webp",
+      "options": [
+        "155 000 so'm",
+        "165 000 so'm",
+        "175 000 so'm",
+        "75 000 so'm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Narxlarga qarang. Sumka kitobdan necha so'm qimmat?",
+      "image": "pictures/math-uz-shop-14.webp",
+      "options": [
+        "158 000 so'm",
+        "92 000 so'm",
+        "82 000 so'm",
+        "72 000 so'm"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Koptok 45 000 so'm, kitob 38 000 so'm. Ikkalasiga jami qancha to'lanadi?",
+      "image": "pictures/math-uz-shop-15.webp",
+      "options": [
+        "73 000 so'm",
+        "7 000 so'm",
+        "93 000 so'm",
+        "83 000 so'm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Narxlarga qarang. Daftar koptokdan necha so'm arzon?",
+      "image": "pictures/math-uz-shop-16.webp",
+      "options": [
+        "53 000 so'm",
+        "37 000 so'm",
+        "27 000 so'm",
+        "47 000 so'm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "1 kg olma 18 000 so'm. Buvim 100 000 so'm berdilar. Qaytim qancha?",
+      "image": "pictures/math-uz-shop-17.webp",
+      "options": [
+        "82 000 so'm",
+        "92 000 so'm",
+        "72 000 so'm",
+        "88 000 so'm"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Sumka 120 000 so'm, kitob 38 000 so'm. Jami necha so'm?",
+      "image": "pictures/math-uz-shop-18.webp",
+      "options": [
+        "148 000 so'm",
+        "168 000 so'm",
+        "82 000 so'm",
+        "158 000 so'm"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bitta koptok 45 000 so'm. 2 ta koptok necha so'm?",
+      "image": "pictures/math-uz-shop-19.webp",
+      "options": [
+        "95 000 so'm",
+        "90 000 so'm",
+        "80 000 so'm",
+        "47 000 so'm"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bitta qalam 3 000 so'm. 5 ta qalam uchun qancha to'lanadi?",
+      "image": "pictures/math-uz-shop-20.webp",
+      "options": [
+        "15 000 so'm",
+        "18 000 so'm",
+        "12 000 so'm",
+        "8 000 so'm"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

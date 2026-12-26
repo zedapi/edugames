@@ -1,0 +1,236 @@
+{
+  "source": "math-uz-picture-scale",
+  "game_key": "tug_of_war",
+  "title": "Rasmli matematika: Tarozi va noma'lum son — Oson",
+  "description": "Tarozining ikki tomoni teng. Noma'lum sonni yoki og'irlikni toping: 20 ta rasmli savol, 2–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Tarozi teng: 8 + 6 = ? + 10. So'roq belgisi o'rnida qaysi son turadi?",
+      "image": "pictures/math-uz-scale-01.webp",
+      "options": [
+        "4",
+        "3",
+        "14",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 ta bir xil kitob 2 kg keldi. Bitta kitob necha gramm?",
+      "image": "pictures/math-uz-scale-02.webp",
+      "options": [
+        "400 g",
+        "200 g",
+        "800 g",
+        "500 g"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "25 ga qaysi sonni qo'shsak, 40 bo'ladi?",
+      "image": "pictures/math-uz-scale-03.webp",
+      "options": [
+        "25",
+        "5",
+        "65",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Noma'lum sondan 4 ayirilsa, 9 qoladi. U qaysi son?",
+      "image": "pictures/math-uz-scale-04.webp",
+      "options": [
+        "5",
+        "12",
+        "13",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "17 dan qaysi sonni ayirsak, 8 qoladi?",
+      "image": "pictures/math-uz-scale-05.webp",
+      "options": [
+        "9",
+        "8",
+        "10",
+        "25"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Noma'lum sondan 15 ayirilsa, 20 qoladi. U qaysi son?",
+      "image": "pictures/math-uz-scale-06.webp",
+      "options": [
+        "5",
+        "35",
+        "25",
+        "45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Noma'lum songa 9 qo'shilsa, 15 chiqadi. U qaysi son?",
+      "image": "pictures/math-uz-scale-07.webp",
+      "options": [
+        "24",
+        "5",
+        "7",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 ta bir xil olma 300 g keldi. Bitta olma necha gramm?",
+      "image": "pictures/math-uz-scale-08.webp",
+      "options": [
+        "200 g",
+        "600 g",
+        "150 g",
+        "100 g"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Uchta bir xil sonning yig'indisi 15 ga teng. Shu son nechaga teng?",
+      "image": "pictures/math-uz-scale-09.webp",
+      "options": [
+        "4",
+        "5",
+        "12",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Tarozi teng: ? + 5 = 9 + 7. So'roq belgisi o'rnida qaysi son turadi?",
+      "image": "pictures/math-uz-scale-10.webp",
+      "options": [
+        "12",
+        "21",
+        "16",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Noma'lum songa 18 qo'shilsa, 50 chiqadi. U qaysi son?",
+      "image": "pictures/math-uz-scale-11.webp",
+      "options": [
+        "42",
+        "38",
+        "32",
+        "68"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Koptok va 200 g tosh birga 500 g keldi. Koptokning o'zi necha gramm?",
+      "image": "pictures/math-uz-scale-12.webp",
+      "options": [
+        "300 g",
+        "700 g",
+        "200 g",
+        "400 g"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 ga qaysi sonni qo'shsak, 14 bo'ladi?",
+      "image": "pictures/math-uz-scale-13.webp",
+      "options": [
+        "8",
+        "7",
+        "9",
+        "20"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Ikkita bir xil sonning yig'indisi 16 ga teng. Shu son nechaga teng?",
+      "image": "pictures/math-uz-scale-14.webp",
+      "options": [
+        "6",
+        "7",
+        "8",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 ni qaysi songa ko'paytirsak, 24 chiqadi?",
+      "image": "pictures/math-uz-scale-15.webp",
+      "options": [
+        "7",
+        "8",
+        "21",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Tarozi teng: 5 + 4 = ? + 2. So'roq belgisi o'rnida qaysi son turadi?",
+      "image": "pictures/math-uz-scale-16.webp",
+      "options": [
+        "11",
+        "7",
+        "9",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Noma'lum songa 3 qo'shilsa, 10 chiqadi. U qaysi son?",
+      "image": "pictures/math-uz-scale-17.webp",
+      "options": [
+        "7",
+        "13",
+        "6",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Tarozi teng: 20 − 6 = 8 + ?. So'roq belgisi o'rnida qaysi son turadi?",
+      "image": "pictures/math-uz-scale-18.webp",
+      "options": [
+        "14",
+        "7",
+        "6",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 ta bir xil banan 360 g keldi. Bitta banan necha gramm?",
+      "image": "pictures/math-uz-scale-19.webp",
+      "options": [
+        "180 g",
+        "120 g",
+        "130 g",
+        "90 g"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Tarozi teng turibdi. 11 ga qaysi son qo'shilsa, 20 bo'ladi?",
+      "image": "pictures/math-uz-scale-20.webp",
+      "options": [
+        "10",
+        "31",
+        "8",
+        "9"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

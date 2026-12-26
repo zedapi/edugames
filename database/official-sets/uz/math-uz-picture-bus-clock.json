@@ -1,0 +1,236 @@
+{
+  "source": "math-uz-picture-bus-clock",
+  "game_key": "tug_of_war",
+  "title": "Rasmli matematika: Avtobus va soat — Oson",
+  "description": "Avtobusdagi yo'lovchilarni hisoblang va soat necha bo'lganini toping: 20 ta rasmli savol, 2–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Avtobusda 20 kishi bor edi. Bekatda 7 kishi tushdi, 4 kishi mindi. Endi necha kishi?",
+      "image": "pictures/math-uz-trip-01.webp",
+      "options": [
+        "13",
+        "23",
+        "16",
+        "17"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kalta mil 8 dan o'tdi, uzun mil 3 da. Soat necha bo'ldi?",
+      "image": "pictures/math-uz-trip-02.webp",
+      "options": [
+        "8:03",
+        "9:15",
+        "8:15",
+        "3:40"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'sh avtobusga avval 14 kishi, keyin 6 kishi mindi. Avtobusda necha kishi bor?",
+      "image": "pictures/math-uz-trip-03.webp",
+      "options": [
+        "8",
+        "21",
+        "20",
+        "18"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Avtobusda 18 kishi bor edi. Bozor bekatida 9 kishi tushdi. Necha kishi qoldi?",
+      "image": "pictures/math-uz-trip-04.webp",
+      "options": [
+        "11",
+        "9",
+        "8",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Kalta mil 3 da, uzun mil 12 da. Soat necha bo'ldi?",
+      "image": "pictures/math-uz-trip-05.webp",
+      "options": [
+        "12:15",
+        "3:00",
+        "12:03",
+        "4:00"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Shu vaqtdan 20 daqiqa o'tsa, soat necha bo'ladi?",
+      "image": "pictures/math-uz-trip-06.webp",
+      "options": [
+        "7:00",
+        "6:20",
+        "8:00",
+        "7:20"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Mashg'ulot shu vaqtda tugadi. Soat necha bo'ldi?",
+      "image": "pictures/math-uz-trip-07.webp",
+      "options": [
+        "5:45",
+        "4:45",
+        "4:09",
+        "9:20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bitta avtobusga 20 nafar o'quvchi sig'adi. 3 ta avtobusga necha o'quvchi sig'adi?",
+      "image": "pictures/math-uz-trip-08.webp",
+      "options": [
+        "50",
+        "40",
+        "23",
+        "60"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Avtobusda 30 ta o'rindiq bor, 22 tasi band. Nechta o'rindiq bo'sh?",
+      "image": "pictures/math-uz-trip-09.webp",
+      "options": [
+        "12",
+        "7",
+        "8",
+        "18"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Avtobusda 9 kishi ketayotgan edi. Yana 7 kishi mindi. Jami necha kishi bo'ldi?",
+      "image": "pictures/math-uz-trip-10.webp",
+      "options": [
+        "16",
+        "14",
+        "15",
+        "17"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Avtobusda 12 kishi bor edi. Bekatda 5 kishi tushdi, 8 kishi mindi. Endi necha kishi?",
+      "image": "pictures/math-uz-trip-11.webp",
+      "options": [
+        "13",
+        "25",
+        "15",
+        "17"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Tushlik shu vaqtda tugadi. Soat necha bo'ldi?",
+      "image": "pictures/math-uz-trip-12.webp",
+      "options": [
+        "2:50",
+        "1:50",
+        "1:10",
+        "10:10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Avtobusda 15 kishi bor edi. 8 kishi tushdi, yana 8 kishi mindi. Endi necha kishi?",
+      "image": "pictures/math-uz-trip-13.webp",
+      "options": [
+        "7",
+        "23",
+        "16",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Multfilm shu vaqtda boshlandi va 30 daqiqa davom etdi. U qachon tugadi?",
+      "image": "pictures/math-uz-trip-14.webp",
+      "options": [
+        "5:30",
+        "5:03",
+        "4:30",
+        "6:00"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Otabek har kuni shu vaqtda uyg'onadi. Soat necha?",
+      "image": "pictures/math-uz-trip-15.webp",
+      "options": [
+        "6:30",
+        "7:30",
+        "6:35",
+        "8:30"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Dars shu vaqtda boshlandi va 45 daqiqa davom etdi. Dars qachon tugadi?",
+      "image": "pictures/math-uz-trip-16.webp",
+      "options": [
+        "9:15",
+        "8:45",
+        "9:30",
+        "9:00"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Soatga qarang. Hozir soat necha?",
+      "image": "pictures/math-uz-trip-17.webp",
+      "options": [
+        "11:20",
+        "4:50",
+        "10:20",
+        "10:04"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Avtobusda 25 kishi bor edi. Avval 10 kishi, keyin 5 kishi tushdi. Necha kishi qoldi?",
+      "image": "pictures/math-uz-trip-18.webp",
+      "options": [
+        "20",
+        "15",
+        "5",
+        "10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Hozir soat shuni ko'rsatyapti. 1 soatdan keyin necha bo'ladi?",
+      "image": "pictures/math-uz-trip-19.webp",
+      "options": [
+        "9:20",
+        "9:11",
+        "8:10",
+        "10:10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 kishi tushgach, avtobusda 11 kishi qoldi. Avval necha kishi bor edi?",
+      "image": "pictures/math-uz-trip-20.webp",
+      "options": [
+        "17",
+        "5",
+        "16",
+        "18"
+      ],
+      "correct_option": 0
+    }
+  ]
+}
