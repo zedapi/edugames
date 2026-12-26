@@ -122,12 +122,16 @@ function build(state = STATE) {
         location: { pathname: '/uz/games/flags', search: '' },
         body: element(),
         keydownHandlers: [],
+        listeners: {},
         addEventListener(type, handler, capture) {
             if (type === 'keydown' && capture === true) {
                 this.keydownHandlers.push(handler);
+            } else {
+                (this.listeners[type] ||= []).push(handler);
             }
         },
         removeEventListener(type, handler) {
+            this.listeners[type] = (this.listeners[type] || []).filter((entry) => entry !== handler);
             this.keydownHandlers = this.keydownHandlers.filter((entry) => entry !== handler);
         },
         querySelectorAll(selector) {
@@ -224,6 +228,37 @@ describe('the hard arm', () => {
         assert.equal(run({ contains: () => false }), 1);
         assert.equal(run({ contains: () => true }), 0);
         assert.equal(run(null), 0);
+    });
+
+    it('leaves a full screen that arrives while the gate stands, and lets one be after it closed', () => {
+        for (const [type, name, exit] of [
+            ['fullscreenchange', 'fullscreenElement', 'exitFullscreen'],
+            ['webkitfullscreenchange', 'webkitFullscreenElement', 'webkitExitFullscreen'],
+        ]) {
+            const { gate, doc } = build(null);
+            let left = 0;
+            const arrive = () => {
+                doc[name] = { contains: () => false };
+                (doc.listeners[type] || []).forEach((handler) => handler({ type }));
+            };
+
+            doc[exit] = () => {
+                left += 1;
+                doc[name] = null;
+            };
+            arrive();
+            assert.equal(left, 0, `${type} before the gate`);
+
+            doc[name] = null;
+            gate.apply({ ...STATE, blocked: false });
+            gate.apply({ ...STATE, blocked: false });
+            arrive();
+            assert.equal(left, 1, `${type} under the gate`);
+
+            gate.close();
+            arrive();
+            assert.equal(left, 1, `${type} after the gate`);
+        }
     });
 
     it('swallows a game keystroke and never closes on Escape', () => {

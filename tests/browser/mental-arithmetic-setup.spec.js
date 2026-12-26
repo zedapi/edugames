@@ -271,6 +271,21 @@ test.describe('mental arithmetic setup: the start', () => {
     });
 
     test('a used-up guest limit keeps the last step, holds the start and calls the sign-up window', async ({ page }) => {
+        await page.addInitScript(() => {
+            const native = Element.prototype.requestFullscreen;
+            window.__arrived = 0;
+            document.addEventListener('fullscreenchange', () => {
+                window.__arrived += document.fullscreenElement ? 1 : 0;
+            });
+            Element.prototype.requestFullscreen = function () {
+                const refused = () => ! document.querySelector('[data-guest-gate]').hidden;
+
+                return new Promise((resolve, reject) => {
+                    const wait = () => (refused() ? native.call(this).then(resolve, reject) : requestAnimationFrame(wait));
+                    wait();
+                });
+            };
+        });
         await open(page, {
             settings: STAGE,
             answer: { '/rounds': { status: 403, body: { ok: false, code: 'guest_round_quota', guest_gate: STATE } } },
@@ -279,6 +294,8 @@ test.describe('mental arithmetic setup: the start', () => {
 
         await page.locator('#ma-start-btn').click();
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+        await expect.poll(() => page.evaluate(() => window.__arrived), 'full screen never came after the refusal').toBe(1);
+        await expect.poll(() => page.evaluate(() => document.fullscreenElement), 'the board covers the window').toBe(null);
         await expect.poll(() => page.locator('[data-guest-gate-dialog]').evaluate((dialog) => {
             const box = dialog.getBoundingClientRect();
 

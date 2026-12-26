@@ -1,5 +1,6 @@
 const GATE_CODE = 'guest_round_quota';
 const STATE_EVENT = 'guest-gate:state';
+const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'];
 
 function parseJson(raw) {
     if (typeof raw !== 'string' || raw === '') {
@@ -232,6 +233,7 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         if (mode === null) {
             restoreTo = doc.activeElement || null;
             doc.addEventListener('keydown', onKeydown, true);
+            FULLSCREEN_EVENTS.forEach((type) => doc.addEventListener(type, leaveFullscreen));
         }
 
         mode = next;
@@ -267,6 +269,7 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         root.hidden = true;
         unseal();
         doc.removeEventListener('keydown', onKeydown, true);
+        FULLSCREEN_EVENTS.forEach((type) => doc.removeEventListener(type, leaveFullscreen));
         doc.body?.classList?.remove('guest-gate-open');
 
         const back = restoreTo;
