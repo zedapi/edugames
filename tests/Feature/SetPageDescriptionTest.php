@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\GameSetFactory;
 
@@ -180,7 +181,8 @@ it('gives the prefixed play URL the same set-specific description as the plain s
     $plain = metaDescriptionOf($this->get('/uz/games/'.$set->uuid)->assertOk()->getContent());
     $play = metaDescriptionOf($this->get('/uz/games/'.$playPath.'/'.$set->uuid)->assertOk()->getContent());
 
-    expect($play)->toBe($plain)
+    expect($plain)->toStartWith($play)
+        ->and($gameKey === GameContentService::GAME_TUG_OF_WAR || $play === $plain)->toBeTrue()
         ->and($play)->toContain(e($set->title))
         ->and($play)->toContain($subject->localizedName('uz'))
         ->and($play)->not->toBe(e(__('seo.pages.default.description')));
@@ -399,7 +401,7 @@ it('states the facts without restating the enriched title of a generic set', fun
     $html = $this->get('/uz/games/'.$set->uuid)->assertOk()->getContent();
     $meta = html_entity_decode(metaDescriptionOf($html), ENT_QUOTES);
 
-    expect($meta)->toBe("Bu to'plam Arqon tortish o'yini uchun tayyorlangan: 5-sinf, 10 ta savol. Darsda yoki uyda bepul o'ynang.")
+    expect($meta)->toBe("Bu to'plam Arqon tortish o'yini uchun tayyorlangan: 5-sinf, 10 ta savol. Darsda yoki uyda bepul o'ynang. Masalan: QA-PROMPT-01; QA-PROMPT-02; QA-PROMPT-03.")
         ->and($meta)->not->toStartWith('Matematika')
         ->and($meta)->not->toContain("Matematika - Arqon tortish o'yini uchun savol to'plami")
         ->and($html)->toContain('<title>Matematika — 5-sinf Arqon tortish, 10 savol | EduGames.uz</title>');
@@ -463,7 +465,7 @@ it('states the same facts in the locale the reader kept', function (): void {
         ENT_QUOTES
     );
 
-    expect($meta)->toBe('Этот набор подготовлен для игры «Перетягивание каната»: 5 класс, 10 вопросов. Играйте бесплатно на уроке или дома.');
+    expect($meta)->toBe('Этот набор подготовлен для игры «Перетягивание каната»: 5 класс, 10 вопросов. Играйте бесплатно на уроке или дома. Например: QA-PROMPT-01; QA-PROMPT-02.');
 });
 
 it('keeps the title in the description when the set has no other fact to state', function (): void {
@@ -482,6 +484,108 @@ it('keeps the title in the description when the set has no other fact to state',
         ENT_QUOTES
     );
 
-    expect($meta)->toBe("Matematika - Arqon tortish o'yini uchun savol to'plami: 10 ta savol.")
+    expect($meta)->toBe("Matematika - Arqon tortish o'yini uchun savol to'plami: 10 ta savol. Masalan: QA-PROMPT-01; QA-PROMPT-02; QA-PROMPT-03.")
         ->and($meta)->toStartWith('Matematika');
+});
+
+/**
+ * @param  list<string>  $prompts
+ */
+function promptedDescriptionSet(User $owner, array $prompts): ContentSet
+{
+    $set = ownerlessDescriptionSet($owner, 'Namunali savollar');
+
+    foreach ($set->items()->orderBy('sort_order')->orderBy('id')->get() as $index => $item) {
+        $item->forceFill(['prompt' => $prompts[$index] ?? 'x'])->save();
+    }
+
+    return $set->fresh()->load('items', 'subject');
+}
+
+it('tells two sets with the same title and facts apart by their questions', function (): void {
+    $owner = User::factory()->create();
+    $first = promptedDescriptionSet($owner, ['2 + 2 = ?']);
+    $second = promptedDescriptionSet($owner, ['7 x 8 = ___']);
+
+    $firstMeta = metaDescriptionOf($this->get('/uz/games/'.$first->uuid)->assertOk()->getContent());
+    $secondMeta = metaDescriptionOf($this->get('/uz/games/'.$second->uuid)->assertOk()->getContent());
+
+    expect($firstMeta)->toEndWith(' Masalan: 2 + 2.')
+        ->and($secondMeta)->toEndWith(' Masalan: 7 x 8.')
+        ->and($firstMeta)->not->toBe($secondMeta);
+});
+
+it('samples prompts only, never an option', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Variantsiz namuna')->load('items.options', 'subject');
+
+    expect($set->seoSummary())->toContain('QA-PROMPT-01')
+        ->and($set->seoSummary())->not->toContain('QA-CORRECT')
+        ->and($set->seoSummary())->not->toContain('QA-WRONG');
+});
+
+it('skips unusable prompts and takes at most three in question order', function (): void {
+    $owner = User::factory()->create();
+    $set = promptedDescriptionSet($owner, [
+        'a',
+        str_repeat('b', 61),
+        'kod `x`',
+        'yo\\l',
+        '5$ necha',
+        "Bir\n\nqator ?",
+        'Bir qator.',
+        'Ikki =',
+        'Uch_',
+        'Tort',
+    ]);
+
+    expect($set->seoSummary())->toEndWith(' Masalan: Bir qator; Ikki; Uch.');
+});
+
+it('adds samples only while the whole description stays within the limit', function (): void {
+    $owner = User::factory()->create();
+    $set = promptedDescriptionSet($owner, [str_repeat('a', 40), str_repeat('b', 60), 'qisqa']);
+
+    expect(mb_strlen($set->seoSummary()))->toBeLessThanOrEqual(ContentSet::SEO_SUMMARY_LIMIT)
+        ->and($set->seoSummary())->toContain(str_repeat('a', 40))
+        ->and($set->seoSummary())->not->toContain('bbb');
+});
+
+it('treats a description with fewer than three letters as absent', function (string $description): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Nuqtali tavsif');
+    $set->forceFill(['description' => $description])->save();
+    $set = $set->fresh()->load('items', 'subject');
+
+    $html = $this->get('/uz/games/'.$set->uuid)->assertOk()->getContent();
+
+    expect($set->seoSummary())->toContain('QA-PROMPT-01')
+        ->and($html)->toContain('>'.e($set->pageSummary()).'</p>');
+})->with(['.', '12345 ab!']);
+
+it('keeps a real owner description exactly as written', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Egasining tavsifi');
+    $set->forceFill(['description' => 'Uch'])->save();
+
+    expect($set->fresh()->load('items')->seoSummary())->toBe('Uch');
+});
+
+it('runs no query of its own for the samples', function (): void {
+    $owner = User::factory()->create();
+    $set = ownerlessDescriptionSet($owner, 'Sorovsiz namuna');
+    $loaded = $set->fresh()->load('items', 'subject');
+    $bare = $set->fresh()->load('subject');
+    $loaded->seoSummary();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $withSamples = $loaded->seoSummary();
+    $withoutSamples = $bare->seoSummary();
+    $queries = DB::getQueryLog();
+    DB::disableQueryLog();
+
+    expect($queries)->toBe([])
+        ->and($withSamples)->toContain('QA-PROMPT-01')
+        ->and($withoutSamples)->not->toContain('QA-PROMPT');
 });

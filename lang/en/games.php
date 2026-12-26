@@ -835,6 +835,7 @@ return [
         'page' => 'This set was built for :game: :facts. Play it free in class or at home.',
         'page_plain' => 'This set was built for :game. Play it free in class or at home.',
         'questions' => '{1} :count question|[2,*] :count questions',
+        'samples' => ' For example: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',

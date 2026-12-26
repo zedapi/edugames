@@ -379,18 +379,82 @@ class ContentSet extends Model
      */
     public function seoSummary(): string
     {
-        $own = trim((string) $this->description);
+        $own = $this->ownerDescription();
 
-        if ($own !== '') {
+        if ($own !== null) {
             return Str::limit(self::oneLine($own), self::SEO_SUMMARY_LIMIT);
         }
 
         $restatesTitle = $this->seoTitle() !== null && count($this->summaryFacts()) > 1;
 
-        return Str::limit(
+        return $this->withSampleQuestions(Str::limit(
             $restatesTitle ? $this->pageSummary() : $this->composedSummary(),
             self::SEO_SUMMARY_LIMIT,
-        );
+        ));
+    }
+
+    public function ownerDescription(): ?string
+    {
+        $own = (string) $this->description;
+
+        return preg_match_all('/\p{L}/u', $own) >= 3 ? $own : null;
+    }
+
+    private function withSampleQuestions(string $summary): string
+    {
+        $text = $summary;
+        $samples = [];
+
+        foreach ($this->sampleQuestions() as $sample) {
+            $samples[] = $sample;
+            $candidate = $summary.__('games.set_summary.samples', ['samples' => implode('; ', $samples)]);
+
+            if (mb_strlen($candidate) > self::SEO_SUMMARY_LIMIT) {
+                break;
+            }
+
+            $text = $candidate;
+        }
+
+        return $text;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sampleQuestions(): array
+    {
+        if (! $this->relationLoaded('items')) {
+            return [];
+        }
+
+        $items = $this->items
+            ->whereIn('type', [GameContentService::ITEM_TEST, GameContentService::ITEM_TRUE_FALSE])
+            ->sortBy([['sort_order', 'asc'], ['id', 'asc']]);
+        $samples = [];
+
+        foreach ($items as $item) {
+            $prompt = self::oneLine((string) $item->prompt);
+            $length = mb_strlen($prompt);
+
+            if ($length < 2 || $length > 60 || preg_match('/[`\\\\$]/', $prompt) === 1) {
+                continue;
+            }
+
+            $sample = rtrim($prompt, '=?._ ');
+
+            if ($sample === '' || in_array($sample, $samples, true)) {
+                continue;
+            }
+
+            $samples[] = $sample;
+
+            if (count($samples) === 3) {
+                break;
+            }
+        }
+
+        return $samples;
     }
 
     public function composedSummary(): string

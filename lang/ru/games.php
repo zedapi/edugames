@@ -827,6 +827,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'page' => 'Этот набор подготовлен для игры «:game»: :facts. Играйте бесплатно на уроке или дома.',
         'page_plain' => 'Этот набор подготовлен для игры «:game». Играйте бесплатно на уроке или дома.',
         'questions' => ':count вопрос|:count вопроса|:count вопросов',
+        'samples' => ' Например: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',

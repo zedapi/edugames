@@ -835,6 +835,7 @@ return [
         'page' => "Bu to'plam :game o'yini uchun tayyorlangan: :facts. Darsda yoki uyda bepul o'ynang.",
         'page_plain' => "Bu to'plam :game o'yini uchun tayyorlangan. Darsda yoki uyda bepul o'ynang.",
         'questions' => '{1} :count ta savol|[2,*] :count ta savol',
+        'samples' => ' Masalan: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',

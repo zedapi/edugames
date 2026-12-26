@@ -816,6 +816,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'page' => 'Dieses Set wurde für :game erstellt: :facts. Kostenlos im Unterricht oder zu Hause spielen.',
         'page_plain' => 'Dieses Set wurde für :game erstellt. Kostenlos im Unterricht oder zu Hause spielen.',
         'questions' => '{1} :count Frage|[2,*] :count Fragen',
+        'samples' => ' Zum Beispiel: :samples.',
     ],
     'set_title' => [
         'full' => ':title — :details, :questions | :site',
