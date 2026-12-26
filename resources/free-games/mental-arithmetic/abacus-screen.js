@@ -2,7 +2,8 @@ import { MAX_RODS, createInteractiveAbacus, groupDigits, mostRods } from './abac
 
 const ABACUS_RODS_KEY = 'edugames:free-games:mental-arithmetic:abacus-rods';
 const ABACUS_WIDE_QUERY = '(min-width: 768px)';
-const LEAST_BOARD_PX = 220;
+const LEAST_BOARD_PX = 196;
+const LEAST_BOARD_WITH_DIGITS_PX = 220;
 const FIRST_RODS = Object.freeze({ narrow: 5, wide: 9 });
 
 function readStoredRods() {
@@ -70,10 +71,11 @@ export function createAbacusScreen(names) {
         const others = [...panel.children].filter((child) => child !== board && child !== spoken);
         const taken = beside ? 0 : others.reduce((sum, child) => sum + child.offsetHeight, 0);
 
-        const height = Math.max(inner - taken, LEAST_BOARD_PX);
-        panel.dataset.cramped = String(height > inner - taken);
+        const free = inner - taken;
+        const height = Math.max(free, LEAST_BOARD_PX);
+        panel.dataset.cramped = String(height > free);
 
-        return { width: board.clientWidth, height, digits: !beside };
+        return { width: board.clientWidth, height, digits: !beside && free >= LEAST_BOARD_WITH_DIGITS_PX };
     }
 
     function refit() {

@@ -81,9 +81,10 @@ const layoutProblems = (page) => page.evaluate((selector) => {
         home: document.querySelector('.view-home-btn'),
         gear: document.querySelector('.view-settings-btn'),
         bar: document.querySelector('.game-play-topbar'),
+        notice: document.querySelector('#cookieConsentBanner:not([hidden])'),
     };
     const problems = [];
-    const entries = Object.entries(parts);
+    const entries = Object.entries(parts).filter(([, node]) => node);
 
     entries.forEach(([name, node], index) => {
         const a = box(node);
@@ -115,8 +116,14 @@ const layoutProblems = (page) => page.evaluate((selector) => {
         }
     });
 
-    if (box(svg.querySelector('.ma-abacus__hit')).width < 39.9) {
+    const bead = box(svg.querySelector('.ma-abacus__hit'));
+
+    if (bead.width < 39.9) {
         problems.push('a rod under 40 px');
+    }
+
+    if (bead.height < 23) {
+        problems.push('a bead under 23 px');
     }
 
     const panel = document.querySelector('#ma-abacus-panel');
@@ -345,6 +352,21 @@ test.describe('mental arithmetic: the abacus', () => {
                 expect(shown, `${width}x${height}`).toBeLessThanOrEqual(count);
                 await setNumber(page, '9'.repeat(shown));
                 await expect.poll(() => layoutProblems(page), { message: `${width}x${height}` }).toEqual([]);
+            }
+        });
+    }
+
+    for (const locale of ['uz', 'ru', 'en', 'de', 'es']) {
+        test(`the cookie notice leaves the abacus and its three buttons whole in ${locale}`, async ({ page }) => {
+            await open(page, { rods: 5, locale, consent: 'open' });
+            await expect(page.locator('#cookieConsentBanner')).toBeVisible();
+            await setNumber(page, '99999');
+
+            for (const [width, height] of [[320, 568], [360, 600], [360, 640], [375, 553], [375, 667], [390, 664], [390, 844], [568, 320], [740, 360]]) {
+                await page.setViewportSize({ width, height });
+                await expect.poll(() => layoutProblems(page), { message: `${width}x${height}` }).toEqual([]);
+                await expect.poll(() => page.locator('#ma-abacus-panel').evaluate((node) => node.scrollHeight - node.clientHeight), `${width}x${height}: hidden below`).toBeLessThanOrEqual(1);
+                await expect(page.locator('#ma-abacus-clear')).toHaveAccessibleName(/\S/);
             }
         });
     }
