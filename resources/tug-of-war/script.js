@@ -2869,6 +2869,7 @@ class TugOfWarGame {
     this.markQuestionLanguage(problemTextEl, true);
     const problemBox = this.elements[`${side}ProblemBox`];
     if (problemBox) problemBox.scrollTop = 0;
+    const expectsPicturePanel = this.hasPicturePanel(side);
     this.autoFitProblemText(side);
 
     const options = this.buildAnswerOptions(quiz);
@@ -2896,6 +2897,7 @@ class TugOfWarGame {
       keypadEl.appendChild(btn);
     });
 
+    if (expectsPicturePanel && !this.hasPicturePanel(side)) this.autoFitProblemText(side);
     this.autoFitOptionTexts(side);
     window.setTimeout(() => {
       this.autoFitProblemText(side);
@@ -4359,7 +4361,7 @@ class TugOfWarGame {
         const typeset = changes.some(({ target }) =>
           target.closest?.(".quiz-formula-inline, .quiz-formula-block"),
         );
-        if (!typeset || frame || !(this.isSidewaysPhone() || this.hasPicturePanel(side))) return;
+        if (!typeset || frame || !this.isSidewaysPhone()) return;
 
         frame = window.requestAnimationFrame(() => {
           frame = 0;
@@ -4395,7 +4397,14 @@ class TugOfWarGame {
       Boolean(image?.getAttribute("src")) &&
       !this.isMathMode() &&
       (this.isUprightPhone() || this.isUprightTablet()) &&
-      !this.isSidewaysPhone()
+      !this.isSidewaysPhone() &&
+      !this.hasFormula(side)
+    );
+  }
+
+  hasFormula(side) {
+    return [this.elements[`${side}ProblemText`], this.elements[`${side}QuizKeypad`]].some((node) =>
+      node?.querySelector(".quiz-formula-inline, .quiz-formula-block"),
     );
   }
 
@@ -4419,7 +4428,7 @@ class TugOfWarGame {
     }
 
     const boxEl = this.elements[`${side}ProblemBox`];
-    const scrolled = boxEl.scrollTop;
+    const scrolled = [boxEl.scrollTop, keypadEl.scrollTop];
     boxEl.dataset.picture = "";
     SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
     buttons.forEach((btn) => btn.classList.remove("quiz-btn--compact", "quiz-btn--dense"));
@@ -4431,7 +4440,7 @@ class TugOfWarGame {
 
     this.leavePicturePanel(side);
     this.fitPlainProblemText(side);
-    boxEl.scrollTop = scrolled;
+    [boxEl.scrollTop, keypadEl.scrollTop] = scrolled;
 
     return false;
   }

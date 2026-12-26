@@ -9,6 +9,7 @@ const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="$
 const inline = (width, height) => `data:image/svg+xml,${encodeURIComponent(svg(width, height))}`;
 const WIDE = inline(640, 400);
 const TALL = inline(400, 800);
+const FLAT = inline(900, 300);
 const LATE = 'https://tug-landscape-harness.test/late.svg';
 
 const TRIP = ['Avtobusda 20 kishi bor edi. Bekatda 7 kishi tushdi, 4 kishi mindi. Endi necha kishi?', ['13', '23', '16', '17']];
@@ -23,7 +24,10 @@ const LONG = ['Warum sind Tag und Nacht gleich lang?', [
 const THREE = ['Rasmdagi shakl qaysi?', ['Uchburchak', 'Kvadrat', 'Doira']];
 const SHORT = ['Rasmda nima bor?', ['Olma', 'Nok', "Olxo'ri", 'Uzum']];
 const MID = ['Rasmda qaysi tarixiy obida tasvirlangan?', ['Samarqanddagi Registon maydoni', 'Buxorodagi Minorai Kalon', 'Xivadagi Ichan Qala majmuasi', 'Toshkentdagi Hazrati Imom']];
+const LONG_QUESTION = ["Rasmdagi jadvalga qarab ayting: yil davomida eng ko'p yog'ingarchilik qaysi oyda kuzatilgan va bu ko'rsatkich o'tgan yilning shu oyiga nisbatan qanday o'zgargan, sababini ham tanlang?", ['Aprel, ikki barobar oshgan', 'Mart, kamaygan', 'May, oshgan', "Iyun, o'zgarmagan"]];
+const SEED = 7;
 const FORMULAS = ['Rasmdagi yuza qaysi: `sum_(i=1)^n i=(n(n+1))/2`', ['`sum_(i=1)^n i=(n(n+1))/2`', '`int_0^1 x^2 dx=1/3`', '`x_1+x_2=-b/a`', '`sqrt(b^2-4ac)`']];
+const FORMULA_ANSWERS = ['Rasmdagi shaklning yuzasi qaysi formula bilan topiladi?', FORMULAS[1]];
 
 const hash = (text) => {
     let value = 5381;
@@ -95,6 +99,11 @@ const play = async (page, questions) => {
     await openRound(page);
     await page.waitForTimeout(900);
 };
+
+const seeded = (page, seed) => page.addInitScript((start) => {
+    let value = start;
+    Math.random = () => (value = (value * 16807) % 2147483647) / 2147483647;
+}, seed);
 
 const bothPanels = async (page, expected) => {
     const found = await panels(page);
@@ -379,19 +388,81 @@ for (const [width, height] of [[481, 600], [320, 480]]) {
     });
 }
 
-test.describe('768x1024, formulas typeset late', () => {
-    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+for (const [width, height] of [[390, 844], [585, 730]]) {
+    test.describe(`${width}x${height}, formulas`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test('both panels are fitted again', async ({ page }) => {
-        await serve(page, [[FORMULAS, WIDE]]);
-        await openRound(page, { formulaDelay: 2500 });
-        await expect(page.locator('.quiz-btn .MathJax_CHTML')).toHaveCount(8, { timeout: 10_000 });
-        await page.waitForTimeout(1200);
+        test('a question with formulas keeps the former layout and its answers do not jump while they are typeset', async ({ page }) => {
+            await page.addInitScript(() => {
+                window.seen = [];
+                const watch = () => {
+                    const panel = document.querySelector('.calculator-panel');
+                    const buttons = [...(panel?.querySelectorAll('.quiz-btn') ?? [])];
+                    const box = panel?.querySelector('.problem-display');
 
-        const [left, right] = await bothPanels(page, {});
-        expect([right.layout, right.row, right.picture]).toEqual([left.layout, left.row, left.picture]);
-        expect(left.picture).toBeGreaterThanOrEqual(64);
-        expect((await state(page)).map(({ picture }) => picture)).toEqual(['', '']);
+                    if (buttons.length && box.querySelector('.quiz-formula-inline, .quiz-formula-block')) {
+                        const now = `${box.dataset.picture === undefined} ${buttons.map((button) => `${button.offsetLeft},${button.offsetTop}`).join(' ')}`;
+                        if (window.seen.at(-1) !== now) window.seen.push(now);
+                    }
+                    requestAnimationFrame(watch);
+                };
+                requestAnimationFrame(watch);
+            });
+            await serve(page, [[FORMULAS, WIDE]]);
+            await openRound(page, { formulaDelay: 1500 });
+            await expect(page.locator('.quiz-btn .MathJax_CHTML')).toHaveCount(8, { timeout: 15_000 });
+            await page.waitForTimeout(500);
+
+            const seen = await page.evaluate(() => window.seen);
+            expect(seen.filter((layout) => ! layout.startsWith('true'))).toEqual([]);
+            expect(seen.length).toBeLessThanOrEqual(2);
+        });
+
+        test('a question whose answers hold formulas is fitted at once after one with a large picture', async ({ page }) => {
+            await page.addInitScript(() => {
+                window.first = null;
+                new MutationObserver(() => {
+                    const box = document.querySelector('.problem-display');
+                    if (window.first || ! document.querySelector('#leftQuizKeypad :is(.quiz-formula-inline, .quiz-formula-block)')) return;
+                    window.first = [box.dataset.picture ?? null, getComputedStyle(box.querySelector('span')).fontSize];
+                }).observe(document, { childList: true, subtree: true });
+            });
+            await seeded(page, SEED);
+            await play(page, [[TRIP, WIDE], [FORMULA_ANSWERS, WIDE]]);
+            await expect(page.locator('#leftProblemText')).toHaveText(TRIP[0]);
+            await page.locator('#leftQuizKeypad .quiz-btn', { hasText: TRIP[1][0] }).tap();
+            await expect(page.locator('#leftProblemText')).toHaveText(FORMULA_ANSWERS[0]);
+            await page.waitForTimeout(1000);
+            const [left] = await state(page);
+            expect(left.picture).toBeNull();
+            expect(await page.evaluate(() => window.first)).toEqual([null, left.question]);
+        });
+    });
+}
+
+test.describe('585x730, a long question', () => {
+    test.use({ viewport: { width: 585, height: 730 }, hasTouch: true, isMobile: true });
+
+    test('is whole in the former layout when the large picture has no room', async ({ page }) => {
+        await play(page, [[LONG_QUESTION, WIDE]]);
+
+        expect((await state(page)).map(({ picture }) => picture)).toEqual([null, null]);
+        await bothPanels(page, { scrolls: false });
+    });
+});
+
+test.describe('390x844, shapes', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('a tall picture after a flat one gets its own height', async ({ page }) => {
+        await seeded(page, SEED);
+        await play(page, [[COUNT, FLAT], [SHORT, TALL]]);
+        await expect(page.locator('#leftProblemImage')).toHaveAttribute('src', FLAT);
+        await page.locator('#leftQuizKeypad .quiz-btn', { hasText: COUNT[1][0] }).tap();
+        await expect(page.locator('#leftProblemImage')).toHaveAttribute('src', TALL);
+        await page.waitForTimeout(900);
+
+        expect((await panels(page))[0].picture).toBeGreaterThanOrEqual(200);
     });
 });
 
@@ -400,9 +471,8 @@ test.describe('390x844, pictures ahead', () => {
 
     test('the next picture is asked for before its question is drawn, once', async ({ page }) => {
         const questions = [1, 2, 3, 4, 5, 6].map((number) => [[`Savol ${number}?`, [`${number}0`, `${number}1`, `${number}2`, `${number}3`]], `https://tug-landscape-harness.test/ahead-${number}.svg`]);
+        await seeded(page, 7);
         await page.addInitScript(() => {
-            let seed = 7;
-            Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
             window.askedAhead = [];
             const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
             Object.defineProperty(HTMLImageElement.prototype, 'src', {
