@@ -451,6 +451,27 @@ test.describe('585x730, a long question', () => {
     });
 });
 
+test.describe('320x454, a list of answers to scroll', () => {
+    test.use({ viewport: { width: 320, height: 454 }, hasTouch: true, isMobile: true });
+
+    test('keeps its place while the question is fitted again', async ({ page }) => {
+        await play(page, [[MID, WIDE]]);
+        const keypad = page.locator('#leftQuizKeypad');
+        await keypad.locator('.quiz-btn').evaluateAll((buttons) => buttons.forEach((button) => button.setAttribute('data-old', '')));
+        await keypad.locator('.quiz-btn', { hasText: MID[1][0] }).tap();
+        await keypad.locator('.quiz-btn:not([data-old])').first().waitFor();
+        const place = await keypad.evaluate((list) => {
+            list.scrollTop = 999;
+
+            return list.scrollTop;
+        });
+        await page.waitForTimeout(1000);
+
+        expect(place).toBeGreaterThan(10);
+        expect(await keypad.evaluate((list) => list.scrollTop)).toBeGreaterThan(place / 2);
+    });
+});
+
 test.describe('390x844, shapes', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
