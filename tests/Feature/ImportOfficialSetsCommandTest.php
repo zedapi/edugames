@@ -834,7 +834,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 28],
+    'uz' => ['uz', 33],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -860,7 +860,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(261)
+    expect($declared)->toHaveCount(266)
         ->and($declared->filter())->toHaveCount(144)
         ->and($files)->toHaveCount(43)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -1273,6 +1273,15 @@ it('keeps the content hash of a set without option pictures exactly as it was', 
     'with a cover' => ['en-vocab-animals-a1', 'e8ec611692771132119baf70a7792f9cd5008cd68bd1a2b822b44fae16065ac3'],
 ]);
 
+it('keeps the content hash of a committed set with option pictures exactly as it was', function (): void {
+    linkOfficialSubjects();
+
+    $plan = app(OfficialSetImporter::class)->plan(base_path('database/official-sets/en/en-odd-one-out-pictures-01.json'), $this->owner);
+
+    expect($plan['errors'])->toBe([])
+        ->and($plan['hash'])->toBe('2d8a8775e2374b5de28cbc1601d7b2f3a14572bf1bfee19437dcaf6ea505cff8');
+});
+
 function writeOfficialPicture(string $dir, string $name, int $shade): string
 {
     File::ensureDirectoryExists($dir.'/pictures');
@@ -1525,8 +1534,7 @@ it('imports the five committed picture sets with four pictures on each of their 
             ->and(collect($ids)->every(fn (array $four): bool => count(array_unique(array_filter($four))) === 4))->toBeTrue();
     }
 
-    expect(MediaAsset::query()->count())->toBe(count(glob(base_path('database/official-sets/pictures/*.webp'))))
-        ->and(MediaAsset::query()->count())->toBe(180);
+    expect(MediaAsset::query()->count())->toBe(180);
 
     foreach ($files as $file) {
         expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
@@ -1536,7 +1544,10 @@ it('imports the five committed picture sets with four pictures on each of their 
 it('ships every picture the sets use and no picture that none of them uses', function (): void {
     $used = collect(glob(base_path('database/official-sets/*/*.json')))
         ->flatMap(fn (string $file): array => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['questions'])
-        ->flatMap(fn (array $question): array => array_column(array_filter($question['options'] ?? [], 'is_array'), 'image'))
+        ->flatMap(fn (array $question): array => [
+            ...array_column(array_filter($question['options'] ?? [], 'is_array'), 'image'),
+            ...(isset($question['image']) ? [$question['image']] : []),
+        ])
         ->unique()
         ->sort()
         ->values()
@@ -1548,6 +1559,190 @@ it('ships every picture the sets use and no picture that none of them uses', fun
         ->all();
 
     expect($used)->toBe($shipped);
+});
+
+function questionPictureSet(string $dir, string $source = 'en-tug-pictures', array $overrides = []): array
+{
+    $shades = ['apple' => 10, 'pear' => 60, 'plum' => 110, 'car' => 160];
+    $set = officialSet($source, $overrides);
+    $set['questions'] = array_map(fn (array $question, string $name): array => [
+        ...$question,
+        'image' => is_file($dir.'/pictures/'.$name.'.webp')
+            ? 'pictures/'.$name.'.webp'
+            : writeOfficialPicture($dir, $name, $shades[$name]),
+    ], array_slice($set['questions'], 0, 5), ['apple', 'pear', 'plum', 'apple', 'car']);
+
+    return $set;
+}
+
+function itemPictureIds(ContentSet $set): array
+{
+    return $set->items()->orderBy('sort_order')->pluck('media_id')->all();
+}
+
+function questionPicturePlan(object $test): array
+{
+    return app(OfficialSetImporter::class)->plan($test->setsDir.'/en-tug-pictures.json', $test->owner);
+}
+
+it('refuses a wrong question picture', function (string $game, Closure $image, string $error): void {
+    Storage::fake('local');
+    $set = questionPictureSet($this->setsDir, overrides: ['game_key' => $game]);
+
+    if ($game === 'true_false') {
+        $set['questions'] = array_map(fn (array $question): array => ['prompt' => $question['prompt'], 'correct' => true], $set['questions']);
+    } else {
+        $set['questions'] = array_map(fn (array $question): array => array_diff_key($question, ['image' => true]), $set['questions']);
+    }
+
+    $set['questions'][0]['image'] = $image($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+
+    $plan = questionPicturePlan($this);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertFailed();
+    File::delete($this->setsDir.'-outside.webp');
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and(implode(' | ', $plan['errors']))->toContain($error)
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'a true or false question' => ['true_false', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war set.'],
+    'an odd one out question' => ['odd_one_out', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war set.'],
+    'an empty string' => ['tug_of_war', fn (string $dir): string => '  ', 'questions.0.image must be a non-empty relative path.'],
+    'not a string' => ['tug_of_war', fn (string $dir): int => 7, 'questions.0.image must be a non-empty relative path.'],
+    'a missing file' => ['tug_of_war', fn (string $dir): string => 'pictures/none.webp', 'questions.0.image file does not exist.'],
+    'not a picture' => ['tug_of_war', function (string $dir): string {
+        File::put($dir.'/pictures/fake.webp', 'plain text');
+
+        return 'pictures/fake.webp';
+    }, 'questions.0.image:'],
+    'outside the directory' => ['tug_of_war', function (string $dir): string {
+        File::copy($dir.'/pictures/apple.webp', $dir.'-outside.webp');
+
+        return '../'.basename($dir).'-outside.webp';
+    }, 'questions.0.image must stay inside the official set directory.'],
+]);
+
+it('gives each question its own picture, uploads a shared one once and then reports unchanged', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, questionPictureSet($this->setsDir));
+
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = itemPictureIds($set);
+
+    expect($ids)->toHaveCount(5)
+        ->and(array_filter($ids))->toHaveCount(5)
+        ->and($ids[0])->toBe($ids[3])
+        ->and(array_unique($ids))->toHaveCount(4)
+        ->and(collect(optionPictureIds($set))->flatten()->filter())->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(4)
+        ->and(data_get($set->config, OfficialSetImporter::PICTURES_KEY))->toHaveCount(4)
+        ->and(questionPicturePlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+});
+
+it('re-uploads only a changed question picture and clears the ones a file drops', function (): void {
+    Storage::fake('local');
+    $file = questionPictureSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $before = itemPictureIds($set);
+
+    $file['title'] = 'English Vocabulary: Pictured Animals';
+    $file['questions'][2]['prompt'] = 'Which animal is in the picture?';
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe($before)
+        ->and(MediaAsset::query()->max('id'))->toBe(max($before));
+
+    writeOfficialPicture($this->setsDir, 'pear', 251);
+    importOfficialDir($this);
+    $changed = itemPictureIds($set->fresh());
+
+    expect($changed[1])->toBeGreaterThan(max($before))
+        ->and(array_replace($changed, [1 => $before[1]]))->toBe($before)
+        ->and(MediaAsset::query()->whereKey($before[1])->exists())->toBeFalse()
+        ->and(MediaAsset::query()->count())->toBe(4);
+
+    unset($file['questions'][0]['image'], $file['questions'][1]['image']);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe([null, null, $before[2], $before[3], $before[4]])
+        ->and(MediaAsset::query()->count())->toBe(3)
+        ->and(questionPicturePlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    unset($file['questions'][2]['image'], $file['questions'][3]['image'], $file['questions'][4]['image']);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe([null, null, null, null, null])
+        ->and(data_get($set->fresh()->config, OfficialSetImporter::PICTURES_KEY))->toBeNull()
+        ->and(MediaAsset::query()->count())->toBe(0);
+});
+
+it('puts back a question picture the builder replaced or removed after the import', function (Closure $replacement): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, questionPictureSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = itemPictureIds($set);
+    $set->items()->orderBy('sort_order')->skip(1)->first()->forceFill(['media_id' => $replacement($ids)])->save();
+
+    expect(questionPicturePlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe($ids)
+        ->and(MediaAsset::query()->count())->toBe(4);
+})->with([
+    'replaced' => [fn (array $ids): int => $ids[2]],
+    'removed' => [fn (array $ids) => null],
+]);
+
+it('imports the five committed Uzbek picture sets with a picture on each of their twenty questions', function (): void {
+    Storage::fake('local');
+    linkOfficialSubjects();
+    $files = glob(base_path('database/official-sets/uz/math-uz-picture-*.json'));
+    $importer = app(OfficialSetImporter::class);
+
+    expect($files)->toHaveCount(5);
+
+    foreach ($files as $file) {
+        $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
+        $ids = itemPictureIds($set);
+
+        expect($set->visibility)->toBe('public')
+            ->and($ids)->toHaveCount(20)
+            ->and(array_filter($ids))->toHaveCount(20);
+    }
+
+    expect(MediaAsset::query()->count())->toBe(97);
+
+    foreach ($files as $file) {
+        expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+    }
+});
+
+it('shows the question pictures of an imported set to a guest who plays it', function (): void {
+    Storage::fake('local');
+    linkOfficialSubjects();
+    $importer = app(OfficialSetImporter::class);
+    $set = $importer->apply($this->owner, $importer->plan(base_path('database/official-sets/uz/math-uz-picture-pizza.json'), $this->owner));
+    $uuids = MediaAsset::query()->pluck('uuid')->all();
+
+    $this->get('/uz/games/tug-of-war/'.$set->uuid)->assertOk();
+    $questions = collect($this->getJson('/uz/games/tug-of-war/'.$set->uuid.'/questions')->assertOk()->json());
+
+    expect($questions)->toHaveCount(20)
+        ->and($questions->every(fn (array $question): bool => collect($uuids)->contains(fn (string $uuid): bool => str_contains((string) ($question['imageUrl'] ?? ''), $uuid))))->toBeTrue();
+
+    $this->get($questions->first()['imageUrl'])->assertOk();
 });
 
 function fakePictureCdn(): stdClass
