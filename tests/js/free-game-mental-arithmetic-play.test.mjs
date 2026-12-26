@@ -149,6 +149,7 @@ describe('mental arithmetic own settings', () => {
         press('ma-five', 2);
         press('ma-five', 3);
         assert.equal(checked(inputs), 'any');
+        assert.equal(harness.realm('settings.fiveFormulas'), 'any', 'an emptied row was stored as no formula');
         press('ma-five', 1);
         press('ma-five', 'any');
         assert.equal(checked(inputs), 'any');

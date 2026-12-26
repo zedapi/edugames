@@ -195,7 +195,8 @@ test.describe('mental arithmetic setup: the way through', () => {
     });
 
     test('the stages come from the ladder, the passed ones are marked and the next one is offered', async ({ page }) => {
-        await open(page, { settings: { ...STAGE, stage: 1, law: 'simple' }, passed: [1, 2, 3, 4], locale: 'en' });
+        const passed = [1, 2, 3, 7];
+        await open(page, { settings: STAGE, passed, locale: 'en' });
         await page.locator('.setup-steps__press:visible').nth(1).click();
         await expect(page.locator('[data-ma-passed].is-complete')).toHaveCount(1);
         const seconds = (ms) => `${ms / 1000}\u00a0s`;
@@ -214,9 +215,9 @@ test.describe('mental arithmetic setup: the way through', () => {
             stages.forEach((stage, index) => {
                 expect(cards[index].text).toContain(`${stage.numbers} numbers`);
                 expect(cards[index].text).toContain(seconds(stage.pause_ms));
-                expect(cards[index].passed, `stage ${stage.id}`).toBe(stage.id <= 4);
+                expect(cards[index].passed, `stage ${stage.id}`).toBe(passed.includes(stage.id));
             });
-            await expect(input(page, 'ma-stage', { five: 5, ten: 7, mix: 10, simple: 1 }[law])).toBeChecked();
+            await expect(input(page, 'ma-stage', { five: 4, ten: 8, mix: 10, simple: 1 }[law])).toBeChecked();
             await page.locator('[data-setup-back]').click();
         }
     });
@@ -249,7 +250,7 @@ test.describe('mental arithmetic setup: the start', () => {
         await page.locator('#ma-countdown').waitFor();
     });
 
-    test('the sign-up window opens over the last step', async ({ page }) => {
+    test('a used-up guest limit keeps the last step, holds the start and calls the sign-up window', async ({ page }) => {
         await open(page, {
             settings: STAGE,
             answer: { '/rounds': { status: 403, body: { ok: false, code: 'guest_round_quota', guest_gate: STATE } } },
