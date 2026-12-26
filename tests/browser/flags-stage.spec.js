@@ -673,6 +673,28 @@ test('"play again" that is refused lands in the setup with the reason', async ({
     await expect(page.locator('#resultWindow')).toBeHidden();
     await expect(page.locator('#ready-btn')).toBeEnabled();
     await expect(page.locator('#result-restart-btn')).not.toHaveAttribute('aria-busy');
+    await expect(page.locator('#ready-btn')).toBeFocused();
+});
+
+test('a start that fails late leaves the name being typed alone', async ({ page }) => {
+    const waiting = [];
+    await open(page, { answer: { '/rounds': () => new Promise((resolve) => { waiting.push(() => resolve({ status: 503, body: {} })); }) } });
+    await page.locator('#ready-btn').click();
+    await expect.poll(() => waiting.length).toBe(1);
+    await page.locator('#edit-name-btn').click();
+    await expect(page.locator('#player-name')).toBeVisible();
+    await page.clock.runFor(500);
+    await page.locator('#player-name').fill('Ada');
+    waiting[0]();
+    await expect.poll(async () => {
+        await page.clock.runFor(1000);
+
+        return waiting.length;
+    }).toBe(2);
+    waiting[1]();
+    await expect(page.locator('#ready-btn')).not.toHaveAttribute('aria-busy');
+    await page.keyboard.type(' Bek');
+    await expect(page.locator('#player-name')).toHaveValue('Ada Bek');
 });
 
 test('the settings card leads back to the number of flags after a round, never during one', async ({ page }) => {

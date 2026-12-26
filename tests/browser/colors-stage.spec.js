@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import { awaitResult, openFreeGame, pressColor, startRound, tapColor } from './support/free-game-round.mjs';
-import { contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, sentAfterStart, STAGE_BACK } from './support/board-stage.mjs';
+import { contrast, crosses, expectWholeBoard, focusedId, focusRing, freezeClock, progressOf, refuseAgain, sentAfterStart, STAGE_BACK } from './support/board-stage.mjs';
 
 const LARGEST_BOARD_LEVEL = 14;
 const tiles = (page) => page.locator('#color-board .color-tile');
@@ -350,6 +350,10 @@ test.describe('colors played alone', () => {
         await expect.poll(async () => { await page.clock.runFor(2000); return page.locator('.free-game-app').getAttribute('data-screen'); }).toBe('settings');
         await expect(banner(page)).toBeVisible();
         await expect(page.locator('#start-notice')).toBeVisible();
+    });
+
+    test('"play again" that is refused leaves the focus on the start button', async ({ page }) => {
+        await refuseAgain(page, { game: 'colors', lose: () => tapColor(page, false) });
     });
 
     test('a turned or resized screen goes on with the same round', async ({ page }) => {
