@@ -114,61 +114,207 @@ describe('mental arithmetic class reveal', () => {
     });
 });
 
-describe('mental arithmetic formula chips', () => {
-    async function wired() {
+describe('mental arithmetic answer field', () => {
+    it('takes five digits at most and turns the confirming key on with the first one', async () => {
         const harness = await boot();
-        harness.realm(`
-            var mk = (dataset) => { const button = document.createElement('button'); button.dataset = dataset; return button; };
-            var anyChip = mk({ any: '1' });
-            var numberChips = [1, 2, 3].map((n) => mk({ formula: String(n) }));
-            var allChips = [anyChip, ...numberChips];
-            var box = {
-                querySelector: (selector) => {
-                    if (selector === '[data-any]') return anyChip;
-                    if (selector === '[data-formula].is-active') return numberChips.find((chip) => chip.classList.contains('is-active')) ?? null;
-                    return null;
-                },
-                querySelectorAll: (selector) => {
-                    if (selector === 'button') return allChips;
-                    if (selector === '[data-formula]') return numberChips;
-                    if (selector === '[data-formula].is-active') return numberChips.filter((chip) => chip.classList.contains('is-active'));
-                    return [];
-                },
-            };
-            commitCustomChange = () => {};
-        `);
+        const field = harness.document.getElementById('ma-answer-input');
+        const off = () => harness.document.getElementById('ma-answer-ok').getAttribute('aria-disabled');
+        const press = (...keys) => keys.forEach((key) => harness.realm(`pressKey('${key}')`));
+        harness.realm('answers = []; askAnswer(runId).then((value) => answers.push(value))');
 
-        return {
-            harness,
-            pressed: () => harness.realm("allChips.map((chip) => chip.getAttribute('aria-pressed') + '/' + chip.classList.contains('is-active')).join(' ')"),
-        };
-    }
+        assert.equal(off(), 'true');
+        press('ok');
+        await settle();
+        assert.equal(harness.realm('answers.length'), 0, 'an empty field was sent');
+        press(1);
+        assert.equal(off(), 'false');
+        press(2, 3, 4, 5, 6);
+        assert.equal(field.value, '12345');
+        press('del', 'del', 'del', 'del', 'del');
+        assert.equal(off(), 'true');
 
-    it('mirrors every selection into aria-pressed when the panel is rewritten', async () => {
-        const { harness, pressed } = await wired();
+        field.value = ' 98 765 432';
+        field.listeners.input.forEach((handler) => handler({}));
+        assert.equal(field.value, '98765');
+        press('ok');
+        await settle();
+        assert.equal(harness.realm('answers[0]'), '98765');
+    });
+});
 
-        harness.realm('applyFormulaChips(box, [1, 3])');
-        assert.equal(pressed(), 'false/false true/true false/false true/true');
+describe('mental arithmetic cross', () => {
+    it('names the stages in a ready-made stage only, and the setup everywhere else', async () => {
+        const harness = await boot();
+        const cross = harness.document.getElementById('ma-back-abort');
+        const names = () => [cross.getAttribute('aria-label'), cross.getAttribute('title')];
+        const play = (stage) => harness.realm(`session = { examples: [], method: 'individual', stage: ${stage} }; showStage()`);
 
-        harness.realm("applyFormulaChips(box, 'any')");
-        assert.equal(pressed(), 'true/true false/false false/false false/false');
+        play(4);
+        assert.deepEqual(names(), ['Stages', 'Stages']);
+        play(null);
+        assert.deepEqual(names(), ['Back to setup', 'Back to setup']);
+        play(4);
+        harness.realm('setAbacusMode(true)');
+        assert.deepEqual(names(), ['Back to setup', 'Back to setup'], 'the abacus after a stage');
+    });
+});
+
+const option = (value, checked = false) => ({
+    value: String(value),
+    checked,
+    listeners: {},
+    addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); },
+    closest: () => null,
+});
+
+function giveInputs(harness, groups) {
+    harness.context.inputGroups = groups;
+    harness.realm(`document.querySelectorAll = (selector) => inputGroups[/^input\\[name="(.+)"\\]$/.exec(selector)?.[1]] ?? []; wireSettingsControls();`);
+
+    return (name, value) => {
+        const input = groups[name].find((node) => node.value === String(value));
+        input.checked = input.type === 'radio' ? true : !input.checked;
+        input.listeners.change.forEach((handler) => handler({}));
+    };
+}
+
+const checked = (inputs) => inputs.filter((node) => node.checked).map((node) => node.value).join(' ');
+
+describe('mental arithmetic own settings', () => {
+    it('keeps the formulas and "any" apart, and never leaves a row without a choice', async () => {
+        const harness = await boot({ 'edugames:free-games:mental-arithmetic:settings': JSON.stringify({ stage: null, law: 'five' }) });
+        const inputs = ['any', 1, 2, 3, 4].map((value) => option(value, value === 'any'));
+        const press = giveInputs(harness, { 'ma-five': inputs });
+
+        press('ma-five', 2);
+        assert.equal(checked(inputs), '2');
+        press('ma-five', 3);
+        assert.equal(checked(inputs), '2 3');
+        assert.deepEqual([...harness.realm('settings.fiveFormulas')], [2, 3]);
+        press('ma-five', 2);
+        press('ma-five', 3);
+        assert.equal(checked(inputs), 'any');
+        assert.equal(harness.realm('settings.fiveFormulas'), 'any', 'an emptied row was stored as no formula');
+        press('ma-five', 1);
+        press('ma-five', 'any');
+        assert.equal(checked(inputs), 'any');
+        press('ma-five', 'any');
+        assert.equal(checked(inputs), 'any', 'the last choice could be cleared');
+        assert.equal(harness.realm('settings.fiveFormulas'), 'any');
     });
 
-    it('mirrors a click on a formula, a second click and the Any chip into aria-pressed', async () => {
-        const { harness, pressed } = await wired();
-        harness.realm('wireFormulaChips(box); applyFormulaChips(box, "any")');
-        const click = (index) => harness.realm(`allChips[${index}].listeners.click.forEach((handler) => handler({}))`);
+    it('joins addition and subtraction, keeps multiplication and division alone and never leaves none', async () => {
+        const harness = await boot({ 'edugames:free-games:mental-arithmetic:settings': JSON.stringify({ stage: null, digits: 3 }) });
+        const inputs = ['add', 'sub', 'multiply', 'divide'].map((value) => option(value, value === 'add' || value === 'sub'));
+        const press = giveInputs(harness, { 'ma-op': inputs });
 
-        click(2);
-        assert.equal(pressed(), 'false/false false/false true/true false/false');
-        click(3);
-        assert.equal(pressed(), 'false/false false/false true/true true/true');
-        click(2);
-        click(3);
-        assert.equal(pressed(), 'true/true false/false false/false false/false');
-        click(1);
-        click(0);
-        assert.equal(pressed(), 'true/true false/false false/false false/false');
+        press('ma-op', 'sub');
+        assert.equal(checked(inputs), 'add');
+        press('ma-op', 'add');
+        assert.equal(checked(inputs), 'add', 'the last operation could be cleared');
+        press('ma-op', 'divide');
+        assert.equal(checked(inputs), 'divide');
+        assert.equal(harness.realm('settings.digits'), 2, 'three digits survived a division');
+        press('ma-op', 'sub');
+        press('ma-op', 'add');
+        assert.equal(checked(inputs), 'add sub');
+        assert.equal(harness.realm('settings.operation'), 'addsub');
+    });
+
+    it('brings the own settings back after a look at a ready-made exercise', async () => {
+        const own = { stage: null, operation: 'sub', law: 'ten', fiveFormulas: 'any', tenFormulas: [2, 5], numbers: 7, digits: 2, examples: 20, pause_ms: 4000 };
+        const harness = await boot({ 'edugames:free-games:mental-arithmetic:settings': JSON.stringify(own) });
+
+        harness.realm("selectExercise('mix')");
+        assert.equal(harness.realm('settings.stage'), 10);
+        assert.equal(harness.realm('settings.numbers'), 5);
+        harness.realm("selectExercise('custom')");
+        assert.deepEqual(JSON.parse(harness.realm('JSON.stringify({ ...ownDrillOf(settings), stage: settings.stage })')), own);
+    });
+
+    it('opens an exercise on its first stage that is not passed, and keeps a stage already chosen in it', async () => {
+        const harness = await boot({ 'edugames:free-games:mental-arithmetic:stages': '[1,4,5,10,11,12]' });
+        const pick = (law) => harness.realm(`selectExercise('${law}'); settings.stage`);
+
+        assert.equal(pick('five'), 6);
+        assert.equal(pick('ten'), 7);
+        harness.realm('selectStage(9)');
+        assert.equal(pick('ten'), 9);
+        assert.equal(pick('mix'), 10, 'every stage is passed');
+    });
+});
+
+describe('mental arithmetic path of the setup', () => {
+    const SETTINGS = 'edugames:free-games:mental-arithmetic:settings';
+    const path = async (stored) => (await boot(stored === undefined ? {} : { [SETTINGS]: JSON.stringify(stored) })).realm("setupPath().join(' ')");
+
+    it('follows what is stored, the older shapes included', async () => {
+        const ready = 'mode exercise stage';
+        const own = 'mode exercise operations numbers pace';
+
+        assert.equal(await path(), ready);
+        assert.equal(await path({ stage: 7, method: 'group' }), ready);
+        assert.equal(await path({ stage: null, operation: 'multiply' }), own);
+        assert.equal(await path({ operation: 'addsub', law: 'simple', numbers: 5, digits: 1, examples: 10, pause_ms: 1000 }), ready);
+        assert.equal(await path({ operation: 'addsub', law: 'mix', numbers: 13, digits: 2, examples: 12, pause_ms: 700 }), own);
+        assert.equal(await path({ stage: 99 }), own);
+    });
+
+    it('writes nothing to the store only because the page was opened', async () => {
+        const stored = JSON.stringify({ operation: 'addsub', law: 'mix', numbers: 13, digits: 2, examples: 12, pause_ms: 700 });
+        const storage = { [SETTINGS]: stored };
+        await boot(storage);
+
+        assert.deepEqual(storage, { [SETTINGS]: stored });
+    });
+});
+
+describe('mental arithmetic start that is overtaken', () => {
+    const refusal = { ok: false, status: 422, text: async () => '{}', json: async () => ({}) };
+    const round = (token) => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, round_token: token }) });
+
+    async function pending() {
+        const harness = await boot();
+        const answers = [];
+        const settleAll = async () => { for (let pass = 0; pass < 20; pass += 1) await settle(); };
+        globalThis.fetch = (url) => (String(url).startsWith('/round') ? new Promise((resolve) => answers.push(resolve)) : ok());
+        harness.click('ma-start-btn');
+        await settleAll();
+        assert.equal(answers.length, 1);
+
+        return { harness, answers, settleAll, screen: () => harness.realm('appRoot.dataset.screen') };
+    }
+
+    it('stays on the abacus whatever the server answers to the start before it', async () => {
+        for (const answer of [round('late'), refusal]) {
+            const { harness, answers, settleAll, screen } = await pending();
+            harness.realm('setAbacusMode(true)');
+            answers[0](answer);
+            await settleAll();
+            assert.equal(screen(), 'abacus');
+            assert.equal(harness.realm('Boolean(session)'), false, 'a drill began under the abacus');
+
+            harness.click('ma-back-abort');
+            assert.equal(screen(), 'settings');
+        }
+    });
+
+    it('lets a second start play on when the first one fails or answers late', async () => {
+        for (const answer of [round('first'), refusal]) {
+            const { harness, answers, settleAll, screen } = await pending();
+            harness.realm('setAbacusMode(true)');
+            harness.click('ma-back-abort');
+            harness.click('ma-start-btn');
+            await settleAll();
+            answers[1](round('second'));
+            await settleAll();
+            assert.equal(screen(), 'play');
+
+            answers[0](answer);
+            await settleAll();
+            assert.equal(screen(), 'play', 'the late answer ended the drill');
+            assert.equal(harness.realm('mentalRoundToken'), 'second');
+        }
     });
 });
 
@@ -176,47 +322,42 @@ describe('mental arithmetic abacus mode across a reload', () => {
     const SETTINGS = 'edugames:free-games:mental-arithmetic:settings';
     const ABACUS = 'edugames:free-games:mental-arithmetic:abacus';
     const shown = (harness) => !harness.document.getElementById('ma-abacus-panel').hidden;
-    const radio = (value) => ({ value, listeners: {}, addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); } });
-    const choose = (harness, value) => {
-        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); methodRadios.forEach((r) => { r.checked = r.value === ${JSON.stringify(value)}; })`);
-    };
 
-    async function enter(storage, value) {
+    async function choose(storage, value) {
         const harness = await boot(storage);
-        harness.context.methodRadios = ['individual', 'group', 'abacus'].map(radio);
-        harness.realm(`document.querySelectorAll = (selector) => (selector === 'input[name="ma-method"]' ? methodRadios : []); wireSettingsControls();`);
-        choose(harness, value);
-        harness.context.methodRadios.find((r) => r.value === value).listeners.change.forEach((fn) => fn());
+        const inputs = ['individual', 'group', 'abacus'].map((name) => ({ ...option(name), type: 'radio' }));
+        giveInputs(harness, { 'ma-method': inputs })('ma-method', value);
 
         return harness;
     }
 
-    it('opens the abacus after a reload once it was chosen', async () => {
+    it('opens the abacus with its button only, and again after a reload', async () => {
         const storage = {};
-        const first = await enter(storage, 'abacus');
+        const first = await choose(storage, 'abacus');
+        assert.ok(!shown(first), 'the choice alone opened the abacus');
+        assert.equal(first.document.getElementById('ma-start-btn').hidden, true);
+
+        first.click('ma-abacus-open');
         assert.ok(shown(first));
 
         const second = await boot(storage);
-        assert.ok(shown(second), 'the reload opened the drill ladder');
+        assert.ok(shown(second), 'the reload opened the setup');
     });
 
-    it('leaves the stored method untouched while entering and leaving the abacus', async () => {
-        const storage = { [SETTINGS]: JSON.stringify({ method: 'group' }) };
-        const harness = await enter(storage, 'abacus');
+    it('leaves the stored method and exercise untouched while entering and leaving the abacus', async () => {
+        const storage = { [SETTINGS]: JSON.stringify({ method: 'group', stage: 8 }) };
+        const harness = await choose(storage, 'abacus');
+        harness.click('ma-abacus-open');
         assert.equal(harness.realm('settings.method'), 'group');
         assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
 
-        const reload = await boot(storage);
-        assert.equal(reload.realm('settings.method'), 'group');
-
-        choose(harness, 'group');
-        harness.context.methodRadios.find((r) => r.value === 'group').listeners.change.forEach((fn) => fn());
+        harness.click('ma-back-abort');
         assert.ok(!shown(harness));
         assert.equal(storage[ABACUS], undefined);
-        assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
+        assert.deepEqual([JSON.parse(storage[SETTINGS]).method, JSON.parse(storage[SETTINGS]).stage], ['group', 8]);
     });
 
-    it('opens the drill ladder when the stored value is not the exact flag', async () => {
+    it('opens the setup when the stored value is not the exact flag', async () => {
         for (const bad of ['true', '0', '', 'abacus', '{"x":1}', '11']) {
             const harness = await boot({ [ABACUS]: bad });
             assert.ok(!shown(harness), `stored ${JSON.stringify(bad)} opened the abacus`);

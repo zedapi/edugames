@@ -1432,15 +1432,6 @@
     color: #fbbf24;
 }
 
-/* =========================================================================
-   Shell / stage — the containment contract for zoom.
-
-   .free-game-shell is the measured box. It never scales, it owns the pinned chrome
-   (the example counter) and it is the only scroller. .ma-stage is the ONLY
-   element carrying a transform: JS sets --game-scale to fit-to-shell × the
-   user's zoom and trims the leftover layout box with margin-bottom, so a
-   scaled board can never paint over the header or the control cluster.
-   ========================================================================= */
 .free-game-shell {
     position: relative;
     display: flex;

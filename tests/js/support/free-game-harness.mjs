@@ -7,6 +7,7 @@ import { normalizePlayerName } from '../../../resources/free-games/shared/player
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
 import { setSwitch } from '../../../resources/js/lib/settings-card.js';
+import { createSetupSteps } from '../../../resources/js/lib/setup-steps.js';
 
 const VOID_TAGS = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect']);
 
@@ -194,7 +195,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus']
+    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
         .map((name) => `resources/free-games/${game}/${name}.js`)
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)
@@ -315,6 +316,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         },
         bindPressFeedback: () => {},
         setSwitch,
+        createSetupSteps,
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 
