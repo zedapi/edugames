@@ -160,6 +160,7 @@ test.describe('mental arithmetic: the end of a session', () => {
         expect(await badge(page).isHidden(), 'a new record beside an old one').toBe(true);
         await expect(page.locator('#ma-next-stage-btn')).toBeHidden();
         await expect(page.locator('#ma-review-list > .is-wrong')).toHaveCount(3);
+        await expect(page.locator('#ma-to-settings-btn')).toHaveText('Настройки');
         await expect(page.locator('#ma-again-btn')).toBeFocused();
         await expectWholeAtEverySize(page);
 
@@ -194,6 +195,7 @@ test.describe('mental arithmetic: the end of a session', () => {
         await expect(score(page)).toHaveText('0 / 10');
         await expect(page.locator(`${WINDOW} [data-result-message]`)).toContainText('7');
         await expect(fact(page, 'record')).toBeHidden();
+        await expect(page.locator('#ma-to-settings-btn')).toHaveText('Etapas');
         await expect(page.locator('#ma-next-stage-btn')).toBeHidden();
         expect(requests.filter(({ method, path }) => method === 'POST' && path.endsWith('/rankings'))).toEqual([]);
         await expectWholeAtEverySize(page);

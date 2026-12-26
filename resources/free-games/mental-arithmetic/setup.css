@@ -1,0 +1,500 @@
+@import '../../css/components/game-steps.css';
+
+.free-game-app[data-screen="settings"] .free-game-shell {
+    align-items: center;
+    padding: 16px;
+    padding-bottom: calc(16px + var(--ma-consent-clearance));
+    overflow: hidden;
+}
+
+.ma-setup [data-ma-sample] .ma-abacus {
+    width: auto;
+    height: 100%;
+}
+
+.ma-modes {
+    --setup-cols: 3;
+}
+
+.ma-mode {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 16px 12px;
+    border-radius: var(--radius-card);
+}
+
+.ma-mode__art {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: center;
+    height: 132px;
+}
+
+.ma-mode__art img {
+    width: auto;
+    height: 100%;
+}
+
+.ma-mode__text {
+    display: grid;
+    gap: 4px;
+}
+
+.ma-mode__name,
+.ma-exercise__name {
+    color: var(--color-gray-900);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.ma-exercise__name {
+    font-size: 18px;
+}
+
+.ma-mode__line,
+.ma-exercise__rule,
+.ma-exercise__passed {
+    color: var(--color-gray-600);
+    font-size: var(--setup-text);
+    font-weight: 400;
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+.ma-exercise {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 10px;
+    text-align: start;
+}
+
+.ma-exercise__art {
+    flex: none;
+    height: 88px;
+}
+
+.ma-exercise__text {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.ma-exercise__rule,
+.ma-exercise__formula {
+    flex-basis: 100%;
+}
+
+.ma-exercise__formula {
+    color: var(--color-gray-700);
+    font-size: var(--setup-text);
+}
+
+.ma-exercise__passed.is-complete {
+    color: var(--game-success);
+    font-weight: 600;
+}
+
+.ma-exercise--own {
+    grid-column: 1 / -1;
+}
+
+.ma-exercise__icon {
+    width: 24px;
+    height: 24px;
+    margin-inline: 9px;
+    color: var(--color-gray-500);
+}
+
+.ma-stages {
+    --setup-cols: 3;
+}
+
+.ma-stage-opt {
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 8px;
+    border-radius: var(--radius-card);
+}
+
+.ma-stage-opt__num {
+    color: var(--color-gray-900);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.ma-stage-opt__pace {
+    color: var(--color-gray-600);
+    font-size: var(--setup-text);
+    font-weight: 400;
+}
+
+.ma-stage-opt__done {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--game-success);
+    color: var(--color-white);
+}
+
+.ma-stage-opt__done svg {
+    width: 14px;
+    height: 14px;
+}
+
+.ma-ops,
+.ma-laws {
+    --setup-cols: 4;
+}
+
+.ma-op {
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 10px;
+}
+
+.ma-op__icon {
+    width: 24px;
+    height: 24px;
+}
+
+.ma-formulas {
+    --setup-cols: 11;
+}
+
+.ma-formulas__any {
+    grid-column: span 2;
+}
+
+.ma-digits {
+    --setup-cols: 3;
+}
+
+.ma-digits:has(.ma-digit[hidden]) {
+    --setup-cols: 2;
+}
+
+.ma-digit {
+    flex-direction: column;
+    gap: 2px;
+    padding-block: 14px;
+}
+
+.ma-digit__range {
+    font-size: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ma-digit__name {
+    font-size: var(--setup-text);
+    font-weight: 400;
+}
+
+.ma-counts {
+    --setup-cols: 8;
+}
+
+.ma-pace {
+    --setup-cols: 6;
+}
+
+.dark .ma-setup :is(.ma-mode__name, .ma-exercise__name, .ma-stage-opt__num) {
+    color: var(--color-white);
+}
+
+.dark .ma-setup :is(.ma-mode__line, .ma-exercise__rule, .ma-exercise__passed:not(.is-complete), .ma-stage-opt__pace) {
+    color: var(--color-gray-300);
+}
+
+.dark .ma-setup .ma-exercise__icon {
+    color: var(--color-gray-400);
+}
+
+.dark .ma-setup .ma-exercise__formula {
+    color: var(--color-gray-200);
+}
+
+.dark .ma-stage-opt__done {
+    color: var(--color-gray-900);
+}
+
+@media (min-width: 640px) and (max-width: 959.98px) and (min-height: 480px) {
+    .free-game-app[data-screen="settings"] .free-game-shell {
+        padding-bottom: var(--ma-controls-reserve);
+    }
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+    .ma-mode__art {
+        height: 168px;
+    }
+
+    .ma-mode__name,
+    .ma-exercise__name {
+        font-size: 24px;
+    }
+
+    .ma-exercise__art {
+        height: 112px;
+    }
+
+    .ma-stage-opt__num {
+        font-size: 48px;
+    }
+
+    .ma-digit__range {
+        font-size: 30px;
+    }
+}
+
+@media (min-width: 640px) and (min-height: 480px) and (max-height: 739.98px) {
+    .ma-mode__art {
+        height: 90px;
+    }
+
+    .ma-exercise {
+        padding-block: 6px;
+    }
+
+    .ma-exercise__art {
+        height: 68px;
+    }
+}
+
+@media (max-width: 639.98px), (max-height: 479.98px) {
+    .free-game-app[data-screen="settings"] .free-game-shell {
+        padding: 0 0 var(--ma-consent-clearance);
+    }
+
+    .free-game-app[data-screen="settings"] #ma-zoom-group {
+        margin-bottom: 8px;
+    }
+
+    .ma-mode__name,
+    .ma-exercise__name {
+        font-size: 18px;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .ma-modes,
+    .ma-exercises {
+        --setup-cols: 1;
+    }
+
+    .ma-mode {
+        flex-direction: row;
+        padding: 12px;
+        text-align: start;
+    }
+
+    .ma-mode__art {
+        flex: none;
+        width: 96px;
+        height: 88px;
+    }
+
+    .ma-mode__text {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ma-exercise {
+        gap: 12px;
+        padding: 6px 10px;
+    }
+
+    .ma-exercise__art {
+        height: 72px;
+    }
+
+    .ma-exercise__icon {
+        margin-inline: 5px;
+    }
+
+    .ma-ops,
+    .ma-laws {
+        --setup-cols: 2;
+    }
+
+    .ma-op {
+        flex-direction: row;
+        padding-block: 6px;
+    }
+
+    .ma-op__icon {
+        width: 20px;
+        height: 20px;
+    }
+
+    .ma-formulas {
+        --setup-cols: 6;
+    }
+
+    .ma-formulas .setup-options {
+        gap: 6px;
+    }
+
+    #ma-ten-field .ma-formulas__any {
+        grid-column: span 3;
+    }
+
+    .ma-counts {
+        --setup-cols: 4;
+    }
+
+    .ma-pace {
+        --setup-cols: 3;
+    }
+}
+
+@media (max-width: 479.98px) {
+    .ma-stages,
+    .ma-digits,
+    .ma-digits:has(.ma-digit[hidden]) {
+        --setup-cols: 1;
+    }
+
+    .ma-stage-opt {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        justify-items: start;
+        padding: 10px 44px 10px 12px;
+        border-radius: var(--radius-control);
+        text-align: start;
+    }
+
+    .ma-stage-opt__num {
+        grid-row: 1 / 3;
+        justify-self: center;
+        font-size: 30px;
+    }
+
+    .ma-stage-opt__numbers,
+    .ma-stage-opt__pace {
+        grid-column: 2;
+    }
+
+    .ma-stage-opt__done {
+        top: calc(50% - 12px);
+        right: 12px;
+    }
+
+    .ma-digit {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 6px 16px;
+    }
+
+    .ma-digit__range {
+        font-size: 20px;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .ma-op__icon {
+        display: none;
+    }
+}
+
+@media (min-width: 480px) and (max-height: 479.98px) {
+    .ma-modes {
+        --setup-cols: 3;
+    }
+
+    .ma-exercises {
+        --setup-cols: 2;
+    }
+
+    .ma-mode {
+        padding: 10px;
+        text-align: center;
+    }
+
+    .ma-mode__art {
+        display: none;
+    }
+
+    .ma-exercise {
+        padding-block: 4px;
+    }
+
+    .ma-exercise__art {
+        height: 64px;
+    }
+
+    .ma-stage-opt,
+    .ma-digit {
+        padding-block: 6px;
+    }
+
+    .ma-stage-opt__num {
+        font-size: 28px;
+    }
+
+    .ma-digit__range {
+        font-size: 20px;
+    }
+
+    .ma-ops,
+    .ma-laws {
+        --setup-cols: 4;
+    }
+
+    .ma-op {
+        flex-direction: column;
+        gap: 2px;
+        padding-block: 6px;
+    }
+
+    .ma-formulas {
+        --setup-cols: 11;
+    }
+
+    #ma-ten-field .ma-formulas__any {
+        grid-column: span 2;
+    }
+
+    .ma-counts {
+        --setup-cols: 8;
+    }
+
+    .ma-pace {
+        --setup-cols: 6;
+    }
+}
+
+@media (min-width: 640px) and (max-height: 479.98px) {
+    .ma-setup :is([data-setup-step="numbers"], [data-setup-step="pace"]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
+    }
+
+    .ma-digits {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .ma-setup :is([data-setup-step="numbers"], [data-setup-step="pace"]) .setup-step__ask {
+        grid-column: 1 / -1;
+    }
+
+    .ma-counts {
+        --setup-cols: 4;
+    }
+
+    .ma-pace {
+        --setup-cols: 3;
+    }
+}

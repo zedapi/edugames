@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 
 import { loadFreeGame, settle } from './support/free-game-harness.mjs';
@@ -11,6 +12,7 @@ afterEach(() => {
 
 const MESSAGE = 'Localized start failure';
 const NETWORK_ERROR = 'Failed to fetch';
+const SETUP_ALERT = /<x-menu\.icon name="warning"[^>]*\/>\s*<p \{\{ \(\$alert/;
 
 async function failFirstStart(game, failure) {
     const fetch = async (url) => {
@@ -82,6 +84,12 @@ describe('free game first start failure', () => {
                 assert.equal(leaked.length, 0, 'the browser error text is never rendered');
                 assert.ok(visible, 'the failure message sits in a visible element');
                 assert.equal(nodes[visible.element.node].role, 'alert', 'the failure message is announced');
+
+                if (nodes[visible.element.node].tag === 'x-slot') {
+                    assert.match(readFileSync(new URL('../../resources/views/components/game/setup-steps.blade.php', import.meta.url), 'utf8'), SETUP_ALERT);
+
+                    return;
+                }
 
                 const wrapper = nodes[visible.element.node].parent;
                 const icon = nodes.find((node) => node.tag === 'x-menu.icon' && node.parent !== null && nodes[node.parent].parent === wrapper);

@@ -179,12 +179,11 @@ describe('resumeStage', () => {
 });
 
 describe('start screen markup', () => {
-    it('renders the same ladder rows the script applies', () => {
+    it('keeps the ladder in one place: the view has no stage table of its own', () => {
         const view = readFileSync(new URL('../../resources/views/pages/games/free/mental-arithmetic.blade.php', import.meta.url), 'utf8');
-        const block = /\$stageRows = \[([\s\S]*?)\n    \];/.exec(view)[1];
-        const rows = [...block.matchAll(/\[(\d+), '(\w+)', (\d+), (\d+), (\d+)\]/g)]
-            .map(([, id, law, digits, numbers, pause]) => [Number(id), law, Number(digits), Number(numbers), Number(pause)]);
 
-        assert.deepEqual(rows, STAGES.map(({ id, law, digits, numbers, pause_ms }) => [id, law, digits, numbers, pause_ms]));
+        assert.doesNotMatch(view, /'(simple|five|ten|mix)', \d+, \d+, \d+/);
+        assert.match(view, /data-ma-stage="numbers"/);
+        ['simple', 'five', 'ten', 'mix'].forEach((law) => assert.equal(STAGES.filter((stage) => stage.law === law).length, 3));
     });
 });
