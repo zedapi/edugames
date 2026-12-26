@@ -160,12 +160,10 @@ test.describe('free games: the end of a round', () => {
 
         await page.keyboard.down('Enter');
         await expect(page.locator(WINDOW)).toBeHidden();
-        await expect(page.locator('input[name="flags-count"]:checked')).toBeFocused();
+        await expect(page.locator('#game-screen')).toBeVisible();
         await page.keyboard.down('Enter');
         await page.keyboard.up('Enter');
-        expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts nothing').toHaveLength(1);
-        await page.keyboard.press('Enter');
-        await expect(page.locator('#game-screen')).toBeVisible();
+        expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts one round').toHaveLength(2);
         await expect(page.locator('#correct-val')).toHaveText('0');
         await expect(page.locator('#streak-val')).toHaveText('0');
         await expect(page.locator('#q-number')).toHaveText('1 / 4');

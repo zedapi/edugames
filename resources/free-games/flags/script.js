@@ -128,6 +128,7 @@ const playArea = document.getElementById('flags-play');
 const stoppedArea = document.getElementById('flags-stopped');
 const stoppedText = document.getElementById('flags-stopped-text');
 const stoppedRestartBtn = document.getElementById('flags-stopped-restart');
+const openSetupBtn = document.getElementById('flags-setup-btn');
 const liveText = document.getElementById('flags-live');
 const qNumber = document.getElementById('q-number');
 const stageLine = createStageLine(document.getElementById('flags-line'), {
@@ -908,6 +909,7 @@ function failPicture(run) {
 
 function stopRound() {
     gameActive = false;
+    openSetupBtn.hidden = false;
     flagsRoundToken = '';
     stopAllSounds();
     playArea.hidden = true;
@@ -959,6 +961,8 @@ function openAnswers() {
     buttons.forEach((button) => {
         button.disabled = false;
     });
+    optionsWrap.dataset.state = 'open';
+    optionsWrap.removeAttribute('aria-busy');
     answerLocked = false;
     startQuestionTimer();
 
@@ -1025,7 +1029,8 @@ function renderQuestion() {
     answerLocked = true;
     questionTimeLeft = QUESTION_TIME_SECONDS;
     liveText.textContent = '';
-    optionsWrap.dataset.state = 'open';
+    optionsWrap.dataset.state = 'waiting';
+    optionsWrap.setAttribute('aria-busy', 'true');
     updateLiveStats();
     updateTimerVisuals();
     renderAnswers(question);
@@ -1080,6 +1085,7 @@ function setGameVisibility(active) {
     gameScreen.hidden = !active;
     playArea.hidden = false;
     stoppedArea.hidden = true;
+    openSetupBtn.hidden = true;
     noticeAside(active);
 
     if (appRoot) {
@@ -1088,7 +1094,7 @@ function setGameVisibility(active) {
 }
 
 function setStartBusy(busy) {
-    [readyBtn, stoppedRestartBtn].forEach((button) => {
+    [readyBtn, stoppedRestartBtn, resultRestartBtn].forEach((button) => {
         if (busy) {
             button?.setAttribute('aria-busy', 'true');
         } else {
@@ -1200,6 +1206,7 @@ function finishGame() {
     clearTransitionTimer();
     stopSound(sounds.intro);
     gameActive = false;
+    openSetupBtn.hidden = false;
     noticeAside(false);
     showResultFor(flagsRoundToken);
     flushGuestGate();
@@ -1307,7 +1314,7 @@ async function startGame() {
         startInFlight = false;
         setStartBusy(false);
 
-        if (!stoppedArea.hidden) {
+        if (!gameScreen.hidden) {
             showIntroState();
         }
 
@@ -1340,6 +1347,7 @@ async function startGame() {
     setStartBusy(false);
     storeCount();
 
+    resultUi?.close();
     setGameVisibility(true);
     shell?.focus({ preventScroll: true });
     pendingAutoStart = false;
@@ -1433,7 +1441,12 @@ async function submitScore(result, isNewRecord = false) {
     }
 }
 
-function closeResultModal() {
+function openSetup() {
+    if (startInFlight || gameActive) {
+        return;
+    }
+
+    viewCard.setOpen(false);
     showIntroState({ focus: true });
 }
 
@@ -1498,7 +1511,8 @@ function bindEvents() {
         }
     });
     soundToggleBtn?.addEventListener('click', toggleSound);
-    resultRestartBtn?.addEventListener('click', closeResultModal);
+    resultRestartBtn?.addEventListener('click', startGame);
+    openSetupBtn.addEventListener('click', openSetup);
 }
 
 function init() {
