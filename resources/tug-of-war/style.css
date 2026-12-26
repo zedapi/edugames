@@ -1570,6 +1570,16 @@ body[data-game-mode="math"] .compare-btn[data-compare=">"] {
   flex-shrink: 0;
 }
 
+.quiz-keypad[data-wide] {
+  gap: 6px;
+  padding: 6px 8px 8px;
+}
+
+.quiz-keypad[data-wide] .quiz-btn {
+  padding: 2px 6px;
+}
+
+.quiz-keypad[data-wide='bare'] .quiz-btn::before,
 .quiz-keypad[data-wide] .quiz-btn::after {
   display: none;
 }
