@@ -589,3 +589,22 @@ it('runs no query of its own for the samples', function (): void {
         ->and($withSamples)->toContain('QA-PROMPT-01')
         ->and($withoutSamples)->not->toContain('QA-PROMPT');
 });
+
+it('takes no sample from a true or false set, whose statement may be false', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TRUE_FALSE);
+    $set->forceFill(['description' => null])->save();
+
+    expect($set->fresh()->load('items', 'subject')->seoSummary())->not->toContain('QA-STATEMENT');
+});
+
+it('keeps the question mark of a sample and never adds a full stop after it', function (string $prompt, string $ending): void {
+    $set = promptedDescriptionSet(User::factory()->create(), [$prompt]);
+
+    expect($set->seoSummary())->toEndWith($ending);
+})->with([
+    ['What is the capital of France?', ' Masalan: What is the capital of France?'],
+    ['Qarang!', ' Masalan: Qarang!'],
+    ['Toping:', ' Masalan: Toping:'],
+    ['3 + 3 =?', ' Masalan: 3 + 3.'],
+    ['Poytaxt ___?', ' Masalan: Poytaxt.'],
+]);

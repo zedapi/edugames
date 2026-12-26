@@ -407,7 +407,7 @@ class ContentSet extends Model
 
         foreach ($this->sampleQuestions() as $sample) {
             $samples[] = $sample;
-            $candidate = $summary.__('games.set_summary.samples', ['samples' => implode('; ', $samples)]);
+            $candidate = (string) preg_replace('/(?<=[?!:])\.$/', '', $summary.__('games.set_summary.samples', ['samples' => implode('; ', $samples)]));
 
             if (mb_strlen($candidate) > self::SEO_SUMMARY_LIMIT) {
                 break;
@@ -429,7 +429,7 @@ class ContentSet extends Model
         }
 
         $items = $this->items
-            ->whereIn('type', [GameContentService::ITEM_TEST, GameContentService::ITEM_TRUE_FALSE])
+            ->where('type', GameContentService::ITEM_TEST)
             ->sortBy([['sort_order', 'asc'], ['id', 'asc']]);
         $samples = [];
 
@@ -441,7 +441,7 @@ class ContentSet extends Model
                 continue;
             }
 
-            $sample = rtrim($prompt, '=?._ ');
+            $sample = (string) preg_replace('/(?:[=._ ]|(?<=[=_\s])\?)+$/u', '', $prompt);
 
             if ($sample === '' || in_array($sample, $samples, true)) {
                 continue;
