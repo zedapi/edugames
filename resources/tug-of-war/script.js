@@ -45,6 +45,16 @@ const PICTURE_TABLET = {
   pairs: { readable: 16, max: 28 },
   column: { forced: 12, min: 16, readable: 20, max: 24 },
 };
+const PICTURE_TABLET_LOW_ROWS = { ...PICTURE_TABLET, minHeight: 64, row: 44, tightRow: 44 };
+const PICTURE_TABLET_SMALL_TEXT = { ...PICTURE_TABLET_LOW_ROWS, question: { min: 14, max: null } };
+const PICTURE_TABLET_TIGHT = { ...PICTURE_TABLET_SMALL_TEXT, row: 36, tightRow: 36 };
+const PICTURE_TABLET_STEPS = [
+  PICTURE_TABLET,
+  PICTURE_TABLET_LOW_ROWS,
+  PICTURE_TABLET_SMALL_TEXT,
+  PICTURE_TABLET_TIGHT,
+  { ...PICTURE_TABLET_TIGHT, minHeight: 48 },
+];
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
   "--quiz-option-min-font",
@@ -171,6 +181,8 @@ class TugOfWarGame {
       rightIndex: 0,
     };
 
+    this.pictureRatios = new Map();
+    this.heldRatios = {};
     this.elements = {};
     this.timerInterval = null;
     this.countdownInterval = null;
@@ -480,12 +492,6 @@ class TugOfWarGame {
     window.addEventListener("resize", () => this.keepTypedTeamNameInView());
     window.addEventListener("orientationchange", onViewportChange);
 
-    ["left", "right"].forEach((side) => {
-      this.elements[`${side}ProblemImage`]?.addEventListener("load", () => {
-        if (this.hasPicturePanel(side)) this.autoFitOptionTexts(side);
-      });
-    });
-
     // The cookie banner widens --gvc-reserve from JS, which changes the shell's
     // padding without firing resize, so the fit would stay stale without this.
     if (this.elements.gameShell && typeof ResizeObserver === "function") {
@@ -564,6 +570,7 @@ class TugOfWarGame {
   }
 
   refreshViewportLayout() {
+    this.heldRatios = {};
     this.fitBoardToViewport();
     this.autoFitAllProblemTexts();
     this.autoFitAllOptionTexts();
@@ -1076,6 +1083,38 @@ class TugOfWarGame {
       this.prepareQuestionOrder("left");
       this.prepareQuestionOrder("right");
     }
+
+    if (this.isStarting) {
+      this.preloadNextPicture("left");
+      this.preloadNextPicture("right");
+    }
+  }
+
+  preloadNextPicture(side) {
+    if (this.isMathMode()) return;
+    if (this.questionOrder[`${side}Index`] >= this.questionOrder[side].length) {
+      this.prepareQuestionOrder(side);
+    }
+
+    const next = this.quizDatabase[this.questionOrder[side][this.questionOrder[`${side}Index`]]];
+    const url = next?.imageUrl;
+    if (!url || this.pictureRatios.has(url)) return;
+
+    const image = new Image();
+    this.pictureRatios.set(url, null);
+    image.addEventListener("load", () => {
+      if (image.naturalHeight) this.pictureRatios.set(url, image.naturalWidth / image.naturalHeight);
+    });
+    image.src = url;
+  }
+
+  pictureRatio(side, image) {
+    const loaded = image.complete && image.naturalHeight && image.currentSrc === image.src;
+    this.heldRatios[side] ??=
+      (loaded ? image.naturalWidth / image.naturalHeight : this.pictureRatios.get(image.getAttribute("src"))) ||
+      PICTURE_RATIO;
+
+    return this.heldRatios[side];
   }
 
   prepareQuestionOrder(side) {
@@ -2816,6 +2855,8 @@ class TugOfWarGame {
     }
 
     this.setProblemImageState(side, Boolean(quiz.imageUrl));
+    delete this.heldRatios[side];
+    this.preloadNextPicture(side);
 
     const unavailableEl = this.elements[`${side}ProblemImageUnavailable`];
     if (unavailableEl) {
@@ -4318,7 +4359,7 @@ class TugOfWarGame {
         const typeset = changes.some(({ target }) =>
           target.closest?.(".quiz-formula-inline, .quiz-formula-block"),
         );
-        if (!typeset || frame || !this.isSidewaysPhone()) return;
+        if (!typeset || frame || !(this.isSidewaysPhone() || this.hasPicturePanel(side))) return;
 
         frame = window.requestAnimationFrame(() => {
           frame = 0;
@@ -4378,19 +4419,32 @@ class TugOfWarGame {
     }
 
     const boxEl = this.elements[`${side}ProblemBox`];
+    const scrolled = boxEl.scrollTop;
+    boxEl.dataset.picture = "";
+    SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
+    buttons.forEach((btn) => btn.classList.remove("quiz-btn--compact", "quiz-btn--dense"));
+
+    if (!boxEl.offsetHeight) return true;
+
+    const steps = this.isUprightPhone() ? [PICTURE_PHONE] : PICTURE_TABLET_STEPS;
+    if (steps.some((sizes) => this.tryPicturePanel(side, keypadEl, buttons, sizes))) return true;
+
+    this.leavePicturePanel(side);
+    this.fitPlainProblemText(side);
+    boxEl.scrollTop = scrolled;
+
+    return false;
+  }
+
+  tryPicturePanel(side, keypadEl, buttons, sizes) {
+    const boxEl = this.elements[`${side}ProblemBox`];
     const textEl = this.elements[`${side}ProblemText`];
     const image = this.elements[`${side}ProblemImage`];
     const labels = buttons.map((btn) => btn.querySelector(".quiz-btn-text") || btn);
 
-    boxEl.dataset.picture = "";
-    SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
-    buttons.forEach((btn) => btn.classList.remove("quiz-btn--compact", "quiz-btn--dense"));
+    keypadEl.style.removeProperty("--quiz-row-min");
     labels.forEach((label) => label.classList.remove("is-force-wrap"));
-
-    if (!boxEl.offsetHeight) return true;
-
     keypadEl.dataset.layout = "pairs";
-    const sizes = this.isUprightPhone() ? PICTURE_PHONE : PICTURE_TABLET;
     const { row, tightRow, pairs, column } = sizes;
     textEl.style.fontSize = "";
     const question = {
@@ -4406,10 +4460,7 @@ class TugOfWarGame {
     const rowGap = sum(keypadStyle, "rowGap");
     const keypadPad = sum(keypadStyle, "paddingTop", "paddingBottom");
     const width = boxEl.clientWidth - sum(boxStyle, "paddingLeft", "paddingRight");
-    const ratio =
-      image.complete && image.naturalWidth && image.naturalHeight
-        ? image.naturalWidth / image.naturalHeight
-        : PICTURE_RATIO;
+    const ratio = this.pictureRatio(side, image);
     const natural = Math.floor(width / ratio);
     const wanted = Math.min(natural, Math.floor(width / PICTURE_RATIO));
     const least = Math.min(natural, sizes.minHeight);
@@ -4493,8 +4544,13 @@ class TugOfWarGame {
       question.min;
     const room = roomBesideQuestion(questionPx) - keypadHeight;
 
-    boxEl.style.setProperty("--picture-height", `${Math.min(natural, Math.max(least, room))}px`);
+    const height = Math.min(natural, Math.max(least, room));
+    boxEl.style.setProperty("--picture-height", `${height}px`);
     keypadEl.style.setProperty("--quiz-row-min", `${rowMin}px`);
+    const excess = boxEl.scrollHeight - boxEl.clientHeight;
+    if (excess > 0 && height - excess >= least) {
+      boxEl.style.setProperty("--picture-height", `${height - excess}px`);
+    }
 
     const rowPx = Math.min(...buttons.map((btn) => btn.offsetHeight));
     const cap = isColumn ? column.max : pairs.max;
@@ -4503,7 +4559,12 @@ class TugOfWarGame {
       label.style.fontSize = `${grown}px`;
     });
 
-    return true;
+    return (
+      boxEl.scrollHeight <= boxEl.clientHeight &&
+      keypadEl.scrollHeight <= keypadEl.clientHeight + 1 &&
+      keypadEl.offsetTop + keypadEl.offsetHeight <= boxEl.parentElement.clientHeight + 1 &&
+      buttons.every((btn, index) => fitsRow(labels[index], btn.offsetHeight))
+    );
   }
 
   fitSidewaysPanel(side, keypadEl, buttons) {
@@ -4730,6 +4791,12 @@ class TugOfWarGame {
 
     if (this.hasPicturePanel(side)) return;
     this.leavePicturePanel(side);
+    this.fitPlainProblemText(side);
+  }
+
+  fitPlainProblemText(side) {
+    const textEl = this.elements[`${side}ProblemText`];
+    const boxEl = this.elements[`${side}ProblemBox`];
 
     if (this.isMathMode()) {
       this.fitTextToBox(textEl, boxEl, 11);

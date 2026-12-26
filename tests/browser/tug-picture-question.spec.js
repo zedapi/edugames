@@ -22,6 +22,8 @@ const LONG = ['Warum sind Tag und Nacht gleich lang?', [
 ]];
 const THREE = ['Rasmdagi shakl qaysi?', ['Uchburchak', 'Kvadrat', 'Doira']];
 const SHORT = ['Rasmda nima bor?', ['Olma', 'Nok', "Olxo'ri", 'Uzum']];
+const MID = ['Rasmda qaysi tarixiy obida tasvirlangan?', ['Samarqanddagi Registon maydoni', 'Buxorodagi Minorai Kalon', 'Xivadagi Ichan Qala majmuasi', 'Toshkentdagi Hazrati Imom']];
+const FORMULAS = ['Rasmdagi yuza qaysi: `sum_(i=1)^n i=(n(n+1))/2`', ['`sum_(i=1)^n i=(n(n+1))/2`', '`int_0^1 x^2 dx=1/3`', '`x_1+x_2=-b/a`', '`sqrt(b^2-4ac)`']];
 
 const hash = (text) => {
     let value = 5381;
@@ -244,25 +246,6 @@ test.describe('768x1024', () => {
 test.describe('390x844, a picture that changes', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test('a picture that arrives late ends where one that arrives at once does', async ({ page, browser }) => {
-        const delayed = async (target, delay) => {
-            await target.route('**/late.svg', async (route) => {
-                await new Promise((resolve) => setTimeout(resolve, delay));
-                await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(400, 800) });
-            });
-            await play(target, [[SHORT, LATE]]);
-            await expect.poll(() => target.locator('.problem-image').evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0)), { timeout: 10_000 }).toBe(true);
-            await target.waitForTimeout(300);
-
-            return (await state(target)).map(({ buttons, ...rest }) => ({ ...rest, buttons: buttons.length }));
-        };
-        const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-        const atOnce = await delayed(await context.newPage(), 0);
-        await context.close();
-
-        expect(await delayed(page, 3000)).toEqual(atOnce);
-    });
-
     test('a question without a picture after one with a picture is drawn as in a fresh round', async ({ page, browser }) => {
         const plain = ["O'zbekiston poytaxti qaysi shahar?", ['Toshkent', 'Samarqand', 'Buxoro', 'Xiva']];
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -274,13 +257,25 @@ test.describe('390x844, a picture that changes', () => {
         await play(page, [[SHORT, WIDE], [plain, '']]);
         const box = page.locator('#leftProblem');
 
-        for (let turn = 0; turn < 4 && await box.getAttribute('data-has-image') !== 'true'; turn += 1) {
-            await page.locator('#leftQuizKeypad .quiz-btn', { hasText: plain[1][0] }).tap();
+        let pictured = false;
+
+        for (let turn = 0; turn < 8; turn += 1) {
+            const has = await box.getAttribute('data-has-image') === 'true';
+
+            if (! has && pictured) {
+                break;
+            }
+
+            if (has) {
+                await expect(box).toHaveAttribute('data-picture', '');
+                pictured = true;
+            }
+
+            await page.locator('#leftQuizKeypad .quiz-btn', { hasText: (has ? SHORT : plain)[1][0] }).tap();
             await page.waitForTimeout(1600);
         }
 
-        await expect(box).toHaveAttribute('data-picture', '');
-        await page.locator('#leftQuizKeypad .quiz-btn', { hasText: SHORT[1][0] }).tap();
+        expect(pictured).toBe(true);
         await expect(box).toHaveAttribute('data-has-image', 'false');
         await page.waitForTimeout(900);
 
@@ -307,5 +302,133 @@ test.describe('390x844, a picture that changes', () => {
         await page.waitForTimeout(900);
 
         expect(await state(page)).toEqual(expected);
+    });
+});
+
+test.describe('412x915, a picture that arrives after its answers', () => {
+    test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+
+    test('is drawn whole without moving a button', async ({ page }) => {
+        const boxes = () => page.locator('.quiz-btn').evaluateAll((buttons) => buttons.map((button) => {
+            const { x, y, width, height } = button.getBoundingClientRect();
+
+            return [x, y, width, height].map(Math.round);
+        }));
+        let before;
+
+        await page.route('**/late.svg', async (route) => {
+            await page.locator('#rightQuizKeypad .quiz-btn').first().waitFor({ state: 'attached' });
+            await page.waitForTimeout(300);
+            before = await boxes();
+            await route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(600, 600) });
+        });
+        await play(page, [[SHORT, LATE]]);
+        await expect.poll(() => page.locator('.problem-image').evaluateAll((images) => images.every((image) => image.naturalWidth > 0))).toBe(true);
+        await page.waitForTimeout(900);
+
+        expect(before).toHaveLength(8);
+        expect(await boxes()).toEqual(before);
+        await bothPanels(page, { layout: 'pairs' });
+    });
+});
+
+for (const [width, height, floor] of [[585, 730, 64], [540, 720, 64], [690, 829, 64], [653, 748, 48]]) {
+    test.describe(`${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        for (const [name, question] of [['answers of 25 to 29 characters', MID], ['answers of 60 characters', LONG]]) {
+            test(`${name} leave the picture whole`, async ({ page }) => {
+                await play(page, [[question, WIDE]]);
+
+                for (const panel of await bothPanels(page, { columns: 1 })) {
+                    expect(panel.picture).toBeGreaterThanOrEqual(floor);
+                    expect(panel.row).toBeGreaterThanOrEqual(36);
+                }
+                expect((await state(page)).map(({ picture }) => picture)).toEqual(['', '']);
+            });
+        }
+    });
+}
+
+for (const [width, height] of [[481, 600], [320, 480]]) {
+    test.describe(`${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        test('a panel too small for the large picture keeps the former layout and stands still', async ({ page }) => {
+            await play(page, [[MID, WIDE]]);
+            await page.locator('#leftQuizKeypad .quiz-btn').evaluateAll((buttons) => buttons.forEach((button) => button.setAttribute('data-old', '')));
+            await page.locator('#leftQuizKeypad .quiz-btn', { hasText: MID[1][0] }).tap();
+            await page.locator('#leftQuizKeypad .quiz-btn:not([data-old])').first().waitFor();
+            await page.waitForTimeout(200);
+            const early = await state(page);
+            await page.waitForTimeout(800);
+
+            expect(await state(page)).toEqual(early);
+
+            for (const panel of early) {
+                expect(panel).toMatchObject({ picture: null, boxStyle: '' });
+                expect(panel.keypadStyle).not.toContain('--quiz-row-min');
+            }
+
+            if (width > 480) {
+                for (const panel of await panels(page)) {
+                    expect(panel.cut).toBe(0);
+                }
+            }
+        });
+    });
+}
+
+test.describe('768x1024, formulas typeset late', () => {
+    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+
+    test('both panels are fitted again', async ({ page }) => {
+        await serve(page, [[FORMULAS, WIDE]]);
+        await openRound(page, { formulaDelay: 2500 });
+        await expect(page.locator('.quiz-btn .MathJax_CHTML')).toHaveCount(8, { timeout: 10_000 });
+        await page.waitForTimeout(1200);
+
+        const [left, right] = await bothPanels(page, {});
+        expect([right.layout, right.row, right.picture]).toEqual([left.layout, left.row, left.picture]);
+        expect(left.picture).toBeGreaterThanOrEqual(64);
+        expect((await state(page)).map(({ picture }) => picture)).toEqual(['', '']);
+    });
+});
+
+test.describe('390x844, pictures ahead', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('the next picture is asked for before its question is drawn, once', async ({ page }) => {
+        const questions = [1, 2, 3, 4, 5, 6].map((number) => [[`Savol ${number}?`, [`${number}0`, `${number}1`, `${number}2`, `${number}3`]], `https://tug-landscape-harness.test/ahead-${number}.svg`]);
+        await page.addInitScript(() => {
+            let seed = 7;
+            Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            window.askedAhead = [];
+            const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+            Object.defineProperty(HTMLImageElement.prototype, 'src', {
+                ...source,
+                set(value) {
+                    if (! this.isConnected && String(value).includes('/ahead-')) window.askedAhead.push(value);
+                    source.set.call(this, value);
+                },
+            });
+        });
+        await page.route('**/ahead-*.svg', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(640, 400) }));
+        await play(page, questions);
+        const image = page.locator('#leftProblemImage');
+
+        for (let turn = 0; turn < 3; turn += 1) {
+            const asked = await page.evaluate(() => [...window.askedAhead]);
+            const shown = await image.getAttribute('src');
+            const [[, [right]]] = questions.find(([, url]) => url === shown);
+            await page.locator('#leftQuizKeypad .quiz-btn', { hasText: right }).tap();
+            await expect(image).not.toHaveAttribute('src', shown);
+
+            expect(asked).toContain(await image.getAttribute('src'));
+            await page.waitForTimeout(900);
+        }
+
+        const asked = await page.evaluate(() => window.askedAhead);
+        expect(asked).toEqual([...new Set(asked)]);
     });
 });
