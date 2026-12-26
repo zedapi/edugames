@@ -310,48 +310,6 @@
     color: var(--game-danger);
 }
 
-.ma-alert {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    max-width: 460px;
-    padding: 9px 13px;
-    border: 1px solid rgba(var(--game-danger-rgb), 0.28);
-    border-radius: 12px;
-    background: rgba(var(--game-danger-rgb), 0.1);
-    color: var(--game-danger-text);
-    text-align: left;
-}
-
-.ma-alert:has(> .ma-alert__text[hidden]) {
-    display: none;
-}
-
-.ma-alert__icon {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    height: calc(var(--fs-row-label, 0.9rem) * 1.4);
-}
-
-.ma-alert__icon svg {
-    width: 17px;
-    height: 17px;
-}
-
-.ma-alert__text {
-    margin: 0;
-    min-width: 0;
-    font-size: var(--fs-row-label, 0.9rem);
-    font-weight: 700;
-    line-height: 1.4;
-}
-
-.free-game-start-notice {
-    margin-top: 8px;
-}
-
 .ready-btn,
 .home-btn {
     position: relative;
@@ -1312,86 +1270,6 @@
 /* ---- Settings panel: a form, so it is never scaled — the shell scrolls it.
    The block auto margins centre the panel while it fits and collapse to zero
    once it does not, so a tall form still scrolls from its first row. ---- */
-.free-game-settings {
-    display: grid;
-    gap: var(--ma-gap);
-    width: min(1180px, 100%);
-    margin-inline: auto;
-    margin-block: auto;
-    padding: var(--ma-pad);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: var(--ma-radius);
-    background: var(--game-surface);
-    box-shadow: var(--game-shadow);
-}
-
-.dark .free-game-settings {
-    background: var(--game-surface);
-    border-color: rgba(148, 163, 184, 0.2);
-}
-
-.free-game-settings__head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: var(--ma-gap);
-    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-}
-
-.free-game-settings__icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
-    background: rgba(var(--game-accent-rgb), 0.12);
-    color: var(--game-accent-strong);
-}
-
-.free-game-settings__icon svg {
-    width: 19px;
-    height: 19px;
-}
-
-.free-game-settings__heading {
-    display: grid;
-    gap: 1px;
-    min-width: 0;
-}
-
-.free-game-settings__title {
-    margin: 0;
-    font-size: var(--fs-settings-title);
-    font-weight: 800;
-    line-height: 1.25;
-    color: var(--game-text);
-}
-
-.free-game-settings__subtitle {
-    margin: 0;
-    font-size: var(--fs-hint);
-    line-height: 1.35;
-    color: var(--game-text-muted);
-}
-
-.dark .free-game-settings__head {
-    border-bottom-color: rgba(148, 163, 184, 0.2);
-}
-
-.dark .free-game-settings__icon {
-    color: #93c5fd;
-    background: rgba(56, 189, 248, 0.14);
-}
-
-.free-game-settings__foot {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--ma-gap);
-}
-
 /* Name editing belongs to the pre-game screen only. */
 .free-game-app[data-screen="play"] .free-game-identity {
     display: none;
