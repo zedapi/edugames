@@ -152,7 +152,7 @@ function authorQuiz(User $author, string $title): OnlineQuizSubject
 
 function authorOfficialSet(User $author, string $title): ContentSet
 {
-    $source = (string) config('home.cards.pools.true_false_math.sources.uz.0');
+    $source = (string) config('home.cards.pools.true_false.math.uz.0');
 
     return ContentSet::query()->create([
         'public_id' => (string) Str::ulid(),
@@ -202,7 +202,7 @@ dataset('public paths', [
     'home page cards' => ['authorOfficialSet', false, function (ContentSet $set): bool {
         config()->set('edugames.official_sets.owner_id', $set->owner_id);
 
-        return in_array($set->uuid, app(HomeCardPools::class)->offered('true_false_math', 'uz'), true);
+        return in_array($set->uuid, array_column(app(HomeCardPools::class)->offered('uz'), 'uuid'), true);
     }],
     'materials feed' => ['authorMaterial', false, fn (SavedItem $item): bool => str_contains((string) $this->get('/uz/materials/public')->assertOk()->getContent(), $item->title)],
     'material page' => ['authorMaterial', false, fn (SavedItem $item): bool => $this->get('/uz/materials/public/'.$item->uuid)->getStatusCode() === 200],

@@ -27,7 +27,25 @@ class HomeCardsReportCommand extends Command
         {--cards : Print the path of every card, from seen to finished}
         {--daily : Print the path of every card by day, and by the language of the home page}';
 
-    protected $description = 'The home page card experiment: what each group did, how the groups compare, and which days are finished.';
+    protected $description = 'The home page card experiment: what browsers did and which days are finished; for the four-group run, how its groups compare.';
+
+    private const SUBJECTS_FIXED = 'subjects_fixed';
+
+    private const SUBJECTS_RANDOM = 'subjects_random';
+
+    private const GAMES_FIXED = 'games_fixed';
+
+    private const GAMES_RANDOM = 'games_random';
+
+    private const OLD_GROUPS = [self::SUBJECTS_FIXED, self::SUBJECTS_RANDOM, self::GAMES_FIXED, self::GAMES_RANDOM];
+
+    private const OLD_COUNTED_GAMES = ['tug_of_war', 'colors', 'true_false', 'jeopardy', 'odd_one_out'];
+
+    private const OLD_OTHER_GAMES = [HomeCardEvents::ENDLESS_GAME, ...HomeCardEvents::OTHER_GAMES];
+
+    private const DAILY_GAMES = ['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'baraban'];
+
+    private const PLACES = 12;
 
     private const TERM_STARTS = '2027-01-18';
 
@@ -70,6 +88,8 @@ class HomeCardsReportCommand extends Command
 
     private string $experimentId = '';
 
+    private bool $isOldRun = false;
+
     public function __construct(
         private readonly HomeCardExperiment $experiment,
         private readonly HomeCardPools $pools,
@@ -104,6 +124,7 @@ class HomeCardsReportCommand extends Command
             return self::FAILURE;
         }
 
+        $this->isOldRun = $this->storedOldRun();
         $runs = $this->runs();
         $days = $this->classify($from, $to, $runs[0] ?? null);
 
@@ -163,6 +184,38 @@ class HomeCardsReportCommand extends Command
             ['Uzbekistan school holiday', $from->toDateString(), min($to->toDateString(), $lastHoliday)],
             ['Uzbekistan school term', max($from->toDateString(), self::TERM_STARTS), $to->toDateString()],
         ], fn (array $period): bool => $period[1] <= $period[2]));
+    }
+
+    private function storedOldRun(): bool
+    {
+        return DB::table(HomeCardFold::TABLE)
+            ->where('experiment', $this->experimentId)
+            ->whereIn('variant', self::OLD_GROUPS)
+            ->exists();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function groups(): array
+    {
+        return $this->isOldRun ? self::OLD_GROUPS : [HomeCardExperiment::FIVE_GAMES];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function countedGames(): array
+    {
+        return $this->isOldRun ? self::OLD_COUNTED_GAMES : HomeCardEvents::COUNTED_GAMES;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function otherGames(): array
+    {
+        return $this->isOldRun ? self::OLD_OTHER_GAMES : HomeCardEvents::OTHER_GAMES;
     }
 
     /**
@@ -304,10 +357,10 @@ class HomeCardsReportCommand extends Command
         $this->printSlotRepairs($sums);
         $this->printMessages($sums);
 
-        $this->line('Pool cards replaced by a demo, page views:');
+        $this->line('Page views where a pool fell short and another pool or a demo filled the place:');
         $rows = [];
 
-        foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach ($this->groups() as $variant) {
             foreach ($sums[$variant]['']['substituted'] ?? [] as $dimension => $count) {
                 $rows[] = [$variant, substr($dimension, strlen('pool:')), $count];
             }
@@ -336,7 +389,7 @@ class HomeCardsReportCommand extends Command
         }
 
         foreach ($rows as $row) {
-            $this->warn(sprintf('%s: pool %s was empty on %d page views. An empty pool ends the run.', $row->stat_date, substr((string) $row->dimension, strlen('pool:')), (int) $row->total));
+            $this->warn(sprintf('%s: pool %s fell short on %d page views.', $row->stat_date, substr((string) $row->dimension, strlen('pool:')), (int) $row->total));
         }
 
         $missing = $this->pools->missing();
@@ -369,7 +422,11 @@ class HomeCardsReportCommand extends Command
             $this->line(sprintf('Figures of browsers: %d finished days.', count($browserDays)));
             $this->printCohortSizes($sums);
             $this->printFigures($sums);
-            $this->printComparisons($sums);
+
+            if ($this->isOldRun) {
+                $this->printComparisons($sums);
+            }
+
             $this->printOtherGames($sums);
             $this->printRounds($sums);
             $this->printRepairs($sums, self::COHORT_STEPS);
@@ -390,7 +447,7 @@ class HomeCardsReportCommand extends Command
 
         if ($this->option('cards')) {
             $this->line('Path of a card. Seen counts page views and has the group only; every other step counts openings.');
-            $this->line('Clicked and not arrived includes Ctrl, Cmd and Shift clicks. A middle click and "open in a new tab" are in no figure. Compare a card with the same card in another group, not with another game.');
+            $this->line('Clicked and not arrived includes Ctrl, Cmd and Shift clicks. A middle click and "open in a new tab" are in no figure.'.($this->isOldRun ? ' Compare a card with the same card in another group, not with another game.' : ''));
             $this->table(['Group', 'Card', 'Limit label', 'Seen', ...$this->pathHeaders()], $this->pathRows($sums, true));
         }
 
@@ -496,11 +553,12 @@ class HomeCardsReportCommand extends Command
      */
     private function printCohortSizes(array $sums): void
     {
-        $sizes = array_map(fn (string $variant): int => $this->count($sums, $variant, self::ALL, 'exposed'), HomeCardExperiment::VARIANTS);
+        $groups = $this->groups();
+        $sizes = array_map(fn (string $variant): int => $this->count($sums, $variant, self::ALL, 'exposed'), $groups);
         $total = array_sum($sizes);
         $rows = [];
 
-        foreach (HomeCardExperiment::VARIANTS as $index => $variant) {
+        foreach ($groups as $index => $variant) {
             $rows[] = [
                 $variant,
                 ...array_map(fn (string $label): int => $this->count($sums, $variant, $label, 'exposed'), self::LABELS),
@@ -509,9 +567,20 @@ class HomeCardsReportCommand extends Command
             ];
         }
 
-        $p = ProportionStatistics::equalQuartersP(...$sizes);
         $this->line('Browsers in the cohort of each group, by limit label:');
         $this->table(['Group', ...self::LABELS, self::ALL, 'Share'], $rows);
+
+        if ($this->isOldRun) {
+            $this->printEqualGroups($sizes);
+        }
+    }
+
+    /**
+     * @param  list<int>  $sizes
+     */
+    private function printEqualGroups(array $sizes): void
+    {
+        $p = ProportionStatistics::equalQuartersP(...$sizes);
         $this->line('Chi-square test against 25 % each, three degrees of freedom: p '.match (true) {
             $p === null => self::DASH,
             $p < self::UNEQUAL_BELOW => '< '.self::UNEQUAL_BELOW,
@@ -529,8 +598,10 @@ class HomeCardsReportCommand extends Command
         foreach (['played_60s' => 'Played 60 s', 'finished' => 'Finished a round'] as $metric => $name) {
             $figures[] = [$name, $metric, ''];
 
-            foreach (HomeCardEvents::COUNTED_GAMES as $game) {
-                $figures[] = [$name.', '.$game, $metric, 'game:'.$game];
+            foreach ($this->countedGames() as $game) {
+                if ($metric !== 'finished' || $game !== HomeCardEvents::ENDLESS_GAME) {
+                    $figures[] = [$name.', '.$game, $metric, 'game:'.$game];
+                }
             }
         }
 
@@ -567,7 +638,7 @@ class HomeCardsReportCommand extends Command
         $rows = [];
 
         foreach ($this->figures() as [$name, $metric, $dimension]) {
-            foreach (HomeCardExperiment::VARIANTS as $variant) {
+            foreach ($this->groups() as $variant) {
                 foreach ([self::ALL, ...self::LABELS] as $label) {
                     [$count, $total] = $this->fraction($sums, [$variant], $label, $metric, $dimension);
                     $rows[] = [$name, $variant, $label, $count, $total, $this->share($count, $total), $this->interval(ProportionStatistics::wilson($count, $total))];
@@ -584,10 +655,10 @@ class HomeCardsReportCommand extends Command
      */
     private function printComparisons(array $sums): void
     {
-        $fixed = [HomeCardExperiment::SUBJECTS_FIXED, HomeCardExperiment::GAMES_FIXED];
-        $random = [HomeCardExperiment::SUBJECTS_RANDOM, HomeCardExperiment::GAMES_RANDOM];
-        $subjects = [HomeCardExperiment::SUBJECTS_FIXED, HomeCardExperiment::SUBJECTS_RANDOM];
-        $games = [HomeCardExperiment::GAMES_FIXED, HomeCardExperiment::GAMES_RANDOM];
+        $fixed = [self::SUBJECTS_FIXED, self::GAMES_FIXED];
+        $random = [self::SUBJECTS_RANDOM, self::GAMES_RANDOM];
+        $subjects = [self::SUBJECTS_FIXED, self::SUBJECTS_RANDOM];
+        $games = [self::GAMES_FIXED, self::GAMES_RANDOM];
 
         $this->line('Order: both random groups minus both fixed groups.');
         $this->printComparison($sums, 'Random', $random, 'Fixed', $fixed);
@@ -600,7 +671,7 @@ class HomeCardsReportCommand extends Command
             foreach ([self::ALL, ...self::LABELS] as $label) {
                 $result = ProportionStatistics::interaction(...array_map(
                     fn (string $variant): array => $this->fraction($sums, [$variant], $label, $metric, $dimension),
-                    [HomeCardExperiment::GAMES_RANDOM, HomeCardExperiment::GAMES_FIXED, HomeCardExperiment::SUBJECTS_RANDOM, HomeCardExperiment::SUBJECTS_FIXED],
+                    [self::GAMES_RANDOM, self::GAMES_FIXED, self::SUBJECTS_RANDOM, self::SUBJECTS_FIXED],
                 ));
                 $rows[] = [$name, $label, ...$this->difference($result)];
             }
@@ -636,14 +707,14 @@ class HomeCardsReportCommand extends Command
     {
         $rows = [];
 
-        foreach (['', ...HomeCardEvents::OTHER_GAMES] as $game) {
-            foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach (['', ...$this->otherGames()] as $game) {
+            foreach ($this->groups() as $variant) {
                 [$count, $total] = $this->fraction($sums, [$variant], self::ALL, 'opened_other', $game === '' ? '' : 'game:'.$game);
                 $rows[] = [$game === '' ? self::ALL : $game, $variant, $count, $total, $this->share($count, $total), $this->interval(ProportionStatistics::wilson($count, $total))];
             }
         }
 
-        $this->line('Opened a game outside the five, out of the browsers that saw the cards:');
+        $this->line('Opened a game '.($this->isOldRun ? 'outside the five' : 'whose rounds are not counted').', out of the browsers that saw the cards:');
         $this->table(['Game', 'Group', 'Browsers', 'Out of', 'Share', '95 % interval'], $rows);
     }
 
@@ -654,13 +725,13 @@ class HomeCardsReportCommand extends Command
     {
         $rows = [];
 
-        foreach (HomeCardEvents::COUNTED_GAMES as $game) {
-            foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach ($this->countedGames() as $game) {
+            foreach ($this->groups() as $variant) {
                 $rows[] = [
                     $game,
                     $variant,
                     $this->count($sums, $variant, self::ALL, 'rounds_started', 'game:'.$game),
-                    $this->count($sums, $variant, self::ALL, 'rounds_finished', 'game:'.$game),
+                    $game === HomeCardEvents::ENDLESS_GAME ? self::DASH : $this->count($sums, $variant, self::ALL, 'rounds_finished', 'game:'.$game),
                 ];
             }
         }
@@ -677,7 +748,7 @@ class HomeCardsReportCommand extends Command
     {
         $rows = [];
 
-        foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach ($this->groups() as $variant) {
             foreach ([self::ALL, ...self::LABELS] as $label) {
                 $rows[] = [$variant, $label, ...array_map(fn (string $step): string => $this->ratio(
                     $this->count($sums, $variant, $label, 'repaired_'.$step),
@@ -706,7 +777,7 @@ class HomeCardsReportCommand extends Command
                 $this->count($sums, $variant, '', 'repaired_'.$step),
                 $this->countWithin($sums, $variant, '', $step, 'card_slot:'),
             ), self::SLOT_STEPS),
-        ], HomeCardExperiment::VARIANTS));
+        ], $this->groups()));
     }
 
     /**
@@ -744,9 +815,13 @@ class HomeCardsReportCommand extends Command
      */
     private function printSlots(array $sums): void
     {
+        if (! $this->isOldRun) {
+            $this->printClickRates($sums);
+        }
+
         $rows = [];
 
-        foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach ($this->groups() as $variant) {
             $seen = $sums[$variant]['']['slot_seen'] ?? [];
             uksort($seen, strnatcmp(...));
 
@@ -757,8 +832,66 @@ class HomeCardsReportCommand extends Command
             }
         }
 
-        $this->line('Click rate of a card in a slot, out of the page views where that slot was seen. Inside the two random groups this is an observation, not a ranking of games or slots. A pair that is not listed was never seen.');
+        $this->line('Click rate of a card in a slot, out of the page views where that slot was seen.'.($this->isOldRun ? ' Inside the two random groups this is an observation, not a ranking of games or slots.' : '').' A pair that is not listed was never seen.');
         $this->table(['Group', 'Card', 'Slot', 'Seen', 'Clicked', 'Share'], $rows);
+    }
+
+    /**
+     * @param  Sums  $sums
+     */
+    private function printClickRates(array $sums): void
+    {
+        $games = array_fill_keys(self::DAILY_GAMES, [0, 0]);
+        $places = array_fill_keys(range(1, self::PLACES), [0, 0]);
+        $group = HomeCardExperiment::FIVE_GAMES;
+
+        foreach ($sums[$group]['']['slot_seen'] ?? [] as $dimension => $seen) {
+            [, $card, $slot] = explode(':', $dimension);
+            $clicked = $sums[$group]['']['slot_clicked'][$dimension] ?? 0;
+            $game = (string) HomeCards::gameFor($card);
+
+            if (isset($games[$game])) {
+                $games[$game] = [$games[$game][0] + $seen, $games[$game][1] + $clicked];
+            }
+
+            $places[(int) $slot] = [$places[(int) $slot][0] + $seen, $places[(int) $slot][1] + $clicked];
+        }
+
+        $this->line('Cards of one page view are not independent, and a game stands in two or three places of a page. Clicked counts a card once for a page view, opened counts every opening. The row tug_of_war holds the demo cards too.');
+        $this->line('Click rate by game:');
+        $this->table(
+            ['Game', 'Seen', 'Clicked', 'Share', 'Started / opened', 'Played 60 s / started', 'Finished / started'],
+            array_map(fn (string $game): array => $this->gameRow($sums, $game, ...$games[$game]), self::DAILY_GAMES),
+        );
+        $this->line('Click rate by place:');
+        $this->table(['Place', 'Seen', 'Clicked', 'Share'], array_map(
+            fn (int $place): array => [$place, ...$places[$place], $this->share($places[$place][1], $places[$place][0])],
+            array_keys($places),
+        ));
+    }
+
+    /**
+     * @param  Sums  $sums
+     * @return list<string|int>
+     */
+    private function gameRow(array $sums, string $game, int $seen, int $clicked): array
+    {
+        $group = HomeCardExperiment::FIVE_GAMES;
+        $cards = array_filter($this->cardsOf($sums, $group), fn (string $card): bool => HomeCards::gameFor($card) === $game);
+        [$opened, $started, $played, $finished] = array_map(
+            fn (string $metric): int => array_sum(array_map(fn (string $card): int => $this->count($sums, $group, self::ALL, $metric, 'card:'.$card), $cards)),
+            ['card_clicked', 'card_started', 'card_played_60s', 'card_finished'],
+        );
+
+        return [
+            $game,
+            $seen,
+            $clicked,
+            $this->share($clicked, $seen),
+            $this->ratio($started, $opened),
+            $this->ratio($played, $started),
+            $game === HomeCardEvents::ENDLESS_GAME ? self::DASH : $this->ratio($finished, $started),
+        ];
     }
 
     /**
@@ -777,10 +910,12 @@ class HomeCardsReportCommand extends Command
     {
         $rows = [];
 
-        foreach (HomeCardExperiment::VARIANTS as $variant) {
+        foreach ($this->groups() as $variant) {
             $labels = $everyCard ? [self::ALL, ...self::LABELS] : [self::ALL, ...array_values(array_intersect(self::LABELS, array_keys($sums[$variant] ?? [])))];
 
-            foreach ($this->cardsOf($sums, $variant, $everyCard) as $card) {
+            foreach ($this->cardsOf($sums, $variant) as $card) {
+                $endless = HomeCards::gameFor($card) === HomeCardEvents::ENDLESS_GAME;
+
                 foreach ($labels as $label) {
                     $step = fn (string $metric): int => $this->count($sums, $variant, $label, $metric, 'card:'.$card);
                     [$clicked, $arrived, $started, $played, $finished] = array_map($step, ['card_clicked', 'card_arrived', 'card_started', 'card_played_60s', 'card_finished']);
@@ -794,8 +929,8 @@ class HomeCardsReportCommand extends Command
                         $this->ratio($started, $arrived),
                         $this->ratio($played, $started),
                         $this->ratio($played, $clicked),
-                        $this->ratio($finished, $started),
-                        $this->ratio($finished, $clicked),
+                        $endless ? self::DASH : $this->ratio($finished, $started),
+                        $endless ? self::DASH : $this->ratio($finished, $clicked),
                     ];
                 }
             }
@@ -808,9 +943,9 @@ class HomeCardsReportCommand extends Command
      * @param  Sums  $sums
      * @return list<string>
      */
-    private function cardsOf(array $sums, string $variant, bool $everyCard): array
+    private function cardsOf(array $sums, string $variant): array
     {
-        $cards = $everyCard ? HomeCards::keysFor($variant) : [];
+        $cards = [];
 
         foreach ($sums[$variant] ?? [] as $metrics) {
             foreach ($metrics as $dimensions) {

@@ -8,8 +8,9 @@ import { ROOT } from './support/play-page.mjs';
 const ORIGIN = 'http://127.0.0.1:8161';
 const EVENTS_PATH = '/api/v1/home-cards/events';
 const CARD_PATH = '/uz/games/tug-of-war/math';
-const EXPERIMENT = 'home-cards-browser-spec';
+const EXPERIMENT = 'five-games-browser-spec';
 const ID = /^[0-9a-f]{32}$/;
+const CARDS = '[aria-labelledby="home-subjects-title"] a.group';
 const HAS_REDIS = spawnSync('redis-server', ['--version']).status === 0;
 
 let home;
@@ -55,6 +56,7 @@ const settings = ({ enabled }) => ({
     REDIS_PASSWORD: '',
     ANALYTICS_VISITOR_COOKIE_ENABLED: 'true',
     GUEST_ROUND_QUOTA_GATE_ENABLED: 'false',
+    HOME_CARDS_LAYOUT: 'daily',
     HOME_CARDS_EXPERIMENT_ENABLED: String(enabled),
     HOME_CARDS_EXPERIMENT_ID: EXPERIMENT,
     HOME_CARDS_EXPERIMENT_SALT: 'browser-spec-salt',
@@ -114,6 +116,15 @@ async function openHome(page) {
     await page.goto(`${ORIGIN}/uz`);
 }
 
+async function expectDemoCards(page) {
+    const hrefs = await page.locator(CARDS).evaluateAll((links) => links.map((link) => link.href));
+
+    expect(hrefs).toHaveLength(12);
+    expect(new Set(hrefs).size).toBe(12);
+    expect(hrefs).toContain(`${ORIGIN}${CARD_PATH}`);
+    expect(hrefs.filter((href) => !href.startsWith(`${ORIGIN}/uz/games/tug-of-war/`))).toEqual([]);
+}
+
 async function playRound(page) {
     const next = page.locator('#setupNextBtn');
 
@@ -167,6 +178,7 @@ test('a card opened on the home page and played to its end is counted at every s
     const context = await page.locator('[data-home-cards]').getAttribute('data-home-cards');
 
     await expect(page.locator('[data-home-card-slot]')).toHaveCount(12);
+    await expectDemoCards(page);
     expect(seen.messages).toEqual([]);
     await card.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await expect.poll(seen.names).toEqual(['exposed']);
@@ -251,8 +263,9 @@ test('with the switch off the home page loads no script of the experiment and no
 
     await openHome(page);
 
-    const card = page.locator(`a[href="${ORIGIN}${CARD_PATH}"]`).last();
+    const card = page.locator(`${CARDS}[href="${ORIGIN}${CARD_PATH}"]`);
 
+    await expectDemoCards(page);
     await expect(page.locator('[data-home-cards], [data-home-card-slot]')).toHaveCount(0);
     await card.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await page.clock.runFor(10_000);

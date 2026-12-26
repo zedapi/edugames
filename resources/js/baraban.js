@@ -5,6 +5,7 @@ import { bindPressFeedback } from "./lib/press-feedback.js";
 import { bindFullscreenSwitch, createSettingsCard } from "./lib/settings-card.js";
 import "../css/guest-gate.css";
 import "./lib/play-record.js";
+import * as homeCardRound from "./lib/home-cards-play.js";
 
 const config = window.__BARABAN__ ?? null;
 
@@ -747,6 +748,7 @@ class BarabanApp {
             pendingFullscreenOnSpin: false,
             pendingAutoStartZoom: false,
             autoStartZoomActive: false,
+            homeCardRoundStarted: false,
         };
 
         this.elements = {
@@ -3065,6 +3067,11 @@ class BarabanApp {
 
         if (!started) {
             return;
+        }
+
+        if (!this.state.homeCardRoundStarted) {
+            this.state.homeCardRoundStarted = true;
+            homeCardRound.start();
         }
 
         this.renderAll();

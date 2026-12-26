@@ -1,9 +1,8 @@
 <?php
 
-use App\Services\Games\GuestPlayExperiment;
 use App\Services\Home\HomeCardExperiment;
+use App\Support\GuestBinding;
 use App\Support\HomeCards;
-use Carbon\CarbonImmutable;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Http\Request;
@@ -16,8 +15,9 @@ use Monolog\Handler\NullHandler;
 beforeEach(function (): void {
     config([
         'edugames.analytics.visitor_cookie_enabled' => true,
+        'home.cards.layout' => 'daily',
         'home.cards.enabled' => true,
-        'home.cards.experiment.id' => 'home-cards-test',
+        'home.cards.experiment.id' => 'five-games-test',
         'home.cards.experiment.salt' => 'test-salt',
     ]);
 });
@@ -45,55 +45,56 @@ function homeCardMisconfiguredWarnings(): ArrayObject
     return $contexts;
 }
 
-it('gives every group 24 to 26 percent of 100,000 ids, overall and inside each guest-limit group', function (): void {
-    config([
-        'edugames.guest_round_quota.experiment.id' => 'guest-limit-test',
-        'edugames.guest_round_quota.experiment.salt' => 'guest-limit-salt',
-        'edugames.guest_round_quota.experiment.shares' => ['soft' => 2500, 'hard' => 2500],
-    ]);
-
-    $cards = app(HomeCardExperiment::class);
-    $guests = app(GuestPlayExperiment::class);
-    $counts = [];
-
-    for ($i = 0; $i < 100_000; $i++) {
-        $hash = sha1('visitor-'.$i);
-        $card = $cards->variantFor($hash);
-        $guest = $guests->variantFor($hash);
-
-        $counts['all'][$card] = ($counts['all'][$card] ?? 0) + 1;
-        $counts[$guest][$card] = ($counts[$guest][$card] ?? 0) + 1;
-    }
-
-    expect(array_keys($counts))->toEqualCanonicalizing(['all', 'control', 'soft', 'hard'])
-        ->and(array_sum($counts['all']))->toBe(100_000);
-
-    foreach ($counts as $population => $groups) {
-        expect(array_keys($groups))->toEqualCanonicalizing(['subjects_fixed', 'subjects_random', 'games_fixed', 'games_random']);
-
-        foreach ($groups as $group => $count) {
-            expect($count / array_sum($groups))->toBeBetween(0.24, 0.26, $population.' / '.$group);
-        }
-    }
-});
-
-it('draws every order as a permutation in which each card is equally likely to come first', function (): void {
+it('counts only under the daily layout and says nothing about another', function (mixed $layout, bool $daily): void {
+    config(['home.cards.layout' => $layout]);
+    $warnings = homeCardMisconfiguredWarnings();
     $experiment = app(HomeCardExperiment::class);
-    $day = CarbonImmutable::parse('2026-12-26', 'Asia/Tashkent');
-    $first = array_fill(0, 12, 0);
 
-    for ($i = 0; $i < 12_000; $i++) {
-        $order = $experiment->orderFor(sha1('visitor-'.$i), $day, 12);
-        $first[$order[0]]++;
-        sort($order);
+    expect($experiment->isDaily())->toBe($daily)
+        ->and($experiment->enabled())->toBe($daily);
 
-        if ($order !== [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
-            $this->fail('visitor-'.$i.' has no permutation');
-        }
-    }
+    config(['home.cards.experiment.salt' => '']);
 
-    expect(min($first))->toBeGreaterThan(850)
-        ->and(max($first))->toBeLessThan(1150);
+    expect($experiment->enabled())->toBeFalse()
+        ->and($warnings)->toHaveCount($daily ? 1 : 0);
+})->with([
+    'daily' => ['daily', true],
+    'daily between spaces' => [' daily ', true],
+    'subjects' => ['subjects', false],
+    'capitals' => ['Daily', false],
+    'another word' => ['games', false],
+    'empty' => ['', false],
+    'absent' => [null, false],
+]);
+
+it('knows the browser of a person also without counting, and never of a robot', function (): void {
+    $request = function (string $agent): Request {
+        $request = Request::create('/uz', 'GET', [], [], [], ['HTTP_USER_AGENT' => $agent]);
+        $request->setLaravelSession(app('session.store'));
+        $request->cookies->set(GuestBinding::COOKIE, str_repeat('a1', 24));
+        app()->instance('request', $request);
+
+        return $request;
+    };
+    $person = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0';
+    $robot = 'Mozilla/5.0 (compatible; Googlebot/2.1)';
+    $experiment = app(HomeCardExperiment::class);
+    $hash = sha1(str_repeat('a1', 24));
+
+    expect($experiment->browserHashFor($request($person)))->toBe($hash)
+        ->and($experiment->bindingHashFor($request($person)))->toBe($hash)
+        ->and($experiment->browserHashFor($request($robot)))->toBeNull()
+        ->and($experiment->bindingHashFor($request($robot)))->toBeNull();
+
+    config(['home.cards.layout' => 'subjects']);
+
+    expect($experiment->browserHashFor($request($person)))->toBe($hash)
+        ->and($experiment->bindingHashFor($request($person)))->toBeNull();
+
+    config(['home.cards.layout' => 'daily', 'home.cards.enabled' => false]);
+
+    expect($experiment->browserHashFor($request($person)))->toBe($hash)
+        ->and($experiment->bindingHashFor($request($person)))->toBeNull();
 });
 
 it('refuses a missing salt, id or visitor cookie and says so once an hour without the salt', function (string $id, string $salt, bool $visitorCookie, array $context): void {
@@ -124,11 +125,12 @@ it('refuses a missing salt, id or visitor cookie and says so once an hour withou
     $enabledOnNextRequest();
     expect($warnings)->toHaveCount(2);
 })->with([
-    'no salt' => ['home-cards-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
-    'a blank salt' => ['home-cards-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'no salt' => ['five-games-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'a blank salt' => ['five-games-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
     'no id' => ['', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
     'a blank id' => ['  ', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
-    'no visitor cookie' => ['home-cards-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
+    'the id of the finished four-group run' => ['home-cards-production-20261224', 'test-salt', true, ['id_present' => true, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'no visitor cookie' => ['five-games-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
 ]);
 
 it('warns about nothing while the switch is off', function (): void {
@@ -158,6 +160,33 @@ it('still answers when the warning about a missing salt cannot be throttled', fu
         ->and(app(HomeCardExperiment::class)->enabled())->toBeFalse();
 });
 
+it('reads the layout from the environment and keeps the subjects without it', function (?string $value, string $expected): void {
+    $name = 'HOME_CARDS_LAYOUT';
+    $previous = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+    putenv($value === null ? $name : $name.'='.$value);
+    unset($_ENV[$name], $_SERVER[$name]);
+
+    try {
+        $layout = (require base_path('config/home.php'))['cards']['layout'];
+    } finally {
+        [$process, $env, $server] = $previous;
+        putenv($process === false ? $name : $name.'='.$process);
+
+        if ($env !== null) {
+            $_ENV[$name] = $env;
+        }
+
+        if ($server !== null) {
+            $_SERVER[$name] = $server;
+        }
+    }
+
+    expect($layout)->toBe($expected);
+})->with([
+    'absent' => [null, 'subjects'],
+    'daily' => ['daily', 'daily'],
+]);
+
 it('reads the switch, the id and the salt from the environment and is off with an empty salt without them', function (array $environment, array $expected): void {
     $names = ['HOME_CARDS_EXPERIMENT_ENABLED', 'HOME_CARDS_EXPERIMENT_ID', 'HOME_CARDS_EXPERIMENT_SALT'];
     $previous = [];
@@ -186,38 +215,27 @@ it('reads the switch, the id and the salt from the environment and is off with a
 
     expect(['enabled' => $cards['enabled'], ...$cards['experiment']])->toBe($expected);
 })->with([
-    'absent' => [[], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'absent' => [[], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
     'set' => [
         ['HOME_CARDS_EXPERIMENT_ENABLED' => 'true', 'HOME_CARDS_EXPERIMENT_ID' => 'home-cards-env', 'HOME_CARDS_EXPERIMENT_SALT' => 'env-salt'],
         ['enabled' => true, 'id' => 'home-cards-env', 'salt' => 'env-salt'],
     ],
-    'one' => [['HOME_CARDS_EXPERIMENT_ENABLED' => '1'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'on' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'on'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'yes' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'yes'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'false' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'false'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'off' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'off'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'no' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'no'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'an empty value' => [['HOME_CARDS_EXPERIMENT_ENABLED' => ''], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'an unknown word' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'maybe'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'one' => [['HOME_CARDS_EXPERIMENT_ENABLED' => '1'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'on' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'on'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'yes' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'yes'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'false' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'false'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'off' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'off'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'no' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'no'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'an empty value' => [['HOME_CARDS_EXPERIMENT_ENABLED' => ''], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'an unknown word' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'maybe'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
 ]);
 
-it('keeps the pools of the configuration equal to the manifest and to the files it names', function (): void {
+it('takes the pools of the configuration from the manifest', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
-    $pools = (array) config('home.cards.pools');
 
-    expect(array_map(fn (array $pool): array => $pool['sources'], $pools))->toBe($manifest['pools'])
-        ->and(config('home.cards.pool_min_questions'))->toBe(20)
+    expect(config('home.cards.pools'))->toBe($manifest['pools'])
+        ->and(config('home.cards.pool_min_questions'))->toBe(10)
         ->and(config('home.cards.pool_ttl_seconds'))->toBe(600);
-
-    foreach ($pools as $pool => $settings) {
-        foreach ($settings['sources'] as $language => $sources) {
-            foreach ($sources as $source) {
-                $file = json_decode((string) file_get_contents(base_path("database/official-sets/{$language}/{$source}.json")), true, 32, JSON_THROW_ON_ERROR);
-
-                expect([$file['game_key'], $file['language']])->toBe([$settings['game'], $language], $pool.' / '.$source);
-            }
-        }
-    }
 });
 
 it('keeps the slug and the image of the 12 demos equal to the demo catalogue', function (): void {

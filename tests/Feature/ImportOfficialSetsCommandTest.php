@@ -1106,76 +1106,80 @@ it('keeps every generated maths set out of search and every maths odd one out se
     }
 });
 
-it('puts exactly the named older sets beside the added ones in every home card pool', function (): void {
+it('keeps the home card manifest to the five games, the two topics and their sizes', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
-    $older = array_map(
-        fn (array $languages): array => array_filter(array_map(
-            fn (array $sources): array => array_values(array_diff($sources, $manifest['added'])),
-            $languages,
-        )),
-        $manifest['pools'],
-    );
+    $languages = fn (int $uz, int $en, int $ru, int $de, int $es): array => array_filter(compact('uz', 'en', 'ru', 'de', 'es'));
 
-    expect($older)->toEqual([
-        'true_false_math' => [],
-        'odd_one_out_math' => [],
-        'jeopardy_math' => [
-            'en' => ['math-en-fractions-decimals-medium'],
-            'ru' => ['math-ru-fractions-decimals-medium'],
-            'de' => ['math-de-fractions-decimals-medium'],
-            'es' => ['math-es-fractions-decimals-medium'],
-        ],
-        'true_false_english' => ['en' => ['en-grammar-can-cant-a1', 'en-grammar-present-tenses-a2']],
-        'odd_one_out_english' => ['en' => [
-            'en-odd-one-out-pictures-01',
-            'en-odd-one-out-pictures-02',
-            'en-odd-one-out-pictures-03',
-            'en-odd-one-out-pictures-04',
-            'en-odd-one-out-pictures-05',
-        ]],
-        'jeopardy_english' => [],
-    ]);
+    expect(array_keys($manifest))->toBe(['added', 'pools', 'titles'])
+        ->and(array_map(
+            fn (array $topics): array => array_map(fn (array $byLanguage): array => array_map('count', $byLanguage), $topics),
+            $manifest['pools'],
+        ))->toEqual([
+            'tug_of_war' => ['math' => $languages(5, 5, 5, 5, 5), 'other' => $languages(0, 17, 17, 17, 17)],
+            'true_false' => ['math' => $languages(8, 5, 5, 5, 5), 'other' => $languages(9, 7, 4, 4, 4)],
+            'odd_one_out' => ['math' => $languages(6, 5, 5, 5, 5), 'other' => $languages(9, 5, 0, 0, 0)],
+            'jeopardy' => ['math' => $languages(3, 4, 4, 4, 4), 'other' => $languages(0, 6, 3, 3, 3)],
+            'baraban' => ['math' => $languages(8, 5, 5, 5, 5), 'other' => $languages(9, 17, 17, 17, 17)],
+        ]);
 });
 
-it('lists only existing sets of the right game, language and size in the home card pools', function (): void {
+it('lists in the home card pools only files of the right game, language, size and subject, and a title for each set of the builder', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
-    $everyLanguage = fn (int $count): array => ['uz' => $count, 'en' => $count, 'ru' => $count, 'de' => $count, 'es' => $count];
-    $expected = [
-        'true_false_math' => ['true_false', $everyLanguage(5)],
-        'odd_one_out_math' => ['odd_one_out', $everyLanguage(5)],
-        'jeopardy_math' => ['jeopardy', $everyLanguage(3)],
-        'true_false_english' => ['true_false', ['en' => 5]],
-        'odd_one_out_english' => ['odd_one_out', ['en' => 5]],
-        'jeopardy_english' => ['jeopardy', ['en' => 3]],
-    ];
-    $pooled = [];
+    $uuids = [];
+    $sources = [];
+    $listed = [];
 
-    expect(array_keys($manifest['pools']))->toBe(array_keys($expected));
+    foreach ($manifest['pools'] as $pool => $topics) {
+        foreach ($topics as $topic => $byLanguage) {
+            foreach ($byLanguage as $language => $identifiers) {
+                foreach ($identifiers as $identifier) {
+                    $where = "{$pool} {$topic} {$language}: {$identifier}";
+                    $listed[$pool === 'baraban' ? 'baraban' : 'question'][$language][] = $identifier;
+                    $stored = $pool;
 
-    foreach ($expected as $pool => [$gameKey, $sizes]) {
-        expect(array_map('count', $manifest['pools'][$pool]))->toEqual($sizes, $pool);
+                    if ($pool === 'baraban') {
+                        $holders = array_values(array_filter(
+                            ['tug_of_war', 'true_false'],
+                            fn (string $game): bool => in_array($identifier, $manifest['pools'][$game][$topic][$language] ?? [], true),
+                        ));
 
-        foreach ($manifest['pools'][$pool] as $language => $sources) {
-            foreach ($sources as $source) {
-                $file = base_path("database/official-sets/{$language}/{$source}.json");
+                        expect($holders)->toHaveCount(1, $where);
+                        $stored = $holders[0];
+                    }
 
-                expect(is_file($file))->toBeTrue("{$pool} {$language}: {$source} has no file");
+                    if (Str::isUuid($identifier)) {
+                        expect($manifest['titles'][$identifier] ?? '')->not->toBe('', $where);
+                        $uuids[$identifier] = true;
 
-                $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+                        continue;
+                    }
 
-                expect([$set['source'], $set['game_key'], $set['language'], count($set['questions'])])
-                    ->toBe([$source, $gameKey, $language, 20], "{$pool} {$language}: {$source}");
+                    $file = base_path("database/official-sets/{$language}/{$identifier}.json");
 
-                $pooled[] = $source;
+                    expect(is_file($file))->toBeTrue("{$where} has no file");
+
+                    $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+
+                    expect([$set['source'], $set['game_key'], $set['language'], count($set['questions'])])
+                        ->toBe([$identifier, $stored, $language, 20], $where)
+                        ->and(in_array($set['subject_code'], ['matematika', 'algebra'], true))->toBe($topic === 'math', $where);
+
+                    $sources[$identifier] = true;
+                }
             }
         }
     }
 
-    expect($pooled)->toHaveCount(78)
-        ->and(array_unique($pooled))->toHaveCount(78)
+    foreach ($listed as $group => $byLanguage) {
+        foreach ($byLanguage as $language => $identifiers) {
+            expect(array_unique($identifiers))->toHaveCount(count($identifiers), "{$group} {$language}");
+        }
+    }
+
+    expect(array_keys($manifest['titles']))->toEqualCanonicalizing(array_keys($uuids))
         ->and($manifest['added'])->toHaveCount(67)
         ->and(array_unique($manifest['added']))->toHaveCount(67)
-        ->and(array_values(array_diff($manifest['added'], $pooled)))->toBe([]);
+        ->and(array_values(array_diff($manifest['added'], array_keys($sources))))->toBe([]);
 });
 
 /*

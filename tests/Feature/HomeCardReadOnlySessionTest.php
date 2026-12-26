@@ -18,6 +18,7 @@ beforeEach(function (): void {
     $this->cards = HomeCardRun::start($this)->at('2027-02-03 10:00:00');
     config()->set('session.driver', 'database');
     $this->member = User::factory()->create(['remember_token' => Str::random(60)]);
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {
@@ -79,7 +80,7 @@ it('reads the session and the remembered member and writes neither', function (C
     $answer = $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'exposed']])->assertOk();
 
     expect($this->cards->counted('20270203'))->toBe([
-        'games_random|'.$label.'|ru' => ['exposed|' => 1],
+        'five_games_daily|'.$label.'|ru' => ['exposed|' => 1],
         '||' => ['events_accepted|' => 1],
     ])
         ->and(DB::table('sessions')->get()->toArray())->toEqual($sessions)
