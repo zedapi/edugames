@@ -174,8 +174,6 @@
             </x-slot:end>
         </x-games.play-topbar>
 
-        {{-- The shell never scales: it owns the pinned chrome and measures the space
-             the stage may occupy. Only .ma-stage carries --game-scale. --}}
         <div class="free-game-shell" id="ma-shell" tabindex="-1">
             {{-- ============ SETTINGS PANEL ============ --}}
             <div class="free-game-settings ma-start" id="ma-settings">
@@ -356,7 +354,7 @@
                 </div>
             </div>
 
-            {{-- ============ STAGE (the only scaled element) ============ --}}
+            {{-- ============ STAGE ============ --}}
             <div class="ma-stage" id="ma-stage" hidden>
                 <div class="ma-board" id="ma-board">
                     <div class="ma-countdown" id="ma-countdown" hidden>
@@ -373,8 +371,8 @@
                     </div>
 
                     <div class="ma-answer" id="ma-answer" hidden>
-                        <p class="ma-answer__prompt" id="ma-answer-prompt">{{ __($ma.'.answer_prompt') }}</p>
-                        <div class="ma-answer__input-row">
+                        <div class="ma-answer__ask">
+                            <p class="ma-answer__prompt" id="ma-answer-prompt">{{ __($ma.'.answer_prompt') }}</p>
                             <input type="text" class="ma-answer__input" id="ma-answer-input" inputmode="none" autocomplete="off" aria-label="{{ __($ma.'.answer_prompt') }}">
                         </div>
                         <div class="ma-keypad" id="ma-keypad">
@@ -403,12 +401,11 @@
                                     <strong class="ma-answer-tile__value" id="ma-feedback-answer"></strong>
                                 </div>
                             </div>
-                            <div class="ma-answer-abacus" id="ma-feedback-abacus"></div>
-                            <div class="ma-feedback__chain" id="ma-feedback-chain"></div>
                         </div>
+                        <div class="ma-feedback__abacus" id="ma-feedback-abacus"></div>
+                        <div class="ma-chain" id="ma-feedback-chain"></div>
                         <button type="button" class="ready-btn ma-play-btn" id="ma-feedback-next" aria-describedby="ma-feedback-title ma-feedback-tiles ma-feedback-chain">
                             <span id="ma-feedback-next-label">{{ __($ma.'.continue') }}</span>
-                            <x-menu.icon name="arrow-right" aria-hidden="true" />
                         </button>
                     </div>
 
@@ -423,14 +420,13 @@
                     <div class="ma-reveal" id="ma-reveal" hidden>
                         <div class="ma-reveal__live" aria-live="assertive">
                             <div class="ma-reveal__row">
-                                <div class="ma-answer-abacus" id="ma-reveal-abacus"></div>
+                                <div class="ma-reveal__abacus" id="ma-reveal-abacus"></div>
                                 <strong class="ma-reveal__value" id="ma-reveal-value"></strong>
                             </div>
-                            <div class="ma-feedback__chain" id="ma-reveal-chain"></div>
+                            <div class="ma-chain" id="ma-reveal-chain"></div>
                         </div>
                         <button type="button" class="ready-btn ma-play-btn" id="ma-reveal-next" aria-describedby="ma-reveal-value ma-reveal-chain">
                             <span id="ma-reveal-next-label">{{ __($ma.'.next_example') }}</span>
-                            <x-menu.icon name="arrow-right" aria-hidden="true" />
                         </button>
                     </div>
                 </div>

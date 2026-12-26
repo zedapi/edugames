@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Four session-start facts live only at runtime: the board now opens at the fit
- * ceiling instead of the 1000x600 design size, the first press of the only CTA
- * starts the game through the name dialog, a class session never asks for a
+ * Three session-start facts live only at runtime: the first press of the only
+ * CTA starts the game through the name dialog, a class session never asks for a
  * leaderboard nickname, and the pinned counter stays out of the tree until it
- * has a value. Module-level state and CSS carry all four, so reading the source
- * cannot prove any of them — only driving a live session can.
+ * has a value.
  *
  * O-79: this config never runs in CI, so every result here is manual-only.
  */
@@ -15,9 +13,6 @@ const LOCALE = 'ru';
 const PATH = `/${LOCALE}/games/mental-arithmetic`;
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const PLAYER_NAME_KEY = 'edugames:free-games:player-name';
-
-/** ZOOM.step: the granularity the opening fit is snapped down to. */
-const ZOOM_STEP = 10;
 
 const SETTINGS = {
     method: 'group',
@@ -36,9 +31,6 @@ const SETTINGS = {
 const LEADERBOARD_WRITE = /\/api\/free-games\/mental-arithmetic\/(rounds|rankings|progress)$/;
 
 const isLeaderboardWrite = (request) => request.method() === 'POST' && LEADERBOARD_WRITE.test(new URL(request.url()).pathname);
-
-/** Below 768px the page runs the fluid flow board instead of the fitted canvas. */
-const isFlowViewport = (testInfo) => (testInfo.project.use.viewport?.width ?? 0) < 768;
 
 async function dismissConsent(page) {
     const banner = page.locator('#cookieConsentBanner');
@@ -69,53 +61,6 @@ async function openPage(page, options = {}) {
     await visit(page);
 }
 
-async function openZoomPanel(page) {
-    const panel = page.locator('#ma-zoom-group');
-    if (!(await panel.isVisible())) {
-        await page.locator('#ma-view-settings').click();
-        await expect(panel).toBeVisible();
-    }
-}
-
-/** The painted box over the layout box is the scale the page actually applied. */
-async function stageZoom(page) {
-    const percent = Number((await page.locator('#ma-zoom-label').innerText()).replace(/\D/g, ''));
-    const scale = await page.evaluate(() => {
-        const element = document.querySelector('#ma-stage');
-
-        return element.getBoundingClientRect().height / element.offsetHeight;
-    });
-
-    return { percent, scale };
-}
-
-/** Opens a session and drives the page's own zoom control to its ceiling. */
-async function fitCeiling(page) {
-    await page.locator('#ma-start-btn').click();
-    await expect(page.locator('#ma-stage')).toBeVisible();
-
-    const atStart = await stageZoom(page);
-
-    // The ceiling is read off the control the page itself drives, never
-    // recomputed here: a spec that re-derives the fit agrees with the
-    // implementation even when both are wrong.
-    await openZoomPanel(page);
-    const zoomIn = page.locator('#ma-zoom-in');
-    for (let step = 0; step < 12; step += 1) {
-        if (await zoomIn.isDisabled()) break;
-        await zoomIn.click();
-        await page.waitForTimeout(320);
-    }
-
-    return { atStart, atCeiling: await stageZoom(page) };
-}
-
-function expectOpenedAtSnappedCeiling({ atStart, atCeiling }, where) {
-    expect(atStart.percent, where + ': the session did not open at the fit ceiling').toBe(Math.floor(atCeiling.percent / ZOOM_STEP) * ZOOM_STEP);
-    expect(atCeiling.percent - atStart.percent, where + ': the opening zoom is more than one step below the ceiling').toBeLessThan(ZOOM_STEP);
-    expect(atStart.scale, where + ': the board opened at its unscaled design size').toBeGreaterThan(1);
-}
-
 /** A class session waits for the presenter: ask, reveal, next, as the real buttons do. */
 async function presentUntilResult(page) {
     const deadline = Date.now() + 60_000;
@@ -138,40 +83,6 @@ const CANCEL_PATHS = [
 ];
 
 test.describe('mental arithmetic session start', () => {
-    test('opens the board at the fit ceiling snapped down to the zoom step', async ({ page }, testInfo) => {
-        test.skip(isFlowViewport(testInfo), 'below 768px the stage is not scaled, so there is no fit to hand over');
-        await openPage(page);
-
-        const atProject = await fitCeiling(page);
-
-        test.skip(
-            atProject.atCeiling.percent < SETTINGS.zoomPercent + ZOOM_STEP,
-            'the fit leaves under one zoom step of headroom here, so the override is not distinguishable from the stored preference',
-        );
-
-        expectOpenedAtSnappedCeiling(atProject, 'project viewport');
-    });
-
-    // At 1920x1080 the headroom is 140, already a multiple of the step, so the floor
-    // is an identity and a broken snap reads green there; at 1366x768 it is 100, which
-    // leaves no headroom at all and the case above skips. Neither project can observe
-    // the snap. This viewport is the fixture that makes it observable; it is scoped
-    // here rather than added as a project, which would multiply every other case in
-    // both spec files by a run.
-    test.describe('at a fit headroom that is not a multiple of the zoom step', () => {
-        test.use({ viewport: { width: 1600, height: 982 } });
-
-        test('opens the board at the fit ceiling snapped down to the zoom step', async ({ page }, testInfo) => {
-            test.skip(isFlowViewport(testInfo), 'below 768px the stage is not scaled, so there is no fit to hand over');
-            await openPage(page);
-
-            const fit = await fitCeiling(page);
-
-            expect(fit.atCeiling.percent % ZOOM_STEP, 'the 1600x982 fixture stopped leaving a fractional headroom, so nothing here exercises the snap').not.toBe(0);
-            expectOpenedAtSnappedCeiling(fit, '1600x982');
-        });
-    });
-
     test('starts the session on the first press of the start button', async ({ page }) => {
         await openPage(page, { settings: { ...SETTINGS, method: 'individual' }, playerName: null });
 

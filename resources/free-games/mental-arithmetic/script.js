@@ -359,6 +359,7 @@ const volLabel = $('ma-vol-label');
 const zoomOutBtn = $('ma-zoom-out');
 const zoomInBtn = $('ma-zoom-in');
 const zoomLabel = $('ma-zoom-label');
+const sizeRow = $('ma-size-row');
 const fullscreenBtn = $('ma-fullscreen');
 const viewControls = $('ma-view-controls');
 const viewSettingsBtn = $('ma-view-settings');
@@ -495,7 +496,7 @@ function loadSettings() {
     next.pause_ms = snapToPreset(next.pause_ms, PRESETS.pause_ms);
     next.soundEnabled = stored.soundEnabled !== false;
     next.volumePercent = Math.round(clampInt(stored.volumePercent, 0, 100, DEFAULT_SETTINGS.volumePercent) / 10) * 10;
-    next.zoomPercent = clampInt(stored.zoomPercent, 60, 150, DEFAULT_SETTINGS.zoomPercent);
+    next.zoomPercent = Math.round(clampInt(stored.zoomPercent, ZOOM.min, ZOOM.max, DEFAULT_SETTINGS.zoomPercent) / ZOOM.step) * ZOOM.step;
     // Optional "no repeat" memory for music; -1 (or out of range) means "no
     // previous track", so the first pick is uniform.
     next.lastMusicIndex = Number.isInteger(stored.lastMusicIndex)
@@ -1006,8 +1007,7 @@ function wireFormulaChips(container) {
 // Screen switching.
 // ---------------------------------------------------------------------------
 // One screen is mounted at a time. data-screen drives the shell's scroll mode,
-// the pinned counter and the identity control, so CSS never has to guess which
-// surface the fitter is measuring.
+// the pinned counter and the identity control.
 function setScreen(name) {
     if (appRoot) {
         appRoot.dataset.screen = name;
@@ -1023,7 +1023,6 @@ function showSettings() {
     hideAllStageScreens();
     setScreen('settings');
     updateBackControl(false);
-    clearAutoFitZoom();
     fitStage();
 }
 
@@ -1032,13 +1031,8 @@ function showStage() {
     if (stage) stage.hidden = false;
     setScreen('play');
     updateBackControl(true);
-    armAutoFitZoom();
-    if (stage) stage.style.transition = 'none';
+    measureSession();
     fitStage();
-    if (stage) {
-        void stage.offsetWidth;
-        stage.style.transition = '';
-    }
     shellEl?.focus({ preventScroll: true });
 }
 
@@ -1065,7 +1059,6 @@ function showScreen(name) {
     const map = { countdown: countdownEl, flash: flashEl, answer: answerEl, feedback: feedbackEl, ask: askEl, reveal: revealEl };
     const el = map[name];
     if (el) el.hidden = false;
-    scheduleFit();
 }
 
 // ---------------------------------------------------------------------------
@@ -1085,15 +1078,28 @@ function chainString(example) {
     if (example.op === 'divide') return `${example.a} ÷ ${example.b} = ${example.answer}`;
     const parts = example.terms.map((t, i) => {
         if (i === 0) return String(t);
-        return t < 0 ? ` − ${Math.abs(t)}` : ` + ${t}`;
+        return t < 0 ? ` −\u00a0${Math.abs(t)}` : ` +\u00a0${t}`;
     });
-    return `${parts.join('')} = ${example.answer}`;
+    return `${parts.join('')} =\u00a0${example.answer}`;
+}
+
+const GLYPH_WIDTH = Object.freeze({ ' ': 0.42, '+': 0.9, '−': 0.9, '×': 0.9, '÷': 0.9 });
+
+function digitWidths(text) {
+    return Array.from(text).reduce((sum, glyph) => sum + (GLYPH_WIDTH[glyph] ?? 1), 0);
+}
+
+function measureSession() {
+    const examples = session?.examples ?? [];
+    if (!stage || examples.length === 0) return;
+    const widest = (texts) => Math.max(...texts.map(digitWidths)).toFixed(2);
+    stage.style.setProperty('--ma-chars', widest(examples.flatMap((example) => termParts(example).map(({ text }) => text))));
+    stage.style.setProperty('--ma-answer-chars', widest(examples.map(({ answer }) => String(answer))));
 }
 
 function renderTerm(part) {
     termEl.textContent = part.text;
     termEl.classList.toggle('is-negative', part.negative);
-    termEl.classList.toggle('is-expr', /[×÷]/.test(part.text));
     termEl.classList.remove('is-pop');
     void termEl.offsetWidth;
     termEl.classList.add('is-pop');
@@ -1121,6 +1127,7 @@ function showAbacusImage(host, value, { decorative = false, showDigits = true } 
 function buildDots(count) {
     if (!dotsEl) return;
     dotsEl.innerHTML = '';
+    dotsEl.style.setProperty('--ma-dots', String(count));
     for (let i = 0; i < count; i++) {
         const dot = document.createElement('span');
         dot.className = 'ma-dot';
@@ -1166,6 +1173,7 @@ function updateProgress(index, total) {
 async function runCountdown(my) {
     showScreen('countdown');
     const goText = tr('go', 'Go');
+    countdownEl.style.setProperty('--ma-word', String(goText.length));
     const steps = ['3', '2', '1', goText];
     for (const step of steps) {
         if (my !== runId) return;
@@ -1186,6 +1194,7 @@ async function flashExample(my, example, index, total) {
     if (flashAbacus) flashAbacus.hidden = !withAbacus;
     buildDots(parts.length);
     const gap = Math.min(80, settings.pause_ms * 0.1);
+    flashEl.classList.toggle('has-abacus', withAbacus);
 
     for (let i = 0; i < parts.length; i++) {
         if (my !== runId) return;
@@ -1318,7 +1327,6 @@ async function revealGroupAnswer(my, example, last) {
     if (my !== runId) return;
     showScreen('reveal');
     revealValue.textContent = String(example.answer);
-    revealValue.classList.toggle('is-long', String(example.answer).length >= 4);
     showAbacusImage(revealAbacus, example.answer);
     revealChain.textContent = chainString(example);
     if (revealNextLabel) revealNextLabel.textContent = last ? tr('finish', 'Finish') : tr('nextExample', 'Next example');
@@ -1839,113 +1847,17 @@ async function submitScore(durationSeconds, previousBestScore) {
 }
 
 // ---------------------------------------------------------------------------
-// Zoom + fullscreen.
-//
-// The shell measures, the stage scales, nothing else moves. --game-scale is
-// fit-to-shell times the user's zoom, and the zoom ceiling is recomputed from
-// whatever headroom the fit left over, so zooming in can never push the board
-// past the shell it lives in. Mirrors baraban's board fitter.
+// Size.
 // ---------------------------------------------------------------------------
-const ZOOM = Object.freeze({ min: 60, max: 150, fullscreenMax: 220, step: 10 });
-
-let zoomMaxPercent = ZOOM.max;
-let fitScheduled = false;
-// The session zoom, held apart from settings.zoomPercent on purpose: saveSettings()
-// serialises the whole settings object, so storing it here would persist a fitted
-// (or fullscreen-era) value as the player's own preference.
-let autoFitZoom = null;
-
-function isFlowLayout() {
-    if (!appRoot) return true;
-    return window.getComputedStyle(appRoot).getPropertyValue('--ma-flow').trim() === '1';
-}
-
-function effectiveZoomPercent() {
-    return autoFitZoom ?? settings.zoomPercent;
-}
-
-// Only a player who has never moved the zoom gets the fit handed to them; below
-// the flow breakpoint nothing scales, so an override there would label a board
-// that never changed size.
-function armAutoFitZoom() {
-    if (isFlowLayout()) return;
-    if (settings.zoomPercent !== DEFAULT_SETTINGS.zoomPercent) return;
-    autoFitZoom = zoomMaxPercent;
-}
-
-function clearAutoFitZoom() {
-    autoFitZoom = null;
-}
+const ZOOM = Object.freeze({ min: 50, max: 100, step: 10, leastSide: 480 });
 
 function fitStage() {
     if (!shellEl || !stage) return;
-
-    // Phones run the fluid flow board: scaling a 1000px canvas onto a 360px
-    // screen would leave the keypad untappable, which is what flow removes.
-    if (stage.hidden || isFlowLayout()) {
-        stage.style.setProperty('--game-scale', '1');
-        setStageMargin('0px');
-        zoomMaxPercent = ZOOM.max;
-        clearAutoFitZoom();
-        updateZoomControls();
-        return;
-    }
-
-    const shellStyle = window.getComputedStyle(shellEl);
-    const padX = parseFloat(shellStyle.paddingLeft || '0') + parseFloat(shellStyle.paddingRight || '0');
-    const padY = parseFloat(shellStyle.paddingTop || '0') + parseFloat(shellStyle.paddingBottom || '0');
-    const availW = Math.max(0, shellEl.clientWidth - padX);
-    const availH = Math.max(0, shellEl.clientHeight - padY);
-    // offsetWidth/offsetHeight report the untransformed layout box, so the
-    // intrinsic canvas can be measured without first resetting --game-scale --
-    // which would restart the transition on every fit.
-    const measured = boardEl || stage;
-    const baseW = measured.offsetWidth || 1;
-    const baseH = measured.offsetHeight || 1;
-
-    const maxFitScale = Math.min(availW / baseW, availH / baseH);
-    const fitScale = Math.min(maxFitScale, 1);
-    const headroomPercent = Math.floor((maxFitScale / Math.max(fitScale, 0.0001)) * 100 + 0.0001);
-    const ceiling = document.fullscreenElement ? ZOOM.fullscreenMax : ZOOM.max;
-    zoomMaxPercent = Math.max(ZOOM.min, Math.min(ceiling, headroomPercent));
-
-    if (autoFitZoom !== null) {
-        // Snapped down to the manual step, and never above the containment ceiling.
-        autoFitZoom = Math.max(ZOOM.min, Math.floor(zoomMaxPercent / ZOOM.step) * ZOOM.step);
-    } else {
-        const clamped = Math.min(zoomMaxPercent, Math.max(ZOOM.min, settings.zoomPercent));
-        if (clamped !== settings.zoomPercent) {
-            settings.zoomPercent = clamped;
-            saveSettings();
-        }
-    }
-
-    const finalScale = fitScale * (effectiveZoomPercent() / 100);
-    stage.style.setProperty('--game-scale', finalScale.toFixed(4));
-    // A scaled element keeps its unscaled layout box, which would leave the shell
-    // centring the design height instead of what is actually drawn. Trimming the
-    // difference makes the visual box the layout box.
-    setStageMargin(`${Math.round(baseH * (finalScale - 1))}px`);
+    const box = stage.hidden ? shellEl : boardEl;
+    const sizeable = Math.min(box.clientWidth, box.clientHeight) >= ZOOM.leastSide;
+    if (sizeRow) sizeRow.hidden = !sizeable;
+    stage.style.setProperty('--ma-size', String(sizeable ? settings.zoomPercent / 100 : 1));
     updateZoomControls();
-}
-
-// The stage lives inside the observed shell, so an unconditional write re-sizes the
-// box that triggered the fit. Writing only a changed value lets the loop settle.
-function setStageMargin(value) {
-    if (stage && stage.style.marginBottom !== value) {
-        stage.style.marginBottom = value;
-    }
-}
-
-// Coalesces the observer's notifications into one fit per frame, which is what keeps
-// a layout-triggered resize from re-entering the callback that caused it.
-function scheduleFit() {
-    if (fitScheduled) return;
-    fitScheduled = true;
-    requestAnimationFrame(() => {
-        fitScheduled = false;
-        fitStage();
-    });
 }
 
 function setLabelNum(label, text) {
@@ -1953,35 +1865,15 @@ function setLabelNum(label, text) {
 }
 
 function updateZoomControls() {
-    const percent = effectiveZoomPercent();
+    const percent = settings.zoomPercent;
     setLabelNum(zoomLabel, `${percent}%`);
     if (zoomOutBtn) zoomOutBtn.disabled = percent <= ZOOM.min;
-    if (zoomInBtn) zoomInBtn.disabled = percent >= zoomMaxPercent;
+    if (zoomInBtn) zoomInBtn.disabled = percent >= ZOOM.max;
 }
 
-// A percent above the windowed ceiling is only reachable in fullscreen; it is
-// persisted anyway and clamped back by loadSettings on the next visit.
 function setZoom(percent) {
-    // The fitted value was never stored, so the first manual press has to claim
-    // the control even when it lands on the same number.
-    const wasAutoFit = autoFitZoom !== null;
-    clearAutoFitZoom();
-    const next = Math.min(zoomMaxPercent, Math.max(ZOOM.min, Math.round(percent / ZOOM.step) * ZOOM.step));
-    if (next === settings.zoomPercent && !wasAutoFit) {
-        updateZoomControls();
-        return;
-    }
-    settings.zoomPercent = next;
+    settings.zoomPercent = clampInt(Math.round(percent / ZOOM.step) * ZOOM.step, ZOOM.min, ZOOM.max, DEFAULT_SETTINGS.zoomPercent);
     saveSettings();
-    fitStage();
-}
-
-// The only reset control returns to the fit, not to a literal 100%, so it does
-// not fight the size the session opened at.
-function resetZoom() {
-    settings.zoomPercent = DEFAULT_SETTINGS.zoomPercent;
-    saveSettings();
-    armAutoFitZoom();
     fitStage();
 }
 
@@ -2044,10 +1936,9 @@ function wireViewControls() {
     volDownBtn?.addEventListener('click', () => setVolume(settings.volumePercent - 10));
     volUpBtn?.addEventListener('click', () => setVolume(settings.volumePercent + 10));
 
-    // Zoom controls (unchanged logic)
-    zoomOutBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() - 10));
-    zoomInBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() + 10));
-    zoomLabel?.addEventListener('dblclick', () => resetZoom());
+    zoomOutBtn?.addEventListener('click', () => setZoom(settings.zoomPercent - ZOOM.step));
+    zoomInBtn?.addEventListener('click', () => setZoom(settings.zoomPercent + ZOOM.step));
+    zoomLabel?.addEventListener('dblclick', () => setZoom(ZOOM.max));
     zoomLabel?.setAttribute('title', tr('zoomReset', 'Reset zoom'));
 
     viewCard = initViewControls({
@@ -2056,7 +1947,6 @@ function wireViewControls() {
         panel: zoomGroup,
         fullscreenButton: fullscreenBtn,
         fullscreenTarget,
-        onFullscreenChange: fitStage,
     });
     resultUi = createResultWindow(resultWindow, {
         layerAbove: () => modalLayerIsOpen() || viewCard.isOpen,
@@ -2529,13 +2419,11 @@ function init() {
         }
     });
 
-    // The shell is the measured box, so observe it rather than the window: it
-    // also changes on rotation, on the consent banner dismissal and when the
-    // browser chrome collapses, none of which fire a useful resize.
     if (typeof ResizeObserver !== 'undefined' && shellEl) {
-        new ResizeObserver(scheduleFit).observe(shellEl);
+        const sizeObserver = new ResizeObserver(fitStage);
+        [shellEl, boardEl].forEach((box) => box && sizeObserver.observe(box));
     } else {
-        window.addEventListener('resize', scheduleFit);
+        window.addEventListener('resize', fitStage);
     }
 
     if (typeof ResizeObserver !== 'undefined' && footEl && appRoot) {

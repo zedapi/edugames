@@ -1,26 +1,8 @@
 .free-game-fullscreen {
-    --ma-danger: var(--game-danger);
+    --ma-danger: var(--game-danger-text);
     --game-danger-rgb: 240, 68, 56;
-    /* The shared success green measures 2.6:1 on the white board, and the group
-       answer reveal paints the whole class's number in it — so this page carries
-       a per-theme success token instead. */
-    --game-success: #047857;
-    --game-success-rgb: 4, 120, 87;
-
-    /* =====================================================================
-       TWO SCALES, ONE PAGE.
-
-       The play stage is authored against a FIXED design canvas
-       (--ma-canvas-w × --ma-canvas-h) and fitted to the shell by a single
-       transform on .ma-stage, so its tokens are fixed sizes: a viewport clamp
-       here would fight the fit and reintroduce the clipping this replaces.
-       Only the flow fallback below 768px re-fluidises them.
-
-       Everything outside the canvas — the settings form, the topbar and the
-       modals — is never scaled and keeps the mobile-first clamp scale.
-       ===================================================================== */
-    --ma-canvas-w: 1000px;
-    --ma-canvas-h: 600px;
+    --game-success: #05603a;
+    --game-success-rgb: 5, 96, 58;
 
     --ma-abacus-wood: #d99a55;
     --ma-abacus-wood-edge: #a8682a;
@@ -39,22 +21,13 @@
     --ma-abacus-l4: #f43f5e;
     --ma-abacus-l4-edge: #be123c;
 
-    --fs-flash: 16rem;
-    --fs-flash-expr: 9rem;
-    --fs-countdown: 12rem;
-    --fs-countdown-word: 7rem;
-
-    --fs-answer-input: 2.8rem;
-    --fs-answer-prompt: 1.15rem;
-    --fs-key: 2rem;
     --ma-ink: var(--game-accent-strong);
-    --fs-feedback-icon: 3rem;
-    --fs-feedback-title: 2.2rem;
-    --fs-answer-tile: 2.6rem;
-    --fs-reveal: 9rem;
-    --ma-abacus-h-flash: 300px;
-    --ma-abacus-h-answer: 170px;
-    --fs-feedback-chain: 1.3rem;
+    --ma-ring: var(--color-gray-500);
+    --ma-size: 1;
+    --ma-veil: 255, 255, 255;
+    --ma-veil-near: 0.95;
+    --ma-veil-mid: 0.9;
+    --ma-veil-far: 0.72;
 
     --fs-modal-title: clamp(1.12rem, 3vw, 1.32rem);
     --fs-row-label: clamp(0.8rem, 1.9vw, 0.84rem);
@@ -75,6 +48,32 @@
     --game-success: #34d399;
     --game-success-rgb: 52, 211, 153;
     --ma-ink: var(--color-brand-300);
+    --ma-ring: var(--color-gray-400);
+    --ma-veil: 16, 24, 40;
+    --ma-veil-near: 0.95;
+    --ma-veil-mid: 0.92;
+    --ma-veil-far: 0.82;
+}
+
+html[data-game-bg-active] .free-game-shell {
+    background: radial-gradient(
+        ellipse at center,
+        rgba(var(--ma-veil), var(--ma-veil-near)) 0%,
+        rgba(var(--ma-veil), var(--ma-veil-mid)) 55%,
+        rgba(var(--ma-veil), var(--ma-veil-far)) 100%
+    );
+}
+
+.free-game-fullscreen.free-game-app:fullscreen {
+    background-color: var(--page-bg);
+}
+
+.dark .free-game-fullscreen.free-game-app:fullscreen {
+    background-color: var(--color-gray-900);
+}
+
+#ma-size-row[hidden] ~ #ma-leaderboard-btn {
+    grid-column: 1 / -1;
 }
 
 .free-game-page .leaderboard-status.hidden {
@@ -245,40 +244,9 @@
 
 @media (max-width: 767.98px) {
     .free-game-fullscreen {
-        --ma-flow: 1;
-        --fs-flash: clamp(4rem, 30vmin, 11rem);
-        --fs-flash-expr: clamp(2.4rem, 18vmin, 6rem);
-        --fs-countdown: clamp(4rem, 26vmin, 9rem);
-        --fs-countdown-word: clamp(2.6rem, 16vw, 6rem);
-        --fs-answer-input: clamp(1.9rem, 6.5vw, 2.4rem);
-        --fs-answer-prompt: clamp(0.92rem, 3.6vw, 1.05rem);
-        --fs-key: clamp(1.4rem, 5vw, 1.75rem);
-        --fs-feedback-icon: clamp(2.4rem, 8vmin, 3rem);
-        --fs-feedback-title: clamp(1.4rem, 6vmin, 2.2rem);
-        --fs-feedback-chain: clamp(0.95rem, 3.5vmin, 1.25rem);
         --fs-method-name: clamp(0.8rem, 3.4vw, 0.92rem);
         --ma-pad: 14px;
         --ma-gap: 6px;
-    }
-
-    .free-game-shell {
-        align-items: flex-start;
-        overflow: hidden auto;
-        overscroll-behavior: contain;
-    }
-
-    .free-game-fullscreen {
-        --ma-abacus-h-flash: clamp(100px, 24dvh, 200px);
-        --ma-abacus-h-answer: clamp(110px, 20dvh, 170px);
-        --fs-answer-tile: 2rem;
-    }
-
-    #ma-size-row {
-        display: none;
-    }
-
-    #ma-leaderboard-btn {
-        grid-column: 1 / -1;
     }
 }
 
@@ -309,18 +277,8 @@
 
 @media (hover: none) and (pointer: coarse) {
     .free-game-fullscreen {
-        --fs-key: 1.95rem;
         --ma-chip-h: 46px;
         --ma-chip-h-sm: 44px;
-    }
-}
-
-@media (max-width: 767.98px) and (max-height: 650px) {
-    .free-game-fullscreen {
-        --fs-flash: clamp(3rem, 22vmin, 9rem);
-        --fs-flash-expr: clamp(2.4rem, 15vmin, 6.5rem);
-        --fs-countdown: clamp(4rem, 22vmin, 10rem);
-        --fs-countdown-word: clamp(2.4rem, 14vw, 5.5rem);
     }
 }
 
