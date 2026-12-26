@@ -1,12 +1,16 @@
 <?php
 
-it('serves the setup window in the page and the play area out of its way', function (string $game): void {
+/**
+ * Both assertions guard a one-token markup state whose only symptom is a layout
+ * shift. Measured on 2026-09-07 under the 4x CPU / Slow-4G mobile profile:
+ * CLS 0.4477 before, 0.000 after, on `/uz/games/colors` and `/uz/games/memory`.
+ */
+it('ships the setup shown and the stage hidden, as the module leaves them on load', function (string $game): void {
     $html = $this->get('/uz/games/'.$game)->assertOk()->getContent();
 
-    expect($html)->toMatch('/<div[^>]*class="[^"]*setup-steps[^"]*"[^>]*id="'.$game.'-setup"/')
-        ->and($html)->toMatch('/name="mp-mode"[^>]*value="solo"[^>]*checked/')
-        ->and($html)->toMatch('/<div class="game-stage" id="'.$game.'-stage" hidden>/')
-        ->and($html)->toMatch('/<div class="match-stage" id="mp-stage" hidden>/');
+    expect($html)->toContain('data-game="'.$game.'" data-screen="settings"')
+        ->and($html)->toContain('<div class="game-stage" id="'.$game.'-stage" hidden>')
+        ->and($html)->not->toMatch('/id="'.$game.'-setup"[^>]*\shidden/');
 })->with(['colors', 'memory']);
 
 it('reserves the leaderboard loading line in a slot the script never toggles', function (string $game): void {

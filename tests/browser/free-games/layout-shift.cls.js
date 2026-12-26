@@ -53,7 +53,7 @@ for (const game of GAMES) {
         await page.goto(`/${LOCALE}/games/${game}`, { waitUntil: 'domcontentloaded' });
         await page.locator('[data-free-game-page]').waitFor();
 
-        await expect(page.locator('.setup-steps, .free-game-settings')).toBeVisible();
+        await expect(page.locator('.setup-steps')).toBeVisible();
         await expect(page.locator('#game-play')).toBeAttached();
 
         await page.waitForTimeout(SETTLE_MS);
