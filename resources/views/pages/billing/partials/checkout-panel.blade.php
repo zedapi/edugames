@@ -311,6 +311,7 @@
                             name="promo_code"
                             x-model="promoCode"
                             @input="promoCode = normalizePromoCode($event.target.value); markPromoDirty()"
+                            @keydown.enter.prevent="$refs.promoButton.click()"
                             maxlength="15"
                             autocomplete="off"
                             autocapitalize="characters"
@@ -320,7 +321,7 @@
                             class="checkout-promo__input"
                             placeholder="{{ __('billing.promo_placeholder') }}"
                         >
-                        <button type="button" class="checkout-promo__apply" @click="checkPromo" :disabled="busy || checkingPromo || !promoCode.trim()" aria-label="{{ __('billing.apply_promo') }}">
+                        <button type="button" x-ref="promoButton" class="checkout-promo__apply" @click="checkPromo" :disabled="busy || checkingPromo || !promoCode.trim()" aria-label="{{ __('billing.apply_promo') }}">
                             <span x-show="!checkingPromo" class="inline-flex items-center gap-1.5"><x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ __('billing.apply_promo') }}</span></span>
                             <span x-show="checkingPromo">{{ __('billing.checking') }}</span>
                         </button>
@@ -434,15 +435,15 @@
                     <div class="flex flex-wrap items-end gap-3">
                         <div class="min-w-[min(100%,13.75rem)] flex-1 sm:min-w-[7rem]">
                             <label for="card-number" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.number') }}</label>
-                            <input id="card-number" x-model="cardNumber" :aria-invalid="cardErrorField === 'card_number' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'card_number' ? 'checkout-card-error' : false" @input="cardNumber = formatCardNumber($event.target.value)" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide max-2xsm:px-2 max-2xsm:tracking-tight text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
+                            <input id="card-number" x-model="cardNumber" :aria-invalid="cardErrorField === 'card_number' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'card_number' ? 'checkout-card-error' : false" @input="cardNumber = formatCardNumber($event.target.value)" @keydown.enter.prevent="$refs.cardButton.click()" :readonly="cardLoading" inputmode="numeric" autocomplete="cc-number" maxlength="19" placeholder="8600 0000 0000 0000" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide max-2xsm:px-2 max-2xsm:tracking-tight text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
                         </div>
                         <div class="w-[6.75rem] shrink-0">
                             <label for="card-expiry" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.expiry') }}</label>
-                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
+                            <input id="card-expiry" x-model="cardExpiry" :aria-invalid="cardErrorField === 'expire_date' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'expire_date' ? 'checkout-card-error' : false" @input="cardExpiry = formatExpiry($event.target.value)" @keydown.enter.prevent="$refs.cardButton.click()" :readonly="cardLoading" inputmode="numeric" autocomplete="cc-exp" maxlength="7" placeholder="{{ __('billing.card.expiry_placeholder') }}" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-base tracking-wide text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:text-sm">
                         </div>
                     </div>
 
-                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" class="checkout-primary-button">
+                    <button type="button" x-ref="cardButton" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" class="checkout-primary-button">
                         <span x-show="!cardLoading" class="inline-flex flex-wrap items-center justify-center gap-x-2"><x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />{{ __('billing.card.connect') }}</span>
                         <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                     </button>
@@ -459,10 +460,10 @@
                     </p>
                     <div>
                         <label for="card-otp" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">{{ __('billing.card.otp_label') }}</label>
-                        <input id="card-otp" x-model="smsCode" :aria-invalid="cardErrorField === 'sms_code' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'sms_code' ? 'checkout-card-error' : false" @input="smsCode = $event.target.value.replace(/\D/g, '').slice(0, 8)" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="——————" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-center text-lg font-semibold tracking-[0.4em] text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                        <input id="card-otp" x-model="smsCode" :aria-invalid="cardErrorField === 'sms_code' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'sms_code' ? 'checkout-card-error' : false" @input="smsCode = $event.target.value.replace(/\D/g, '').slice(0, 8)" @keydown.enter.prevent="$refs.codeButton.click()" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="——————" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-center text-lg font-semibold tracking-[0.4em] text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                     </div>
                     <div class="flex gap-2">
-                        <button type="button" @click="verifyCard()" :disabled="cardLoading || restartingCampaign || smsCode.length < 4 || !totalKnown" class="checkout-primary-button flex-1">
+                        <button type="button" x-ref="codeButton" @click="verifyCard()" :disabled="cardLoading || restartingCampaign || smsCode.length < 4 || !totalKnown" class="checkout-primary-button flex-1">
                             <span x-show="!cardLoading" class="inline-flex items-center gap-2"><x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" /><span x-text="payButtonLabel"></span></span>
                             <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                         </button>
@@ -515,7 +516,7 @@
                     <x-menu.icon name="clipboard-list" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.history_title') }}
                 </a>
-                <button type="button" x-show="notice === 'account_changed'" @click="reloadPanel()" class="checkout-ghost-button h-11">
+                <button type="button" x-show="notice === 'account_changed'" @click="reloadPanel(selectedPlan, true)" class="checkout-ghost-button h-11">
                     <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.reload_window') }}
                 </button>

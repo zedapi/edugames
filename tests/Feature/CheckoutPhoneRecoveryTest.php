@@ -478,3 +478,51 @@ it('names the new amount of a refused order in the words of the screen', functio
     ['ru', "259\u{A0}000\u{A0}сум"],
     ['de', "259\u{A0}000\u{A0}UZS"],
 ]);
+
+it('refuses the window itself to an account other than the one its page was made for', function (): void {
+    $this->actingAs($this->buyer);
+    $marker = phoneMarker();
+    $this->get('/uz/checkout/panel?'.http_build_query(['plan' => 'vip', 'account_marker' => $marker]))->assertOk();
+
+    $next = User::factory()->create(['email_verified_at' => now(), 'username' => 'next_buyer']);
+    $this->actingAs($next);
+    session()->forget('billing.selected_plan_code');
+
+    foreach ([$marker, 'forged', ['x']] as $wrong) {
+        $this->withHeader('X-Requested-With', 'XMLHttpRequest')
+            ->get('/uz/checkout/panel?'.http_build_query(['plan' => 'vip', 'account_marker' => $wrong]))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'checkout_account_changed')
+            ->assertSessionMissing('billing.selected_plan_code');
+    }
+
+    $this->get('/uz/checkout/panel?plan=vip')->assertOk();
+});
+
+it('names the account of the page in every window and keeps that page out of shared caches', function (string $page): void {
+    $this->actingAs($this->buyer);
+    $order = phoneClickOrder('vip');
+    if ($page === 'dashboard') {
+        $prepared = phoneClick($order, 0)->assertJsonPath('error', 0);
+        phoneClick($order, 1, ['merchant_prepare_id' => $prepared->json('merchant_prepare_id')])->assertJsonPath('error', 0);
+    }
+    if ($page === 'result') {
+        $order->forceFill(['status' => 'failed'])->save();
+        $order->payment->forceFill(['status' => 'failed'])->save();
+    }
+    $url = $page === 'result' ? '/uz/payments/return/click?intent='.$order->public_id : '/uz/'.$page;
+    $marker = phoneMarker();
+    $answer = $this->get($url)->assertOk();
+    $cache = (string) $answer->headers->get('Cache-Control');
+
+    expect($marker)->not->toBe('')
+        ->and($answer->getContent())->toContain("accountMarker: '{$marker}'")
+        ->and($cache)->toContain('private')
+        ->and($cache)->not->toContain('public')
+        ->and($cache)->not->toContain('s-maxage')
+        ->and($cache)->toMatch('/no-store|no-cache/');
+})->with(['pricing', 'payments', 'dashboard', 'result']);
+
+it('gives a visitor without an account no marker and no window', function (): void {
+    $this->get('/uz/pricing')->assertOk()->assertDontSee('accountMarker', false)->assertDontSee('checkout-dialog-body', false);
+});

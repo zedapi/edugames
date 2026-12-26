@@ -14,9 +14,11 @@
         signInUrl: @js(route('checkout.index', ['locale' => app()->getLocale()])),
         plan: @js($plan),
         autoOpen: @js((bool) $autoOpen),
+        accountMarker: @js(auth()->check() ? \App\Support\Billing\CheckoutAccountMarker::for(auth()->user()) : null),
     })"
     x-on:checkout:open.window="load($event.detail?.plan)"
-    x-on:checkout:reload.window="reload($event.detail?.plan)"
+    x-on:checkout:reload.window="reload($event.detail?.plan, $event.detail?.page)"
+    x-on:checkout:free.window="loadWaiting()"
 >
     <x-ui.modal
         title-id="checkout-modal-title"
@@ -28,8 +30,8 @@
         <div class="checkout-modal-shell">
             <p x-show="loading" class="checkout-modal-shell__status">{{ __('billing.panel_loading') }}</p>
             <div x-show="failed" x-cloak role="alert" class="checkout-modal-shell__status mt-6">
-                <p x-show="!signedOut">{{ __('billing.errors.payment_unavailable') }}</p>
-                <button type="button" x-show="!signedOut" x-on:click="load(requestedPlan)" class="checkout-ghost-button mt-4 h-11">
+                <p x-show="!signedOut && !accountChanged">{{ __('billing.errors.payment_unavailable') }}</p>
+                <button type="button" x-show="!signedOut && !accountChanged" x-on:click="load(requestedPlan)" class="checkout-ghost-button mt-4 h-11">
                     <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.campaign.retry') }}
                 </button>
@@ -37,6 +39,11 @@
                 <a x-show="signedOut" x-cloak :href="signInHref" class="checkout-ghost-button mt-4 h-11">
                     <x-menu.icon name="login" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('auth.sign_in') }}
+                </a>
+                <p x-show="accountChanged" x-cloak>{{ __('billing.errors.account_changed') }}</p>
+                <a x-show="accountChanged" x-cloak :href="signInHref" class="checkout-ghost-button mt-4 h-11">
+                    <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ __('billing.reload_window') }}
                 </a>
             </div>
             <div id="checkout-dialog-body" x-show="!loading && !failed"></div>
@@ -61,6 +68,8 @@
                     requestId: 0,
                     controller: null,
                     signedOut: false,
+                    accountChanged: false,
+                    waitingPlan: null,
                     init() {
                         if (!config.autoOpen) return;
 
@@ -74,21 +83,43 @@
                     get signInHref() {
                         return config.signInUrl + (this.requestedPlan === '' ? '' : '?plan=' + encodeURIComponent(this.requestedPlan));
                     },
-                    reload(plan) {
+                    reload(plan, page = false) {
+                        if (page && config.accountMarker) {
+                            this.requestedPlan = String(plan || '');
+                            window.location.assign(this.signInHref);
+                            return;
+                        }
+
                         this.loaded = false;
 
                         return this.load(plan);
                     },
-                    get paymentRunning() {
+                    get panel() {
                         const panel = this.loaded && document.querySelector('#checkout-dialog-body .checkout-panel');
-                        const state = panel ? window.Alpine.$data(panel) : null;
 
-                        return Boolean(state?.leaving || state?.cardLoading);
+                        return panel ? window.Alpine.$data(panel) : null;
+                    },
+                    get paymentRunning() {
+                        const panel = this.panel;
+
+                        return Boolean(panel?.leaving || panel?.submitting || panel?.cardLoading || panel?.resuming);
+                    },
+                    loadWaiting() {
+                        const plan = this.waitingPlan;
+                        if (plan === null || this.paymentRunning) return;
+
+                        this.waitingPlan = null;
+                        if (this.panel?.notice !== 'charge_unknown') this.reload(plan);
                     },
                     async load(plan) {
-                        if (this.paymentRunning) return;
-
                         const wanted = String(plan || config.plan || '');
+
+                        if (this.paymentRunning) {
+                            this.waitingPlan = wanted === '' || wanted === this.panel.selectedPlan ? null : wanted;
+                            return;
+                        }
+
+                        this.waitingPlan = null;
                         const requestId = ++this.requestId;
 
                         this.controller?.abort();
@@ -96,6 +127,7 @@
                         this.requestedPlan = wanted;
                         this.failed = false;
                         this.signedOut = false;
+                        this.accountChanged = false;
 
                         // A buyer who holds an offer sees a panel narrowed to that offer's plan,
                         // so another plan is fetched rather than refused: the server decides
@@ -111,8 +143,11 @@
                         this.loading = true;
 
                         try {
-                            const url = config.url + (wanted === '' ? '' : '?plan=' + encodeURIComponent(wanted));
-                            const response = await fetch(url, {
+                            const query = new URLSearchParams({
+                                ...(wanted === '' ? {} : { plan: wanted }),
+                                ...(config.accountMarker ? { account_marker: config.accountMarker } : {}),
+                            }).toString();
+                            const response = await fetch(config.url + (query === '' ? '' : '?' + query), {
                                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
                                 credentials: 'same-origin',
                                 signal: controller.signal,
@@ -121,6 +156,11 @@
                             if (requestId !== this.requestId) return;
 
                             this.signedOut = response.status === 401;
+                            this.accountChanged = response.status === 409;
+                            if (this.accountChanged) {
+                                this.loaded = false;
+                                document.getElementById('checkout-dialog-body').replaceChildren();
+                            }
                             if (!response.ok) throw new Error(String(response.status));
 
                             const markup = await response.text();

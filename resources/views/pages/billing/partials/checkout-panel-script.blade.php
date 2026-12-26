@@ -303,7 +303,10 @@
                         this.$watch('cardNumber', () => { this.cardMethodId = null; });
                         this.$watch('cardExpiry', () => { this.cardMethodId = null; });
                         this.$watch('busy', (busy) => {
-                            if (!busy && !this.totalKnown) this.refreshCampaign();
+                            if (busy) return;
+
+                            if (!this.totalKnown) this.refreshCampaign();
+                            window.dispatchEvent(new CustomEvent('checkout:free'));
                         });
                         this.$watch('selectedPlan', () => {
                             this.resetPromoForSelection();
@@ -560,8 +563,8 @@
                             this.resuming = this.leaving;
                         }
                     },
-                    reloadPanel(plan = this.selectedPlan) {
-                        window.dispatchEvent(new CustomEvent('checkout:reload', { detail: { plan } }));
+                    reloadPanel(plan = this.selectedPlan, page = false) {
+                        window.dispatchEvent(new CustomEvent('checkout:reload', { detail: { plan, page } }));
                     },
                     openedFor(code) {
                         if (this.accountChanged) {
@@ -579,7 +582,7 @@
                             return;
                         }
 
-                        if (plan) {
+                        if (plan && !this.busy) {
                             this.selectedPlan = plan.code;
                         }
 
@@ -717,7 +720,7 @@
                         }
                     },
                     async submit(event) {
-                        if (this.busy) return;
+                        if (this.busy || this.showCardForm) return;
 
                         this.submitAttempted = true;
                         this.formMessage = '';
@@ -740,20 +743,20 @@
 
                         this.promoCode = this.normalizePromoCode(this.promoCode);
 
-                        if (this.promoNeedsCheck) {
-                            const shownAmount = this.totalAmount;
-                            if (!await this.checkPromo()) return;
-
-                            if (this.totalAmount > shownAmount) {
-                                this.formError = true;
-                                this.formMessage = this.amountChangedMessage();
-                                this.notify('danger', this.formMessage);
-                                return;
-                            }
-                        }
-
                         this.submitting = true;
                         try {
+                            if (this.promoNeedsCheck) {
+                                const shownAmount = this.totalAmount;
+                                if (!await this.checkPromo() || this.leaving) return;
+
+                                if (this.totalAmount > shownAmount) {
+                                    this.formError = true;
+                                    this.formMessage = this.amountChangedMessage();
+                                    this.notify('danger', this.formMessage);
+                                    return;
+                                }
+                            }
+
                             const payload = await this.postJson(config.checkoutUrl, {
                                 plan_code: this.selectedPlan,
                                 payment_method: this.selectedProvider,

@@ -139,7 +139,7 @@ function modalMarkup(attributes, slot, __) {
         .replace('<slot-of-window>', () => slot);
 }
 
-export function pageMarkup({ locale = 'uz', token = 'live-token', plan = 'vip' } = {}) {
+export function pageMarkup({ locale = 'uz', token = 'live-token', plan = 'vip', marker = 'marker-of-a', opens = null } = {}) {
     const __ = translator(locale);
     const view = read(DIALOG);
     const [, , pushed] = between(view, "@push('modals')", '\n');
@@ -151,8 +151,11 @@ export function pageMarkup({ locale = 'uz', token = 'live-token', plan = 'vip' }
     const behaviour = component.slice(component.indexOf('function billingCheckout(config) {'), component.lastIndexOf('</script>'));
     const wrapper = words(before
         .replace(/@js\(route\('([\w.]+)'[^\n]*\)\)/g, (_, name) => `'${ORIGIN}/${locale}/${ROUTES[name]}'`)
-        .replace('@js($plan)', 'null')
-        .replace('@js((bool) $autoOpen)', 'false'), __);
+        .replace('@js($plan)', opens === null ? 'null' : `'${opens}'`)
+        .replace('@js((bool) $autoOpen)', String(opens !== null))
+        .replace(/accountMarker: @js\([^\n]*\),/, `accountMarker: ${marker === null ? 'null' : `'${marker}'`},`), __);
+
+    if (!wrapper.includes('accountMarker: ')) throw new Error('the window no longer names the account of its page');
 
     return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="${token}">
@@ -285,9 +288,10 @@ export function shop({ locale = 'uz' } = {}) {
     };
 }
 
-export async function openPage(page, server, { locale = 'uz', panel = {}, plan: opened = 'vip' } = {}) {
+export async function openPage(page, server, { locale = 'uz', panel = {}, plan: opened = 'vip', marker = 'marker-of-a' } = {}) {
     server.panel ??= () => panelMarkup({ locale, config: panelConfig(), ...panel });
     server.panels = 0;
+    server.panelMarkers = [];
 
     await page.context().route('**/*', async (route) => {
         const request = route.request();
@@ -307,6 +311,12 @@ export async function openPage(page, server, { locale = 'uz', panel = {}, plan: 
 
         if (url.pathname === `/${locale}/checkout/panel`) {
             server.panels += 1;
+            const asked = url.searchParams.get('account_marker');
+            server.panelMarkers.push(asked);
+            if (asked !== null && asked !== server.account) {
+                return route.fulfill({ status: 409, json: { success: false, code: 'checkout_account_changed', message: 'server words' } });
+            }
+
             const body = await server.panel(url, server.panels);
             if (body === 'drop') return route.abort('connectionreset');
 
@@ -326,14 +336,15 @@ export async function openPage(page, server, { locale = 'uz', panel = {}, plan: 
                 return route.fulfill({ status: 409, json: { success: false, code: 'checkout_account_changed', message: 'server words' } });
             }
 
-            const answer = await (server.answers[key]?.(data, server.count(key)) ?? server.answer(key, data));
+            const answer = (await server.answers[key]?.(data, server.count(key))) ?? server.answer(key, data);
             if (answer === 'drop') return route.abort('connectionreset');
 
             return route.fulfill({ status: answer.status, contentType: 'application/json', body: answer.body === null ? '' : JSON.stringify(answer.body) }).catch(() => {});
         }
 
         if (url.pathname === `/${locale}/start`) return route.fulfill({ contentType: 'text/html', body: '<h1>start</h1>' });
-        if (url.pathname === `/${locale}/window`) return route.fulfill({ contentType: 'text/html', body: pageMarkup({ locale, plan: opened }) });
+        if (url.pathname === `/${locale}/window`) return route.fulfill({ contentType: 'text/html', body: pageMarkup({ locale, plan: opened, marker }) });
+        if (url.pathname === `/${locale}/checkout` && server.freshPage) return route.fulfill({ contentType: 'text/html', body: server.freshPage(url) });
 
         return route.fulfill({ contentType: 'text/html', body: `<h1>${url.pathname}</h1>` });
     });

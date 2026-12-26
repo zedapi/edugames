@@ -397,7 +397,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         Route::get('/checkout', [CheckoutController::class, 'index'])
             ->name('checkout.index');
         Route::get('/checkout/panel', [CheckoutController::class, 'panel'])
-            ->middleware('throttle:billing.checkout_panel')
+            ->middleware(['throttle:billing.checkout_panel', 'checkout.account'])
             ->name('checkout.panel');
         Route::post('/checkout/select', [CheckoutController::class, 'selectPlan'])
             ->middleware(['throttle:billing.checkout', 'impersonation.critical'])

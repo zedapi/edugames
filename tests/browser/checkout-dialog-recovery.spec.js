@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { amount, openPage, openWindow, ORIGIN, panelConfig, panelMarkup, shop, translator } from './support/checkout-window.mjs';
+import { amount, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -412,11 +412,11 @@ test('SEC-02 every price, order and resume request names the account of the wind
     expect(named).toEqual(Object.fromEntries(['checkout/hold', 'checkout/hold/restart', 'checkout/resume', 'checkout/promo', 'checkout'].map((key) => [key, 'marker-of-a'])));
 });
 
-test('SEC-02 an order of another account is not sent again and the window is loaded afresh', async ({ page }) => {
+test('SEC-02 an order of another account is not sent again and a window without a page account is loaded afresh', async ({ page }) => {
     const server = shop({ locale: 'ru' });
     server.provider = stay;
     server.panel = (url, turn) => panelMarkup({ locale: 'ru', token: turn === 1 ? 'live-token' : 'token-of-b', config: panelConfig('click', { accountMarker: turn === 1 ? 'marker-of-a' : 'marker-of-b' }) });
-    await openPage(page, server, { locale: 'ru' });
+    await openPage(page, server, { locale: 'ru', marker: null });
     await openWindow(page);
     await page.waitForTimeout(400);
     const sent = server.posts.length;
@@ -440,10 +440,10 @@ test('SEC-02 an order of another account is not sent again and the window is loa
     await expect.poll(() => server.orders).toEqual([25900000]);
 });
 
-test('SEC-02 closing and opening the window of another account loads it afresh', async ({ page }) => {
+test('SEC-02 closing and opening a window without a page account loads it afresh', async ({ page }) => {
     const server = shop();
     server.panel = (url, turn) => panelMarkup({ config: panelConfig('click', { accountMarker: turn === 1 ? 'marker-of-a' : 'marker-of-b' }) });
-    await openPage(page, server);
+    await openPage(page, server, { marker: null });
     await openWindow(page);
     await close(page);
     server.account = 'marker-of-b';
@@ -483,5 +483,262 @@ test('SEC-03 a window whose price keeps answering for another plan cannot be pai
     await payButton(page).tap();
     await expect(page.locator('.checkout-campaign__lapsed', { hasText: __('billing.campaign.unavailable') })).toBeVisible();
     await expect(payButton(page)).toBeDisabled();
+    expect(server.count('checkout')).toBe(0);
+});
+
+const planOf = (url) => url.searchParams.get('plan') || 'vip';
+const panelFor = (server, extra = {}) => (url) => panelMarkup({ config: panelConfig('click', { initialPlan: planOf(url), accountMarker: server.account, ...extra }) });
+const planName = (page) => page.locator('.checkout-plan-card__name');
+const payOther = (page) => page.locator('[data-pay-other]');
+const shell = (page) => page.locator('.checkout-modal-shell__status[role=alert]');
+const changed = 'Siz endi boshqa hisobdasiz. Oynani qaytadan oching.';
+
+function twoAccounts() {
+    const server = shop();
+    server.provider = stay;
+    server.panel = panelFor(server);
+    server.freshPage = (url) => pageMarkup({ marker: server.account, opens: planOf(url) });
+
+    return server;
+}
+
+async function continueAsNext(page, server, button, plan, name, minor) {
+    await button.tap();
+    await expect(page).toHaveURL(`${ORIGIN}/uz/checkout?plan=${plan}`);
+    await expect(planName(page)).toHaveText(name);
+    await expect(shell(page)).toBeHidden();
+    await expect(notice(page)).toBeHidden();
+    await payButton(page).tap();
+    await expect.poll(() => server.orders).toEqual([minor]);
+    expect(server.posts.at(-1).data).toMatchObject({ plan_code: plan, account_marker: 'marker-of-b' });
+}
+
+test('N1 the first window on a page of another account says so and leads to a window of the new one', async ({ page }) => {
+    const server = twoAccounts();
+    await openPage(page, server);
+    server.account = 'marker-of-b';
+    await page.locator('[data-pay]').tap();
+
+    await expect(shell(page).getByText(changed)).toBeVisible();
+    await expect(shell(page).getByText(__('billing.errors.payment_unavailable'))).toBeHidden();
+    await expect(page.locator('.checkout-panel')).toHaveCount(0);
+    expect(server.panelMarkers).toEqual(['marker-of-a']);
+    expect(server.posts).toEqual([]);
+
+    await continueAsNext(page, server, shell(page).getByRole('link', { name: 'Oynani yangilash' }), 'vip', 'VIP', 25900000);
+});
+
+test('N1 another plan on a page of another account keeps saying so until the page is new', async ({ page }) => {
+    const server = twoAccounts();
+    await openPage(page, server);
+    await openWindow(page);
+    await close(page);
+    server.account = 'marker-of-b';
+    const sent = server.posts.length;
+
+    for (const button of [payOther(page), page.locator('[data-pay]'), payOther(page)]) {
+        await button.tap();
+        await expect(shell(page).getByText(changed)).toBeVisible();
+        await expect(page.locator('.checkout-panel')).toHaveCount(0);
+        await close(page);
+    }
+
+    expect(server.panelMarkers).toEqual(Array(4).fill('marker-of-a'));
+    expect(server.posts.slice(sent).filter((post) => post.key !== 'checkout/hold')).toEqual([]);
+    await payOther(page).tap();
+    await continueAsNext(page, server, shell(page).getByRole('link', { name: 'Oynani yangilash' }), 'premium', 'PREMIUM', 25900000);
+});
+
+test('N1 the button inside a refused window ends in a window of the new account', async ({ page }) => {
+    const server = twoAccounts();
+    await openPage(page, server);
+    await openWindow(page);
+    await page.waitForTimeout(400);
+    server.account = 'marker-of-b';
+    await payButton(page).tap();
+    await expect(notice(page).getByText(changed)).toBeVisible();
+    expect(server.refusedAccounts).toEqual(['checkout']);
+
+    await continueAsNext(page, server, notice(page).getByRole('button', { name: 'Oynani yangilash' }), 'vip', 'VIP', 25900000);
+    expect(server.panels).toBe(2);
+});
+
+test('N1 the first account coming back finds its window working', async ({ page }) => {
+    const server = twoAccounts();
+    await openPage(page, server);
+    server.account = 'marker-of-b';
+    await page.locator('[data-pay]').tap();
+    await expect(shell(page).getByText(changed)).toBeVisible();
+    await close(page);
+    server.account = 'marker-of-a';
+    await page.locator('[data-pay]').tap();
+    await expect(total(page)).toHaveText("259 000 so'm");
+    await expect(shell(page)).toBeHidden();
+});
+
+test('N1 a page without an account asks for its window as before', async ({ page }) => {
+    const server = twoAccounts();
+    server.account = 'marker-of-b';
+    await openPage(page, server, { marker: null });
+    await openWindow(page);
+    expect(server.panelMarkers).toEqual([null]);
+    await payButton(page).tap();
+    await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+function held() {
+    let release;
+    const answer = new Promise((resolve) => { release = resolve; });
+
+    return { answer: () => answer, release };
+}
+
+test('N2 an unfinished payment cannot be continued while a pressed order checks its promo', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    const promo = held();
+    server.answers['checkout/promo'] = promo.answer;
+    const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+    await openPage(page, server, { panel: { config: panelConfig('click', { pending }) } });
+    await openWindow(page);
+    await typePromo(page, 'PHONE30');
+    await payButton(page).tap();
+    await expect.poll(() => server.count('checkout/promo')).toBe(1);
+    await expect(resume(page)).toBeDisabled();
+    await page.evaluate(() => window.Alpine.$data(document.querySelector('.checkout-panel')).resumePending());
+    promo.release(undefined);
+
+    await expect.poll(() => server.count('checkout')).toBe(1);
+    expect(server.count('checkout/resume')).toBe(0);
+});
+
+test('N2 a payment the widget took stops the order whose promo is being checked', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    const promo = held();
+    server.answers['checkout/promo'] = promo.answer;
+    server.answers.checkout = () => ({ status: 200, body: { checkout: { type: 'widget', url: 'https://my.click.uz/x', payload: {} } } });
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await page.evaluate(() => { window.createPaymentRequest = (payload, done) => { window.__done = done; }; });
+    await payButton(page).tap();
+    await expect(payButton(page)).toBeEnabled();
+    await typePromo(page, 'PHONE30');
+    await payButton(page).tap();
+    await expect.poll(() => server.count('checkout/promo')).toBe(1);
+    await page.route('**/uz/payments', stay);
+    await page.evaluate(() => window.__done({ status: 2 }));
+    promo.release({ status: 200, body: server.price({ plan_code: 'vip', payment_method: 'click', promo_code: 'PHONE30' }) });
+    await page.waitForTimeout(400);
+
+    expect(server.count('checkout')).toBe(1);
+});
+
+const ways = {
+    order: { key: 'checkout', press: (page) => payButton(page).tap() },
+    'order whose promo is checked': { key: 'checkout/promo', press: async (page) => { await typePromo(page, 'PHONE30'); await payButton(page).tap(); } },
+    'unfinished payment': { key: 'checkout/resume', press: (page) => resume(page).tap() },
+};
+
+for (const [name, way] of Object.entries(ways)) {
+    test(`N3 another plan waits for a running ${name} and is loaded when it fails`, async ({ page }) => {
+        const server = shop();
+        const running = held();
+        server.answers[way.key] = running.answer;
+        const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+        server.panel = panelFor(server, { pending });
+        await openPage(page, server);
+        await openWindow(page);
+        await way.press(page);
+        await expect.poll(() => server.count(way.key)).toBe(1);
+        await close(page);
+        await payOther(page).tap();
+        await page.waitForTimeout(300);
+
+        expect(server.panels).toBe(1);
+        await expect(planName(page)).toHaveText('VIP');
+        await expect(payButton(page)).toBeDisabled();
+
+        running.release({ status: 422, body: { message: 'x', errors: { payment: [{ message: 'x' }] } } });
+        await expect(planName(page)).toHaveText('PREMIUM');
+        await expect(payButton(page)).toBeEnabled();
+        expect(server.panels).toBe(2);
+        expect(server.count('checkout')).toBe(way.key === 'checkout' ? 1 : 0);
+    });
+}
+
+test('N3 the provider page that opens is the one of the plan on the screen', async ({ page }) => {
+    const server = shop();
+    const running = held();
+    server.answers.checkout = running.answer;
+    server.panel = panelFor(server);
+    await openPage(page, server);
+    await openWindow(page);
+    await payButton(page).tap();
+    await expect.poll(() => server.count('checkout')).toBe(1);
+    await close(page);
+    await payOther(page).tap();
+    await page.waitForTimeout(300);
+    await expect(planName(page)).toHaveText('VIP');
+    running.release(undefined);
+    await expect(page).toHaveURL('https://my.click.uz/services/pay');
+    expect(server.panels).toBe(1);
+});
+
+test('N3 the same plan opened again during a request keeps its window and its answer', async ({ page }) => {
+    const server = shop();
+    const running = held();
+    server.answers.checkout = running.answer;
+    server.panel = panelFor(server);
+    await openPage(page, server);
+    await openWindow(page);
+    await payButton(page).tap();
+    await expect.poll(() => server.count('checkout')).toBe(1);
+    await close(page);
+    await payOther(page).tap();
+    await close(page);
+    await page.locator('[data-pay]').tap();
+    running.release({ status: 422, body: { message: 'x', errors: { payment: [{ message: 'bank says no' }] } } });
+    await expect(dialog(page).getByText('bank says no').first()).toBeVisible();
+    await page.waitForTimeout(200);
+    await expect(planName(page)).toHaveText('VIP');
+    expect(server.panels).toBe(1);
+});
+
+test('N3 a charge without an answer stays on the screen before another plan', async ({ page }) => {
+    const server = shop();
+    const running = held();
+    server.answers['checkout/card/verify'] = running.answer;
+    server.panel = (url) => panelMarkup({ config: panelConfig('click_card', { initialPlan: planOf(url) }) });
+    await openPage(page, server);
+    await openWindow(page);
+    await page.locator('#card-number').fill('8600000000000000');
+    await page.locator('#card-expiry').fill('1230');
+    await page.getByRole('button', { name: __('billing.card.connect') }).tap();
+    await page.locator('#card-otp').fill('12345');
+    await page.locator('button[\\@click="verifyCard()"]').tap();
+    await expect.poll(() => server.count('checkout/card/verify')).toBe(1);
+    await close(page);
+    await payOther(page).tap();
+    running.release('drop');
+    await expect(notice(page).getByText(__('billing.errors.charge_unknown'))).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(server.panels).toBe(1);
+
+    await close(page);
+    await payOther(page).tap();
+    await expect(planName(page)).toHaveText('PREMIUM');
+});
+
+test('N4 Enter in the promo field checks the code and does not order', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await typePromo(page, 'PHONE30');
+    await page.keyboard.press('Enter');
+    await expect(total(page)).toHaveText("181 300 so'm");
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    expect(server.count('checkout/promo')).toBeGreaterThan(0);
     expect(server.count('checkout')).toBe(0);
 });

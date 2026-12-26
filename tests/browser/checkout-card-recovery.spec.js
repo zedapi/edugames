@@ -427,3 +427,67 @@ test('SEC-06 a new code waits a minute and the wait survives Back', async ({ pag
     });
     expect(await page.evaluate(() => window.__timer !== null && window.__cleared.includes(window.__timer))).toBe(true);
 });
+
+test('N4 Enter connects the card and confirms the code, never orders', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await page.locator('#card-number').tap();
+    await page.keyboard.type('8600');
+    await page.keyboard.press('Enter');
+    await expect(cardError(page)).toHaveText(__('billing.card.invalid_number'));
+    await expect(page.locator('#card-number')).toBeFocused();
+    await page.keyboard.type('000000000000');
+    await page.keyboard.press('Enter');
+    await expect(cardError(page)).toHaveText(__('billing.card.invalid_expiry'));
+    expect(server.count('checkout/card/request')).toBe(0);
+
+    await expect(page.locator('#card-expiry')).toBeFocused();
+    await page.keyboard.type('1230');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#card-otp')).toBeFocused();
+    await page.keyboard.type('123');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    expect(server.count('checkout/card/verify')).toBe(0);
+
+    await page.keyboard.type('45');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => server.charges).toEqual([25900000]);
+    expect(server.count('checkout')).toBe(0);
+    expect(server.count('checkout/card/request')).toBe(1);
+});
+
+test('N4 the hidden form of the card way is never sent as an order', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await expect(connect(page)).toBeEnabled();
+    await page.evaluate(() => document.querySelector('.checkout-order').requestSubmit());
+    await page.waitForTimeout(300);
+    expect(server.count('checkout')).toBe(0);
+});
+
+test('N5 the card cannot be edited while its code is asked for', async ({ page }) => {
+    const server = shop();
+    let release;
+    server.answers['checkout/card/request'] = () => new Promise((resolve) => { release = resolve; });
+    await openPage(page, server);
+    await openWindow(page);
+    await typeCard(page);
+    await connect(page).tap();
+    await expect.poll(() => server.count('checkout/card/request')).toBe(1);
+
+    for (const [field, value] of [['#card-number', '8600 0000 0000 0000'], ['#card-expiry', '12/30']]) {
+        await page.locator(field).focus();
+        await page.keyboard.press('End');
+        await page.keyboard.press('Backspace');
+        await page.keyboard.type('9');
+        await expect(page.locator(field)).toHaveValue(value);
+    }
+
+    release(server.refuse('card_number', 'x'));
+    await expect(page.locator('#card-number')).toBeFocused();
+    await expect(page.locator('#card-number')).toBeEditable();
+    await expect(page.locator('#card-expiry')).toBeEditable();
+});
