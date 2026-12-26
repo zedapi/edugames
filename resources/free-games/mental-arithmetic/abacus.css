@@ -206,14 +206,6 @@
     outline: none;
 }
 
-html[data-game-bg-active] .free-game-app[data-screen="abacus"] .free-game-shell {
-    background: radial-gradient(ellipse at center, rgb(255 255 255 / 95%), rgb(255 255 255 / 90%) 55%, rgb(255 255 255 / 72%));
-}
-
-html.dark[data-game-bg-active] .free-game-app[data-screen="abacus"] .free-game-shell {
-    background: radial-gradient(ellipse at center, rgb(16 24 40 / 95%), rgb(16 24 40 / 92%) 55%, rgb(16 24 40 / 82%));
-}
-
 .ma-abacus-panel {
     --ma-abacus-beside: 0;
     display: grid;
