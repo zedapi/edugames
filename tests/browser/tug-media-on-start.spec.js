@@ -92,6 +92,7 @@ test('Start plays the film once and prepares both sounds', async ({ page }) => {
     expect(await rope(page)).toEqual({ shown: true, paused: false, sources: 1 });
     expect(requested.filter((file) => file === 'main.mp4')).toHaveLength(1);
     expect(requested.filter((file) => FEEDBACK.includes(file)).sort()).toEqual(FEEDBACK);
+    expect(requested.indexOf('main.mp4')).toBeGreaterThan(Math.max(...FEEDBACK.map((file) => requested.indexOf(file))));
     expect(requested.filter((file) => file.startsWith('win_'))).toEqual([]);
 });
 
@@ -193,13 +194,42 @@ for (const [name, settings, soundOn] of [['muted', { isMuted: true }, '#audioTog
     });
 }
 
-test('the still stays behind a film that has not answered, and nobody is read a nameless video', async ({ page }) => {
+const changedShare = (page, shots) => page.evaluate(async (urls) => {
+    const [before, after] = await Promise.all(urls.map(async (url) => {
+        const image = await createImageBitmap(await (await fetch(url)).blob());
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        context.drawImage(image, 0, 0);
+
+        return context.getImageData(0, 0, image.width, image.height).data;
+    }));
+    let changed = 0;
+
+    for (let i = 0; i < before.length; i += 4) {
+        changed += Math.max(...[0, 1, 2].map((channel) => Math.abs(before[i + channel] - after[i + channel]))) > 24 ? 1 : 0;
+    }
+
+    return changed / (before.length / 4);
+}, shots.map((shot) => `data:image/png;base64,${shot.toString('base64')}`));
+
+test('the still stays on screen when the browser drops the poster of a film that has not answered', async ({ page }) => {
     await page.route(CLIP, () => {});
     await openRound(page);
 
-    // Safari drops the poster on play(), so the still has to be the element's own background.
-    expect(await page.locator('#ropeVideo').evaluate((video) => getComputedStyle(video).backgroundImage)).toMatch(/\/main-still\.[0-9a-f]{8}\.webp"\)$/);
+    const film = page.locator('#ropeVideo');
+    const withPoster = await film.screenshot();
+    // Safari drops the poster on play(), so the element's own background has to show the same still in the same place.
+    await film.evaluate((video) => video.removeAttribute('poster'));
+    await page.waitForTimeout(200);
+
+    expect(await changedShare(page, [withPoster, await film.screenshot()])).toBeLessThan(0.03);
+});
+
+test('the film is neither read out nor a stop of the keyboard', async ({ page }) => {
+    await openRound(page);
+
     await expect(page.locator('#ropeContainer')).toHaveAttribute('aria-hidden', 'true');
+    // Firefox makes every video a Tab stop.
+    await expect(page.locator('#ropeVideo')).toHaveAttribute('tabindex', '-1');
 });
 
 test('a film that failed is asked for again in the next round', async ({ page }) => {

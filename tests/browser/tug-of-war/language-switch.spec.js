@@ -540,6 +540,8 @@ test('the flag and its menu are in the Tab loop of the setup dialog', async ({ p
     await expect.poll(() => focusedName(page)).not.toBe('');
     const first = await focusedName(page);
     const flag = page.locator('#langToggle');
+    // Unanswered, the cookie notice is part of the loop: tug-cookie-notice.spec.js.
+    await page.locator('[data-cookie-consent="accept"]').click();
 
     const forward = await tabUntil(page, 'langToggle');
     expect(forward).toContain('demo-about__summary');

@@ -347,7 +347,7 @@ class TugOfWarGame {
     });
   }
 
-  setSetupStatusMessage(message = "", tone = "warning") {
+  setSetupStatusMessage(message = "", tone = "warning", { reveal = true } = {}) {
     const hint = this.elements.setupStatusHint;
     if (!hint) return;
 
@@ -355,6 +355,8 @@ class TugOfWarGame {
     hint.hidden = text === "";
     hint.textContent = text;
     hint.dataset.tone = tone;
+
+    if (text && reveal) window.requestAnimationFrame(() => hint.scrollIntoView({ block: "nearest" }));
   }
 
   setPromptType(side, kind) {
@@ -452,6 +454,7 @@ class TugOfWarGame {
 
     const onViewportChange = () => this.scheduleViewportRefresh();
     window.addEventListener("resize", onViewportChange);
+    window.addEventListener("resize", () => this.keepTypedTeamNameInView());
     window.addEventListener("orientationchange", onViewportChange);
 
     // The cookie banner widens --gvc-reserve from JS, which changes the shell's
@@ -510,6 +513,12 @@ class TugOfWarGame {
       touch.clientY >= rect.top &&
       touch.clientY <= rect.bottom
     );
+  }
+
+  keepTypedTeamNameInView() {
+    if (document.activeElement?.matches("#startScreen .team-box input")) {
+      document.activeElement.scrollIntoView({ block: "nearest" });
+    }
   }
 
   scheduleViewportRefresh() {
@@ -1220,7 +1229,7 @@ class TugOfWarGame {
     });
 
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Tab" && this.isSetupDialogOpen()) {
+      if (event.key === "Tab" && this.isSetupDialogOpen() && !this.isGuestGateOpen()) {
         this.trapSetupDialogFocus(event);
       }
     });
@@ -1229,6 +1238,10 @@ class TugOfWarGame {
     this.updateVolumeControls();
     this.updateZoomControls();
     this.syncViewControlsMode();
+  }
+
+  isGuestGateOpen() {
+    return document.body.classList.contains("guest-gate-open");
   }
 
   isSetupDialogOpen() {
@@ -1276,7 +1289,10 @@ class TugOfWarGame {
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     const active = document.activeElement;
-    const flags = this.setupDialogLanguageElements();
+    const flags = [
+      ...this.setupDialogLanguageElements(),
+      ...document.querySelectorAll("#cookieConsentBanner:not([hidden]) :is(a, button)"),
+    ];
     const flagIndex = flags.indexOf(active);
 
     if (flagIndex !== -1) {
@@ -1285,7 +1301,7 @@ class TugOfWarGame {
       return;
     }
 
-    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+    if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
       event.preventDefault();
       (flags[flags.length - 1] || last).focus();
       return;
@@ -1311,10 +1327,13 @@ class TugOfWarGame {
     screen.setAttribute("aria-hidden", "false");
     screen.style.display = "flex";
     document.body.classList.add("tug-modal-open");
+    window.edugamesCookieConsent?.place("over", this.elements.startModalContent);
 
     window.requestAnimationFrame(() => {
+      if (this.isGuestGateOpen()) return;
+
       const first = this.setupDialogFocusableElements()[0];
-      (first || this.elements.startModalContent)?.focus();
+      (first || this.elements.startModalContent)?.focus({ preventScroll: true });
     });
   }
 
@@ -1330,6 +1349,7 @@ class TugOfWarGame {
     screen.setAttribute("aria-hidden", "true");
     screen.setAttribute("inert", "");
     document.body.classList.remove("tug-modal-open");
+    window.edugamesCookieConsent?.place("away");
 
     if (restoreFocus && this.setupReturnFocus instanceof HTMLElement && document.contains(this.setupReturnFocus)) {
       this.setupReturnFocus.focus();
@@ -3877,7 +3897,7 @@ class TugOfWarGame {
   reportEarlierResultFailure() {
     this.earlierResultFailed = true;
     this.renderResultSaveNotice();
-    this.setSetupStatusMessage?.(i18n.t("resultEarlierFailed"), "warning");
+    this.setSetupStatusMessage?.(i18n.t("resultEarlierFailed"), "warning", { reveal: false });
   }
 
   flushResultOutbox() {
