@@ -35,6 +35,10 @@ return [
     'published' => 'Veröffentlicht',
     'no_posts_title' => 'Noch keine Artikel',
     'no_posts_text' => 'Neue Artikel erscheinen hier nach der Veröffentlichung.',
+    'game_card' => [
+        'heading' => 'Im Unterricht ausprobieren',
+        'action' => 'Spiel öffnen',
+    ],
     'related_posts' => 'Ähnliche Beiträge',
     'written_by' => 'Geschrieben von',
     'minute_read' => '1 Min. Lesezeit',

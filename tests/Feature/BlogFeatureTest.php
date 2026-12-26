@@ -7,11 +7,17 @@ use App\Models\BlogPost;
 use App\Models\BlogPostView;
 use App\Models\MediaAsset;
 use App\Models\User;
+use App\Support\Localization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
+
+function blogGameKey(string $path): string
+{
+    return (string) array_search($path, config('edugames.blog.game_links'), true);
+}
 
 it('shows only published posts for the active locale and category', function () {
     $author = User::factory()->create();
@@ -464,6 +470,66 @@ it('titles the blog index for search in each language and keeps the visible head
     ['de', 'Blog für Lehrkräfte: Unterricht, Methodik und Spiele'],
     ['es', 'Blog para docentes: clases, metodología y juegos'],
 ]);
+
+it('links every mapped article to a page a guest can open in each language', function (string $locale): void {
+    $author = User::factory()->create();
+
+    foreach (config('edugames.blog.game_links') as $translationKey => $path) {
+        $post = createBlogPost($author, ['translation_key' => $translationKey, 'locale' => $locale, 'slug' => 'post-'.Str::lower($translationKey)]);
+        $href = Localization::path($path, $locale);
+
+        $html = $this->get('/'.$locale.'/blog/'.$post->slug)->assertOk()->getContent();
+        preg_match('/<a href="([^"]*)" class="blog-game-card.*?<\/a>/s', $html, $card);
+
+        expect($card[1] ?? null)->toBe($href)
+            ->and($card[0])->toContain(e(trans('blog.game_card.action', [], $locale)))
+            ->and($card[0])->not->toContain('seo.pages.')
+            ->and($html)->toContain(e(trans('blog.game_card.heading', [], $locale)));
+
+        $this->get($href)->assertOk();
+    }
+})->with(['uz', 'ru', 'en', 'de', 'es']);
+
+it('takes the card text from the strings the target page already uses', function (): void {
+    $author = User::factory()->create();
+    $hub = createBlogPost($author, ['translation_key' => blogGameKey('/games/baraban'), 'locale' => 'ru', 'slug' => 'hub']);
+    $demo = createBlogPost($author, ['translation_key' => blogGameKey('/games/tug-of-war/math'), 'locale' => 'ru', 'slug' => 'demo']);
+
+    $this->get('/ru/blog/'.$hub->slug)->assertOk()
+        ->assertSee(trans('seo.pages.games_baraban_hub.title', [], 'ru'))
+        ->assertSee(trans('seo.pages.games_baraban_hub.description', [], 'ru'));
+    $this->get('/ru/blog/'.$demo->slug)->assertOk()
+        ->assertSee(trans('games.tug_of_war_title', ['title' => 'Математика'], 'ru'))
+        ->assertSee('Демо-игра по арифметическим действиям, логическим заданиям и сравнению чисел.');
+});
+
+it('shows no game card on a post outside the map', function (): void {
+    $post = createBlogPost(User::factory()->create(), ['slug' => 'no-card']);
+
+    $this->get('/uz/blog/'.$post->slug)->assertOk()
+        ->assertDontSee('blog-game-card', false)
+        ->assertDontSee(trans('blog.game_card.heading', [], 'uz'));
+});
+
+it('names the platform author with a job title and keeps any other author as is', function (): void {
+    $platform = User::factory()->create(['name' => 'Platform | Account']);
+    $other = User::factory()->create(['name' => 'Boshqa | Muallif']);
+    config()->set('edugames.blog.platform_author.id', (int) $platform->getKey());
+
+    $own = createBlogPost($platform, ['slug' => 'own-post']);
+    $foreign = createBlogPost($other, ['slug' => 'foreign-post']);
+
+    $author = function (string $slug): array {
+        $html = $this->get('/uz/blog/'.$slug)->assertOk()->getContent();
+        preg_match_all('/<script type="application\/ld\+json">(.*?)<\/script>/s', $html, $blocks);
+
+        return collect($blocks[1])->map(fn (string $json): mixed => json_decode($json, true))
+            ->firstWhere('@type', 'Article')['author'];
+    };
+
+    expect($author->call($this, $own->slug))->toBe(['@type' => 'Person', 'name' => 'Qobilbek', 'jobTitle' => 'CEO'])
+        ->and($author->call($this, $foreign->slug))->toBe(['@type' => 'Person', 'name' => 'Boshqa | Muallif']);
+});
 
 function createBlogCategory(User $author, array $overrides = []): BlogCategory
 {

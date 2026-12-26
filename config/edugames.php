@@ -793,6 +793,27 @@ return [
         'owner_id' => 2,
     ],
 
+    'blog' => [
+        'platform_author' => [
+            'id' => (int) env('BLOG_PLATFORM_AUTHOR_ID', 2),
+            'name' => 'Qobilbek',
+            'job_title' => 'CEO',
+        ],
+        'game_links' => [
+            '01M9040CP2XRH8N1H92R3Y4WGR' => '/games',
+            '01M9040CPJVXYW0CSFJ388M1MM' => '/games/true-false',
+            '01M905QBBS506TPMPJ11C9EB8F' => '/games/tug-of-war',
+            '01M905QBC3QWKG4BX0Q3C5KS6T' => '/games/true-false',
+            '01M9075710GHJK9D01C4V9H720' => '/games/tug-of-war/math',
+            '01M907571JY6X2BNSKQEXP8AME' => '/games/tug-of-war/en',
+            '01M907572YH1H9T8FE17XVNWH8' => '/games/speed-reading',
+            '01M908EA60X7VP066YFV89ZWXH' => '/games',
+            '01M90913BQNGTKP54K2S0TBKX4' => '/games/baraban',
+            '01M909DTP2HWFPZZQG088HHEQC' => '/games',
+            '01M909DTP6AAEE00BE0KCC96JC' => '/games/true-false',
+        ],
+    ],
+
     'brevo' => [
         'api_url' => 'https://api.brevo.com/v3/smtp/email',
         'api_key' => env('BREVO_API_KEY'),

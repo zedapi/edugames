@@ -35,6 +35,10 @@ return [
     'published' => 'Published',
     'no_posts_title' => 'No articles yet',
     'no_posts_text' => 'New articles will appear here after publication.',
+    'game_card' => [
+        'heading' => 'Try it in class',
+        'action' => 'Open the game',
+    ],
     'related_posts' => 'Related posts',
     'written_by' => 'Written by',
     'minute_read' => '1 min read',
