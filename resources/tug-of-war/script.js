@@ -2794,7 +2794,8 @@ class TugOfWarGame {
 
     this.renderTextWithMath(problemTextEl, quiz.question, { displayAuto: true });
     this.markQuestionLanguage(problemTextEl, true);
-    this.elements[`${side}ProblemBox`]?.scrollTo(0, 0);
+    const problemBox = this.elements[`${side}ProblemBox`];
+    if (problemBox) problemBox.scrollTop = 0;
     this.autoFitProblemText(side);
 
     const options = this.buildAnswerOptions(quiz);
