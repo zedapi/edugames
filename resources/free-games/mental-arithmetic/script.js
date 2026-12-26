@@ -92,6 +92,7 @@ const TEXT = Object.freeze({
     decimalMark: '.',
     toStages: 'Stages',
     toSetup: 'Back to setup',
+    settingsName: 'Settings',
     roundBlocked: 'Secure game start failed. Please reload and try again.',
     ...(FREE_GAME_CONFIG.i18n || {}),
 });
@@ -1483,6 +1484,8 @@ function finishSession(my) {
     if (nextBtn) nextBtn.hidden = !upcoming;
     const againBtn = $('ma-again-btn');
     againBtn?.classList.toggle('game-result__action--main', !upcoming);
+    const wayBack = $('ma-to-settings-label');
+    if (wayBack) wayBack.textContent = session?.stage ? tr('toStages', 'Stages') : tr('settingsName', 'Settings');
 
     renderReview(individual);
     setNewRecordText(false);

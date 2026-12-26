@@ -111,6 +111,7 @@
         'decimalMark' => $decimalMark,
         'toStages' => __($ma.'.to_stages'),
         'toSetup' => __($ma.'.to_setup'),
+        'settingsName' => __('game_shell.settings_title'),
         'roundBlocked' => __('games.free_games.flags.start_failed'),
     ];
     $resultFacts = [
@@ -498,7 +499,7 @@
                 </button>
                 <button class="game-result__action" id="ma-to-settings-btn" type="button">
                     <x-menu.icon name="list" aria-hidden="true" />
-                    <span>{{ __($ma.'.to_stages') }}</span>
+                    <span id="ma-to-settings-label">{{ __($ma.'.to_stages') }}</span>
                 </button>
             </x-slot:actions>
 
