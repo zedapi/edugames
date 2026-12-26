@@ -935,12 +935,17 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
 }
 
 @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
-  body:has(.view-controls--card) .game-result {
+  body:has(.view-controls--card) .game-result:not(.game-result--film) {
     --result-pad-bottom: 8px;
     --result-pad-inline: 56px;
   }
 
-  body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
+  body .game-result.game-result--film {
+    --result-pad-bottom: 56px;
+    --result-pad-inline: 8px;
+  }
+
+  body:has(.game-result:not(.game-result--film, [hidden])) .view-controls.view-controls--card {
     --gvc-size: 44px;
     --gvc-size-sm: 44px;
     --gvc-offset-inline: max(8px, env(safe-area-inset-left));
@@ -950,20 +955,104 @@ body:has(.game-result:not([hidden])) .view-controls.view-controls--card {
     flex-flow: column nowrap;
   }
 
-  body:has(.game-result:not([hidden])) .view-controls--card .view-group--primary {
+  body:has(.game-result:not(.game-result--film, [hidden])) .view-controls--card .view-group--primary {
     flex-direction: column;
   }
 
-  body:has(.game-result:not([hidden])) .view-controls.view-controls--card .view-controls-panel {
+  body:has(.game-result:not(.game-result--film, [hidden])) .view-controls.view-controls--card .view-controls-panel {
     bottom: 8px;
     left: calc(var(--gvc-offset-inline) + var(--gvc-size) + 8px);
     max-height: calc(100dvh - 16px);
   }
 
-  body:has(.game-result:not([hidden])) .view-controls--card .lang-menu {
+  body:has(.game-result:not(.game-result--film, [hidden])) .view-controls--card .lang-menu {
     bottom: 0;
     inset-inline: calc(100% + var(--gvc-gap)) auto;
     transform-origin: bottom left;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .game-result--film .game-result__window {
+    grid-template-columns: minmax(0, 1fr) var(--result-film-width, 30vw) minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  .game-result--film .game-result__summary,
+  .game-result--film .game-result__choices {
+    padding-inline: clamp(8px, 1.6vw, 16px);
+  }
+
+  .game-result--film .game-result__choices {
+    grid-column: 3;
+  }
+
+  .game-result--film .game-result__actions {
+    grid-auto-rows: 1fr;
+  }
+
+  .game-result--film .game-result__link {
+    gap: 6px;
+    padding-inline: 4px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 799.98px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  body .game-result.game-result--film {
+    --result-pad-bottom: 8px;
+  }
+
+  .game-result--film .game-result__summary {
+    margin-bottom: 48px;
+  }
+
+  .game-result--film .game-result__team {
+    padding-inline: 4px;
+  }
+
+  .game-result--film .game-result__team-name {
+    font-size: 13px;
+  }
+
+  .game-result--film .game-result__actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .game-result--film .game-result__action {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 44px;
+    padding-block: 4px;
+  }
+
+  .game-result--film .game-result__link {
+    gap: 4px;
+    padding-inline: 0;
+    font-size: 13px;
+  }
+
+  .game-result--film .game-result__link svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 659.98px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .game-result--film .game-result__title {
+    font-size: 20px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (min-height: 350px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .game-result--film[data-tone='won'] .game-result__trophy {
+    display: block;
+  }
+
+  .game-result--film .game-result__trophy svg {
+    width: 36px;
+    height: 36px;
   }
 }
 

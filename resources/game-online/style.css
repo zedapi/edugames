@@ -1307,6 +1307,11 @@ body.gm-modal-open {
     align-items: safe end;
   }
 }
+@media (orientation: landscape) and (max-height: 369.98px) {
+  #winnerModal .game-result__trophy {
+    display: none;
+  }
+}
 .room-shell:has(.game-result:not([hidden])) .modal-overlay {
   z-index: 100150;
 }
