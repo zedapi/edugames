@@ -576,7 +576,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'any_formula' => 'Cualquiera',
             'numbers_count' => 'Números por ejemplo',
             'digits' => 'Cifras',
-            'digit_chip' => ':n cifras',
+            'digit_chip' => ':n díg.',
             'examples_count' => 'Número de ejemplos',
             'pause' => 'Tiempo por número',
             'start' => 'Comenzar',
