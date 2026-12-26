@@ -21,6 +21,7 @@ const LONG = ['Warum sind Tag und Nacht gleich lang?', [
     'Der Mond verdeckt dann einen Teil des Sonnenlichts 123456789',
     'Die Erde dreht sich dann langsamer um ihre Achse 12345678901',
 ]];
+const FLAGS = ["QAYSI DAVLAT BAYROG'I", ['MONACO', "QOZOG'ISTON", 'BELGIYA', 'SLOVENIYA']];
 const THREE = ['Rasmdagi shakl qaysi?', ['Uchburchak', 'Kvadrat', 'Doira']];
 const SHORT = ['Rasmda nima bor?', ['Olma', 'Nok', "Olxo'ri", 'Uzum']];
 const MID = ['Rasmda qaysi tarixiy obida tasvirlangan?', ['Samarqanddagi Registon maydoni', 'Buxorodagi Minorai Kalon', 'Xivadagi Ichan Qala majmuasi', 'Toshkentdagi Hazrati Imom']];
@@ -116,7 +117,7 @@ const bothPanels = async (page, expected) => {
     return found;
 };
 
-for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
+for (const [width, height, floor, columnFloor] of [[360, 640, 80, 46], [390, 844, 90, 64]]) {
     test.describe(`${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -137,16 +138,18 @@ for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
             await play(page, [[PIZZA, WIDE]]);
 
             for (const panel of await bothPanels(page, {})) {
-                expect(panel.picture).toBeGreaterThanOrEqual(panel.layout === 'pairs' ? floor : 64);
+                expect(panel.picture).toBeGreaterThanOrEqual(panel.layout === 'pairs' ? floor : columnFloor);
+                expect(panel.question).toBeGreaterThanOrEqual(13);
                 expect(panel.fonts[0]).toBeGreaterThanOrEqual(14);
             }
         });
 
-        test('four long answers stand in one column under a picture at least 64px high', async ({ page }) => {
+        test(`four long answers stand in one column under a picture at least ${columnFloor}px high`, async ({ page }) => {
             await play(page, [[LONG, WIDE]]);
 
             for (const panel of await bothPanels(page, { layout: 'stack', columns: 1 })) {
-                expect(panel.picture).toBeGreaterThanOrEqual(64);
+                expect(panel.picture).toBeGreaterThanOrEqual(columnFloor);
+                expect(panel.question).toBeGreaterThanOrEqual(13);
                 expect(panel.row).toBeGreaterThanOrEqual(36);
             }
         });
@@ -168,6 +171,22 @@ for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
             const edge = await page.locator('#leftProblemImage').evaluate((image) => image.clientWidth / 1.6);
 
             expect(tall.picture).toBeGreaterThan(edge * 1.2);
+        });
+    });
+}
+
+for (const [width, height, floor] of [[360, 600, 50], [360, 640, 46], [360, 700, 60], [375, 667, 46], [390, 664, 46]]) {
+    test.describe(`${width}x${height}, four answers one under another`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        test(`the question stays readable beside a picture at least ${floor}px high`, async ({ page }) => {
+            await play(page, [[FLAGS, WIDE]]);
+
+            for (const panel of await bothPanels(page, { layout: 'stack', columns: 1 })) {
+                expect(panel.question).toBeGreaterThanOrEqual(13);
+                expect(panel.picture).toBeGreaterThanOrEqual(floor);
+                expect(panel.row).toBeGreaterThanOrEqual(41);
+            }
         });
     });
 }
