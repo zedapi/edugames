@@ -340,17 +340,76 @@ for (const game of GAMES) {
             await expect(page.locator('.match-panel')).toHaveCount(0);
         });
 
-        test('no match starts while a round of one player is on its way', async ({ page }) => {
-            let answer = null;
-            const rounds = () => new Promise((resolve) => { answer = () => resolve({ ok: true, round_token: 'round' }); });
+        test('a second start with new choices is the one match that opens', async ({ page }) => {
+            const { requests, answerWords } = await pressAndWait(page, game);
+            await option(page, 'mp-minutes', 1).click();
+            await start(page).click();
+            await answerWords();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+            await expect(page.locator('.match-strip__clock > span:last-child')).toHaveText(/^(1:00|0:5\d)$/);
+            expect(requests.filter(({ path }) => path.endsWith('/analytics'))).toHaveLength(1);
+        });
+
+        test('a match does not wait for words that never come', async ({ page }) => {
+            const { requests } = await openStored(page, { game, choice: MATCH_OF_TWO, size: [390, 844], answer: { '/bad-words': () => new Promise(() => {}) } });
+            await start(page).click();
+            await expect.poll(() => requests.some(({ path }) => path.endsWith('/bad-words'))).toBe(true);
+            await page.clock.runFor(7000);
+            await expect(page.locator('.match-panel')).toHaveCount(0);
+            await page.clock.runFor(1500);
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+        });
+
+        const soloOnItsWay = async (page) => {
+            const waiting = [];
+            const rounds = () => new Promise((resolve) => { waiting.push(resolve); });
             await openStored(page, { game, size: [1366, 641], answer: { '/rounds': rounds } });
             await start(page).click();
-            await expect.poll(() => answer !== null).toBe(true);
+            await expect.poll(() => waiting.length).toBe(1);
+            await expect(start(page)).toHaveAttribute('aria-busy', 'true');
             await chooseMatch(page);
+            await expect(start(page)).not.toHaveAttribute('aria-busy');
+            await expect(start(page)).toBeEnabled();
+
+            return waiting;
+        };
+        const answerRound = async (page, resolve, reply) => {
+            const answered = page.waitForResponse((response) => response.url().endsWith('/rounds'));
+            resolve(reply);
+            await (await answered).finished();
+            await page.clock.runFor(500);
+        };
+
+        test('a chosen match drops the round of one player that is on its way', async ({ page }) => {
+            const [resolve] = await soloOnItsWay(page);
             await start(page).click();
-            answer();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+            await answerRound(page, resolve, { ok: true, round_token: 'round' });
+            await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'multiplayer');
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+        });
+
+        test('a name refused for a dropped round opens no window over the names of the match', async ({ page }) => {
+            const [resolve] = await soloOnItsWay(page);
+            await page.locator('#mp-name-1').click();
+            await page.keyboard.type('Ada');
+            await answerRound(page, resolve, { status: 422, body: { ok: false, error: 'Username contains forbidden words' } });
+            await page.keyboard.type(' Bek');
+            await expect(page.locator('#mp-name-1')).toHaveValue('Ada Bek');
+            await expect(page.locator('#mp-name-1')).toBeFocused();
+        });
+
+        test('a round of one player started again after a dropped one opens with its own answer', async ({ page }) => {
+            const waiting = await soloOnItsWay(page);
+            await page.locator('[data-setup-back]').click();
+            await option(page, 'mp-mode', 'solo').click();
+            await start(page).click();
+            await expect.poll(() => waiting.length).toBe(2);
+            await answerRound(page, waiting[0], { ok: true, round_token: 'first' });
+            await expect(start(page)).toHaveAttribute('aria-busy', 'true');
+            await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'settings');
+            await answerRound(page, waiting[1], { ok: true, round_token: 'second' });
             await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
-            await expect(page.locator('.match-panel')).toHaveCount(0);
         });
 
         test('a room lost for good and found again gives back the step and the count', async ({ page }) => {
