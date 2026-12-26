@@ -1666,6 +1666,7 @@ window.uiModal = (config = {}) => ({
     open: Boolean(config.open),
     modalActive: false,
     modalId: 0,
+    settling: false,
     removed: false,
     returnFocusElement: null,
     closeWatcher: null,
@@ -1687,6 +1688,7 @@ window.uiModal = (config = {}) => ({
             uiModalOpenOrder.push(this.modalId);
             acquireUiModalBodyLock();
             this.watchClose();
+            this.settle(uiModalSerial);
             this.$nextTick(() => this.focusInitialElement());
             return;
         }
@@ -1701,6 +1703,14 @@ window.uiModal = (config = {}) => ({
         if (config.restoreFocus !== false && returnFocusElement instanceof HTMLElement && document.contains(returnFocusElement)) {
             this.$nextTick(() => returnFocusElement.focus({ preventScroll: true }));
         }
+    },
+    settle(id) {
+        this.settling = true;
+        this.$nextTick(() => window.requestAnimationFrame(() => window.setTimeout(() => {
+            if (id === this.modalId) {
+                this.settling = false;
+            }
+        }, 1000)));
     },
     requestClose() {
         if (!this.modalActive || (uiModalEscapeTarget !== null && uiModalEscapeTarget !== this.modalId)) {

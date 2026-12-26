@@ -359,6 +359,7 @@ export async function openWindow(page) {
     await page.locator('[data-pay]').tap();
     await page.locator('.checkout-total').waitFor({ state: 'visible' });
     await page.waitForFunction(() => /\d/.test(document.querySelector('.checkout-total__value')?.innerText ?? ''));
+    await paymentHold(page);
 }
 
 export async function holdEnter(page, ms = 2200) {
@@ -374,3 +375,16 @@ export async function holdEnter(page, ms = 2200) {
 }
 
 export const paymentHold = (page) => page.waitForFunction(() => !window.Alpine.$data(document.querySelector('.checkout-panel')).paymentHeld);
+
+export const pressNow = (locator) => locator.click({ force: true });
+
+export async function openerOver(page, target) {
+    const box = await target.boundingBox();
+    const point = [box.x + box.width / 2, box.y + box.height / 2];
+
+    await page.evaluate(([x, y]) => {
+        document.querySelector('[data-pay]').style.cssText = `position:fixed;left:${x - 20}px;top:${y - 10}px;width:40px;height:20px`;
+    }, point);
+
+    return point;
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { amount, holdEnter, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, paymentHold, shop, translator } from './support/checkout-window.mjs';
+import { amount, holdEnter, openerOver, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, paymentHold, pressNow, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -905,8 +905,8 @@ test('NEW-01 an order waits a second after its amount changed', async ({ page })
     server.total = 18900000;
     await payButton(page).click();
     await expect(total(page)).toHaveText("189 000 so'm");
-    await expect(payButton(page)).toBeEnabled();
-    await payButton(page).click();
+    await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await pressNow(payButton(page));
     await page.waitForTimeout(200);
     expect(server.count('checkout')).toBe(1);
 
@@ -922,14 +922,27 @@ test('NEW-01 a price that came on the second try is not ordered in its first sec
     await openPage(page, server, { panel: hosted });
     await page.locator('[data-pay]').tap();
     await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
-    await expect(payButton(page)).toBeEnabled();
-    await payButton(page).click();
+    await priced(page);
+    await pressNow(payButton(page));
     await page.waitForTimeout(200);
     expect(server.count('checkout')).toBe(0);
 
     await paymentHold(page);
     await payButton(page).click();
     await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+test('NEW-01 a price that came on the second try waits also when it is the amount shown before', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/hold'] = (data, turn) => (turn === 2 ? { status: 500, body: {} } : undefined);
+    await openPage(page, server);
+    await openWindow(page);
+    await method(page).locator('..').tap();
+    await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
+    await priced(page);
+    await pressNow(payButton(page));
+    await page.waitForTimeout(200);
+    expect(server.count('checkout')).toBe(0);
 });
 
 test('NEW-01 the price the window came with is held as well when the first answer changes it', async ({ page }) => {
@@ -943,7 +956,254 @@ test('NEW-01 the price the window came with is held as well when the first answe
     await expect(total(page)).toHaveText("259 000 so'm");
     running.release({ status: 200, body: server.price({ plan_code: 'vip', payment_method: 'click' }) });
     await expect(total(page)).toHaveText("189 000 so'm");
-    await payButton(page).click();
+    await pressNow(payButton(page));
     await page.waitForTimeout(200);
     expect(server.count('checkout')).toBe(0);
+});
+
+const priced = (page, words = "259 000 so'm") => page.waitForFunction((expected) => document.querySelector('.checkout-total__value > [x-show="totalKnown"]')?.innerText === expected
+    && document.querySelector('.checkout-primary-button--pay').offsetWidth > 0
+    && document.querySelector('.checkout-primary-button--pay').disabled === false, words, { polling: 'raf' });
+
+const quoted = (server) => (url) => panelFor(server, { serverQuote: server.price({ plan_code: planOf(url), payment_method: 'click' }) })(url);
+
+for (const [how, press] of Object.entries({
+    click: (page, [x, y]) => page.mouse.click(x, y),
+    tap: (page, [x, y]) => page.touchscreen.tap(x, y),
+})) {
+    for (const again of [false, true]) {
+        test(`REG-01 a double ${how} on the opener orders nothing when the window opens ${again ? 'again' : 'for the first time'}`, async ({ page }) => {
+            const server = shop();
+            server.provider = stay;
+            await page.setViewportSize({ width: 1280, height: 1600 });
+            server.panel = quoted(server);
+            await openPage(page, server);
+            await openWindow(page);
+            const point = await openerOver(page, payButton(page));
+            if (again) {
+                await close(page);
+                await expect(dialog(page)).toBeHidden();
+            } else {
+                await page.goto(`${ORIGIN}/uz/window`);
+                await page.waitForFunction(() => window.Alpine && document.querySelector('[data-pay]')?._x_dataStack);
+                await page.evaluate(([x, y]) => {
+                    document.querySelector('[data-pay]').style.cssText = `position:fixed;left:${x - 20}px;top:${y - 10}px;width:40px;height:20px`;
+                }, point);
+            }
+
+            await press(page, point);
+            await priced(page);
+            await press(page, point);
+            await page.waitForTimeout(200);
+            expect(server.count('checkout')).toBe(0);
+
+            await paymentHold(page);
+            await press(page, point);
+            await expect.poll(() => server.orders).toEqual([25900000]);
+        });
+    }
+}
+
+const again = async (page) => {
+    await close(page);
+    await expect(dialog(page)).toBeHidden();
+    await page.locator('[data-pay]').tap();
+};
+
+for (const [name, appear] of Object.entries({
+    'opened again': again,
+    'loaded again in its place': async (page) => {
+        await page.evaluate(() => {
+            document.querySelector('.checkout-panel').dataset.old = '1';
+            window.dispatchEvent(new CustomEvent('checkout:reload', { detail: { plan: 'vip' } }));
+        });
+        await page.locator('.checkout-panel:not([data-old])').waitFor();
+    },
+    'opened for another plan': async (page) => {
+        await close(page);
+        await payOther(page).tap();
+        await expect(planName(page)).toHaveText('PREMIUM');
+    },
+    'given back from the page memory': (page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))),
+    'given back from the page memory after leaving': async (page) => {
+        await page.evaluate(() => {
+            window.Alpine.$data(document.querySelector('.checkout-panel')).startLeaving();
+            window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        });
+    },
+})) {
+    test(`REG-01 a window ${name} takes no order in its first second and one after it`, async ({ page }) => {
+        const server = shop();
+        server.provider = stay;
+        server.panel = quoted(server);
+        await openPage(page, server);
+        await openWindow(page);
+        await appear(page);
+        await priced(page);
+        await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true', { timeout: 1 });
+        await pressNow(payButton(page));
+        await page.waitForTimeout(200);
+        expect(server.count('checkout')).toBe(0);
+
+        await paymentHold(page);
+        await page.waitForTimeout(100);
+        expect(server.count('checkout')).toBe(0);
+        await pressNow(payButton(page));
+        await expect.poll(() => server.orders).toEqual([25900000]);
+    });
+}
+
+test('REG-01 the second runs from the moment a late panel is drawn', async ({ page }) => {
+    const server = shop();
+    const running = held();
+    const ready = quoted(server)(new URL(`${ORIGIN}/uz/checkout/panel?plan=vip`));
+    server.panel = running.answer;
+    await openPage(page, server);
+    await page.locator('[data-pay]').tap();
+    await page.waitForTimeout(1300);
+    running.release(ready);
+    await priced(page);
+    await page.waitForTimeout(700);
+    await pressNow(payButton(page));
+    await page.waitForTimeout(100);
+    expect(server.count('checkout')).toBe(0);
+    await paymentHold(page);
+    await pressNow(payButton(page));
+    await expect.poll(() => server.count('checkout')).toBe(1);
+});
+
+test('REG-01 an unfinished payment is not continued by the press that opened the window', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    server.answers['checkout/resume'] = () => ({ status: 200, body: { checkout: { url: 'https://my.click.uz/services/pay' } } });
+    const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+    await openPage(page, server, { panel: { config: panelConfig('click', { pending }) } });
+    await page.locator('[data-pay]').tap();
+    await resume(page).waitFor();
+    await expect(resume(page)).toHaveAttribute('aria-disabled', 'true');
+    await pressNow(resume(page));
+    await page.waitForTimeout(200);
+    expect(server.count('checkout/resume')).toBe(0);
+    await paymentHold(page);
+    await pressNow(resume(page));
+    await expect.poll(() => server.count('checkout/resume')).toBe(1);
+});
+
+for (const [what, change] of Object.entries({
+    method: (page) => page.locator('label.checkout-method:has(input[value=click])').tap(),
+    plan: (page) => page.evaluate(() => { window.Alpine.$data(document.querySelector('.checkout-panel')).selectedPlan = 'premium'; }),
+})) {
+    for (const [dearer, words] of [[true, "270 000 so'm"], [false, "259 000 so'm"]]) {
+        test(`REG-02 another ${what} with ${dearer ? 'another amount waits a second' : 'the same amount does not wait'}`, async ({ page }) => {
+            const server = shop();
+            server.provider = stay;
+            server.answers['checkout/hold'] = (data) => {
+                server.total = dearer && (data.plan_code === 'premium' || (what === 'method' && data.payment_method === 'click')) ? 27000000 : 25900000;
+            };
+            await openPage(page, server, { panel: what === 'method' ? {} : hosted });
+            await openWindow(page);
+            const asked = server.count('checkout/hold');
+            await change(page);
+            await expect.poll(() => server.count('checkout/hold')).toBeGreaterThan(asked);
+            await priced(page, words);
+            await pressNow(payButton(page));
+            await page.waitForTimeout(200);
+            expect(server.count('checkout')).toBe(dearer ? 0 : 1);
+            if (!dearer) return;
+
+            await paymentHold(page);
+            await pressNow(payButton(page));
+            await expect.poll(() => server.orders).toEqual([27000000]);
+        });
+    }
+}
+
+test('REG-03 the pay button goes from waiting to ready once and never moves', async ({ page }) => {
+    await openPage(page, shop(), { panel: hosted });
+    await openWindow(page);
+    await close(page);
+    await expect(dialog(page)).toBeHidden();
+    await page.evaluate(() => {
+        window.__looks = [];
+        const watch = () => {
+            const button = document.querySelector('.checkout-primary-button--pay');
+            if (button.offsetWidth > 0) {
+                const look = [button.disabled || button.getAttribute('aria-disabled') === 'true' ? 'waiting' : 'ready', getComputedStyle(button).backgroundImage === 'none' ? 'grey' : 'blue', button.offsetWidth, button.offsetHeight].join(' ');
+                if (window.__looks.at(-1) !== look) window.__looks.push(look);
+            }
+            requestAnimationFrame(watch);
+        };
+        watch();
+    });
+    await page.locator('[data-pay]').tap();
+    await page.locator('.checkout-total').waitFor();
+    await paymentHold(page);
+    await page.waitForTimeout(300);
+    const looks = await page.evaluate(() => window.__looks);
+    const size = looks[0].split(' ').slice(2).join(' ');
+    expect(looks).toEqual([`waiting grey ${size}`, `ready blue ${size}`]);
+});
+
+test('REG-03 an applied promo is one calm wait and keeps the focus', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    expect(await payButton(page).evaluate((button) => getComputedStyle(button).transitionDuration)).toBe('0s');
+    await typePromo(page, 'PHONE30');
+    await page.evaluate(() => {
+        window.__looks = [];
+        const watch = () => {
+            const look = getComputedStyle(document.querySelector('.checkout-primary-button--pay')).backgroundImage === 'none' ? 'grey' : 'blue';
+            if (window.__looks.at(-1) !== look) window.__looks.push(look);
+            requestAnimationFrame(watch);
+        };
+        watch();
+    });
+    await page.locator('.checkout-promo__apply').tap();
+    await expect(total(page)).toHaveText("181 300 so'm");
+    await payButton(page).focus();
+    await page.keyboard.press('Enter');
+    await paymentHold(page);
+    await page.waitForTimeout(100);
+    await expect(payButton(page)).toBeFocused();
+    expect(await page.evaluate(() => window.__looks)).toEqual(['blue', 'grey', 'blue']);
+    expect(server.count('checkout')).toBe(0);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => server.orders).toEqual([18130000]);
+});
+
+test('REG-03 a wait begun while the page draws nothing ends after it draws again', async ({ page }) => {
+    await openPage(page, shop(), { panel: hosted });
+    await openWindow(page);
+    await page.evaluate(() => {
+        const real = window.requestAnimationFrame;
+        const kept = [];
+        window.requestAnimationFrame = (step) => kept.push(step);
+        window.__draw = () => {
+            window.requestAnimationFrame = real;
+            kept.forEach((step) => real(step));
+        };
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    await page.waitForTimeout(1300);
+    await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await page.evaluate(() => window.__draw());
+    await page.waitForTimeout(700);
+    await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(payButton(page)).not.toHaveAttribute('aria-disabled', /./, { timeout: 1500 });
+});
+
+test('REG-03 a press on the waiting button does not call for the renewal terms', async ({ page }) => {
+    const providers = [{ code: 'click', title: 'Click', description: '', renews: true, logoUrl: null }];
+    await openPage(page, shop(), { panel: { config: panelConfig('click', { providers }) } });
+    await page.locator('[data-pay]').tap();
+    await expect(total(page)).toHaveText("259 000 so'm");
+    const refused = () => page.evaluate(() => window.Alpine.$data(document.querySelector('.checkout-panel')).renewalTermsRefused);
+    await page.locator('.checkout-action').dispatchEvent('click');
+    expect(await refused()).toBe(false);
+    await paymentHold(page);
+    await page.locator('.checkout-action').dispatchEvent('click');
+    expect(await refused()).toBe(true);
 });

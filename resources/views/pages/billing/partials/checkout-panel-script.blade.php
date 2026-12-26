@@ -48,7 +48,11 @@
                     leftAt: 0,
                     leaveTimer: null,
                     seenTotal: '',
-                    paymentHeldUntil: 0,
+                    paymentHeld: true,
+                    holdTimer: null,
+                    holdTurn: 0,
+                    drawn: false,
+                    drawnObserver: null,
                     codeWaitUntil: 0,
                     codeWaitSeconds: 0,
                     codeWaitTimer: null,
@@ -64,10 +68,7 @@
                         return Boolean(config.openCharge) || ['signed_out', 'charge_unknown'].includes(this.notice);
                     },
                     get shownTotal() {
-                        return this.totalKnown ? `${this.quoteKey}|${this.totalAmount}` : '';
-                    },
-                    get paymentHeld() {
-                        return performance.now() < this.paymentHeldUntil;
+                        return this.totalKnown ? `${this.currentCurrency}|${this.totalAmount}` : '';
                     },
                     get codeWaitLabel() {
                         return `${Math.floor(this.codeWaitSeconds / 60)}:${String(this.codeWaitSeconds % 60).padStart(2, '0')}`;
@@ -302,10 +303,24 @@
                         }
 
                         this.startCampaignCountdown();
-                        this.onPageShow = (event) => event.persisted && this.unlockAfterLeaving();
+                        this.onPageShow = (event) => {
+                            if (!event.persisted) return;
+
+                            this.holdPayment();
+                            this.unlockAfterLeaving();
+                        };
                         this.onVisible = () => document.visibilityState === 'visible' && this.unlockWhenOverdue();
                         window.addEventListener('pageshow', this.onPageShow);
                         document.addEventListener('visibilitychange', this.onVisible);
+
+                        this.drawnObserver = new ResizeObserver(() => {
+                            const drawn = this.$root.getClientRects().length > 0;
+                            if (drawn === this.drawn) return;
+
+                            this.drawn = drawn;
+                            this.holdPayment();
+                        });
+                        this.drawnObserver.observe(this.$root);
 
                         if (config.startsHoldOnLoad) {
                             this.refreshCampaign();
@@ -313,10 +328,10 @@
 
                         this.seenTotal = this.shownTotal;
                         this.$watch('shownTotal', (shown) => {
-                            if (!shown) return;
+                            if (!shown || shown === this.seenTotal) return;
 
-                            if (shown !== this.seenTotal && this.seenTotal.startsWith(`${this.quoteKey}|`)) this.holdPayment();
                             this.seenTotal = shown;
+                            this.holdPayment();
                         });
                         this.$watch('cardNumber', () => { this.cardMethodId = null; });
                         this.$watch('cardExpiry', () => { this.cardMethodId = null; });
@@ -510,6 +525,9 @@
                         this.stopCampaignTimer();
                         this.stopCodeWait();
                         window.clearTimeout(this.leaveTimer);
+                        this.holdTurn += 1;
+                        window.clearTimeout(this.holdTimer);
+                        this.drawnObserver?.disconnect();
                         window.removeEventListener('pageshow', this.onPageShow);
                         document.removeEventListener('visibilitychange', this.onVisible);
                     },
@@ -548,9 +566,14 @@
                         this.resuming = false;
                     },
                     holdPayment() {
-                        this.paymentHeldUntil = Infinity;
+                        const turn = ++this.holdTurn;
+
+                        window.clearTimeout(this.holdTimer);
+                        this.paymentHeld = true;
                         this.$nextTick(() => requestAnimationFrame(() => {
-                            this.paymentHeldUntil = performance.now() + 1000;
+                            if (turn !== this.holdTurn || !this.drawn) return;
+
+                            this.holdTimer = window.setTimeout(() => { this.paymentHeld = false; }, 1000);
                         }));
                     },
                     focusOn(selector) {
@@ -591,7 +614,7 @@
                         }));
                     },
                     async resumePending() {
-                        if (!this.pending || this.busy) return;
+                        if (!this.pending || this.busy || this.paymentHeld) return;
 
                         this.resuming = true;
                         try {
@@ -855,6 +878,8 @@
                             .replace(':amount', this.priceText(this.totalAmount));
                     },
                     markSubmitAttempt() {
+                        if (this.paymentHeld) return;
+
                         this.submitAttempted = true;
 
                         if (this.renewalTermsBlocksSubmit) {
@@ -910,6 +935,7 @@
                     leaveCodeStep() {
                         this.cardStep = 'idle';
                         this.clearCodeStep();
+                        this.holdPayment();
                     },
                     async requestCard() {
                         if (this.busy || this.paymentHeld) return;

@@ -377,6 +377,9 @@ for (const locale of LOCALES) {
             const before = sent.length;
 
             await page.locator('#payments-panel-auto').getByRole('button', { name: __(press), exact: true }).tap();
+            await expect(question.getByRole('button', { name: __(confirm), exact: true })).toHaveAttribute('aria-disabled', 'true');
+            await question.getByRole('button', { name: __(confirm), exact: true }).click({ force: true });
+            await page.waitForTimeout(100);
             expect(sent).toHaveLength(before);
             await question.getByRole('button', { name: __(confirm), exact: true }).tap();
             await expect.poll(() => sent.at(-1)).toEqual(body);

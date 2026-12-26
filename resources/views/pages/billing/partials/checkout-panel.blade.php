@@ -165,7 +165,7 @@
                 </p>
             </div>
             <div class="checkout-pending__actions">
-                <button type="button" x-show="!pendingExpired" @click="resumePending()" :disabled="busy" class="checkout-primary-button checkout-pending__continue">
+                <button type="button" x-show="!pendingExpired" @click="resumePending()" :disabled="busy" :aria-disabled="paymentHeld" class="checkout-primary-button checkout-pending__continue">
                     <span x-show="!resuming">{{ __('billing.pending_payment_continue') }}</span>
                     <span x-show="resuming" x-cloak>{{ __('billing.processing') }}</span>
                 </button>
@@ -446,7 +446,7 @@
                         </div>
                     </div>
 
-                    <button type="button" x-ref="cardButton" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button">
+                    <button type="button" x-ref="cardButton" @click="requestCard()" :disabled="cardLoading || restartingCampaign || !totalKnown" :aria-disabled="paymentHeld" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button">
                         <span x-show="!cardLoading" class="inline-flex flex-wrap items-center justify-center gap-x-2"><x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />{{ __('billing.card.connect') }}</span>
                         <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                     </button>
@@ -466,13 +466,13 @@
                         <input id="card-otp" x-model="smsCode" :aria-invalid="cardErrorField === 'sms_code' ? 'true' : 'false'" :aria-describedby="cardErrorField === 'sms_code' ? 'checkout-card-error' : false" @input="smsCode = $event.target.value.replace(/\D/g, '').slice(0, 8)" @keydown.enter.prevent="$refs.codeButton.click()" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="——————" class="h-11 w-full rounded-[10px] border border-gray-200 bg-white px-3 text-center text-lg font-semibold tracking-[0.4em] text-gray-900 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white">
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" x-ref="codeButton" @click="verifyCard()" :disabled="cardLoading || restartingCampaign || smsCode.length < 4 || !totalKnown" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button flex-1">
+                        <button type="button" x-ref="codeButton" @click="verifyCard()" :disabled="cardLoading || restartingCampaign || smsCode.length < 4 || !totalKnown" :aria-disabled="paymentHeld" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button flex-1">
                             <span x-show="!cardLoading" class="inline-flex flex-wrap items-center justify-center gap-x-2"><x-menu.icon name="check" class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="flex-1" x-text="payButtonLabel"></span></span>
                             <span x-show="cardLoading">{{ __('billing.processing') }}</span>
                         </button>
                         <button type="button" @click="leaveCodeStep(); focusOn('#card-number')" class="checkout-ghost-button">{{ __('billing.card.back') }}</button>
                     </div>
-                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || codeWaitSeconds > 0 || !totalKnown" class="checkout-ghost-button flex-wrap">
+                    <button type="button" @click="requestCard()" :disabled="cardLoading || restartingCampaign || codeWaitSeconds > 0 || !totalKnown" :aria-disabled="paymentHeld" class="checkout-ghost-button flex-wrap">
                         <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ __('billing.card.resend') }}
                         <span x-show="codeWaitSeconds > 0" x-cloak class="shrink-0 tabular-nums" x-text="codeWaitLabel"></span>
@@ -486,7 +486,7 @@
             </div>
 
             <div x-show="!showCardForm" class="checkout-action" :class="canSubmit ? '' : 'cursor-not-allowed'" @click="markSubmitAttempt()">
-                <button type="submit" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button checkout-primary-button--pay" :disabled="!canSubmit">
+                <button type="submit" :class="noticeLeads && 'checkout-primary-button--quiet'" class="checkout-primary-button checkout-primary-button--pay" :disabled="!canSubmit" :aria-disabled="paymentHeld">
                     <x-menu.icon name="credit-card" class="h-5 w-5 shrink-0" aria-hidden="true" />
                     <span x-show="!submitting" x-text="payButtonLabel"></span>
                     <span x-show="submitting">{{ __('billing.processing') }}</span>
