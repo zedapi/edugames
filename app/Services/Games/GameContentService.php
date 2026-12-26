@@ -2081,13 +2081,13 @@ class GameContentService
         $options = $item->options
             ->sortBy('sort_order')
             ->map(fn (ContentItemOption $option): string => trim((string) $option->text))
-            ->filter()
+            ->filter(fn (string $text): bool => $text !== '')
             ->values()
             ->all();
         $correctTexts = $item->options
             ->filter(fn (ContentItemOption $option): bool => (bool) $option->is_correct)
             ->map(fn (ContentItemOption $option): string => trim((string) $option->text))
-            ->filter()
+            ->filter(fn (string $text): bool => $text !== '')
             ->values()
             ->all();
 
@@ -2595,7 +2595,7 @@ class GameContentService
             return array_values(array_filter(array_map(
                 fn ($answer): string => trim((string) $answer),
                 $answers,
-            )));
+            ), fn (string $answer): bool => $answer !== ''));
         }
 
         $single = trim((string) data_get($item->answer_payload, 'correct_answer', ''));

@@ -423,7 +423,7 @@ class OnlineGameService
         /** @var Collection<int, string> $texts */
         $texts = $options
             ->map(fn (ContentItemOption $option): string => trim((string) $option->text))
-            ->filter()
+            ->filter(fn (string $text): bool => $text !== '')
             ->unique()
             ->values();
 
