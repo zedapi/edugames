@@ -17,6 +17,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config()->set('games.stats.store', 'array');
     $this->cards = HomeCardRun::start($this)->at('2027-02-03 10:00:00');
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {

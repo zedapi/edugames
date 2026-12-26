@@ -277,9 +277,9 @@
                 <span class="dashboard-page-icon">
                     <x-menu.icon name="book-open" class="h-6 w-6" aria-hidden="true" />
                 </span>
-                <h2 id="home-subjects-title" class="dashboard-page-title">{{ __('home.subjects.title') }}</h2>
+                <h2 id="home-subjects-title" class="dashboard-page-title">{{ $homeCards['daily'] ? __('home.cards.title') : __('home.subjects.title') }}</h2>
             </div>
-            <p class="{{ $sectionTextClass }}">{{ __('home.subjects.subtitle') }}</p>
+            <p class="{{ $sectionTextClass }}">{{ $homeCards['daily'] ? __('home.cards.subtitle') : __('home.subjects.subtitle') }}</p>
             <div class="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                 @foreach ($homeCards['cards'] as $card)
                     @php($cardName = $card['name'])
@@ -290,7 +290,10 @@
                             </div>
                         @endif
                         <div class="flex flex-1 flex-col p-4">
-                            <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white">{{ $cardName }}</h3>
+                            @if ($card['label'] !== null)
+                                <p class="text-xs font-semibold leading-5 text-brand-600 dark:text-brand-400">{{ $card['label'] }}</p>
+                            @endif
+                            <h3 class="text-lg font-semibold leading-7 text-gray-900 dark:text-white{{ $card['label'] !== null ? ' line-clamp-2' : '' }}">{{ $cardName }}</h3>
                             <p class="mt-1 mb-4 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $card['text'] }}</p>
                             <span class="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-sm transition group-hover:bg-brand-600 group-hover:shadow-theme-md">
                                 <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
@@ -300,6 +303,18 @@
                     </a>
                 @endforeach
             </div>
+            @if ($homeCards['subjects'] !== [])
+                <nav aria-labelledby="home-more-subjects-title" class="mt-6 text-center">
+                    <h3 id="home-more-subjects-title" class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('home.cards.more_subjects') }}</h3>
+                    <ul class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+                        @foreach ($homeCards['subjects'] as $subject)
+                            <li>
+                                <a href="{{ $subject['url'] }}" class="inline-flex min-h-11 items-center rounded-[10px] px-1 text-sm font-medium text-brand-600 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ $subject['name'] }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </nav>
+            @endif
             <div class="mt-6 flex justify-center">
                 <a href="{{ $onlineGameUrl }}" class="inline-flex items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
                     {{ __('home.subjects.cta') }}

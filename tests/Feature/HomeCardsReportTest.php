@@ -16,6 +16,7 @@ beforeEach(function (): void {
     $this->pools = config('home.cards.pools');
     config()->set('home.cards.pools', []);
     $this->cards = HomeCardRun::start($this)->at('2027-02-20 10:00:00');
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {
@@ -453,7 +454,7 @@ it('splits a range at the start of term and adds nothing over it', function (): 
 it('names the day and the pool of a replaced card, and the sets missing today', function (): void {
     $official = User::factory()->create();
     config()->set('edugames.official_sets.owner_id', $official->id);
-    config()->set('home.cards.pools', ['jeopardy_math' => ['game' => 'jeopardy', 'sources' => ['uz' => ['set-one', 'set-two', 'set-three', 'set-four']]]]);
+    config()->set('home.cards.pools', ['jeopardy' => ['math' => ['uz' => ['set-one', 'set-two', 'set-three', 'set-four']]]]);
     $sets = array_map(fn (string $source): ContentSet => ContentSet::query()->create([
         'public_id' => (string) Str::ulid(),
         'uuid' => (string) Str::uuid(),
@@ -477,7 +478,7 @@ it('names the day and the pool of a replaced card, and the sets missing today', 
 
     $sets[0]->update(['visibility' => 'private']);
     $sets[1]->update(['language' => 'ru']);
-    $sets[2]->update(['items_count' => 19]);
+    $sets[2]->update(['items_count' => 9]);
 
     expect(homeCardReport($options)['text'])
         ->toContain('Missing today from pool jeopardy_math, uz: set-one, set-two, set-three.')

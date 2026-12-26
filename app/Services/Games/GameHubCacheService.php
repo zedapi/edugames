@@ -118,8 +118,8 @@ class GameHubCacheService
     }
 
     /**
-     * @param  Closure(): list<string>  $resolver
-     * @return list<string>
+     * @param  Closure(): array<string, array{uuid: string, title: string, image: array{src: string, srcset: string, width: int, height: int}|null}>  $resolver
+     * @return array<string, array{uuid: string, title: string, image: array{src: string, srcset: string, width: int, height: int}|null}>
      */
     public function rememberHomeCardPool(string $gameKey, string $pool, string $language, Closure $resolver): array
     {
@@ -134,7 +134,7 @@ class GameHubCacheService
         $cached = $this->decodePayload($store->get($cacheKey));
 
         if ($cached !== null) {
-            return array_values($cached);
+            return $cached;
         }
 
         $payload = $resolver();

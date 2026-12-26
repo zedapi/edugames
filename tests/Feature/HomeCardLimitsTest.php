@@ -10,6 +10,7 @@ const HOME_CARD_LIMIT_VISIT = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
 
 beforeEach(function (): void {
     $this->cards = HomeCardRun::start($this)->at('2027-02-03 10:00:00');
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {

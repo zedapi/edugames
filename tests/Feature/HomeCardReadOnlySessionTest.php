@@ -18,6 +18,7 @@ beforeEach(function (): void {
     $this->cards = HomeCardRun::start($this)->at('2027-02-03 10:00:00');
     config()->set('session.driver', 'database');
     $this->member = User::factory()->create(['remember_token' => Str::random(60)]);
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {

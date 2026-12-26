@@ -69,131 +69,477 @@
     "en-grammar-mixed-board-a2"
   ],
   "pools": {
-    "true_false_math": {
-      "uz": [
-        "math-uz-true-false-01",
-        "math-uz-true-false-02",
-        "math-uz-true-false-03",
-        "math-uz-true-false-04",
-        "math-uz-true-false-05"
-      ],
-      "en": [
-        "math-en-true-false-01",
-        "math-en-true-false-02",
-        "math-en-true-false-03",
-        "math-en-true-false-04",
-        "math-en-true-false-05"
-      ],
-      "ru": [
-        "math-ru-true-false-01",
-        "math-ru-true-false-02",
-        "math-ru-true-false-03",
-        "math-ru-true-false-04",
-        "math-ru-true-false-05"
-      ],
-      "de": [
-        "math-de-true-false-01",
-        "math-de-true-false-02",
-        "math-de-true-false-03",
-        "math-de-true-false-04",
-        "math-de-true-false-05"
-      ],
-      "es": [
-        "math-es-true-false-01",
-        "math-es-true-false-02",
-        "math-es-true-false-03",
-        "math-es-true-false-04",
-        "math-es-true-false-05"
-      ]
+    "tug_of_war": {
+      "math": {
+        "uz": [
+          "math-uz-picture-counting",
+          "math-uz-picture-shop",
+          "math-uz-picture-scale",
+          "math-uz-picture-bus-clock",
+          "math-uz-picture-pizza"
+        ],
+        "en": [
+          "math-en-add-subtract-easy",
+          "math-en-multiply-divide-medium",
+          "math-en-shapes-measurement-easy",
+          "math-en-time-money-easy",
+          "math-en-word-problems-hard"
+        ],
+        "ru": [
+          "math-ru-add-subtract-easy",
+          "math-ru-multiply-divide-medium",
+          "math-ru-shapes-measurement-easy",
+          "math-ru-time-money-easy",
+          "math-ru-word-problems-hard"
+        ],
+        "de": [
+          "math-de-add-subtract-easy",
+          "math-de-multiply-divide-medium",
+          "math-de-shapes-measurement-easy",
+          "math-de-time-money-easy",
+          "math-de-word-problems-hard"
+        ],
+        "es": [
+          "math-es-add-subtract-easy",
+          "math-es-multiply-divide-medium",
+          "math-es-shapes-measurement-easy",
+          "math-es-time-money-easy",
+          "math-es-word-problems-hard"
+        ]
+      },
+      "other": {
+        "en": [
+          "en-grammar-conditionals-b1",
+          "en-vocab-animals-a1",
+          "geo-en-countries-capitals-hard",
+          "it-en-computer-basics-medium",
+          "science-en-human-body-medium",
+          "en-grammar-passive-voice-b2",
+          "en-grammar-past-simple-a2",
+          "en-grammar-plurals-articles-a1",
+          "en-grammar-present-perfect-b1",
+          "en-vocab-food-cooking-a2",
+          "en-vocab-travel-places-b1",
+          "geo-en-flags-countries-medium",
+          "geo-en-landforms-rivers-medium",
+          "it-en-coding-concepts-hard",
+          "it-en-internet-safety-medium",
+          "science-en-forces-motion-hard",
+          "science-en-matter-energy-medium"
+        ],
+        "ru": [
+          "geo-ru-countries-capitals-hard",
+          "geo-ru-flags-countries-medium",
+          "geo-ru-landforms-rivers-medium",
+          "it-ru-coding-concepts-hard",
+          "it-ru-computer-basics-medium",
+          "it-ru-internet-safety-medium",
+          "ru-grammar-motion-verbs-b1",
+          "ru-grammar-participles-b2",
+          "ru-grammar-past-tense-a2",
+          "ru-grammar-plurals-a1",
+          "ru-grammar-verb-aspect-b1",
+          "ru-vocab-animals-a1",
+          "ru-vocab-food-cooking-a2",
+          "ru-vocab-travel-places-b1",
+          "science-ru-forces-motion-hard",
+          "science-ru-human-body-medium",
+          "science-ru-matter-energy-medium"
+        ],
+        "de": [
+          "de-grammar-artikel-plural-a1",
+          "de-grammar-konjunktiv-2-b1",
+          "de-grammar-nebensaetze-b1",
+          "de-grammar-passiv-b2",
+          "de-grammar-perfekt-a2",
+          "de-vocab-animals-a1",
+          "de-vocab-food-cooking-a2",
+          "de-vocab-travel-places-b1",
+          "geo-de-countries-capitals-hard",
+          "geo-de-flags-countries-medium",
+          "geo-de-landforms-rivers-medium",
+          "it-de-coding-concepts-hard",
+          "it-de-computer-basics-medium",
+          "it-de-internet-safety-medium",
+          "science-de-forces-motion-hard",
+          "science-de-human-body-medium",
+          "science-de-matter-energy-medium"
+        ],
+        "es": [
+          "es-grammar-articles-plurals-a1",
+          "es-grammar-conditionals-b1",
+          "es-grammar-passive-voice-b2",
+          "es-grammar-perfect-vs-preterite-b1",
+          "es-grammar-preterite-a2",
+          "es-vocab-animals-a1",
+          "es-vocab-food-cooking-a2",
+          "es-vocab-travel-places-b1",
+          "geo-es-countries-capitals-hard",
+          "geo-es-flags-countries-medium",
+          "geo-es-landforms-rivers-medium",
+          "it-es-coding-concepts-hard",
+          "it-es-computer-basics-medium",
+          "it-es-internet-safety-medium",
+          "science-es-forces-motion-hard",
+          "science-es-human-body-medium",
+          "science-es-matter-energy-medium"
+        ]
+      }
     },
-    "odd_one_out_math": {
-      "uz": [
-        "math-uz-odd-one-out-01",
-        "math-uz-odd-one-out-02",
-        "math-uz-odd-one-out-03",
-        "math-uz-odd-one-out-04",
-        "math-uz-odd-one-out-05"
-      ],
-      "en": [
-        "math-en-odd-one-out-01",
-        "math-en-odd-one-out-02",
-        "math-en-odd-one-out-03",
-        "math-en-odd-one-out-04",
-        "math-en-odd-one-out-05"
-      ],
-      "ru": [
-        "math-ru-odd-one-out-01",
-        "math-ru-odd-one-out-02",
-        "math-ru-odd-one-out-03",
-        "math-ru-odd-one-out-04",
-        "math-ru-odd-one-out-05"
-      ],
-      "de": [
-        "math-de-odd-one-out-01",
-        "math-de-odd-one-out-02",
-        "math-de-odd-one-out-03",
-        "math-de-odd-one-out-04",
-        "math-de-odd-one-out-05"
-      ],
-      "es": [
-        "math-es-odd-one-out-01",
-        "math-es-odd-one-out-02",
-        "math-es-odd-one-out-03",
-        "math-es-odd-one-out-04",
-        "math-es-odd-one-out-05"
-      ]
+    "true_false": {
+      "math": {
+        "uz": [
+          "math-uz-true-false-01",
+          "math-uz-true-false-02",
+          "math-uz-true-false-03",
+          "math-uz-true-false-04",
+          "math-uz-true-false-05",
+          "a3d7af3f-d3f4-46af-8bd0-7be570408a16",
+          "1fe5f0b3-9d9d-4e30-b48f-a3329b060ec8",
+          "94735db3-17ff-4e99-9a23-58b18875737d"
+        ],
+        "en": [
+          "math-en-true-false-01",
+          "math-en-true-false-02",
+          "math-en-true-false-03",
+          "math-en-true-false-04",
+          "math-en-true-false-05"
+        ],
+        "ru": [
+          "math-ru-true-false-01",
+          "math-ru-true-false-02",
+          "math-ru-true-false-03",
+          "math-ru-true-false-04",
+          "math-ru-true-false-05"
+        ],
+        "de": [
+          "math-de-true-false-01",
+          "math-de-true-false-02",
+          "math-de-true-false-03",
+          "math-de-true-false-04",
+          "math-de-true-false-05"
+        ],
+        "es": [
+          "math-es-true-false-01",
+          "math-es-true-false-02",
+          "math-es-true-false-03",
+          "math-es-true-false-04",
+          "math-es-true-false-05"
+        ]
+      },
+      "other": {
+        "uz": [
+          "6ace7e4b-58ee-4d48-8091-47dc62af75af",
+          "6c824207-8d55-45eb-b411-b3c2eaef3356",
+          "4938eee4-fe2b-4a6e-a040-c820a64b90a8",
+          "c0f4e52f-67ce-4154-a40d-18f325a44722",
+          "d944b8d1-54b9-4a43-ab61-dd25f69dccea",
+          "6e241808-11d1-4320-bc65-9a0c3de8a125",
+          "723d38e5-3703-4239-96c4-18fa64c31eca",
+          "b9d542b3-2ac8-4f66-bef8-a2a32608e211",
+          "2581add8-925f-4ee5-808f-1dae571a9e41"
+        ],
+        "en": [
+          "en-grammar-present-tenses-a2",
+          "en-grammar-can-cant-a1",
+          "it-en-computer-safety-easy",
+          "science-en-plants-animals-easy",
+          "en-grammar-there-is-are-a1",
+          "en-grammar-comparatives-a2",
+          "en-grammar-prepositions-a2"
+        ],
+        "ru": [
+          "it-ru-computer-safety-easy",
+          "ru-grammar-cases-a2",
+          "ru-grammar-noun-gender-a1",
+          "science-ru-plants-animals-easy"
+        ],
+        "de": [
+          "de-grammar-koennen-a1",
+          "de-grammar-praesens-trennbare-verben-a2",
+          "it-de-computer-safety-easy",
+          "science-de-plants-animals-easy"
+        ],
+        "es": [
+          "es-grammar-present-tense-a2",
+          "es-grammar-ser-estar-a1",
+          "it-es-computer-safety-easy",
+          "science-es-plants-animals-easy"
+        ]
+      }
     },
-    "jeopardy_math": {
-      "uz": [
-        "math-uz-arithmetic-board-01",
-        "math-uz-arithmetic-board-02",
-        "math-uz-arithmetic-board-03"
-      ],
-      "en": [
-        "math-en-arithmetic-board-01",
-        "math-en-arithmetic-board-02",
-        "math-en-fractions-decimals-medium"
-      ],
-      "ru": [
-        "math-ru-arithmetic-board-01",
-        "math-ru-arithmetic-board-02",
-        "math-ru-fractions-decimals-medium"
-      ],
-      "de": [
-        "math-de-arithmetic-board-01",
-        "math-de-arithmetic-board-02",
-        "math-de-fractions-decimals-medium"
-      ],
-      "es": [
-        "math-es-arithmetic-board-01",
-        "math-es-arithmetic-board-02",
-        "math-es-fractions-decimals-medium"
-      ]
+    "odd_one_out": {
+      "math": {
+        "uz": [
+          "c4bd3345-b7dd-4a1a-bfba-d5c6b805d5b4",
+          "math-uz-odd-one-out-01",
+          "math-uz-odd-one-out-02",
+          "math-uz-odd-one-out-03",
+          "math-uz-odd-one-out-04",
+          "math-uz-odd-one-out-05"
+        ],
+        "en": [
+          "math-en-odd-one-out-01",
+          "math-en-odd-one-out-02",
+          "math-en-odd-one-out-03",
+          "math-en-odd-one-out-04",
+          "math-en-odd-one-out-05"
+        ],
+        "ru": [
+          "math-ru-odd-one-out-01",
+          "math-ru-odd-one-out-02",
+          "math-ru-odd-one-out-03",
+          "math-ru-odd-one-out-04",
+          "math-ru-odd-one-out-05"
+        ],
+        "de": [
+          "math-de-odd-one-out-01",
+          "math-de-odd-one-out-02",
+          "math-de-odd-one-out-03",
+          "math-de-odd-one-out-04",
+          "math-de-odd-one-out-05"
+        ],
+        "es": [
+          "math-es-odd-one-out-01",
+          "math-es-odd-one-out-02",
+          "math-es-odd-one-out-03",
+          "math-es-odd-one-out-04",
+          "math-es-odd-one-out-05"
+        ]
+      },
+      "other": {
+        "uz": [
+          "bd5c0651-7a7d-45e4-be4f-cff3838ab59d",
+          "a8c7a87a-0ff1-4c96-afad-c477851b90b9",
+          "218bf3c7-263b-4410-a541-b45ac5ba3196",
+          "d10755c5-9af3-429b-abbd-3c2e9c0664be",
+          "c982d107-d979-405c-82aa-0844a8f4b9e5",
+          "2f0587c0-d996-4d30-b996-0e7ec598f209",
+          "4df692ec-5189-43bb-a9f6-ce39c597867a",
+          "8b77cdfd-7fb2-4b05-99e9-1d838757b56f",
+          "debd4bec-5272-4c0b-86c6-92f25b00d330"
+        ],
+        "en": [
+          "en-odd-one-out-pictures-01",
+          "en-odd-one-out-pictures-02",
+          "en-odd-one-out-pictures-03",
+          "en-odd-one-out-pictures-04",
+          "en-odd-one-out-pictures-05"
+        ]
+      }
     },
-    "true_false_english": {
-      "en": [
-        "en-grammar-there-is-are-a1",
-        "en-grammar-comparatives-a2",
-        "en-grammar-prepositions-a2",
-        "en-grammar-can-cant-a1",
-        "en-grammar-present-tenses-a2"
-      ]
+    "jeopardy": {
+      "math": {
+        "uz": [
+          "math-uz-arithmetic-board-01",
+          "math-uz-arithmetic-board-02",
+          "math-uz-arithmetic-board-03"
+        ],
+        "en": [
+          "math-en-algebra-basics-hard",
+          "math-en-fractions-decimals-medium",
+          "math-en-arithmetic-board-01",
+          "math-en-arithmetic-board-02"
+        ],
+        "ru": [
+          "math-ru-algebra-basics-hard",
+          "math-ru-fractions-decimals-medium",
+          "math-ru-arithmetic-board-01",
+          "math-ru-arithmetic-board-02"
+        ],
+        "de": [
+          "math-de-algebra-basics-hard",
+          "math-de-fractions-decimals-medium",
+          "math-de-arithmetic-board-01",
+          "math-de-arithmetic-board-02"
+        ],
+        "es": [
+          "math-es-algebra-basics-hard",
+          "math-es-fractions-decimals-medium",
+          "math-es-arithmetic-board-01",
+          "math-es-arithmetic-board-02"
+        ]
+      },
+      "other": {
+        "en": [
+          "geo-en-continents-oceans-easy",
+          "geo-en-climate-biomes-hard",
+          "science-en-space-solar-system-hard",
+          "en-vocab-everyday-board-a1",
+          "en-vocab-word-power-board-a2",
+          "en-grammar-mixed-board-a2"
+        ],
+        "ru": [
+          "geo-ru-climate-biomes-hard",
+          "geo-ru-continents-oceans-easy",
+          "science-ru-space-solar-system-hard"
+        ],
+        "de": [
+          "geo-de-climate-biomes-hard",
+          "geo-de-continents-oceans-easy",
+          "science-de-space-solar-system-hard"
+        ],
+        "es": [
+          "geo-es-climate-biomes-hard",
+          "geo-es-continents-oceans-easy",
+          "science-es-space-solar-system-hard"
+        ]
+      }
     },
-    "odd_one_out_english": {
-      "en": [
-        "en-odd-one-out-pictures-01",
-        "en-odd-one-out-pictures-02",
-        "en-odd-one-out-pictures-03",
-        "en-odd-one-out-pictures-04",
-        "en-odd-one-out-pictures-05"
-      ]
-    },
-    "jeopardy_english": {
-      "en": [
-        "en-vocab-everyday-board-a1",
-        "en-vocab-word-power-board-a2",
-        "en-grammar-mixed-board-a2"
-      ]
+    "baraban": {
+      "math": {
+        "uz": [
+          "math-uz-picture-counting",
+          "math-uz-picture-shop",
+          "math-uz-picture-scale",
+          "math-uz-picture-bus-clock",
+          "math-uz-picture-pizza",
+          "a3d7af3f-d3f4-46af-8bd0-7be570408a16",
+          "1fe5f0b3-9d9d-4e30-b48f-a3329b060ec8",
+          "94735db3-17ff-4e99-9a23-58b18875737d"
+        ],
+        "en": [
+          "math-en-add-subtract-easy",
+          "math-en-multiply-divide-medium",
+          "math-en-shapes-measurement-easy",
+          "math-en-time-money-easy",
+          "math-en-word-problems-hard"
+        ],
+        "ru": [
+          "math-ru-add-subtract-easy",
+          "math-ru-multiply-divide-medium",
+          "math-ru-shapes-measurement-easy",
+          "math-ru-time-money-easy",
+          "math-ru-word-problems-hard"
+        ],
+        "de": [
+          "math-de-add-subtract-easy",
+          "math-de-multiply-divide-medium",
+          "math-de-shapes-measurement-easy",
+          "math-de-time-money-easy",
+          "math-de-word-problems-hard"
+        ],
+        "es": [
+          "math-es-add-subtract-easy",
+          "math-es-multiply-divide-medium",
+          "math-es-shapes-measurement-easy",
+          "math-es-time-money-easy",
+          "math-es-word-problems-hard"
+        ]
+      },
+      "other": {
+        "uz": [
+          "6ace7e4b-58ee-4d48-8091-47dc62af75af",
+          "6c824207-8d55-45eb-b411-b3c2eaef3356",
+          "4938eee4-fe2b-4a6e-a040-c820a64b90a8",
+          "c0f4e52f-67ce-4154-a40d-18f325a44722",
+          "d944b8d1-54b9-4a43-ab61-dd25f69dccea",
+          "6e241808-11d1-4320-bc65-9a0c3de8a125",
+          "723d38e5-3703-4239-96c4-18fa64c31eca",
+          "b9d542b3-2ac8-4f66-bef8-a2a32608e211",
+          "2581add8-925f-4ee5-808f-1dae571a9e41"
+        ],
+        "en": [
+          "en-grammar-conditionals-b1",
+          "en-vocab-animals-a1",
+          "geo-en-countries-capitals-hard",
+          "it-en-computer-basics-medium",
+          "science-en-human-body-medium",
+          "en-grammar-passive-voice-b2",
+          "en-grammar-past-simple-a2",
+          "en-grammar-plurals-articles-a1",
+          "en-grammar-present-perfect-b1",
+          "en-vocab-food-cooking-a2",
+          "en-vocab-travel-places-b1",
+          "geo-en-flags-countries-medium",
+          "geo-en-landforms-rivers-medium",
+          "it-en-coding-concepts-hard",
+          "it-en-internet-safety-medium",
+          "science-en-forces-motion-hard",
+          "science-en-matter-energy-medium"
+        ],
+        "ru": [
+          "geo-ru-countries-capitals-hard",
+          "geo-ru-flags-countries-medium",
+          "geo-ru-landforms-rivers-medium",
+          "it-ru-coding-concepts-hard",
+          "it-ru-computer-basics-medium",
+          "it-ru-internet-safety-medium",
+          "ru-grammar-motion-verbs-b1",
+          "ru-grammar-participles-b2",
+          "ru-grammar-past-tense-a2",
+          "ru-grammar-plurals-a1",
+          "ru-grammar-verb-aspect-b1",
+          "ru-vocab-animals-a1",
+          "ru-vocab-food-cooking-a2",
+          "ru-vocab-travel-places-b1",
+          "science-ru-forces-motion-hard",
+          "science-ru-human-body-medium",
+          "science-ru-matter-energy-medium"
+        ],
+        "de": [
+          "de-grammar-artikel-plural-a1",
+          "de-grammar-konjunktiv-2-b1",
+          "de-grammar-nebensaetze-b1",
+          "de-grammar-passiv-b2",
+          "de-grammar-perfekt-a2",
+          "de-vocab-animals-a1",
+          "de-vocab-food-cooking-a2",
+          "de-vocab-travel-places-b1",
+          "geo-de-countries-capitals-hard",
+          "geo-de-flags-countries-medium",
+          "geo-de-landforms-rivers-medium",
+          "it-de-coding-concepts-hard",
+          "it-de-computer-basics-medium",
+          "it-de-internet-safety-medium",
+          "science-de-forces-motion-hard",
+          "science-de-human-body-medium",
+          "science-de-matter-energy-medium"
+        ],
+        "es": [
+          "es-grammar-articles-plurals-a1",
+          "es-grammar-conditionals-b1",
+          "es-grammar-passive-voice-b2",
+          "es-grammar-perfect-vs-preterite-b1",
+          "es-grammar-preterite-a2",
+          "es-vocab-animals-a1",
+          "es-vocab-food-cooking-a2",
+          "es-vocab-travel-places-b1",
+          "geo-es-countries-capitals-hard",
+          "geo-es-flags-countries-medium",
+          "geo-es-landforms-rivers-medium",
+          "it-es-coding-concepts-hard",
+          "it-es-computer-basics-medium",
+          "it-es-internet-safety-medium",
+          "science-es-forces-motion-hard",
+          "science-es-human-body-medium",
+          "science-es-matter-energy-medium"
+        ]
+      }
     }
+  },
+  "titles": {
+    "a3d7af3f-d3f4-46af-8bd0-7be570408a16": "Sanaymiz: 10 gacha (rasmli)",
+    "1fe5f0b3-9d9d-4e30-b48f-a3329b060ec8": "Soat nechchi? (rasmli)",
+    "94735db3-17ff-4e99-9a23-58b18875737d": "Shakllar va kasrlar (rasmli)",
+    "6ace7e4b-58ee-4d48-8091-47dc62af75af": "Hayvon bolalari (rasmli)",
+    "6c824207-8d55-45eb-b411-b3c2eaef3356": "Ob-havo va kiyim (rasmli)",
+    "4938eee4-fe2b-4a6e-a040-c820a64b90a8": "Xavfsizlik qoidalari (rasmli)",
+    "c0f4e52f-67ce-4154-a40d-18f325a44722": "Kim nima yeydi? (rasmli)",
+    "d944b8d1-54b9-4a43-ab61-dd25f69dccea": "Kim qayerda yashaydi? (rasmli)",
+    "6e241808-11d1-4320-bc65-9a0c3de8a125": "O'simlik qismlari (rasmli)",
+    "723d38e5-3703-4239-96c4-18fa64c31eca": "Suvning uch holati (rasmli)",
+    "b9d542b3-2ac8-4f66-bef8-a2a32608e211": "Kun, tun va osmon (rasmli)",
+    "2581add8-925f-4ee5-808f-1dae571a9e41": "Hayot sikli (rasmli)",
+    "c4bd3345-b7dd-4a1a-bfba-d5c6b805d5b4": "Geometrik shakllar va ranglar",
+    "bd5c0651-7a7d-45e4-be4f-cff3838ab59d": "Mevalar va sabzavotlar",
+    "a8c7a87a-0ff1-4c96-afad-c477851b90b9": "Uy va yovvoyi hayvonlar",
+    "218bf3c7-263b-4410-a541-b45ac5ba3196": "Transport vositalari",
+    "d10755c5-9af3-429b-abbd-3c2e9c0664be": "Maktab buyumlari",
+    "c982d107-d979-405c-82aa-0844a8f4b9e5": "Kiyim-kechak va poyabzal",
+    "2f0587c0-d996-4d30-b996-0e7ec598f209": "Qushlar, hasharotlar va suv jonivorlari",
+    "4df692ec-5189-43bb-a9f6-ce39c597867a": "Uy jihozlari va idish-tovoq",
+    "8b77cdfd-7fb2-4b05-99e9-1d838757b56f": "Oziq-ovqat va ichimliklar",
+    "debd4bec-5272-4c0b-86c6-92f25b00d330": "Sport va musiqa anjomlari"
   }
 }

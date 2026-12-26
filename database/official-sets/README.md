@@ -5,7 +5,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 ## Layout
 
 - `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets and 13 generated maths sets.
-- `home-card-pools.json` — the question pools of the home page cards: `added` lists the 67 sets written for them, `pools` lists every source of each pool by language, the older sets included. It is not a set and lies outside the language directories, so the importer never reads it.
+- `home-card-pools.json` — the sets behind the home page cards, read by `config/home.php`: `pools.<game>.<topic>.<language>` lists identifiers, a `source` of this directory or the `uuid` of a set made in the builder, and `titles` names each `uuid`. Every Baraban set also stands in the tug-of-war or true/false list. `added` lists the 67 sets of 2026-12-24. It is not a set and lies outside the language directories, so the importer never reads it.
 - `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options. An option's `image` field (`pictures/<name>.webp`) names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
@@ -26,7 +26,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - Sets 01 to 03 and boards 01 and 03 are easy (grades 1–4, numbers up to 100); sets 04 and 05 and board 02 are medium (grades 5–7).
 - The seed is fixed and the numbers are the same in every language; only the texts differ. To change a number or a text, change the generator and run it again.
 - `php scripts/build-home-card-sets.php` writes the files. With `--check` it writes nothing and exits non-zero if a committed file differs.
-- They carry no cover, are not indexed, and the odd-one-out sets are not ranked (see the flags below).
+- They carry no cover, are not indexed, and the odd-one-out sets are not ranked (see the flags below). Their pictures on the home page, `public/images/home-cards/math-*.webp`, are drawn by `scripts/build-home-card-pictures.mjs`, which needs Playwright.
 
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 

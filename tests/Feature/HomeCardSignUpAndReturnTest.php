@@ -41,6 +41,7 @@ beforeEach(function (): void {
             'iat' => time() - 60,
         ]),
     ]);
+    config()->set('home.cards.layout', 'daily');
 });
 
 afterEach(function (): void {
