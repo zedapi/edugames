@@ -13,9 +13,11 @@
 # that name is served. A verified crawler can be allowlisted by IP and answer
 # differently; that can only be read in the dashboard.
 #
-# It FAILS today, by design, on PerplexityBot (the edge rule) and on Baiduspider and
-# PetalBot (the managed robots block): O-47(a) is answered and neither dashboard lift
-# has been made yet, so those three failures are the pending action, not a regression.
+# The live robots.txt is read once, and a served agent fails when the groups that
+# name it, or every `User-agent: *` group when none does, hold `Disallow: /`.
+#
+# It FAILS on Baiduspider and PetalBot while the managed robots block still refuses
+# them.
 
 set -eu
 
@@ -28,9 +30,11 @@ fi
 
 HOST="${HOST%/}"
 FAILURES=0
+ROBOTS=''
+ROBOTS_READ=0
 
 status_for() {
-    curl -s -o /dev/null -m 20 -w '%{http_code}' -A "$1" -- "$HOST/uz"
+    curl -s -o /dev/null -m 20 -w '%{http_code}' -A "$1" -- "$HOST/uz" || true
 }
 
 expect() {
@@ -47,13 +51,91 @@ expect() {
     fi
 }
 
+fail_robots() {
+    echo "  FAIL  robots.txt: $1"
+    FAILURES=$((FAILURES + 1))
+}
+
+read_robots() {
+    if ! ROBOTS="$(curl -fsS -m 20 -- "$HOST/robots.txt")"; then
+        fail_robots 'could not be fetched'
+    elif [ -z "$(printf '%s' "$ROBOTS" | tr -d '[:space:]')" ]; then
+        fail_robots 'empty body'
+    elif printf '%s\n' "$ROBOTS" | grep -qiE '<(!doctype|html|head|body)'; then
+        fail_robots 'HTML instead of a robots file'
+    else
+        ROBOTS_READ=1
+    fi
+}
+
+robots_blocks() {
+    printf '%s\n' "$ROBOTS" | awk -v token="$1" '
+        function trim(value) {
+            gsub(/^[ \t]+|[ \t]+$/, "", value)
+            return value
+        }
+        {
+            sub(/^\357\273\277/, "")
+            sub(/\r$/, "")
+            sub(/#.*/, "")
+            colon = index($0, ":")
+            if (!colon) next
+            key = tolower(trim(substr($0, 1, colon - 1)))
+            value = trim(substr($0, colon + 1))
+        }
+        key == "user-agent" {
+            if (!listing) {
+                named = 0
+                star = 0
+                listing = 1
+            }
+            if (tolower(value) == tolower(token)) {
+                named = 1
+                found = 1
+            }
+            if (value == "*") star = 1
+            next
+        }
+        key == "allow" || key == "disallow" {
+            listing = 0
+            if (key == "disallow" && value == "/") {
+                if (named) named_blocked = 1
+                if (star) star_blocked = 1
+            }
+        }
+        END { exit !(found ? named_blocked : star_blocked) }
+    '
+}
+
+served() {
+    TOKEN="$1"
+    expect "$2" 200 "$3"
+
+    if [ "$ROBOTS_READ" -eq 0 ]; then
+        return
+    fi
+
+    if robots_blocks "$TOKEN"; then
+        echo "  FAIL  $TOKEN is refused by robots.txt"
+        FAILURES=$((FAILURES + 1))
+    else
+        echo "  ok    $TOKEN is allowed by robots.txt"
+    fi
+}
+
+read_robots
+
 echo "served: cites the page and sends a reader"
-expect 'Googlebot/2.1 (+http://www.google.com/bot.html)' 200 'search'
-expect 'Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)' 200 'answer engine'
-expect 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' 200 'answer engine, lifted by O-47(a)'
-expect 'Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)' 200 'user-initiated fetch'
-expect 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)' 200 'search, lifted by O-47(a) in the managed block'
-expect 'Mozilla/5.0 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)' 200 'search, lifted by O-47(a) in the managed block'
+served 'Googlebot' 'Googlebot/2.1 (+http://www.google.com/bot.html)' 'search'
+served 'OAI-SearchBot' 'Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)' 'answer engine'
+served 'PerplexityBot' 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' 'answer engine, lifted by O-47(a)'
+served 'Claude-User' 'Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)' 'user-initiated fetch'
+served 'Claude-SearchBot' 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)' 'answer engine'
+served 'Baiduspider' 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)' 'search, lifted by O-47(a) in the managed block'
+served 'PetalBot' 'Mozilla/5.0 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)' 'search, lifted by O-47(a) in the managed block'
+
+echo "information only: a copied name proves nothing about the real agent"
+echo "  info  Perplexity-User -> $(status_for 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)')"
 
 echo "refused: collects for training only"
 expect 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)' 403 'training crawler'
