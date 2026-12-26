@@ -30,4 +30,7 @@ return [
     'places' => "O'rinlar",
     'answers' => 'Javoblar',
     'no_correct' => "Afsuski, hech qanday to'g'ri javob berilmadi",
+    'step_next' => 'Keyingi',
+    'step_back' => 'Ortga',
+    'steps' => 'Sozlash bosqichlari',
 ];
