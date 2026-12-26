@@ -3007,9 +3007,39 @@ html.dark .lang-menu .lang-btn.active {
   container: setup / size;
 }
 
+@media (min-width: 340px) and (max-width: 480px) and (max-height: 760px) {
+  #startScreen .operation-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #startScreen .operation-btn {
+    gap: 6px;
+    padding: 6px;
+    font-family: inherit;
+  }
+
+  #startScreen .operation-btn--compare { grid-column: span 2; }
+
+  #startScreen .op-symbol {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+
+  #startScreen .op-text { font-size: 13px; }
+
+  #startScreen .operation-btn .setup-card-check {
+    top: 3px;
+    right: 3px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
 @container setup (min-height: 200px) {
   #startScreen .start-modal {
-    scroll-padding-block: 8px 80px;
+    scroll-padding-block: 8px 100px;
   }
 
   #startScreen .setup-nav {
@@ -3017,7 +3047,14 @@ html.dark .lang-menu .lang-btn.active {
     bottom: -8px;
     z-index: 2;
     background: var(--bg-secondary);
-    box-shadow: 0 16px 0 var(--bg-secondary);
+  }
+
+  #startScreen .setup-nav::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 16px;
+    background: inherit;
   }
 }
 
@@ -3279,6 +3316,10 @@ body:has(.guest-gate:not([hidden])) .edugames-cookie-consent {
     margin-top: 10px;
     padding-block: 8px;
     background: var(--bg-secondary);
+  }
+
+  #startScreen .setup-nav::after {
+    content: none;
   }
 
   .lang-menu {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { insideTheScreen, openPage } from './support/tug-round.mjs';
+import { QUIZ, insideTheScreen, openPage } from './support/tug-round.mjs';
 
 /**
  * A visitor who has answered the cookie notice sees the setup buttons on every step without
@@ -10,6 +10,24 @@ const SIZES = [...PHONES, [568, 320], [844, 390], [800, 1280], [1024, 600], [128
 const CONTROLS = '#startScreen .setup-nav button, #homeBtn, #viewSettingsBtn, #langToggle';
 
 const setupWindow = (page) => page.locator('#startScreen .start-modal');
+
+const choicesUnderTheButtons = (page) => page.evaluate(() => {
+    const row = document.querySelector('#startScreen .setup-nav').getBoundingClientRect();
+    const end = document.querySelector('#startScreen .start-modal').getBoundingClientRect().bottom;
+    const found = new Set();
+
+    for (let y = row.top + 1; y < end; y += 1) {
+        for (const part of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+            const choice = document.elementFromPoint(row.left + row.width * part, y)?.closest('.setup-step');
+
+            if (choice) {
+                found.add(Math.round(y - row.bottom));
+            }
+        }
+    }
+
+    return [...found];
+});
 
 async function eachStep(page, check) {
     for (let step = 0; step < 6; step += 1) {
@@ -41,6 +59,7 @@ for (const [width, height] of SIZES) {
                     const controls = await insideTheScreen(page, CONTROLS);
                     expect(controls).toHaveLength(5);
                     expect(controls.filter((control) => ! control.whole || ! control.reached), `step ${step + 1}`).toEqual([]);
+                    expect(await choicesUnderTheButtons(page), `step ${step + 1}`).toEqual([]);
                 });
             });
         }
@@ -87,3 +106,34 @@ test.describe('412x839', () => {
         expect(await setupWindow(page).evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
     });
 });
+
+for (const [width, height] of [[360, 640], [375, 660], [390, 664], [393, 660]]) {
+    test.describe(`${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        for (const locale of ['uz', 'en', 'ru', 'de', 'es']) {
+            test(`all five operations stand above the buttons in ${locale}`, async ({ page }) => {
+                await openPage(page, { mode: 'math', locale, question: QUIZ.uz });
+                await page.locator('#setupNextBtn').tap();
+                await page.waitForTimeout(500);
+                const operations = await insideTheScreen(page, '.operation-btn');
+                expect(operations).toHaveLength(5);
+                expect(operations.filter((operation) => ! operation.whole || ! operation.reached)).toEqual([]);
+
+                const hidden = await page.locator('.operation-btn').evaluateAll((buttons) => {
+                    const row = document.querySelector('#startScreen .setup-nav').getBoundingClientRect().top;
+
+                    return buttons.filter((button) => {
+                        const box = button.getBoundingClientRect();
+                        const word = document.createRange();
+                        word.selectNodeContents(button.querySelector('.op-text'));
+                        const lines = [...word.getClientRects()];
+
+                        return box.bottom > row || lines.length !== 1 || lines[0].right > box.right - 4;
+                    }).map((button) => button.textContent.trim());
+                });
+                expect(hidden).toEqual([]);
+            });
+        }
+    });
+}
