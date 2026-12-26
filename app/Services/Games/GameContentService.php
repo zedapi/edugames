@@ -93,7 +93,7 @@ class GameContentService
 
     private const LETTER_REFERENCE_PAIR_PATTERN = '/^\s*(?:[A-D]\s*\)\s*)?(?:both\s+[A-D]\s+and\s+[A-D]|[A-D1-4]\s*(?:-|va|ham|hám|and)\s*[A-D1-4]\s*(?:-\s*)?(?:javob|juwap|variant).*|[A-D]\s+(?:javob|juwap|variant).*)$/iu';
 
-    private const LETTER_LIST_REFERENCE_PATTERN = '/^\s*(?:[A-FАБВГДЕ]\s*\)\s*)?(?:(?:both|ikkala|оба)\s+)?[A-FАБВГДЕ](?:(?:\s*[,\/&]\s*|\s+(?:va|hamda|yoki|ham|hám|and|or|и|или|und|oder|y|o|ve|жана|және)\s+)[A-FАБВГДЕ])+(?![\p{L}\p{N}])(?:(?=.{1,40}$).*?(?:correct|true|right|верн|правильн|richtig|to.{0,3}g.{0,3}ri|toĝri|tugri|javob|variant|ответ|answer|option|жауап).*)?\.?\s*$/iu';
+    private const LETTER_LIST_REFERENCE_PATTERN = '/^\s*(?:[A-FАБВГДЕ]\s*\)\s*)?(?:(?:both|ikkala|оба)\s+)?[A-FАБВГДЕ](?:(?:\s*[,\/&]\s*(?:(?:va|and|or|и|или|und|oder|y|o)\s+)?|\s+(?:va|hamda|yoki|ham|hám|and|or|и|или|und|oder|y|o|ve|жана|және)\s+)[A-FАБВГДЕ])+(?![\p{L}\p{N}])(?:(?=.{1,40}$).*?(?:correct|true|right|верн|правильн|richtig|to.{0,3}g.{0,3}ri|toĝri|tugri|javob|variant|ответ|answer|option|жауап).*)?\.?\s*$/iu';
 
     private const BRACKETED_LETTER_PATTERN = '/^\s*\p{L}\s*\)\s*\S/u';
 

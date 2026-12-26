@@ -277,6 +277,7 @@ it('leaves a question whose option lists other letters as stored', function (str
     expect(optionOrderShown(optionOrderItem(optionOrderSet(), $stored)))->toBe($stored);
 })->with([
     'A and B are correct',
+    'A, B, and C are correct',
     'Both A and B are correct',
     "A, B va C javoblar to'g'ri",
     'А и Б',
