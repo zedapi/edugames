@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { expect, test, webkit } from '@playwright/test';
 import { amount, holdEnter, openerOver, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, paymentHold, pressNow, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
@@ -1246,13 +1247,55 @@ for (const width of [320, 360, 390]) {
             await page.waitForTimeout(750);
             const box = await refusal.boundingBox();
             await page.touchscreen.tap(box.x + 60, box.y + box.height * 0.9);
-            await page.waitForTimeout(800);
+            await expect(refusal).toBeHidden();
+            await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true');
+            await paymentHold(page);
             const pay = await payButton(page).boundingBox();
             await page.touchscreen.tap(pay.x + 60, pay.y + 10);
             await expect.poll(() => server.orders).toEqual([25900000]);
         });
     }
 }
+
+test('HOLD-01 in WebKit a double tap beside the edge of the pay button orders nothing', async () => {
+    test.skip(! existsSync(webkit.executablePath()), 'WebKit is not installed');
+    const browser = await webkit.launch();
+
+    try {
+        const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const server = shop();
+        server.provider = stay;
+        await openPage(page, server, { panel: { config: panelConfig('click', { providers: renews }) } });
+        await openWindow(page);
+        const refusal = page.locator('#checkout-renewal-terms-error');
+        let tried = 0;
+
+        for (const beside of [-6, -4, -2, 2]) {
+            await inPanel(page, 'panel.acceptRenewalTerms = false; panel.submitAttempted = true;');
+            await expect(refusal).toBeVisible();
+            await refusal.scrollIntoViewIfNeeded();
+            await inPanel(page, 'panel.acceptRenewalTerms = true;');
+            await expect(refusal).toBeHidden();
+            const pay = await payButton(page).boundingBox();
+            await inPanel(page, 'panel.acceptRenewalTerms = false;');
+            await expect(refusal).toBeVisible();
+            await paymentHold(page);
+            await page.waitForTimeout(750);
+            const place = [pay.x + 60, pay.y + beside];
+            await page.touchscreen.tap(...place);
+            if (!await inPanel(page, 'return panel.acceptRenewalTerms')) continue;
+            tried += 1;
+            await page.waitForTimeout(150);
+            await page.touchscreen.tap(...place);
+            await page.waitForTimeout(100);
+            expect(server.count('checkout')).toBe(0);
+        }
+        expect(tried).toBeGreaterThan(0);
+    } finally {
+        await browser.close();
+    }
+});
 
 test('HOLD-01 a double tap on the pay button never gives the consent', async ({ page }) => {
     const server = shop();
