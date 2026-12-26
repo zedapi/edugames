@@ -9,19 +9,21 @@
             @endif
         </div>
 
-        <ol class="setup-steps__path" aria-label="{{ __('game_shell.steps') }}">
-            @foreach ($steps as $step)
-                <li class="setup-steps__item" data-setup-item="{{ $step['name'] }}" hidden>
-                    <button type="button" class="setup-steps__press">
-                        <span class="setup-steps__mark" aria-hidden="true">
-                            <x-menu.icon :name="$step['icon']" class="setup-steps__icon" />
-                            <x-menu.icon name="check" class="setup-steps__check" />
-                        </span>
-                        <span class="setup-steps__label">{{ $step['label'] }}</span>
-                    </button>
-                </li>
-            @endforeach
-        </ol>
+        @if (count($steps) > 1)
+            <ol class="setup-steps__path" aria-label="{{ __('game_shell.steps') }}">
+                @foreach ($steps as $step)
+                    <li class="setup-steps__item" data-setup-item="{{ $step['name'] }}" hidden>
+                        <button type="button" class="setup-steps__press">
+                            <span class="setup-steps__mark" aria-hidden="true">
+                                <x-menu.icon :name="$step['icon']" class="setup-steps__icon" />
+                                <x-menu.icon name="check" class="setup-steps__check" />
+                            </span>
+                            <span class="setup-steps__label">{{ $step['label'] }}</span>
+                        </button>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
 
         {{ $slot }}
     </div>

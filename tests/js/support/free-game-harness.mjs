@@ -6,6 +6,7 @@ import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
+import { createStageLine } from '../../../resources/free-games/shared/stage.js';
 import { setSwitch } from '../../../resources/js/lib/settings-card.js';
 import { createSetupSteps } from '../../../resources/js/lib/setup-steps.js';
 
@@ -70,6 +71,7 @@ export function createDom(nodes) {
         removeEventListener: () => {},
         animate: () => ({ finished: Promise.resolve(), cancel: () => {} }),
         contains: () => false,
+        decode: () => new Promise(() => {}),
         showModal: () => {},
         close: () => {},
         scrollIntoView: () => {},
@@ -114,6 +116,10 @@ export function createDom(nodes) {
             },
             removeAttribute(name) {
                 delete this.attributes[name];
+            },
+            toggleAttribute(name, on) {
+                if (on) this.attributes[name] = '';
+                else delete this.attributes[name];
             },
             hasAttribute(name) {
                 return name in this.attributes;
@@ -191,12 +197,14 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         .replace(/^import \{[\s\S]*?\} from .*?;$/gm, '')
         .replace(/^export /gm, '');
 
-    // This harness strips the game's imports, so the gate module and its rail helper are
+    // This harness strips the game's imports, so the gate module, its rail helper and the stage are
     // concatenated into the same realm instead.
-    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
+    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}\n${strip('resources/free-games/shared/stage.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
-        .map((name) => `resources/free-games/${game}/${name}.js`)
+    const core = [
+        ...['panels', 'match-stage', 'match-session', 'boards-setup'].map((name) => `resources/free-games/shared/${name}.js`),
+        ...['lookalikes', 'core', 'multiplayer', 'stages', 'abacus', 'abacus-screen'].map((name) => `resources/free-games/${game}/${name}.js`),
+    ]
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)
         .join('\n');
@@ -314,9 +322,13 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
             return result;
         },
+        modalLayerIsOpen: () => false,
         bindPressFeedback: () => {},
         setSwitch,
         createSetupSteps,
+        createStageLine,
+        noticeAside: () => {},
+        ignoreEarlyPresses: () => {},
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 

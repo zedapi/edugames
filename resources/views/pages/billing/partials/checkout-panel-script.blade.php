@@ -35,7 +35,9 @@
                     cardError: '',
                     cardErrorField: '',
                     campaign: config.serverQuote || null,
-                    campaignZeroKey: '',
+                    campaignEnd: '',
+                    campaignEndAsks: 0,
+                    campaignAskAfter: 0,
                     campaignErrorKey: '',
                     campaignSecondsLeft: 0,
                     campaignTimer: null,
@@ -48,7 +50,13 @@
                     leftAt: 0,
                     leaveTimer: null,
                     seenTotal: '',
-                    paymentHeldUntil: 0,
+                    paymentHeld: true,
+                    holdTimer: null,
+                    holdTurn: 0,
+                    drawn: false,
+                    drawnObserver: null,
+                    press: null,
+                    openedAt: { server: Number(config.serverTime) || Date.now(), device: Date.now(), page: performance.now() },
                     codeWaitUntil: 0,
                     codeWaitSeconds: 0,
                     codeWaitTimer: null,
@@ -64,10 +72,7 @@
                         return Boolean(config.openCharge) || ['signed_out', 'charge_unknown'].includes(this.notice);
                     },
                     get shownTotal() {
-                        return this.totalKnown ? `${this.quoteKey}|${this.totalAmount}` : '';
-                    },
-                    get paymentHeld() {
-                        return performance.now() < this.paymentHeldUntil;
+                        return this.totalKnown ? `${this.currentCurrency}|${this.totalAmount}` : '';
                     },
                     get codeWaitLabel() {
                         return `${Math.floor(this.codeWaitSeconds / 60)}:${String(this.codeWaitSeconds % 60).padStart(2, '0')}`;
@@ -302,10 +307,24 @@
                         }
 
                         this.startCampaignCountdown();
-                        this.onPageShow = (event) => event.persisted && this.unlockAfterLeaving();
+                        this.onPageShow = (event) => {
+                            if (!event.persisted) return;
+
+                            this.holdPayment();
+                            this.unlockAfterLeaving();
+                        };
                         this.onVisible = () => document.visibilityState === 'visible' && this.unlockWhenOverdue();
                         window.addEventListener('pageshow', this.onPageShow);
                         document.addEventListener('visibilitychange', this.onVisible);
+
+                        this.drawnObserver = new ResizeObserver(() => {
+                            const drawn = this.$root.getClientRects().length > 0;
+                            if (drawn === this.drawn) return;
+
+                            this.drawn = drawn;
+                            this.holdPayment();
+                        });
+                        this.drawnObserver.observe(this.$root);
 
                         if (config.startsHoldOnLoad) {
                             this.refreshCampaign();
@@ -313,10 +332,13 @@
 
                         this.seenTotal = this.shownTotal;
                         this.$watch('shownTotal', (shown) => {
-                            if (!shown) return;
+                            if (!shown || shown === this.seenTotal) return;
 
-                            if (shown !== this.seenTotal && this.seenTotal.startsWith(`${this.quoteKey}|`)) this.holdPayment();
                             this.seenTotal = shown;
+                            this.holdPayment();
+                        });
+                        this.$watch('renewalTermsRefused', (refused) => {
+                            if (!refused) this.holdPayment();
                         });
                         this.$watch('cardNumber', () => { this.cardMethodId = null; });
                         this.$watch('cardExpiry', () => { this.cardMethodId = null; });
@@ -364,15 +386,23 @@
                             return;
                         }
 
-                        this.campaignSecondsLeft = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+                        const left = expiresAt - this.serverNow();
+                        this.campaignSecondsLeft = Math.max(0, Math.floor(left / 1000));
 
                         // The countdown is a rendering of the server's `expires_at`, never the
-                        // authority: at zero the order is re-priced by the server, once per
-                        // window, so a clock that starts at zero does not poll in a loop.
-                        if (this.campaignSecondsLeft === 0 && this.campaignOffered && this.campaignZeroKey !== this.campaignQuote.key) {
-                            this.campaignZeroKey = this.campaignQuote.key;
-                            this.refreshCampaign();
+                        // authority: at zero the order is re-priced by the server.
+                        if (left > 0 || !this.campaignOffered) return;
+
+                        const end = `${this.campaignQuote.key}|${expiresAt}`;
+                        if (end !== this.campaignEnd) {
+                            this.campaignEnd = end;
+                            this.campaignEndAsks = 0;
                         }
+                        if (this.campaignEndAsks >= 3 || performance.now() < this.campaignAskAfter) return;
+
+                        this.campaignEndAsks += 1;
+                        this.campaignAskAfter = performance.now() + 15000;
+                        this.refreshCampaign();
                     },
                     // Always the hold endpoint: it is idempotent for the local day, so it opens
                     // the window of the plan the buyer switched to and otherwise answers with the
@@ -407,10 +437,6 @@
 
                             this.campaign = payload;
                             this.campaignErrorKey = '';
-
-                            if (Number(payload.campaign_discount_minor || 0) > 0) {
-                                this.campaignZeroKey = '';
-                            }
                         } catch (error) {
                             // The answer this selection already has is kept, because dropping it
                             // put the catalog arithmetic on the screen. With no answer at all the
@@ -493,7 +519,7 @@
                         const expiresAt = Date.parse(this.pending.expires_at);
                         this.pendingSecondsLeft = Number.isNaN(expiresAt)
                             ? 0
-                            : Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+                            : Math.max(0, Math.floor((expiresAt - this.serverNow()) / 1000));
 
                         if (this.pendingSecondsLeft === 0) {
                             this.stopPendingTimer();
@@ -510,12 +536,15 @@
                         this.stopCampaignTimer();
                         this.stopCodeWait();
                         window.clearTimeout(this.leaveTimer);
+                        this.holdTurn += 1;
+                        window.clearTimeout(this.holdTimer);
+                        this.drawnObserver?.disconnect();
                         window.removeEventListener('pageshow', this.onPageShow);
                         document.removeEventListener('visibilitychange', this.onVisible);
                     },
                     startLeaving() {
                         this.leaving = true;
-                        this.leftAt = Date.now();
+                        this.leftAt = this.serverNow();
                         this.submitting = true;
                         this.cardLoading = true;
                         this.resuming = true;
@@ -529,7 +558,7 @@
                         if (!this.leaving) return;
 
                         window.clearTimeout(this.leaveTimer);
-                        const wait = this.leftAt + 10000 - Date.now();
+                        const wait = this.leftAt + 10000 - this.serverNow();
 
                         if (wait > 0) {
                             this.leaveTimer = window.setTimeout(this.onVisible, wait);
@@ -542,15 +571,58 @@
                         if (!this.leaving) return;
 
                         window.clearTimeout(this.leaveTimer);
+                        this.holdPayment();
                         this.leaving = false;
                         this.submitting = false;
                         this.cardLoading = false;
                         this.resuming = false;
                     },
+                    serverNow() {
+                        const { server, device, page } = this.openedAt;
+
+                        return server + Math.max(Date.now() - device, performance.now() - page);
+                    },
+                    placeOf(control) {
+                        const { left, top, width, height } = control.getBoundingClientRect();
+
+                        return [left, top, width, height].map(Math.round).join();
+                    },
+                    notePress(event) {
+                        if (!event.isPrimary) return;
+
+                        const before = this.press;
+                        const control = event.target.closest('button, label');
+                        const doubled = before !== null
+                            && event.timeStamp - before.at < 700
+                            && Math.hypot(event.clientX - before.x, event.clientY - before.y) < 60;
+                        const stray = doubled && control !== null && control !== before.control
+                            && (before.outside || before.places.get(control) !== this.placeOf(control));
+
+                        this.press = stray || (doubled && control === null) ? { ...before, stray } : {
+                            at: event.timeStamp,
+                            x: event.clientX,
+                            y: event.clientY,
+                            control,
+                            outside: !this.$root.contains(event.target),
+                            places: new Map([...this.$root.querySelectorAll('button, label')].map((element) => [element, this.placeOf(element)])),
+                            stray,
+                        };
+                    },
+                    dropStrayPress(event) {
+                        if (event.detail === 0 || !this.press?.stray || !event.target.closest('button, label')) return;
+
+                        event.preventDefault();
+                        event.stopPropagation();
+                    },
                     holdPayment() {
-                        this.paymentHeldUntil = Infinity;
+                        const turn = ++this.holdTurn;
+
+                        window.clearTimeout(this.holdTimer);
+                        this.paymentHeld = true;
                         this.$nextTick(() => requestAnimationFrame(() => {
-                            this.paymentHeldUntil = performance.now() + 1000;
+                            if (turn !== this.holdTurn || !this.drawn) return;
+
+                            this.holdTimer = window.setTimeout(() => { this.paymentHeld = false; }, 1000);
                         }));
                     },
                     focusOn(selector) {
@@ -591,7 +663,7 @@
                         }));
                     },
                     async resumePending() {
-                        if (!this.pending || this.busy) return;
+                        if (!this.pending || this.busy || this.paymentHeld) return;
 
                         this.resuming = true;
                         try {
@@ -855,6 +927,8 @@
                             .replace(':amount', this.priceText(this.totalAmount));
                     },
                     markSubmitAttempt() {
+                        if (this.paymentHeld) return;
+
                         this.submitAttempted = true;
 
                         if (this.renewalTermsBlocksSubmit) {
@@ -894,12 +968,12 @@
                     },
                     startCodeWait() {
                         this.stopCodeWait();
-                        this.codeWaitUntil = Date.now() + 60000;
+                        this.codeWaitUntil = this.serverNow() + 60000;
                         this.syncCodeWait();
                         this.codeWaitTimer = window.setInterval(() => this.syncCodeWait(), 1000);
                     },
                     syncCodeWait() {
-                        this.codeWaitSeconds = Math.max(0, Math.ceil((this.codeWaitUntil - Date.now()) / 1000));
+                        this.codeWaitSeconds = Math.max(0, Math.ceil((this.codeWaitUntil - this.serverNow()) / 1000));
 
                         if (this.codeWaitSeconds === 0) this.stopCodeWait();
                     },
@@ -910,6 +984,7 @@
                     leaveCodeStep() {
                         this.cardStep = 'idle';
                         this.clearCodeStep();
+                        this.holdPayment();
                     },
                     async requestCard() {
                         if (this.busy || this.paymentHeld) return;
@@ -1053,6 +1128,8 @@
                                 window.setTimeout(() => this.leaveTo(config.paymentsUrl), 900);
                                 return;
                             }
+
+                            this.holdPayment();
 
                             if (status < 0) {
                                 this.formError = true;

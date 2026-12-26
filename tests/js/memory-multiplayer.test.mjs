@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import {
-    GAME_TIME_SECONDS,
-    MIN_CARD_PX,
-    MP_MAX_LEVEL,
-    PREP_TIME_SECONDS,
-    cardPx,
-    clampPlayers,
-    fitsPlayers,
-    nextPanelLevel,
-    panelBoardPx,
-} from '../../resources/free-games/memory/core.js';
+import { GAME_TIME_SECONDS, MP_MAX_LEVEL, PREP_TIME_SECONDS, nextPanelLevel } from '../../resources/free-games/memory/core.js';
 import { startMultiplayerSession } from '../../resources/free-games/memory/multiplayer.js';
-import { initMultiplayerSettings, isSmallScreen, normalizeSelection } from '../../resources/free-games/memory/multiplayer-settings.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
+import { FakeElement, clock, installPage, press, release, resizeTo, resized, restorePage, tickTo, timers } from './support/match-page.mjs';
+
+beforeEach(installPage);
+afterEach(restorePage);
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });
 
@@ -40,220 +33,14 @@ describe('memory multiplayer rules', () => {
         assert.equal(nextPanelLevel(9), 10);
         assert.equal(nextPanelLevel(MP_MAX_LEVEL), 10);
     });
-
-    it('keeps a rendered card at 40px or more for every offered player count', () => {
-        const viewports = [[360, 640], [390, 740], [412, 915], [640, 480], [768, 1024], [800, 600], [1024, 768], [1280, 720], [1366, 768], [1920, 1080]];
-
-        for (const [width, height] of viewports) {
-            const small = isSmallScreen(width, height);
-
-            for (const count of [2, 3, 4]) {
-                const offered = fitsPlayers(count, width, height) && !(small && count > 2);
-
-                if (offered) assert.ok(cardPx(panelBoardPx(count, width, height)) >= MIN_CARD_PX, `${count} players at ${width}x${height}`);
-            }
-        }
-    });
-
-    it('caps the count where four panels cannot give a 40px card', () => {
-        assert.equal(fitsPlayers(4, 800, 600), false);
-        assert.equal(clampPlayers(4, 800, 600), 2);
-        assert.equal(fitsPlayers(4, 1366, 768), true);
-        assert.equal(clampPlayers(4, 320, 400), 1);
-    });
 });
 
-describe('memory multiplayer settings', () => {
-    it('stores under its own key shape and falls back for bad data', () => {
-        assert.deepEqual(normalizeSelection({ count: 9, minutes: 4, names: [1, 'x'.repeat(30)] }), {
-            count: 1,
-            minutes: 2,
-            names: ['', 'x'.repeat(20), '', ''],
-        });
-        assert.equal(isSmallScreen(639, 900), true);
-        assert.equal(isSmallScreen(640, 480), false);
-    });
-});
-
-describe('memory multiplayer settings notes', () => {
-    const originalWindow = globalThis.window;
-
-    afterEach(() => {
-        globalThis.window = originalWindow;
-    });
-
-    function mountSettings(width, height) {
-        globalThis.window = { innerWidth: width, innerHeight: height, addEventListener() {} };
-        const inputs = [1, 2, 3, 4].map((value) => ({ name: 'mp-count', value: String(value), checked: value === 1, disabled: false, closest: () => null }));
-        const small = { hidden: true };
-        const tooSmall = { hidden: true };
-        const nodes = { '[data-mp-small]': small, '[data-mp-too-small]': tooSmall };
-        const root = {
-            querySelectorAll: (selector) => (selector === 'input[name="mp-count"]' ? inputs : []),
-            querySelector: (selector) => nodes[selector] ?? null,
-            addEventListener() {},
-        };
-        const storage = { getItem: () => null, setItem() {} };
-        initMultiplayerSettings({ root, storage });
-
-        return { inputs, small, tooSmall };
-    }
-
-    it('explains a screen that offers no multi-player count', () => {
-        const { inputs, small, tooSmall } = mountSettings(320, 568);
-
-        assert.deepEqual(inputs.map((input) => input.disabled), [false, true, true, true]);
-        assert.equal(tooSmall.hidden, false);
-        assert.equal(small.hidden, true);
-    });
-
-    it('keeps the two-player note where exactly two players fit', () => {
-        const { inputs, small, tooSmall } = mountSettings(390, 844);
-
-        assert.deepEqual(inputs.map((input) => input.disabled), [false, false, true, true]);
-        assert.equal(tooSmall.hidden, true);
-        assert.equal(small.hidden, false);
-    });
-
-    it('shows no note when every count is offered', () => {
-        const { small, tooSmall } = mountSettings(1366, 768);
-
-        assert.equal(tooSmall.hidden, true);
-        assert.equal(small.hidden, true);
-    });
-});
-
-class FakeElement {
-    constructor(tag) {
-        this.tag = tag;
-        this.children = [];
-        this.parent = null;
-        this.listeners = {};
-        this.dataset = {};
-        this.attributes = new Set();
-        this.classes = new Set();
-        this.textContent = '';
-        this.hidden = false;
-        this.className = '';
-        this.classList = {
-            add: (...names) => names.forEach((name) => this.classes.add(name)),
-            remove: (...names) => names.forEach((name) => this.classes.delete(name)),
-            contains: (name) => this.classes.has(name) || this.className.split(' ').includes(name),
-        };
-    }
-
-    append(...nodes) {
-        nodes.forEach((node) => {
-            node.parent = this;
-            this.children.push(node);
-        });
-    }
-
-    replaceChildren(...nodes) {
-        this.children = [];
-        this.append(...nodes);
-    }
-
-    setAttribute(name) {
-        this.attributes.add(name);
-    }
-
-    toggleAttribute(name, on) {
-        if (on) this.attributes.add(name);
-        else this.attributes.delete(name);
-    }
-
-    addEventListener(type, handler) {
-        (this.listeners[type] ||= []).push(handler);
-    }
-
-    removeEventListener(type, handler) {
-        this.listeners[type] = (this.listeners[type] || []).filter((item) => item !== handler);
-    }
-
-    all() {
-        return this.children.flatMap((child) => [child, ...child.all()]);
-    }
-
-    querySelectorAll(selector) {
-        const name = selector.replace('.', '');
-        return this.all().filter((node) => node.classList.contains(name));
-    }
-
-    querySelector(selector) {
-        return selector === 'strong' ? this.all().find((node) => node.tag === 'strong') ?? null : null;
-    }
-
-    contains(node) {
-        return node === this || this.all().includes(node);
-    }
-
-    closest(selector) {
-        const name = selector.replace('.', '');
-        for (let node = this; node; node = node.parent) if (node.classList.contains(name)) return node;
-        return null;
-    }
-
-    cloneNode() {
-        return new FakeElement(this.tag);
-    }
-
-    fire(type, event) {
-        (this.listeners[type] || []).forEach((handler) => handler({ currentTarget: this, target: event.target ?? this, ...event }));
-    }
-}
-
-const realGlobals = {};
-let clock;
-let timers;
-
-function tickTo(ms) {
-    while (true) {
-        const due = timers.filter((timer) => !timer.cleared && timer.at <= ms).sort((a, b) => a.at - b.at)[0];
-        if (!due) break;
-        clock = due.at;
-        if (due.every) due.at += due.every;
-        else due.cleared = true;
-        due.fn();
-    }
-    clock = ms;
-}
-
-beforeEach(() => {
-    clock = 0;
-    timers = [];
-    ['document', 'Element', 'performance', 'setInterval', 'setTimeout', 'clearInterval', 'clearTimeout', 'fetch'].forEach((key) => {
-        realGlobals[key] = Object.getOwnPropertyDescriptor(globalThis, key);
-    });
-    const define = (key, value) => Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-    define('document', { createElement: (tag) => new FakeElement(tag) });
-    define('Element', FakeElement);
-    define('performance', { now: () => clock });
-    define('setInterval', (fn, every) => {
-        const timer = { fn, every, at: clock + every, cleared: false };
-        timers.push(timer);
-        return timer;
-    });
-    define('setTimeout', (fn, delay) => {
-        const timer = { fn, at: clock + delay, cleared: false };
-        timers.push(timer);
-        return timer;
-    });
-    define('clearInterval', (timer) => { if (timer) timer.cleared = true; });
-    define('clearTimeout', (timer) => { if (timer) timer.cleared = true; });
-});
-
-afterEach(() => {
-    Object.entries(realGlobals).forEach(([key, descriptor]) => {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else delete globalThis[key];
-    });
-});
-
-function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () => false } = {}) {
+function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () => false, size = null } = {}) {
     const stage = new FakeElement('div');
-    const countdownPill = new FakeElement('span');
-    countdownPill.append(new FakeElement('strong'));
+    if (size) resizeTo(stage, size);
+    const clockPill = new FakeElement('span');
+    clockPill.append(new FakeElement('strong'));
+    const topScores = new FakeElement('ul');
     const opened = [];
     const posts = [];
     globalThis.fetch = async (url) => {
@@ -262,31 +49,30 @@ function boot(count = 2, { respond = () => ({ ok: true }), refresh = async () =>
     };
     const session = startMultiplayerSession({
         stage,
-        countdownPill,
+        clockPill,
+        topScores,
         resultUi: { open: ({ tone, title }) => opened.push([tone, title]) },
         stopUi: { closeModal: () => {} },
         resultList: new FakeElement('ol'),
         selection: { count, minutes: 1, names: ['', '', '', ''] },
-        i18n: { mpLevel: 'Level', mpScore: 'Score', mpWinner: ':name wins', mpDraw: 'Draw', readyLabel: 'Ready', statusMemorize: 'M', statusRepeat: 'R' },
+        i18n: { mpLevel: 'Level', mpScore: 'Score', mpWinner: ':name wins', mpDraw: 'Draw', mpWrong: 'Wrong', mpTimeUp: 'Time up', mpWaitTitle: 'Small', mpWaitText: 'Turn it back', readyLabel: 'Ready' },
         defaultNames: ['P1', 'P2', 'P3', 'P4'],
         isNameBlocked: () => false,
         analytics: { endpoint: '/analytics', playTokens: { csrf: 'c', value: 'v', refresh } },
-        lockIcon: null,
-        skipIcon: null,
     });
 
-    return { stage, session, opened, posts, panels: session.getPanels() };
+    return { stage, clockPill, topScores, session, opened, posts, panels: session.getPanels() };
 }
 
-const cardsOf = (item) => item.boardEl.querySelectorAll('.card');
-const tap = (item, card) => item.boardEl.fire('pointerdown', { target: card, pointerId: 1, pointerType: 'touch' });
-const release = (stage) => stage.fire('pointerup', { pointerId: 1 });
+const boardOf = (stage, item) => stage.querySelectorAll('.match-board')[item.id];
+const cardsOf = (stage, item) => boardOf(stage, item).querySelectorAll('.match-card');
+const tap = (stage, item, card) => press(boardOf(stage, item), card);
 
 function tapSequence(item, stage) {
     for (let position = 1; position <= item.sequence.length; position += 1) {
-        const card = cardsOf(item).find((node) => Number(node.dataset.val) === position);
-        tap(item, card);
-        release(stage);
+        const card = cardsOf(stage, item).find((node) => Number(node.dataset.val) === position);
+        tap(stage, item, card);
+        release();
     }
 }
 
@@ -322,12 +108,12 @@ describe('memory multiplayer session', () => {
     });
 
     it('restarts the same level with no further score after a wrong tap', () => {
-        const { panels } = boot(2);
+        const { panels, stage } = boot(2);
         tickTo(PREP_TIME_SECONDS * 1000);
-        const wrongCard = cardsOf(panels[0]).find((node) => Number(node.dataset.val) === 0);
+        const wrongCard = cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 0);
         const before = panels[0].sequence.slice();
 
-        tap(panels[0], wrongCard);
+        tap(stage, panels[0], wrongCard);
 
         assert.equal(panels[0].wrongTaps, 1);
         assert.equal(panels[0].score, 0);
@@ -344,8 +130,8 @@ describe('memory multiplayer session', () => {
         const { panels, stage } = boot(1);
         panels[0].level = MP_MAX_LEVEL;
         tickTo(PREP_TIME_SECONDS * 1000);
-        tap(panels[0], cardsOf(panels[0]).find((node) => Number(node.dataset.val) === 0));
-        release(stage);
+        tap(stage, panels[0], cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 0));
+        release();
         tickTo(clock + 1600);
 
         assert.equal(panels[0].sequence.length, 13);
@@ -384,13 +170,125 @@ describe('memory multiplayer session', () => {
     });
 
     it('ignores a second tap from a pointer that was not released', () => {
-        const { panels } = boot(1);
+        const { panels, stage } = boot(1);
         tickTo(PREP_TIME_SECONDS * 1000);
-        const first = cardsOf(panels[0]).find((node) => Number(node.dataset.val) === 1);
+        const cardOf = (value) => cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === value);
 
-        tap(panels[0], first);
-        tap(panels[0], first);
-
+        tap(stage, panels[0], cardOf(1));
+        tap(stage, panels[0], cardOf(2));
         assert.equal(panels[0].score, 5);
+        release();
+        tap(stage, panels[0], cardOf(2));
+        assert.equal(panels[0].score, 10);
+    });
+
+    it('takes no press while the match waits', () => {
+        const { panels, stage, session } = boot(1);
+        tickTo(PREP_TIME_SECONDS * 1000);
+        const first = cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 1);
+
+        session.pause();
+        tap(stage, panels[0], first);
+        release();
+        assert.equal(panels[0].score, 0);
+        session.resume();
+        tap(stage, panels[0], first);
+        assert.equal(panels[0].score, 5);
+    });
+
+    it('keeps the rest of the beat after a mistake through a pause', () => {
+        const { panels, stage, session } = boot(2);
+        tickTo(PREP_TIME_SECONDS * 1000);
+        tap(stage, panels[0], cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 0));
+        tickTo(clock + 1000);
+        session.pause();
+        tickTo(clock + 20_000);
+        assert.equal(panels[0].phase, 'beat');
+        session.resume();
+        tickTo(clock + 400);
+        assert.equal(panels[0].phase, 'beat');
+        tickTo(clock + 200);
+        assert.equal(panels[0].phase, 'preview');
+    });
+
+    it('shows a spent time in words, with the card that was due, and deals the level again', () => {
+        const { panels, stage } = boot(1);
+        tickTo((PREP_TIME_SECONDS + GAME_TIME_SECONDS) * 1000);
+        const note = stage.querySelectorAll('.match-panel__note')[0];
+
+        assert.equal(panels[0].phase, 'beat');
+        assert.equal(note.hidden, false);
+        assert.equal(note.dataset.kind, 'time');
+        assert.equal(note.children[0].textContent, 'Time up');
+        assert.deepEqual(cardsOf(stage, panels[0]).filter((node) => node.dataset.due === '').map((node) => node.dataset.val), ['1']);
+        assert.equal(panels[0].wrongTaps, 0);
+        tickTo(clock + 1500);
+        assert.equal(panels[0].phase, 'preview');
+        assert.equal(note.hidden, true);
+        assert.equal(panels[0].level, 1);
+    });
+
+    it('keeps every score and the clock in the strip and in the top bar', () => {
+        const { panels, stage, clockPill, topScores } = boot(2);
+        const valuesOf = (root) => root.querySelectorAll('.match-score__value').map((node) => node.textContent);
+        tickTo(PREP_TIME_SECONDS * 1000);
+        tapSequence(panels[1], stage);
+
+        assert.deepEqual(valuesOf(stage), ['0', '20']);
+        assert.deepEqual(valuesOf(topScores), ['0', '20']);
+        assert.equal(clockPill.querySelector('strong').textContent, '0:50');
+    });
+
+    it('stands still while the stage is too small and goes on from the same second', () => {
+        const { panels, stage, opened } = boot(2, { size: [740, 360] });
+        const numbersShown = () => stage.querySelectorAll('.match-grid')[0].inert !== true;
+        tickTo(4000);
+        resizeTo(stage, [480, 260]);
+        resized();
+        assert.equal(numbersShown(), false);
+        assert.ok(stage.attributes.has('data-waiting'));
+        assert.deepEqual(stage.querySelectorAll('.match-wait')[0].children.map((node) => node.textContent), ['Small', 'Turn it back']);
+
+        tickTo(300_000);
+        assert.equal(opened.length, 0);
+        assert.deepEqual(panels.map((item) => item.phase), ['preview', 'preview']);
+
+        resizeTo(stage, [360, 640]);
+        resized();
+        assert.equal(numbersShown(), true);
+        tickTo(300_000 + 5000);
+        assert.deepEqual(panels.map((item) => item.phase), ['preview', 'preview']);
+        tickTo(300_000 + 6000);
+        assert.deepEqual(panels.map((item) => item.phase), ['play', 'play']);
+        tickTo(300_000 + 56_000);
+        assert.equal(opened.length, 1);
+    });
+
+    it('keeps the two reasons to wait apart', () => {
+        const { panels, stage, session } = boot(2, { size: [740, 360] });
+        resizeTo(stage, [480, 260]);
+        resized();
+        session.pause('stop');
+        session.resume('stop');
+        tickTo(PREP_TIME_SECONDS * 2000);
+        assert.equal(panels[0].phase, 'preview');
+
+        session.pause('stop');
+        resizeTo(stage, [740, 360]);
+        resized();
+        tickTo(PREP_TIME_SECONDS * 3000);
+        assert.equal(panels[0].phase, 'preview');
+
+        session.resume('stop');
+        tickTo(PREP_TIME_SECONDS * 4000);
+        assert.equal(panels[0].phase, 'play');
+    });
+
+    it('waits from the start on a stage that is already too small', () => {
+        const { panels, stage } = boot(2, { size: [480, 260] });
+
+        tickTo(PREP_TIME_SECONDS * 2000);
+        assert.ok(stage.attributes.has('data-waiting'));
+        assert.equal(panels[0].phase, 'preview');
     });
 });

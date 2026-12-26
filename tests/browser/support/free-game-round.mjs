@@ -25,12 +25,11 @@ export const openFreeGame = async (page, { answer = {}, ...options }) => {
 };
 
 export const startRound = async (page) => {
-    await page.locator('#ready-btn, .question-count-btn').first().click();
+    await page.locator('#ready-btn').click();
     await page.locator('.free-game-app[data-screen="play"]').waitFor();
 };
 
-export const tapColor = async (page, right) => {
-    await page.clock.fastForward(1000);
+export const pressColor = async (page, right) => {
     const { x, y } = await page.evaluate((wanted) => {
         const tiles = [...document.querySelectorAll('#color-board .color-tile')];
         const colour = (tile) => tile.style.getPropertyValue('--tile-color');
@@ -44,6 +43,11 @@ export const tapColor = async (page, right) => {
         return { x: left + width / 2, y: top + height / 2 };
     }, right);
     await page.mouse.click(x, y);
+};
+
+export const tapColor = async (page, right) => {
+    await page.clock.fastForward(1000);
+    await pressColor(page, right);
 };
 
 export const memoryLevel = async (page) => {
@@ -62,20 +66,27 @@ export const memoryMistake = async (page) => {
 };
 
 export const FLAG_QUESTIONS = 4;
+export const FLAG_REVEAL_MS = 1600;
 
 export const shortFlagRound = (html) => html
     .replace('questionCounts: [20,', `questionCounts: [${FLAG_QUESTIONS},`)
-    .replace('data-question-count="20"', `data-question-count="${FLAG_QUESTIONS}"`);
+    .replace('name="flags-count" value="20"', `name="flags-count" value="${FLAG_QUESTIONS}"`);
 
 export const tapFlag = async (page, right) => {
-    const code = await page.evaluate((wanted) => {
+    const open = await page.waitForFunction((wanted) => {
+        const options = [...document.querySelectorAll('.flag-option')];
+
+        if (document.getElementById('flags-picture').dataset.state !== 'shown' || options.length !== 4 || options.some(({ disabled }) => disabled)) {
+            return null;
+        }
+
         const shown = document.getElementById('flag-image').getAttribute('src');
         const answer = window.__FREE_GAME_CONFIG__.dataset.find(({ image }) => image === shown).code;
 
-        return [...document.querySelectorAll('.flag-option')].map((option) => option.dataset.optionCode)
+        return options.map((option) => option.dataset.optionCode)
             .find((option) => (option === answer) === wanted);
     }, right);
-    await page.locator(`.flag-option[data-option-code="${code}"]`).click();
+    await page.locator(`.flag-option[data-option-code="${await open.jsonValue()}"]`).click();
 };
 
 export const flagRound = async (page, answers) => {
@@ -83,7 +94,7 @@ export const flagRound = async (page, answers) => {
 
     for (const [index, right] of answers.entries()) {
         if (index > 0) {
-            await page.clock.fastForward(1000);
+            await page.clock.fastForward(FLAG_REVEAL_MS);
         }
 
         await tapFlag(page, right);
@@ -108,11 +119,23 @@ export const awaitResult = async (page) => {
     await page.clock.fastForward(PRESS_GUARD_MS);
 };
 
-export const startMatch = async (page, { players = 2, minutes = 1 } = {}) => {
-    await page.locator(`.mp-chip:has(input[name="mp-count"][value="${players}"])`).click();
-    await page.locator(`.mp-chip:has(input[name="mp-minutes"][value="${minutes}"])`).click();
+const setupOption = (page, name, value) => page.locator(`.setup-option:has(input[name="${name}"][value="${value}"])`);
+
+export const chooseMatch = async (page, { players = 2, minutes = 1 } = {}) => {
+    if (await page.locator('[data-setup-step="who"]').isVisible()) {
+        await setupOption(page, 'mp-mode', 'together').click();
+        await page.locator('[data-setup-next]').click();
+        await page.locator('[data-setup-step="match"]').waitFor();
+    }
+
+    await setupOption(page, 'mp-count', players).click();
+    await setupOption(page, 'mp-minutes', minutes).click();
+};
+
+export const startMatch = async (page, choice = {}) => {
+    await chooseMatch(page, choice);
     await page.locator('#ready-btn').click();
-    await page.locator('.mp-panel').first().waitFor();
+    await page.locator('.match-panel').first().waitFor();
 };
 
 export const awaitMatchResult = async (page, { minutes = 1 } = {}) => {

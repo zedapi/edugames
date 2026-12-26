@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { MAX_LEVEL, PLAYER_BONUS_MS, PLAYER_TIME_MS, extendPlayerTime, fitGridSide, nextLevel } from '../../resources/free-games/colors/core.js';
+import { startMultiplayerSession } from '../../resources/free-games/colors/multiplayer.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
-import { isSmallScreen, normalizeSelection } from '../../resources/free-games/colors/multiplayer-settings.js';
+import { FakeElement, clock, installPage, press, release, resizeTo, resized, restorePage, tickTo } from './support/match-page.mjs';
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });
 
@@ -81,27 +82,6 @@ describe('colors multiplayer tile floor', () => {
     });
 });
 
-describe('colors multiplayer settings', () => {
-    it('treats a screen under 640 wide or 480 high as small', () => {
-        assert.equal(isSmallScreen(639, 900), true);
-        assert.equal(isSmallScreen(1200, 479), true);
-        assert.equal(isSmallScreen(640, 480), false);
-    });
-
-    it('falls back to single player, 2 minutes and empty names for bad stored data', () => {
-        assert.deepEqual(normalizeSelection({ count: 9, minutes: 4, names: [1, 'x'.repeat(30)] }), {
-            count: 1,
-            minutes: 2,
-            names: ['', 'x'.repeat(20), '', ''],
-        });
-        assert.deepEqual(normalizeSelection({ count: '3', minutes: 5, names: ['A', 'B'] }), {
-            count: 3,
-            minutes: 5,
-            names: ['A', 'B', '', ''],
-        });
-    });
-});
-
 describe('colors multiplayer level cap', () => {
     it('raises the level by one below the cap', () => {
         assert.equal(nextLevel(1), 2);
@@ -128,5 +108,197 @@ describe('colors multiplayer player clock', () => {
 
     it('keeps a spent clock at zero instead of reviving it with a bonus', () => {
         assert.equal(extendPlayerTime(-4000, PLAYER_BONUS_MS), 0);
+    });
+});
+
+describe('colors multiplayer session', () => {
+    beforeEach(installPage);
+    afterEach(restorePage);
+
+    function boot({ count = 2, minutes = 2, size = [1366, 641], names = ['', '', '', ''], isNameBlocked = () => false } = {}) {
+        const stage = new FakeElement('div');
+        resizeTo(stage, size);
+        const clockPill = new FakeElement('span');
+        clockPill.append(new FakeElement('strong'));
+        const opened = [];
+        const session = startMultiplayerSession({
+            stage,
+            clockPill,
+            topScores: new FakeElement('ul'),
+            resultUi: { open: ({ tone, title }) => opened.push([tone, title]) },
+            stopUi: { closeModal: () => {} },
+            resultList: new FakeElement('ol'),
+            selection: { count, minutes, names },
+            i18n: { mpWinner: ':name wins', mpDraw: 'Draw', mpWrong: 'Wrong', mpTimeUp: 'Time up' },
+            title: '',
+            defaultNames: ['P1', 'P2', 'P3', 'P4'],
+            isNameBlocked,
+        });
+        const panels = session.getPanels();
+        const board = (item) => stage.querySelectorAll('.match-board')[item.id];
+        const tap = (item, right) => {
+            press(board(item), right ? item.oddTile : board(item).children.find((tile) => tile !== item.oddTile), item.id);
+            release(item.id);
+        };
+
+        return {
+            stage, session, opened, panels, board, tap,
+            note: (item) => stage.querySelectorAll('.match-panel__note')[item.id],
+            leftOf: (item) => item.timeDeadline - clock,
+            climb(item, levels) {
+                for (let level = 0; level < levels; level += 1) {
+                    tap(item, true);
+                    tickTo(clock + 250);
+                }
+            },
+        };
+    }
+
+    it('scores the odd tile once and deals the next level after a beat', () => {
+        const { panels: [one, two], board, tap } = boot();
+        const first = board(one).children[0];
+        tap(one, true);
+        tap(one, true);
+
+        assert.deepEqual([one.score, one.level, two.score, two.level], [10, 2, 0, 1]);
+        tickTo(249);
+        assert.equal(board(one).children[0], first);
+        tickTo(250);
+        assert.notEqual(board(one).children[0], first);
+    });
+
+    it('holds a wrong press for a second and a half and nobody else', () => {
+        const { panels: [one, two], tap, note } = boot();
+        tap(one, false);
+        assert.equal(one.wrongTaps, 1);
+        assert.equal(note(one).children[0].textContent, 'Wrong');
+
+        tickTo(1499);
+        tap(one, true);
+        tap(two, true);
+        assert.deepEqual([one.score, two.score], [0, 10]);
+        tickTo(1500);
+        assert.equal(note(one).hidden, true);
+        tap(one, true);
+        assert.equal(one.score, 10);
+    });
+
+    it('gives two seconds for a right tile and never more than twenty in all', () => {
+        const { panels: [one], tap, leftOf } = boot();
+        tickTo(1000);
+        tap(one, true);
+        assert.equal(leftOf(one), PLAYER_TIME_MS);
+        tickTo(10_000);
+        const left = leftOf(one);
+        tap(one, true);
+        assert.equal(leftOf(one), left + PLAYER_BONUS_MS);
+    });
+
+    it('retires a player whose time is spent while the others play on', () => {
+        const { panels: [one, two], tap, note, opened } = boot();
+        tickTo(10_000);
+        tap(two, true);
+        tickTo(20_200);
+
+        assert.deepEqual([one.out, two.out], [true, false]);
+        assert.equal(note(one).children[0].textContent, 'Time up');
+        tap(one, true);
+        tap(two, true);
+        assert.deepEqual([one.score, two.score], [0, 20]);
+        assert.deepEqual(opened, []);
+    });
+
+    it('ends when nobody has time left, long before the clock of the match', () => {
+        const { panels: [one], tap, opened } = boot();
+        tap(one, true);
+        tickTo(20_400);
+
+        assert.deepEqual(opened, [['won', 'P1 wins']]);
+        assert.ok(clock < 120_000);
+    });
+
+    it('names the second player when the second player wins', () => {
+        const { panels: [, two], tap, opened } = boot({ names: ['Ada', 'Bek', '', ''] });
+        tap(two, true);
+        tickTo(20_400);
+
+        assert.deepEqual(opened, [['won', 'Bek wins']]);
+    });
+
+    it('puts the usual name in the place of a blocked one, on the boards and in the end window', () => {
+        const { panels, stage, tap, opened } = boot({ names: ['bad', ' Bek ', '', ''], isNameBlocked: (name) => name === 'bad' });
+        assert.deepEqual(panels.map(({ name }) => name), ['P1', 'Bek']);
+        assert.deepEqual(stage.querySelectorAll('.match-panel__name').map((node) => node.textContent), ['P1', 'Bek']);
+        tap(panels[0], true);
+        tickTo(20_400);
+
+        assert.deepEqual(opened, [['won', 'P1 wins']]);
+    });
+
+    it('hears a pointer released or cancelled anywhere, until the match ends or is left', () => {
+        const heard = () => ['pointerup', 'pointercancel'].map((type) => window.listeners[type]?.length ?? 0);
+
+        for (const leave of [({ session }) => session.destroy(), () => tickTo(clock + 20_400)]) {
+            const match = boot();
+            const [one] = match.panels;
+
+            for (const [index, type] of ['pointerup', 'pointercancel'].entries()) {
+                press(match.board(one), one.oddTile);
+                assert.equal(one.score, (index + 1) * 10);
+                release(1, type);
+                tickTo(clock + 250);
+            }
+
+            assert.deepEqual(heard(), [1, 1]);
+            leave(match);
+            assert.deepEqual(heard(), [0, 0]);
+        }
+    });
+
+    it('takes no press and spends no time while it waits', () => {
+        const { panels: [one], tap, session, leftOf } = boot();
+        tickTo(5000);
+        const left = leftOf(one);
+        session.pause();
+        tap(one, true);
+        tickTo(65_000);
+        tap(one, true);
+        assert.equal(one.score, 0);
+
+        session.resume();
+        assert.equal(leftOf(one), left);
+        tap(one, true);
+        assert.equal(one.score, 10);
+    });
+
+    it('keeps the rest of a hold through a pause', () => {
+        const { panels: [one], tap, session } = boot();
+        tap(one, false);
+        tickTo(1000);
+        session.pause();
+        tickTo(30_000);
+        session.resume();
+        tickTo(30_400);
+        tap(one, true);
+        assert.equal(one.score, 0);
+        tickTo(30_600);
+        tap(one, true);
+        assert.equal(one.score, 10);
+    });
+
+    it('draws fewer tiles on a turned phone at once, and after a hold when one runs', () => {
+        for (const held of [false, true]) {
+            const { panels: [one], stage, board, tap, climb } = boot();
+            climb(one, 14);
+            const before = board(one).children.length;
+            if (held) tap(one, false);
+            resizeTo(stage, [568, 320]);
+            resized();
+            if (held) tickTo(clock + 1500);
+
+            assert.equal(before, 81);
+            assert.equal(board(one).children.length, 16);
+            assert.equal(Number(board(one).style.values['--match-tiles']), 4);
+        }
     });
 });
