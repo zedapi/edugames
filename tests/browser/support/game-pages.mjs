@@ -33,11 +33,13 @@ const CONTENT_TYPES = {
     '.woff2': 'font/woff2',
 };
 
-let rendered = null;
+const rendered = new Map();
 
-export const gamePages = () => {
-    if (rendered) {
-        return rendered;
+export const gamePages = (settings = {}) => {
+    const key = JSON.stringify(settings);
+
+    if (rendered.has(key)) {
+        return rendered.get(key);
     }
 
     const directory = mkdtempSync(path.join(tmpdir(), 'game-pages-'));
@@ -58,6 +60,7 @@ export const gamePages = () => {
             REDIS_PORT: '1',
             GAME_PAGES_OUT: directory,
             GAME_PAGES_LOCALES: process.env.GAME_PAGES_LOCALES || LOCALES,
+            ...settings,
         },
     });
 
@@ -65,9 +68,9 @@ export const gamePages = () => {
         throw new Error(`Rendering the game pages failed (status ${run.status}).\n${run.error?.message ?? ''}\n${run.stdout ?? ''}\n${run.stderr ?? ''}`);
     }
 
-    rendered = directory;
+    rendered.set(key, directory);
 
-    return rendered;
+    return directory;
 };
 
 const publicFile = (pathname) => {
@@ -92,8 +95,8 @@ const publicFile = (pathname) => {
 const isEnvelope = (reply) => Number.isInteger(reply?.status)
     && Object.keys(reply).every((key) => key === 'status' || key === 'body');
 
-export const openGame = async (page, { game, locale = 'uz', theme = 'light', size = [390, 844], consent = 'accepted', answer = {}, edit = (source) => source }) => {
-    const html = edit(readFileSync(path.join(gamePages(), `${game}.${locale}.html`), 'utf8'));
+export const openGame = async (page, { game, locale = 'uz', theme = 'light', size = [390, 844], consent = 'accepted', settings = {}, answer = {}, edit = (source) => source }) => {
+    const html = edit(readFileSync(path.join(gamePages(settings), `${game}.${locale}.html`), 'utf8'));
     const address = `${ORIGIN}/${locale}/games/${game}`;
     const requests = [];
     const errors = [];

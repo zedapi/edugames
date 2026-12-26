@@ -1,0 +1,233 @@
+import { expect, test } from '@playwright/test';
+import { chooseMatch, openFreeGame } from './support/free-game-round.mjs';
+import { gamePages } from './support/game-pages.mjs';
+
+const GAMES = ['colors', 'memory'];
+const LOCALES = ['uz', 'ru', 'de'];
+const SIZES = [
+    [320, 568], [360, 640], [390, 664], [390, 844], [568, 320], [740, 360],
+    [844, 390], [820, 1180], [1366, 641], [1504, 725], [1920, 953],
+];
+const NAMES = ['Wilhelmine Oberhause', 'Christopher Weißmüll', 'Маргарита Преображен', 'Gulchehra Yo\'ldoshev'];
+const MATCH = { count: 4, minutes: 2, names: NAMES };
+const PLUS_ONLY = { FREE_GAMES_MULTIPLAYER_PLUS_ONLY: 'true' };
+
+const at = (page, name) => expect(page.locator('[data-setup-step]:not([hidden])')).toHaveAttribute('data-setup-step', name);
+const input = (page, name, value) => page.locator(`input[name="${name}"][value="${value}"]`);
+const option = (page, name, value) => page.locator('.setup-option', { has: input(page, name, value) });
+const start = (page) => page.locator('#ready-btn');
+const stored = (page, game) => page.evaluate((key) => JSON.parse(localStorage.getItem(`edugames:free-games:${key}:multiplayer`)), game);
+
+const open = async (page, { game, choice = null, ...options }) => {
+    if (choice) {
+        await page.addInitScript(({ key, value }) => {
+            localStorage.getItem(key) ?? localStorage.setItem(key, value);
+        }, { key: `edugames:free-games:${game}:multiplayer`, value: JSON.stringify(choice) });
+    }
+
+    const opened = await openFreeGame(page, { game, ...options });
+    await page.waitForFunction(() => document.querySelector('.boards-setup').contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)));
+
+    return opened;
+};
+
+const resize = async (page, [width, height]) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.runFor(200);
+};
+
+const troubles = (page) => page.evaluate(() => {
+    const found = [];
+    const shown = (node) => node.getClientRects().length > 0;
+    const setup = document.querySelector('.boards-setup');
+    const scroller = setup.querySelector('[data-setup-scroll]');
+    const banner = document.getElementById('cookieConsentBanner');
+    const floor = banner && shown(banner) ? banner.getBoundingClientRect().top : innerHeight;
+    const named = (node) => node.id || node.textContent.trim().replace(/\s+/g, ' ') || node.className;
+    const inside = (node) => {
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+
+        return left >= -0.5 && right <= innerWidth + 0.5 && top >= -0.5 && bottom <= floor + 0.5;
+    };
+    const uncovered = (node) => {
+        const { left, top, width, height } = node.getBoundingClientRect();
+
+        return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    };
+    const fixed = [...setup.querySelectorAll('.setup-steps__foot button'), ...document.querySelectorAll('.view-controls button')].filter(shown);
+
+    fixed.forEach((node) => {
+        const { width, height } = node.getBoundingClientRect();
+        if (! inside(node)) found.push(`${named(node)} is out of sight`);
+        if (! uncovered(node)) found.push(`${named(node)} is covered`);
+        if (width < 44 || height < 44) found.push(`${named(node)} is small`);
+        if (node.scrollWidth > node.clientWidth + 1) found.push(`${named(node)} is cut`);
+    });
+
+    const body = [...scroller.querySelectorAll('.setup-option, .boards-name input, .boards-note, .setup-step__ask, .setup-group__label')].filter(shown);
+
+    body.forEach((node) => {
+        const seen = scroller.getBoundingClientRect();
+        scroller.scrollTop += node.getBoundingClientRect().top - seen.top - (seen.height - node.getBoundingClientRect().height) / 2;
+        const { width, height } = node.getBoundingClientRect();
+        if (! inside(node) || ! uncovered(node)) found.push(`${named(node)} cannot be reached`);
+        if (node.matches('.setup-option, input') && (width < 44 || height < 44)) found.push(`${named(node)} is small`);
+        if (node.scrollWidth > node.clientWidth + 1 && ! node.matches('input')) found.push(`${named(node)} is cut`);
+    });
+    scroller.scrollTop = 0;
+
+    [...setup.querySelectorAll('*')].filter((node) => shown(node) && ! node.closest('.boards-art, .sr-only')
+        && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim() !== ''))
+        .filter((node) => parseFloat(getComputedStyle(node).fontSize) < 16).forEach((node) => found.push(`"${named(node)}" is under 16px`));
+
+    if (scrollX || scrollY || document.documentElement.scrollWidth > innerWidth) found.push('the page moved');
+
+    return found;
+});
+
+test.beforeAll(() => {
+    test.setTimeout(150_000);
+    gamePages();
+});
+
+for (const game of GAMES) {
+    test.describe(`${game} setup`, () => {
+        for (const locale of LOCALES) {
+            for (const [visit, choice] of [['a first', null], ['a returning', MATCH]]) {
+                test(`${visit} visitor reads and reaches everything at every size, ${locale}`, async ({ page }) => {
+                    test.setTimeout(90_000);
+
+                    for (const consent of ['none', 'accepted']) {
+                        const visitor = await page.context().browser().newPage();
+                        const { errors } = await open(visitor, { game, locale, choice, consent, size: SIZES[0] });
+
+                        for (const size of SIZES) {
+                            await resize(visitor, size);
+                            await expect.soft.poll(() => troubles(visitor), { message: `${size.join('x')}, notice ${consent}`, timeout: 3000 }).toEqual([]);
+                        }
+
+                        expect(errors).toEqual([]);
+                        await visitor.close();
+                    }
+                });
+            }
+        }
+
+        test('a first visitor sees one step, no path, and starts alone with one press', async ({ page }) => {
+            await open(page, { game });
+
+            await at(page, 'who');
+            await expect(input(page, 'mp-mode', 'solo')).toBeChecked();
+            await expect(page.locator('.setup-steps__path')).toBeHidden();
+            await expect(page.locator('[data-setup-next]')).toBeHidden();
+            await expect(page.locator('[data-boards-art]')).toHaveCount(2);
+            await start(page).click();
+            await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
+        });
+
+        test('the card of several opens the second step and the way back', async ({ page }) => {
+            await open(page, { game, size: [1366, 641] });
+            await option(page, 'mp-mode', 'together').click();
+            await expect(page.locator('.setup-steps__path')).toBeVisible();
+            await expect(start(page)).toBeHidden();
+            await page.locator('[data-setup-next]').click();
+            await at(page, 'match');
+            await expect(start(page)).toBeVisible();
+            await page.locator('[data-setup-back]').click();
+            await at(page, 'who');
+            await option(page, 'mp-mode', 'solo').click();
+            await expect(start(page)).toBeVisible();
+            expect((await stored(page, game)).count).toBe(1);
+        });
+
+        test('a returning match starts with one press from what was stored', async ({ page }) => {
+            await open(page, { game, choice: MATCH, size: [1366, 641] });
+
+            await at(page, 'match');
+            await expect(input(page, 'mp-count', 4)).toBeChecked();
+            await expect(input(page, 'mp-minutes', 2)).toBeChecked();
+            await start(page).click();
+            await expect(page.locator('.match-panel__name')).toHaveText(NAMES);
+        });
+
+        test('a choice is stored in the shape it always had', async ({ page }) => {
+            await open(page, { game, size: [1366, 641] });
+            await chooseMatch(page, { players: 3, minutes: 5 });
+            await page.locator('#mp-name-3').fill('Vali');
+
+            expect(await stored(page, game)).toEqual({ count: 3, minutes: 5, names: ['', '', 'Vali', ''] });
+            await expect(page.locator('[data-mp-name-row]:not([hidden])')).toHaveCount(3);
+        });
+
+        test('a match the screen refuses opens the first step alone, says why and can start', async ({ page }) => {
+            await open(page, { game, choice: MATCH, size: [320, 568] });
+
+            await at(page, 'who');
+            await expect(input(page, 'mp-mode', 'solo')).toBeChecked();
+            await expect(input(page, 'mp-mode', 'together')).toBeDisabled();
+            await expect(page.locator('[data-mp-too-small]')).toBeVisible();
+            await expect(start(page)).toBeEnabled();
+            expect((await stored(page, game)).count).toBe(4);
+        });
+
+        test('three and four are refused on a phone and come back on a large screen', async ({ page }) => {
+            await open(page, { game, choice: MATCH, size: [390, 844] });
+
+            await expect(input(page, 'mp-count', 2)).toBeChecked();
+            await expect(input(page, 'mp-count', 3)).toBeDisabled();
+            await expect(input(page, 'mp-count', 4)).toBeDisabled();
+            await expect(page.locator('[data-mp-small]')).toBeVisible();
+            await resize(page, [1366, 641]);
+            await expect(input(page, 'mp-count', 4)).toBeChecked();
+            await expect(page.locator('[data-mp-small]')).toBeHidden();
+        });
+
+        test('a match kept for a plan is closed with its sentence and its link', async ({ page }) => {
+            test.setTimeout(150_000);
+
+            for (const size of [[320, 568], [568, 320], [1366, 641]]) {
+                const visitor = await page.context().browser().newPage();
+                await open(visitor, { game, choice: MATCH, size, settings: PLUS_ONLY });
+
+                await at(visitor, 'who');
+                await expect(input(visitor, 'mp-mode', 'solo')).toBeChecked();
+                await expect(input(visitor, 'mp-mode', 'together')).toBeDisabled();
+                await expect(visitor.locator('.boards-note a')).toHaveAttribute('href', '/uz/pricing');
+                await expect(visitor.locator('.setup-steps__path')).toBeHidden();
+                await expect(visitor.locator('#mp-stage, #mp-stop, #mp-scores, [data-setup-step="match"]')).toHaveCount(0);
+                expect(await troubles(visitor), size.join('x')).toEqual([]);
+                await start(visitor).click();
+                await expect(visitor.locator('.free-game-app')).toHaveAttribute('data-screen', 'play');
+                await visitor.close();
+            }
+        });
+
+        test('refused names are marked at their fields and the first one gets the focus', async ({ page }) => {
+            await open(page, { game, size: [1366, 641], answer: { '/bad-words': ['yomon'] } });
+            await chooseMatch(page);
+            await page.locator('#mp-name-1').fill('Ada');
+            await page.locator('#mp-name-2').fill('yomon');
+            await start(page).click();
+
+            await expect(page.locator('#mp-name-2')).toHaveAttribute('aria-invalid', 'true');
+            await expect(page.locator('#mp-name-2')).toBeFocused();
+            await expect(page.locator('#mp-name-error-2')).toBeVisible();
+            await expect(page.locator('#mp-name-error-1')).toBeHidden();
+            await expect(page.locator('.match-panel')).toHaveCount(0);
+            await page.locator('#mp-name-2').fill('Bek');
+            await expect(page.locator('#mp-name-error-2')).toBeHidden();
+            await start(page).click();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+        });
+
+        test('a visitor without a name is asked for it and not stopped by a dead button', async ({ page }) => {
+            await open(page, {
+                game,
+                edit: (html) => html.replace('<head>', '<head><script>localStorage.removeItem("edugames:free-games:player-name")</script>'),
+            });
+            await expect(start(page)).toBeEnabled();
+            await start(page).click();
+            await expect(page.locator('#name-modal')).toHaveClass(/is-open/);
+        });
+    });
+}

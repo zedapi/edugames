@@ -443,6 +443,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'stop_confirm' => '¿Detener el juego?',
             'stop_note' => 'La ronda termina ahora y no se muestra ningún resultado.',
             'mistakes' => 'Errores',
+            'wrong' => 'Incorrecto',
             'winner' => 'Gana :name',
             'draw' => 'Empate',
             'not_saved' => 'Este resultado no se guarda en la clasificación.',

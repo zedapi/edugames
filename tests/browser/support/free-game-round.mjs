@@ -109,11 +109,23 @@ export const awaitResult = async (page) => {
     await page.clock.fastForward(PRESS_GUARD_MS);
 };
 
-export const startMatch = async (page, { players = 2, minutes = 1 } = {}) => {
-    await page.locator(`.mp-chip:has(input[name="mp-count"][value="${players}"])`).click();
-    await page.locator(`.mp-chip:has(input[name="mp-minutes"][value="${minutes}"])`).click();
+const setupOption = (page, name, value) => page.locator(`.setup-option:has(input[name="${name}"][value="${value}"])`);
+
+export const chooseMatch = async (page, { players = 2, minutes = 1 } = {}) => {
+    if (await page.locator('[data-setup-step="who"]').isVisible()) {
+        await setupOption(page, 'mp-mode', 'together').click();
+        await page.locator('[data-setup-next]').click();
+        await page.locator('[data-setup-step="match"]').waitFor();
+    }
+
+    await setupOption(page, 'mp-count', players).click();
+    await setupOption(page, 'mp-minutes', minutes).click();
+};
+
+export const startMatch = async (page, choice = {}) => {
+    await chooseMatch(page, choice);
     await page.locator('#ready-btn').click();
-    await page.locator('.mp-panel').first().waitFor();
+    await page.locator('.match-panel').first().waitFor();
 };
 
 export const awaitMatchResult = async (page, { minutes = 1 } = {}) => {
