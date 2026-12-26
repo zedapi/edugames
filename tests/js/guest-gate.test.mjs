@@ -204,6 +204,28 @@ describe('the hard arm', () => {
         assert.equal(play.getAttribute('aria-disabled'), 'true');
     });
 
+    it('leaves a full-screen board that would hide the gate, and only that', () => {
+        const refused = { guest_gate: STATE, code: 'guest_round_quota' };
+        const run = (fullscreen) => {
+            const { gate, doc } = build(null);
+            let left = 0;
+
+            doc.fullscreenElement = fullscreen;
+            doc.exitFullscreen = () => {
+                left += 1;
+
+                return Promise.reject(new Error('already left'));
+            };
+            gate.applyResponse(403, refused);
+
+            return left;
+        };
+
+        assert.equal(run({ contains: () => false }), 1);
+        assert.equal(run({ contains: () => true }), 0);
+        assert.equal(run(null), 0);
+    });
+
     it('swallows a game keystroke and never closes on Escape', () => {
         const { gate, doc, board } = build();
 

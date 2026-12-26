@@ -195,7 +195,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus']
+    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
         .map((name) => `resources/free-games/${game}/${name}.js`)
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)

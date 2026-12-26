@@ -7,10 +7,6 @@
     overflow: hidden;
 }
 
-.ma-setup[data-mode="abacus"] :is([data-setup-step], .setup-steps__foot) {
-    display: none;
-}
-
 .ma-setup [data-ma-sample] .ma-abacus {
     width: auto;
     height: 100%;

@@ -208,7 +208,20 @@ export function createGuestGate({ root, doc = document, win = window } = {}) {
         sealed().forEach((node) => node.removeAttribute('inert'));
     }
 
+    function leaveFullscreen() {
+        const shown = doc.fullscreenElement || doc.webkitFullscreenElement;
+
+        if (!shown || shown.contains(root)) {
+            return;
+        }
+
+        const leave = doc.exitFullscreen || doc.webkitExitFullscreen;
+
+        leave?.call(doc)?.catch?.(() => {});
+    }
+
     function open(next) {
+        leaveFullscreen();
         setUrls();
         setCopy(next);
 

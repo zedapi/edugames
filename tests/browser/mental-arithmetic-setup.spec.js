@@ -222,7 +222,7 @@ test.describe('mental arithmetic setup: the way through', () => {
         }
     });
 
-    test('the abacus opens with its own button, and the mode step leads back', async ({ page }) => {
+    test('the abacus opens with its own button, and the cross leads back to it', async ({ page }) => {
         await open(page, { settings: STAGE });
         await page.locator('.setup-steps__press:visible').first().click();
         await choose(page, 'ma-method', 'abacus');
@@ -230,10 +230,12 @@ test.describe('mental arithmetic setup: the way through', () => {
         await page.locator('#ma-abacus-open').click();
         await expect(page.locator('#ma-abacus-panel')).toBeVisible();
         expect(await stored(page)).toMatchObject(STAGE);
-        await page.locator('.setup-steps__press:visible').first().click();
+        await expect(page.locator('#ma-settings')).toBeHidden();
+        await page.locator('#ma-back-abort').click();
         await expect(page.locator('#ma-abacus-panel')).toBeHidden();
         await at(page, 'mode');
         await expect(input(page, 'ma-method', 'abacus')).toBeChecked();
+        await expect(page.locator('#ma-abacus-open')).toBeFocused();
     });
 });
 
@@ -259,6 +261,11 @@ test.describe('mental arithmetic setup: the start', () => {
 
         await page.locator('#ma-start-btn').click();
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
+        await expect.poll(() => page.locator('[data-guest-gate-dialog]').evaluate((dialog) => {
+            const box = dialog.getBoundingClientRect();
+
+            return dialog.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })).toBe(true);
         await at(page, 'stage');
         await expect(page.locator('#ma-start-hint')).toBeHidden();
         await expect(page.locator('#ma-start-btn')).toHaveAttribute('aria-disabled', 'true');

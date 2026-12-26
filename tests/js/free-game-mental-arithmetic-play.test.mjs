@@ -257,7 +257,7 @@ describe('mental arithmetic abacus mode across a reload', () => {
         assert.equal(harness.realm('settings.method'), 'group');
         assert.equal(JSON.parse(storage[SETTINGS]).method, 'group');
 
-        harness.realm("onSetupStep('mode')");
+        harness.click('ma-back-abort');
         assert.ok(!shown(harness));
         assert.equal(storage[ABACUS], undefined);
         assert.deepEqual([JSON.parse(storage[SETTINGS]).method, JSON.parse(storage[SETTINGS]).stage], ['group', 8]);
