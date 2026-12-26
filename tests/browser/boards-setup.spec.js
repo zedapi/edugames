@@ -307,6 +307,39 @@ for (const game of GAMES) {
             });
         }
 
+        test('a choice changed while the match waits drops it, and the next start uses the new one', async ({ page }) => {
+            const { answerWords } = await pressAndWait(page, game);
+            await option(page, 'mp-minutes', 1).click();
+            await expect(start(page)).not.toHaveAttribute('aria-busy');
+            await answerWords();
+            await expect(page.locator('.match-panel')).toHaveCount(0);
+            await start(page).click();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+            expect(await stored(page, game)).toMatchObject({ count: 2, minutes: 1 });
+        });
+
+        test('a round of one player that fails late leaves the name being typed alone', async ({ page }) => {
+            const waiting = [];
+            const rounds = () => new Promise((resolve) => { waiting.push(() => resolve({ status: 503, body: { ok: false } })); });
+            await openStored(page, { game, size: [1366, 641], answer: { '/rounds': rounds } });
+            await start(page).click();
+            await expect.poll(() => waiting.length).toBe(1);
+            await chooseMatch(page);
+            await page.locator('#mp-name-1').click();
+            await page.keyboard.type('Ada');
+            waiting[0]();
+            await expect.poll(async () => {
+                await page.clock.runFor(1000);
+
+                return waiting.length;
+            }).toBe(2);
+            waiting[1]();
+            await expect(start(page)).not.toHaveAttribute('aria-busy');
+            await page.keyboard.type(' Bek');
+            await expect(page.locator('#mp-name-1')).toHaveValue('Ada Bek');
+            await expect(page.locator('.match-panel')).toHaveCount(0);
+        });
+
         test('no match starts while a round of one player is on its way', async ({ page }) => {
             let answer = null;
             const rounds = () => new Promise((resolve) => { answer = () => resolve({ ok: true, round_token: 'round' }); });

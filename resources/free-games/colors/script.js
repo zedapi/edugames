@@ -10,7 +10,7 @@ import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
 import { startMultiplayerSession } from './multiplayer';
 import { createSetupSteps } from '../../js/lib/setup-steps';
 import { initBoardsSetup } from '../shared/boards-setup';
-import { createStageLine, noticeAside } from '../shared/stage.js';
+import { createStageLine, focusIfFree, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 import * as homeCardRound from '../../js/lib/home-cards-play.js';
 
@@ -993,7 +993,7 @@ async function startGame() {
             openNameModal();
         } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
-            readyBtn?.focus({ preventScroll: true });
+            focusIfFree(readyBtn, shell);
         }
         if (readyBtn) {
             readyBtn.disabled = !canStartGame();
@@ -1035,6 +1035,8 @@ async function startGame() {
 const setupRoot = document.getElementById('colors-setup');
 const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: enterSetupStep });
 const mpStage = document.getElementById('mp-stage');
+
+setupRoot?.addEventListener('input', dropPendingMatch);
 
 function syncStartButton() {
     if (readyBtn) {
