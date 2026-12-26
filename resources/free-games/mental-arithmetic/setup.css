@@ -281,6 +281,10 @@
         padding: 0 0 var(--ma-consent-clearance);
     }
 
+    .free-game-app[data-screen="settings"] #ma-zoom-group {
+        margin-bottom: 8px;
+    }
+
     .ma-mode__name,
     .ma-exercise__name {
         font-size: 18px;

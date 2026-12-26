@@ -315,6 +315,7 @@
     justify-content: center;
     gap: 8px;
     min-height: 52px;
+    scroll-margin-block-end: -16px;
     border-radius: var(--radius-action);
     font-size: 17px;
     line-height: 1.2;
@@ -534,7 +535,7 @@
 
     .setup-steps__foot {
         gap: 8px 12px;
-        padding: 10px max(12px, env(safe-area-inset-right)) calc(max(12px, env(safe-area-inset-bottom)) - 4px);
+        padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom));
     }
 
     .setup-steps__actions {
@@ -662,7 +663,7 @@
 
     .setup-steps__foot {
         flex-wrap: nowrap;
-        padding-block: 8px calc(max(12px, env(safe-area-inset-bottom)) - 4px);
+        padding-block: 8px calc(max(12px, env(safe-area-inset-bottom)) - 2px);
         padding-inline-start: calc(var(--setup-controls) + env(safe-area-inset-left));
     }
 
@@ -678,6 +679,7 @@
 
     .setup-steps__actions {
         flex: none;
+        align-self: flex-end;
         padding-inline-start: 0;
     }
 
