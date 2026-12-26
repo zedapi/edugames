@@ -87,6 +87,14 @@ class GameContentService
      */
     public const TUG_MAX_OPTIONS = 4;
 
+    private const TYPED_OPTION_LETTER_PATTERN = '/^\s*([A-FАБВГДЕ])\s*[).:]\s*(?=\S)/u';
+
+    private const LETTER_REFERENCE_PATTERN = '/^\s*[A-DАВС]\s*\)?\s*(?:va|hám|және|and|и|ve|,)\s*[A-DАВС]\b\s*\)?(?:\s*,\s*[A-DSАВС]\b)?\s*(?:ham\b\s*)?(?:(?:javob|juwap|жауап|variant|ответ|to.{0,3}g.{0,3}ri|toĝri|tugri).*)?\.?\s*$/iu';
+
+    private const LETTER_REFERENCE_PAIR_PATTERN = '/^\s*(?:[A-D]\s*\)\s*)?(?:both\s+[A-D]\s+and\s+[A-D]|[A-D1-4]\s*(?:-|va|ham|hám|and)\s*[A-D1-4]\s*(?:javob|juwap|variant).*|[A-D]\s+(?:javob|juwap|variant).*)$/iu';
+
+    private const ABOVE_OPTION_PATTERN = '/yuqorida|above|вышепереч|перечисленн|жоғарыда|joqarıda|yukarıda/iu';
+
     public const QUESTION_IMAGE_KIND = 'content-question-image';
 
     public const TEMP_QUESTION_IMAGE_KIND = 'content-question-image-temp';
@@ -542,6 +550,67 @@ class GameContentService
 
         return $viewer->hasAdminPermission(config('admin.permissions.content_manage'))
             || $viewer->hasAdminPermission(config('admin.permissions.games_manage'));
+    }
+
+    /**
+     * @return list<array{option: ContentItemOption, text: string}>
+     */
+    public function setPageOptions(ContentItem $item): array
+    {
+        $entries = $item->options
+            ->sortBy([['sort_order', 'asc'], ['id', 'asc']])
+            ->values()
+            ->toBase()
+            ->map(fn (ContentItemOption $option): array => ['option' => $option, 'text' => (string) $option->text]);
+
+        if ($this->normalizeQuestionType((string) $item->type) !== self::ITEM_TEST) {
+            return $entries->all();
+        }
+
+        $display = $this->withoutTypedOptionLetters($entries);
+
+        if ($display->contains(fn (array $entry): bool => preg_match(self::LETTER_REFERENCE_PATTERN, $entry['text']) === 1
+            || preg_match(self::LETTER_REFERENCE_PAIR_PATTERN, $entry['text']) === 1)) {
+            return $entries->all();
+        }
+
+        [$above, $others] = $display->partition(
+            fn (array $entry): bool => preg_match(self::ABOVE_OPTION_PATTERN, $entry['text']) === 1,
+        );
+
+        return $others
+            ->sortBy(fn (array $entry, int $position): string => hash_hmac(
+                'sha256',
+                'set-option-order|'.$item->getKey().'|'.$position,
+                (string) config('app.key'),
+            ))
+            ->concat($above)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, array{option: ContentItemOption, text: string}>  $entries
+     * @return \Illuminate\Support\Collection<int, array{option: ContentItemOption, text: string}>
+     */
+    private function withoutTypedOptionLetters(\Illuminate\Support\Collection $entries): \Illuminate\Support\Collection
+    {
+        $letters = $entries
+            ->map(fn (array $entry): string => preg_match(self::TYPED_OPTION_LETTER_PATTERN, $entry['text'], $match) === 1 ? $match[1] : '')
+            ->sort()
+            ->values()
+            ->all();
+        $count = count($letters);
+
+        if ($letters !== array_slice(['A', 'B', 'C', 'D', 'E', 'F'], 0, $count)
+            && $letters !== array_slice(['А', 'Б', 'В', 'Г', 'Д', 'Е'], 0, $count)) {
+            return $entries;
+        }
+
+        return $entries->map(fn (array $entry): array => [
+            'option' => $entry['option'],
+            'text' => (string) preg_replace(self::TYPED_OPTION_LETTER_PATTERN, '', $entry['text']),
+        ]);
     }
 
     public function canView(?User $viewer, ContentSet $set): bool

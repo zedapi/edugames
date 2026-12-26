@@ -149,8 +149,10 @@
                                             {{-- Markers, never radio controls: the list is a reading surface,
                                                  not an answerable form (WP-7.4). --}}
                                             <ul class="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2" role="list">
-                                                @foreach ($question->options as $option)
+                                                @foreach ($gameContentService->setPageOptions($question) as $entry)
                                                     @php
+                                                        $option = $entry['option'];
+                                                        $optionText = $entry['text'];
                                                         $revealOption = $canSeeAnswers && $option->is_correct;
                                                         $optionImageUrl = $option->media
                                                             ? $gameContentService->questionImageUrl($option->media, $set, app()->getLocale())
@@ -167,7 +169,7 @@
                                                         @if ($option->media && $optionImageUrl)
                                                             <button
                                                                 type="button"
-                                                                @click="$dispatch('game-image-preview', { url: @js($optionImageUrl), name: @js($option->media->displayName() ?: $option->text) })"
+                                                                @click="$dispatch('game-image-preview', { url: @js($optionImageUrl), name: @js($option->media->displayName() ?: $optionText) })"
                                                                 class="group/thumb relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
                                                                 aria-label="{{ __('games.builder.preview_image') }}"
                                                             >
@@ -175,8 +177,8 @@
                                                                 <span class="absolute inset-0 flex items-center justify-center bg-gray-950/30 text-white opacity-0 transition group-hover/thumb:opacity-100"><x-menu.icon name="eye" class="h-4 w-4" aria-hidden="true" /></span>
                                                             </button>
                                                         @endif
-                                                        @if (trim((string) $option->text) !== '' || ! $option->media)
-                                                            <span class="min-w-0 break-words" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $option->text }}</span>
+                                                        @if (trim($optionText) !== '' || ! $option->media)
+                                                            <span class="min-w-0 break-words" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $optionText }}</span>
                                                         @endif
                                                         @if ($revealOption)
                                                             <x-menu.icon name="check" class="h-3.5 w-3.5 shrink-0" x-show="showAnswers" x-cloak aria-hidden="true" />
