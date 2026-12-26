@@ -13,8 +13,6 @@
     --game-accent-strong: var(--color-brand-600, #3641f5);
     --game-accent-soft: rgba(70, 95, 255, 0.08);
     --game-accent-rgb: 70, 95, 255;
-    --game-panel-glow: rgba(70, 95, 255, 0.14);
-    --game-panel-glow-soft: rgba(70, 95, 255, 0.08);
     --game-surface: #ffffff;
     --game-surface-muted: var(--color-gray-50, #f9fafb);
     --game-border: var(--color-gray-200, #e4e7ec);
@@ -26,9 +24,7 @@
     --game-text-muted: var(--color-gray-500, #667085);
     --game-success: #12b76a;
     --game-danger: var(--color-error-500, #f04438);
-    --game-danger-rgb: 240, 68, 56;
     --game-danger-text: var(--color-error-700, #b42318);
-    --game-warning: var(--color-warning-500, #f79009);
     display: grid;
     gap: 18px;
     color: var(--game-text);
@@ -45,8 +41,6 @@
     --game-text: #f8fafc;
     --game-text-soft: #cbd5e1;
     --game-text-muted: #94a3b8;
-    --game-panel-glow: rgba(var(--game-accent-rgb), 0.2);
-    --game-panel-glow-soft: rgba(var(--game-accent-rgb), 0.12);
 }
 
 :where(.free-game-page) :where(button, input) {
@@ -95,45 +89,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-}
-
-.identity-card {
-    flex: 1 1 280px;
-    min-width: min(100%, 260px);
-    padding: 10px 12px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 18px;
-    background: var(--game-surface);
-    box-shadow: var(--game-shadow);
-}
-
-.identity-card__head {
-    display: block;
-}
-
-.identity-card__title {
-    margin: 0;
-    color: var(--game-text);
-    font-size: 0.95rem;
-    font-weight: 700;
-}
-
-.identity-card__copy {
-    margin: 4px 0 0;
-    color: var(--game-text-muted);
-    font-size: 0.84rem;
-    line-height: 1.45;
-}
-
-.identity-card__controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.identity-card__field {
-    min-width: 0;
-    flex: 1 1 auto;
 }
 
 .player-identity-btn {
@@ -251,12 +206,6 @@
     outline: none;
     border-color: rgba(70, 95, 255, 0.45);
     box-shadow: 0 0 0 4px rgba(70, 95, 255, 0.1);
-}
-
-.dark .identity-card {
-    border-color: rgba(148, 163, 184, 0.22);
-    background: var(--game-surface);
-    box-shadow: var(--game-shadow);
 }
 
 .dark .leaderboard-input input {
@@ -872,11 +821,6 @@
         padding: 12px;
     }
 
-    .identity-card__controls {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .ready-btn {
         width: 100%;
     }
@@ -1051,8 +995,6 @@
 .free-game-fullscreen {
     --ma-radius: 20px;
     --fs-leaderboard-title: clamp(0.98rem, 2.4vw, 1.05rem);
-    --fs-settings-title: clamp(1rem, 2.6vw, 1.12rem);
-    --fs-hint: clamp(0.78rem, 1.9vw, 0.82rem);
     --fs-stat-label: clamp(0.6rem, 1.6vw, 0.62rem);
     --ma-pad: 12px;
     --ma-gap: 8px;
