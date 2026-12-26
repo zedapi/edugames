@@ -172,6 +172,7 @@ it('shows one letter per option when the author typed them', function (array $st
     expect(optionOrderShown($item))->toEqualCanonicalizing($shown)
         ->and($item->options->sortBy('sort_order')->pluck('text')->all())->toBe($stored);
 })->with([
+    'lower case' => [['a) Metafora', 'c) Metonimiya', 'b) Epitet'], ['Metafora', 'Metonimiya', 'Epitet']],
     'latin' => [['A) Metafora', 'B) Epitet', 'C) Metonimiya'], ['Metafora', 'Epitet', 'Metonimiya']],
     'cyrillic in another order' => [['Б. Эпитет', 'А. Метафора'], ['Эпитет', 'Метафора']],
     'not the first letters' => [['A. Qodiriy', 'E. Vohidov'], ['A. Qodiriy', 'E. Vohidov']],
@@ -245,3 +246,74 @@ it('moves each picture and mark with its option and hides the mark from a guest'
     expect($matches[1])->not->toBeEmpty()
         ->and(implode('', $matches[1]))->not->toContain('ikki')->not->toContain('correct');
 });
+
+it('leaves options that still carry a bracketed letter as stored', function (array $stored): void {
+    $item = optionOrderItem(optionOrderSet(), $stored);
+
+    expect(optionOrderShown($item))->toBe($stored);
+})->with([
+    'the kazakh example' => [['А) 14 жас', 'Б) 18 жас', 'Ә) 16 жас']],
+    'six letters outside the alphabet run' => [['А) 14', 'Б) 18', 'Ә) 16', 'Ж) 20', 'К) 22', 'Л) 24']],
+    'two of six' => [['P) bir', 'ikki', 'Q) uch', "to'rt", 'besh', 'olti']],
+]);
+
+it('still shuffles names that start with initials', function (): void {
+    $stored = ['A. Qodiriy', 'E. Vohidov', 'O. Yoqubov', 'G. Gulom', 'H. Olimjon', 'M. Yusuf'];
+    $shown = optionOrderShown(optionOrderItem(optionOrderSet(), $stored));
+
+    expect($shown)->toEqualCanonicalizing($stored)->not->toBe($stored);
+});
+
+it('puts bare letters in alphabetical order', function (array $stored, array $shown): void {
+    expect(optionOrderShown(optionOrderItem(optionOrderSet(), $stored)))->toBe($shown);
+})->with([
+    'latin, either case' => [['D', 'b)', 'F', 'A.', 'e', 'c'], ['A.', 'b)', 'c', 'D', 'e', 'F']],
+    'cyrillic' => [['Д', 'б', 'Е', 'А)', 'Г.', 'В'], ['А)', 'б', 'В', 'Г.', 'Д', 'Е']],
+]);
+
+it('leaves a question whose option lists other letters as stored', function (string $reference): void {
+    $stored = ['Birinchi', 'Ikkinchi', 'Uchinchi', "To'rtinchi", 'Beshinchi', $reference];
+
+    expect(optionOrderShown(optionOrderItem(optionOrderSet(), $stored)))->toBe($stored);
+})->with([
+    'A and B are correct',
+    'Both A and B are correct',
+    "A, B va C javoblar to'g'ri",
+    'А и Б',
+    'А и В верны',
+    'A und B',
+    'A y B',
+    'B) A va C',
+    '1-2-variantlar toʻgʻri',
+]);
+
+it('shuffles a question whose option only resembles a list of letters', function (string $option): void {
+    $stored = ['Birinchi', 'Ikkinchi', 'Uchinchi', "To'rtinchi", 'Beshinchi', $option];
+    $shown = optionOrderShown(optionOrderItem(optionOrderSet(), $stored));
+
+    expect($shown)->toEqualCanonicalizing($stored)->not->toBe($stored);
+})->with(['eye', 'S = a/2', 'A person who applies', 'a > b', 'P, T, K, S', 'Thomas Edison and Nikola Tesla']);
+
+it('puts every wording of the options above after the others', function (string $option): void {
+    $stored = [$option, 'bir', 'ikki', 'uch', "to'rt"];
+
+    expect(array_slice(optionOrderShown(optionOrderItem(optionOrderSet(), $stored)), -1))->toBe([$option]);
+})->with([
+    'Юқоридагиларнинг барчаси',
+    'Все вышеуказанное',
+    'Alle obengenannten',
+    'Alle oben genannten',
+    'Todas las anteriores',
+    'Barcha javoblar to\'g\'ri',
+    'Hamma javob to\'g\'ri',
+    'Barchasi to\'g\'ri',
+    'Hammasi to\'g\'ri',
+    'Все ответы верны',
+    'Все варианты',
+    'Все верно',
+    'Все правильно',
+    'All of these',
+    'None of them',
+    'All of those',
+    'None of this',
+]);

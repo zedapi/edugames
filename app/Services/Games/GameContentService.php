@@ -87,13 +87,19 @@ class GameContentService
      */
     public const TUG_MAX_OPTIONS = 4;
 
-    private const TYPED_OPTION_LETTER_PATTERN = '/^\s*([A-FАБВГДЕ])\s*[).:]\s*(?=\S)/u';
+    private const TYPED_OPTION_LETTER_PATTERN = '/^\s*([A-FАБВГДЕ])\s*[).:]\s*(?=\S)/iu';
 
     private const LETTER_REFERENCE_PATTERN = '/^\s*[A-DАВС]\s*\)?\s*(?:va|hám|және|and|и|ve|,)\s*[A-DАВС]\b\s*\)?(?:\s*,\s*[A-DSАВС]\b)?\s*(?:ham\b\s*)?(?:(?:javob|juwap|жауап|variant|ответ|to.{0,3}g.{0,3}ri|toĝri|tugri).*)?\.?\s*$/iu';
 
-    private const LETTER_REFERENCE_PAIR_PATTERN = '/^\s*(?:[A-D]\s*\)\s*)?(?:both\s+[A-D]\s+and\s+[A-D]|[A-D1-4]\s*(?:-|va|ham|hám|and)\s*[A-D1-4]\s*(?:javob|juwap|variant).*|[A-D]\s+(?:javob|juwap|variant).*)$/iu';
+    private const LETTER_REFERENCE_PAIR_PATTERN = '/^\s*(?:[A-D]\s*\)\s*)?(?:both\s+[A-D]\s+and\s+[A-D]|[A-D1-4]\s*(?:-|va|ham|hám|and)\s*[A-D1-4]\s*(?:-\s*)?(?:javob|juwap|variant).*|[A-D]\s+(?:javob|juwap|variant).*)$/iu';
 
-    private const ABOVE_OPTION_PATTERN = '/yuqorida|above|вышепереч|перечисленн|жоғарыда|joqarıda|yukarıda/iu';
+    private const LETTER_LIST_REFERENCE_PATTERN = '/^\s*(?:[A-FАБВГДЕ]\s*\)\s*)?(?:(?:both|ikkala|оба)\s+)?[A-FАБВГДЕ](?:(?:\s*[,\/&]\s*|\s+(?:va|hamda|yoki|ham|hám|and|or|и|или|und|oder|y|o|ve|жана|және)\s+)[A-FАБВГДЕ])+(?![\p{L}\p{N}])(?:(?=.{1,40}$).*?(?:correct|true|right|верн|правильн|richtig|to.{0,3}g.{0,3}ri|toĝri|tugri|javob|variant|ответ|answer|option|жауап).*)?\.?\s*$/iu';
+
+    private const BRACKETED_LETTER_PATTERN = '/^\s*\p{L}\s*\)\s*\S/u';
+
+    private const BARE_LETTER_PATTERN = '/^\s*([A-FАБВГДЕ])\s*[).]?\s*$/iu';
+
+    private const ABOVE_OPTION_PATTERN = '/yuqorida|above|вышепереч|перечисленн|жоғарыда|joqarıda|yukarıda|юқорида|вышеуказ|obengenannt|oben genannt|anteriores|^\s*(?:barcha|hamma)\s+javob|^\s*(?:barchasi|hammasi)\s+t|^\s*все\s+(?:ответы|варианты|верно|правильно)|^\s*(?:all|none) of (?:them|these|this|those)\b/iu';
 
     public const QUESTION_IMAGE_KIND = 'content-question-image';
 
@@ -569,9 +575,22 @@ class GameContentService
 
         $display = $this->withoutTypedOptionLetters($entries);
 
-        if ($display->contains(fn (array $entry): bool => preg_match(self::LETTER_REFERENCE_PATTERN, $entry['text']) === 1
-            || preg_match(self::LETTER_REFERENCE_PAIR_PATTERN, $entry['text']) === 1)) {
+        if ($display->filter(fn (array $entry): bool => preg_match(self::BRACKETED_LETTER_PATTERN, $entry['text']) === 1)->count() >= 2
+            || $display->contains(fn (array $entry): bool => preg_match(self::LETTER_REFERENCE_PATTERN, $entry['text']) === 1
+                || preg_match(self::LETTER_REFERENCE_PAIR_PATTERN, $entry['text']) === 1
+                || preg_match(self::LETTER_LIST_REFERENCE_PATTERN, $entry['text']) === 1)) {
             return $entries->all();
+        }
+
+        $bare = $display->map(fn (array $entry): string => preg_match(self::BARE_LETTER_PATTERN, $entry['text'], $match) === 1
+            ? mb_strtoupper($match[1])
+            : '');
+
+        if ($bare->count() >= 2 && ! $bare->containsStrict('') && $bare->uniqueStrict()->count() === $bare->count()) {
+            return $display
+                ->sortBy(fn (array $entry, int $position): string => $bare[$position])
+                ->values()
+                ->all();
         }
 
         [$above, $others] = $display->partition(
@@ -596,7 +615,7 @@ class GameContentService
     private function withoutTypedOptionLetters(\Illuminate\Support\Collection $entries): \Illuminate\Support\Collection
     {
         $letters = $entries
-            ->map(fn (array $entry): string => preg_match(self::TYPED_OPTION_LETTER_PATTERN, $entry['text'], $match) === 1 ? $match[1] : '')
+            ->map(fn (array $entry): string => preg_match(self::TYPED_OPTION_LETTER_PATTERN, $entry['text'], $match) === 1 ? mb_strtoupper($match[1]) : '')
             ->sort()
             ->values()
             ->all();
