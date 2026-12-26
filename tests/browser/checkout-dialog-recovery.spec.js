@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { amount, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, shop, translator } from './support/checkout-window.mjs';
+import { amount, holdEnter, openPage, openWindow, ORIGIN, pageMarkup, panelConfig, panelMarkup, paymentHold, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -230,6 +230,7 @@ test('F15 a check that raises the total stops before an order', async ({ page })
     await payButton(page).tap();
     await expect(page.locator('.checkout-order')).toContainText("Yangi summa: 181 300 so'm");
     expect(server.count('checkout')).toBe(0);
+    await paymentHold(page);
     await payButton(page).tap();
     await expect.poll(() => server.orders).toEqual([18130000]);
 });
@@ -244,6 +245,7 @@ test('F15 a promo taken out of the box takes its discount with it', async ({ pag
     await expect(total(page)).toHaveText("181 300 so'm");
     await page.locator('#checkout-promo').fill('');
     await expect(total(page)).toHaveText("259 000 so'm");
+    await paymentHold(page);
     await payButton(page).tap();
     await expect.poll(() => server.orders).toEqual([25900000]);
     expect(server.count('checkout')).toBe(1);
@@ -258,9 +260,11 @@ test('F2 a hosted order refused for its amount is priced again with its promo', 
     await page.locator('.checkout-promo__apply').tap();
     await expect(total(page)).toHaveText("181 300 so'm");
     server.promoTotal = 18134400;
+    await paymentHold(page);
     await payButton(page).tap();
     await expect(payButton(page)).toContainText(amount(18134400));
     expect(server.orders).toEqual([]);
+    await paymentHold(page);
     await payButton(page).tap();
     await expect.poll(() => server.orders).toEqual([18134400]);
 });
@@ -786,17 +790,17 @@ test('UI-02 an accepted promo keeps the focus on its button', async ({ page }) =
     await expect(page.locator('.checkout-promo__apply')).toBeFocused();
 });
 
-test('UI-02 a price asked for again leads to the pay button', async ({ page }) => {
+test('UI-02 a price asked for again leads to the chosen way to pay', async ({ page }) => {
     const server = shop();
     server.answers['checkout/hold'] = (data, turn) => (turn === 1 ? { status: 500, body: {} } : undefined);
     await openPage(page, server, { panel: hosted });
     await page.locator('[data-pay]').tap();
     await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
     await expect(total(page)).toHaveText("259 000 so'm");
-    await expect(payButton(page)).toBeFocused();
+    await expect(method(page)).toBeFocused();
 });
 
-test('UI-02 a price window opened again leads to the pay button', async ({ page }) => {
+test('UI-02 a price window opened again leads to the chosen way to pay', async ({ page }) => {
     const server = shop();
     server.terms = { campaign_lapsed: true };
     server.answers['checkout/hold/restart'] = () => { server.terms = {}; };
@@ -804,7 +808,7 @@ test('UI-02 a price window opened again leads to the pay button', async ({ page 
     await openWindow(page);
     await page.locator('.checkout-campaign__restart').tap();
     await expect(page.locator('.checkout-campaign__restart')).toBeHidden();
-    await expect(payButton(page)).toBeFocused();
+    await expect(method(page)).toBeFocused();
 });
 
 for (const [name, press] of Object.entries({
@@ -866,4 +870,80 @@ test('UI-04 the way back in leads while the buyer is signed out', async ({ page 
     expect(await look(signIn)).toBe('filled');
     await expect(payButton(page)).toBeEnabled();
     await expect.poll(() => look(payButton(page))).toBe('outline');
+});
+
+test('NEW-01 Enter held on the pay button makes one order when the bank window opens over the page', async ({ page }) => {
+    const server = shop();
+    server.answers.checkout = (data) => {
+        server.orders.push(data.expected_amount_minor);
+
+        return { status: 200, body: { checkout: { type: 'widget', payload: {}, url: 'https://my.click.uz/services/pay' } } };
+    };
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await page.evaluate(() => { window.createPaymentRequest = () => {}; });
+    await payButton(page).focus();
+    await holdEnter(page);
+    expect(server.orders).toEqual([25900000]);
+});
+
+test('NEW-01 Enter held on the pay button asks once when no answer comes', async ({ page }) => {
+    const server = shop();
+    server.answers.checkout = () => 'drop';
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await payButton(page).focus();
+    await holdEnter(page);
+    expect(server.count('checkout')).toBe(1);
+});
+
+test('NEW-01 an order waits a second after its amount changed', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    server.total = 18900000;
+    await payButton(page).click();
+    await expect(total(page)).toHaveText("189 000 so'm");
+    await expect(payButton(page)).toBeEnabled();
+    await payButton(page).click();
+    await page.waitForTimeout(200);
+    expect(server.count('checkout')).toBe(1);
+
+    await paymentHold(page);
+    await payButton(page).click();
+    await expect.poll(() => server.orders).toEqual([18900000]);
+});
+
+test('NEW-01 a price that came on the second try is not ordered in its first second', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/hold'] = (data, turn) => (turn === 1 ? { status: 500, body: {} } : undefined);
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await page.locator('[data-pay]').tap();
+    await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
+    await expect(payButton(page)).toBeEnabled();
+    await payButton(page).click();
+    await page.waitForTimeout(200);
+    expect(server.count('checkout')).toBe(0);
+
+    await paymentHold(page);
+    await payButton(page).click();
+    await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+test('NEW-01 the price the window came with is held as well when the first answer changes it', async ({ page }) => {
+    const server = shop();
+    const serverQuote = server.price({ plan_code: 'vip', payment_method: 'click' });
+    const running = held();
+    server.answers['checkout/hold'] = running.answer;
+    server.total = 18900000;
+    await openPage(page, server, { panel: { config: panelConfig('click', { serverQuote }) } });
+    await openWindow(page);
+    await expect(total(page)).toHaveText("259 000 so'm");
+    running.release({ status: 200, body: server.price({ plan_code: 'vip', payment_method: 'click' }) });
+    await expect(total(page)).toHaveText("189 000 so'm");
+    await payButton(page).click();
+    await page.waitForTimeout(200);
+    expect(server.count('checkout')).toBe(0);
 });

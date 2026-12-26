@@ -95,6 +95,7 @@ export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = 
         startsHoldOnLoad: true,
         recurringEnabled: true,
         pending: null,
+        openCharge: Boolean(openCharge),
         ...routes,
         paymentsUrl: `${ORIGIN}/${locale}/payments`,
         csrfToken: token,
@@ -359,3 +360,17 @@ export async function openWindow(page) {
     await page.locator('.checkout-total').waitFor({ state: 'visible' });
     await page.waitForFunction(() => /\d/.test(document.querySelector('.checkout-total__value')?.innerText ?? ''));
 }
+
+export async function holdEnter(page, ms = 2200) {
+    const end = Date.now() + ms;
+
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(400);
+    while (Date.now() < end) {
+        await page.keyboard.down('Enter');
+        await page.waitForTimeout(33);
+    }
+    await page.keyboard.up('Enter');
+}
+
+export const paymentHold = (page) => page.waitForFunction(() => !window.Alpine.$data(document.querySelector('.checkout-panel')).paymentHeld);

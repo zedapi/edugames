@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openPage, openWindow, ORIGIN, panelConfig, shop, translator } from './support/checkout-window.mjs';
+import { openPage, openWindow, ORIGIN, panelConfig, paymentHold, shop, translator } from './support/checkout-window.mjs';
 import { read, viteTags } from './support/play-page.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
@@ -160,6 +160,7 @@ for (const phone of PHONES) {
         const pairs = (await page.evaluate(() => [...window.__pairs])).map((pair) => pair.split('|'));
         expect(pairs.length).toBeGreaterThanOrEqual(2);
         for (const [above, below] of pairs) expect(above).toBe(below);
+        await paymentHold(page);
         await payButton(page).tap();
         await expect.poll(() => server.orders).toEqual([16833600]);
     });

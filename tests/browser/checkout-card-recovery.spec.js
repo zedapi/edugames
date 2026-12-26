@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { amount, openPage, openWindow, ORIGIN, panelConfig, panelMarkup, shop, translator } from './support/checkout-window.mjs';
+import { amount, holdEnter, openPage, openWindow, ORIGIN, panelConfig, panelMarkup, paymentHold, shop, translator } from './support/checkout-window.mjs';
 
 test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -10,6 +10,11 @@ const notice = (page) => page.locator('[data-checkout-notice]');
 const connect = (page) => page.getByRole('button', { name: __('billing.card.connect') });
 const resend = (page) => page.getByRole('button', { name: 'Yangi kod yuborish' });
 const pay = (page, minor) => page.getByRole('button', { name: `${amount(minor)} so'm to'lash` });
+const look = (locator) => locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+
+    return style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'filled' : 'outline';
+});
 
 async function typeCard(page, expiry = '1230') {
     await page.locator('#card-number').tap();
@@ -49,6 +54,7 @@ test('F2 an upgrade buyer whose hour passed pays the new total on the next press
     expect(server.charges).toEqual([]);
     expect(server.count('checkout/card/request')).toBe(1);
 
+    await paymentHold(page);
     await pay(page, 16833600).tap();
     await page.waitForURL('**/payments/return/**');
     expect(server.charges).toEqual([16833600]);
@@ -63,6 +69,7 @@ test('F2 an applied promo is priced again when the hour passes', async ({ page }
     await typePromo(page);
     await page.locator('.checkout-promo__apply').tap();
     await expect(total(page)).toHaveText("160 000 so'm");
+    await paymentHold(page);
     await reachCode(page);
 
     server.promoTotal = 16004400;
@@ -70,6 +77,7 @@ test('F2 an applied promo is priced again when the hour passes', async ({ page }
     await expect(total(page)).toHaveText("160 044 so'm");
     expect(server.charges).toEqual([]);
 
+    await paymentHold(page);
     await pay(page, 16004400).tap();
     await page.waitForURL('**/payments/return/**');
     expect(server.charges).toEqual([16004400]);
@@ -91,6 +99,7 @@ test('F2 a discount the server ended before the clock leaves the screen and the 
     await expect(page.locator('.checkout-campaign__lapsed').first()).toBeVisible();
     expect(server.charges).toEqual([]);
 
+    await paymentHold(page);
     await pay(page, 25900000).tap();
     await page.waitForURL('**/payments/return/**');
     expect(server.charges).toEqual([25900000]);
@@ -105,6 +114,7 @@ test('F2 a promo typed on the card way is checked before the code is asked for',
 
     expect(server.posts.map((post) => post.key).filter((key) => /promo|card/.test(key))).toEqual(['checkout/promo', 'checkout/card/request']);
     await expect(total(page)).toHaveText("181 300 so'm");
+    await paymentHold(page);
     await pay(page, 18130000).tap();
     await page.waitForURL('**/payments/return/**');
     expect(server.charges).toEqual([18130000]);
@@ -123,6 +133,7 @@ test('F2 a promo typed in the code step changes the total without a charge', asy
     await expect(total(page)).toHaveText("181 300 so'm");
     expect(server.count('checkout/card/verify')).toBe(0);
 
+    await paymentHold(page);
     await pay(page, 18130000).tap();
     await page.waitForURL('**/payments/return/**');
     expect(server.charges).toEqual([18130000]);
@@ -312,7 +323,10 @@ test('a panel with the notice of an open charge keeps the pay button', async ({ 
     const block = page.locator('.checkout-pending', { hasText: "To'lov tekshirilmoqda" });
     await expect(block).toContainText("PREMIUM · 96 000 so'm · Click");
     await expect(pay(page, 25900000)).toBeEnabled();
-    await block.getByRole('link', { name: "Holatini ko'rish" }).tap();
+    const link = block.getByRole('link', { name: "Holatini ko'rish" });
+    await expect.poll(() => look(link)).toBe('filled');
+    await expect.poll(() => look(pay(page, 25900000))).toBe('outline');
+    await link.tap();
     await page.waitForURL('**/payments/return/click?intent=7');
 });
 
@@ -526,7 +540,6 @@ test('UI-04 the payment history leads while a charge is unknown', async ({ page 
     server.answers['checkout/card/verify'] = () => 'drop';
     await openPage(page, server);
     await openWindow(page);
-    const look = (locator) => locator.evaluate((element) => (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)' ? 'outline' : 'filled'));
     await expect.poll(() => look(connect(page))).toBe('filled');
     await reachCode(page);
     await codeButton(page).tap();
@@ -534,4 +547,120 @@ test('UI-04 the payment history leads while a charge is unknown', async ({ page 
     await expect(history).toBeFocused();
     expect(await look(history)).toBe('filled');
     await expect.poll(() => look(connect(page))).toBe('outline');
+});
+
+for (const [where, focus] of Object.entries({ 'the confirm button': '[x-ref=codeButton]', 'the code field': '#card-otp' })) {
+    test(`NEW-01 Enter held on ${where} never confirms an amount that changed meanwhile`, async ({ page }) => {
+        const server = shop();
+        await openPage(page, server);
+        await openWindow(page);
+        await reachCode(page);
+        server.total = 18900000;
+        await page.locator(focus).focus();
+        await holdEnter(page);
+
+        await expect(total(page)).toHaveText("189 000 so'm");
+        expect(server.count('checkout/card/verify')).toBe(1);
+        expect(server.charges).toEqual([]);
+
+        await page.keyboard.press('Enter');
+        await expect.poll(() => server.charges).toEqual([18900000]);
+    });
+}
+
+test('NEW-01 a double click on confirm never pays an amount that changed between its clicks', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    server.total = 18900000;
+    await codeButton(page).click();
+    await expect(pay(page, 18900000)).toBeEnabled();
+    await codeButton(page).click();
+    await page.waitForTimeout(200);
+    expect(server.count('checkout/card/verify')).toBe(1);
+    await expect(codeButton(page)).toBeFocused();
+
+    await paymentHold(page);
+    await codeButton(page).click();
+    await page.waitForURL('**/payments/return/**');
+    expect(server.charges).toEqual([18900000]);
+});
+
+test('NEW-01 a promo that changes the total holds the card request too', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await typeCard(page);
+    await typePromo(page);
+    await page.locator('.checkout-promo__apply').tap();
+    await expect(total(page)).toHaveText("181 300 so'm");
+    await connect(page).click();
+    await page.waitForTimeout(200);
+    expect(server.count('checkout/card/request')).toBe(0);
+
+    await paymentHold(page);
+    await connect(page).click();
+    await expect.poll(() => server.count('checkout/card/request')).toBe(1);
+});
+
+test('NEW-01 a second Enter after restarting the price charges nothing', async ({ page }) => {
+    const server = shop();
+    server.terms = { campaign_lapsed: true };
+    server.answers['checkout/hold/restart'] = () => {
+        server.terms = {};
+        server.total = 18900000;
+    };
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    await page.locator('.checkout-campaign__restart').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(400);
+    await expect(total(page)).toHaveText("189 000 so'm");
+    await expect(page.locator('input[type=radio][value=click_card]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await paymentHold(page);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    expect(server.count('checkout/card/verify')).toBe(0);
+    expect(server.count('checkout')).toBe(0);
+    expect(server.charges).toEqual([]);
+});
+
+test('NEW-03 a refused promo leaves the card number to the buyer who types it', async ({ page }) => {
+    const server = shop();
+    let release;
+    server.answers['checkout/promo'] = () => new Promise((resolve) => { release = resolve; });
+    await openPage(page, server);
+    await openWindow(page);
+    await typePromo(page, 'NOSUCH1');
+    await page.locator('.checkout-promo__apply').tap();
+    await expect.poll(() => server.count('checkout/promo')).toBe(1);
+    await page.locator('#card-number').tap();
+    await page.keyboard.type('86001234');
+    release(server.refuse('promo_code', __('billing.errors.promo_invalid')));
+    await expect(page.locator('#checkout-promo-msg')).toHaveText("Promokod noto'g'ri.");
+    await page.waitForTimeout(100);
+    await page.keyboard.type('56789012');
+    await expect(page.locator('#card-number')).toHaveValue('8600 1234 5678 9012');
+    await expect(page.locator('#checkout-promo')).toHaveValue('NOSUCH1');
+});
+
+test('NEW-03 a refused promo leads back to its field from its own button', async ({ page }) => {
+    await openPage(page, shop());
+    await openWindow(page);
+    await typePromo(page, 'NOSUCH1');
+    await page.locator('.checkout-promo__apply').tap();
+    await expect(page.locator('#checkout-promo-msg')).toHaveText("Promokod noto'g'ri.");
+    await expect(page.locator('#checkout-promo')).toBeFocused();
+});
+
+test('NEW-03 a promo that is too short leads back to its field', async ({ page }) => {
+    await openPage(page, shop());
+    await openWindow(page);
+    await typePromo(page, 'ABC');
+    await page.locator('.checkout-promo__apply').tap();
+    await expect(page.locator('#checkout-promo-msg')).toHaveText(__('billing.errors.promo_length'));
+    await expect(page.locator('#checkout-promo')).toBeFocused();
 });

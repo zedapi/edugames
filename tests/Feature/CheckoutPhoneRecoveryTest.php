@@ -411,7 +411,7 @@ it('tells an expired card apart from a date that cannot be read', function (stri
     ['uz', '13/30', "Amal qilish muddatini MM/YY ko'rinishida kiriting."],
 ]);
 
-it('names a payment made an hour ago and still takes a new order', function (string $locale, string $title, string $line): void {
+it('names a payment made an hour ago and still takes a new order', function (string $locale, string $title, string $line, string $next): void {
     $this->travelTo('2026-12-25 14:05:00');
     $this->actingAs($this->buyer);
     phonePaidOrder();
@@ -423,16 +423,16 @@ it('names a payment made an hour ago and still takes a new order', function (str
     DB::disableQueryLog();
 
     $text = preg_replace('/[ \\n]+/', ' ', html_entity_decode(strip_tags($panel->getContent()), ENT_QUOTES));
-    expect($text)->toContain($title.' '.$line)
+    expect($text)->toContain($title.' '.$line.' '.$next)
         ->and($panel->getContent())->toContain('href="/'.$locale.'/payments" class="checkout-ghost-button"')
         ->and($reads)->toHaveCount(1);
 
     $this->postJson("/{$locale}/checkout", ['plan_code' => 'vip', 'payment_method' => 'click'])->assertOk();
     expect(PaymentIntent::query()->where('status', 'pending')->count())->toBe(1);
 })->with([
-    ['uz', "Oxirgi to'lovingiz qabul qilindi", "PREMIUM · 96\u{A0}000\u{A0}so'm · 25-dekabr 2026, 14:05"],
-    ['ru', 'Ваш последний платёж принят', "PREMIUM · 96\u{A0}000\u{A0}сум · 25 декабря 2026, 14:05"],
-    ['de', 'Ihre letzte Zahlung ist eingegangen', "PREMIUM · 96\u{A0}000\u{A0}UZS · 25. Dezember 2026, 14:05"],
+    ['uz', "Oxirgi to'lovingiz qabul qilindi", "PREMIUM · 96\u{A0}000\u{A0}so'm · 25-dekabr 2026, 14:05", "Bu oynada yangi to'lov qilasiz."],
+    ['ru', 'Ваш последний платёж принят', "PREMIUM · 96\u{A0}000\u{A0}сум · 25 декабря 2026, 14:05", 'В этом окне вы делаете новый платёж.'],
+    ['de', 'Ihre letzte Zahlung ist eingegangen', "PREMIUM · 96\u{A0}000\u{A0}UZS · 25. Dezember 2026, 14:05", 'In diesem Fenster zahlen Sie erneut.'],
 ]);
 
 it('does not name a payment that is no fresh payment of this person', function (string $case): void {

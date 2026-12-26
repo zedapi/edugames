@@ -47,6 +47,8 @@
                     leaving: false,
                     leftAt: 0,
                     leaveTimer: null,
+                    seenTotal: '',
+                    paymentHeldUntil: 0,
                     codeWaitUntil: 0,
                     codeWaitSeconds: 0,
                     codeWaitTimer: null,
@@ -59,7 +61,13 @@
                         return this.leaving || this.accountChanged || this.submitting || this.cardLoading || this.resuming;
                     },
                     get noticeLeads() {
-                        return ['signed_out', 'charge_unknown'].includes(this.notice);
+                        return Boolean(config.openCharge) || ['signed_out', 'charge_unknown'].includes(this.notice);
+                    },
+                    get shownTotal() {
+                        return this.totalKnown ? `${this.quoteKey}|${this.totalAmount}` : '';
+                    },
+                    get paymentHeld() {
+                        return performance.now() < this.paymentHeldUntil;
                     },
                     get codeWaitLabel() {
                         return `${Math.floor(this.codeWaitSeconds / 60)}:${String(this.codeWaitSeconds % 60).padStart(2, '0')}`;
@@ -303,6 +311,13 @@
                             this.refreshCampaign();
                         }
 
+                        this.seenTotal = this.shownTotal;
+                        this.$watch('shownTotal', (shown) => {
+                            if (!shown) return;
+
+                            if (shown !== this.seenTotal && this.seenTotal.startsWith(`${this.quoteKey}|`)) this.holdPayment();
+                            this.seenTotal = shown;
+                        });
                         this.$watch('cardNumber', () => { this.cardMethodId = null; });
                         this.$watch('cardExpiry', () => { this.cardMethodId = null; });
                         this.$watch('busy', (busy) => {
@@ -406,7 +421,10 @@
                         } finally {
                             if (requestId === this.campaignRequestId) {
                                 this.syncCampaignCountdown();
-                                if (retried && !this.campaignRetryVisible) this.focusPay();
+                                if (retried && !this.campaignRetryVisible) {
+                                    this.holdPayment();
+                                    this.focusMethod();
+                                }
                             }
                         }
                     },
@@ -439,7 +457,7 @@
                             this.campaignRestoredKey = this.campaignOffered && this.quoteKey === requestedKey ? requestedKey : '';
                         } finally {
                             this.restartingCampaign = false;
-                            this.focusPay();
+                            this.focusMethod();
                         }
                     },
                     viewRecorded: false,
@@ -529,6 +547,12 @@
                         this.cardLoading = false;
                         this.resuming = false;
                     },
+                    holdPayment() {
+                        this.paymentHeldUntil = Infinity;
+                        this.$nextTick(() => requestAnimationFrame(() => {
+                            this.paymentHeldUntil = performance.now() + 1000;
+                        }));
+                    },
                     focusOn(selector) {
                         this.$nextTick(() => requestAnimationFrame(() => {
                             const target = [...this.$root.querySelectorAll(selector)].find((element) => element.offsetParent !== null);
@@ -550,6 +574,10 @@
                     },
                     focusMethod() {
                         this.restoreFocus('input[name=payment_method]:checked');
+                    },
+                    focusPromo() {
+                        if (document.activeElement === this.$refs.promoButton) this.focusOn('#checkout-promo');
+                        else this.restoreFocus('#checkout-promo');
                     },
                     focusNotice() {
                         this.focusOn('[data-checkout-notice] a, [data-checkout-notice] button');
@@ -691,7 +719,7 @@
                             this.promoOk = false;
                             this.promoError = true;
                             this.promoMessage = config.texts.promoLength;
-                            this.focusOn('#checkout-promo');
+                            this.focusPromo();
                             return false;
                         }
 
@@ -714,7 +742,7 @@
                                 this.promoError = true;
                                 this.checkedPromoKey = '';
                                 this.promoMessage = config.texts.promoRequired;
-                                this.focusOn('#checkout-promo');
+                                this.focusPromo();
                                 await this.refreshCampaign();
                                 return false;
                             }
@@ -735,7 +763,7 @@
                             this.promoError = true;
                             this.checkedPromoKey = '';
                             this.promoMessage = error.signedOut ? '' : error.message || config.texts.genericError;
-                            error.signedOut ? this.focusNotice() : this.focusOn('#checkout-promo');
+                            error.signedOut ? this.focusNotice() : this.focusPromo();
                             return false;
                         } finally {
                             this.checkingPromo = false;
@@ -743,7 +771,7 @@
                         }
                     },
                     async submit(event) {
-                        if (this.busy || this.showCardForm) return;
+                        if (this.busy || this.showCardForm || this.paymentHeld) return;
 
                         this.submitAttempted = true;
                         this.formMessage = '';
@@ -884,7 +912,7 @@
                         this.clearCodeStep();
                     },
                     async requestCard() {
-                        if (this.busy) return;
+                        if (this.busy || this.paymentHeld) return;
 
                         if (this.codeWaitSeconds > 0 && this.cardMethodId) {
                             this.cardStep = 'otp';
@@ -949,7 +977,7 @@
                         this.focusCardError();
                     },
                     async verifyCard() {
-                        if (this.busy) return;
+                        if (this.busy || this.paymentHeld) return;
 
                         this.cardError = '';
                         this.cardErrorField = '';

@@ -96,6 +96,7 @@
         viewedUrl: @js($opensOnLoad ? null : route('checkout.viewed', ['locale' => app()->getLocale()])),
         resumeUrl: @js(route('checkout.resume', ['locale' => app()->getLocale()])),
         pending: @js($pendingPayment ?? null),
+        openCharge: @js((bool) ($openCharge ?? null)),
         recurringEnabled: @js((bool) ($recurringEnabled ?? false)),
         providerSubscriptionRenewing: @js((bool) ($providerSubscriptionRenewing ?? false)),
         cardRequestUrl: @js(route('checkout.card.request', ['locale' => app()->getLocale()])),
@@ -135,6 +136,7 @@
         },
     })"
     @checkout:open.window="openedFor($event.detail?.plan)"
+    @keydown.enter.capture="if ($event.repeat) { $event.preventDefault(); $event.stopPropagation(); }"
 >
     <div class="checkout-panel__main">
         <p x-show="currentPlan" class="checkout-brief">
@@ -182,7 +184,7 @@
                     <p class="checkout-pending__text">{{ __('billing.open_charge_text') }}</p>
                 </div>
                 <div class="checkout-pending__actions">
-                    <a href="{{ $openCharge['url'] }}" class="checkout-ghost-button">
+                    <a href="{{ $openCharge['url'] }}" class="checkout-primary-button checkout-pending__continue">
                         <x-menu.icon name="arrow-right" class="h-4 w-4 shrink-0" aria-hidden="true" />
                         {{ __('billing.open_charge_link') }}
                     </a>
