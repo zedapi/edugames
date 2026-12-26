@@ -4,6 +4,7 @@ import { openRoom } from './support/online-tug-room.mjs';
 import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 
 const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
+const CREATE = { uz: 'Yaratish', ru: 'Создать', de: 'Erstellen', es: 'Crear', en: 'Create' };
 const PHONES = [[568, 320], [640, 360], [667, 375], [734, 343], [740, 360], [812, 375], [844, 390], [878, 412], [932, 430]];
 
 const box = (page, selector) => page.locator(selector).evaluate((node) => {
@@ -72,6 +73,10 @@ const brokenWords = (page, selector) => page.locator(selector).evaluateAll((node
     const bad = [];
 
     while (walker.nextNode()) {
+        if (getComputedStyle(walker.currentNode.parentElement).clipPath === 'inset(50%)') {
+            continue;
+        }
+
         for (const word of walker.currentNode.data.matchAll(/\S+/g)) {
             range.setStart(walker.currentNode, word.index);
             range.setEnd(walker.currentNode, word.index + word[0].length);
@@ -109,11 +114,12 @@ for (const [width, height] of PHONES) {
                     expect((await box(page, '.game-result__choices')).left, locale).toBeGreaterThanOrEqual(arena.right);
 
                     await expect(page.locator('#winnerDisplay [data-result-offer]'), locale).toBeVisible({ visible: height > 340 });
+                    await expect(page.locator('#resultCreateBtn'), locale).toHaveAccessibleName(height > 340 ? CREATE[locale] : '');
 
                     const controls = await insideTheScreen(page, '.game-result__action, .game-result__link, .game-result__create, .game-result__team, #winnerDisplay [data-result-title], #homeBtn, #viewSettingsBtn, #langToggle');
                     expect(controls.length, locale).toBeGreaterThanOrEqual(12);
                     expect(controls.filter((control) => ! control.whole || ! control.reached), locale).toEqual([]);
-                    expect(await brokenWords(page, `.game-result__action, .game-result__link, .game-result__offer-copy strong, ${width < 800 ? '' : '.game-result__create, '}.game-result__team-name, #winnerDisplay [data-result-title]`), locale).toEqual([]);
+                    expect(await brokenWords(page, '.game-result__action, .game-result__link, .game-result__offer-copy strong, .game-result__create, .game-result__team-name, #winnerDisplay [data-result-title]'), locale).toEqual([]);
                     expect(await page.locator('#winnerDisplay').evaluate((root) => root.scrollHeight - root.clientHeight), locale).toBeLessThanOrEqual(0);
                 }
             });
