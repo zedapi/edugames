@@ -10,6 +10,7 @@ import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
 import { createSetupSteps } from '../../js/lib/setup-steps';
+import { createStageLine, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 import * as homeCardRound from '../../js/lib/home-cards-play.js';
 
@@ -59,6 +60,7 @@ const LEVEL_MIN_ANSWER_STEP_MS = 10;
 const MAX_MIN_ANSWER_MS = 850;
 
 const STORAGE_KEY = 'edugames:free-games:colors:high-score';
+const BOARD_FADE_MS = 150;
 const START_TIME = 20;
 const MAX_TIME = 20;
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -126,6 +128,7 @@ const sounds = {
 const board = document.getElementById('color-board');
 const timerDisplay = document.getElementById('timer-display');
 const timerBar = document.getElementById('timer-bar');
+const stageLine = createStageLine(document.getElementById('colors-line'), { fill: timerBar, time: timerDisplay });
 const readyBtn = document.getElementById('ready-btn');
 const statusText = document.getElementById('status-text');
 const startNotice = document.getElementById('start-notice');
@@ -195,7 +198,7 @@ function clearPendingFlow() {
     submitPendingResult?.();
 }
 
-const TILE_ALLOWED_CLASSES = new Set(['color-tile', 'correct', 'wrong', 'reveal', 'is-hidden-preview']);
+const TILE_ALLOWED_CLASSES = new Set(['color-tile', 'correct', 'wrong', 'reveal']);
 const TILE_INLINE_RESET_PROPS = [
     'background',
     'background-color',
@@ -680,54 +683,36 @@ function buildBoard() {
         recordTileState(tile, tileColor, i === oddIndex);
         board.appendChild(tile);
     }
+    fadeBoardIn();
     integritySuspended = false;
     integrityGraceUntil = performance.now() + INTEGRITY_GRACE_MS;
     startIntegrityWatcher();
 }
 
-function buildPreviewBoard() {
+function fadeBoardIn() {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    board.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BOARD_FADE_MS, easing: 'ease-out' });
+}
+
+function clearBoard() {
     if (!board) return;
 
     stopIntegrityWatcher();
-    integritySuspended = true;
     board.innerHTML = '';
-    board.style.setProperty('--grid-size', '3');
-    expectedTileCount = 9;
+    expectedTileCount = 0;
     oddTile = null;
-    tileStateMap = new WeakMap();
-
-    for (let i = 0; i < expectedTileCount; i++) {
-        const tile = document.createElement('div');
-        tile.className = 'color-tile is-hidden-preview';
-        const tileColor = 'rgba(71, 85, 105, 0.18)';
-        tile.style.setProperty('--tile-color', tileColor, 'important');
-        recordTileState(tile, tileColor, false);
-        board.appendChild(tile);
-    }
-
     setBoardPhase('idle');
-    integritySuspended = false;
 }
 
-function updateTimerBadge(time) {
-    if (!timerDisplay) return;
-    timerDisplay.innerText = time;
-    timerDisplay.classList.remove('warning', 'danger');
-    if (time <= 3) {
-        timerDisplay.classList.add('danger');
-    } else if (time <= 6) {
-        timerDisplay.classList.add('warning');
-    }
+function showTime() {
+    stageLine.show(timeLeft, MAX_TIME);
 }
 
 function startTimer() {
     clearInterval(roundTimer);
     roundTimer = setInterval(() => {
         timeLeft = Math.max(0, timeLeft - 1);
-        updateTimerBadge(timeLeft);
-        if (timerBar) {
-            timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
-        }
+        showTime();
         if (timeLeft <= 0) {
             clearInterval(roundTimer);
             playSound(sounds.gameOver);
@@ -740,8 +725,7 @@ function startTimer() {
 
 function startRound() {
     canClick = true;
-    updateTimerBadge(timeLeft);
-    if (timerBar) timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
+    showTime();
     if (statusText) statusText.innerText = tr('statusFind', 'Find the different color');
     buildBoard();
 }
@@ -951,10 +935,8 @@ function showStartState() {
     if (appRoot) {
         appRoot.dataset.screen = 'settings';
     }
-    buildPreviewBoard();
-    timeLeft = START_TIME;
-    updateTimerBadge(timeLeft);
-    if (timerBar) timerBar.style.width = `${(timeLeft / MAX_TIME) * 100}%`;
+    noticeAside(false);
+    clearBoard();
     updateHighScoreDisplay();
 }
 
@@ -1023,6 +1005,7 @@ async function startGame() {
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
+    noticeAside(true);
     gameOver = false;
     level = 1;
     score = 0;
@@ -1218,6 +1201,7 @@ function showResult(reason, options = {}) {
         saveLocalHighScore(score);
 
         updateHighScoreDisplay();
+        noticeAside(false);
         resultUi?.open({
             tone: finalReason === 'victory' ? 'won' : 'lost',
             title,

@@ -1,4 +1,4 @@
-import { initFreeGamePage, initFreeGameResult } from '../shared/page-ui';
+import { initFreeGamePage, initFreeGameResult, modalLayerIsOpen } from '../shared/page-ui';
 import { initViewControls } from '../shared/view-controls';
 import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
@@ -10,6 +10,7 @@ import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
 import { initMultiplayerSettings } from './multiplayer-settings';
 import { startMultiplayerSession } from './multiplayer';
 import { createSetupSteps } from '../../js/lib/setup-steps';
+import { createStageLine, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 let level = 1;
@@ -107,6 +108,7 @@ const sounds = {
 const grid = document.getElementById('grid');
 const timerDisplay = document.getElementById('timer-display');
 const timerBar = document.getElementById('timer-bar');
+const stageLine = createStageLine(document.getElementById('memory-line'), { fill: timerBar, time: timerDisplay });
 const readyBtn = document.getElementById('ready-btn');
 const prepSkipBtn = document.getElementById('prep-skip-btn');
 const statusText = document.getElementById('status-text');
@@ -154,11 +156,9 @@ function clearPendingFlow() {
     }
 }
 
-function setBoardInteraction(enabled, options = {}) {
+function setBoardInteraction(enabled) {
     if (!grid) return;
-    const resultLocked = !!options.resultLocked;
     grid.classList.toggle('is-locked', !enabled);
-    grid.classList.toggle('is-result-locked', resultLocked);
     grid.setAttribute('aria-disabled', enabled ? 'false' : 'true');
 }
 
@@ -482,14 +482,8 @@ function buildGrid(showSequence) {
     }
 }
 
-function buildPreviewGrid() {
-    buildGrid(false);
-    setBoardPhase('idle');
-    setBoardInteraction(false);
-}
-
-function setStartButton(mode) {
-    if (prepSkipBtn) prepSkipBtn.hidden = mode !== 'ready';
+function setPrepSkipVisible(visible) {
+    if (prepSkipBtn) prepSkipBtn.hidden = !visible;
 }
 
 function getPlayerName() {
@@ -946,12 +940,13 @@ function showStartState() {
     setRestartButtonVisible(false);
     if (readyBtn) {
         readyBtn.disabled = !canStartGame();
-        setStartButton('start');
     }
+    setPrepSkipVisible(false);
     stageEl.hidden = true;
     if (appRoot) {
         appRoot.dataset.screen = 'settings';
     }
+    noticeAside(false);
     buildGrid(false);
 }
 
@@ -983,7 +978,6 @@ async function startGame() {
 
     if (readyBtn) {
         readyBtn.disabled = true;
-        setStartButton('start');
         readyBtn.setAttribute('aria-busy', 'true');
     }
 
@@ -1004,7 +998,6 @@ async function startGame() {
         }
         if (readyBtn) {
             readyBtn.disabled = !canStartGame();
-            setStartButton('start');
         }
         return;
     } finally {
@@ -1019,12 +1012,12 @@ async function startGame() {
     playSound(sounds.intro);
     if (readyBtn) {
         readyBtn.disabled = false;
-        setStartButton('ready');
     }
     stageEl.hidden = false;
     if (appRoot) {
         appRoot.dataset.screen = 'play';
     }
+    noticeAside(true);
     clearPendingFlow();
     setBoardInteraction(false);
     setRestartButtonVisible(false);
@@ -1045,9 +1038,8 @@ function initLevel() {
     userStep = 1;
     gameTimeLeft = GAME_TIME_SECONDS;
     prepTimeLeft = PREP_TIME_SECONDS;
-    timerBar.style.width = '100%';
     setBoardInteraction(false);
-    updateTimerBadge(prepTimeLeft, 'prep');
+    stageLine.show(prepTimeLeft, PREP_TIME_SECONDS);
     updateHighScoreDisplay();
 
     if (!canStartGame()) {
@@ -1062,7 +1054,7 @@ function initLevel() {
     }
 
     readyBtn.disabled = false;
-    setStartButton('ready');
+    setPrepSkipVisible(true);
     clearNameHint();
 
     sequence = buildSequence(level);
@@ -1071,27 +1063,13 @@ function initLevel() {
     startPrepCountdown();
 }
 
-function updateTimerBadge(time, type) {
-    timerDisplay.innerText = time;
-    timerDisplay.classList.remove('warning', 'danger');
-
-    if (type === 'game') {
-        if (time <= 5) {
-            timerDisplay.classList.add('danger');
-        } else if (time <= 10) {
-            timerDisplay.classList.add('warning');
-        }
-    }
-}
-
 function startPrepCountdown() {
     statusText.innerText = tr('statusMemorize', 'Memorize the numbers');
     clearInterval(prepTimer);
 
     prepTimer = setInterval(() => {
         prepTimeLeft--;
-        updateTimerBadge(prepTimeLeft, 'prep');
-        timerBar.style.width = `${(prepTimeLeft / 10) * 100}%`;
+        stageLine.show(prepTimeLeft, PREP_TIME_SECONDS);
 
         if (prepTimeLeft <= 0) {
             hideNumbers();
@@ -1185,17 +1163,31 @@ readyBtn.onclick = () => {
 
 prepSkipBtn?.addEventListener('click', hideNumbers);
 
+document.addEventListener('keydown', (event) => {
+    if ((event.key !== 'Enter' && event.key !== ' ') || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (!prepSkipBtn || prepSkipBtn.hidden || stageEl.hidden || playIsCovered()) return;
+    const control = event.target?.closest?.('a, button, input, select, textarea, [tabindex="0"]');
+    if (control && control !== prepSkipBtn) return;
+    event.preventDefault();
+    if (!event.repeat) hideNumbers();
+});
+
+function playIsCovered() {
+    return modalLayerIsOpen() || viewCard.isOpen || Boolean(resultUi?.isOpen)
+        || Boolean(document.querySelector('[data-guest-gate]:not([hidden])'));
+}
+
 function hideNumbers() {
-    if (readyBtn.disabled || gameOver) return;
+    if (readyBtn.disabled || gameOver || prepSkipBtn?.hidden) return;
     clearInterval(prepTimer);
-    setStartButton('start');
+    setPrepSkipVisible(false);
     setBoardPhase('play');
 
-    document.querySelectorAll('.card').forEach(card => {
-        if (card.dataset.val) {
-            card.classList.remove('active');
-            card.classList.add('hidden');
-        }
+    grid.querySelectorAll('.card').forEach(card => {
+        card.innerText = '';
+        card.classList.remove('active');
+        card.classList.add('hidden');
     });
 
     canClick = true;
@@ -1205,29 +1197,26 @@ function hideNumbers() {
 
 function revealSequenceNumbers() {
     setBoardPhase('reveal');
-    document.querySelectorAll('.card').forEach(card => {
+    grid.querySelectorAll('.card').forEach(card => {
         const val = parseInt(card.dataset.val || '0', 10);
-        if (val > 0) {
-            card.innerText = val;
-            card.classList.remove('hidden');
-            card.classList.remove('correct');
-            if (!card.classList.contains('wrong')) {
-                card.classList.add('active');
-            }
+        if (val === 0) return;
+        card.innerText = val;
+        card.classList.remove('hidden');
+        if (!card.classList.contains('correct') && !card.classList.contains('wrong')) {
+            card.classList.add('active');
         }
+        card.classList.toggle('reveal', val === userStep);
     });
 }
 
 function startPlayTimer() {
     clearInterval(gameTimer);
     statusText.innerText = tr('statusRepeat', 'Press in order');
-    timerBar.style.width = '100%';
-    updateTimerBadge(gameTimeLeft, 'game');
+    stageLine.show(gameTimeLeft, GAME_TIME_SECONDS);
 
     gameTimer = setInterval(() => {
         gameTimeLeft--;
-        updateTimerBadge(gameTimeLeft, 'game');
-        timerBar.style.width = `${(gameTimeLeft / 30) * 100}%`;
+        stageLine.show(gameTimeLeft, GAME_TIME_SECONDS);
 
         if (gameTimeLeft <= 0) {
             clearInterval(gameTimer);
@@ -1247,6 +1236,7 @@ grid.onclick = (e) => {
     const val = parseInt(card.dataset.val || '0', 10);
 
     if (val === userStep && val !== 0) {
+        card.innerText = val;
         card.classList.remove('hidden');
         card.classList.add('correct');
         playSound(sounds.correct);
@@ -1286,9 +1276,7 @@ function showResult(reason, options = {}) {
     clearInterval(gameTimer);
     clearInterval(prepTimer);
     clearPendingFlow();
-    setBoardInteraction(false, {
-        resultLocked: true
-    });
+    setBoardInteraction(false);
     setRestartButtonVisible(true);
     if (options.revealSequence) {
         revealSequenceNumbers();
@@ -1370,12 +1358,14 @@ function showResult(reason, options = {}) {
         resultModalTimeout = setTimeout(() => {
             resultModalTimeout = 0;
             if (activeRunId !== gameRunId || !gameOver) return;
+            noticeAside(false);
             resultUi?.open(resultData());
         }, delayMs);
     } else {
         if (activeRunId !== gameRunId || !gameOver) {
             return;
         }
+        noticeAside(false);
         resultUi?.open(resultData());
     }
 }

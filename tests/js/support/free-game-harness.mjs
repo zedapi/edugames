@@ -191,9 +191,9 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         .replace(/^import \{[\s\S]*?\} from .*?;$/gm, '')
         .replace(/^export /gm, '');
 
-    // This harness strips the game's imports, so the gate module and its rail helper are
+    // This harness strips the game's imports, so the gate module, its rail helper and the stage are
     // concatenated into the same realm instead.
-    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
+    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}\n${strip('resources/free-games/shared/stage.js')}`;
 
     const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
         .map((name) => `resources/free-games/${game}/${name}.js`)
@@ -314,6 +314,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
             return result;
         },
+        modalLayerIsOpen: () => false,
         bindPressFeedback: () => {},
         setSwitch,
         createSetupSteps,

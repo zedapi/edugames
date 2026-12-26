@@ -7,6 +7,7 @@ export function noticeAside(aside) {
 
 export function createStageLine(line, { fill, time, danger = DANGER_SECONDS } = {}) {
     let shown = null;
+    let part = 0;
 
     return {
         show(leftSeconds, totalSeconds) {
@@ -14,7 +15,11 @@ export function createStageLine(line, { fill, time, danger = DANGER_SECONDS } = 
             const whole = Math.ceil(left);
 
             if (fill) {
-                fill.style.width = `${totalSeconds > 0 ? Math.min(100, (left / totalSeconds) * 100) : 0}%`;
+                const next = totalSeconds > 0 ? Math.min(1, left / totalSeconds) : 0;
+
+                fill.dataset.flow = next > part ? 'up' : 'down';
+                fill.style.width = `${next * 100}%`;
+                part = next;
             }
 
             if (whole !== shown) {

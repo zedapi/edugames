@@ -415,144 +415,6 @@
     box-shadow: none;
 }
 
-.game-container {
-    display: grid;
-    gap: 16px;
-}
-
-.game-play {
-    display: grid;
-    gap: 16px;
-}
-
-.timer-section {
-    display: grid;
-    gap: 10px;
-    padding: 14px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 20px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(245, 247, 250, 0.88));
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.92),
-        0 22px 32px -28px rgba(15, 23, 42, 0.45);
-}
-
-.timer-info {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-#status-text {
-    color: var(--game-text);
-    font-size: 0.97rem;
-    font-weight: 700;
-}
-
-.timer-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-left: auto;
-    flex-wrap: wrap;
-}
-
-.timer-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 50px;
-    min-height: 34px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, var(--game-accent), var(--game-accent-strong));
-    color: #ffffff;
-    font-size: 0.92rem;
-    font-weight: 800;
-    box-shadow: 0 16px 26px -20px rgba(var(--game-accent-rgb), 0.74);
-}
-
-.timer-badge.warning {
-    background: var(--game-warning);
-}
-
-.timer-badge.danger {
-    background: var(--game-danger);
-}
-
-.restart-inline-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 34px;
-    padding: 0 14px;
-    border: 1px solid rgba(var(--game-accent-rgb), 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.92);
-    color: var(--game-accent-strong);
-    font-size: 0.89rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow:
-        0 14px 24px -24px rgba(15, 23, 42, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.92);
-}
-
-.restart-inline-btn svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-}
-
-.timer-bar-wrapper {
-    overflow: hidden;
-    height: 10px;
-    border-radius: 999px;
-    background: rgba(208, 213, 221, 0.56);
-}
-
-.timer-bar {
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, var(--game-accent), var(--game-accent-strong));
-    box-shadow: 0 8px 18px -12px rgba(var(--game-accent-rgb), 0.8);
-    transition: width 0.35s ease;
-}
-
-.board-shell {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 320px;
-    padding: 18px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 22px;
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(244, 247, 252, 0.92));
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        0 26px 40px -34px rgba(15, 23, 42, 0.42);
-    overflow: hidden;
-}
-
-.board-shell::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-        radial-gradient(circle at 12% 14%, var(--game-panel-glow-soft) 0, transparent 24%),
-        radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.84) 0, transparent 22%);
-    pointer-events: none;
-}
-
-.board-shell > * {
-    position: relative;
-    z-index: 1;
-}
-
 .leaderboard-card {
     position: sticky;
     top: 24px;
@@ -950,13 +812,13 @@
 #ready-btn[aria-busy='true'],
 .question-count-btn[aria-busy='true'],
 .game-result__action[aria-busy='true'],
-.restart-inline-btn[aria-busy='true'] {
+.game-line__again[aria-busy='true'] {
     cursor: progress;
     opacity: 0.78;
 }
 
 .game-result__action[aria-busy='true'] svg,
-.restart-inline-btn[aria-busy='true'] svg {
+.game-line__again[aria-busy='true'] svg {
     animation: game-restart-busy 0.9s linear infinite;
 }
 
@@ -968,7 +830,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .game-result__action[aria-busy='true'] svg,
-    .restart-inline-btn[aria-busy='true'] svg {
+    .game-line__again[aria-busy='true'] svg {
         animation: none;
     }
 }
@@ -1060,11 +922,6 @@
 
     .ready-btn {
         width: 100%;
-    }
-
-    .board-shell {
-        min-height: 260px;
-        padding: 12px;
     }
 
     .leaderboard-scroll {

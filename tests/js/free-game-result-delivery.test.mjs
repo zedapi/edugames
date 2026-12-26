@@ -79,11 +79,9 @@ describe('free game round starts', () => {
             const ready = harness.document.getElementById('ready-btn');
 
             await settleAll(5);
-            ready.style.display = 'none';
             harness.click('result-restart-btn');
             await settleAll();
 
-            assert.equal(ready.style.display, 'flex');
             assert.equal(ready.disabled, true);
             assert.equal(ready.getAttribute('aria-busy'), 'true');
 
@@ -443,7 +441,7 @@ describe('free game result screen', () => {
             const inline = harness.document.getElementById('restart-inline-btn');
 
             await settleAll(5);
-            harness.realm("timerSection.classList.remove('hidden'); setRestartButtonVisible(true)");
+            harness.realm("stageEl.hidden = false; setRestartButtonVisible(true)");
             harness.click('restart-inline-btn');
             await settleAll();
 
