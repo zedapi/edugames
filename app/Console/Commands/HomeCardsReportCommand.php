@@ -41,11 +41,9 @@ class HomeCardsReportCommand extends Command
 
     private const OLD_COUNTED_GAMES = ['tug_of_war', 'colors', 'true_false', 'jeopardy', 'odd_one_out'];
 
-    private const OLD_OTHER_GAMES = ['baraban', ...HomeCardEvents::OTHER_GAMES];
+    private const OLD_OTHER_GAMES = [HomeCardEvents::ENDLESS_GAME, ...HomeCardEvents::OTHER_GAMES];
 
     private const DAILY_GAMES = ['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'baraban'];
-
-    private const ENDLESS_GAME = 'baraban';
 
     private const PLACES = 12;
 
@@ -359,7 +357,7 @@ class HomeCardsReportCommand extends Command
         $this->printSlotRepairs($sums);
         $this->printMessages($sums);
 
-        $this->line('Cards replaced because a set was not offered, page views:');
+        $this->line('Page views where a pool fell short and another pool or a demo filled the place:');
         $rows = [];
 
         foreach ($this->groups() as $variant) {
@@ -601,7 +599,7 @@ class HomeCardsReportCommand extends Command
             $figures[] = [$name, $metric, ''];
 
             foreach ($this->countedGames() as $game) {
-                if ($metric !== 'finished' || $game !== self::ENDLESS_GAME) {
+                if ($metric !== 'finished' || $game !== HomeCardEvents::ENDLESS_GAME) {
                     $figures[] = [$name.', '.$game, $metric, 'game:'.$game];
                 }
             }
@@ -733,7 +731,7 @@ class HomeCardsReportCommand extends Command
                     $game,
                     $variant,
                     $this->count($sums, $variant, self::ALL, 'rounds_started', 'game:'.$game),
-                    $game === self::ENDLESS_GAME ? self::DASH : $this->count($sums, $variant, self::ALL, 'rounds_finished', 'game:'.$game),
+                    $game === HomeCardEvents::ENDLESS_GAME ? self::DASH : $this->count($sums, $variant, self::ALL, 'rounds_finished', 'game:'.$game),
                 ];
             }
         }
@@ -859,10 +857,10 @@ class HomeCardsReportCommand extends Command
             $places[(int) $slot] = [$places[(int) $slot][0] + $seen, $places[(int) $slot][1] + $clicked];
         }
 
-        $this->line('Cards of one page view are not independent, and a game stands in two or three places of a page.');
+        $this->line('Cards of one page view are not independent, and a game stands in two or three places of a page. Clicked counts a card once for a page view, opened counts every opening. The row tug_of_war holds the demo cards too.');
         $this->line('Click rate by game:');
         $this->table(
-            ['Game', 'Seen', 'Clicked', 'Share', 'Started / clicked', 'Played 60 s / started', 'Finished / started'],
+            ['Game', 'Seen', 'Clicked', 'Share', 'Started / opened', 'Played 60 s / started', 'Finished / started'],
             array_map(fn (string $game): array => $this->gameRow($sums, $game, ...$games[$game]), self::DAILY_GAMES),
         );
         $this->line('Click rate by place:');
@@ -892,7 +890,7 @@ class HomeCardsReportCommand extends Command
             $this->share($clicked, $seen),
             $this->ratio($started, $opened),
             $this->ratio($played, $started),
-            $game === self::ENDLESS_GAME ? self::DASH : $this->ratio($finished, $started),
+            $game === HomeCardEvents::ENDLESS_GAME ? self::DASH : $this->ratio($finished, $started),
         ];
     }
 
@@ -916,7 +914,7 @@ class HomeCardsReportCommand extends Command
             $labels = $everyCard ? [self::ALL, ...self::LABELS] : [self::ALL, ...array_values(array_intersect(self::LABELS, array_keys($sums[$variant] ?? [])))];
 
             foreach ($this->cardsOf($sums, $variant) as $card) {
-                $endless = HomeCards::gameFor($card) === self::ENDLESS_GAME;
+                $endless = HomeCards::gameFor($card) === HomeCardEvents::ENDLESS_GAME;
 
                 foreach ($labels as $label) {
                     $step = fn (string $metric): int => $this->count($sums, $variant, $label, $metric, 'card:'.$card);

@@ -17,7 +17,7 @@ beforeEach(function (): void {
         'edugames.analytics.visitor_cookie_enabled' => true,
         'home.cards.layout' => 'daily',
         'home.cards.enabled' => true,
-        'home.cards.experiment.id' => 'home-cards-test',
+        'home.cards.experiment.id' => 'five-games-test',
         'home.cards.experiment.salt' => 'test-salt',
     ]);
 });
@@ -125,11 +125,12 @@ it('refuses a missing salt, id or visitor cookie and says so once an hour withou
     $enabledOnNextRequest();
     expect($warnings)->toHaveCount(2);
 })->with([
-    'no salt' => ['home-cards-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
-    'a blank salt' => ['home-cards-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'no salt' => ['five-games-test', '', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
+    'a blank salt' => ['five-games-test', '  ', true, ['id_present' => true, 'id_valid' => true, 'salt_present' => false, 'visitor_cookie' => true]],
     'no id' => ['', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
     'a blank id' => ['  ', 'test-salt', true, ['id_present' => false, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
-    'no visitor cookie' => ['home-cards-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
+    'the id of the finished four-group run' => ['home-cards-production-20261224', 'test-salt', true, ['id_present' => true, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]],
+    'no visitor cookie' => ['five-games-test', 'test-salt', false, ['id_present' => true, 'id_valid' => true, 'salt_present' => true, 'visitor_cookie' => false]],
 ]);
 
 it('warns about nothing while the switch is off', function (): void {
@@ -214,19 +215,19 @@ it('reads the switch, the id and the salt from the environment and is off with a
 
     expect(['enabled' => $cards['enabled'], ...$cards['experiment']])->toBe($expected);
 })->with([
-    'absent' => [[], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'absent' => [[], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
     'set' => [
         ['HOME_CARDS_EXPERIMENT_ENABLED' => 'true', 'HOME_CARDS_EXPERIMENT_ID' => 'home-cards-env', 'HOME_CARDS_EXPERIMENT_SALT' => 'env-salt'],
         ['enabled' => true, 'id' => 'home-cards-env', 'salt' => 'env-salt'],
     ],
-    'one' => [['HOME_CARDS_EXPERIMENT_ENABLED' => '1'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'on' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'on'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'yes' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'yes'], ['enabled' => true, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'false' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'false'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'off' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'off'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'no' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'no'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'an empty value' => [['HOME_CARDS_EXPERIMENT_ENABLED' => ''], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
-    'an unknown word' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'maybe'], ['enabled' => false, 'id' => 'home-cards-2026-12', 'salt' => '']],
+    'one' => [['HOME_CARDS_EXPERIMENT_ENABLED' => '1'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'on' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'on'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'yes' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'yes'], ['enabled' => true, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'false' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'false'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'off' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'off'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'no' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'no'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'an empty value' => [['HOME_CARDS_EXPERIMENT_ENABLED' => ''], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
+    'an unknown word' => [['HOME_CARDS_EXPERIMENT_ENABLED' => 'maybe'], ['enabled' => false, 'id' => 'five-games-2026-12', 'salt' => '']],
 ]);
 
 it('takes the pools of the configuration from the manifest', function (): void {

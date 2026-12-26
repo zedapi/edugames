@@ -52,7 +52,7 @@ final class HomeCardRun
     public static function start(TestCase $test): self
     {
         $token = bin2hex(random_bytes(6));
-        $run = new self($test, 'run-'.$token, self::PREFIX.$token.':', config('database.redis.default.port'));
+        $run = new self($test, 'five-games-'.$token, self::PREFIX.$token.':', config('database.redis.default.port'));
 
         config()->set('database.redis.options.prefix', $run->prefix);
         self::reconnect();

@@ -10,7 +10,7 @@ class HomeCardExperiment
 {
     public const FIVE_GAMES = 'five_games_daily';
 
-    private const ID_PATTERN = '/\A[a-z0-9-]{1,64}\z/';
+    private const ID_PATTERN = '/\Afive-games-[a-z0-9-]{1,53}\z/';
 
     public function id(): string
     {

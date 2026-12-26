@@ -8,7 +8,7 @@ import { ROOT } from './support/play-page.mjs';
 const ORIGIN = 'http://127.0.0.1:8161';
 const EVENTS_PATH = '/api/v1/home-cards/events';
 const CARD_PATH = '/uz/games/tug-of-war/math';
-const EXPERIMENT = 'home-cards-browser-spec';
+const EXPERIMENT = 'five-games-browser-spec';
 const ID = /^[0-9a-f]{32}$/;
 const CARDS = '[aria-labelledby="home-subjects-title"] a.group';
 const HAS_REDIS = spawnSync('redis-server', ['--version']).status === 0;

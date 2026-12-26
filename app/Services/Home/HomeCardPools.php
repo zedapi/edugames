@@ -41,7 +41,7 @@ class HomeCardPools
 
             $offered += $this->hubCache->rememberHomeCardPool(
                 $game,
-                self::CACHE_POOL,
+                $this->cachePool($identifiers),
                 $language,
                 fn (): array => $this->query($game, $language, $identifiers),
             );
@@ -80,6 +80,16 @@ class HomeCardPools
         }
 
         return $missing;
+    }
+
+    /**
+     * @param  list<string>  $identifiers
+     */
+    private function cachePool(array $identifiers): string
+    {
+        $asked = json_encode([config('home.cards.pool_min_questions', 10), $identifiers], JSON_THROW_ON_ERROR);
+
+        return self::CACHE_POOL.'-'.substr(hash('sha256', $asked), 0, 12);
     }
 
     /**

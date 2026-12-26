@@ -54,7 +54,7 @@ beforeEach(function (): void {
         'edugames.official_sets.owner_id' => $this->official->id,
         'home.cards.layout' => 'daily',
         'home.cards.enabled' => true,
-        'home.cards.experiment.id' => 'home-cards-test',
+        'home.cards.experiment.id' => 'five-games-test',
         'home.cards.experiment.salt' => 'test-salt',
     ]);
 });
@@ -1011,6 +1011,27 @@ it('keeps the cached pools apart by language', function (): void {
     expect($pools->offered('uz')['math-uz-true-false-01']['uuid'])->toBe($uzbek->uuid)
         ->and(array_keys($pools->offered('en')))->toBe(['math-en-true-false-01'])
         ->and($pools->offered('en')['math-en-true-false-01']['uuid'])->toBe($english->uuid);
+});
+
+it('asks again at once when the configured list or the smallest size changes', function (): void {
+    $queries = homeCardsPoolQueries();
+    $pools = app(App\Services\Home\HomeCardPools::class);
+    $pools->offered('uz');
+    $asked = count($queries);
+    $pools->offered('uz');
+
+    expect($asked)->toBeGreaterThan(0)
+        ->and($queries)->toHaveCount($asked);
+
+    config(['home.cards.pools.jeopardy.math.uz' => array_slice(config('home.cards.pools.jeopardy.math.uz'), 1)]);
+    $pools->offered('uz');
+
+    expect($queries)->toHaveCount($asked + 1);
+
+    config(['home.cards.pool_min_questions' => 11]);
+    $pools->offered('uz');
+
+    expect(count($queries))->toBeGreaterThan($asked + 1);
 });
 
 it('takes no lock for the pools', function (): void {

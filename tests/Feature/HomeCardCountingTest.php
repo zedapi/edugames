@@ -342,7 +342,7 @@ it('keeps every numerator within its denominator in lossy, repeated and shuffled
             foreach (range(1, 2) as $number) {
                 $round = ['round' => $id()];
                 $messages[] = ['event' => 'round_started', ...$game, ...$round, ...$card];
-                $messages[] = ['event' => 'finished', ...$game, ...$round, ...$card];
+                $messages = $game['game'] === 'baraban' ? $messages : [...$messages, ['event' => 'finished', ...$game, ...$round, ...$card]];
             }
 
             $messages[] = ['event' => 'played_60s', ...$game];
@@ -438,7 +438,6 @@ it('counts every game of a card through its own card', function (int $slot, stri
     'true or false' => [7, 'true_false', 'true_false_other'],
     'odd one out' => [3, 'odd_one_out', 'odd_one_out_math'],
     'jeopardy' => [9, 'jeopardy', 'jeopardy_other'],
-    'the wheel' => [5, 'baraban', 'baraban_math'],
 ]);
 
 it('counts a game that is not counted by rounds once for a browser, in all and for its game', function (): void {

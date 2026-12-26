@@ -20,6 +20,8 @@ class HomeCardEvents
 {
     public const COUNTED_GAMES = ['tug_of_war', 'colors', 'true_false', 'jeopardy', 'odd_one_out', 'baraban'];
 
+    public const ENDLESS_GAME = 'baraban';
+
     public const OTHER_GAMES = [
         'match_pairs', 'grouping', 'tickets',
         'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess',
@@ -299,7 +301,8 @@ class HomeCardEvents
             'exposed' => true,
             'seen' => $this->areSlots($event['slots'] ?? null, $isSlot),
             'click', 'arrived' => $inCard,
-            'round_started', 'finished' => $counted && $isId($event['round'] ?? null) && ($inCard || ($slot === null && $visit === null)),
+            'round_started', 'finished' => $counted && ($name === 'round_started' || $event['game'] !== self::ENDLESS_GAME)
+                && $isId($event['round'] ?? null) && ($inCard || ($slot === null && $visit === null)),
             'played_60s' => $counted,
             'card_played_60s' => $counted && $inCard,
             'opened' => in_array($event['game'] ?? null, self::OTHER_GAMES, true),

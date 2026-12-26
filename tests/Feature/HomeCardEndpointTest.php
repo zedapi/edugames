@@ -191,7 +191,7 @@ it('refuses every event that needs a context when the context is not its own', f
         return rtrim(strtr(base64_encode($json), '+/', '-_'), '=').'.'.$signature;
     }],
     'of another experiment under the same salt' => [function (HomeCardRun $cards): string {
-        config()->set('home.cards.experiment.id', 'another-run');
+        config()->set('home.cards.experiment.id', 'five-games-another');
         $context = $cards->context('one', '20270203');
         config()->set('home.cards.experiment.id', $cards->id);
 
@@ -269,6 +269,7 @@ it('refuses each malformed event and lets the good one of the same request count
         '60 seconds of a card without a visit' => ['event' => 'card_played_60s', 'game' => 'true_false', 'slot' => 2],
         'a counted game as opened' => ['event' => 'opened', 'game' => 'colors'],
         'the wheel as opened' => ['event' => 'opened', 'game' => 'baraban'],
+        'an end of the wheel' => ['event' => 'finished', 'game' => 'baraban', 'round' => str_repeat('b2', 16)],
         'an unknown game' => ['event' => 'opened', 'game' => 'edu_quiz'],
         'opened without a game' => ['event' => 'opened'],
     ];
@@ -280,7 +281,7 @@ it('refuses each malformed event and lets the good one of the same request count
         expect([$name, $answer->status(), $answer->json('refused'), $answer->json('cohort')])->toBe([$name, 422, 1, null]);
     }
 
-    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 28]])
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 29]])
         ->and($this->cards->keys('home-cards:*'))->toBe(['home-cards:experiments', $this->cards->key('count:20270203'), $this->cards->key('run')]);
 
     $this->cards->send('one', $context, [$malformed['slot 13'], ['event' => 'exposed']])->assertOk()
@@ -288,7 +289,7 @@ it('refuses each malformed event and lets the good one of the same request count
 
     expect($this->cards->counted('20270203'))->toBe([
         'five_games_daily|soft|ru' => ['exposed|' => 1],
-        '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 29],
+        '||' => ['events_accepted|' => 1, 'events_refused_event_invalid|' => 30],
     ]);
 });
 
@@ -429,7 +430,7 @@ it('does not exist while the experiment is off', function (string $setting, mixe
     'no visitor cookie' => ['edugames.analytics.visitor_cookie_enabled', false],
 ]);
 
-it('is switched off by an experiment id that is not of small letters, digits and hyphens', function (string $id, bool $valid): void {
+it('is switched off by an experiment id that does not begin with five-games- or is not of small letters, digits and hyphens', function (string $id, bool $valid): void {
     $warnings = $this->cards->warnings();
     config()->set('home.cards.experiment.id', $id);
 
@@ -438,15 +439,17 @@ it('is switched off by an experiment id that is not of small letters, digits and
     expect($warnings->getArrayCopy())->toBe($valid ? [] : [['warning', 'home_cards.misconfigured', ['id_present' => true, 'id_valid' => false, 'salt_present' => true, 'visitor_cookie' => true]]])
         ->and($this->cards->keys('home-cards:'.$id.':count:*'))->toHaveCount($valid ? 1 : 0);
 })->with([
-    'one character' => ['a', true],
-    '64 characters' => [str_repeat('home-9-a', 8), true],
-    '65 characters' => [str_repeat('home-9-a', 8).'b', false],
-    'a capital' => ['Home-cards', false],
-    'an underscore' => ['home_cards', false],
-    'the separator of a key' => ['home:cards', false],
-    'the separator of a counter' => ['home|cards', false],
-    'a space inside' => ['home cards', false],
-    'a letter outside a to z' => ['höme', false],
+    'one character' => ['five-games-a', true],
+    '64 characters' => ['five-games-'.str_repeat('9', 53), true],
+    '65 characters' => ['five-games-'.str_repeat('9', 54), false],
+    'the bare beginning' => ['five-games-', false],
+    'the finished four-group run' => ['home-cards-production-20261224', false],
+    'a capital' => ['five-games-A', false],
+    'an underscore' => ['five-games-a_b', false],
+    'the separator of a key' => ['five-games-a:b', false],
+    'the separator of a counter' => ['five-games-a|b', false],
+    'a space inside' => ['five-games-a b', false],
+    'a letter outside a to z' => ['five-games-ö', false],
 ]);
 
 it('takes sixty requests a minute from one browser and holds back no other', function (): void {

@@ -409,7 +409,7 @@ it('gives the first 48 hours their figures while every day is pending', function
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired: steps', 1), 'games_fixed', 'all')[0][2])->toBe('1/50 2.00 %')
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Repaired page views'), 'games_fixed')[0][1])->toBe('8/200 4.00 %')
         ->and(homeCardRowsOf(homeCardTable($report, $health, 'Messages received'), 'refused, context_invalid'))->toBe([['refused, context_invalid', '7', '7.00 %']])
-        ->and(homeCardTable($report, $health, 'Cards replaced because a set was not offered'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
+        ->and(homeCardTable($report, $health, 'Page views where a pool fell short'))->toBe([['Group', 'Pool', 'Page views'], ['games_fixed', 'jeopardy_math', '5']]);
 });
 
 it('prints a p-value on the side of the limit where it lies', function (array $browsers, string $p): void {
@@ -638,7 +638,7 @@ it('prints the one-look run without groups to compare, with clicks by game and b
         ->not->toContain('subjects_fixed')
         ->not->toContain('Compare a card with')
         ->not->toContain('random groups')
-        ->toContain('Cards of one page view are not independent, and a game stands in two or three places of a page.')
+        ->toContain('Cards of one page view are not independent, and a game stands in two or three places of a page. Clicked counts a card once for a page view, opened counts every opening. The row tug_of_war holds the demo cards too.')
         ->toContain('Click rate of a card in a slot, out of the page views where that slot was seen. A pair that is not listed was never seen.')
         ->toContain('Opened a game whose rounds are not counted, out of the browsers that saw the cards:')
         ->and($names)->toBe([
@@ -651,7 +651,7 @@ it('prints the one-look run without groups to compare, with clicks by game and b
         ->and(homeCardRowsOf($rounds, 'baraban'))->toBe([['baraban', 'five_games_daily', '7', '–']])
         ->and($rounds)->toHaveCount(1 + 6)
         ->and(homeCardTable($report, $term, 'Click rate by game'))->toBe([
-            ['Game', 'Seen', 'Clicked', 'Share', 'Started / clicked', 'Played 60 s / started', 'Finished / started'],
+            ['Game', 'Seen', 'Clicked', 'Share', 'Started / opened', 'Played 60 s / started', 'Finished / started'],
             ['tug_of_war', '50', '15', '30.00 %', '5/8 62.50 %', '1/5 20.00 %', '2/5 40.00 %'],
             ['true_false', '10', '1', '10.00 %', '2/2 100.00 %', '0/2 0.00 %', '1/2 50.00 %'],
             ['odd_one_out', '8', '0', '0.00 %', '0/0 –', '0/0 –', '0/0 –'],

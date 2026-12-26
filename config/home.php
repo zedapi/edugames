@@ -5,7 +5,7 @@ return [
         'layout' => env('HOME_CARDS_LAYOUT', 'subjects'),
         'enabled' => filter_var(env('HOME_CARDS_EXPERIMENT_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'experiment' => [
-            'id' => env('HOME_CARDS_EXPERIMENT_ID', 'home-cards-2026-12'),
+            'id' => env('HOME_CARDS_EXPERIMENT_ID', 'five-games-2026-12'),
             'salt' => env('HOME_CARDS_EXPERIMENT_SALT', ''),
         ],
         'limits' => [

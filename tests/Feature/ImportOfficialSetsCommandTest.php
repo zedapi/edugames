@@ -1123,7 +1123,7 @@ it('keeps the home card manifest to the five games, the two topics and their siz
         ]);
 });
 
-it('lists in the home card pools only existing sets of the right game, language, size and subject', function (): void {
+it('lists in the home card pools only files of the right game, language, size and subject, and a title for each set of the builder', function (): void {
     $manifest = json_decode((string) file_get_contents(base_path('database/official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR);
     $uuids = [];
     $sources = [];
