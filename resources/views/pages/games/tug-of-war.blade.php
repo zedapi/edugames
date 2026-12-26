@@ -86,7 +86,7 @@
 @endisset
     </script>
 </head>
-<body data-game-mode="{{ $gameConfig['mode'] ?? 'quiz' }}">
+<body class="tug-modal-open" data-game-mode="{{ $gameConfig['mode'] ?? 'quiz' }}">
     @include('partials.game-projection-note')
     {{-- The audio panel builds its markup in JS; these give it the canonical
          icons instead of a second icon set loaded just for that panel. --}}
@@ -98,6 +98,7 @@
 
     @include('partials.analytics-noscript')
     @include('partials.cookie-consent')
+    <script nonce="{{ $cspNonce }}">window.edugamesCookieConsent?.place('over');</script>
 
     <audio id="backgroundMusic" src="{{ \App\Support\MediaAsset::url('tug-of-war/audio.mp3') }}" loop preload="none"></audio>
 
