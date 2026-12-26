@@ -2476,6 +2476,65 @@ const dispatchRecentSearchSync = (locale, items, cacheKey = '') => {
     }));
 };
 
+window.headerSearchLayer = () => ({
+    searchOpen: false,
+    openSearch(event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        event.preventDefault();
+        this.$store.sidebar.setMobileOpen(false);
+
+        const pageField = document.getElementById('search-page-q');
+
+        if (pageField) {
+            pageField.scrollIntoView({ block: 'center' });
+            pageField.focus({ preventScroll: true });
+            return;
+        }
+
+        this.setSearchLayer(true);
+        this.$refs.searchSlot.querySelector('.header-global-search__input').focus({ preventScroll: true });
+    },
+    closeSearch(reset = false) {
+        if (!this.searchOpen) {
+            return;
+        }
+
+        const search = Alpine.$data(this.$refs.searchSlot.querySelector('.header-global-search'));
+
+        this.setSearchLayer(false);
+
+        if (reset) {
+            search.query = '';
+            search.resetSearchState();
+            this.$refs.searchLink.focus({ preventScroll: true });
+        }
+
+        search.close();
+    },
+    closeAfterSearchLink(event) {
+        if (event.target.closest('a') && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+            this.closeSearch();
+        }
+    },
+    closeWhenFocusLeavesSearch(event) {
+        if (event.relatedTarget && !this.$refs.searchSlot.contains(event.relatedTarget)) {
+            this.closeSearch();
+        }
+    },
+    releaseSearchWhenWide() {
+        if (this.searchOpen && window.matchMedia('(min-width: 768px)').matches) {
+            this.setSearchLayer(false);
+        }
+    },
+    setSearchLayer(open) {
+        this.searchOpen = open;
+        this.$refs.searchSlot.toggleAttribute('data-open', open);
+    },
+});
+
 window.headerGlobalSearch = (config = {}) => ({
     idBase: typeof config.id === 'string' && config.id.trim() !== '' ? config.id.trim() : 'global-search',
     query: '',
@@ -2506,7 +2565,12 @@ window.headerGlobalSearch = (config = {}) => ({
     historyDeleteUrl: typeof config.historyDeleteUrl === 'string' ? config.historyDeleteUrl.trim() : '',
     historyCacheNamespace: typeof config.historyCacheNamespace === 'string' ? config.historyCacheNamespace.trim() : '',
     historySyncHandler: null,
+    viewportHandler: null,
     init() {
+        this.viewportHandler = () => this.syncPanelPosition();
+        window.visualViewport?.addEventListener('resize', this.viewportHandler);
+        window.visualViewport?.addEventListener('scroll', this.viewportHandler);
+
         if (this.canPersistRecentSearches) {
             this.historySyncHandler = (event) => {
                 if (String(event?.detail?.locale || '') !== this.localeValue()) {
@@ -2523,6 +2587,9 @@ window.headerGlobalSearch = (config = {}) => ({
         this.$nextTick(() => this.syncPanelPosition());
     },
     destroy() {
+        window.visualViewport?.removeEventListener('resize', this.viewportHandler);
+        window.visualViewport?.removeEventListener('scroll', this.viewportHandler);
+
         if (this.historySyncHandler) {
             window.removeEventListener('edugames:recent-searches-updated', this.historySyncHandler);
         }
@@ -2678,8 +2745,11 @@ window.headerGlobalSearch = (config = {}) => ({
         const rect = input.getBoundingClientRect();
         const inset = this.resolvePanelInset();
         const top = Math.max(Math.round(rect.bottom + 8), 0);
+        const viewport = window.visualViewport;
+        const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
 
         this.panelStyle = {
+            '--header-search-panel-max-height': `${Math.max(Math.round(visibleBottom - top - 8), 96)}px`,
             '--header-search-panel-top': `${top}px`,
             '--header-search-panel-inline-start': `${inset}px`,
             '--header-search-panel-inline-end': `${inset}px`,
@@ -2954,6 +3024,11 @@ window.headerGlobalSearch = (config = {}) => ({
         this.isFocused = false;
         this.dismissed = false;
         this.activeIndex = -1;
+    },
+    closeFromOutside(event) {
+        if (!event.target.closest('.app-header__search-link')) {
+            this.close();
+        }
     },
     handleFocusOut(event) {
         const nextFocusedElement = event.relatedTarget;

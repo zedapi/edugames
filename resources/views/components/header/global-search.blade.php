@@ -16,7 +16,7 @@
 @endphp
 
 <div
-    class="header-global-search relative min-w-0 w-full"
+    class="header-global-search min-w-0 w-full md:relative"
     x-data="headerGlobalSearch({
         id: @js($id),
         endpoint: @js(route('api.search')),
@@ -40,7 +40,7 @@
     @scroll.window.passive="syncPanelPosition()"
     @focusin="handleFocusIn()"
     @focusout="handleFocusOut($event)"
-    @click.outside="close()"
+    @click.outside="closeFromOutside($event)"
 >
     <form class="header-global-search__form relative" role="search" @submit.prevent="submit()">
         <label for="{{ $id }}-input" class="sr-only">{{ __('search.label') }}</label>
@@ -53,7 +53,7 @@
             @click="handleFocusIn()"
             @input="handleInput()"
             @keydown="handleKeydown($event)"
-            class="header-global-search__input h-11 min-w-0 w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-11 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90 dark:placeholder:text-gray-500 dark:focus:border-brand-500/40 dark:focus:bg-gray-900"
+            class="header-global-search__input h-11 min-w-0 w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-11 text-sm text-gray-800 max-md:text-base max-md:placeholder-shown:pr-3 max-md:placeholder:text-sm outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90 dark:placeholder:text-gray-500 dark:focus:border-brand-500/40 dark:focus:bg-gray-900"
             placeholder="{{ __('search.placeholder') }}"
             autocomplete="off"
             inputmode="search"
@@ -72,7 +72,7 @@
             x-cloak
             x-show="hasInputText"
             @click.prevent="clear()"
-            class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
+            class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full max-md:right-0 max-md:h-11 max-md:w-11 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
             aria-label="{{ __('search.clear') }}"
         >
             <x-menu.icon name="x" class="h-4 w-4" />
@@ -83,7 +83,7 @@
         x-cloak
         x-show="showHelperText"
         :id="helperTextId"
-        class="mt-2 px-1 text-xs text-gray-500 dark:text-gray-400"
+        class="mt-2 px-1 text-xs text-gray-500 max-md:absolute max-md:inset-x-0 max-md:top-full max-md:rounded-2xl max-md:border max-md:border-gray-200 max-md:bg-white max-md:p-4 max-md:text-sm max-md:shadow-theme-lg dark:text-gray-400 max-md:dark:border-gray-800 max-md:dark:bg-gray-900"
     >
         {{ __('search.min_hint') }}
     </p>
@@ -94,7 +94,7 @@
             x-bind:style="panelStyle"
             class="header-global-search__panel absolute left-0 right-0 top-full z-[100030] mt-2 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
         >
-            <div class="max-h-[min(26rem,70vh)] overflow-y-auto p-2 custom-scrollbar">
+            <div class="max-h-[min(26rem,70vh)] overflow-y-auto max-md:max-h-[min(26rem,var(--header-search-panel-max-height,70vh))] p-2 custom-scrollbar">
             <template x-if="panelState === 'loading'">
                 <div class="space-y-2 px-2 py-2" role="status" aria-live="polite">
                     <template x-for="index in 3" :key="`loading-${index}`">
@@ -117,7 +117,7 @@
                     <button
                         type="button"
                         @click="retry()"
-                        class="mt-3 inline-flex items-center gap-2 rounded-xl border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-700 transition hover:bg-white/70 focus:outline-none focus:ring-2 focus:ring-error-500/10 dark:border-error-500/30 dark:text-error-200 dark:hover:bg-error-500/10"
+                        class="mt-3 inline-flex items-center gap-2 rounded-xl border max-md:min-h-11 border-error-200 px-3 py-1.5 text-xs font-semibold text-error-700 transition hover:bg-white/70 focus:outline-none focus:ring-2 focus:ring-error-500/10 dark:border-error-500/30 dark:text-error-200 dark:hover:bg-error-500/10"
                     >
                         <x-menu.icon name="refresh" class="h-3.5 w-3.5" />
                         {{ __('search.retry') }}
@@ -161,7 +161,7 @@
                         </a>
                     </template>
                     </div>
-                    <a :href="buildSearchPath(normalizedQuery)" class="flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-brand-600" x-text="@js(__('search.see_all', ['count' => '{count}'])).replace('{count}', String(total))"></a>
+                    <a :href="buildSearchPath(normalizedQuery)" class="flex min-h-10 items-center justify-center max-md:min-h-11 gap-2 text-sm font-semibold text-brand-600" x-text="@js(__('search.see_all', ['count' => '{count}'])).replace('{count}', String(total))"></a>
                 </div>
             </template>
 
@@ -170,7 +170,7 @@
                     <p class="text-sm font-semibold text-gray-800 dark:text-white/90">{{ __('search.empty_title') }}</p>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('search.empty_hint') }}</p>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <template x-for="suggestion in popularSuggestions" :key="suggestion.url"><a :href="suggestion.url" class="rounded-xl border border-gray-200 px-3 py-2 text-sm dark:border-gray-700" x-text="suggestion.title"></a></template>
+                        <template x-for="suggestion in popularSuggestions" :key="suggestion.url"><a :href="suggestion.url" class="rounded-xl border border-gray-200 px-3 py-2 text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center dark:border-gray-700" x-text="suggestion.title"></a></template>
                     </div>
                 </div>
             </template>
@@ -183,7 +183,7 @@
                             <div class="mt-2 space-y-1">
                                 <template x-for="(suggestion, index) in recentSuggestionItems" :key="`recent-${suggestion.url}`">
                                     <div
-                                        class="group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition dark:hover:bg-white/[0.04]"
+                                        class="group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition max-md:gap-0 max-md:py-1 max-md:pr-0 dark:hover:bg-white/[0.04]"
                                         :class="isActiveIndex(recentOptionIndex(index)) ? 'bg-gray-50 dark:bg-white/[0.05]' : 'hover:bg-gray-50'"
                                     >
                                         <a
@@ -194,7 +194,7 @@
                                             :aria-selected="isActiveIndex(recentOptionIndex(index)).toString()"
                                             @mousemove="setActiveIndex(recentOptionIndex(index))"
                                             @click.prevent="selectSuggestion(suggestion)"
-                                            class="flex min-w-0 flex-1 items-center gap-3 focus:outline-none"
+                                            class="flex min-w-0 flex-1 items-center gap-3 focus:outline-none max-md:min-h-11"
                                         >
                                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-500 dark:bg-white/[0.06] dark:text-gray-400">
                                                 <x-menu.icon name="clock" class="h-4 w-4" />
@@ -205,7 +205,7 @@
                                         <button
                                             type="button"
                                             @click.stop.prevent="fillQuery(suggestion.title)"
-                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
+                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full max-md:h-11 max-md:w-11 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
                                             aria-label="{{ __('search.insert') }}"
                                             title="{{ __('search.insert') }}"
                                         >
@@ -215,7 +215,7 @@
                                         <button
                                             type="button"
                                             @click.stop.prevent="removeRecentSearch(suggestion.query)"
-                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
+                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full max-md:h-11 max-md:w-11 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
                                             aria-label="{{ __('search.clear') }}"
                                             title="{{ __('search.clear') }}"
                                         >
@@ -233,7 +233,7 @@
                             <div class="mt-2 space-y-1">
                                 <template x-for="(suggestion, index) in popularSuggestionItems" :key="`popular-${suggestion.url}`">
                                     <div
-                                        class="group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition dark:hover:bg-white/[0.04]"
+                                        class="group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition max-md:gap-0 max-md:py-1 max-md:pr-0 dark:hover:bg-white/[0.04]"
                                         :class="isActiveIndex(popularOptionIndex(index)) ? 'bg-gray-50 dark:bg-white/[0.05]' : 'hover:bg-gray-50'"
                                     >
                                         <a
@@ -244,7 +244,7 @@
                                             :aria-selected="isActiveIndex(popularOptionIndex(index)).toString()"
                                             @mousemove="setActiveIndex(popularOptionIndex(index))"
                                             @click.prevent="selectSuggestion(suggestion)"
-                                            class="flex min-w-0 flex-1 items-center gap-3 focus:outline-none"
+                                            class="flex min-w-0 flex-1 items-center gap-3 focus:outline-none max-md:min-h-11"
                                         >
                                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-300">
                                                 <x-menu.icon name="search" class="h-4 w-4" />
@@ -255,7 +255,7 @@
                                         <button
                                             type="button"
                                             @click.stop.prevent="fillQuery(suggestion.title)"
-                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
+                                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full max-md:h-11 max-md:w-11 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-500/10 dark:text-gray-500 dark:hover:bg-white/[0.05] dark:hover:text-gray-300"
                                             aria-label="{{ __('search.insert') }}"
                                             title="{{ __('search.insert') }}"
                                         >
