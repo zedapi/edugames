@@ -430,11 +430,12 @@
                                     <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
                                     {{ __('profile.cancel') }}
                                 </button>
-                                <form method="POST" action="{{ route('payments.subscription.cancel', ['locale' => app()->getLocale(), 'subscription' => $providerSubscription->id]) }}" class="w-full">
+                                <form method="POST" action="{{ route('payments.subscription.cancel', ['locale' => app()->getLocale(), 'subscription' => $providerSubscription->id]) }}" class="w-full" x-on:submit="settling && $event.preventDefault()">
                                     @csrf
                                     <button
                                         type="submit"
-                                        class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600"
+                                        x-bind:aria-disabled="settling"
+                                        class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600 aria-disabled:opacity-60 motion-reduce:transition-none"
                                     >
                                         <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
                                         {{ __('billing.subscription.cancel') }}
@@ -530,13 +531,14 @@
                                                     <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
                                                     {{ __('profile.cancel') }}
                                                 </button>
-                                                <form method="POST" action="{{ route('payments.auto_renew.toggle', ['locale' => app()->getLocale(), 'subscription' => $cardSub->id]) }}" class="w-full">
+                                                <form method="POST" action="{{ route('payments.auto_renew.toggle', ['locale' => app()->getLocale(), 'subscription' => $cardSub->id]) }}" class="w-full" x-on:submit="settling && $event.preventDefault()">
                                                     @csrf
                                                     @method('PATCH')
                                                     <input type="hidden" name="auto_renew" value="0">
                                                     <button
                                                         type="submit"
-                                                        class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600"
+                                                        x-bind:aria-disabled="settling"
+                                                        class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600 aria-disabled:opacity-60 motion-reduce:transition-none"
                                                     >
                                                         <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
                                                         {{ __('billing.subscription.cancel') }}
@@ -565,12 +567,13 @@
                                                 <x-menu.icon name="chevron-left" class="h-4 w-4" aria-hidden="true" />
                                                 {{ __('profile.cancel') }}
                                             </button>
-                                            <form method="POST" action="{{ route('payments.cards.destroy', ['locale' => app()->getLocale(), 'card' => $card->id]) }}" class="w-full">
+                                            <form method="POST" action="{{ route('payments.cards.destroy', ['locale' => app()->getLocale(), 'card' => $card->id]) }}" class="w-full" x-on:submit="settling && $event.preventDefault()">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button
                                                     type="submit"
-                                                    class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600"
+                                                    x-bind:aria-disabled="settling"
+                                                    class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-error-500 px-4 text-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600 aria-disabled:opacity-60 motion-reduce:transition-none"
                                                 >
                                                     <x-menu.icon name="trash" class="h-4 w-4" aria-hidden="true" />
                                                     {{ __('billing.cards.remove') }}

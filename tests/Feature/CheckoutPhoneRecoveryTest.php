@@ -347,6 +347,13 @@ it('gives each account a marker that says nothing about it', function (): void {
     expect(phoneMarker())->toMatch('/^[0-9a-f]{64}$/')->not->toBe($marker);
 });
 
+it('hands the panel the time of the server', function (): void {
+    $this->travelTo(now()->addDays(3));
+
+    $this->actingAs($this->buyer)->get('/uz/checkout/panel?plan=vip')->assertOk()
+        ->assertSee('serverTime: '.now()->getTimestampMs().',', false);
+});
+
 it('hands the panel a sign-in address and words in the language of the page', function (string $locale, string $sentence): void {
     $html = $this->actingAs($this->buyer)->get("/{$locale}/checkout/panel?plan=vip")->assertOk()->getContent();
 
