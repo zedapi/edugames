@@ -337,6 +337,9 @@
                             this.seenTotal = shown;
                             this.holdPayment();
                         });
+                        this.$watch('renewalTermsRefused', (refused) => {
+                            if (!refused) this.holdPayment();
+                        });
                         this.$watch('cardNumber', () => { this.cardMethodId = null; });
                         this.$watch('cardExpiry', () => { this.cardMethodId = null; });
                         this.$watch('busy', (busy) => {
@@ -595,7 +598,7 @@
                         const stray = doubled && control !== null && control !== before.control
                             && (before.outside || before.places.get(control) !== this.placeOf(control));
 
-                        this.press = stray ? { ...before, at: event.timeStamp, stray } : {
+                        this.press = stray || (doubled && control === null) ? { ...before, stray } : {
                             at: event.timeStamp,
                             x: event.clientX,
                             y: event.clientY,
