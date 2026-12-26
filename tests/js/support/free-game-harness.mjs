@@ -7,6 +7,7 @@ import { normalizePlayerName } from '../../../resources/free-games/shared/player
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
 import { setSwitch } from '../../../resources/js/lib/settings-card.js';
+import { createSetupSteps } from '../../../resources/js/lib/setup-steps.js';
 
 const VOID_TAGS = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source', 'path', 'circle', 'rect']);
 
@@ -315,6 +316,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         },
         bindPressFeedback: () => {},
         setSwitch,
+        createSetupSteps,
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 

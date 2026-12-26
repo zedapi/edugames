@@ -1,573 +1,500 @@
-.ma-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-}
+@import '../../css/components/game-steps.css';
 
-.ma-chip {
-    display: inline-flex;
+.free-game-app[data-screen="settings"] .free-game-shell {
     align-items: center;
-    justify-content: center;
-    min-height: var(--ma-chip-h);
-    min-width: 44px;
-    padding: 0 12px;
-    border: 1.5px solid rgba(148, 163, 184, 0.26);
-    border-radius: 11px;
-    background: var(--game-surface-muted);
-    color: var(--game-text-soft);
-    font-size: var(--fs-chip);
-    font-weight: 800;
-    line-height: 1;
-    cursor: pointer;
-    transition: transform 0.1s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+    padding: 16px;
+    padding-bottom: calc(16px + var(--ma-consent-clearance));
+    overflow: hidden;
 }
 
-.ma-chip[hidden] {
+.ma-setup[data-mode="abacus"] :is([data-setup-step], .setup-steps__foot) {
     display: none;
 }
 
-.ma-chip:hover:not(.is-active):not(:disabled):not(:has(input:checked)) {
-    border-color: rgba(var(--game-accent-rgb), 0.5);
-    background: rgba(var(--game-accent-rgb), 0.06);
-    color: var(--game-accent-strong);
+.ma-setup [data-ma-sample] .ma-abacus {
+    width: auto;
+    height: 100%;
 }
 
-.ma-chip:active:not(:disabled) {
-    transform: scale(0.95);
-}
-
-.ma-chip.is-active {
-    border-color: var(--game-accent);
-    background: var(--game-accent);
-    color: #fff;
-    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
-}
-
-.ma-chip.is-active:hover:not(:disabled),
-.ma-chip--radio:has(input:checked):hover {
-    border-color: var(--game-accent-strong);
-    background: var(--game-accent-strong);
-    color: #fff;
-}
-
-.ma-chip:disabled,
-.ma-chip[aria-disabled="true"] {
-    opacity: 0.45;
-    cursor: not-allowed;
-    box-shadow: none;
-}
-
-.ma-chip--sm {
-    min-height: var(--ma-chip-h-sm);
-    min-width: 40px;
-    padding: 0 10px;
-    font-size: var(--fs-chip-sm);
-}
-
-.ma-chip--radio {
-    position: relative;
-}
-
-.ma-chip--radio input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.ma-chip--radio:has(input:checked) {
-    border-color: var(--game-accent);
-    background: var(--game-accent);
-    color: #fff;
-    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
-}
-
-.ma-digits .ma-chip {
-    min-width: 50px;
-}
-
-.ma-chip:focus-visible,
-.ma-chip--radio:has(input:focus-visible) {
-    outline: 2px solid var(--game-accent);
-    outline-offset: 2px;
-}
-
-.dark .ma-chip:not(.is-active):not(:has(input:checked)) {
-    border-color: rgba(148, 163, 184, 0.3);
-    background: rgba(148, 163, 184, 0.08);
-}
-
-.dark .ma-chip:hover:not(.is-active):not(:disabled):not(:has(input:checked)) {
-    border-color: rgba(96, 165, 250, 0.65);
-    background: rgba(96, 165, 250, 0.14);
-    color: #bfdbfe;
-}
-
-.ma-method--segmented {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 5px;
-    padding: 5px;
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 14px;
-    background: var(--game-surface-muted);
-}
-
-.ma-method__opt {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.ma-method__opt input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.ma-method__opt:hover:not(:has(input:checked)) {
-    background: rgba(var(--game-accent-rgb), 0.1);
-}
-
-.ma-method__opt:hover:not(:has(input:checked)) .ma-method__name {
-    color: var(--game-accent-strong);
-}
-
-.ma-method__opt:has(input:checked) {
-    background: var(--game-accent);
-    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
-}
-
-.ma-method__opt:has(input:checked):hover {
-    background: var(--game-accent-strong);
-}
-
-.ma-method__opt:has(input:focus-visible) {
-    outline: 2px solid var(--game-accent);
-    outline-offset: 2px;
-}
-
-.ma-method__icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    color: var(--game-text-muted);
-}
-
-.ma-method__opt:has(input:checked) .ma-method__icon {
-    color: #fff;
-}
-
-.ma-method__name {
-    font-size: var(--fs-method-name);
-    font-weight: 800;
-    color: var(--game-text-soft);
-    text-align: center;
-}
-
-.ma-method__opt:has(input:checked) .ma-method__name {
-    color: #fff;
-}
-
-.ma-method__hint {
-    margin: 0;
-    font-size: var(--fs-hint);
-    line-height: 1.4;
-    color: var(--game-text-muted);
-}
-
-.dark .ma-method--segmented {
-    border-color: rgba(148, 163, 184, 0.24);
-    background: rgba(2, 6, 23, 0.4);
-}
-
-.dark .ma-method__opt:hover:not(:has(input:checked)) {
-    background: rgba(96, 165, 250, 0.14);
-}
-
-.dark .ma-method__opt:hover:not(:has(input:checked)) .ma-method__name {
-    color: #bfdbfe;
-}
-
-.ma-start {
-    width: min(760px, 100%);
-    gap: 14px;
+.ma-modes {
+    --setup-cols: 3;
 }
 
 .ma-mode {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 16px 12px;
+    border-radius: var(--radius-card);
+}
+
+.ma-mode__art {
     display: grid;
-    gap: 8px;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: center;
+    height: 132px;
+}
+
+.ma-mode__art img {
+    width: auto;
+    height: 100%;
+}
+
+.ma-mode__text {
+    display: grid;
+    gap: 4px;
+}
+
+.ma-mode__name,
+.ma-exercise__name {
+    color: var(--color-gray-900);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.ma-exercise__name {
+    font-size: 18px;
+}
+
+.ma-mode__line,
+.ma-exercise__rule,
+.ma-exercise__passed {
+    color: var(--color-gray-600);
+    font-size: var(--setup-text);
+    font-weight: 400;
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+.ma-exercise {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 10px;
+    text-align: start;
+}
+
+.ma-exercise__art {
+    flex: none;
+    height: 88px;
+}
+
+.ma-exercise__text {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.ma-exercise__rule,
+.ma-exercise__formula {
+    flex-basis: 100%;
+}
+
+.ma-exercise__formula {
+    color: var(--color-gray-700);
+    font-size: var(--setup-text);
+}
+
+.ma-exercise__passed.is-complete {
+    color: var(--game-success);
+    font-weight: 600;
+}
+
+.ma-exercise--own {
+    grid-column: 1 / -1;
+}
+
+.ma-exercise__icon {
+    width: 24px;
+    height: 24px;
+    margin-inline: 9px;
+    color: var(--color-gray-500);
 }
 
 .ma-stages {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.ma-group {
-    display: grid;
-    align-content: start;
-    gap: 8px;
-    min-width: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--game-border);
-    border-radius: 16px;
-    background: var(--game-surface);
-}
-
-.ma-group:has(input:checked) {
-    border-color: rgba(var(--game-accent-rgb), 0.45);
-}
-
-.ma-group__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 8px;
-}
-
-.ma-group__name {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 800;
-    line-height: 1.25;
-    color: var(--game-text);
-}
-
-.ma-group__formula {
-    padding: 3px 8px;
-    border-radius: 8px;
-    background: rgba(var(--game-accent-rgb), 0.09);
-    color: var(--game-accent-strong);
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.dark .ma-group__formula {
-    background: rgba(96, 165, 250, 0.16);
-    color: #bfdbfe;
-}
-
-.ma-group__rule {
-    margin: -2px 0 0;
-    font-size: var(--fs-hint);
-    line-height: 1.35;
-    color: var(--game-text-muted);
-}
-
-.ma-group__stages {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    --setup-cols: 3;
 }
 
 .ma-stage-opt {
-    position: relative;
-    display: grid;
-    align-content: center;
-    justify-items: center;
+    flex-direction: column;
     gap: 2px;
-    min-height: 52px;
-    padding: 6px 4px;
-    border: 1.5px solid rgba(148, 163, 184, 0.3);
-    border-radius: 12px;
-    background: var(--game-surface-muted);
-    text-align: center;
-    cursor: pointer;
-    transition: border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.ma-stage-opt input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
+    padding: 16px 8px;
+    border-radius: var(--radius-card);
 }
 
 .ma-stage-opt__num {
-    font-size: 1.1rem;
-    font-weight: 800;
+    color: var(--color-gray-900);
+    font-size: 36px;
+    font-weight: 700;
     line-height: 1.1;
-    color: var(--game-text);
 }
 
-.ma-stage-opt__variant {
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.15;
-    color: var(--game-text-muted);
-    overflow-wrap: anywhere;
-}
-
-.ma-stage-opt:hover:not(:has(input:checked)) {
-    border-color: rgba(var(--game-accent-rgb), 0.5);
-    background: rgba(var(--game-accent-rgb), 0.06);
-}
-
-.ma-stage-opt:has(input:checked) {
-    border-color: var(--game-accent);
-    background: var(--game-accent);
-    box-shadow: 0 10px 20px -14px rgba(var(--game-accent-rgb), 0.95);
-}
-
-.ma-stage-opt:has(input:checked) .ma-stage-opt__num,
-.ma-stage-opt:has(input:checked) .ma-stage-opt__variant {
-    color: #fff;
-}
-
-.ma-stage-opt:has(input:focus-visible) {
-    outline: 2px solid var(--game-accent);
-    outline-offset: 2px;
+.ma-stage-opt__pace {
+    color: var(--color-gray-600);
+    font-size: var(--setup-text);
+    font-weight: 400;
 }
 
 .ma-stage-opt__done {
     position: absolute;
-    top: -7px;
-    right: -5px;
+    top: 10px;
+    right: 10px;
     display: grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: var(--game-success);
-    color: var(--game-surface);
-}
-
-.ma-stage-opt__done[hidden] {
-    display: none;
+    color: var(--color-white);
 }
 
 .ma-stage-opt__done svg {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
 }
 
-.dark .ma-stage-opt:not(:has(input:checked)) {
-    border-color: rgba(148, 163, 184, 0.3);
-    background: rgba(148, 163, 184, 0.08);
+.ma-ops,
+.ma-laws {
+    --setup-cols: 4;
 }
 
-.dark .ma-stage-opt:hover:not(:has(input:checked)) {
-    border-color: rgba(96, 165, 250, 0.65);
-    background: rgba(96, 165, 250, 0.14);
+.ma-op {
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 10px;
 }
 
-.ma-custom-toggle {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 46px;
-    padding: 0 14px;
-    border: 1px dashed var(--game-border-strong);
-    border-radius: 12px;
-    background: none;
-    color: var(--game-text-soft);
-    font-size: 0.9rem;
+.ma-op__icon {
+    width: 24px;
+    height: 24px;
+}
+
+.ma-formulas {
+    --setup-cols: 11;
+}
+
+.ma-formulas__any {
+    grid-column: span 2;
+}
+
+.ma-digits {
+    --setup-cols: 3;
+}
+
+.ma-digits:has(.ma-digit[hidden]) {
+    --setup-cols: 2;
+}
+
+.ma-digit {
+    flex-direction: column;
+    gap: 2px;
+    padding-block: 14px;
+}
+
+.ma-digit__range {
+    font-size: 24px;
     font-weight: 700;
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 0.16s ease, color 0.16s ease;
+    white-space: nowrap;
 }
 
-.ma-custom-toggle svg {
-    flex: none;
-    width: 18px;
-    height: 18px;
+.ma-digit__name {
+    font-size: var(--setup-text);
+    font-weight: 400;
 }
 
-.ma-custom-toggle__chevron {
-    margin-left: auto;
-    transition: transform 0.16s ease;
+.ma-counts {
+    --setup-cols: 8;
 }
 
-.ma-custom-toggle[aria-expanded="true"] .ma-custom-toggle__chevron {
-    transform: rotate(180deg);
+.ma-pace {
+    --setup-cols: 6;
 }
 
-.ma-custom-toggle:hover {
-    border-color: rgba(var(--game-accent-rgb), 0.5);
-    color: var(--game-accent-strong);
+.dark .ma-setup :is(.ma-mode__name, .ma-exercise__name, .ma-stage-opt__num) {
+    color: var(--color-white);
 }
 
-.dark .ma-custom-toggle:hover {
-    color: #bfdbfe;
+.dark .ma-setup :is(.ma-mode__line, .ma-exercise__rule, .ma-exercise__passed:not(.is-complete), .ma-stage-opt__pace) {
+    color: var(--color-gray-300);
 }
 
-.ma-custom-toggle:focus-visible {
-    outline: 2px solid var(--game-accent);
-    outline-offset: 2px;
+.dark .ma-setup .ma-exercise__icon {
+    color: var(--color-gray-400);
 }
 
-.ma-custom {
-    border: 1px solid var(--game-border);
-    border-radius: 14px;
-    overflow: hidden;
+.dark .ma-setup .ma-exercise__formula {
+    color: var(--color-gray-200);
 }
 
-.ma-custom[hidden],
-.ma-row[hidden] {
-    display: none;
+.dark .ma-stage-opt__done {
+    color: var(--color-gray-900);
 }
 
-.ma-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: center;
-    gap: 6px;
-    padding: 9px 14px;
-}
-
-.ma-row + .ma-row {
-    border-top: 1px solid var(--game-border);
-}
-
-.ma-row__label {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.88rem;
-    font-weight: 700;
-    line-height: 1.25;
-    color: var(--game-text);
-}
-
-.ma-row__label svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    color: var(--game-text-muted);
-}
-
-.ma-foot {
-    position: fixed;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 8;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "notice" "start";
-    gap: 8px;
-    padding: 10px 12px calc(var(--ma-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
-    border-top: 1px solid var(--game-border);
-    background: var(--game-surface);
-}
-
-.ma-foot .ma-alert {
-    grid-area: notice;
-    max-width: none;
-}
-
-.ma-foot__summary {
-    grid-area: notice;
-    margin: 0;
-    font-size: var(--fs-hint);
-    font-weight: 600;
-    line-height: 1.35;
-    text-align: center;
-    text-wrap: balance;
-    color: var(--game-text-muted);
-}
-
-.ma-foot[data-alert="true"] .ma-foot__summary {
-    display: none;
-}
-
-.ma-start-btn {
-    grid-area: start;
-    width: auto;
-    max-width: none;
-    min-height: 48px;
-    margin-inline-start: 108px;
-    font-size: var(--fs-start-btn);
-}
-
-@media (min-width: 768px) {
-    .ma-start {
-        padding: 18px;
-    }
-
-    .ma-stages {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .ma-row {
-        grid-template-columns: 150px minmax(0, 1fr);
-        gap: 12px;
-    }
-
-    .ma-foot {
-        grid-template-columns: auto auto;
-        grid-template-areas: "notice notice" "summary start";
-        justify-content: center;
-        align-items: center;
-        gap: 8px 18px;
-        padding-inline: 120px;
-    }
-
-    .ma-foot .ma-alert {
-        justify-self: center;
-        max-width: 560px;
-    }
-
-    .ma-foot__summary {
-        grid-area: summary;
-    }
-
-    .ma-foot[data-alert="true"] .ma-foot__summary {
-        display: block;
-    }
-
-    .ma-start-btn {
-        min-width: 240px;
-        margin-inline-start: 0;
+@media (min-width: 640px) and (max-width: 959.98px) and (min-height: 480px) {
+    .free-game-app[data-screen="settings"] .free-game-shell {
+        padding-bottom: var(--ma-controls-reserve);
     }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1600px) and (min-height: 900px) {
+    .ma-mode__art {
+        height: 168px;
+    }
+
+    .ma-mode__name,
+    .ma-exercise__name {
+        font-size: 24px;
+    }
+
+    .ma-exercise__art {
+        height: 112px;
+    }
+
+    .ma-stage-opt__num {
+        font-size: 48px;
+    }
+
+    .ma-digit__range {
+        font-size: 30px;
+    }
+}
+
+@media (min-width: 640px) and (min-height: 480px) and (max-height: 739.98px) {
+    .ma-mode__art {
+        height: 90px;
+    }
+
+    .ma-exercise {
+        padding-block: 6px;
+    }
+
+    .ma-exercise__art {
+        height: 68px;
+    }
+}
+
+@media (max-width: 639.98px), (max-height: 479.98px) {
+    .free-game-app[data-screen="settings"] .free-game-shell {
+        padding: 0 0 var(--ma-consent-clearance);
+    }
+
+    .ma-mode__name,
+    .ma-exercise__name {
+        font-size: 18px;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .ma-modes,
+    .ma-exercises {
+        --setup-cols: 1;
+    }
+
     .ma-mode {
-        grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-        align-items: center;
-        column-gap: 14px;
+        flex-direction: row;
+        padding: 12px;
+        text-align: start;
+    }
+
+    .ma-mode__art {
+        flex: none;
+        width: 96px;
+        height: 88px;
+    }
+
+    .ma-mode__text {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ma-exercise {
+        gap: 12px;
+        padding: 6px 10px;
+    }
+
+    .ma-exercise__art {
+        height: 72px;
+    }
+
+    .ma-exercise__icon {
+        margin-inline: 5px;
+    }
+
+    .ma-ops,
+    .ma-laws {
+        --setup-cols: 2;
+    }
+
+    .ma-op {
+        flex-direction: row;
+        padding-block: 6px;
+    }
+
+    .ma-op__icon {
+        width: 20px;
+        height: 20px;
+    }
+
+    .ma-formulas {
+        --setup-cols: 6;
+    }
+
+    .ma-formulas .setup-options {
+        gap: 6px;
+    }
+
+    #ma-ten-field .ma-formulas__any {
+        grid-column: span 3;
+    }
+
+    .ma-counts {
+        --setup-cols: 4;
+    }
+
+    .ma-pace {
+        --setup-cols: 3;
     }
 }
 
-@media (max-width: 399.98px) {
-    .ma-method__opt {
+@media (max-width: 479.98px) {
+    .ma-stages,
+    .ma-digits,
+    .ma-digits:has(.ma-digit[hidden]) {
+        --setup-cols: 1;
+    }
+
+    .ma-stage-opt {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        justify-items: start;
+        padding: 10px 44px 10px 12px;
+        border-radius: var(--radius-control);
+        text-align: start;
+    }
+
+    .ma-stage-opt__num {
+        grid-row: 1 / 3;
+        justify-self: center;
+        font-size: 30px;
+    }
+
+    .ma-stage-opt__numbers,
+    .ma-stage-opt__pace {
+        grid-column: 2;
+    }
+
+    .ma-stage-opt__done {
+        top: calc(50% - 12px);
+        right: 12px;
+    }
+
+    .ma-digit {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 6px 16px;
+    }
+
+    .ma-digit__range {
+        font-size: 20px;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .ma-op__icon {
+        display: none;
+    }
+}
+
+@media (min-width: 480px) and (max-height: 479.98px) {
+    .ma-modes {
+        --setup-cols: 3;
+    }
+
+    .ma-exercises {
+        --setup-cols: 2;
+    }
+
+    .ma-mode {
+        padding: 10px;
+        text-align: center;
+    }
+
+    .ma-mode__art {
+        display: none;
+    }
+
+    .ma-exercise {
+        padding-block: 4px;
+    }
+
+    .ma-exercise__art {
+        height: 64px;
+    }
+
+    .ma-stage-opt,
+    .ma-digit {
+        padding-block: 6px;
+    }
+
+    .ma-stage-opt__num {
+        font-size: 28px;
+    }
+
+    .ma-digit__range {
+        font-size: 20px;
+    }
+
+    .ma-ops,
+    .ma-laws {
+        --setup-cols: 4;
+    }
+
+    .ma-op {
         flex-direction: column;
         gap: 2px;
-        min-height: 52px;
+        padding-block: 6px;
+    }
+
+    .ma-formulas {
+        --setup-cols: 11;
+    }
+
+    #ma-ten-field .ma-formulas__any {
+        grid-column: span 2;
+    }
+
+    .ma-counts {
+        --setup-cols: 8;
+    }
+
+    .ma-pace {
+        --setup-cols: 6;
     }
 }
 
-@media (max-width: 767.98px) {
-
-    .ma-method__opt {
-        padding: 0 6px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-    .ma-chip, .ma-method__opt {
-        transition: none;
+@media (min-width: 640px) and (max-height: 479.98px) {
+    .ma-setup :is([data-setup-step="numbers"], [data-setup-step="pace"]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
     }
 
-    .ma-chip:active:not(:disabled) {
-        transform: none;
+    .ma-digits {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .ma-setup :is([data-setup-step="numbers"], [data-setup-step="pace"]) .setup-step__ask {
+        grid-column: 1 / -1;
+    }
+
+    .ma-counts {
+        --setup-cols: 4;
+    }
+
+    .ma-pace {
+        --setup-cols: 3;
     }
 }

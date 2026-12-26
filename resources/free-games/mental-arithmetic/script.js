@@ -7,9 +7,10 @@ import { initViewControls } from '../shared/view-controls';
 import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { createResultWindow } from '../../js/lib/result-window.js';
 import { setSwitch } from '../../js/lib/settings-card.js';
+import { createSetupSteps } from '../../js/lib/setup-steps.js';
 import { generateSession, LIMITS } from './generator.js';
 import { createAbacus, createInteractiveAbacus, fitValue } from './abacus.js';
-import { STAGES, isStageNumber, matchesLegacyDefaults, matchesStage, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
+import { STAGES, isStageNumber, matchesLegacyDefaults, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
@@ -55,6 +56,13 @@ const TEXT = Object.freeze({
     shownProgress: 'Shown :current of :total',
     answerPrompt: 'What is the result?',
     stageName: 'Stage :n',
+    stagesPassed: ':n of 3 passed',
+    modeSolo: 'Solo',
+    modeClass: 'Classroom',
+    opAdd: 'Addition',
+    opSub: 'Subtraction',
+    opMultiply: 'Multiplication',
+    opDivide: 'Division',
     modeAbacus: 'Abacus',
     rodLabel: 'Place value :place',
     digitChip: ':n-digit',
@@ -309,9 +317,7 @@ const boardEl = $('ma-board');
 const startBtn = $('ma-start-btn');
 const startHint = $('ma-start-hint');
 const startSummary = $('ma-start-summary');
-const footEl = $('ma-foot');
-const customToggle = $('ma-custom-toggle');
-const customPanel = $('ma-custom');
+const abacusOpenBtn = $('ma-abacus-open');
 const abacusPanel = $('ma-abacus-panel');
 const abacusBoard = $('ma-abacus-board');
 const abacusTotal = $('ma-abacus-total');
@@ -426,6 +432,9 @@ const CHAIN_OPS = ['add', 'sub', 'addsub'];
 const isChainOp = (op) => CHAIN_OPS.includes(op);
 
 let settings = { ...DEFAULT_SETTINGS };
+let setup = null;
+let abacusChosen = false;
+let ownDrill = null;
 let passedStages = [];
 let abacus = null;
 let abacusActive = false;
@@ -585,17 +594,11 @@ function submissionSettings() {
 // Settings UI wiring.
 // ---------------------------------------------------------------------------
 function setStartHint(message) {
-    if (!startHint) return;
-    startHint.textContent = String(message || '');
-    startHint.hidden = !message;
-    if (footEl) footEl.dataset.alert = message ? 'true' : 'false';
+    setup?.say(String(message || ''));
 }
 
 function clearStartHint() {
-    if (!startHint) return;
-    startHint.textContent = '';
-    startHint.hidden = true;
-    if (footEl) footEl.dataset.alert = 'false';
+    setup?.say('');
 }
 
 // Trial generation guard: generateSession() throws for infeasible combos (e.g.
@@ -637,162 +640,189 @@ function probeCombo() {
     return feasible;
 }
 
+function drillIsBlocked() {
+    return !abacusChosen && settings.stage === null && !probeCombo();
+}
+
 function refreshComboFeasibility() {
-    const feasible = probeCombo();
-    if (startBtn) startBtn.disabled = !feasible;
-    if (feasible) clearStartHint();
-    else setStartHint(tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.'));
-    return feasible;
+    const refused = ['numbers', 'pace'].includes(setup?.current) && drillIsBlocked();
+    setup?.refuse(refused ? tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.') : '');
+}
+
+function inputsNamed(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]`));
+}
+
+function checkInput(name, value) {
+    inputsNamed(name).forEach((el) => {
+        el.checked = el.value === String(value);
+    });
+}
+
+function selectedOps() {
+    return settings.operation === 'addsub' ? ['add', 'sub'] : [settings.operation];
 }
 
 function setOpsActive() {
-    const op = settings.operation;
-    const activeMap = {
-        add: op === 'add' || op === 'addsub',
-        sub: op === 'sub' || op === 'addsub',
-        multiply: op === 'multiply',
-        divide: op === 'divide',
-    };
-    document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
-        const active = !!activeMap[btn.dataset.op];
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const chosen = selectedOps();
+    inputsNamed('ma-op').forEach((el) => {
+        el.checked = chosen.includes(el.value);
     });
 }
 
-function setChipGroupActive(container, value) {
-    if (!container) return;
-    container.querySelectorAll('.ma-chip[data-value]').forEach((btn) => {
-        const active = Number(btn.dataset.value) === Number(value);
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
+function readFormulas(name) {
+    const chosen = inputsNamed(name).filter((el) => el.checked && el.value !== 'any').map((el) => Number(el.value));
+
+    return chosen.length ? chosen : 'any';
 }
 
-function readFormulaChips(container) {
-    const anyBtn = container.querySelector('[data-any]');
-    if (anyBtn && anyBtn.classList.contains('is-active')) return 'any';
-    const nums = Array.from(container.querySelectorAll('[data-formula].is-active'))
-        .map((b) => parseInt(b.dataset.formula, 10))
-        .filter((n) => Number.isFinite(n));
-    return nums.length ? nums : 'any';
-}
-
-function setFormulaChip(btn, active) {
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-}
-
-function applyFormulaChips(container, value) {
-    const anyBtn = container.querySelector('[data-any]');
-    const isAny = value === 'any' || !Array.isArray(value) || value.length === 0;
-    if (anyBtn) setFormulaChip(anyBtn, isAny);
-    container.querySelectorAll('[data-formula]').forEach((b) => {
-        const n = parseInt(b.dataset.formula, 10);
-        setFormulaChip(b, !isAny && Array.isArray(value) && value.includes(n));
+function applyFormulas(name, value) {
+    const chosen = Array.isArray(value) && value.length ? value.map(String) : ['any'];
+    inputsNamed(name).forEach((el) => {
+        el.checked = chosen.includes(el.value);
     });
 }
 
 function updateConditionalVisibility() {
     const chain = isChainOp(settings.operation);
-    document.querySelectorAll('.ma-addsub-only').forEach((el) => {
-        el.hidden = !chain;
+    const { law } = settings;
+    const shown = {
+        'ma-law-section': chain,
+        'ma-five-field': chain && (law === 'five' || law === 'mix'),
+        'ma-ten-field': chain && (law === 'ten' || law === 'mix'),
+        'ma-numbers-section': chain,
+    };
+    Object.entries(shown).forEach(([id, visible]) => {
+        const row = $(id);
+        if (row) row.hidden = !visible;
     });
-
-    if (chain) {
-        const lawSection = $('ma-law-section');
-        const fiveField = $('ma-five-field');
-        const tenField = $('ma-ten-field');
-        const numbersSection = $('ma-numbers-section');
-        if (lawSection) lawSection.hidden = false;
-        if (numbersSection) numbersSection.hidden = false;
-        if (fiveField) fiveField.hidden = !(settings.law === 'five' || settings.law === 'mix');
-        if (tenField) tenField.hidden = !(settings.law === 'ten' || settings.law === 'mix');
-    }
 
     // digit "3" is chain-op only; drop to 2 if an invalid state is left over.
     if (!chain && settings.digits > 2) {
         settings.digits = 2;
     }
-    setChipGroupActive($('ma-digits-chips'), settings.digits);
+    inputsNamed('ma-digits').forEach((el) => {
+        const option = el.closest('label');
+        if (option && el.value === '3') option.hidden = !chain;
+    });
+    checkInput('ma-digits', settings.digits);
 }
 
-// Segmented Rejim control: one shared hint line shows the copy for the selected
-// mode (the hint strings ride on data-attributes of the control container).
-function updateMethodHint() {
-    const group = document.querySelector('.ma-method');
-    const hintEl = $('ma-method-hint');
-    if (!group || !hintEl) return;
-    let hint = group.dataset.hintIndividual || '';
-    if (abacusActive) hint = group.dataset.hintAbacus || '';
-    else if (settings.method === 'group') hint = group.dataset.hintGroup || '';
-    hintEl.textContent = hint;
+function setupPath() {
+    if (abacusChosen) return ['mode', 'abacus'];
+
+    return settings.stage === null
+        ? ['mode', 'exercise', 'operations', 'numbers', 'pace']
+        : ['mode', 'exercise', 'stage'];
+}
+
+function refreshSetup() {
+    setup?.setPath(setupPath());
+    if (startBtn) startBtn.hidden = abacusChosen;
+    if (abacusOpenBtn) abacusOpenBtn.hidden = !abacusChosen;
+    refreshComboFeasibility();
+    updateStartSummary();
+}
+
+function openSetup({ focus = false } = {}) {
+    refreshSetup();
+    setup?.go(drillIsBlocked() ? 'numbers' : setup.last, { focus });
+}
+
+function onSetupStep(step) {
+    if (step === 'mode' && abacusActive) {
+        setAbacusMode(false);
+        saveAbacusActive(false);
+    }
+    refreshComboFeasibility();
 }
 
 function applySettingsToUi() {
-    document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
-        el.checked = el.value === (abacusActive ? 'abacus' : settings.method);
-    });
-    updateMethodHint();
+    checkInput('ma-method', abacusChosen ? 'abacus' : settings.method);
     setOpsActive();
-    document.querySelectorAll('input[name="ma-law"]').forEach((el) => {
-        el.checked = el.value === settings.law;
-    });
-    applyFormulaChips($('ma-five-chips'), settings.fiveFormulas);
-    applyFormulaChips($('ma-ten-chips'), settings.tenFormulas);
-
-    setChipGroupActive($('ma-digits-chips'), settings.digits);
-    setChipGroupActive($('ma-numbers-chips'), settings.numbers);
-    setChipGroupActive($('ma-examples-chips'), settings.examples);
-    setChipGroupActive($('ma-pause-chips'), settings.pause_ms);
+    checkInput('ma-law', settings.law);
+    applyFormulas('ma-five', settings.fiveFormulas);
+    applyFormulas('ma-ten', settings.tenFormulas);
+    checkInput('ma-numbers', settings.numbers);
+    checkInput('ma-examples', settings.examples);
+    checkInput('ma-pause', settings.pause_ms);
 
     updateConditionalVisibility();
-    refreshComboFeasibility();
     applyStageToUi();
-    updateStartSummary();
+    refreshSetup();
     updateVolumeControls();
     fitStage();
     syncSoundButton();
 }
 
-function stageRadios() {
-    return Array.from(document.querySelectorAll('input[name="ma-stage"]'));
+function stagesOf(law) {
+    return STAGES.filter((stage) => stage.law === law);
 }
 
 function updateStageBadges() {
-    stageRadios().forEach((el) => {
-        const done = el.closest('.ma-stage-opt')?.querySelector('.ma-stage-opt__done');
+    document.querySelectorAll('[data-ma-passed]').forEach((el) => {
+        const passed = stagesOf(el.dataset.maPassed).filter(({ id }) => passedStages.includes(id)).length;
+        el.textContent = formatText(tr('stagesPassed', ':n of 3 passed'), { n: passed });
+        el.classList.toggle('is-complete', passed === 3);
+    });
+    inputsNamed('ma-stage').forEach((el) => {
+        const done = el.closest('label')?.querySelector('[data-ma-stage="done"]');
         if (done) done.hidden = !passedStages.includes(Number(el.value));
     });
 }
 
 function applyStageToUi() {
-    stageRadios().forEach((el) => {
-        el.checked = Number(el.value) === settings.stage;
+    checkInput('ma-exercise', settings.stage === null ? 'custom' : settings.law);
+    const stages = stagesOf(settings.law);
+    inputsNamed('ma-stage').forEach((el, index) => {
+        const stage = stages[index];
+        const card = el.closest('label');
+        el.value = String(stage.id);
+        el.checked = stage.id === settings.stage;
+        const words = {
+            num: stage.id,
+            name: formatText(tr('stageName', 'Stage :n'), { n: stage.id }),
+            numbers: formatText(tr('stageNumbers', ':n numbers'), { n: stage.numbers }),
+            pace: `${formatText(tr('digitChip', ':n-digit'), { n: stage.digits })} · ${formatPause(stage.pause_ms)}`,
+        };
+        Object.entries(words).forEach(([part, text]) => {
+            card.querySelector(`[data-ma-stage="${part}"]`).textContent = String(text);
+        });
     });
     updateStageBadges();
 }
 
 function selectStage(n) {
     if (!isStageNumber(n)) return;
+    if (settings.stage === null) ownDrill = ownDrillOf(settings);
     settings.stage = n;
     Object.assign(settings, stageSettings(n));
     applySettingsToUi();
     saveSettings();
 }
 
-function reconcileStage() {
-    if (settings.stage === null || matchesStage(settings, settings.stage)) return false;
-    settings.stage = null;
-    applyStageToUi();
-    updateStartSummary();
+function ownDrillOf(source) {
+    return Object.fromEntries(Object.keys(stageSettings(1)).map((key) => [key, source[key]]));
+}
 
-    return true;
+function selectExercise(value) {
+    if (value === 'custom') {
+        if (settings.stage === null) return;
+        Object.assign(settings, ownDrill ?? {}, { stage: null });
+        applySettingsToUi();
+        saveSettings();
+
+        return;
+    }
+    const stages = stagesOf(value).map(({ id }) => id);
+    if (stages.includes(settings.stage)) return;
+    selectStage(stages.find((id) => !passedStages.includes(id)) ?? stages[0]);
 }
 
 function commitCustomChange() {
-    readSettingsFromUi();
-    if (reconcileStage()) saveSettings();
+    updateConditionalVisibility();
+    refreshSetup();
+    saveSettings();
 }
 
 function abacusRods() {
@@ -829,24 +859,33 @@ function setAbacusMode(on) {
     if (settingsPanel) settingsPanel.dataset.mode = on ? 'abacus' : 'drill';
     if (abacusPanel) abacusPanel.hidden = !on;
     if (on) mountAbacus();
-    updateMethodHint();
-}
-
-function setCustomOpen(open) {
-    if (customToggle) customToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (customPanel) customPanel.hidden = !open;
 }
 
 function formatPause(ms) {
     return `${ms / 1000}\u00a0${tr('secondsShort', 's')}`;
 }
 
+function drillName() {
+    if (settings.stage !== null) {
+        const technique = { simple: 'lawSimple', five: 'lawFive', ten: 'lawTen', mix: 'lawMix' }[settings.law];
+
+        return `${tr(technique, '')} · ${formatText(tr('stageName', ':n'), { n: settings.stage })}`;
+    }
+    const names = { add: 'opAdd', sub: 'opSub', multiply: 'opMultiply', divide: 'opDivide' };
+
+    return selectedOps().map((op) => tr(names[op], '')).join(', ');
+}
+
 function updateStartSummary() {
     if (!startSummary) return;
+    if (abacusChosen) {
+        startSummary.replaceChildren();
+
+        return;
+    }
     const sub = submissionSettings();
-    const chain = isChainOp(sub.operation);
     const text = formatText(
-        chain ? tr('sessionSummary', '') : tr('sessionSummaryPair', ''),
+        isChainOp(sub.operation) ? tr('sessionSummary', '') : tr('sessionSummaryPair', ''),
         {
             examples: sub.examples,
             numbers: sub.numbers,
@@ -854,46 +893,36 @@ function updateStartSummary() {
             pause: formatPause(sub.pause_ms),
         },
     );
-    startSummary.textContent = settings.stage
-        ? `${formatText(tr('stageName', ':n'), { n: settings.stage })} · ${text}`
-        : text;
+    const mode = settings.method === 'group' ? tr('modeClass', '') : tr('modeSolo', '');
+    const drill = document.createElement('strong');
+    drill.textContent = `${mode} · ${drillName()}`;
+    startSummary.replaceChildren(drill, text.replaceAll(': ', ':\u00a0').replaceAll(' · ', '\u00a0· '));
 }
 
 function readSettingsFromUi() {
-    const method = document.querySelector('input[name="ma-method"]:checked');
-    if (method && method.value !== 'abacus') settings.method = method.value === 'group' ? 'group' : 'individual';
-    updateMethodHint();
-
-    const law = document.querySelector('input[name="ma-law"]:checked');
-    settings.law = law && ['simple', 'five', 'ten', 'mix'].includes(law.value) ? law.value : 'simple';
-
-    settings.fiveFormulas = readFormulaChips($('ma-five-chips'));
-    settings.tenFormulas = readFormulaChips($('ma-ten-chips'));
-
-    // numbers / examples / pause_ms / digits / operation are chip-driven and set
-    // directly by their click handlers, so they are not re-read here. Sound is
-    // controlled solely by the toolbar toggle (no settings checkbox).
+    const method = inputsNamed('ma-method').find((el) => el.checked)?.value;
+    if (method === 'individual' || method === 'group') settings.method = method;
     if (!isChainOp(settings.operation) && settings.digits > 2) settings.digits = 2;
 
     syncSoundButton();
-    refreshComboFeasibility();
-    updateStartSummary();
+    refreshSetup();
     saveSettings();
 }
 
+function openAbacus() {
+    setAbacusMode(true);
+    saveAbacusActive(true);
+}
+
 function wireSettingsControls() {
-    document.querySelectorAll('input[name="ma-method"]').forEach((el) => {
+    inputsNamed('ma-method').forEach((el) => {
         el.addEventListener('change', () => {
-            if (el.value === 'abacus') {
-                setAbacusMode(true);
-                saveAbacusActive(true);
-                return;
-            }
-            setAbacusMode(false);
-            saveAbacusActive(false);
+            abacusChosen = el.value === 'abacus';
             readSettingsFromUi();
         });
     });
+
+    abacusOpenBtn?.addEventListener('click', openAbacus);
 
     abacusClearBtn?.addEventListener('click', () => {
         if (abacusClearBtn.getAttribute('aria-disabled') === 'true') return;
@@ -905,100 +934,71 @@ function wireSettingsControls() {
         if (abacusActive) mountAbacus();
     });
 
-    document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
-        btn.addEventListener('click', () => onOpChipClick(btn.dataset.op));
+    inputsNamed('ma-exercise').forEach((el) => {
+        el.addEventListener('change', () => selectExercise(el.value));
     });
 
-    document.querySelectorAll('input[name="ma-law"]').forEach((el) => {
-        el.addEventListener('change', () => {
-            settings.law = el.value;
-            updateConditionalVisibility();
-            commitCustomChange();
-        });
-    });
-
-    wireFormulaChips($('ma-five-chips'));
-    wireFormulaChips($('ma-ten-chips'));
-
-    document.querySelectorAll('#ma-digits-chips .ma-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            if (btn.hidden) return;
-            settings.digits = Number(btn.dataset.value) || 1;
-            setChipGroupActive($('ma-digits-chips'), settings.digits);
-            commitCustomChange();
-        });
-    });
-
-    stageRadios().forEach((el) => {
+    inputsNamed('ma-stage').forEach((el) => {
         el.addEventListener('change', () => selectStage(Number(el.value)));
     });
 
-    customToggle?.addEventListener('click', () => setCustomOpen(customToggle.getAttribute('aria-expanded') !== 'true'));
+    inputsNamed('ma-op').forEach((el) => {
+        el.addEventListener('change', () => toggleOperation(el.value));
+    });
 
-    wirePresetChips('ma-numbers-chips', 'numbers');
-    wirePresetChips('ma-examples-chips', 'examples');
-    wirePresetChips('ma-pause-chips', 'pause_ms');
+    inputsNamed('ma-law').forEach((el) => {
+        el.addEventListener('change', () => {
+            settings.law = el.value;
+            commitCustomChange();
+        });
+    });
+
+    wireFormulas('ma-five', 'fiveFormulas');
+    wireFormulas('ma-ten', 'tenFormulas');
+    wirePresets('ma-digits', 'digits');
+    wirePresets('ma-numbers', 'numbers');
+    wirePresets('ma-examples', 'examples');
+    wirePresets('ma-pause', 'pause_ms');
 }
 
-// Operation chips: Qo'shish (add) and Ayirish (sub) are a multi-selectable
-// family (both on => 'addsub'); Ko'paytirish (multiply) and Bo'lish (divide) are
-// exclusive single choices. At least one chip is always selected — clicking the
-// last active add/sub chip is a no-op rather than clearing the selection.
-function onOpChipClick(op) {
-    const cur = settings.operation;
+// Qo'shish (add) and Ayirish (sub) are a multi-selectable family (both on =>
+// 'addsub'); Ko'paytirish (multiply) and Bo'lish (divide) are exclusive single
+// choices. At least one is always selected: the last one cannot be cleared.
+function toggleOperation(op) {
     if (op === 'multiply' || op === 'divide') {
         settings.operation = op;
     } else {
-        const fromChain = isChainOp(cur);
-        let addOn = fromChain && (cur === 'add' || cur === 'addsub');
-        let subOn = fromChain && (cur === 'sub' || cur === 'addsub');
-        if (!fromChain) {
-            // coming from multiply/divide: start the family at just this chip.
-            addOn = op === 'add';
-            subOn = op === 'sub';
-        } else if (op === 'add') {
-            addOn = !addOn;
-        } else {
-            subOn = !subOn;
-        }
-        if (!addOn && !subOn) return; // keep the last selected chip active
-        settings.operation = addOn && subOn ? 'addsub' : (addOn ? 'add' : 'sub');
+        const family = selectedOps().filter((name) => name === 'add' || name === 'sub');
+        const next = family.includes(op) ? family.filter((name) => name !== op) : [...family, op];
+        if (next.length) settings.operation = next.length === 2 ? 'addsub' : next[0];
     }
     setOpsActive();
-    updateConditionalVisibility();
     commitCustomChange();
 }
 
-function wirePresetChips(containerId, key) {
-    const container = $(containerId);
-    if (!container) return;
-    container.querySelectorAll('.ma-chip[data-value]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const value = Number(btn.dataset.value);
-            if (!Number.isFinite(value)) return;
-            settings[key] = value;
-            setChipGroupActive(container, value);
+function wirePresets(name, key) {
+    inputsNamed(name).forEach((el) => {
+        el.addEventListener('change', () => {
+            settings[key] = Number(el.value);
             commitCustomChange();
         });
     });
 }
 
-function wireFormulaChips(container) {
-    if (!container) return;
-    container.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const anyBtn = container.querySelector('[data-any]');
-            if (btn.dataset.any) {
-                container.querySelectorAll('[data-formula]').forEach((b) => setFormulaChip(b, false));
-                setFormulaChip(btn, true);
-            } else {
-                setFormulaChip(btn, !btn.classList.contains('is-active'));
-                if (anyBtn) setFormulaChip(anyBtn, false);
-                const anySelected = container.querySelector('[data-formula].is-active');
-                if (!anySelected && anyBtn) setFormulaChip(anyBtn, true);
-            }
+function wireFormulas(name, key) {
+    inputsNamed(name).forEach((el) => {
+        el.addEventListener('change', () => {
+            settings[key] = el.value === 'any' ? 'any' : readFormulas(name);
+            applyFormulas(name, settings[key]);
             commitCustomChange();
         });
+    });
+}
+
+function mountSamples() {
+    document.querySelectorAll('[data-ma-sample]').forEach((host) => {
+        const value = Number(host.dataset.maSample);
+        host.replaceChildren(createAbacus({ value, rods: value > 99 ? 3 : 2, decorative: true, showDigits: false }));
     });
 }
 
@@ -1025,6 +1025,7 @@ function showSettings() {
     updateBackControl(false);
     clearAutoFitZoom();
     fitStage();
+    openSetup();
 }
 
 function showStage() {
@@ -2477,6 +2478,7 @@ function onDevToolsDetected(reason = 'unknown') {
 // ---------------------------------------------------------------------------
 function init() {
     passedStages = loadPassedStages();
+    const returning = Object.keys(readStoredSettings()).length > 0;
     settings = loadSettings();
 
     nameModalUi = initFreeGamePage({
@@ -2492,13 +2494,11 @@ function init() {
         onCloseRequest: () => closeLeaderboardModal(),
     });
 
-    applySettingsToUi();
-    setCustomOpen(settings.stage === null);
+    setup = createSetupSteps(settingsPanel, { path: setupPath(), alert: startHint, onStep: onSetupStep });
+    mountSamples();
     wireSettingsControls();
-    if (loadAbacusActive()) {
-        setAbacusMode(true);
-        applySettingsToUi();
-    }
+    abacusChosen = loadAbacusActive();
+    applySettingsToUi();
     wireAnswerControls();
     wireAdvanceControls();
     wireViewControls();
@@ -2538,15 +2538,11 @@ function init() {
         window.addEventListener('resize', scheduleFit);
     }
 
-    if (typeof ResizeObserver !== 'undefined' && footEl && appRoot) {
-        new ResizeObserver(() => {
-            appRoot.style.setProperty('--ma-foot-reserve', `${Math.ceil(footEl.getBoundingClientRect().height)}px`);
-        }).observe(footEl);
-    }
-
     updateHighScoreDisplay();
     initLeaderboard();
     showSettings();
+    if (!returning && !abacusChosen) setup.go('mode', { focus: false });
+    if (abacusChosen) setAbacusMode(true);
     updateVolumeControls();
     fitStage();
 
