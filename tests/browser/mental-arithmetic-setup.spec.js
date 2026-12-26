@@ -252,6 +252,22 @@ test.describe('mental arithmetic setup: the start', () => {
         await page.locator('#ma-countdown').waitFor();
     });
 
+    test('a page scrolled to the text shows the next screen from its top', async ({ page }) => {
+        await open(page, { settings: STAGE });
+        const top = () => page.evaluate(() => scrollY);
+        const press = (selector) => page.evaluate((target) => {
+            scrollTo(0, 150);
+            document.querySelector(target).click();
+        }, selector);
+
+        await press('#ma-start-btn');
+        await expect(page.locator('#ma-countdown')).toBeVisible();
+        await expect.poll(top).toBe(0);
+        await press('#ma-back-abort');
+        await at(page, 'stage');
+        await expect.poll(top).toBe(0);
+    });
+
     test('a used-up guest limit keeps the last step, holds the start and calls the sign-up window', async ({ page }) => {
         await open(page, {
             settings: STAGE,

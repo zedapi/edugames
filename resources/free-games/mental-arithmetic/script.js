@@ -958,6 +958,7 @@ function mountSamples() {
 // the pinned counter and the identity control.
 function setScreen(name) {
     if (appRoot) {
+        if (appRoot.dataset.screen !== name) window.scrollTo?.(0, 0);
         appRoot.dataset.screen = name;
         // The play screen describes the running session, the settings screen the chips.
         appRoot.dataset.method = name === 'play' && session ? session.method : settings.method;

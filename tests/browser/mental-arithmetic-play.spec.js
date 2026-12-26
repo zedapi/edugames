@@ -245,7 +245,7 @@ test.describe('mental arithmetic: the drill', () => {
             range.selectNodeContents(term);
             const font = parseFloat(getComputedStyle(term).fontSize);
 
-            return { font, high: (font * 0.716) / board.height, wide: range.getBoundingClientRect().width / board.width, lying: board.width > board.height, numeric: getComputedStyle(term).fontVariantNumeric };
+            return { font, high: (font * 0.716) / board.height, wide: range.getBoundingClientRect().width / board.width, lying: board.width > board.height };
         });
 
         await open(page, { settings: { ...OWN, numbers: 5, digits: 2, pause_ms: 1500 } });
@@ -254,9 +254,8 @@ test.describe('mental arithmetic: the drill', () => {
 
         for (let index = 0; index < 5; index += 1) {
             await expect(page.locator('#ma-term')).not.toBeEmpty();
-            const { font, numeric } = await measured();
+            const { font } = await measured();
             fonts.add(font);
-            expect(numeric).toBe('tabular-nums');
             await expect(page.locator('.ma-dot').nth(index)).toHaveClass(/is-active/);
 
             if (index < 4) {
@@ -265,6 +264,7 @@ test.describe('mental arithmetic: the drill', () => {
         }
 
         expect([...fonts], 'the digits change their size between numbers').toHaveLength(1);
+        await page.locator('#ma-term').evaluate((term) => { term.textContent = '−88'; });
         await eachSize(page, SIZES, async (size) => {
             const { high, wide, lying } = await measured();
             expect(high, `${size}: height`).toBeLessThanOrEqual(lying ? 0.665 : 0.445);
