@@ -168,17 +168,21 @@ test.describe('tug of war on a phone held sideways', () => {
         });
     }
 
-    for (const [width, height] of [[568, 320], [667, 375], [800, 360]]) {
-        test(`keeps the notice about saving off the actions at ${width}x${height}`, async ({ page }) => {
+    for (const [width, height] of [[568, 320], [640, 360], [667, 375], [740, 360], [800, 360], [878, 412]]) {
+        test(`keeps the notice about saving off the actions, which stand still, at ${width}x${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openRound(page);
             await winRound(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await page.waitForTimeout(500);
+            const actions = await box(page, '#winnerDisplay .game-result__actions');
             await page.evaluate(() => {
-                window.i18n.selectLanguage('de');
+                document.getElementById('winnerSaveNoticeText').textContent = window.i18n.t('resultSaveBlocked');
                 document.getElementById('winnerSaveNotice').hidden = false;
             });
             await page.waitForTimeout(500);
             const notice = await box(page, '#winnerSaveNotice');
+            expect(await box(page, '#winnerDisplay .game-result__actions')).toEqual(actions);
 
             for (const part of ['.game-result__summary', '.game-result__actions']) {
                 expect(apart(notice, await box(page, `#winnerDisplay ${part}`)), part).toBe(true);
