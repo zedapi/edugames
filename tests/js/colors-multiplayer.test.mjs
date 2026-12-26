@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { MAX_LEVEL, PLAYER_BONUS_MS, PLAYER_TIME_MS, extendPlayerTime, fitGridSide, nextLevel } from '../../resources/free-games/colors/core.js';
 import { rankPanels } from '../../resources/free-games/shared/game-core.js';
-import { isSmallScreen, normalizeSelection } from '../../resources/free-games/colors/multiplayer-settings.js';
 
 const panel = (name, score, level, wrongTaps) => ({ name, score, level, wrongTaps });
 
@@ -78,27 +77,6 @@ describe('colors multiplayer tile floor', () => {
 
     it('draws the level side when the box is not measurable yet', () => {
         assert.equal(fitGridSide(6, 0, 0, { inset: 12, gap: 4 }), 5);
-    });
-});
-
-describe('colors multiplayer settings', () => {
-    it('treats a screen under 640 wide or 480 high as small', () => {
-        assert.equal(isSmallScreen(639, 900), true);
-        assert.equal(isSmallScreen(1200, 479), true);
-        assert.equal(isSmallScreen(640, 480), false);
-    });
-
-    it('falls back to single player, 2 minutes and empty names for bad stored data', () => {
-        assert.deepEqual(normalizeSelection({ count: 9, minutes: 4, names: [1, 'x'.repeat(30)] }), {
-            count: 1,
-            minutes: 2,
-            names: ['', 'x'.repeat(20), '', ''],
-        });
-        assert.deepEqual(normalizeSelection({ count: '3', minutes: 5, names: ['A', 'B'] }), {
-            count: 3,
-            minutes: 5,
-            names: ['A', 'B', '', ''],
-        });
     });
 });
 

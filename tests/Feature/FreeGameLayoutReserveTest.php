@@ -1,17 +1,12 @@
 <?php
 
-/**
- * Both assertions guard a one-token markup state whose only symptom is a layout
- * shift. Measured on 2026-09-07 under the 4x CPU / Slow-4G mobile profile:
- * CLS 0.4477 before, 0.000 after, on `/uz/games/colors` and `/uz/games/memory`.
- */
-it('renders the play area unhidden so the board reserves its square', function (string $game): void {
+it('serves the setup window in the page and the play area out of its way', function (string $game): void {
     $html = $this->get('/uz/games/'.$game)->assertOk()->getContent();
 
-    // showStartState() removes this class on load anyway, so shipping it hidden
-    // only delays the board's box until the module runs — 320px of shift.
-    expect($html)->toContain('<div class="game-play" id="game-play">')
-        ->and($html)->not->toContain('<div class="game-play hidden" id="game-play">');
+    expect($html)->toMatch('/<div[^>]*class="[^"]*setup-steps[^"]*"[^>]*id="'.$game.'-setup"/')
+        ->and($html)->toMatch('/name="mp-mode"[^>]*value="solo"[^>]*checked/')
+        ->and($html)->toMatch('/<div class="game-stage" id="'.$game.'-stage" hidden>/')
+        ->and($html)->toMatch('/<div class="match-stage" id="mp-stage" hidden>/');
 })->with(['colors', 'memory']);
 
 it('reserves the leaderboard loading line in a slot the script never toggles', function (string $game): void {

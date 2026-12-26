@@ -18,12 +18,13 @@ beforeEach(function (): void {
 const MULTIPLAYER_MARKERS = [
     'name="mp-count"',
     'name="mp-minutes"',
-    'data-mp-duration',
+    'data-setup-step="match"',
     'data-mp-names',
     'data-mp-name-row',
     'id="mp-stage"',
     'id="mp-stop"',
     'id="mp-countdown"',
+    'id="mp-scores"',
     'id="mp-stop-modal"',
     'id="mpResultWindow"',
 ];
@@ -62,13 +63,22 @@ function multiplayerPage(object $test, string $game, ?User $user = null): string
     return $request->get('/uz/games/'.$game)->assertOk()->getContent();
 }
 
+function togetherOption(string $html): string
+{
+    preg_match('/<input[^>]*name="mp-mode"[^>]*value="together"[^>]*>/', $html, $option);
+
+    return $option[0] ?? '';
+}
+
 function expectMultiplayerMarkup(string $html): void
 {
     foreach (MULTIPLAYER_MARKERS as $marker) {
         expect($html)->toContain($marker);
     }
 
-    expect($html)->not->toContain(e(__('games.free_games.multiplayer.plus_only', [], 'uz')));
+    expect(togetherOption($html))->not->toBe('')
+        ->and(togetherOption($html))->not->toMatch('/\sdisabled[\s=>]/')
+        ->and($html)->not->toContain(__('games.free_games.multiplayer.plus_action', [], 'uz'));
 }
 
 function expectNoMultiplayerMarkup(string $html): void
@@ -76,6 +86,8 @@ function expectNoMultiplayerMarkup(string $html): void
     foreach (MULTIPLAYER_MARKERS as $marker) {
         expect($html)->not->toContain($marker);
     }
+
+    expect(togetherOption($html))->toMatch('/\sdisabled[\s=>]/');
 
     $link = '<a href="/uz/pricing">'.e(__('games.free_games.multiplayer.plus_action', [], 'uz')).'</a>';
 

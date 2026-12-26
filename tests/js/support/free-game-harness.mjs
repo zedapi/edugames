@@ -115,6 +115,10 @@ export function createDom(nodes) {
             removeAttribute(name) {
                 delete this.attributes[name];
             },
+            toggleAttribute(name, on) {
+                if (on) this.attributes[name] = '';
+                else delete this.attributes[name];
+            },
             hasAttribute(name) {
                 return name in this.attributes;
             },
@@ -195,8 +199,10 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
-        .map((name) => `resources/free-games/${game}/${name}.js`)
+    const core = [
+        ...['stage', 'panels', 'match-stage', 'match-session', 'boards-setup'].map((name) => `resources/free-games/shared/${name}.js`),
+        ...['core', 'multiplayer', 'stages', 'abacus', 'abacus-screen'].map((name) => `resources/free-games/${game}/${name}.js`),
+    ]
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)
         .join('\n');

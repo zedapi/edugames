@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
 import {
-    awaitMatchResult, awaitResult, flagRound, loseRound, openFreeGame, shortFlagRound, startMatch, startRound, tapColor,
+    awaitMatchResult, awaitResult, chooseMatch, flagRound, loseRound, openFreeGame, shortFlagRound, startMatch, startRound, tapColor,
 } from './support/free-game-round.mjs';
 
 const WINDOW = '#resultWindow';
@@ -286,7 +286,7 @@ test.describe('free games: the end of a round', () => {
     for (const game of ['colors', 'memory']) {
         test(`${game} names the places of several players and leads to a new round or a new setup`, async ({ page }) => {
             await openFreeGame(page, { game, locale: 'de', size: [1366, 768] });
-            await page.locator('.mp-chip:has(input[name="mp-count"][value="2"])').click();
+            await chooseMatch(page);
             await page.locator('#mp-name-1').fill('Ada');
             await page.locator('#mp-name-2').fill('Bek');
             await startMatch(page);
@@ -303,7 +303,7 @@ test.describe('free games: the end of a round', () => {
             await page.setViewportSize({ width: 1366, height: 768 });
             await page.locator('#mp-result-again').click();
             await expect(page.locator(MATCH)).toBeHidden();
-            await expect(page.locator('.mp-panel')).toHaveCount(2);
+            await expect(page.locator('.match-panel')).toHaveCount(2);
             await awaitMatchResult(page);
             await page.locator('#mp-result-setup').click();
             await expect(page.locator(MATCH)).toBeHidden();
