@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import { openRound } from './support/tug-round.mjs';
 
 /**
- * On an upright phone a question picture takes the width of its card, short answers stand two by
- * two under it, and nothing of this is left behind when the picture or the phone position goes.
+ * On an upright phone or tablet a question picture takes the width of its card, short answers stand
+ * two by two under it, and nothing of this is left behind when the picture or the position goes.
  */
 const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fd6"/></svg>`;
 const inline = (width, height) => `data:image/svg+xml,${encodeURIComponent(svg(width, height))}`;
@@ -20,6 +20,7 @@ const LONG = ['Warum sind Tag und Nacht gleich lang?', [
     'Der Mond verdeckt dann einen Teil des Sonnenlichts 123456789',
     'Die Erde dreht sich dann langsamer um ihre Achse 12345678901',
 ]];
+const THREE = ['Rasmdagi shakl qaysi?', ['Uchburchak', 'Kvadrat', 'Doira']];
 const SHORT = ['Rasmda nima bor?', ['Olma', 'Nok', "Olxo'ri", 'Uzum']];
 
 const hash = (text) => {
@@ -47,6 +48,7 @@ const panels = (page) => page.locator('.calculator-panel').evaluateAll((all) => 
 
     return {
         picture: image.getAttribute('src') ? Math.floor(Math.min(image.clientHeight, image.clientWidth / ratio)) : 0,
+        question: Number.parseFloat(getComputedStyle(box.querySelector('span')).fontSize),
         layout: keypad.dataset.layout,
         columns: new Set(buttons.map((button) => button.offsetLeft)).size,
         row: Math.min(...buttons.map((button) => button.offsetHeight)),
@@ -76,7 +78,7 @@ const state = (page) => page.locator('.calculator-panel').evaluateAll((all) => a
         image: box.querySelector('img').offsetHeight,
         question: getComputedStyle(box.querySelector('span')).fontSize,
         layout: keypad.dataset.layout,
-        tight: keypad.hasAttribute('data-tight'),
+        badges: [...keypad.querySelectorAll('.quiz-btn')].filter((button) => getComputedStyle(button, '::before').display !== 'none').length,
         keypadStyle: keypad.getAttribute('style'),
         buttons: [...keypad.querySelectorAll('.quiz-btn')].map((button) => {
             const label = button.querySelector('.quiz-btn-text');
@@ -115,7 +117,7 @@ for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
                     expect(panel.picture).toBeGreaterThanOrEqual(floor);
                     expect(panel.row).toBeGreaterThanOrEqual(44);
                     expect(panel.fonts).toHaveLength(1);
-                    expect(panel.fonts[0]).toBeGreaterThanOrEqual(14);
+                    expect(panel.fonts[0]).toBeGreaterThanOrEqual(16);
                 }
             });
         }
@@ -142,7 +144,7 @@ for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
             test(`${name} answers stand in one column`, async ({ page }) => {
                 await play(page, [[['Rasmdagi shakl qaysi?', options], WIDE]]);
 
-                for (const panel of await bothPanels(page, { layout: 'stack', columns: 1 })) {
+                for (const panel of await bothPanels(page, { layout: 'stack', columns: 1, badges: 0 })) {
                     expect(panel.picture).toBeGreaterThanOrEqual(floor);
                     expect(panel.row).toBeGreaterThanOrEqual(44);
                 }
@@ -158,6 +160,86 @@ for (const [width, height, floor] of [[360, 640, 80], [390, 844, 90]]) {
         });
     });
 }
+
+test.describe('412x915', () => {
+    test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
+
+    test('a phrase that fits two by two only below 16px stands in one column, larger', async ({ page }) => {
+        await play(page, [[PIZZA, WIDE]]);
+
+        for (const panel of await bothPanels(page, { layout: 'stack', columns: 1, badges: 0 })) {
+            expect(panel.picture).toBeGreaterThanOrEqual(99);
+            expect(panel.fonts[0]).toBeGreaterThanOrEqual(20);
+        }
+    });
+});
+
+test.describe('768x1024', () => {
+    test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+
+    for (const [name, question] of [['an 84-character question', TRIP], ['a counting question', COUNT], ['a phrase', PIZZA]]) {
+        test(`${name} has a picture at least 150px high over answers two by two`, async ({ page }) => {
+            await play(page, [[question, WIDE]]);
+
+            for (const panel of await bothPanels(page, { layout: 'pairs', columns: 2, badges: 0 })) {
+                expect(panel.picture).toBeGreaterThanOrEqual(150);
+                expect(panel.row).toBeGreaterThanOrEqual(56);
+                expect(panel.fonts[0]).toBeGreaterThanOrEqual(16);
+            }
+        });
+    }
+
+    test('four long answers stand in one column under a picture at least 110px high', async ({ page }) => {
+        await play(page, [[LONG, WIDE]]);
+
+        for (const panel of await bothPanels(page, { layout: 'stack', columns: 1, badges: 0 })) {
+            expect(panel.question).toBeGreaterThanOrEqual(16);
+            expect(panel.picture).toBeGreaterThanOrEqual(110);
+            expect(panel.row).toBeGreaterThanOrEqual(56);
+            expect(panel.fonts[0]).toBeGreaterThanOrEqual(18);
+        }
+    });
+
+    test('a short question keeps its size when the picture is only a little short of its width', async ({ page }) => {
+        await play(page, [[THREE, WIDE]]);
+
+        for (const panel of await bothPanels(page, { layout: 'stack', columns: 1, badges: 0 })) {
+            expect(panel.question).toBeGreaterThanOrEqual(18);
+            expect(panel.picture).toBeGreaterThanOrEqual(160);
+        }
+    });
+
+    test('a portrait picture leaves the rows their height', async ({ page }) => {
+        await play(page, [[SHORT, TALL]]);
+
+        for (const panel of await bothPanels(page, { layout: 'pairs' })) {
+            expect(panel.picture).toBeGreaterThanOrEqual(150);
+            expect(panel.row).toBeGreaterThanOrEqual(56);
+        }
+    });
+
+    test('a tablet turned sideways and back is drawn as in a fresh round', async ({ page }) => {
+        await play(page, [[TRIP, WIDE]]);
+        await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+        await page.waitForTimeout(900);
+        const expected = await state(page);
+        expect(expected.map(({ layout }) => layout)).toEqual(['pairs', 'pairs']);
+
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await page.waitForTimeout(900);
+
+        for (const panel of await state(page)) {
+            expect(panel).toMatchObject({ picture: null, boxStyle: expect.not.stringContaining('--picture-height') });
+            expect(panel.layout).not.toBe('pairs');
+            expect(panel.keypadStyle ?? '').not.toContain('--quiz-row-min');
+        }
+
+        await page.setViewportSize({ width: 768, height: 1024 });
+        await page.waitForTimeout(900);
+
+        expect(await state(page)).toEqual(expected);
+    });
+});
 
 test.describe('390x844, a picture that changes', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

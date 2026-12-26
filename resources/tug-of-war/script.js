@@ -25,13 +25,25 @@ const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
 const TIGHT_OPTION_FONT = { min: 9, readable: 14, max: 16 };
 const LARGE_OPTION_FONT = { min: 9, readable: 16, max: 20 };
 const FINGER_TARGET_PX = 48;
-const PICTURE_PANEL = {
-  ratio: 8 / 5,
+const UPRIGHT_TABLET_QUERY =
+  "(orientation: portrait) and (min-width: 481px) and (max-width: 1024px)";
+const PICTURE_RATIO = 8 / 5;
+const PICTURE_SHARE_FOR_TEXT = 0.8;
+const PICTURE_PHONE = {
   minHeight: 64,
   row: 44,
   tightRow: 36,
   question: { min: 11, max: 16 },
-  option: { forced: 9, min: 12, readable: 14, max: 20 },
+  pairs: { readable: 16, max: 24 },
+  column: { forced: 9, min: 12, readable: 14, max: 24 },
+};
+const PICTURE_TABLET = {
+  minHeight: 80,
+  row: 56,
+  tightRow: 56,
+  question: { min: 16, max: null },
+  pairs: { readable: 16, max: 28 },
+  column: { forced: 12, min: 16, readable: 20, max: 24 },
 };
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
@@ -4329,6 +4341,10 @@ class TugOfWarGame {
     return window.matchMedia?.(SIDEWAYS_PHONE_QUERY).matches ?? false;
   }
 
+  isUprightTablet() {
+    return window.matchMedia?.(UPRIGHT_TABLET_QUERY).matches ?? false;
+  }
+
   hasPicturePanel(side) {
     const boxEl = this.elements[`${side}ProblemBox`];
     const image = this.elements[`${side}ProblemImage`];
@@ -4337,7 +4353,7 @@ class TugOfWarGame {
       boxEl?.dataset.hasImage === "true" &&
       Boolean(image?.getAttribute("src")) &&
       !this.isMathMode() &&
-      this.isUprightPhone() &&
+      (this.isUprightPhone() || this.isUprightTablet()) &&
       !this.isSidewaysPhone()
     );
   }
@@ -4352,7 +4368,6 @@ class TugOfWarGame {
     if (!keypadEl) return;
 
     keypadEl.style.removeProperty("--quiz-row-min");
-    keypadEl.removeAttribute("data-tight");
     if (keypadEl.dataset.layout === "pairs") delete keypadEl.dataset.layout;
   }
 
@@ -4369,13 +4384,19 @@ class TugOfWarGame {
 
     boxEl.dataset.picture = "";
     SIDEWAYS_KEYPAD_PROPS.forEach((name) => keypadEl.style.removeProperty(name));
-    keypadEl.removeAttribute("data-tight");
     buttons.forEach((btn) => btn.classList.remove("quiz-btn--compact", "quiz-btn--dense"));
     labels.forEach((label) => label.classList.remove("is-force-wrap"));
 
     if (!boxEl.offsetHeight) return true;
 
     keypadEl.dataset.layout = "pairs";
+    const sizes = this.isUprightPhone() ? PICTURE_PHONE : PICTURE_TABLET;
+    const { row, tightRow, pairs, column } = sizes;
+    textEl.style.fontSize = "";
+    const question = {
+      min: sizes.question.min,
+      max: sizes.question.max ?? Math.floor(parseFloat(window.getComputedStyle(textEl).fontSize)),
+    };
     const boxStyle = window.getComputedStyle(boxEl);
     const keypadStyle = window.getComputedStyle(keypadEl);
     const buttonStyle = window.getComputedStyle(buttons[0]);
@@ -4388,31 +4409,32 @@ class TugOfWarGame {
     const ratio =
       image.complete && image.naturalWidth && image.naturalHeight
         ? image.naturalWidth / image.naturalHeight
-        : PICTURE_PANEL.ratio;
+        : PICTURE_RATIO;
     const natural = Math.floor(width / ratio);
-    const wanted = Math.min(natural, Math.floor(width / PICTURE_PANEL.ratio));
-    const least = Math.min(natural, PICTURE_PANEL.minHeight);
+    const wanted = Math.min(natural, Math.floor(width / PICTURE_RATIO));
+    const least = Math.min(natural, sizes.minHeight);
     const available =
       boxEl.parentElement.clientHeight -
       sum(boxStyle, "marginTop", "marginBottom", "paddingTop", "paddingBottom", "rowGap");
 
+    const heightOf = (element) => Math.ceil(parseFloat(window.getComputedStyle(element).height));
     const textTooWide = () => textEl.scrollWidth > textEl.clientWidth + 1;
     const roomBesideQuestion = (px) => {
       textEl.classList.remove("is-force-wrap");
       textEl.style.fontSize = `${px}px`;
-      if (px === PICTURE_PANEL.question.min && textTooWide()) {
+      if (px === question.min && textTooWide()) {
         textEl.classList.add("is-force-wrap");
       }
 
-      return available - textEl.offsetHeight;
+      return available - heightOf(textEl);
     };
     const fitsRow = (label, rowPx, maxLines) => {
       const lineHeight = parseFloat(window.getComputedStyle(label).lineHeight);
 
       return (
-        label.offsetHeight + chrome <= rowPx &&
+        heightOf(label) + chrome <= rowPx &&
         label.scrollWidth <= label.clientWidth + 1 &&
-        (!maxLines || label.offsetHeight <= maxLines * lineHeight + 1)
+        (!maxLines || heightOf(label) <= maxLines * lineHeight + 1)
       );
     };
     const fitLabels = (minPx, maxPx, rowPx, maxLines = 0) =>
@@ -4424,12 +4446,12 @@ class TugOfWarGame {
         return labels.every((label) => fitsRow(label, rowPx, maxLines));
       });
 
-    const { row, tightRow, option, question } = PICTURE_PANEL;
     let rows = 2;
     let rowMin = row;
-    let font = buttons.length === 4 ? fitLabels(option.readable, option.readable, row, 2) : null;
+    let font = buttons.length === 4 ? fitLabels(pairs.readable, pairs.readable, row, 2) : null;
+    const isColumn = !font;
 
-    if (!font) {
+    if (isColumn) {
       keypadEl.dataset.layout = "stack";
       rows = buttons.length;
 
@@ -4437,48 +4459,46 @@ class TugOfWarGame {
       const rowMax = Math.floor((room - least) / rows);
       const rowBesideWanted = Math.floor((room - wanted) / rows);
 
-      keypadEl.setAttribute("data-tight", "");
       const keepsPicture =
-        rowBesideWanted >= row && fitLabels(option.min, option.readable, rowBesideWanted);
+        rowBesideWanted >= row && fitLabels(column.min, column.readable, rowBesideWanted);
       let rowAt = rowMax < row ? Math.max(tightRow, rowMax) : rowMax;
       if (keepsPicture) rowAt = rowBesideWanted;
 
       font =
-        fitLabels(option.min, option.readable, rowAt) ??
-        fitLabels(option.forced, option.min, rowAt);
+        fitLabels(column.min, column.readable, rowAt) ??
+        fitLabels(column.forced, column.min, rowAt);
       if (!font) {
         labels.forEach((label) => {
           label.classList.toggle("is-force-wrap", !fitsRow(label, rowAt));
         });
-        font = fitLabels(option.forced, option.min, rowAt) ?? option.forced;
+        font = fitLabels(column.forced, column.min, rowAt) ?? column.forced;
       }
 
       rowMin = Math.max(
         Math.min(row, rowAt),
-        ...labels.map((label) => label.offsetHeight + chrome),
+        ...labels.map((label) => heightOf(label) + chrome),
       );
     }
 
     const keypadHeight = rows * rowMin + (rows - 1) * rowGap + keypadPad;
-    const questionPx =
+    const largestQuestion = (height) =>
       this.largestFontPx(
         question.min,
         question.max,
-        (px) => roomBesideQuestion(px) - keypadHeight >= wanted && !textTooWide(),
-      ) ?? question.min;
+        (px) => roomBesideQuestion(px) - keypadHeight >= height && !textTooWide(),
+      );
+    const questionPx =
+      largestQuestion(wanted) ??
+      largestQuestion(Math.max(least, wanted * PICTURE_SHARE_FOR_TEXT)) ??
+      question.min;
     const room = roomBesideQuestion(questionPx) - keypadHeight;
 
     boxEl.style.setProperty("--picture-height", `${Math.min(natural, Math.max(least, room))}px`);
     keypadEl.style.setProperty("--quiz-row-min", `${rowMin}px`);
 
     const rowPx = Math.min(...buttons.map((btn) => btn.offsetHeight));
-    const grown = (font >= option.min && fitLabels(font, option.max, rowPx)) || font;
-
-    if (keypadEl.hasAttribute("data-tight")) {
-      keypadEl.removeAttribute("data-tight");
-      if (!fitLabels(grown, grown, rowPx)) keypadEl.setAttribute("data-tight", "");
-    }
-
+    const cap = isColumn ? column.max : pairs.max;
+    const grown = (font >= column.min && fitLabels(font, cap, rowPx)) || font;
     labels.forEach((label) => {
       label.style.fontSize = `${grown}px`;
     });
