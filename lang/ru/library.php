@@ -6,6 +6,8 @@ return [
     'seo' => [
         'index_title' => 'Библиотека - EduGames.uz',
         'index_description' => 'Учебники, рабочие тетради и справочники, которые можно читать в браузере.',
+        'book_description' => ':title: :facts. Читайте онлайн в браузере.',
+        'pages' => ':count страница|:count страницы|:count страниц',
     ],
     'filters' => [
         'toggle' => 'Фильтры',

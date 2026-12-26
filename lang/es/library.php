@@ -6,6 +6,8 @@ return [
     'seo' => [
         'index_title' => 'Biblioteca - EduGames.uz',
         'index_description' => 'Libros de texto, cuadernos de ejercicios y obras de consulta para leer en el navegador.',
+        'book_description' => ':title: :facts. Léalo en línea en el navegador.',
+        'pages' => ':count página|:count páginas',
     ],
     'filters' => [
         'toggle' => 'Filtros',
