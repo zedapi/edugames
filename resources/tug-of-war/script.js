@@ -23,6 +23,7 @@ const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
 const TIGHT_OPTION_FONT = { min: 9, readable: 14, max: 16 };
+const LARGE_OPTION_FONT = { min: 9, readable: 16, max: 20 };
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
   "--quiz-option-min-font",
@@ -4186,6 +4187,8 @@ class TugOfWarGame {
     const buttons = Array.from(keypadEl.querySelectorAll(".quiz-btn"));
     if (!buttons.length) return;
 
+    keypadEl.removeAttribute("data-wide");
+
     if (this.isSidewaysPhone()) {
       this.fitSidewaysPanel(side, keypadEl, buttons);
       return;
@@ -4194,13 +4197,53 @@ class TugOfWarGame {
     keypadEl.removeAttribute("data-tight");
     keypadEl.dataset.layout = this.resolveQuizOptionLayout(keypadEl, buttons);
 
-    if (this.fitOptionLabels(keypadEl, buttons) || !this.isUprightPhone()) return;
+    const { whole, smallest, isDense } = this.fitOptionLabels(keypadEl, buttons);
+
+    if (!this.isUprightPhone()) {
+      const { readable, max } = LARGE_OPTION_FONT;
+      if (!whole || smallest < (isDense ? max : readable)) {
+        this.fitLargeOptions(keypadEl, buttons);
+      }
+      return;
+    }
+
+    if (whole && smallest >= TIGHT_OPTION_FONT.readable) return;
 
     keypadEl.setAttribute("data-tight", "");
-    this.fitOptionLabels(keypadEl, buttons, true);
+    this.fitOptionLabels(keypadEl, buttons, TIGHT_OPTION_FONT);
   }
 
-  fitOptionLabels(keypadEl, buttons, tight = false) {
+  fitLargeOptions(keypadEl, buttons) {
+    if (keypadEl.querySelector(".quiz-formula-inline, .quiz-formula-block")) return;
+
+    const { whole, smallest } = this.fitLargeLayout(keypadEl, buttons);
+    if (whole && smallest >= LARGE_OPTION_FONT.readable) return;
+
+    keypadEl.setAttribute("data-wide", "");
+    this.fitOptionLabels(keypadEl, buttons, LARGE_OPTION_FONT);
+  }
+
+  fitLargeLayout(keypadEl, buttons) {
+    const { layout } = keypadEl.dataset;
+    const { gridTemplateColumns } = window.getComputedStyle(keypadEl);
+    const fit = (name) => {
+      keypadEl.dataset.layout = name;
+
+      return this.fitOptionLabels(keypadEl, buttons, LARGE_OPTION_FONT);
+    };
+
+    if (this.countGridTracks(gridTemplateColumns) === 1) return fit(layout);
+
+    const column = fit("stack");
+    if (column.whole && column.smallest >= LARGE_OPTION_FONT.readable) return column;
+
+    const grid = fit(layout);
+    if (!column.whole || (grid.whole && grid.smallest >= column.smallest)) return grid;
+
+    return fit("stack");
+  }
+
+  fitOptionLabels(keypadEl, buttons, font = null) {
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
     keypadEl.style.setProperty("--quiz-option-font", `${metrics.fontPx}px`);
     keypadEl.style.setProperty("--quiz-option-min-font", `${metrics.minFontPx}px`);
@@ -4210,9 +4253,9 @@ class TugOfWarGame {
     keypadEl.style.setProperty("--quiz-option-badge", `${metrics.badgePx}px`);
     keypadEl.style.setProperty("--quiz-option-badge-font", `${metrics.badgeFontPx}px`);
 
-    const { min, readable, max } = TIGHT_OPTION_FONT;
-    const minPx = tight ? min : metrics.minFontPx;
-    const growTo = tight ? Math.max(metrics.fontPx, max) : null;
+    const minPx = font?.min ?? metrics.minFontPx;
+    const growTo = font && Math.max(metrics.fontPx, font.max);
+    let smallest = Infinity;
     let whole = keypadEl.scrollHeight <= keypadEl.clientHeight + 1;
 
     buttons.forEach((btn) => {
@@ -4221,10 +4264,11 @@ class TugOfWarGame {
       const label = btn.querySelector(".quiz-btn-text") || btn;
       this.fitTextToBox(label, btn, minPx, growTo);
       const px = parseFloat(label.style.fontSize) || metrics.fontPx;
-      whole &&= px >= readable && !label.classList.contains("is-force-wrap");
+      smallest = Math.min(smallest, px);
+      whole &&= !label.classList.contains("is-force-wrap");
     });
 
-    return whole;
+    return { whole, smallest, isDense: metrics.isDense };
   }
 
   refitWhenFormulasRender() {

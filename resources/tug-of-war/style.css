@@ -1570,6 +1570,10 @@ body[data-game-mode="math"] .compare-btn[data-compare=">"] {
   flex-shrink: 0;
 }
 
+.quiz-keypad[data-wide] .quiz-btn::after {
+  display: none;
+}
+
 .quiz-keypad[data-option-count="2"] {
   grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
   align-content: stretch;
