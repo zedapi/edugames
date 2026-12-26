@@ -107,6 +107,18 @@ describe('the queue of a flags round', () => {
         assert.equal(queue.number, 4);
     });
 
+    for (const broken of [2, 3, 5]) {
+        it(`finishes a round of every flag with ${broken} pictures that never come`, () => {
+            keepOrder();
+            const codes = CODES.filter((_, index) => index % 30 === 10).slice(0, broken);
+            const seen = play(createFlagQueue(FLAGS, FLAGS.length), (code) => codes.includes(code));
+            const ending = (outcome) => seen.filter((entry) => entry.endsWith(`:${outcome}`)).length;
+
+            assert.deepEqual([ending('stopped'), ending('later'), ending('unanswered')], [0, broken, broken]);
+            assert.equal(seen.filter((entry) => !entry.includes(':')).length, FLAGS.length - broken);
+        });
+    }
+
     it('lets a flag that comes on the second try be answered', () => {
         keepOrder();
         const queue = createFlagQueue(some('uz', 'jp', 'br', 'ca'), 4);
@@ -117,6 +129,7 @@ describe('the queue of a flags round', () => {
     it('stops at three failures in a row, and only in a row', () => {
         keepOrder();
         assert.deepEqual(play(createFlagQueue(FLAGS, 20), () => true).map((entry) => entry.split(':')[1]), ['later', 'later', 'stopped']);
+        assert.deepEqual(play(createFlagQueue(FLAGS, FLAGS.length), (code) => CODES.indexOf(code) >= 90).slice(90).map((entry) => entry.split(':')[1]), ['later', 'later', 'stopped']);
 
         let turn = 0;
         const seen = play(createFlagQueue(FLAGS, 20), () => {

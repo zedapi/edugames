@@ -57,16 +57,17 @@ export function createFlagQueue(flags, total) {
         pass,
         fail() {
             const flag = waiting[0];
-            failures += 1;
-
-            if (failures === FAILURES_TO_STOP) {
-                return 'stopped';
-            }
 
             if (failedBefore.has(flag.code)) {
                 pass();
 
                 return 'unanswered';
+            }
+
+            failures += 1;
+
+            if (failures === FAILURES_TO_STOP) {
+                return 'stopped';
             }
 
             failedBefore.add(flag.code);

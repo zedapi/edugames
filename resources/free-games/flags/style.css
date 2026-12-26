@@ -11,6 +11,25 @@
     width: min(760px, 100%);
 }
 
+.flags-strip {
+    display: flex;
+    flex: none;
+    gap: 14px;
+}
+
+.flags-strip img {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    box-shadow: 0 0 0 1px rgb(16 24 40 / 0.2);
+    user-select: none;
+}
+
+.dark .flags-strip img {
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28);
+}
+
 .flags-counts {
     --setup-cols: 4;
 }
@@ -261,6 +280,16 @@
     background: var(--color-error-600);
 }
 
+.flags-options[data-state="waiting"] .flag-option {
+    animation: flags-dim 0.15s 0.2s both;
+}
+
+@keyframes flags-dim {
+    to {
+        opacity: 0.45;
+    }
+}
+
 .flags-options[data-state="revealed"] .flag-option:not(.is-correct, .is-wrong) {
     opacity: 0.5;
 }
@@ -351,8 +380,12 @@
 }
 
 .flags-stopped .setup-steps__main:focus-visible {
-    outline: 3px solid var(--color-brand-300);
+    outline: 3px solid var(--color-brand-500);
     outline-offset: 2px;
+}
+
+.dark .flags-stopped .setup-steps__main:focus-visible {
+    outline-color: var(--color-brand-300);
 }
 
 @container game-stage (max-aspect-ratio: 1 / 1) {
@@ -446,6 +479,18 @@
     }
 }
 
+@media (min-width: 640px) and (max-height: 639.98px), (min-width: 640px) and (max-width: 767.98px) and (max-height: 799.98px) {
+    .flags-strip {
+        display: none;
+    }
+}
+
+@container setup-steps (height < 560px) {
+    .flags-strip {
+        display: none;
+    }
+}
+
 @container setup-steps (width < 640px) and (height >= 480px) {
     .flags-counts .flags-count {
         justify-content: center;
@@ -490,6 +535,7 @@
     display: none;
 }
 
+.free-game-app[data-screen="play"] .flags-stat--total,
 .free-game-app[data-screen="settings"] .flags-stat--correct,
 .free-game-app[data-screen="settings"] .flags-stat--record {
     display: none;
@@ -526,5 +572,11 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 340px) {
+    .free-game-page[data-game="flags"] .game-result__message {
+        display: none;
     }
 }

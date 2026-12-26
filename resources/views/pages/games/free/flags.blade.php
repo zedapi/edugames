@@ -15,6 +15,8 @@
         50 => __('games.free_games.flags.count_extended'),
         200 => __('games.free_games.flags.count_marathon'),
     ];
+    $stripFlags = ['uz' => [100, 50], 'jp' => [75, 50], 'br' => [100, 70], 'ke' => [75, 50], 'ca' => [100, 50]];
+    $pictures = array_column($flagDataset, 'image', 'code');
     $initialQuestionCount = $questionCounts[0] ?? 20;
     $seo = [
         'title' => $title.' - EduGames.uz',
@@ -103,7 +105,7 @@
                     <x-menu.icon name="chevron-left" aria-hidden="true" />
                 </a>
 
-                <x-games.play-topbar-pill icon="hashtag" :label="__('games.free_games.flags.total')">
+                <x-games.play-topbar-pill class="flags-stat flags-stat--total" icon="hashtag" :label="__('games.free_games.flags.total')">
                     <strong id="total-val">{{ $initialQuestionCount }}</strong>
                 </x-games.play-topbar-pill>
             </x-slot:start>
@@ -132,6 +134,12 @@
 
         <div class="free-game-shell" id="flags-shell" tabindex="-1">
             <x-game.setup-steps class="flags-setup" id="flags-setup" :title="$title" :subtitle="__($flags.'setup_subtitle')" :steps="[]">
+                <div class="flags-strip" aria-hidden="true">
+                    @foreach ($stripFlags as $code => [$width, $height])
+                        <img src="{{ $pictures[$code] }}" alt="" width="{{ $width }}" height="{{ $height }}" style="flex-grow: {{ round($width / $height, 3) }}" decoding="async" draggable="false">
+                    @endforeach
+                </div>
+
                 <x-game.setup-step name="count" :ask="__($flags.'ask_count')">
                     <x-game.setup-options class="flags-counts" step="count">
                         @foreach ($questionCounts as $count)
@@ -204,6 +212,8 @@
                 <x-game.settings-switch id="sound-toggle-btn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
 
                 <x-game.settings-switch id="flags-fullscreen" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+                <x-game.settings-action id="flags-setup-btn" tone="ground" icon="game" :label="__('game_shell.game_settings')" hidden />
 
                 <x-game.settings-action id="flags-leaderboard-btn" tone="music" icon="trophy" :label="__('game_shell.leaderboard')" aria-haspopup="dialog" aria-controls="leaderboard-modal" />
 

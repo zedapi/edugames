@@ -1,11 +1,15 @@
+import { gzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { gamePages } from './support/game-pages.mjs';
+import { STATE, gateMarkup } from './support/guest-gate-markup.mjs';
 import { awaitResult, openFreeGame, startRound, tapFlag } from './support/free-game-round.mjs';
 
 const SIZES = [[320, 568], [360, 640], [390, 664], [390, 844], [568, 320], [740, 360], [844, 390], [820, 1180], [1366, 641], [1504, 725], [1920, 953]];
 const PICTURES = /\/world-[0-9a-f]{7}\/[a-z]{2}\.svg$/;
 const COUNT_KEY = 'edugames:free-games:flags:count';
 const OPTION = '.flag-option';
+const STRIP = ['uz', 'jp', 'br', 'ke', 'ca'];
+const roundsAsked = (requests) => requests.filter(({ path }) => path.endsWith('/rounds'));
 
 const withDataset = (arrange) => (html) => html.replace(/dataset: (\[.*?\]),\n/s, (whole, json) => `dataset: ${JSON.stringify(arrange(JSON.parse(json)))},\n`);
 const longestFirst = withDataset((flags) => [...flags].sort((one, other) => other.name.length - one.name.length));
@@ -190,9 +194,12 @@ test('the cookie notice comes back with the end window and the setup', async ({ 
 
     await awaitResult(page);
     expect(await place()).not.toBe('away');
-    await page.locator('#result-restart-btn').click();
+    await page.locator('#flags-view-settings').click();
+    await page.locator('#flags-setup-btn').click();
     await expect(page.locator('#cookieConsentBanner')).toBeVisible();
 });
+
+const dimmed = (page) => page.locator(OPTION).evaluateAll((options) => options.filter((option) => getComputedStyle(option).opacity < 0.6).length);
 
 test('the clock waits for a flag that is five seconds late', async ({ page }) => {
     await open(page);
@@ -209,11 +216,15 @@ test('the clock waits for a flag that is five seconds late', async ({ page }) =>
     await page.clock.runFor(5000);
     await expect(page.locator(`${OPTION}:disabled`)).toHaveCount(4);
     await expect(page.locator('#flags-picture')).toHaveAttribute('data-state', 'waiting');
+    await expect(page.locator('#flag-options')).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => dimmed(page)).toBe(4);
     await expect(page.locator('#timer-text')).toHaveText('7');
 
     release();
     await page.waitForFunction(() => document.getElementById('flags-picture').dataset.state === 'shown');
     await open4(page);
+    await expect(page.locator('#flag-options')).not.toHaveAttribute('aria-busy');
+    expect(await dimmed(page)).toBe(0);
     await expect(page.locator('#timer-text')).toHaveText('7');
     await expect(page.locator('#q-number')).toHaveText('1 / 20');
     await page.clock.runFor(1100);
@@ -275,6 +286,24 @@ test('three flags in a row that do not come stop the round, and nothing is sent'
     await expect(page.locator('#flags-stopped-text')).toHaveText('Флаги не загрузились. Проверьте интернет и начните заново.');
     await expect(page.locator('#flags-play')).toBeHidden();
     await expect(page.locator('#flags-stopped-restart')).toBeFocused();
+    const ring = () => page.locator('#flags-stopped-restart').evaluate((button) => {
+        const probe = document.createElement('i');
+        document.body.append(probe);
+        const colour = (token) => {
+            probe.style.color = `var(${token})`;
+
+            return getComputedStyle(probe).color;
+        };
+        const tones = { light: colour('--color-brand-500'), dark: colour('--color-brand-300') };
+        const shown = getComputedStyle(button).outlineColor;
+        probe.remove();
+
+        return Object.keys(tones).find((theme) => tones[theme] === shown);
+    });
+    await page.keyboard.press('Shift');
+    expect(await ring()).toBe('light');
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    expect(await ring()).toBe('dark');
     await page.clock.fastForward(20_000);
     await expect(page.locator('#resultWindow')).toBeHidden();
     expect(requests.filter(({ method, path }) => method === 'POST' && /\/(rankings|progress)$/.test(path))).toEqual([]);
@@ -285,6 +314,71 @@ test('three flags in a row that do not come stop the round, and nothing is sent'
     await expect(page.locator('#q-number')).toHaveText('1 / 20');
     expect(requests.filter(({ path }) => path.endsWith('/rounds'))).toHaveLength(2);
     expect(errors).toEqual([]);
+});
+
+test('a stopped round leaves nothing running, sends no result and is spent for a guest', async ({ page }) => {
+    const spent = { ...STATE, variant: 'soft', used: 1, remaining: 2, blocked: false, show_modal: true };
+    const ready = gateMarkup({ ...STATE, variant: 'soft', used: 0, remaining: 3, blocked: false, show_modal: false });
+    const { requests } = await open(page, {
+        answer: { '/rounds': { ok: true, round_token: 'round', guest_gate: spent } },
+        edit: (html) => html.replace('</body>', () => `${ready}</body>`),
+    });
+    await page.evaluate(() => {
+        window.__timers = new Set();
+        window.__started = 0;
+        const { setInterval, clearInterval } = window;
+        window.setInterval = (...rest) => {
+            const id = setInterval(...rest);
+            window.__timers.add(id);
+            window.__started += 1;
+
+            return id;
+        };
+        window.clearInterval = (id) => {
+            window.__timers.delete(id);
+            clearInterval(id);
+        };
+    });
+    const timers = () => page.evaluate(() => window.__timers.size);
+    const gate = page.locator('[data-guest-gate-dialog]');
+    let first = null;
+    let asked = 0;
+    await page.route(PICTURES, (route) => {
+        first ??= route.request().url();
+        asked += 1;
+
+        return route.request().url() === first ? route.fallback() : route.abort();
+    });
+
+    await startRound(page);
+    await tapFlag(page, true);
+    await expect(gate).toBeHidden();
+    expect(await page.evaluate(() => window.__started)).toBeGreaterThan(1);
+    await page.clock.fastForward(1000);
+    await expect(page.locator('#flags-stopped')).toBeVisible();
+    await expect(gate).toBeVisible();
+    expect(await timers()).toBe(0);
+
+    const askedAtStop = asked;
+    await page.clock.runFor(20_000);
+    expect(asked).toBe(askedAtStop);
+    await expect(page.locator('#resultWindow')).toBeHidden();
+    expect(requests.filter(({ method }) => method === 'POST').map(({ path }) => path.split('/').at(-1))).toEqual(['rounds', 'progress']);
+});
+
+test('every right answer reports the progress of its round before the result', async ({ page }) => {
+    const { requests } = await open(page, { edit: only(['uz', 'jp', 'qa', 'br'], 4) });
+    await startRound(page);
+
+    for (const right of [true, false, true, true]) {
+        await tapFlag(page, right);
+        await page.clock.fastForward(1600);
+    }
+
+    await awaitResult(page);
+    const sent = () => requests.filter(({ method, path }) => method === 'POST' && /\/(progress|rankings)$/.test(path));
+    await expect.poll(() => sent().map(({ path }) => path.split('/').at(-1))).toEqual(['progress', 'progress', 'progress', 'rankings']);
+    expect(sent().slice(0, 3).map(({ body }) => JSON.parse(body))).toEqual([1, 2, 3].map((score) => ({ round_token: 'round', score })));
 });
 
 test('a flag that fails twice in a round with no other left counts as not answered', async ({ page }) => {
@@ -312,9 +406,8 @@ test('a flag that fails twice in a round with no other left counts as not answer
 
 test('the start of a round fetches the flags of three questions at most', async ({ page }) => {
     const fetched = [];
+    await open(page, { edit: withDataset((flags) => flags.filter(({ code }) => ! STRIP.includes(code))) });
     page.on('request', (request) => PICTURES.test(request.url()) && fetched.push(request.url()));
-    await open(page);
-    expect(fetched).toEqual([]);
     await startRound(page);
     await expect(page.locator(`${OPTION}:enabled`)).toHaveCount(4);
     await page.waitForTimeout(300);
@@ -462,6 +555,127 @@ test('the last number of flags is chosen again and one press starts it', async (
     await expect(page.locator('#total-val')).toHaveText('50');
     await startRound(page);
     expect(requests.filter(({ path }) => path.endsWith('/rounds')).at(-1).body).toMatch(/level\D+50\b/);
+});
+
+const shortRound = async (page, options = {}) => {
+    const game = await open(page, { edit: only(['uz', 'jp', 'qa', 'br'], 4), ...options });
+    await startRound(page);
+
+    for (let question = 0; question < 4; question += 1) {
+        await tapFlag(page, true);
+        await page.clock.fastForward(1000);
+    }
+
+    await awaitResult(page);
+
+    return game;
+};
+
+test('"play again" starts a round of the same number at once', async ({ page }) => {
+    const { requests } = await shortRound(page);
+    await page.locator('#result-restart-btn').click();
+    await expect(page.locator('#resultWindow')).toBeHidden();
+    await expect(page.locator(`${OPTION}:enabled`)).toHaveCount(4);
+    await expect(page.locator('#q-number')).toHaveText('1 / 4');
+    await expect(page.locator('#correct-val')).toHaveText('0');
+    expect(roundsAsked(requests)).toHaveLength(2);
+    expect(roundsAsked(requests).at(-1).body).toMatch(/level\D+4\b/);
+    await page.locator('#flags-view-settings').click();
+    await expect(page.locator('#flags-leaderboard-btn')).toBeVisible();
+    await expect(page.locator('#flags-setup-btn')).toBeHidden();
+});
+
+test('"play again" that is refused lands in the setup with the reason', async ({ page }) => {
+    let asked = 0;
+    await shortRound(page, { answer: { '/rounds': () => {
+        asked += 1;
+
+        return asked === 1 ? { ok: true, round_token: 'round' } : { status: 503, body: {} };
+    } } });
+    await page.locator('#result-restart-btn').click();
+    await expect(page.locator('#flags-empty-state')).toContainText('Xavfsiz start tekshiruvi bajarilmadi');
+    await expect(page.locator('#resultWindow')).toBeHidden();
+    await expect(page.locator('#ready-btn')).toBeEnabled();
+    await expect(page.locator('#result-restart-btn')).not.toHaveAttribute('aria-busy');
+});
+
+test('the settings card leads back to the number of flags after a round, never during one', async ({ page }) => {
+    const { requests } = await open(page, { edit: only(['uz', 'jp', 'qa', 'br'], 4) });
+    const row = page.locator('#flags-setup-btn');
+    const gear = page.locator('#flags-view-settings');
+    await gear.click();
+    await expect(row).toBeHidden();
+    await gear.click();
+    await startRound(page);
+    await gear.click();
+    await expect(page.locator('#flags-leaderboard-btn')).toBeVisible();
+    await expect(row).toBeHidden();
+    await gear.click();
+
+    for (let question = 0; question < 4; question += 1) {
+        await tapFlag(page, true);
+        await page.clock.fastForward(1000);
+    }
+
+    await awaitResult(page);
+    await gear.click();
+    await row.click();
+    await expect(page.locator('#resultWindow')).toBeHidden();
+    await expect(page.locator('input[name="flags-count"]:checked')).toBeFocused();
+    await expect(page.locator('#ready-btn')).toBeVisible();
+    expect(roundsAsked(requests)).toHaveLength(1);
+});
+
+for (const locale of ['uz', 'ru', 'en', 'de', 'es']) {
+    test(`${locale}: the end window is whole on the lowest screen with a new record`, async ({ page }) => {
+        await shortRound(page, { locale });
+        await expect(page.locator('[data-result-badge]')).toBeVisible();
+
+        for (const [width, height] of [[568, 320], [740, 360], [320, 568]]) {
+            await page.setViewportSize({ width, height });
+            await expect.poll(() => page.locator('#resultWindow').evaluate((node) => {
+                const last = node.querySelector('[data-result-fact-item="streak"]').getBoundingClientRect();
+
+                return node.scrollHeight <= node.clientHeight + 1 && last.bottom <= innerHeight;
+            }), { message: `${width}x${height}` }).toBe(true);
+        }
+    });
+}
+
+test('the bar names the number of flags in the setup only', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.flags-stat--total')).toBeVisible();
+    await startRound(page);
+    await expect(page.locator('.flags-stat--total')).toBeHidden();
+    await expect(page.locator('#q-number')).toHaveText('1 / 20');
+});
+
+test('the flags of the setup are small, silent and never make it scroll', async ({ page }) => {
+    let bytes = 0;
+    const read = [];
+    page.on('response', (response) => PICTURES.test(response.url()) && read.push(response.body().then((body) => {
+        bytes += gzipSync(body, { level: 9 }).length;
+    })));
+    await open(page, { locale: 'ru', consent: 'none' });
+    await Promise.all(read);
+    expect(read).toHaveLength(STRIP.length);
+    expect(bytes).toBeLessThan(20_000);
+    expect(await page.locator('.flags-strip img').evaluateAll((images) => images.every((image) => image.alt === ''
+        && Math.abs(image.width / image.height - image.naturalWidth / image.naturalHeight) < 0.05
+        && Math.abs(image.getAttribute('width') / image.getAttribute('height') - image.naturalWidth / image.naturalHeight) < 0.01))).toBe(true);
+
+    const strip = {};
+    for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => page.locator('#flags-setup').evaluate((root) => {
+            const scroller = root.querySelector('[data-setup-scroll]');
+
+            return getComputedStyle(root.querySelector('.flags-strip')).display === 'none' || scroller.scrollHeight <= scroller.clientHeight + 1;
+        }), { message: `${width}x${height}` }).toBe(true);
+        strip[`${width}x${height}`] = await page.locator('.flags-strip').isVisible();
+    }
+
+    expect(strip).toMatchObject({ '320x568': false, '360x640': false, '568x320': false, '844x390': false, '390x844': true, '1366x641': true, '1504x725': true });
 });
 
 test('a refused start says so in the window and can be pressed again', async ({ page }) => {
