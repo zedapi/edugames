@@ -948,7 +948,6 @@
 }
 
 #ready-btn[aria-busy='true'],
-.question-count-btn[aria-busy='true'],
 .game-result__action[aria-busy='true'],
 .restart-inline-btn[aria-busy='true'] {
     cursor: progress;

@@ -36,6 +36,18 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
     padding-bottom: calc(16px + var(--ma-consent-clearance));
 }
 
+@media (min-width: 640px) and (max-width: 959.98px) and (min-height: 480px) {
+    .free-game-app[data-screen="settings"] .free-game-shell:has(.game-stage) {
+        padding-bottom: var(--ma-controls-reserve);
+    }
+}
+
+@media (max-width: 639.98px), (max-height: 479.98px) {
+    .free-game-app[data-screen="settings"] .free-game-shell:has(.game-stage) {
+        padding: 0 0 var(--ma-consent-clearance);
+    }
+}
+
 .free-game-app:not([data-screen="settings"]):has(.game-stage) .setup-steps {
     display: none;
 }

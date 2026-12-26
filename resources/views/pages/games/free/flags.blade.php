@@ -61,8 +61,6 @@
         'leaderboardQuestions' => __('games.free_games.flags.leaderboard_questions'),
         'newRecord' => __('games.free_games.common.new_record'),
         'prompt' => __('games.free_games.flags.prompt'),
-        'pickerLabel' => __('games.free_games.flags.picker_label'),
-        'readyText' => __('games.free_games.flags.ready_text'),
         'emptyDataset' => __('games.free_games.flags.empty_dataset'),
         'resultTitle' => __('games.free_games.flags.result_title'),
         'resultPerfect' => __('games.free_games.flags.result_perfect'),
@@ -70,7 +68,6 @@
         'resultGood' => __('games.free_games.flags.result_good'),
         'resultRetry' => __('games.free_games.flags.result_retry'),
         'leaderboardSubtitle' => __('games.free_games.flags.leaderboard_subtitle'),
-        'questionStatus' => __('games.free_games.flags.question_status'),
         'startFailed' => __('games.free_games.flags.start_failed'),
         'answerRight' => __($flags.'answer_right'),
         'answerWrong' => __($flags.'answer_wrong'),
@@ -96,6 +93,8 @@
 
         <template data-icon-template="rank-top"><x-menu.icon name="ranking-star" aria-hidden="true" /></template>
         <template data-icon-template="rank-plain"><x-menu.icon name="hashtag" aria-hidden="true" /></template>
+        <template data-icon-template="answer-right"><x-menu.icon name="check" class="flag-option__right" aria-hidden="true" /></template>
+        <template data-icon-template="answer-wrong"><x-menu.icon name="x" class="flag-option__wrong" aria-hidden="true" /></template>
 
         <x-games.play-topbar :brand-href="$homeUrl">
             <x-slot:start>

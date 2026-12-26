@@ -25,7 +25,7 @@ export const openFreeGame = async (page, { answer = {}, ...options }) => {
 };
 
 export const startRound = async (page) => {
-    await page.locator('#ready-btn, .question-count-btn').first().click();
+    await page.locator('#ready-btn').click();
     await page.locator('.free-game-app[data-screen="play"]').waitFor();
 };
 
@@ -62,10 +62,11 @@ export const memoryMistake = async (page) => {
 };
 
 export const FLAG_QUESTIONS = 4;
+export const FLAG_REVEAL_MS = 1600;
 
 export const shortFlagRound = (html) => html
     .replace('questionCounts: [20,', `questionCounts: [${FLAG_QUESTIONS},`)
-    .replace('data-question-count="20"', `data-question-count="${FLAG_QUESTIONS}"`);
+    .replace('name="flags-count" value="20"', `name="flags-count" value="${FLAG_QUESTIONS}"`);
 
 export const tapFlag = async (page, right) => {
     const code = await page.evaluate((wanted) => {
@@ -83,7 +84,7 @@ export const flagRound = async (page, answers) => {
 
     for (const [index, right] of answers.entries()) {
         if (index > 0) {
-            await page.clock.fastForward(1000);
+            await page.clock.fastForward(FLAG_REVEAL_MS);
         }
 
         await tapFlag(page, right);

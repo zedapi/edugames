@@ -160,7 +160,7 @@ test.describe('free games: the end of a round', () => {
 
         await page.keyboard.down('Enter');
         await expect(page.locator(WINDOW)).toBeHidden();
-        await expect(page.locator('.question-count-btn.is-active')).toBeFocused();
+        await expect(page.locator('input[name="flags-count"]:checked')).toBeFocused();
         await page.keyboard.down('Enter');
         await page.keyboard.up('Enter');
         expect(requests.filter(({ path }) => path.endsWith('/rounds')), 'a held key starts nothing').toHaveLength(1);
@@ -168,14 +168,19 @@ test.describe('free games: the end of a round', () => {
         await expect(page.locator('#game-screen')).toBeVisible();
         await expect(page.locator('#correct-val')).toHaveText('0');
         await expect(page.locator('#streak-val')).toHaveText('0');
-        await expect(page.locator('#q-number')).toHaveText(/1 .* 4$/);
+        await expect(page.locator('#q-number')).toHaveText('1 / 4');
         expect(errors).toEqual([]);
     });
 
     test('flags calls a round without a correct answer lost, with no record and nothing saved', async ({ page }) => {
         const { requests } = await openFlags(page);
         await startRound(page);
-        await page.clock.runFor(33_000);
+
+        for (let question = 0; question < 4; question += 1) {
+            await expect(page.locator('.flag-option:enabled')).toHaveCount(4);
+            await page.clock.runFor(8600);
+        }
+
         await awaitResult(page);
 
         await expect(page.locator(WINDOW)).toHaveAttribute('data-tone', 'lost');

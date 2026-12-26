@@ -127,7 +127,7 @@ it('asks the flags player for another name when the server refuses the name', as
 });
 
 describe('free game name rule', () => {
-    for (const [game, startButton] of [['colors', 'ready-btn'], ['memory', 'ready-btn'], ['flags', null], ['mental-arithmetic', 'ma-start-btn']]) {
+    for (const [game, startButton] of [['colors', 'ready-btn'], ['memory', 'ready-btn'], ['flags', 'ready-btn'], ['mental-arithmetic', 'ma-start-btn']]) {
         it(`refuses the ${game} name "<3 Ali" in the name dialog as the server would`, async () => {
             const { calls, fetch } = recordingFetch(() => json(200, { ok: true, round_token: 'round', play_token: 'page-token' }));
             const harness = loadFreeGame(game, { fetch, i18n: { nameInvalid: NAME_INVALID, nameForbidden: NAME_FORBIDDEN } });
@@ -147,8 +147,7 @@ describe('free game name rule', () => {
             const harness = loadFreeGame(game, { fetch, config: { dataset }, i18n: { roundBlocked: ROUND_BLOCKED, startFailed: ROUND_BLOCKED, nameInvalid: NAME_INVALID, nameForbidden: NAME_FORBIDDEN } });
 
             await settleAll(5);
-            if (startButton) harness.click(startButton);
-            else harness.realm('startGame()');
+            harness.click(startButton);
             await settleAll();
 
             assert.equal(harness.document.getElementById('player-name-hint').textContent, NAME_INVALID);
