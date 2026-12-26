@@ -1701,6 +1701,27 @@ it('puts back a question picture the builder replaced or removed after the impor
     'removed' => [fn (array $ids) => null],
 ]);
 
+it('takes away a picture the builder gave to a question the file leaves without one', function (): void {
+    Storage::fake('local');
+    $file = questionPictureSet($this->setsDir);
+    unset($file['questions'][3]['image']);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = itemPictureIds($set);
+
+    expect($ids[3])->toBeNull()
+        ->and(questionPicturePlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    $set->items()->orderBy('sort_order')->skip(3)->first()->forceFill(['media_id' => $ids[0]])->save();
+
+    expect(questionPicturePlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe($ids);
+});
+
 it('imports the five committed Uzbek picture sets with a picture on each of their twenty questions', function (): void {
     Storage::fake('local');
     linkOfficialSubjects();
