@@ -35,6 +35,7 @@ const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
 const ABACUS_KEY = 'edugames:free-games:mental-arithmetic:abacus';
 const ADVANCE_GUARD_MS = 250;
+const ANSWER_DIGITS = 5;
 const CORRECT_HOLD_MS = 950;
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
 
@@ -84,10 +85,13 @@ const TEXT = Object.freeze({
     lawFive: 'Brothers',
     lawTen: 'Friends',
     lawMix: 'Mixed',
-    comboUnavailable: 'This combination is too long or unsupported — pick another value.',
+    comboUnavailable: 'No example fits these choices. Take fewer numbers or another exercise type.',
     zoomReset: 'Reset zoom',
     scoreNotSaved: 'This result was not saved to the leaderboard. Check your connection and play again.',
     secondsShort: 's',
+    decimalMark: '.',
+    toStages: 'Stages',
+    toSetup: 'Back to setup',
     roundBlocked: 'Secure game start failed. Please reload and try again.',
     ...(FREE_GAME_CONFIG.i18n || {}),
 });
@@ -337,6 +341,7 @@ const answerEl = $('ma-answer');
 const answerPrompt = $('ma-answer-prompt');
 const answerInput = $('ma-answer-input');
 const keypad = $('ma-keypad');
+const okKey = $('ma-answer-ok');
 const feedbackEl = $('ma-feedback');
 const feedbackIcon = $('ma-feedback-icon');
 const feedbackTitle = $('ma-feedback-title');
@@ -646,7 +651,7 @@ function drillIsBlocked() {
 
 function refreshComboFeasibility() {
     const refused = ['numbers', 'pace'].includes(setup?.current) && drillIsBlocked();
-    setup?.refuse(refused ? tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.') : '');
+    setup?.refuse(refused ? tr('comboUnavailable', 'No example fits these choices. Take fewer numbers or another exercise type.') : '');
 }
 
 function inputsNamed(name) {
@@ -826,7 +831,7 @@ function setAbacusMode(on) {
 }
 
 function formatPause(ms) {
-    return `${ms / 1000}\u00a0${tr('secondsShort', 's')}`;
+    return `${String(ms / 1000).replace('.', tr('decimalMark', '.'))}\u00a0${tr('secondsShort', 's')}`;
 }
 
 function drillName() {
@@ -859,8 +864,10 @@ function updateStartSummary() {
     );
     const mode = settings.method === 'group' ? tr('modeClass', '') : tr('modeSolo', '');
     const drill = document.createElement('strong');
-    drill.textContent = `${mode} · ${drillName()}`;
-    startSummary.replaceChildren(drill, text.replaceAll(': ', ':\u00a0').replaceAll(' · ', '\u00a0· '));
+    drill.textContent = `${mode} · ${drillName()}`.replaceAll(' · ', '\u00a0· ');
+    const details = document.createElement('span');
+    details.textContent = text.replaceAll(': ', ':\u00a0').replaceAll(' · ', '\u00a0· ');
+    startSummary.replaceChildren(drill, details);
 }
 
 function readSettingsFromUi() {
@@ -1008,7 +1015,11 @@ function isStageActive() {
 // aborts (stop timers/audio, exit fullscreen) without navigating.
 function updateBackControl(inSession) {
     if (backControl) backControl.hidden = inSession;
-    if (abortControl) abortControl.hidden = !inSession;
+    if (!abortControl) return;
+    const target = !abacusActive && session?.stage ? tr('toStages', 'Stages') : tr('toSetup', 'Back to setup');
+    abortControl.hidden = !inSession;
+    abortControl.setAttribute('aria-label', target);
+    abortControl.setAttribute('title', target);
 }
 
 function hideAllStageScreens() {
@@ -1179,7 +1190,7 @@ function askAnswer(my) {
         pendingAnswerResolve = resolve;
         showScreen('answer');
         answerPrompt.textContent = tr('answerPrompt', 'Enter the answer:');
-        answerInput.value = '';
+        setAnswer('');
         exampleStartAt = performance.now();
         setTimeout(() => {
             if (my === runId) answerInput.focus();
@@ -1278,6 +1289,7 @@ async function showFeedback(my, example, userAnswer, correct) {
     playSound(sounds.wrong);
     feedbackGiven.textContent = String(userAnswer);
     feedbackAnswer.textContent = String(example.answer);
+    feedbackTiles.style.setProperty('--ma-value-chars', String(Math.max(feedbackGiven.textContent.length, feedbackAnswer.textContent.length)));
     feedbackChain.textContent = chainString(example);
     await waitForAdvance(feedbackNext);
 }
@@ -1600,7 +1612,7 @@ async function startGame() {
         showSettings();
         if (startBtn) startBtn.disabled = true;
         stopMusic();
-        setStartHint(tr('comboUnavailable', 'This combination is too long or unsupported — pick another value.'));
+        setStartHint(tr('comboUnavailable', 'No example fits these choices. Take fewer numbers or another exercise type.'));
         return;
     }
 
@@ -1927,8 +1939,10 @@ function wireViewControls() {
 // ---------------------------------------------------------------------------
 // Answer input wiring.
 // ---------------------------------------------------------------------------
-function sanitizeAnswerInput() {
-    answerInput.value = String(answerInput.value || '').replace(/[^0-9]/g, '');
+function setAnswer(text) {
+    const digits = String(text || '').replace(/[^0-9]/g, '').slice(0, ANSWER_DIGITS);
+    if (answerInput.value !== digits) answerInput.value = digits;
+    okKey?.setAttribute('aria-disabled', digits === '' ? 'true' : 'false');
 }
 
 function pressKey(key) {
@@ -1938,10 +1952,10 @@ function pressKey(key) {
         return;
     }
     if (key === 'del') {
-        answerInput.value = String(answerInput.value || '').slice(0, -1);
+        setAnswer(answerInput.value.slice(0, -1));
         return;
     }
-    answerInput.value = String(answerInput.value || '') + key;
+    setAnswer(answerInput.value + key);
 }
 
 function wireAnswerControls() {
@@ -1949,7 +1963,7 @@ function wireAnswerControls() {
         btn.addEventListener('click', () => pressKey(btn.dataset.key));
     });
 
-    answerInput?.addEventListener('input', sanitizeAnswerInput);
+    answerInput?.addEventListener('input', () => setAnswer(answerInput.value));
     answerInput?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();

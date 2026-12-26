@@ -114,6 +114,51 @@ describe('mental arithmetic class reveal', () => {
     });
 });
 
+describe('mental arithmetic answer field', () => {
+    it('takes five digits at most and turns the confirming key on with the first one', async () => {
+        const harness = await boot();
+        const field = harness.document.getElementById('ma-answer-input');
+        const off = () => harness.document.getElementById('ma-answer-ok').getAttribute('aria-disabled');
+        const press = (...keys) => keys.forEach((key) => harness.realm(`pressKey('${key}')`));
+        harness.realm('answers = []; askAnswer(runId).then((value) => answers.push(value))');
+
+        assert.equal(off(), 'true');
+        press('ok');
+        await settle();
+        assert.equal(harness.realm('answers.length'), 0, 'an empty field was sent');
+        press(1);
+        assert.equal(off(), 'false');
+        press(2, 3, 4, 5, 6);
+        assert.equal(field.value, '12345');
+        press('del', 'del', 'del', 'del', 'del');
+        assert.equal(off(), 'true');
+
+        field.value = ' 98 765 432';
+        field.listeners.input.forEach((handler) => handler({}));
+        assert.equal(field.value, '98765');
+        press('ok');
+        await settle();
+        assert.equal(harness.realm('answers[0]'), '98765');
+    });
+});
+
+describe('mental arithmetic cross', () => {
+    it('names the stages in a ready-made stage only, and the setup everywhere else', async () => {
+        const harness = await boot();
+        const cross = harness.document.getElementById('ma-back-abort');
+        const names = () => [cross.getAttribute('aria-label'), cross.getAttribute('title')];
+        const play = (stage) => harness.realm(`session = { examples: [], method: 'individual', stage: ${stage} }; showStage()`);
+
+        play(4);
+        assert.deepEqual(names(), ['Stages', 'Stages']);
+        play(null);
+        assert.deepEqual(names(), ['Back to setup', 'Back to setup']);
+        play(4);
+        harness.realm('setAbacusMode(true)');
+        assert.deepEqual(names(), ['Back to setup', 'Back to setup'], 'the abacus after a stage');
+    });
+});
+
 const option = (value, checked = false) => ({
     value: String(value),
     checked,

@@ -9,6 +9,7 @@ const FIRST_STAGE = { ...OWN, stage: 1, examples: 10, pause_ms: 3000 };
 const LONG = { ...OWN, numbers: 20, digits: 3, pause_ms: 500 };
 const CLASS = { ...LONG, method: 'group' };
 const SIZES = [[320, 568], [390, 844], [568, 320], [667, 375], [740, 360], [844, 390], [820, 1180], [1366, 641], [1918, 1078]];
+const NARROW = [[320, 568], [360, 560], [360, 600], [375, 553], [375, 560], [390, 600], [470, 620]];
 const LONGEST_CHAIN = `999${' + 999'.repeat(19)} = 19980`;
 const GROUNDS = ['plain', 'classroom', 'sky', 'mint', 'sunrise', 'lavender', 'slate'];
 
@@ -347,6 +348,20 @@ test.describe('mental arithmetic: the drill', () => {
         await until(page, '#ma-answer');
         await page.locator('#ma-answer-input').fill('88888');
         const parts = ['.ma-key', '#ma-answer-input', '#ma-answer-prompt'];
+        await eachSize(page, NARROW, async (size) => {
+            await expect.poll(() => layout(page, parts), `${size} with the notice`).toEqual([]);
+            const sound = await page.evaluate(() => {
+                const [input, pad] = ['#ma-answer-input', '#ma-keypad'].map((selector) => document.querySelector(selector));
+                const [one, two] = [input, pad].map((node) => node.getBoundingClientRect());
+
+                return {
+                    apart: one.right < two.left || one.bottom < two.top,
+                    whole: input.scrollWidth <= input.clientWidth + 1,
+                    wide: Math.min(...[...pad.children].map((key) => key.offsetWidth)) >= 44,
+                };
+            });
+            expect(sound, size).toEqual({ apart: true, whole: true, wide: true });
+        });
         const keys = () => page.evaluate(() => {
             const board = document.getElementById('ma-board').getBoundingClientRect();
             const share = board.width > board.height ? 0.17 : 0.11;
@@ -427,6 +442,88 @@ test.describe('mental arithmetic: the drill', () => {
         }
     });
 
+    test('the class buttons stay clear of home and gear while the cookie notice is open', async ({ page }) => {
+        await open(page, { settings: CLASS, consent: 'open', size: [390, 844] });
+        await until(page, '#ma-flash');
+        await eachSize(page, NARROW, async (size) => {
+            await expect.poll(() => layout(page, ['#ma-term', '.ma-dot']), size).toEqual([]);
+        });
+        await until(page, '#ma-ask');
+        await eachSize(page, NARROW, async (size) => {
+            await expect.poll(() => layout(page, ['.ma-ask__mark', '#ma-ask-btn']), size).toEqual([]);
+        });
+        await page.clock.runFor(300);
+        await page.locator('#ma-ask-btn').click();
+        await eachSize(page, NARROW, async (size) => {
+            await expect.poll(() => layout(page, ['#ma-reveal-value', '#ma-reveal-abacus svg', '#ma-reveal-chain', '#ma-reveal-next']), size).toEqual([]);
+        });
+    });
+
+    test('an answer ends at five digits and stands on one line of the mistake', async ({ page }) => {
+        await open(page);
+        await until(page, '#ma-answer');
+        await page.clock.runFor(60);
+        const field = page.locator('#ma-answer-input');
+
+        for (let press = 0; press < 7; press += 1) {
+            await page.locator('.ma-key[data-key="8"]').click();
+        }
+
+        await expect(field, 'by the keys').toHaveValue('88888');
+        await field.fill('');
+        await field.pressSequentially('1234567');
+        await expect(field, 'by the keyboard').toHaveValue('12345');
+        await field.evaluate((node) => {
+            node.value = '';
+            node.focus();
+            document.execCommand('insertText', false, '88 888 888');
+        });
+        await expect(field, 'by a paste').toHaveValue('88888');
+        await field.press('Enter');
+        await expect(page.locator('#ma-feedback-given')).toHaveText('88888');
+
+        await eachSize(page, [[320, 568], [375, 812], [390, 844], [412, 915], [430, 932], ...SIZES], async (size) => {
+            const seen = await page.locator('.ma-answer-tile__value').evaluateAll((nodes) => nodes.map((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const own = range.getBoundingClientRect();
+                const tile = node.parentElement.getBoundingClientRect();
+
+                return {
+                    lines: range.getClientRects().length,
+                    inside: own.left >= tile.left + 4 && own.right <= tile.right - 4,
+                    large: parseFloat(getComputedStyle(node).fontSize) >= 22,
+                };
+            }));
+            expect(seen, size).toEqual([{ lines: 1, inside: true, large: true }, { lines: 1, inside: true, large: true }]);
+        });
+    });
+
+    test('the key that confirms looks off until a digit stands in the field', async ({ page }) => {
+        await open(page, { size: [390, 844] });
+        await until(page, '#ma-answer');
+        await page.clock.runFor(60);
+        const ok = page.locator('.ma-key[data-key="ok"]');
+        const ground = () => ok.evaluate((node) => {
+            node.getAnimations().forEach((animation) => animation.finish());
+
+            return getComputedStyle(node).backgroundColor;
+        });
+        const off = await ground();
+
+        await expect(ok).toHaveAttribute('aria-disabled', 'true');
+        await ok.focus();
+        await expect(ok).toBeFocused();
+        await ok.click({ force: true });
+        expect(await screen(page)).toBe('ma-answer');
+        await page.locator('.ma-key[data-key="7"]').click();
+        await expect(ok).toHaveAttribute('aria-disabled', 'false');
+        expect(await ground()).not.toBe(off);
+        await page.locator('.ma-key[data-key="del"]').click();
+        await expect(ok).toHaveAttribute('aria-disabled', 'true');
+        await expect.poll(ground).toBe(off);
+    });
+
     test('a right answer needs no button and goes on by itself', async ({ page }) => {
         await open(page, { settings: { ...OWN, digits: 2 }, locale: 'es' });
         await answer(page, 0);
@@ -446,6 +543,8 @@ test.describe('mental arithmetic: the drill', () => {
         await expect(page.locator('#ma-reveal-chain')).toHaveText('');
         await eachSize(page, SIZES, async (size) => {
             await expect.poll(() => layout(page, ['.ma-ask__mark', '#ma-ask-btn'], { text: '#ma-ask-btn span' }), size).toEqual([]);
+            const icon = await page.locator('#ma-ask-btn').evaluate((node) => node.querySelector('svg').getBoundingClientRect().height / parseFloat(getComputedStyle(node).fontSize));
+            expect(icon, `${size}: the eye beside its words`).toBeCloseTo(1.1, 1);
         });
 
         await page.clock.runFor(300);

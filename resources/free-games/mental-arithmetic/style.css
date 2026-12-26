@@ -1,3 +1,7 @@
+:root:has(.ma-board) {
+    --app-bottom-nav-height: 0px;
+}
+
 .free-game-fullscreen {
     --ma-danger: var(--game-danger-text);
     --game-danger-rgb: 240, 68, 56;

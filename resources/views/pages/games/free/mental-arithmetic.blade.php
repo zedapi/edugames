@@ -53,6 +53,7 @@
         ['name' => 'pace', 'icon' => 'gauge-high', 'label' => __($ma.'.step_pace')],
         ['name' => 'abacus', 'icon' => 'abacus', 'label' => __($ma.'.mode_abacus')],
     ];
+    $decimalMark = app()->getLocale() === 'en' ? '.' : ',';
     $i18n = [
         'secondsFormat' => __('games.free_games.rankings.seconds', ['count' => ':count']),
         'namePlaceholder' => __('games.free_games.common.name_placeholder'),
@@ -107,6 +108,9 @@
         'zoomReset' => __($ma.'.zoom_reset'),
         'scoreNotSaved' => __('games.free_games.common.score_not_saved'),
         'secondsShort' => __($ma.'.seconds_short'),
+        'decimalMark' => $decimalMark,
+        'toStages' => __($ma.'.to_stages'),
+        'toSetup' => __($ma.'.to_setup'),
         'roundBlocked' => __('games.free_games.flags.start_failed'),
     ];
     $resultFacts = [
@@ -287,7 +291,7 @@
 
                 <x-game.setup-step name="pace" :ask="__($ma.'.ask_pace')">
                     <x-game.setup-options class="ma-pace" :label="__($ma.'.pause')">
-                        @foreach ([500 => '0.5', 1000 => '1', 1500 => '1.5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $seconds)
+                        @foreach ([500 => '0'.$decimalMark.'5', 1000 => '1', 1500 => '1'.$decimalMark.'5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $seconds)
                             <x-game.setup-option name="ma-pause" :value="$ms">{{ $seconds }}&nbsp;{{ __($ma.'.seconds_short') }}</x-game.setup-option>
                         @endforeach
                     </x-game.setup-options>
@@ -328,9 +332,9 @@
                             </button>
                         </div>
                     </div>
-                    <button type="button" class="ma-abacus-clear" id="ma-abacus-clear" aria-disabled="true">
+                    <button type="button" class="ma-abacus-clear" id="ma-abacus-clear" aria-disabled="true" title="{{ __($ma.'.abacus_clear') }}">
                         <x-menu.icon name="refresh" aria-hidden="true" />
-                        {{ __($ma.'.abacus_clear') }}
+                        <span>{{ __($ma.'.abacus_clear') }}</span>
                     </button>
                 </div>
                 <p class="sr-only" id="ma-abacus-spoken" role="status"></p>
@@ -363,7 +367,7 @@
                             @endforeach
                             <button type="button" class="ma-key ma-key--del" data-key="del" aria-label="{{ __($ma.'.backspace') }}"><x-menu.icon name="delete-left" aria-hidden="true" /></button>
                             <button type="button" class="ma-key" data-key="0">0</button>
-                            <button type="button" class="ma-key ma-key--ok" data-key="ok" aria-label="{{ __($ma.'.submit_answer') }}" title="{{ __($ma.'.submit_answer') }}"><x-menu.icon name="check" aria-hidden="true" /></button>
+                            <button type="button" class="ma-key ma-key--ok" id="ma-answer-ok" data-key="ok" aria-disabled="true" aria-label="{{ __($ma.'.submit_answer') }}" title="{{ __($ma.'.submit_answer') }}"><x-menu.icon name="check" aria-hidden="true" /></button>
                         </div>
                     </div>
 
