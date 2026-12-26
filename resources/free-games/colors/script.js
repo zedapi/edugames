@@ -4,13 +4,13 @@ import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
-import { sendFreeGameRequest } from '../shared/round-request';
+import { sendFreeGameRequest, withTimeout } from '../shared/round-request';
 import { playClip } from '../shared/sound';
 import { getGridSize, rand, buildColors, MAX_LEVEL } from './core';
 import { startMultiplayerSession } from './multiplayer';
 import { createSetupSteps } from '../../js/lib/setup-steps';
 import { initBoardsSetup } from '../shared/boards-setup';
-import { createStageLine, noticeAside } from '../shared/stage.js';
+import { createStageLine, focusIfFree, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 import * as homeCardRound from '../../js/lib/home-cards-play.js';
 
@@ -25,7 +25,7 @@ let canClick = false;
 let mpSettings = null;
 let mpSession = null;
 let mpLastSelection = null;
-let mpStarting = false;
+let mpPending = null;
 let mpStopUi = null;
 let mpResultUi = null;
 let roundTimer = null;
@@ -107,11 +107,12 @@ let devtoolsDetected = false;
 let submittedRound = '';
 const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
-let roundStartInFlight = false;
+let roundStart = null;
 let pendingAutoStart = false;
 let pendingResultSubmit = null;
 let serverBest = null;
 const BAD_WORDS_ENDPOINT = String(FREE_GAME_CONFIG.badWordsUrl || '/api/free-games/bad-words');
+const BAD_WORDS_WAIT_MS = 8000;
 const ASSET_BASE = String(FREE_GAME_CONFIG.assetBase || '');
 let badWordsList = null;
 let badWordsLoading = null;
@@ -428,9 +429,9 @@ function generateResultToken() {
     return fallback.slice(0, 64);
 }
 
-async function startServerRound(levelValue = 1) {
+async function startServerRound(levelValue, isWanted) {
     if (!ROUND_ENDPOINT) {
-        return true;
+        return isWanted();
     }
 
     const { response, data } = await sendFreeGameRequest({
@@ -441,6 +442,10 @@ async function startServerRound(levelValue = 1) {
             ...(CURRENT_USER_NAME ? {} : { username: getPlayerName() }),
         }),
     });
+
+    if (!isWanted()) {
+        return false;
+    }
 
     if (gateRefusedRound(response, data)) {
         throw gateRefusalError();
@@ -533,9 +538,11 @@ function loadBadWords() {
     if (badWordsLoading) {
         return badWordsLoading;
     }
+    const deadline = withTimeout(BAD_WORDS_WAIT_MS);
     badWordsLoading = fetch(BAD_WORDS_ENDPOINT, {
         cache: 'no-store',
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        signal: deadline.signal
     })
         .then((res) => res.ok ? res.json() : null)
         .then((data) => {
@@ -547,6 +554,7 @@ function loadBadWords() {
             return badWordsList;
         })
         .finally(() => {
+            deadline.clear();
             badWordsLoading = null;
         });
     return badWordsLoading;
@@ -952,9 +960,10 @@ async function startGame() {
         startMultiplayer();
         return;
     }
-    if (roundStartInFlight) {
+    if (roundStart) {
         return;
     }
+    dropPendingMatch();
     clearPendingFlow();
     const name = getPlayerName();
     if (!name) {
@@ -978,10 +987,11 @@ async function startGame() {
         readyBtn.setAttribute('aria-busy', 'true');
     }
 
-    roundStartInFlight = true;
+    const start = {};
+    roundStart = start;
     setRestartBusy(true);
     try {
-        await startServerRound(1);
+        if (!(await startServerRound(1, () => roundStart === start))) return;
     } catch (error) {
         closeResultModal();
         showStartState();
@@ -992,15 +1002,14 @@ async function startGame() {
             openNameModal();
         } else if (!error?.guestGate) {
             setStartNotice(tr('roundBlocked', 'Secure game start failed. Please reload and try again.'));
+            focusIfFree(readyBtn, shell);
         }
         if (readyBtn) {
             readyBtn.disabled = !canStartGame();
         }
         return;
     } finally {
-        roundStartInFlight = false;
-        readyBtn?.removeAttribute('aria-busy');
-        setRestartBusy(false);
+        if (roundStart === start) endRoundStart();
     }
 
     closeResultModal();
@@ -1031,8 +1040,13 @@ async function startGame() {
 }
 
 const setupRoot = document.getElementById('colors-setup');
-const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: syncStartButton });
+const setupSteps = createSetupSteps(setupRoot, { alert: startNotice, onStep: enterSetupStep });
 const mpStage = document.getElementById('mp-stage');
+
+setupRoot?.addEventListener('input', dropPendingMatch);
+setupRoot?.addEventListener('change', ({ target }) => {
+    if (target.name === 'mp-mode' && target.value !== 'solo') dropRoundStart();
+});
 
 function syncStartButton() {
     if (readyBtn) {
@@ -1040,12 +1054,38 @@ function syncStartButton() {
     }
 }
 
+function enterSetupStep(step) {
+    syncStartButton();
+    if (step === 'who' && mpPending && mpSettings.read().count >= 2) dropPendingMatch();
+}
+
+function dropPendingMatch() {
+    if (!mpPending) return;
+    mpPending = null;
+    readyBtn?.removeAttribute('aria-busy');
+}
+
+function endRoundStart() {
+    roundStart = null;
+    readyBtn?.removeAttribute('aria-busy');
+    setRestartBusy(false);
+}
+
+function dropRoundStart() {
+    if (!roundStart) return;
+    endRoundStart();
+    syncStartButton();
+}
+
 async function startMultiplayer() {
     const selection = mpSettings.read();
-    if (mpStarting || !mpStage || selection.count < 2) return;
-    mpStarting = true;
+    if (mpPending || !mpStage || selection.count < 2) return;
+    dropRoundStart();
+    mpPending = selection;
+    readyBtn?.setAttribute('aria-busy', 'true');
     try {
         await loadBadWords();
+        if (mpPending !== selection) return;
         const refused = mpSettings.refuseNames(
             selection,
             (name) => !isNameAllowed(name),
@@ -1053,7 +1093,7 @@ async function startMultiplayer() {
         );
         if (!refused) launchMultiplayer(selection);
     } finally {
-        mpStarting = false;
+        if (mpPending === selection) dropPendingMatch();
     }
 }
 
@@ -1233,7 +1273,7 @@ function closeResultModal() {
 }
 
 function resetGame() {
-    if (roundStartInFlight) {
+    if (roundStart) {
         return;
     }
     clearPendingFlow();
