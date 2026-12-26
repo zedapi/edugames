@@ -245,7 +245,7 @@ class TopicGeneratorService
             ->map(function (array $task, int $index): array {
                 $type = in_array($task['type'] ?? '', self::ALLOWED_TASK_TYPES, true) ? $task['type'] : 'short_answer';
                 $answer = trim((string) ($task['answer'] ?? ''));
-                $options = array_values(array_filter(array_map(fn ($item): string => trim((string) $item), (array) ($task['options'] ?? []))));
+                $options = array_values(array_filter(array_map(fn ($item): string => trim((string) $item), (array) ($task['options'] ?? [])), fn (string $item): bool => $item !== ''));
 
                 if ($type === 'single_choice' && $options !== [] && count(array_filter($options, fn (string $item): bool => $this->hasOptionLabel($item))) === count($options)) {
                     $options = array_map(fn (string $item): string => $this->withoutOptionLabel($item), $options);

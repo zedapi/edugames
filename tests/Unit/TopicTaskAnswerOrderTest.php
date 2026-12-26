@@ -99,3 +99,11 @@ it('leaves an option that only looks like a letter label alone when the others c
             ->and($task['options'])->toContain('A. Qodiriy')->toHaveCount(4);
     }
 });
+
+it('keeps a zero option', function (): void {
+    $fixed = ['prompt' => '5 - 0 = ?', 'solution' => '5', 'options' => ['5', '0', '7', '8'], 'answer' => '5'];
+
+    foreach (topicWithAi(fakeTopicAi(false, $fixed), 3)['tasks'] as $task) {
+        expect($task['options'])->toContain('0')->toHaveCount(4);
+    }
+});
