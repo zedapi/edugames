@@ -5,6 +5,7 @@
     use App\Support\StructuredData;
 
     $title = __('games.flags_title');
+    $flags = 'games.free_games.flags.';
     $gameImage = asset((string) ($gameConfig['image'] ?? 'images/games/feef7752-34fb-5a27-a7e9-bf0adc141454.webp'));
     $gamesUrl = Localization::path('/games');
     $homeUrl = Localization::path('/');
@@ -71,7 +72,9 @@
         'leaderboardSubtitle' => __('games.free_games.flags.leaderboard_subtitle'),
         'questionStatus' => __('games.free_games.flags.question_status'),
         'startFailed' => __('games.free_games.flags.start_failed'),
-        'imageFallback' => __('games.free_games.flags.image_fallback'),
+        'answerRight' => __($flags.'answer_right'),
+        'answerWrong' => __($flags.'answer_wrong'),
+        'loadFailed' => __($flags.'load_failed'),
     ];
     $resultFacts = [
         'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
@@ -129,73 +132,62 @@
         </x-games.play-topbar>
 
         <div class="free-game-shell" id="flags-shell" tabindex="-1">
-            <div class="free-game-settings" id="intro-screen">
-                <div class="free-game-settings__head">
-                    <span class="free-game-settings__icon" aria-hidden="true">
-                        <x-menu.icon name="globe" aria-hidden="true" />
-                    </span>
-                    <div class="free-game-settings__heading">
-                        <h2 class="free-game-settings__title">{{ __('games.flags_title') }}</h2>
-                        <p class="free-game-settings__subtitle">{{ __('games.flags_description') }}</p>
-                    </div>
-                </div>
-
-                <p class="free-game-settings__subtitle">{{ __('games.free_games.flags.ready_text') }}</p>
-
-                <div class="question-count-picker" role="group" aria-label="{{ __('games.free_games.flags.picker_label') }}">
-                    <div class="question-count-grid">
+            <x-game.setup-steps class="flags-setup" id="flags-setup" :title="$title" :subtitle="__($flags.'setup_subtitle')" :steps="[]">
+                <x-game.setup-step name="count" :ask="__($flags.'ask_count')">
+                    <x-game.setup-options class="flags-counts" step="count">
                         @foreach ($questionCounts as $count)
-                            <button type="button" class="question-count-btn{{ $count === $initialQuestionCount ? ' is-active' : '' }}" data-question-count="{{ $count }}" data-guest-gate-play aria-pressed="{{ $count === $initialQuestionCount ? 'true' : 'false' }}">
-                                <span class="question-count-btn__count">{{ $count }}</span>
-                                <span class="question-count-btn__label">{{ $questionCountLabels[$count] ?? __('games.free_games.flags.count_marathon') }}</span>
-                            </button>
+                            <x-game.setup-option class="flags-count" name="flags-count" :value="$count" :checked="$count === $initialQuestionCount">
+                                <span class="flags-count__num">{{ $count }}</span>
+                                <span class="flags-count__name">{{ $questionCountLabels[$count] ?? __($flags.'count_marathon') }}</span>
+                                <span class="flags-count__about">{{ __($flags.'about_minutes', ['count' => max(2, (int) ceil($count * 6 / 60))]) }}</span>
+                            </x-game.setup-option>
                         @endforeach
-                    </div>
-                </div>
+                    </x-game.setup-options>
+                </x-game.setup-step>
 
-                <div class="ma-alert free-game-start-notice">
-                    <span class="ma-alert__icon" aria-hidden="true">
-                        <x-menu.icon name="warning" aria-hidden="true" />
-                    </span>
-                    <p class="ma-alert__text" id="flags-empty-state" role="alert" hidden>{{ __('games.free_games.flags.empty_dataset') }}</p>
-                </div>
-            </div>
+                <x-slot:alert id="flags-empty-state" role="alert" hidden></x-slot:alert>
+                <x-slot:finish>
+                    <button type="button" class="setup-steps__main" id="ready-btn" data-guest-gate-play>
+                        <x-menu.icon name="play" aria-hidden="true" />
+                        {{ __('games.free_games.common.start') }}
+                    </button>
+                </x-slot:finish>
+            </x-game.setup-steps>
 
-            <div class="flags-game hidden" id="game-screen">
-                <div class="flags-livebar">
-                    <div class="flags-livebar__group">
-                        <span class="flags-pill" id="q-number">1 / {{ $initialQuestionCount }}</span>
-                        <span class="flags-pill flags-pill--streak">
+            <div class="game-stage flags-stage" id="game-screen" hidden>
+                <div class="flags-play" id="flags-play">
+                    <x-game.stage-line bar="timer-bar" id="flags-line">
+                        <span id="q-number">1 / {{ $initialQuestionCount }}</span>
+                        <span class="flags-streak" id="flags-streak" hidden>
                             <x-menu.icon name="fire" aria-hidden="true" />
+                            <span class="sr-only">{{ __($flags.'streak') }}</span>
                             <span id="streak-val">0</span>
                         </span>
-                    </div>
-                    <span class="flags-pill flags-pill--time" id="timer-display">
-                        <x-menu.icon name="clock" aria-hidden="true" />
-                        <span id="timer-text">7</span>s
-                    </span>
-                </div>
+                        <x-slot:end>
+                            <span class="sr-only">{{ __('game_shell.time') }}</span>
+                            <span class="game-line__time" id="timer-text">7</span>
+                        </x-slot:end>
+                    </x-game.stage-line>
 
-                <div class="flags-meter" aria-hidden="true">
-                    <div class="flags-meter__fill" id="progress-bar"></div>
-                </div>
-                <div class="flags-meter flags-meter--timer" aria-hidden="true">
-                    <div class="flags-meter__fill flags-meter__fill--timer" id="timer-bar"></div>
-                </div>
+                    <h2 class="flags-ask" id="flags-ask">{{ __($flags.'prompt') }}</h2>
 
-                <div class="flags-card">
-                    <h2 class="flags-card__prompt">{{ __('games.free_games.flags.prompt') }}</h2>
-                    <div class="flags-card__flag">
-                        <div class="flags-card__flag-frame" aria-live="polite">
-                            <img id="flag-image" class="flags-board__flag-image hidden" alt="{{ __('games.free_games.flags.prompt') }}">
-                            <div id="flag-fallback" class="flags-board__flag-fallback hidden" aria-hidden="true"></div>
-                        </div>
+                    <div class="flags-picture" id="flags-picture" data-state="waiting">
+                        <img class="flags-picture__image" id="flag-image" alt="{{ __($flags.'prompt') }}" decoding="async" draggable="false">
                     </div>
 
-                    <div class="flags-card__body">
-                        <div class="flags-options" id="flag-options"></div>
-                    </div>
+                    <div class="flags-options" id="flag-options" role="group" aria-labelledby="flags-ask"></div>
                 </div>
+
+                <div class="flags-stopped" id="flags-stopped" hidden>
+                    <x-menu.icon name="warning" class="flags-stopped__icon" aria-hidden="true" />
+                    <p class="flags-stopped__text" id="flags-stopped-text" role="alert"></p>
+                    <button type="button" class="setup-steps__main" id="flags-stopped-restart">
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        {{ __('game_shell.restart') }}
+                    </button>
+                </div>
+
+                <p class="sr-only" id="flags-live" role="status"></p>
             </div>
         </div>
 

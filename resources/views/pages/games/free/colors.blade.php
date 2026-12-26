@@ -5,6 +5,10 @@
     use App\Support\StructuredData;
 
     $title = __('games.colors_title');
+    $setupSteps = [
+        ['name' => 'who', 'icon' => 'user-profile', 'label' => __('games.free_games.multiplayer.step_who')],
+        ['name' => 'match', 'icon' => 'users', 'label' => __('games.free_games.multiplayer.step_match')],
+    ];
     $gameImage = asset((string) ($gameConfig['image'] ?? 'images/games/e6c11fe0-ce0c-53c5-a5e9-9d40c253faca.webp'));
     $gamesUrl = Localization::path('/games');
     $homeUrl = Localization::path('/');
@@ -147,128 +151,102 @@
         </x-games.play-topbar>
 
         <div class="free-game-shell" id="colors-shell" tabindex="-1">
-            <div class="free-game-settings" id="colors-settings">
-                <div class="free-game-settings__head">
-                    <span class="free-game-settings__icon" aria-hidden="true">
-                        <x-menu.icon name="eye" aria-hidden="true" />
-                    </span>
-                    <div class="free-game-settings__heading">
-                        <h2 class="free-game-settings__title">{{ __('games.colors_title') }}</h2>
-                        <p class="free-game-settings__subtitle">{{ __('games.colors_description') }}</p>
-                    </div>
-                </div>
-
-                <div class="free-game-settings__identity" id="identity-card">
-                    <div class="ma-alert free-game-start-notice">
-                        <span class="ma-alert__icon" aria-hidden="true">
+            <x-game.setup-steps class="boards-setup" id="colors-setup" :title="$title" :subtitle="__('games.colors_description')" :steps="$setupSteps">
+                <x-game.setup-step name="who" :ask="__($mp.'ask_who')">
+                    <x-game.setup-options class="boards-modes" step="who">
+                        <x-game.setup-option class="boards-mode" name="mp-mode" value="solo" checked>
+                            <span class="boards-mode__art" data-boards-art="solo" aria-hidden="true"></span>
+                            <span class="boards-mode__text">
+                                <span class="boards-mode__name">{{ __($mp.'players_single') }}</span>
+                                <span class="boards-mode__line">{{ __($mp.'solo_line') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                        <x-game.setup-option class="boards-mode" name="mp-mode" value="together" :disabled="! $multiplayerEnabled">
+                            <span class="boards-mode__art" data-boards-art="together" aria-hidden="true"></span>
+                            <span class="boards-mode__text">
+                                <span class="boards-mode__name">{{ __($mp.'together') }}</span>
+                                <span class="boards-mode__line">{{ __($mp.'together_line') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                    </x-game.setup-options>
+                    @if ($multiplayerEnabled)
+                        <p class="boards-note" data-mp-too-small hidden>
                             <x-menu.icon name="warning" aria-hidden="true" />
-                        </span>
-                        <p class="ma-alert__text" id="start-notice" role="alert" hidden></p>
-                    </div>
-                </div>
+                            <span>{{ __($mp.'too_small') }}</span>
+                        </p>
+                    @else
+                        @php
+                            $plusLink = '<a href="'.e(Localization::path('/pricing')).'">'.e(__($mp.'plus_action')).'</a>';
+                        @endphp
+                        <p class="boards-note">
+                            <x-menu.icon name="lock" aria-hidden="true" />
+                            <span>{!! __($mp.'plus_only', ['link' => $plusLink]) !!}</span>
+                        </p>
+                    @endif
+                </x-game.setup-step>
 
                 @if ($multiplayerEnabled)
-                <div class="mp-setup">
-                    <div class="mp-section">
-                        <div class="mp-section__head" id="mp-count-label">
-                            <x-menu.icon name="users" aria-hidden="true" />
-                            <span>{{ __($mp.'players_label') }}</span>
-                        </div>
-                        <div class="mp-chips" role="radiogroup" aria-labelledby="mp-count-label">
-                            @foreach ([1, 2, 3, 4] as $n)
-                                <label class="mp-chip">
-                                    <input type="radio" name="mp-count" value="{{ $n }}" @checked($n === 1)>
-                                    <span>{{ $n === 1 ? __($mp.'players_single') : __($mp.'players_count', ['count' => $n]) }}</span>
-                                </label>
+                    <x-game.setup-step name="match" :ask="__($mp.'ask_match')">
+                        <x-game.setup-options class="boards-counts" :label="__($mp.'players_label')">
+                            @foreach ([2, 3, 4] as $n)
+                                <x-game.setup-option name="mp-count" :value="$n" :checked="$n === 2">{{ __($mp.'players_count', ['count' => $n]) }}</x-game.setup-option>
                             @endforeach
-                        </div>
-                        <p class="mp-note" data-mp-small hidden>
+                        </x-game.setup-options>
+                        <p class="boards-note" data-mp-small hidden>
                             <x-menu.icon name="warning" aria-hidden="true" />
                             <span>{{ __($mp.'small_screen') }}</span>
                         </p>
-                    </div>
-
-                    <div class="mp-section" data-mp-duration hidden>
-                        <div class="mp-section__head" id="mp-minutes-label">
-                            <x-menu.icon name="clock" aria-hidden="true" />
-                            <span>{{ __($mp.'duration_label') }}</span>
-                        </div>
-                        <div class="mp-chips" role="radiogroup" aria-labelledby="mp-minutes-label">
+                        <x-game.setup-options class="boards-minutes" :label="__($mp.'duration_label')">
                             @foreach ([1, 2, 3, 5] as $m)
-                                <label class="mp-chip">
-                                    <input type="radio" name="mp-minutes" value="{{ $m }}" @checked($m === 2)>
-                                    <span>{{ __($mp.'minutes', ['count' => $m]) }}</span>
-                                </label>
+                                <x-game.setup-option name="mp-minutes" :value="$m" :checked="$m === 2">{{ __($mp.'minutes', ['count' => $m]) }}</x-game.setup-option>
                             @endforeach
-                        </div>
-                    </div>
-
-                    <div class="mp-section" data-mp-names hidden>
-                        <div class="mp-section__head">
-                            <x-menu.icon name="user-profile" aria-hidden="true" />
-                            <span>{{ __($mp.'names_label') }}</span>
-                        </div>
-                        <div class="mp-names">
+                        </x-game.setup-options>
+                        <div class="boards-names" data-mp-names>
                             @foreach ([1, 2, 3, 4] as $n)
-                                <div class="mp-name" data-mp-name-row @if ($n > 2) hidden @endif>
+                                <div class="boards-name" data-mp-name-row @if ($n > 2) hidden @endif>
                                     <label for="mp-name-{{ $n }}">{{ __($mp.'player_n', ['number' => $n]) }}</label>
                                     <input type="text" class="ym-disable-keys" id="mp-name-{{ $n }}" data-mp-name maxlength="20" autocomplete="off"
                                         placeholder="{{ __($mp.'player_n', ['number' => $n]) }}"
                                         aria-describedby="mp-name-error-{{ $n }}">
-                                    <p class="mp-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
+                                    <p class="boards-name__error" id="mp-name-error-{{ $n }}" data-mp-name-error role="alert" hidden></p>
                                 </div>
                             @endforeach
                         </div>
-                    </div>
-
-                    <p class="mp-note" data-mp-hint hidden>
-                        <x-menu.icon name="info" aria-hidden="true" />
-                        <span>{{ __($mp.'touch_hint') }}</span>
-                    </p>
-                </div>
-                @else
-                @php
-                    $plusLink = '<a href="'.e(Localization::path('/pricing')).'">'.e(__($mp.'plus_action')).'</a>';
-                @endphp
-                <p class="mp-note">
-                    <x-menu.icon name="lock" aria-hidden="true" />
-                    <span>{!! __($mp.'plus_only', ['link' => $plusLink]) !!}</span>
-                </p>
+                        <p class="boards-note" data-mp-hint>
+                            <x-menu.icon name="info" aria-hidden="true" />
+                            <span>{{ __($mp.'touch_hint') }}</span>
+                        </p>
+                    </x-game.setup-step>
                 @endif
 
-                <div class="free-game-settings__foot">
-                    <button id="ready-btn" class="ready-btn" type="button" data-guest-gate-play>
-                        <x-menu.icon name="check" aria-hidden="true" />
+                <x-slot:alert id="start-notice" role="alert" hidden></x-slot:alert>
+                <x-slot:finish>
+                    <button type="button" class="setup-steps__main" id="ready-btn" data-guest-gate-play>
+                        <x-menu.icon name="play" aria-hidden="true" />
                         {{ __('games.free_games.common.start') }}
                     </button>
-                </div>
-            </div>
+                </x-slot:finish>
+            </x-game.setup-steps>
 
             @if ($multiplayerEnabled)
             <div class="free-game-mp" id="mp-stage" hidden></div>
             @endif
 
-            <div class="game-container is-start">
-                <div class="game-play" id="game-play">
-                    <div class="timer-section hidden">
-                        <div class="timer-info">
-                            <span id="status-text">{{ __('games.free_games.colors.status_find') }}</span>
-                            <div class="timer-controls">
-                                <span class="timer-badge" id="timer-display">20</span>
-                                <button type="button" class="restart-inline-btn hidden" id="restart-inline-btn">
-                                    <x-menu.icon name="refresh" aria-hidden="true" />
-                                    <span>{{ __('games.free_games.common.restart_inline') }}</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="timer-bar-wrapper">
-                            <div class="timer-bar" id="timer-bar"></div>
-                        </div>
-                    </div>
+            <div class="game-stage" id="colors-stage" hidden>
+                <div class="board-play" id="game-play">
+                    <x-game.stage-line bar="timer-bar" id="colors-line" board>
+                        <span id="status-text" role="status">{{ __('games.free_games.colors.status_find') }}</span>
+                        <x-slot:end>
+                            <span class="sr-only">{{ __('game_shell.time') }}</span>
+                            <span class="game-line__time" id="timer-display">20</span>
+                            <button type="button" class="game-line__again" id="restart-inline-btn" hidden>
+                                <x-menu.icon name="refresh" aria-hidden="true" />
+                                <span>{{ __('games.free_games.common.restart_inline') }}</span>
+                            </button>
+                        </x-slot:end>
+                    </x-game.stage-line>
 
-                    <div class="board-shell">
-                        <div class="color-board" id="color-board"></div>
-                    </div>
+                    <div class="board-field color-board" id="color-board"></div>
                 </div>
             </div>
         </div>

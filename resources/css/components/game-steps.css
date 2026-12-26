@@ -71,6 +71,10 @@
     list-style: none;
 }
 
+.setup-steps__path:not(:has(.setup-steps__item:not([hidden]) ~ .setup-steps__item:not([hidden]))) {
+    display: none;
+}
+
 .setup-steps__item {
     position: relative;
     display: flex;
@@ -235,6 +239,16 @@
     border-color: var(--color-brand-500);
     background: var(--color-brand-50);
     color: var(--color-brand-700);
+}
+
+.setup-option:has(:disabled) {
+    border-style: dashed;
+    background: var(--color-gray-50);
+    color: var(--color-gray-600);
+}
+
+.setup-option__input:disabled {
+    cursor: not-allowed;
 }
 
 .setup-option:has(:focus-visible),
@@ -403,6 +417,11 @@
     color: var(--color-white);
 }
 
+.dark .setup-option:has(:disabled) {
+    background: transparent;
+    color: var(--color-gray-400);
+}
+
 .dark :is(.setup-option:has(:focus-visible), .setup-steps button:focus-visible) {
     outline-color: var(--color-brand-300);
 }
@@ -431,7 +450,7 @@
 }
 
 @media (hover: hover) {
-    .setup-option:not(:has(:checked)):hover {
+    .setup-option:not(:has(:checked, :disabled)):hover {
         border-color: var(--color-brand-300);
     }
 
