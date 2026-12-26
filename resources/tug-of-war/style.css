@@ -2995,7 +2995,7 @@ html.dark .lang-menu .lang-btn.active {
 @media (max-width: 639.98px) {
   /* The controls and consent banner reserve space below the dialog. */
   #startScreen .start-modal {
-    max-height: min(620px, calc(100dvh - max(12px, env(safe-area-inset-top)) - var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))))));
+    max-height: min(760px, calc(100dvh - max(12px, env(safe-area-inset-top)) - var(--gvc-reserve, calc(56px + max(12px, env(safe-area-inset-bottom))))));
   }
 }
 
@@ -3003,16 +3003,16 @@ html.dark .lang-menu .lang-btn.active {
   #startScreen .difficulty-btn { gap: 6px; padding: 10px 24px 10px 8px; }
 }
 
-:where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen {
+#startScreen {
   container: setup / size;
 }
 
 @container setup (min-height: 200px) {
-  :where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen .start-modal {
+  #startScreen .start-modal {
     scroll-padding-block: 8px 80px;
   }
 
-  :where(:root:has(#cookieConsentBanner[data-place='over']:not([hidden]))) #startScreen .setup-nav {
+  #startScreen .setup-nav {
     position: sticky;
     bottom: -8px;
     z-index: 2;
