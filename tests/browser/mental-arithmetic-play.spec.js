@@ -97,6 +97,10 @@ const layout = (page, parts, { text = '' } = {}) => page.evaluate(({ selectors, 
                 problems.push(`${selector} leaves the board ${JSON.stringify(area)} ${JSON.stringify(frame)}`);
             }
 
+            if (node.matches('.ma-chain') && getComputedStyle(node).overflowY === 'visible' && node.scrollHeight > node.clientHeight + 2) {
+                problems.push(`${selector} runs over what stands below it`);
+            }
+
             if (controls.some((control) => area.left < control.right && area.right > control.left && area.top < control.bottom && area.bottom > control.top)) {
                 problems.push(`${selector} lies under the corner buttons`);
             }
@@ -182,6 +186,8 @@ const worst = async (page, marks) => {
 };
 
 const expectReadable = async (page, marks) => {
+    await page.addStyleTag({ content: '#ma-board * { transition: none !important; }' });
+
     for (const theme of ['light', 'dark']) {
         for (const ground of GROUNDS) {
             await page.evaluate(({ dark, id }) => {
@@ -190,7 +196,6 @@ const expectReadable = async (page, marks) => {
                 root.dataset.gameBg = id;
                 root.toggleAttribute('data-game-bg-active', id !== 'plain');
             }, { dark: theme === 'dark', id: ground });
-            await page.waitForTimeout(250);
             expect(await worst(page, marks), `${theme}, ${ground}`).toEqual([]);
         }
     }
@@ -265,7 +270,7 @@ test.describe('mental arithmetic: the drill', () => {
             expect(high, `${size}: height`).toBeLessThanOrEqual(lying ? 0.665 : 0.445);
             expect(wide, `${size}: width`).toBeLessThanOrEqual(lying ? 0.665 : 0.89);
             expect(high > (lying ? 0.6 : 0.4) || wide > 0.38, `${size}: ${high.toFixed(2)} high, ${wide.toFixed(2)} wide`).toBe(true);
-            expect(await layout(page, ['#ma-term', '.ma-dot']), size).toEqual([]);
+            await expect.poll(() => layout(page, ['#ma-term', '.ma-dot']), size).toEqual([]);
         });
     });
 
@@ -301,7 +306,7 @@ test.describe('mental arithmetic: the drill', () => {
                 expect(seen.dots, `${size}: dots`).toBeGreaterThan(0.02);
             }
 
-            expect(await layout(page, ['#ma-flash-abacus svg', '#ma-term', '.ma-dot']), size).toEqual([]);
+            await expect.poll(() => layout(page, ['#ma-flash-abacus svg', '#ma-term', '.ma-dot']), size).toEqual([]);
         });
     });
 
@@ -354,11 +359,11 @@ test.describe('mental arithmetic: the drill', () => {
 
         await expect(page.locator('#cookieConsentBanner')).toBeVisible();
         await eachSize(page, SIZES, async (size) => {
-            expect(await layout(page, parts), `${size} with the notice`).toEqual([]);
+            await expect.poll(() => layout(page, parts), `${size} with the notice`).toEqual([]);
         });
         await page.locator('#cookieConsentBanner button').first().click();
         await eachSize(page, SIZES, async (size) => {
-            expect(await layout(page, parts, { text: '.ma-key, #ma-answer-prompt' }), size).toEqual([]);
+            await expect.poll(() => layout(page, parts, { text: '.ma-key, #ma-answer-prompt' }), size).toEqual([]);
             expect(await keys(), size).toEqual([]);
             expect(await page.locator('.ma-key[data-key="5"]').evaluate((key) => parseFloat(getComputedStyle(key).fontSize)), size).toBeGreaterThanOrEqual(22);
         });
@@ -399,11 +404,11 @@ test.describe('mental arithmetic: the drill', () => {
 
         await eachSize(page, SIZES, async (size) => {
             const small = size === '320x568';
-            expect(await layout(page, parts.filter((part) => ! small || part !== '#ma-feedback-abacus svg')), `${size} with the notice`).toEqual([]);
+            await expect.poll(() => layout(page, parts.filter((part) => ! small || part !== '#ma-feedback-abacus svg')), `${size} with the notice`).toEqual([]);
         });
         await page.locator('#cookieConsentBanner button').first().click();
         await eachSize(page, SIZES, async (size) => {
-            expect(await layout(page, parts, { text }), size).toEqual([]);
+            await expect.poll(() => layout(page, parts, { text }), size).toEqual([]);
             const seen = await order();
             expect(seen.ordered, `${size}: order`).toBe(true);
             expect(seen.button, `${size}: button`).toBeGreaterThanOrEqual(44);
@@ -417,7 +422,7 @@ test.describe('mental arithmetic: the drill', () => {
             for (const height of [360, 568, 800]) {
                 await page.setViewportSize({ width, height });
                 const small = width < 480 && height < 480;
-                expect(await layout(page, parts.filter((part) => ! small || part !== '#ma-feedback-abacus svg')), `${width}x${height}`).toEqual([]);
+                await expect.poll(() => layout(page, parts.filter((part) => ! small || part !== '#ma-feedback-abacus svg')), `${width}x${height}`).toEqual([]);
             }
         }
     });
@@ -427,7 +432,7 @@ test.describe('mental arithmetic: the drill', () => {
         await answer(page, 0);
         await expect(page.locator('#ma-feedback-next')).toBeHidden();
         await eachSize(page, SIZES, async (size) => {
-            expect(await layout(page, ['#ma-feedback-title', '#ma-feedback-abacus svg'], { text: '#ma-feedback-title, .ma-abacus__digit' }), size).toEqual([]);
+            await expect.poll(() => layout(page, ['#ma-feedback-title', '#ma-feedback-abacus svg'], { text: '#ma-feedback-title, .ma-abacus__digit' }), size).toEqual([]);
             await page.clock.runFor(1);
         });
         await until(page, '#ma-flash');
@@ -440,7 +445,7 @@ test.describe('mental arithmetic: the drill', () => {
         await expect(page.locator('#ma-reveal-value')).toHaveText('');
         await expect(page.locator('#ma-reveal-chain')).toHaveText('');
         await eachSize(page, SIZES, async (size) => {
-            expect(await layout(page, ['.ma-ask__mark', '#ma-ask-btn'], { text: '#ma-ask-btn span' }), size).toEqual([]);
+            await expect.poll(() => layout(page, ['.ma-ask__mark', '#ma-ask-btn'], { text: '#ma-ask-btn span' }), size).toEqual([]);
         });
 
         await page.clock.runFor(300);
@@ -452,7 +457,7 @@ test.describe('mental arithmetic: the drill', () => {
         }, LONGEST_CHAIN);
         await eachSize(page, SIZES, async (size) => {
             const parts = ['#ma-reveal-value', '#ma-reveal-abacus svg', '#ma-reveal-chain', '#ma-reveal-next'];
-            expect(await layout(page, parts, { text: '#ma-reveal-value, #ma-reveal-chain, #ma-reveal-next-label, .ma-abacus__digit' }), size).toEqual([]);
+            await expect.poll(() => layout(page, parts, { text: '#ma-reveal-value, #ma-reveal-chain, #ma-reveal-next-label, .ma-abacus__digit' }), size).toEqual([]);
             const apart = await page.evaluate((selectors) => {
                 const [value, abacus, chain, next] = selectors.map((selector) => document.querySelector(selector).getBoundingClientRect());
 
@@ -510,13 +515,13 @@ test.describe('mental arithmetic: the drill', () => {
         await until(page, '#ma-answer');
         const sizes = SIZES.filter(([width, height]) => Math.min(width, height) > 540);
         await eachSize(page, sizes, async (size) => {
-            expect(await layout(page, ['.ma-key', '#ma-answer-input'], { text: '.ma-key, #ma-answer-prompt' }), size).toEqual([]);
+            await expect.poll(() => layout(page, ['.ma-key', '#ma-answer-input'], { text: '.ma-key, #ma-answer-prompt' }), size).toEqual([]);
             const least = await page.locator('.ma-key').evaluateAll((keys) => Math.min(...keys.flatMap((key) => [key.offsetWidth, key.offsetHeight])));
             expect(least, size).toBeGreaterThanOrEqual(44);
         });
         await answer(page, 1);
         await eachSize(page, sizes, async (size) => {
-            expect(await layout(page, ['#ma-feedback-next', '#ma-feedback-abacus svg'], { text: '.ma-answer-tile__label, #ma-feedback-chain, .ma-abacus__digit' }), size).toEqual([]);
+            await expect.poll(() => layout(page, ['#ma-feedback-next', '#ma-feedback-abacus svg'], { text: '.ma-answer-tile__label, #ma-feedback-chain, .ma-abacus__digit' }), size).toEqual([]);
         });
     });
 
