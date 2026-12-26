@@ -364,7 +364,7 @@ class TugOfWarGame {
     });
   }
 
-  setSetupStatusMessage(message = "", tone = "warning") {
+  setSetupStatusMessage(message = "", tone = "warning", { reveal = true } = {}) {
     const hint = this.elements.setupStatusHint;
     if (!hint) return;
 
@@ -373,7 +373,7 @@ class TugOfWarGame {
     hint.textContent = text;
     hint.dataset.tone = tone;
 
-    if (text) window.requestAnimationFrame(() => hint.scrollIntoView({ block: "nearest" }));
+    if (text && reveal) window.requestAnimationFrame(() => hint.scrollIntoView({ block: "nearest" }));
   }
 
   setPromptType(side, kind) {
@@ -1385,7 +1385,7 @@ class TugOfWarGame {
       if (this.isGuestGateOpen()) return;
 
       const first = this.setupDialogFocusableElements()[0];
-      (first || this.elements.startModalContent)?.focus();
+      (first || this.elements.startModalContent)?.focus({ preventScroll: true });
     });
   }
 
@@ -4061,7 +4061,7 @@ class TugOfWarGame {
   reportEarlierResultFailure() {
     this.earlierResultFailed = true;
     this.renderResultSaveNotice();
-    this.setSetupStatusMessage?.(i18n.t("resultEarlierFailed"), "warning");
+    this.setSetupStatusMessage?.(i18n.t("resultEarlierFailed"), "warning", { reveal: false });
   }
 
   flushResultOutbox() {
