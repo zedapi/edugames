@@ -30,7 +30,7 @@
     // Money::fromMinor(0) is the string "0", which is falsy: a fully discounted purchase
     // used to hide its own total row rather than showing it as zero.
     $amountCurrency = (string) ($intent?->currency ?: 'UZS');
-    $amount = $intent ? \App\Support\Money::fromMinor((int) $intent->amount_minor, $amountCurrency) : null;
+    $amount = $intent ? \App\Support\Money::nonBreaking(\App\Support\Money::formatLocalized((int) $intent->amount_minor, $amountCurrency)) : null;
     $hasAmount = $amount !== null && $amount !== '';
     $showSummary = $intent && in_array($state, ['paid', 'withheld', 'licence_deferred', 'pending', 'renewing', 'overtaken'], true);
     $stateMessage = $state === 'renewing'
@@ -131,7 +131,7 @@
                             'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]' => ! $cta['primary'],
                         ]))
                         @if ($cta['dialog'] ?? false)
-                            <button type="button" x-data x-on:click="$dispatch('checkout:open')" class="{{ $ctaClass }}">
+                            <button type="button" x-data x-on:click="$dispatch('checkout:open'{{ $intent?->plan ? ', '.\Illuminate\Support\Js::from(['plan' => $intent->plan->code]) : '' }})" class="{{ $ctaClass }}">
                                 <x-menu.icon name="{{ $cta['icon'] }}" class="h-4 w-4" aria-hidden="true" />
                                 {{ $cta['label'] }}
                             </button>
@@ -170,13 +170,13 @@
                             @if ($paymentReference)
                                 <div class="flex items-center justify-between gap-3">
                                     <dt class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><x-menu.icon name="clipboard-list" class="h-3.5 w-3.5" aria-hidden="true" />{{ __('billing.result.payment_id') }}</dt>
-                                    <dd class="truncate font-mono text-xs font-medium text-gray-900 dark:text-white">{{ $paymentReference }}</dd>
+                                    <dd class="min-w-0 break-words text-right font-mono text-xs font-medium text-gray-900 dark:text-white">{{ $paymentReference }}</dd>
                                 </div>
                             @endif
                             @if ($hasAmount)
                                 <div class="flex items-center justify-between gap-3 border-t border-dashed border-gray-200 pt-2.5 dark:border-gray-800">
                                     <dt class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><x-menu.icon name="banknote" class="h-3.5 w-3.5" aria-hidden="true" />{{ __('billing.total') }}</dt>
-                                    <dd class="font-bold text-gray-950 dark:text-white">{{ $amount }} {{ \App\Support\Money::currencyLabel($amountCurrency) }}</dd>
+                                    <dd class="font-bold text-gray-950 dark:text-white">{{ $amount }}</dd>
                                 </div>
                             @endif
 

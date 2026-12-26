@@ -76,13 +76,19 @@ class AuthController extends Controller
     }
 
     /**
-     * @return array{plan: ?string}|null
+     * @return array{plan: ?string, payment: bool}|null
      */
     private function checkoutIntent(Request $request, CheckoutService $checkout): ?array
     {
         $intended = $request->session()->get('url.intended');
 
-        if (! is_string($intended) || preg_match('#/checkout/?$#', (string) parse_url($intended, PHP_URL_PATH)) !== 1) {
+        $path = is_string($intended) ? (string) parse_url($intended, PHP_URL_PATH) : '';
+
+        if (preg_match('#/payments/return/[^/]+/?$#', $path) === 1) {
+            return ['plan' => null, 'payment' => true];
+        }
+
+        if (preg_match('#/checkout/?$#', $path) !== 1) {
             return null;
         }
 
@@ -90,7 +96,7 @@ class AuthController extends Controller
         $code = is_string($query['plan'] ?? null) ? strtolower(trim($query['plan'])) : '';
         $plan = $code !== '' ? $checkout->paidPlans()->firstWhere('code', $code) : null;
 
-        return ['plan' => $plan?->name];
+        return ['plan' => $plan?->name, 'payment' => false];
     }
 
     public function showSignUp(Request $request): Response|View

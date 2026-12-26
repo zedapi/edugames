@@ -2604,6 +2604,7 @@ html.dark .material-workspace {
 
 .checkout-panel__main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   min-width: 0;
   align-content: start;
@@ -2612,6 +2613,42 @@ html.dark .material-workspace {
 @media (min-width: 1024px) {
   .checkout-panel--modal {
     grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+  }
+}
+
+.checkout-brief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  border-radius: 12px;
+  background: var(--color-brand-50);
+  padding: 0.7rem min(1rem, 5vw);
+  color: var(--color-gray-600);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.checkout-brief__plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--color-brand-700);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.checkout-brief__total strong {
+  color: var(--text-strong);
+  font-size: min(1rem, 6vw);
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .checkout-brief {
+    display: none;
   }
 }
 
@@ -2658,6 +2695,7 @@ html.dark .material-workspace {
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .checkout-block__head {
@@ -2673,11 +2711,13 @@ html.dark .material-workspace {
 
 .checkout-ghost-button {
   display: inline-flex;
-  min-height: 2.5rem;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   border-radius: 10px;
   border: 1px solid var(--surface-border);
   background: transparent;
@@ -2695,14 +2735,14 @@ html.dark .material-workspace {
 
 .checkout-primary-button {
   display: inline-flex;
-  height: 2.75rem;
+  min-height: 2.75rem;
   width: 100%;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   border-radius: 12px;
   background: var(--color-brand-500);
-  padding: 0 1rem;
+  padding: 0.35rem min(1rem, 5vw);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
@@ -2722,7 +2762,7 @@ html.dark .material-workspace {
 }
 
 .checkout-primary-button--pay {
-  height: 3.5rem;
+  min-height: 3.5rem;
   gap: 0.75rem;
   border-radius: 14px;
   background: linear-gradient(135deg, var(--color-brand-500) 0%, var(--color-brand-600) 100%);
@@ -2737,6 +2777,18 @@ html.dark .material-workspace {
 
 .checkout-primary-button--pay:disabled {
   background: var(--color-gray-300);
+}
+
+.checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+  border: 1px solid var(--color-gray-300);
+  background: transparent;
+  color: var(--color-gray-700);
+  box-shadow: none;
+}
+
+html.dark .checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+  border-color: var(--color-gray-600);
+  color: var(--color-gray-200);
 }
 
 .checkout-primary-button__arrow {
@@ -2818,6 +2870,7 @@ html.dark .material-workspace {
   display: block;
   cursor: pointer;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .checkout-method__inner {
@@ -2918,6 +2971,24 @@ html.dark .material-workspace {
   transform: scale(1);
 }
 
+@container (max-width: 12.5rem) {
+  .checkout-method__inner {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.6rem;
+  }
+
+  .checkout-method__copy {
+    order: 1;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .checkout-method__radio {
+    margin-left: auto;
+  }
+}
+
 .checkout-trust {
   display: flex;
   align-items: center;
@@ -2929,6 +3000,7 @@ html.dark .material-workspace {
   color: var(--color-gray-600);
   font-size: 0.875rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .checkout-trust svg {
@@ -2978,7 +3050,7 @@ html.dark .material-workspace {
 }
 
 .checkout-plan-card__period {
-  color: var(--color-gray-500);
+  color: var(--color-gray-600);
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -3044,7 +3116,7 @@ html.dark .material-workspace {
 }
 
 .checkout-promo__fields {
-  padding: 0 1rem 1rem;
+  padding: 0 min(1rem, 5vw) 1rem;
 }
 
 .checkout-promo__input {
@@ -3056,12 +3128,18 @@ html.dark .material-workspace {
   background: var(--surface-bg);
   padding: 0 0.75rem;
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (min-width: 1024px) {
+  .checkout-promo__input {
+    font-size: 0.875rem;
+  }
 }
 
 .checkout-promo__input:focus {
@@ -3072,6 +3150,7 @@ html.dark .material-workspace {
 .checkout-promo__apply {
   display: inline-flex;
   height: 2.75rem;
+  max-width: 100%;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
@@ -3079,7 +3158,7 @@ html.dark .material-workspace {
   border-radius: 10px;
   border: 1px solid var(--color-brand-200);
   background: var(--color-brand-50);
-  padding: 0 0.9rem;
+  padding: 0 min(0.9rem, 4vw);
   color: var(--color-brand-700);
   font-size: 0.875rem;
   font-weight: 600;
@@ -3166,6 +3245,13 @@ html.dark .material-workspace {
   gap: 0.65rem;
   margin-top: 1.1rem;
   font-size: 0.95rem;
+  container-type: inline-size;
+}
+
+@container (max-width: 9rem) {
+  .checkout-line {
+    flex-wrap: wrap;
+  }
 }
 
 .checkout-line {
@@ -3210,15 +3296,18 @@ html.dark .material-workspace {
 
 .checkout-total {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0 0.75rem;
   margin-top: 1rem;
   border-top: 1px solid var(--color-brand-100);
   padding-top: 1rem;
 }
 
 .checkout-total__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-strong);
   font-size: 1.05rem;
   font-weight: 700;
@@ -3293,6 +3382,12 @@ html.dark .material-workspace {
   min-width: 0;
 }
 
+.checkout-pending__title > span,
+[data-checkout-notice] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .checkout-pending__title {
   display: flex;
   align-items: center;
@@ -3326,7 +3421,7 @@ html.dark .material-workspace {
 .checkout-pending__continue {
   width: auto;
   flex: 0 0 auto;
-  padding: 0 1.1rem;
+  padding: 0.35rem 1.1rem;
 }
 
 @media (max-width: 639.98px) {
@@ -3355,12 +3450,30 @@ html.dark .checkout-pending__timer {
   color: var(--color-gray-400);
 }
 
+.checkout-pending--paid {
+  border-color: var(--color-success-200);
+  background: var(--color-success-50);
+}
+
+.checkout-pending--paid .checkout-pending__title {
+  color: var(--color-success-700);
+}
+
+html.dark .checkout-pending--paid {
+  border-color: rgba(18, 183, 106, 0.3);
+  background: rgba(18, 183, 106, 0.1);
+}
+
+html.dark .checkout-pending--paid .checkout-pending__title {
+  color: var(--color-success-300);
+}
+
 .modal .checkout-modal-dialog {
   max-width: 62rem;
 }
 
 .checkout-modal-body {
-  padding: 1.5rem;
+  padding: min(1.5rem, 7.5vw);
 }
 
 /* Before the body arrives the dialog still has to be a dialog: the status line keeps it from
@@ -3422,7 +3535,7 @@ html.dark .checkout-pending__timer {
 
   .checkout-block,
   .checkout-panel__aside {
-    padding: 1rem;
+    padding: min(1rem, 5vw);
   }
 
   .checkout-modal-heading {
@@ -3443,18 +3556,27 @@ html.dark .checkout-pending__timer {
   }
 
   .checkout-total__value {
-    font-size: 1.4rem;
+    font-size: min(1.4rem, 8vw);
   }
 
   /* A promo code is up to 15 characters and must stay fully readable without
      scrolling the field on the narrowest phones. */
   .checkout-promo__input {
     height: 2.9rem;
-    font-size: 0.9rem;
   }
 
   .checkout-promo__apply {
     height: 2.9rem;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .checkout-promo__input {
+    flex-basis: 100%;
+  }
+
+  .checkout-promo__apply {
+    flex-grow: 1;
   }
 }
 
@@ -3475,11 +3597,29 @@ html.dark .checkout-pending__timer {
   .checkout-promo__fields {
     padding: 0 0.75rem 0.75rem;
   }
+
+  .checkout-promo__input {
+    padding: 0 0.5rem;
+    letter-spacing: -0.02em;
+  }
 }
 
 html.dark .checkout-panel__aside {
   border-color: rgba(70, 95, 255, 0.24);
   background: linear-gradient(180deg, rgba(70, 95, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+}
+
+html.dark .checkout-brief {
+  background: rgba(70, 95, 255, 0.18);
+  color: var(--color-gray-300);
+}
+
+html.dark .checkout-brief__plan {
+  color: var(--color-brand-200);
+}
+
+html.dark .checkout-brief__total strong {
+  color: #fff;
 }
 
 html.dark .checkout-method__desc,

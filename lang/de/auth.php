@@ -34,6 +34,7 @@ return [
     'enter_login_identifier' => 'Benutzernamen oder E-Mail eingeben',
     'checkout_intent_plan' => 'Melden Sie sich an oder erstellen Sie ein kostenloses Konto, um mit :plan fortzufahren.',
     'checkout_intent_generic' => 'Melden Sie sich an oder erstellen Sie ein kostenloses Konto, um zur Kasse zu gehen.',
+    'payment_return_intent' => 'Melden Sie sich an, um Ihre Zahlung zu sehen.',
     'create_free_account' => 'Kostenloses Konto erstellen',
     'change_email' => 'E-Mail ändern',
     'change_email_hint' => 'Tippfehler in der Adresse? Geben Sie die richtige E-Mail ein; der Code wird dorthin gesendet.',

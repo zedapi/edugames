@@ -67,3 +67,17 @@ it('returns a guest who registers from the checkout prompt to the plan after ver
 
     $this->assertAuthenticatedAs(User::query()->where('email', 'buyer@example.com')->sole());
 });
+
+it('tells a buyer who comes back from a payment signed out what the sign-in is for', function (string $locale, string $sentence): void {
+    $this->get("/{$locale}/payments/return/click?intent=01UNKNOWNORDER")->assertRedirect("/{$locale}/login");
+
+    $html = $this->get("/{$locale}/login")->assertOk()->getContent();
+
+    expect($html)->toContain(e($sentence))
+        ->and($html)->not->toContain(e(__('auth.checkout_intent_generic', [], $locale)))
+        ->and($html)->not->toContain(e(__('auth.create_free_account', [], $locale)))
+        ->and($html)->not->toContain('01UNKNOWNORDER');
+})->with([
+    ['uz', "To'lovingizni ko'rish uchun tizimga kiring."],
+    ['ru', 'Войдите, чтобы увидеть свой платёж.'],
+]);
