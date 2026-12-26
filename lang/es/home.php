@@ -127,6 +127,7 @@ return [
         'jeopardy' => 'Elige preguntas del tablero y suma puntos',
         'baraban' => 'Gira la ruleta y responde la pregunta que salga',
         'more_subjects' => 'Otras asignaturas',
+        'all_games' => 'Ver todos los juegos',
     ],
     'materials' => [
         'section_title' => 'Materiales IA',

@@ -127,6 +127,7 @@ return [
         'jeopardy' => 'Choose a question from the board and score points',
         'baraban' => 'Spin the wheel and answer the question it lands on',
         'more_subjects' => 'Other subjects',
+        'all_games' => 'View all games',
     ],
     'materials' => [
         'section_title' => 'AI materials',

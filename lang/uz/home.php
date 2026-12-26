@@ -127,6 +127,7 @@ return [
         'jeopardy' => 'Doskadan savol tanlang va ochko to\'plang',
         'baraban' => 'Barabanni aylantiring va chiqqan savolga javob bering',
         'more_subjects' => 'Boshqa fanlar',
+        'all_games' => 'Barcha o\'yinlarni ko\'rish',
     ],
     'materials' => [
         'section_title' => 'AI materiallar',

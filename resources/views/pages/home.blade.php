@@ -286,14 +286,14 @@
                     <a href="{{ $card['url'] }}"@if ($homeCards['context'] !== null) data-home-card-slot="{{ $loop->iteration }}"@endif class="group flex flex-col overflow-hidden rounded-[10px] border border-gray-200 bg-gray-50/60 transition hover:-translate-y-0.5 hover:border-brand-200 hover:bg-white hover:shadow-theme-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/30 dark:hover:bg-white/[0.06]">
                         @if ($card['image'])
                             <div class="aspect-[16/9] w-full overflow-hidden border-b border-gray-100 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
-                                <img src="{{ $card['image']['src'] }}" @if ($card['image']['srcset'] !== '') srcset="{{ $card['image']['srcset'] }}" sizes="{{ $card['image']['sizes'] }}" @endif width="{{ $card['image']['width'] }}" height="{{ $card['image']['height'] }}" alt="{{ $cardName }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy" decoding="async">
+                                <img src="{{ $card['image']['src'] }}" @if ($card['image']['srcset'] !== '') srcset="{{ $card['image']['srcset'] }}" sizes="{{ $card['image']['sizes'] }}" @endif width="{{ $card['image']['width'] }}" height="{{ $card['image']['height'] }}" alt="{{ $card['label'] !== null ? '' : $cardName }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" loading="lazy" decoding="async">
                             </div>
                         @endif
                         <div class="flex flex-1 flex-col p-4">
                             @if ($card['label'] !== null)
                                 <p class="mb-1 text-sm font-semibold leading-5 text-brand-600 dark:text-brand-400">{{ $card['label'] }}</p>
                             @endif
-                            <h3 class="{{ $card['label'] !== null ? 'line-clamp-4 text-base font-semibold leading-6 lg:text-lg lg:leading-7' : 'text-lg font-semibold leading-7' }} text-gray-900 dark:text-white">{{ $cardName }}</h3>
+                            <h3 class="{{ $card['label'] !== null ? 'line-clamp-5 text-balance text-base font-semibold leading-6 lg:text-lg lg:leading-7' : 'text-lg font-semibold leading-7' }} text-gray-900 dark:text-white">{{ $cardName }}</h3>
                             <p class="mt-1 mb-4 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $card['text'] }}</p>
                             <span class="mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-sm transition group-hover:bg-brand-600 group-hover:shadow-theme-md">
                                 <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
@@ -305,19 +305,19 @@
             </div>
             @if ($homeCards['subjects'] !== [])
                 <nav aria-labelledby="home-more-subjects-title" class="mt-6 text-center">
-                    <h3 id="home-more-subjects-title" class="text-sm font-semibold text-gray-900 dark:text-white">{{ __('home.cards.more_subjects') }}</h3>
+                    <h3 id="home-more-subjects-title" class="text-base font-semibold text-gray-900 dark:text-white">{{ __('home.cards.more_subjects') }}</h3>
                     <ul class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
                         @foreach ($homeCards['subjects'] as $subject)
                             <li>
-                                <a href="{{ $subject['url'] }}" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-1 text-sm font-medium text-brand-600 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ $subject['name'] }}</a>
+                                <a href="{{ $subject['url'] }}" class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-1 text-base font-medium text-brand-600 transition hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:text-brand-400 dark:hover:text-brand-300">{{ $subject['name'] }}</a>
                             </li>
                         @endforeach
                     </ul>
                 </nav>
             @endif
             <div class="mt-6 flex justify-center">
-                <a href="{{ $onlineGameUrl }}" class="inline-flex items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
-                    {{ __('home.subjects.cta') }}
+                <a href="{{ $homeCards['daily'] ? $heroSecondaryUrl : $onlineGameUrl }}" class="inline-flex{{ $homeCards['daily'] ? ' min-h-11' : '' }} items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
+                    {{ $homeCards['daily'] ? __('home.cards.all_games') : __('home.subjects.cta') }}
                     <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
                 </a>
             </div>

@@ -424,7 +424,7 @@ it('prints the twelve demos to everybody under the subjects layout, without coun
         ->and($page->getContent())->not->toContain('data-home-cards=')
         ->not->toContain('data-home-card-slot')
         ->not->toContain('home-more-subjects-title')
-        ->not->toContain('line-clamp-4')
+        ->not->toContain('line-clamp-5')
         ->and(homeCardsText($page, '//h2'))->toBe(__('home.subjects.title'))
         ->and($queries->getArrayCopy())->toBe([]);
 })->with([
@@ -543,14 +543,16 @@ it('prints twelve cards of the five games in the language of the page', function
         ->and(array_values(array_unique(array_column($cards, 'loading'))))->toBe(['lazy'])
         ->and(homeCardsText($page, '//h2'))->toBe($texts['title'])
         ->and(homeCardsText($page, '/p'))->toBe($texts['subtitle'])
-        ->and(homeCardsText($page, '//nav/h3'))->toBe($texts['more_subjects']);
+        ->and(homeCardsText($page, '//nav/h3'))->toBe($texts['more_subjects'])
+        ->and(homeCardsHubLinks($page))->toBe([$texts['all_games']])
+        ->and(homeCardsText($page, '//a[not(.//h3) and not(ancestor::nav)]/@href'))->toEndWith('/'.$locale.'/games');
 
     $seen = [];
 
     foreach ($dealt['cards'] as $place => $card) {
         $printed = $cards[$place];
 
-        expect($printed['alt'])->toBe($printed['name']);
+        expect($printed['alt'])->toBe('');
 
         if ($card['set'] === null) {
             expect([$printed['label'], $printed['name'], $printed['text']])->toBe([
@@ -584,6 +586,7 @@ it('prints twelve cards of the five games in the language of the page', function
         'jeopardy' => 'Doskadan savol tanlang va ochko to\'plang',
         'baraban' => 'Barabanni aylantiring va chiqqan savolga javob bering',
         'more_subjects' => 'Boshqa fanlar',
+        'all_games' => 'Barcha o\'yinlarni ko\'rish',
     ]],
     'en' => ['en', [
         'title' => 'Today\'s games',
@@ -594,6 +597,7 @@ it('prints twelve cards of the five games in the language of the page', function
         'jeopardy' => 'Choose a question from the board and score points',
         'baraban' => 'Spin the wheel and answer the question it lands on',
         'more_subjects' => 'Other subjects',
+        'all_games' => 'View all games',
     ]],
     'ru' => ['ru', [
         'title' => 'Игры на сегодня',
@@ -604,6 +608,7 @@ it('prints twelve cards of the five games in the language of the page', function
         'jeopardy' => 'Выбирайте вопросы на доске и набирайте очки',
         'baraban' => 'Крутите барабан и отвечайте на выпавший вопрос',
         'more_subjects' => 'Другие предметы',
+        'all_games' => 'Посмотреть все игры',
     ]],
     'de' => ['de', [
         'title' => 'Spiele für heute',
@@ -614,6 +619,7 @@ it('prints twelve cards of the five games in the language of the page', function
         'jeopardy' => 'Wähle Fragen vom Brett und sammle Punkte',
         'baraban' => 'Dreh das Rad und beantworte die Frage',
         'more_subjects' => 'Weitere Fächer',
+        'all_games' => 'Alle Spiele ansehen',
     ]],
     'es' => ['es', [
         'title' => 'Juegos de hoy',
@@ -624,6 +630,7 @@ it('prints twelve cards of the five games in the language of the page', function
         'jeopardy' => 'Elige preguntas del tablero y suma puntos',
         'baraban' => 'Gira la ruleta y responde la pregunta que salga',
         'more_subjects' => 'Otras asignaturas',
+        'all_games' => 'Ver todos los juegos',
     ]],
 ]);
 

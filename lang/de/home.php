@@ -127,6 +127,7 @@ return [
         'jeopardy' => 'Wähle Fragen vom Brett und sammle Punkte',
         'baraban' => 'Dreh das Rad und beantworte die Frage',
         'more_subjects' => 'Weitere Fächer',
+        'all_games' => 'Alle Spiele ansehen',
     ],
     'materials' => [
         'section_title' => 'KI-Materialien',
