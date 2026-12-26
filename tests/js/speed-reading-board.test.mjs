@@ -118,6 +118,7 @@ function loadBoard(config = {}, { startOk = true, refusal = {}, submit = { wcpm:
     };
     context.speechWorkletUrl = 'worklet.js';
     context.SPEAK_FAILED = SPEAK_FAILED;
+    context.bindPressFeedback = () => {};
     context.Date = { now: () => now.value };
     const played = [];
     context.Audio = class {
@@ -466,16 +467,6 @@ describe('speedReadingBoard', () => {
 
         // marking disables the word that was read, so the next one has to take focus
         assert.deepEqual(focused, ['[data-sread-index="1"]']);
-    });
-
-    it('ignores a press meant for the exit question once the result shows from under it', () => {
-        const { board } = loadBoard();
-        board.resultShownAt = 0;
-        assert.equal(board.pressedTooEarly, false);
-
-        board.exitOpen = true;
-        board.cancelExit();
-        assert.equal(board.pressedTooEarly, true);
     });
 
     it('keeps a refused reading in the dialog and hands it in again without starting its clock', async () => {
@@ -897,33 +888,54 @@ describe('speedReadingBoard read aloud', () => {
         assert.equal(board.saveFailure, '');
     });
 
-    it('ignores a press meant for the screen the result has covered', async () => {
+    it('leaves nothing of a finished reading when it is started again from the result', async () => {
         const stub = speechStub();
-        const { board, advance } = await finishedReading(stub, [0, 1], [], 2);
+        const { board } = await finishedReading(stub, [0, 1], [], 2);
 
-        board.showResult();
-        await advance(100);
-        board.restartFromResult();
-        assert.equal(board.resultOpen, true);
         assert.equal(board.markedCount, 2);
-
-        const held = { key: ' ', repeat: true, prevented: false, preventDefault() { this.prevented = true; } };
-        board.ignoreHeldKey(held);
-        assert.equal(held.prevented, true);
-
-        board.resendFromResult();
-        assert.equal(board.resultOpen, true);
-
         board.closeResult();
         board.cancelRestart();
         assert.equal(board.resultOpen, false);
 
         board.openResult();
-        await advance(300);
         board.restartFromResult();
         assert.equal(board.resultOpen, false);
         assert.equal(board.markedCount, 0);
         assert.equal(board.prepareOpen, true);
+    });
+
+    it('hands the window the numbers of the reading, and none for a reading without a result', () => {
+        const { board } = loadBoard({ messages: { resultTitle: 'Result' } });
+        const plain = (value) => JSON.parse(JSON.stringify(value));
+
+        board.durationSeconds = 120;
+        board.resultOpen = true;
+        board.result = { wcpm: 42, accuracy: 75, words_read: 4, correct_count: 3, errors_count: 1, elapsed_seconds: 65, saved: false, time_is_limit: true, reader_name: null };
+        assert.deepEqual(plain(board.resultNumbers), {
+            tone: 'won',
+            title: 'Result',
+            score: 42,
+            facts: { accuracy: '75%', words: '4 / 4', correct: 3, errors: 1, time: '1:05 / 2:00', reader: null },
+        });
+        assert.deepEqual(plain(board.resultLines), { failure: false, unsaved: true, limit: true, heard: false });
+
+        board.exitOpen = true;
+        assert.equal(board.resultShown, false);
+        board.cancelExit();
+        assert.equal(board.resultShown, true);
+
+        board.result = { ...board.result, words_read: 0, reader_name: 'Anvar' };
+        assert.equal(board.resultNumbers.tone, 'finished');
+        assert.equal(board.resultNumbers.facts.reader, 'Anvar');
+
+        board.failure = 'unsent';
+        assert.deepEqual(plain(board.resultNumbers), {
+            tone: 'finished',
+            title: 'Result',
+            score: null,
+            facts: { accuracy: null, words: null, correct: null, errors: null, time: null, reader: null },
+        });
+        assert.deepEqual(plain(board.resultLines), { failure: true, unsaved: false, limit: false, heard: false });
     });
 
     it('offers no correction for a result that belongs to nobody', async () => {

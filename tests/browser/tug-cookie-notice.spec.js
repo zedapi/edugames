@@ -7,6 +7,8 @@ import { QUIZ, insideTheScreen, openPage, openRound } from './support/tug-round.
  * open, is away while a round runs, and is asked again when the settings come back.
  */
 const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [800, 1280], [1280, 800]];
+const KEYBOARD_SIZES = [[320, 568, 312], [360, 560, 300], [390, 664, 330], [640, 300, 140], [568, 320, 176]];
+const MESSAGES = [[360, 560, 'uz'], [360, 640, 'uz'], [360, 640, 'de'], [390, 664, 'uz'], [390, 664, 'de'], [390, 844, 'uz'], [412, 740, 'uz']];
 const CARD = '.edugames-cookie-consent__card';
 const ACCEPT = '[data-cookie-consent="accept"]';
 const CONTROLS = '#startScreen .setup-nav button, #homeBtn, #viewSettingsBtn, #langToggle';
@@ -18,8 +20,22 @@ const windowBox = (page) => page.locator('#startScreen .start-modal').evaluate((
 const focused = (page) => page.evaluate(() => {
     const node = document.activeElement;
 
-    return node.closest('#cookieConsentBanner') ? `notice:${node.tagName}` : node.closest('#startScreen') ? 'window' : node.id || node.tagName;
+    return node.closest('[data-guest-gate]') ? 'gate' : node.closest('#cookieConsentBanner') ? `notice:${node.tagName}` : node.closest('#startScreen') ? 'window' : node.id || node.tagName;
 });
+
+const wholeLines = (page, selector) => page.locator(selector).evaluate((node) => {
+    const { top, bottom, left, width } = node.getBoundingClientRect();
+    const lines = Array.from({ length: Math.floor(bottom - top) }, (_, line) => document.elementFromPoint(left + width / 2, top + line + 0.5));
+
+    return { seen: lines.filter((hit) => hit && node.contains(hit)).length, of: lines.length };
+});
+
+async function expectWhole(page, selector, name) {
+    await expect(page.locator(selector), name).toBeVisible();
+    const { seen, of } = await wholeLines(page, selector);
+    expect(of, name).toBeGreaterThan(30);
+    expect(seen, name).toBe(of);
+}
 
 async function lastStep(page) {
     for (let step = 0; step < 6 && await page.locator('#setupNextBtn').isVisible(); step += 1) {
@@ -96,6 +112,34 @@ for (const [width, height] of SIZES) {
             await expect(notice(page)).toBeHidden();
         });
 
+        test('the notice is away from Start to the result and asks again in the settings', async ({ page }) => {
+            await openPage(page, { notice: true });
+            await lastStep(page);
+            await page.locator('#startGameBtn').tap();
+            await expect(page.locator('#countdown')).toBeVisible();
+            await expectAway(page);
+            await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
+            await expectAway(page);
+
+            await winRound(page);
+            await expectAway(page);
+
+            await page.waitForTimeout(1_000);
+            await page.locator('#openSettingsBtn').tap();
+            await expect(page.locator('#startScreen')).toBeVisible();
+            await page.waitForTimeout(500);
+            await expectStanding(page);
+            await page.locator(ACCEPT).tap();
+            await expect(notice(page)).toBeHidden();
+            expect(JSON.parse(await stored(page))).toMatchObject({ analytics: true });
+        });
+    });
+}
+
+for (const [width, height] of [...SIZES, [360, 640]]) {
+    test.describe(`${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: width < 1000 });
+
         for (const locale of ['uz', 'ru', 'de']) {
             test(`every step keeps its buttons in view beside the notice in ${locale}`, async ({ page }) => {
                 await openPage(page, { notice: true, mode: 'math', locale });
@@ -118,28 +162,6 @@ for (const [width, height] of SIZES) {
                 await expect(page.locator('#startGameBtn')).toBeVisible();
             });
         }
-
-        test('the notice is away from Start to the result and asks again in the settings', async ({ page }) => {
-            await openPage(page, { notice: true });
-            await lastStep(page);
-            await page.locator('#startGameBtn').tap();
-            await expect(page.locator('#countdown')).toBeVisible();
-            await expectAway(page);
-            await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
-            await expectAway(page);
-
-            await winRound(page);
-            await expectAway(page);
-
-            await page.waitForTimeout(1_000);
-            await page.locator('#openSettingsBtn').tap();
-            await expect(page.locator('#startScreen')).toBeVisible();
-            await page.waitForTimeout(500);
-            await expectStanding(page);
-            await page.locator(ACCEPT).tap();
-            await expect(notice(page)).toBeHidden();
-            expect(JSON.parse(await stored(page))).toMatchObject({ analytics: true });
-        });
     });
 }
 
@@ -194,6 +216,65 @@ test.describe('320x568, the round', () => {
         await expect(page.locator('[data-guest-gate-dialog]')).toBeVisible();
         await expect(page.locator('#startScreen')).toBeVisible();
         await expect(notice(page)).toBeHidden();
+        await expect.poll(() => focused(page)).toBe('gate');
+
+        for (const key of [...Array(5).fill('Tab'), ...Array(5).fill('Shift+Tab')]) {
+            await page.keyboard.press(key);
+            expect(await focused(page), key).toBe('gate');
+        }
+
+        await page.evaluate(() => window.__guestGate.close(true));
+        await expect(notice(page)).toBeVisible();
+        await page.keyboard.press('Tab');
+        expect(await focused(page)).toBe('window');
+    });
+
+    test('the team name being typed is whole above an open keyboard', async ({ page }) => {
+        await openPage(page, { notice: true });
+
+        for (const [width, height, above] of KEYBOARD_SIZES) {
+            await page.setViewportSize({ width, height });
+            await page.reload();
+            await lastStep(page);
+
+            for (const field of ['#teamLeftName', '#teamRightName']) {
+                await page.setViewportSize({ width, height });
+                await page.locator(field).tap();
+                await page.setViewportSize({ width, height: above });
+                await page.keyboard.type('a');
+                await page.waitForTimeout(200);
+                await expectWhole(page, field, `${field} at ${width}x${above}`);
+            }
+        }
+    });
+
+    test('the reason of a called-off countdown is whole above the buttons', async ({ page }) => {
+        await page.route('**/questions', (route) => route.fulfill({ status: 500, body: '' }));
+
+        for (const [width, height, locale] of MESSAGES) {
+            await page.setViewportSize({ width, height });
+            await openPage(page, { notice: true, locale });
+            await lastStep(page);
+            await page.locator('#startGameBtn').tap();
+            await expect(page.locator('#setupStatusHint')).toBeVisible();
+            await page.waitForTimeout(500);
+            await expectWhole(page, '#setupStatusHint', `${width}x${height} ${locale}`);
+            await expectWhole(page, '#startGameBtn', `${width}x${height} ${locale}`);
+            await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+        }
+    });
+
+    test('text at twice its size leaves the choices more room than the buttons take', async ({ page }) => {
+        await openPage(page, { notice: true });
+        await page.evaluate(() => {
+            const sizes = [...document.querySelectorAll('body *')].map((node) => [node, parseFloat(getComputedStyle(node).fontSize)]);
+            sizes.forEach(([node, size]) => node.style.setProperty('font-size', `${size * 2}px`, 'important'));
+        });
+        await expect.poll(async () => (await windowBox(page)).bottom).toBeLessThan(200);
+        await page.waitForTimeout(300);
+        await page.locator('.time-btn[data-time="180"]').focus();
+        await page.waitForTimeout(300);
+        await expectWhole(page, '.time-btn[data-time="180"]');
     });
 
     test('a visitor who asks to change the choice sees the notice, also when it is away', async ({ page }) => {
@@ -227,6 +308,8 @@ test.describe('the keyboard', () => {
         await expect(notice(page)).toBeHidden();
         expect(await focused(page)).toBe('window');
         expect(await stored(page)).not.toBeNull();
+        await page.keyboard.press('Shift+Tab');
+        expect(await focused(page)).toBe('langToggle');
     });
 
     test('a screen reader finds the notice inside the modal window', async ({ page }) => {
@@ -243,5 +326,9 @@ test.describe('the keyboard', () => {
         }
 
         expect(roles).toContain('dialog');
+
+        await page.evaluate(() => window.i18n.selectLanguage('ru'));
+        await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+        await expect(notice(page)).toHaveAttribute('lang', 'uz');
     });
 });

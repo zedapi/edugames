@@ -8,8 +8,8 @@ const source = readFileSync(new URL('../../resources/js/lib/result-window.js', i
     .replace('export function ignoreEarlyPresses', 'function ignoreEarlyPresses')
     .replace('export function createResultWindow', 'globalThis.createResultWindow = createResultWindow; function createResultWindow');
 
-function openStub({ beside } = {}) {
-    const nodes = {};
+function openStub({ beside, onClose, nodes: given = {} } = {}) {
+    const nodes = { ...given };
     const listeners = {};
     const traps = [];
     const clock = { now: 1_000 };
@@ -47,7 +47,9 @@ function openStub({ beside } = {}) {
         return event.stopped && event.prevented;
     };
 
-    return { create: context.createResultWindow, result: context.createResultWindow(root, { beside }), root, body, clock, traps, press, text: (name) => nodes[`[data-result-${name}]`]?.textContent };
+    const node = (selector) => nodes[selector] ??= { textContent: '' };
+
+    return { create: context.createResultWindow, result: context.createResultWindow(root, { beside, onClose }), root, node, body, clock, traps, press, text: (name) => nodes[`[data-result-${name}]`]?.textContent };
 }
 
 const DATA = {
@@ -130,6 +132,67 @@ describe('the shared result window', () => {
         assert.equal(traps.length, 2);
         result.close({ restoreFocus: true });
         assert.equal(traps[1].released, true);
+    });
+
+    it('writes a score and facts, and hides what is given as null until a value returns', () => {
+        const { result, node, text } = openStub();
+        const facts = node('[data-result-facts]');
+        facts.children = [node('[data-result-fact-item="time"]'), node('[data-result-fact-item="moves"]')];
+
+        result.open({ ...DATA, score: 0, facts: { time: '00:05', moves: 3 } });
+        assert.equal(text('score'), '0');
+        assert.deepEqual([node('[data-result-total]').hidden, node('[data-result-fact="time"]').textContent, node('[data-result-fact="moves"]').textContent], [false, '00:05', '3']);
+
+        result.update({ score: null, facts: { time: null } });
+        assert.deepEqual([node('[data-result-total]').hidden, node('[data-result-fact-item="time"]').hidden, facts.hidden], [true, true, false]);
+
+        result.update({ facts: { moves: null } });
+        assert.equal(facts.hidden, true);
+
+        result.update({ score: '12', facts: { time: '00:07' } });
+        assert.deepEqual([node('[data-result-total]').hidden, node('[data-result-fact-item="time"]').hidden, facts.hidden, text('score')], [false, false, false, '12']);
+        assert.equal(node('[data-result-fact="time"]').textContent, '00:07');
+    });
+
+    it('shows a badge only while it has words', () => {
+        const { result, node } = openStub();
+        result.open({ ...DATA, badge: 'New record' });
+        assert.deepEqual([node('[data-result-badge]').hidden, node('[data-result-badge-text]').textContent], [false, 'New record']);
+
+        for (const empty of ['', null]) {
+            result.update({ badge: 'New record' });
+            result.update({ badge: empty });
+            assert.equal(node('[data-result-badge]').hidden, true);
+        }
+    });
+
+    it('closes by its button and by Escape, then tells the game', () => {
+        let told = 0;
+        const { result, root, traps, node } = openStub({ onClose: () => { told += 1; } });
+        const button = node('[data-result-close]');
+        let close;
+        button.addEventListener = (type, listener) => { close = listener; };
+        const again = openStub({ onClose: () => { told += 1; }, nodes: { '[data-result-close]': button } });
+
+        again.result.open(DATA);
+        close();
+        assert.deepEqual([again.root.hidden, again.result.isOpen, told], [true, false, 1]);
+
+        result.open(DATA);
+        traps[0].options.onEscape({ repeat: true });
+        assert.deepEqual([root.hidden, told], [false, 1]);
+        traps[0].options.onEscape({ repeat: false });
+        assert.deepEqual([root.hidden, told], [true, 2]);
+    });
+
+    it('rests for an Escape that something above it has answered', () => {
+        const { result, traps } = openStub();
+        result.open(DATA);
+        const { paused } = traps[0].options;
+
+        assert.equal(paused({ key: 'Escape', defaultPrevented: true }), true);
+        assert.equal(paused({ key: 'Escape', defaultPrevented: false }), false);
+        assert.equal(paused({ key: 'Tab', defaultPrevented: true }), false);
     });
 
     it('is nothing on a page without the window', () => {

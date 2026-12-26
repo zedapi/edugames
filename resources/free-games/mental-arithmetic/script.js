@@ -1,9 +1,12 @@
-import { initFreeGamePage } from '../shared/page-ui';
+import { initFreeGamePage, modalLayerIsOpen } from '../shared/page-ui';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, isRefusedPlayToken, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { initViewControls } from '../shared/view-controls';
+import { bindPressFeedback } from '../../js/lib/press-feedback.js';
+import { createResultWindow } from '../../js/lib/result-window.js';
+import { setSwitch } from '../../js/lib/settings-card.js';
 import { generateSession, LIMITS } from './generator.js';
 import { createAbacus, createInteractiveAbacus, fitValue } from './abacus.js';
 import { STAGES, isStageNumber, matchesLegacyDefaults, matchesStage, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
@@ -75,15 +78,8 @@ const TEXT = Object.freeze({
     lawTen: 'Friends',
     lawMix: 'Mixed',
     comboUnavailable: 'This combination is too long or unsupported — pick another value.',
-    zoomIn: 'Zoom in',
-    zoomOut: 'Zoom out',
     zoomReset: 'Reset zoom',
     scoreNotSaved: 'This result was not saved to the leaderboard. Check your connection and play again.',
-    fullscreenEnter: 'Full screen',
-    fullscreenExit: 'Exit full screen',
-    viewSettings: 'View settings',
-    soundOn: 'Sound on',
-    soundOff: 'Sound off',
     secondsShort: 's',
     roundBlocked: 'Secure game start failed. Please reload and try again.',
     ...(FREE_GAME_CONFIG.i18n || {}),
@@ -370,11 +366,10 @@ const zoomGroup = $('ma-zoom-group');
 const soundToggleBtn = $('ma-sound-toggle');
 const fullscreenTarget = appRoot;
 
-const modal = $('modal');
+const resultWindow = $('resultWindow');
 const nameModal = $('name-modal');
 const leaderboardModal = $('leaderboard-modal');
 const trophyBtn = $('ma-leaderboard-btn');
-const summaryLeaderboardBtn = $('ma-summary-leaderboard-btn');
 const playerDisplayName = $('player-display-name');
 const editNameBtn = $('edit-name-btn');
 const nameModalTitle = $('name-modal-title');
@@ -438,8 +433,7 @@ let session = null;
 let runId = 0;
 let pendingAnswerResolve = null;
 let exampleStartAt = 0;
-let submitLocked = false;
-let submitInFlight = false;
+let submittedRound = '';
 const serverRefusedNames = new Map();
 let mentalRoundToken = '';
 let serverRoundLevel = 0;
@@ -450,7 +444,8 @@ const playTokens = createPlayTokenStore({
 });
 let serverBest = null;
 let devtoolsDetected = false;
-let pageUi = null;
+let resultUi = null;
+let viewCard = null;
 let nameModalUi = null;
 let leaderboardModalUi = null;
 let playerNameValue = '';
@@ -1262,8 +1257,7 @@ function releasePendingAdvance() {
 }
 
 function overlayOpen() {
-    return [modal, nameModal, leaderboardModal].some((el) => el?.classList.contains('is-open'))
-        || !!(zoomGroup && !zoomGroup.hidden);
+    return modalLayerIsOpen() || Boolean(viewCard?.isOpen) || Boolean(resultUi?.isOpen);
 }
 
 function wireAdvanceControls() {
@@ -1382,7 +1376,7 @@ function updateLiveStats() {
 // ---------------------------------------------------------------------------
 // Summary.
 // ---------------------------------------------------------------------------
-const RESULT_BANDS = Object.freeze({ pass: 70, partial: 40 });
+const RESULT_BANDS = Object.freeze({ confetti: 90, pass: 70, partial: 40 });
 
 function getLocalHighScore() {
     const stored = localStorage.getItem(HIGH_SCORE_KEY);
@@ -1409,31 +1403,19 @@ function updateHighScoreDisplay() {
     const best = bestKnownScore();
     if (highScoreDisplay) highScoreDisplay.textContent = String(best);
     if (recordPill) recordPill.hidden = best <= 0;
-    setText('ma-sum-record', best);
+    resultUi?.update({ facts: { record: recordFact() } });
 }
 
-function launchConfetti() {
-    const shell = shellEl || document.body;
-    const colors = ['#f43f5e', '#f97316', '#eab308', '#22c55e', '#38bdf8', '#8b5cf6'];
-    for (let i = 0; i < 36; i++) {
-        const piece = document.createElement('span');
-        piece.className = 'ma-confetti';
-        piece.style.left = `${Math.random() * 100}%`;
-        piece.style.background = colors[i % colors.length];
-        piece.style.animationDelay = `${Math.random() * 0.35}s`;
-        piece.style.setProperty('--x', `${(Math.random() * 2 - 1) * 120}px`);
-        shell.appendChild(piece);
-        setTimeout(() => piece.remove(), 1600);
-    }
+function recordFact() {
+    return session?.method === 'individual' ? bestKnownScore() || null : null;
 }
 
 function renderReview(individual) {
-    const wrap = $('ma-review');
     const list = $('ma-review-list');
-    if (!wrap || !list) return;
+    if (!list) return;
     list.replaceChildren();
     session.results.forEach((res) => {
-        const row = document.createElement('div');
+        const row = document.createElement('li');
         row.className = 'ma-review__row';
         if (individual) row.classList.add(res.correct ? 'is-correct' : 'is-wrong');
 
@@ -1456,7 +1438,6 @@ function renderReview(individual) {
         }
         list.appendChild(row);
     });
-    wrap.hidden = false;
 }
 
 function stagePassMark(total) {
@@ -1498,44 +1479,23 @@ function finishSession(my) {
     session.nextStage = upcoming;
 
     const percent = individual && total > 0 ? Math.round((correct / total) * 100) : 0;
-    const band = percent >= RESULT_BANDS.pass ? 'victory' : (percent >= RESULT_BANDS.partial ? 'partial' : 'wrong');
+    let tone = 'finished';
+    if (individual && percent >= RESULT_BANDS.pass) tone = 'won';
+    else if (individual && percent < RESULT_BANDS.partial) tone = 'lost';
 
-    const modalCard = modal?.querySelector('.modal-card');
-    if (modalCard) modalCard.dataset.result = individual ? band : 'neutral';
-
-    document.querySelectorAll('.ma-answer-only').forEach((el) => {
-        el.hidden = !individual;
-    });
-    const tierTile = $('ma-sum-tier-tile');
-    if (tierTile) tierTile.hidden = !individual || stagePlay;
-
-    setText('result-title', stagePlay
+    const title = stagePlay
         ? formatText(tr(passed ? 'stageClearedTitle' : 'stageFailedTitle', ''), { n: session.stage })
-        : tr('summaryTitle', ''));
-    setText('result-percent', individual
-        ? `${correct} / ${total}`
-        : formatText(tr('shownProgress', 'Shown: :current/:total'), { current: total, total }));
+        : tr('summaryTitle', '');
 
-    const note = $('ma-summary-note');
-    if (note) {
-        let noteText = '';
-        if (stagePlay && !passed) noteText = formatText(tr('stagePassRule', ''), { n: stagePassMark(total) });
-        else if (upcoming) noteText = formatText(tr('stageNext', ''), { name: stageLabel(upcoming) });
-        note.textContent = noteText;
-        note.hidden = noteText === '';
-    }
-
-    setText('ma-sum-duration', formatClock(duration));
-    setText('ma-sum-tier', `${tier} / 10`);
-    setText('ma-sum-score', score);
+    let message = '';
+    if (!individual) message = formatText(tr('shownProgress', 'Shown: :current/:total'), { current: total, total });
+    else if (stagePlay && !passed) message = formatText(tr('stagePassRule', ''), { n: stagePassMark(total) });
+    else if (upcoming) message = formatText(tr('stageNext', ''), { name: stageLabel(upcoming) });
 
     const nextBtn = $('ma-next-stage-btn');
     if (nextBtn) nextBtn.hidden = !upcoming;
     const againBtn = $('ma-again-btn');
-    if (againBtn) {
-        againBtn.classList.toggle('restart-btn', !upcoming);
-        againBtn.classList.toggle('home-btn', !!upcoming);
-    }
+    againBtn?.classList.toggle('game-result__action--main', !upcoming);
 
     renderReview(individual);
     setNewRecordText(false);
@@ -1551,26 +1511,27 @@ function finishSession(my) {
 
     stopMusic();
     playSound(sounds.gameOver);
-    openSummaryModal();
+    openResultWindow({
+        tone,
+        title,
+        message,
+        score: individual ? `${correct} / ${total}` : null,
+        facts: {
+            points: individual ? score : null,
+            time: formatClock(duration),
+            record: recordFact(),
+            level: individual && !stagePlay ? `${tier} / 10` : null,
+        },
+    }, percent >= RESULT_BANDS.confetti);
     flushGuestGate();
-
-    if (individual && percent >= 90) launchConfetti();
 
     if (individual && score > 0) {
         submitScore(duration, previousBest);
     }
 }
 
-function setText(id, value) {
-    const el = $(id);
-    if (el) el.textContent = String(value);
-}
-
 function setNewRecordText(visible) {
-    const el = $('new-record-text');
-    if (!el) return;
-    el.textContent = visible ? tr('newRecord', 'You set a new record!') : '';
-    el.style.display = visible ? 'block' : 'none';
+    resultUi?.update({ badge: visible ? tr('newRecord', 'You set a new record!') : null });
 }
 
 function setSubmitError(message) {
@@ -1580,19 +1541,15 @@ function setSubmitError(message) {
     el.hidden = !message;
 }
 
-function openSummaryModal() {
-    if (pageUi) pageUi.openModal();
-    else if (modal) modal.classList.add('is-open');
-}
-
-function closeSummaryModal({ restoreFocus = true } = {}) {
-    if (pageUi) pageUi.closeModal({ restoreFocus });
-    else if (modal) modal.classList.remove('is-open');
+function openResultWindow(data, withConfetti = false) {
+    viewCard?.setOpen(false);
+    resultUi?.open({ ...data, confetti: withConfetti });
 }
 
 // ---- Leaderboard modal (reuses the shared fetch/render into #leaderboard-*) ----
 function openLeaderboardModal() {
     if (!leaderboardModal) return;
+    viewCard?.setOpen(false);
     if (leaderboardModalUi) leaderboardModalUi.openModal();
     else leaderboardModal.classList.add('is-open');
     // Refresh in the background so an open modal shows current standings.
@@ -1603,13 +1560,6 @@ function closeLeaderboardModal({ restoreFocus = true } = {}) {
     if (!leaderboardModal) return;
     if (leaderboardModalUi) leaderboardModalUi.closeModal({ restoreFocus });
     else leaderboardModal.classList.remove('is-open');
-}
-
-// Summary footer "Reyting" button: hand off from the summary modal to the
-// leaderboard modal (never both open at once).
-function openLeaderboardFromSummary() {
-    backToSettings();
-    openLeaderboardModal();
 }
 
 // ---------------------------------------------------------------------------
@@ -1732,7 +1682,7 @@ function showStartError() {
 
 function backToSettings() {
     abortRun();
-    closeSummaryModal({ restoreFocus: false });
+    resultUi?.close();
     if (document.fullscreenElement) {
         try {
             document.exitFullscreen();
@@ -1744,14 +1694,16 @@ function backToSettings() {
 }
 
 function playAgain() {
-    closeSummaryModal();
+    resultUi?.close();
+    shellEl?.focus({ preventScroll: true });
     startGame();
 }
 
 function playNextStage() {
     const upcoming = session?.nextStage;
     if (!isStageNumber(upcoming)) return;
-    closeSummaryModal();
+    resultUi?.close();
+    shellEl?.focus({ preventScroll: true });
     selectStage(upcoming);
     startGame();
 }
@@ -1789,8 +1741,6 @@ async function startServerRound(sub) {
     armGuestGate(data);
     serverRoundLevel = Number.isFinite(Number(data.level)) ? Number(data.level) : 0;
     roundProgress.reset();
-    submitLocked = false;
-    submitInFlight = false;
     return true;
 }
 
@@ -1825,9 +1775,10 @@ function pingAnalytics() {
 }
 
 async function submitScore(durationSeconds, previousBestScore) {
-    if (submitLocked || submitInFlight || !mentalRoundToken) return;
+    if (!mentalRoundToken || submittedRound === mentalRoundToken) return;
 
     const roundToken = mentalRoundToken;
+    const finished = session;
     const name = getPlayerName();
     if (!name) {
         showNameRequired();
@@ -1843,6 +1794,8 @@ async function submitScore(durationSeconds, previousBestScore) {
     const score = session.correctCount * pointsPerHit(sub);
     const duration = Math.max(1, Math.min(7200, Math.round(durationSeconds)));
 
+    submittedRound = roundToken;
+
     // The server only accepts a score its progress ledger already covers, so the
     // last ping has to land before the result is claimed.
     await roundProgress.flush(roundToken);
@@ -1851,14 +1804,13 @@ async function submitScore(durationSeconds, previousBestScore) {
         username: name,
         level,
         score,
-        correct_count: session.correctCount,
+        correct_count: finished.correctCount,
         duration,
         duration_seconds: duration,
         round_token: roundToken,
         result_token: generateResultToken(),
     };
 
-    submitInFlight = true;
     setSubmitError('');
     try {
         const { response, data } = await sendFreeGameRequest({
@@ -1870,21 +1822,19 @@ async function submitScore(durationSeconds, previousBestScore) {
         if (response?.ok && data && data.ok && Array.isArray(data.rankings)) {
             renderLeaderboard(data.rankings);
             applyPersonalBest(data.personal_best || null);
-            setNewRecordText(Boolean(data.updated) && score > previousBestScore);
-            submitLocked = true;
+            if (session === finished) setNewRecordText(Boolean(data.updated) && score > previousBestScore);
         } else {
             const refusal = usernameRefusal(response?.status, data);
             if (refusal) {
                 serverRefusedNames.set(name, refusal);
                 showNameForbidden(name);
             }
-            setSubmitError(refusal ? nameRefusalText(name) : tr('scoreNotSaved', ''));
+            if (session === finished) setSubmitError(refusal ? nameRefusalText(name) : tr('scoreNotSaved', ''));
         }
     } catch (e) {
-        setSubmitError(tr('scoreNotSaved', ''));
+        if (session === finished) setSubmitError(tr('scoreNotSaved', ''));
     } finally {
         if (mentalRoundToken === roundToken) mentalRoundToken = '';
-        submitInFlight = false;
     }
 }
 
@@ -2062,15 +2012,11 @@ function requestCardFullscreen() {
     } catch (e) { /* game still starts */ }
 }
 
-// ---- Sound quick-toggle (two-way synced with the #ma-sound settings checkbox) ----
 function syncSoundButton() {
     if (!soundToggleBtn) return;
     const on = !!settings.soundEnabled;
-    soundToggleBtn.setAttribute('data-sound-state', on ? 'on' : 'off');
-    const label = on ? tr('soundOn', 'Sound on') : tr('soundOff', 'Sound off');
-    soundToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    soundToggleBtn.setAttribute('aria-label', label);
-    soundToggleBtn.setAttribute('title', label);
+    soundToggleBtn.dataset.audioState = on ? 'on' : 'off';
+    setSwitch(soundToggleBtn, on);
 }
 
 function setSoundEnabled(enabled) {
@@ -2102,16 +2048,22 @@ function wireViewControls() {
     zoomOutBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() - 10));
     zoomInBtn?.addEventListener('click', () => setZoom(effectiveZoomPercent() + 10));
     zoomLabel?.addEventListener('dblclick', () => resetZoom());
+    zoomLabel?.setAttribute('title', tr('zoomReset', 'Reset zoom'));
 
-    initViewControls({
+    viewCard = initViewControls({
         controls: viewControls,
         toggle: viewSettingsBtn,
         panel: zoomGroup,
         fullscreenButton: fullscreenBtn,
         fullscreenTarget,
-        labels: { enter: tr('fullscreenEnter', 'Full screen'), exit: tr('fullscreenExit', 'Exit full screen') },
         onFullscreenChange: fitStage,
     });
+    resultUi = createResultWindow(resultWindow, {
+        layerAbove: () => modalLayerIsOpen() || viewCard.isOpen,
+        onClose: backToSettings,
+        confetti: true,
+    });
+    bindPressFeedback(keypad, '.ma-key');
 }
 
 // ---------------------------------------------------------------------------
@@ -2527,12 +2479,6 @@ function init() {
     passedStages = loadPassedStages();
     settings = loadSettings();
 
-    pageUi = initFreeGamePage({
-        rootSelector: '[data-free-game-page]',
-        modalSelector: '#modal',
-        lockBody: true,
-        onCloseRequest: () => backToSettings(),
-    });
     nameModalUi = initFreeGamePage({
         rootSelector: null,
         modalSelector: '#name-modal',
@@ -2563,7 +2509,6 @@ function init() {
     $('ma-to-settings-btn')?.addEventListener('click', backToSettings);
 
     trophyBtn?.addEventListener('click', openLeaderboardModal);
-    summaryLeaderboardBtn?.addEventListener('click', openLeaderboardFromSummary);
 
     abortControl?.addEventListener('click', () => backToSettings());
 

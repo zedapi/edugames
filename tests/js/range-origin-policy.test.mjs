@@ -98,6 +98,16 @@ describe('range-origin mirrors the committed nginx policy', () => {
         assert.notEqual(maxAge(served), maxAge(policy().cacheControl.unhashed));
     });
 
+    it('keeps every content-hashed file of the manifest, pictures included, under the year rule', () => {
+        const rule = new RegExp(/location ~\* "(\^\/assets\/[^"]+)" \{/.exec(CACHE_CONF)[1], 'i');
+        const manifest = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../public/assets/media-manifest.json'), 'utf8'));
+        const files = Object.values(manifest).map((file) => `/assets/${file}`);
+
+        assert.ok(files.some((file) => file.endsWith('.webp')));
+        assert.deepEqual(files.filter((file) => ! rule.test(file)), []);
+        assert.ok(! rule.test('/assets/tug-of-war/main-still.webp'));
+    });
+
     it('gives unhashed media the browser day cache.conf gives it, and no edge TTL', () => {
         const served = policy().cacheControl.unhashed;
         const committed = cacheControlOf('/assets/');
@@ -105,5 +115,22 @@ describe('range-origin mirrors the committed nginx policy', () => {
         assert.equal(maxAge(served), maxAge(committed));
         assert.match(committed, /s-maxage=/);
         assert.doesNotMatch(served, /s-maxage=/);
+    });
+});
+
+describe('cache.conf serves the web app manifest', () => {
+    const start = CACHE_CONF.indexOf('location = /manifest.webmanifest {');
+    const block = CACHE_CONF.slice(start, CACHE_CONF.indexOf('\n}', start));
+
+    it('as application/manifest+json', () => {
+        assert.notEqual(start, -1, 'cache.conf has no location block for the manifest');
+        assert.match(block, /types\s*\{\s*application\/manifest\+json\s+webmanifest;\s*\}/);
+    });
+
+    it('for one browser hour, and has the deployed host checked for both', () => {
+        const script = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../scripts/verify-cache-headers.sh'), 'utf8');
+
+        assert.match(block, /add_header Cache-Control "public, max-age=3600";/);
+        assert.match(script, /^check "\/manifest\.webmanifest" "public, max-age=3600" "revalidator" "application\/manifest\+json"$/m);
     });
 });

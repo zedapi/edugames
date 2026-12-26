@@ -7,7 +7,6 @@
     $seoTitle = $title.' - EduGames.uz';
     $seoDescription = $seo['description'];
     $suffix = Str::lower(Str::random(8));
-    $resultTitleId = 'oddOneOutResultTitle-'.$suffix;
     $reviewTitleId = 'oddOneOutReviewTitle-'.$suffix;
     $boardTitleId = 'oddOneOutBoardTitle-'.$suffix;
     $nameInputId = 'oddOneOutName-'.$suffix;
@@ -18,6 +17,9 @@
         '<a class="oo-link" href="'.e($hubPath).'">'.e(__('odd_one_out.play.not_ranked_link')).'</a>',
         e(__('odd_one_out.play.not_ranked')),
     );
+    $resultFacts = [
+        'time' => ['label' => __('game_shell.time'), 'icon' => 'clock'],
+    ];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}">
@@ -38,6 +40,7 @@
     <meta name="twitter:description" content="{{ $seoDescription }}">
     @include('partials.seo-alternates')
     @include('partials.app-icons')
+    @include('partials.service-worker')
 
     @include('partials.analytics-head')
 
@@ -73,8 +76,8 @@
             signedIn: @json($signedInName !== null),
             soundBase: @json(asset('assets/odd-one-out/sound'), \App\Support\Json::SCRIPT),
             i18n: {
-                soundOn: @json(__('odd_one_out.play.sound_on'), \App\Support\Json::SCRIPT),
-                soundOff: @json(__('odd_one_out.play.sound_off'), \App\Support\Json::SCRIPT),
+                resultTitle: @json(__('odd_one_out.play.result_title'), \App\Support\Json::SCRIPT),
+                noCorrect: @json(__('game_shell.no_correct'), \App\Support\Json::SCRIPT),
                 questionAlt: @json(__('odd_one_out.play.question_alt'), \App\Support\Json::SCRIPT),
                 optionPosition: @json(__('odd_one_out.play.option_position'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
@@ -145,73 +148,30 @@
         </main>
     </div>
 
-    <div class="view-controls is-collapsed" id="viewCluster">
+    <div class="view-controls view-controls--card is-collapsed" id="viewCluster">
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="{{ __('odd_one_out.play.home') }}" title="{{ __('odd_one_out.play.home') }}">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
-                <span class="view-btn__label" aria-hidden="true">{{ __('odd_one_out.play.home') }}</span>
             </button>
             <button class="view-settings-btn" id="viewSettingsBtn" type="button" aria-expanded="false" aria-controls="viewControls" aria-label="{{ __('odd_one_out.play.settings') }}" title="{{ __('odd_one_out.play.settings') }}">
                 <x-menu.icon name="settings" aria-hidden="true" />
-                <span class="view-btn__label" aria-hidden="true">{{ __('odd_one_out.play.settings') }}</span>
             </button>
         </div>
 
-        <div class="view-controls-panel" id="viewControls" aria-hidden="true" hidden>
-            <div class="view-group view-group--zoom">
-                <button class="view-btn" id="zoomOutBtn" type="button" aria-label="{{ __('odd_one_out.play.zoom_out') }}">
-                    <x-menu.icon name="minus" aria-hidden="true" />
-                </button>
-                <span class="view-label" id="zoomLabel">100%</span>
-                <button class="view-btn" id="zoomInBtn" type="button" aria-label="{{ __('odd_one_out.play.zoom_in') }}">
-                    <x-menu.icon name="plus" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="fullscreenBtn" type="button" aria-label="{{ __('odd_one_out.play.fullscreen') }}" data-fullscreen-state="enter">
-                    <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                    <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="soundBtn" type="button" data-sound-state="on" aria-pressed="true" aria-label="{{ __('odd_one_out.play.sound_on') }}" title="{{ __('odd_one_out.play.sound_on') }}">
-                    <x-menu.icon name="volume-high" class="sound-icon sound-icon--on" aria-hidden="true" />
-                    <x-menu.icon name="volume-off" class="sound-icon sound-icon--off" aria-hidden="true" />
-                </button>
-            </div>
-        </div>
+        <x-game.settings-card id="viewControls">
+            <x-game.settings-switch id="soundBtn" tone="sound" icon="volume-high" icon-off="volume-off" :label="__('game_shell.sound')" checked />
+
+            <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="zoomLabel">
+                <x-slot:down id="zoomOutBtn" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                <x-slot:up id="zoomInBtn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+            </x-game.settings-stepper>
+
+            <x-game.settings-switch id="fullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+        </x-game.settings-card>
     </div>
 
-    <div class="oo-result" id="resultLayer" hidden>
-        <div class="oo-result__dim" aria-hidden="true"></div>
-        <div class="oo-result__dialog" id="resultDialog" role="dialog" aria-modal="true" aria-labelledby="{{ $resultTitleId }}" tabindex="-1">
-            <div class="oo-result__icon">
-                <x-menu.icon name="trophy" aria-hidden="true" />
-            </div>
-            <h2 id="{{ $resultTitleId }}" tabindex="-1" data-initial-focus>{{ __('odd_one_out.play.result_title') }}</h2>
-            <div class="oo-result__rows" data-result-rows>
-                <div class="oo-stat">
-                    <x-menu.icon name="sparkles" aria-hidden="true" />
-                    <div class="oo-stat__info">
-                        <span class="oo-stat__label">{{ __('odd_one_out.play.score') }}</span>
-                        <span class="oo-stat__value" id="finalScore">0/{{ max(1, $questionCount) }}</span>
-                    </div>
-                </div>
-                <div class="oo-stat">
-                    <x-menu.icon name="clock" aria-hidden="true" />
-                    <div class="oo-stat__info">
-                        <span class="oo-stat__label">{{ __('odd_one_out.play.time') }}</span>
-                        <span class="oo-stat__value" id="finalTime">00:00</span>
-                    </div>
-                </div>
-            </div>
-            <section class="oo-section" aria-labelledby="{{ $reviewTitleId }}">
-                <h3 class="oo-section__title" id="{{ $reviewTitleId }}">
-                    <x-menu.icon name="list" aria-hidden="true" />
-                    {{ __('odd_one_out.play.review_title') }}
-                </h3>
-                <ol class="oo-review" data-review-list hidden></ol>
-                <p class="oo-note oo-note--ok" data-review-empty hidden>
-                    <x-menu.icon name="check" aria-hidden="true" />
-                    <span>{{ __('odd_one_out.play.review_none') }}</span>
-                </p>
-            </section>
+    <x-game.result-window id="resultLayer" class="game-result--split" :eyebrow="__('game_shell.result_over')" :score="__('game_shell.correct')" :facts="$resultFacts" :detail-label="__('game_shell.answers')" copy>
+        <x-slot:detail>
             @if ($rankable)
                 <section class="oo-section" data-rank aria-labelledby="{{ $boardTitleId }}">
                     <h3 class="oo-section__title" id="{{ $boardTitleId }}">
@@ -223,7 +183,7 @@
                         <label class="oo-form__label" for="{{ $nameInputId }}">{{ __('odd_one_out.play.name_label') }}</label>
                         <div class="oo-form__row">
                             <input class="oo-input ym-disable-keys" id="{{ $nameInputId }}" name="username" type="text" maxlength="64" autocomplete="nickname" value="{{ $signedInName }}" placeholder="{{ __('odd_one_out.play.name_placeholder') }}" @readonly($signedInName !== null)>
-                            <button class="oo-btn oo-btn--primary" type="submit" data-rank-submit>
+                            <button class="game-result__action" type="submit" data-rank-submit>
                                 <x-menu.icon name="check" aria-hidden="true" />
                                 {{ __('odd_one_out.play.save') }}
                             </button>
@@ -236,24 +196,36 @@
                         <span></span>
                     </p>
                 </section>
-            @else
-                <p class="oo-note oo-note--info" data-unranked>
+            @endif
+            <section class="oo-section" aria-labelledby="{{ $reviewTitleId }}">
+                <h3 class="oo-section__title" id="{{ $reviewTitleId }}" data-review-title hidden>
+                    <x-menu.icon name="list" aria-hidden="true" />
+                    {{ __('odd_one_out.play.review_title') }}
+                </h3>
+                <ol class="oo-review" data-review-list hidden></ol>
+                <p class="oo-note oo-note--ok" data-review-empty hidden>
+                    <x-menu.icon name="check" aria-hidden="true" />
+                    <span>{{ __('odd_one_out.play.review_none') }}</span>
+                </p>
+            </section>
+            @unless ($rankable)
+                <p class="oo-note" data-unranked>
                     <x-menu.icon name="info" aria-hidden="true" />
                     <span>{!! $notRankedSentence !!}</span>
                 </p>
-            @endif
-            <div class="oo-result__actions">
-                <button class="oo-btn oo-btn--primary" id="replayBtn" type="button">
-                    <x-menu.icon name="refresh" aria-hidden="true" />
-                    {{ __('odd_one_out.play.replay') }}
-                </button>
-                <a class="oo-btn oo-btn--secondary" id="hubLink" href="{{ route('games.odd-one-out.hub', ['locale' => $locale]) }}">
-                    <x-menu.icon name="arrow-left" aria-hidden="true" />
-                    {{ __('odd_one_out.play.to_hub') }}
-                </a>
-            </div>
-        </div>
-    </div>
+            @endunless
+        </x-slot:detail>
+        <x-slot:actions>
+            <button class="game-result__action game-result__action--main" id="replayBtn" type="button" data-result-main>
+                <x-menu.icon name="refresh" aria-hidden="true" />
+                <span>{{ __('game_shell.play_again') }}</span>
+            </button>
+            <a class="game-result__action" id="hubLink" href="{{ $hubPath }}">
+                <x-menu.icon name="home-solid" aria-hidden="true" />
+                <span>{{ __('game_shell.to_games') }}</span>
+            </a>
+        </x-slot:actions>
+    </x-game.result-window>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>
 </html>

@@ -346,8 +346,6 @@ return [
         'toast_info' => 'Информация',
         'toast_error' => 'Ошибка',
         'toast_close' => 'Закрыть',
-        'sound_on' => 'Звук включён',
-        'sound_off' => 'Звук выключен',
         'points_with_value' => ':points очков',
         'player_default_name' => 'Игрок',
         'status_connecting' => 'Подключение...',

@@ -145,7 +145,8 @@ test.describe('mental arithmetic standalone shell', () => {
         expect(measured.at(-1)).toBe('60%');
     });
 
-    test('keeps the example counter pinned to the shell corner while zooming out', async ({ page }) => {
+    test('keeps the example counter pinned to the shell corner while zooming out', async ({ page }, testInfo) => {
+        test.skip(isFlowViewport(testInfo), 'below 768px the board is not sized, so the card offers no size row');
         await openPage(page);
         await startRun(page);
         await openZoomPanel(page);

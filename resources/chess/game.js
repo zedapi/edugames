@@ -1,4 +1,5 @@
 import './base.css';
+import '../css/components/game-result.css';
 import './online.css';
 import {Chess} from 'chess.js';
 import {createBoard, START_FEN} from './board.js';
@@ -6,10 +7,11 @@ import {explainRefusal} from './coach.js';
 import {isSoundEnabled, playSound, setSoundEnabled, soundForMove} from './sound.js';
 import {createMoveList, createPlayShell, strip} from './play-shell.js';
 import {createEvalBar} from './evalbar.js';
-import {bootData, closeDialog, fillTemplate, h, learningStrings, openDialog, postJson, translator} from './dom.js';
+import {createResultWindow} from '../js/lib/result-window.js';
+import {bootData, closeDialog, dialogIsOpen, fillTemplate, h, learningStrings, openDialog, postJson, translator} from './dom.js';
 import {getConnection} from './socket.js';
 import {createMoveRows, createStatusBanner, glyph, initialLetter, onlineTranslator, readStored, refusalText, writeStored} from './online-kit.js';
-import {LOW_CLOCK_MS, PHRASES, REPORT_REASONS, classifyPacket, createClockModel, formatClock, outcomeFor, ratingExpected, ratingSummary, ratingText, readRating, reasonKey, remainingFrom, signed} from './online-logic.js';
+import {LOW_CLOCK_MS, PHRASES, classifyPacket, createClockModel, formatClock, outcomeFor, ratingExpected, ratingSummary, ratingText, readRating, reasonKey, remainingFrom, signed} from './online-logic.js';
 
 const boot = bootData();
 const t = onlineTranslator();
@@ -17,6 +19,8 @@ const learningStringsData = learningStrings();
 const learningT = translator(learningStringsData);
 const MUTE_PREFIX = 'chess-muted-';
 const MOVES_ROW_MIN_FREE = 60;
+const TONES = {win: 'won', loss: 'lost', draw: 'finished', aborted: 'finished'};
+const CONNECTION_NOTES = ['reconnecting', 'unavailable', 'expired'];
 
 const mount = document.querySelector('[data-chess-page="game"]');
 
@@ -123,11 +127,13 @@ function mountGame() {
     let ratingMessage = null;
     let ratingReceived = !live;
     let result = null;
-    let resultDialog = null;
+    let resultTimer = null;
+    let confirmation = null;
     let resultView = 'main';
     let rematch = null;
+    let rematchNotice = '';
     let blocked = false;
-    let reportState = {status: 'idle', reason: 'cheating'};
+    let reportState = {status: 'idle'};
     let refusalTimer = null;
     let refusal = null;
     let away = null;
@@ -631,8 +637,14 @@ function mountGame() {
                 onConfirm();
             }}, confirmLabel), h('button', {type: 'button', class: 'chess-btn', 'data-cancel': '', onClick: () => closeDialog(dialog)}, t('game.cancel'))),
         );
-        dialog.addEventListener('close', () => dialog.remove());
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            if (confirmation === dialog) {
+                confirmation = null;
+            }
+        });
         document.body.append(dialog);
+        confirmation = dialog;
         openDialog(dialog);
         dialog.querySelector('[data-cancel]').focus();
     }
@@ -705,47 +717,51 @@ function mountGame() {
         if (wasOver) {
             return;
         }
+        board.cancelPromotion();
+        if (confirmation) {
+            closeDialog(confirmation);
+        }
         if (announce) {
             playSound('end');
             const outcome = outcomeFor(resultValue, you());
             shell.announce(`${t(`result.${outcome}`)}. ${t(reasonKey(outcome, reason))}`);
         }
-        window.setTimeout(() => openResult(), announce ? 500 : 0);
+        resultTimer = window.setTimeout(() => openResult(), announce ? 500 : 0);
     }
 
-    function ratingBlock() {
-        const mineSide = ratingMessage ? ratingMessage[you()] : null;
-        const outcome = outcomeFor(g.result, you());
+    function ratingResult(outcome) {
+        const none = {rating: null, change: null};
         if (outcome === 'aborted') {
-            return h('p', {class: 'chess-result__rating-note'}, t('result.rating_none_aborted'));
-        }
-        if (!g.rated && live) {
-            return h('p', {class: 'chess-result__rating-note'}, t(g.mode === 'friend' || g.mode === 'challenge' ? 'result.rating_casual' : 'result.rating_none'));
+            return {text: t('result.rating_none_aborted'), facts: none};
         }
         if (!g.rated) {
-            return h('p', {class: 'chess-result__rating-note'}, t('result.rating_casual'));
+            return {text: t(live && g.mode !== 'friend' && g.mode !== 'challenge' ? 'result.rating_none' : 'result.rating_casual'), facts: none};
         }
+        const player = g[you()];
+        const rating = player.ratings ? readRating(player.ratings, g.ratingClass).rating : player.before;
         if (!ratingReceived && ratingExpected(g)) {
-            return h('p', {class: 'chess-result__rating-note', role: 'status'}, glyph('hourglass'), t('result.rating_counting'));
+            return {text: '', counting: t('result.rating_counting'), facts: {rating, change: rating === null ? null : '…'}};
         }
-        const summary = ratingSummary(ratingMessage ? ratingMessage.note : null, mineSide);
+        const summary = ratingSummary(ratingMessage ? ratingMessage.note : null, ratingMessage ? ratingMessage[you()] : null);
         if (summary.kind === 'moved') {
-            return h('div', {class: 'chess-result__rating', role: 'status'}, h('span', {class: 'chess-result__rating-new'}, String(summary.after)), h('span', {class: `chess-result__rating-delta chess-result__rating-delta--${summary.delta > 0 ? 'up' : summary.delta < 0 ? 'down' : 'flat'}`}, signed(summary.delta)), h('span', {class: 'chess-result__rating-old'}, t('result.rating_was', {rating: summary.before})));
+            return {
+                text: '',
+                facts: {rating: summary.delta === 0 ? summary.after : `${summary.before} → ${summary.after}`, change: signed(summary.delta)},
+                direction: summary.delta > 0 ? 'up' : summary.delta < 0 ? 'down' : 'flat',
+            };
         }
-        if (summary.kind === 'note') {
-            return h('p', {class: 'chess-result__rating-note', role: 'status'}, t(`result.note_${summary.note}`));
-        }
-        return h('p', {class: 'chess-result__rating-note', role: 'status'}, t('result.rating_none'));
+        return {text: t(summary.kind === 'note' ? `result.note_${summary.note}` : 'result.rating_none'), facts: {rating, change: null}};
     }
 
     async function submitReport() {
+        const {value: reason} = endReport.querySelector(':checked');
         reportState.status = 'sending';
-        paintResult();
+        refreshResult();
         const url = fillTemplate(boot.urls.report, data.id);
         let status = 0;
         for (let attempt = 0; attempt < 3; attempt += 1) {
             try {
-                const response = await postJson(url, {reason: reportState.reason});
+                const response = await postJson(url, {reason});
                 status = response.status;
             } catch (error) {
                 status = 0;
@@ -759,7 +775,7 @@ function mountGame() {
             await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
         }
         reportState.status = status === 200 || status === 201 ? 'sent' : status === 404 ? 'not_saved' : status === 429 ? 'limited' : 'failed';
-        paintResult();
+        refreshResult();
     }
 
     async function blockOpponent() {
@@ -784,15 +800,14 @@ function mountGame() {
                 await connection.refreshNow();
             }
         }
-        paintResult();
+        refreshResult();
     }
     let blockStatus = 'idle';
 
     async function openReviewFlow() {
         const [reviewModule, engineModule] = await Promise.all([import('./review.js'), import('./engine.js')]);
-        if (resultDialog) {
-            closeDialog(resultDialog);
-        }
+        resultWindow.close();
+        leaveResult();
         reviewModule.openReview({
             moves: g.moves.map((move) => move.uci),
             color: you(),
@@ -807,124 +822,173 @@ function mountGame() {
         const answer = await connection.emit('game:rematch', {id: data.id, action});
         if (!answer.ok) {
             rematchNotice = refusalText(t, answer.code);
-            paintResult();
+            refreshResult();
         }
     }
 
-    function resultButtons() {
-        const other = opponentOf();
-        const buttons = [];
-        const connected = live && connection.isConnected();
-        const canRematch = live && g.mode !== 'arena' && g.result !== 'aborted' && other && other.pid && !blocked;
-        if (g.mode === 'arena' && g.arenaId) {
-            buttons.push(h('a', {class: 'chess-btn chess-btn--primary', href: fillTemplate(boot.urls.arena, g.arenaId), 'data-focus': 'primary'}, glyph('trophy'), t('game.to_arena')));
-        } else {
-            buttons.push(h('a', {class: 'chess-btn chess-btn--primary', href: backUrl, 'data-focus': 'primary'}, glyph('play-circle'), t('game.new_game')));
+    const resultRoot = document.getElementById('chessResult');
+    const part = (name) => resultRoot.querySelector(`[data-chess-${name}]`);
+    const endMain = part('end="main"');
+    const endReport = part('end="report"');
+    const safety = part('safety');
+    const reasons = part('reasons');
+    const nextLink = part('next');
+    const rematchButton = part('rematch');
+    const declineButton = part('decline');
+    const reviewButton = part('review');
+    const reportButton = part('report');
+    const blockButton = part('block');
+    const sendButton = part('send');
+    const backButton = part('back');
+    const resultWindow = createResultWindow(resultRoot, {confetti: live, layerAbove: dialogIsOpen, onClose: leaveResult});
+
+    function leaveResult() {
+        paintAll();
+        resultButton.focus({preventScroll: true});
+    }
+
+    function setText(node, text) {
+        if (node.textContent !== text) {
+            node.textContent = text;
         }
-        if (canRematch) {
-            if (rematch && rematch.by === opponentColor()) {
-                buttons.push(h('button', {type: 'button', class: 'chess-btn chess-btn--soft', disabled: !connected, onClick: () => rematchAction('accept')}, glyph('check'), t('result.rematch_accept')), h('button', {type: 'button', class: 'chess-btn', disabled: !connected, onClick: () => rematchAction('decline')}, glyph('x'), t('result.rematch_decline')));
-            } else if (rematch && rematch.by === you()) {
-                buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: true}, glyph('hourglass'), t('result.rematch_waiting')));
-            } else {
-                buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: !connected, onClick: () => rematchAction('offer')}, glyph('refresh'), t('result.rematch')));
+    }
+
+    function setNote(name, text, kind = '') {
+        const node = part(`note="${name}"`);
+        setText(node.lastElementChild, text);
+        node.hidden = text === '';
+        node.dataset.kind = kind;
+    }
+
+    function setAllowed(button, allowed) {
+        button.setAttribute('aria-disabled', String(!allowed));
+    }
+
+    function onPress(button, run) {
+        button.addEventListener('click', () => {
+            if (button.getAttribute('aria-disabled') !== 'true') {
+                run();
             }
-        }
-        if (g.moves.length >= 4) {
-            buttons.push(h('button', {type: 'button', class: 'chess-btn', onClick: openReviewFlow}, glyph('ranking-star'), t('result.review')));
-        }
-        if (g.result !== 'aborted' && other && other.pid) {
-            buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: !ratingReceived, title: ratingReceived ? '' : t('result.report_wait'), onClick: () => {
-                resultView = 'report';
-                reportState = {status: 'idle', reason: reportState.reason};
-                paintResult();
-            }}, glyph('flag'), t('result.report')));
-            buttons.push(h('button', {type: 'button', class: 'chess-btn', disabled: blocked, onClick: blockOpponent}, glyph('user-minus'), blocked ? t('result.blocked') : t('result.block')));
-        }
-        buttons.push(h('button', {type: 'button', class: 'chess-btn', onClick: () => closeDialog(resultDialog)}, glyph('x'), t('game.close')));
-        return buttons;
+        });
     }
 
-    function reportView() {
-        const choices = h('div', {class: 'chess-report-reasons', role: 'radiogroup', 'aria-label': t('result.report_reason')});
-        REPORT_REASONS.forEach((reason) => {
-            const input = h('input', {type: 'radio', name: 'chess-report', value: reason, class: 'chess-choice__input', checked: reportState.reason === reason});
-            input.addEventListener('change', () => {
-                reportState.reason = reason;
-            });
-            choices.append(h('label', {class: 'chess-choice chess-choice--line'}, input, h('span', {class: 'chess-choice__face'}, t(`result.report_${reason}`))));
-        });
-        const status = {
+    function paintRematch(canRematch) {
+        const connected = live && connection.isConnected();
+        const offered = Boolean(rematch) && rematch.by === opponentColor();
+        const waiting = Boolean(rematch) && rematch.by === you();
+        rematchButton.hidden = !canRematch;
+        declineButton.hidden = !canRematch || !offered;
+        nextLink.classList.toggle('game-result__action--main', declineButton.hidden);
+        rematchButton.classList.toggle('game-result__action--main', !declineButton.hidden);
+        setText(rematchButton.lastElementChild, t(offered ? 'result.rematch_accept' : waiting ? 'result.rematch_waiting' : 'result.rematch'));
+        setAllowed(rematchButton, connected && !waiting);
+        setAllowed(declineButton, connected);
+    }
+
+    function paintResultNotes(rating) {
+        const status = live ? connection.getStatus() : 'connected';
+        const handle = opponentOf().handle;
+        setNote('connection', CONNECTION_NOTES.includes(status) ? t(`conn.${status}`) : '', 'warn');
+        setNote('counting', rating.counting || '');
+        setNote('rating', rating.text);
+        setNote('rematch', rematch && rematch.by === opponentColor() && !blocked ? t('result.rematch_offered', {handle}) : rematchNotice);
+        setNote('block', blockStatus === 'idle' ? '' : blockStatus === 'done' ? t('result.block_done', {handle}) : t('result.block_failed'), blockStatus === 'done' ? 'ok' : 'warn');
+    }
+
+    function paintReport() {
+        const {status} = reportState;
+        const text = {
             sent: t('result.report_sent'),
             not_saved: t('result.report_not_saved'),
             failed: t('result.report_failed'),
             limited: t('result.report_limited'),
-        }[reportState.status];
-        return [
-            h('h2', {class: 'chess-dialog__title', id: 'chess-result-title'}, t('result.report_title', {handle: opponentOf().handle})),
-            choices,
-            status ? h('p', {class: `chess-dialog__text chess-dialog__text--${reportState.status === 'sent' ? 'ok' : 'warn'}`, role: 'status'}, status) : null,
-            h('div', {class: 'chess-dialog__buttons'}, reportState.status === 'sent' ? null : h('button', {type: 'button', class: 'chess-btn chess-btn--primary', 'data-focus': 'primary', disabled: reportState.status === 'sending', onClick: submitReport}, glyph('flag'), reportState.status === 'sending' ? t('result.report_sending') : reportState.status === 'idle' ? t('result.report_send') : t('result.report_retry')), h('button', {type: 'button', class: 'chess-btn', onClick: () => {
-                resultView = 'main';
-                paintResult();
-            }}, glyph('arrow-left'), t('result.back'))),
-        ];
+        }[status] || '';
+        setNote('report', text, status === 'sent' ? 'ok' : 'warn');
+        setText(sendButton.lastElementChild, t(status === 'sending' ? 'result.report_sending' : status === 'idle' ? 'result.report_send' : 'result.report_retry'));
+        setAllowed(sendButton, status !== 'sending');
     }
-
-    function mainView() {
-        const outcome = outcomeFor(g.result, you());
-        const other = opponentOf();
-        const notes$ = [];
-        if (blockStatus === 'done') {
-            notes$.push(h('p', {class: 'chess-dialog__text chess-dialog__text--ok', role: 'status'}, t('result.block_done', {handle: other.handle})));
-        } else if (blockStatus === 'failed') {
-            notes$.push(h('p', {class: 'chess-dialog__text chess-dialog__text--warn', role: 'status'}, t('result.block_failed')));
-        }
-        if (rematchNotice) {
-            notes$.push(h('p', {class: 'chess-dialog__text', role: 'status'}, rematchNotice));
-        }
-        return [
-            h('h2', {class: 'chess-dialog__title', id: 'chess-result-title'}, t(`result.${outcome}`)),
-            h('p', {class: 'chess-dialog__text'}, t(reasonKey(outcome, g.reason))),
-            ratingBlock(),
-            ...notes$,
-            h('div', {class: 'chess-dialog__buttons'}, ...resultButtons()),
-        ];
-    }
-    let rematchNotice = '';
 
     function paintResult() {
-        if (!resultDialog || !g) {
-            return;
-        }
-        const focused = document.activeElement && resultDialog.contains(document.activeElement) ? document.activeElement.textContent : null;
-        resultDialog.replaceChildren(...(resultView === 'report' ? reportView() : mainView()).filter(Boolean));
-        const target = focused ? Array.from(resultDialog.querySelectorAll('button, a')).find((node) => node.textContent === focused && !node.disabled) : null;
-        const primary = target || resultDialog.querySelector('[data-focus="primary"]');
-        if (primary) {
-            primary.focus();
+        const outcome = outcomeFor(g.result, you());
+        const other = opponentOf();
+        const met = g.result !== 'aborted' && Boolean(other && other.pid);
+        const reporting = resultView === 'report';
+        const rating = ratingResult(outcome);
+        const held = document.activeElement;
+
+        resultWindow.update(reporting
+            ? {tone: 'finished', title: t('result.report_title', {handle: other.handle}), message: reportState.status === 'sent' ? '' : t('result.report_reason'), facts: {rating: null, change: null}}
+            : {tone: TONES[outcome], title: t(`result.${outcome}`), message: t(reasonKey(outcome, g.reason)), facts: rating.facts});
+        resultRoot.querySelector('[data-result-fact="change"]').dataset.direction = rating.direction || 'flat';
+
+        endMain.hidden = reporting;
+        endReport.hidden = !reporting;
+        safety.hidden = !met;
+        setAllowed(reportButton, ratingReceived);
+        reportButton.title = ratingReceived ? '' : t('result.report_wait');
+        setAllowed(blockButton, !blocked);
+        setText(blockButton.lastElementChild, t(blocked ? 'result.blocked' : 'result.block'));
+
+        paintResultNotes(rating);
+        paintRematch(!reporting && live && g.mode !== 'arena' && met && !blocked);
+        paintReport();
+        nextLink.hidden = reporting;
+        reviewButton.hidden = reporting || g.moves.length < 4;
+        reasons.hidden = reportState.status === 'sent';
+        sendButton.hidden = !reporting || reportState.status === 'sent';
+        backButton.hidden = !reporting;
+        nextLink.toggleAttribute('data-result-main', !reporting);
+        sendButton.toggleAttribute('data-result-main', reporting);
+
+        if (resultRoot.contains(held) && held.closest('[hidden]')) {
+            const following = reporting ? backButton : [rematchButton, nextLink].find((button) => !button.hidden);
+            following.focus({preventScroll: true});
         }
     }
+
+    function refreshResult() {
+        if (g && resultWindow.isOpen) {
+            paintResult();
+        }
+    }
+
+    function showView(view) {
+        resultView = view;
+        paintResult();
+        if (view === 'report') {
+            endReport.querySelector(':checked').focus({preventScroll: true});
+        } else {
+            reportButton.focus({preventScroll: true});
+        }
+    }
+
+    onPress(rematchButton, () => rematchAction(rematch ? 'accept' : 'offer'));
+    onPress(declineButton, () => rematchAction('decline'));
+    onPress(reviewButton, openReviewFlow);
+    onPress(blockButton, blockOpponent);
+    onPress(reportButton, () => {
+        reportState = {status: 'idle'};
+        showView('report');
+    });
+    onPress(sendButton, submitReport);
+    onPress(backButton, () => showView('main'));
 
     function openResult() {
         if (!g || g.status !== 'over') {
             return;
         }
-        if (resultDialog && resultDialog.open) {
-            paintResult();
+        window.clearTimeout(resultTimer);
+        if (resultWindow.isOpen) {
             return;
         }
+        if (g.mode === 'arena' && g.arenaId) {
+            nextLink.href = fillTemplate(boot.urls.arena, g.arenaId);
+            nextLink.firstElementChild.replaceWith(glyph('trophy'));
+            setText(nextLink.lastElementChild, t('game.to_arena'));
+        }
         resultView = 'main';
-        resultDialog = h('dialog', {class: 'chess-dialog chess-result', 'aria-labelledby': 'chess-result-title'});
-        resultDialog.addEventListener('close', () => {
-            resultDialog.remove();
-            resultDialog = null;
-            paintAll();
-        });
-        document.body.append(resultDialog);
-        openDialog(resultDialog);
         paintResult();
-        paintActions();
+        resultWindow.open();
     }
 
     if (live) {
@@ -932,9 +996,7 @@ function mountGame() {
         connection.onStatus(() => {
             syncBoardInput();
             paintActions();
-            if (resultDialog && resultDialog.open) {
-                paintResult();
-            }
+            refreshResult();
         });
         connection.on('session:state', () => resync());
         connection.on('game:state', (state) => {
@@ -1002,7 +1064,7 @@ function mountGame() {
             }
             ratingMessage = packet;
             ratingReceived = true;
-            paintResult();
+            refreshResult();
         });
         connection.on('game:rematch', (packet) => {
             if (!g || packet.id !== data.id) {
@@ -1018,7 +1080,7 @@ function mountGame() {
                 rematch = null;
                 rematchNotice = packet.action === 'decline' ? (packet.by === opponentColor() ? t('result.rematch_declined') : '') : t('result.rematch_expired');
             }
-            paintResult();
+            refreshResult();
         });
         connection.on('game:start', (packet) => {
             window.location.assign(fillTemplate(boot.urls.game, packet.id));

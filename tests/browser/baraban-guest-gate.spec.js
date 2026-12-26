@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { expandPlayTopbar } from './support/play-topbar.mjs';
+import { expandSettingsCard } from './support/settings-card.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -59,7 +60,7 @@ const pageBody = () => {
     const blade = read('resources/views/pages/games/baraban.blade.php');
     const body = blade.slice(blade.indexOf('<body>') + '<body>'.length, blade.indexOf('</body>'));
 
-    return expandPlayTopbar(body)
+    return expandSettingsCard(expandPlayTopbar(body))
         .replace(/\{!![\s\S]*?!!\}/g, '')
         .replace(/@json\(\\App\\Support\\LegalDocuments[^;]*;/g, "'2026-01-01';")
         .replace(/\{\{\s*__\('([^']+)'[^}]*\}\}/g, '$1')

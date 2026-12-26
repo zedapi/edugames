@@ -105,6 +105,10 @@ export function closeDialog(dialog) {
     }
 }
 
+export function dialogIsOpen() {
+    return document.querySelector('dialog[open]') !== null;
+}
+
 export function revealActiveTab(root = document) {
     const tab = root.querySelector('.chess-header .ui-tab.is-active');
     const rail = tab ? tab.parentElement : null;

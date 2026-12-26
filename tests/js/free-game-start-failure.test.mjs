@@ -219,7 +219,7 @@ async function refusedFromResult(trigger, { stageBefore = null } = {}) {
 
     for (let pass = 0; pass < 5; pass += 1) await settle();
 
-    harness.realm(`showStage(); session = { examples: [], results: [], correctCount: 0, method: 'individual', stage: 1, nextStage: ${stageBefore} }; openSummaryModal();`);
+    harness.realm(`showStage(); session = { examples: [], results: [], correctCount: 0, method: 'individual', stage: 1, nextStage: ${stageBefore} }; resultUi.open({});`);
     harness.click(trigger);
 
     for (let pass = 0; pass < 10; pass += 1) await settle();

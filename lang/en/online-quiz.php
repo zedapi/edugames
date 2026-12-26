@@ -346,8 +346,6 @@ return [
         'toast_info' => 'Info',
         'toast_error' => 'Error',
         'toast_close' => 'Close',
-        'sound_on' => 'Sound on',
-        'sound_off' => 'Sound off',
         'points_with_value' => ':points points',
         'player_default_name' => 'Player',
         'status_connecting' => 'Connecting...',

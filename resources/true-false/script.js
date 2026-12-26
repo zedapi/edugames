@@ -2,6 +2,9 @@
         import * as homeCardRound from "../js/lib/home-cards-play.js";
         import { goHomeOrBack } from "../js/lib/home-nav.js";
         import { TRUE_FALSE_HEIGHT_CAPS, heightCappedSizes } from "../js/lib/image-sizes.js";
+        import { bindPressFeedback } from "../js/lib/press-feedback.js";
+        import { createResultWindow } from "../js/lib/result-window.js";
+        import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 
         class ZoomController {
             constructor(config = {}) {
@@ -46,69 +49,12 @@
             }
 
             setupEventListeners() {
-                const fullscreenBtn = document.getElementById("fullscreenBtn");
-                const cluster = document.getElementById("viewCluster");
-                const settingsBtn = document.getElementById("viewSettingsBtn");
-                const panel = document.getElementById("viewControls");
-
-                if (cluster && settingsBtn && panel) {
-                    let isOpen = false;
-                    let hideTimer = null;
-
-                    const setOpen = (open) => {
-                        isOpen = open;
-                        window.clearTimeout(hideTimer);
-                        settingsBtn.setAttribute("aria-expanded", open ? "true" : "false");
-                        panel.setAttribute("aria-hidden", open ? "false" : "true");
-
-                        if (open) {
-                            panel.hidden = false;
-                            /* The first frame latches the collapsed styles, so the reveal animates. */
-                            window.requestAnimationFrame(() => {
-                                window.requestAnimationFrame(() => {
-                                    if (!isOpen) return;
-                                    cluster.classList.add("is-open");
-                                    cluster.classList.remove("is-collapsed");
-                                });
-                            });
-
-                            return;
-                        }
-
-                        cluster.classList.remove("is-open");
-                        cluster.classList.add("is-collapsed");
-                        hideTimer = window.setTimeout(() => {
-                            if (!isOpen) panel.hidden = true;
-                        }, 320);
-                    };
-
-                    settingsBtn.addEventListener("click", (event) => {
-                        event.stopPropagation();
-                        setOpen(!isOpen);
-                    });
-
-                    document.addEventListener("click", (event) => {
-                        if (isOpen && !cluster.contains(event.target)) setOpen(false);
-                    });
-
-                    document.addEventListener("keydown", (event) => {
-                        if (isOpen && event.key === "Escape") setOpen(false);
-                    });
-                }
-
-                document.addEventListener("fullscreenchange", () => this.syncFullscreenButton());
-                this.syncFullscreenButton();
-
                 if (this.zoomInBtn) {
                     this.zoomInBtn.addEventListener("click", () => this.handleZoomIn());
                 }
 
                 if (this.zoomOutBtn) {
                     this.zoomOutBtn.addEventListener("click", () => this.handleZoomOut());
-                }
-
-                if (fullscreenBtn) {
-                    fullscreenBtn.addEventListener("click", () => this.toggleFullscreen());
                 }
             }
 
@@ -162,26 +108,6 @@
                     this.zoomOutBtn.style.cursor = isMinZoom ? "not-allowed" : "pointer";
                 }
             }
-
-            syncFullscreenButton() {
-                const button = document.getElementById("fullscreenBtn");
-                if (!button) return;
-
-                button.dataset.fullscreenState = document.fullscreenElement ? "exit" : "enter";
-            }
-
-            toggleFullscreen() {
-                if (!document.fullscreenElement) {
-                    document.documentElement.requestFullscreen().catch(() => {});
-
-                    return;
-                }
-
-                if (document.exitFullscreen) {
-                    document.exitFullscreen().catch(() => {});
-                }
-            }
-
         }
 
         class YesOrNoGame {
@@ -226,6 +152,8 @@
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
                     checkStale: i18n.checkStale || "This page is out of date. Reload it.",
+                    roundOver: i18n.roundOver || "Round complete",
+                    noCorrect: i18n.noCorrect || "Unfortunately, no correct answers were given",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
 
@@ -450,30 +378,31 @@
 
             initializeControls() {
                 const homeBtn = document.getElementById("homeBtn");
-                const replayBtn = document.getElementById("replayBtn");
-
                 if (homeBtn) {
                     homeBtn.addEventListener("click", () => {
                         goHomeOrBack(this.boot.homeUrl);
                     });
                 }
 
-                if (replayBtn) {
-                    replayBtn.addEventListener("click", () => this.resetGame());
-                }
+                this.settingsCard = createSettingsCard({
+                    cluster: document.getElementById("viewCluster"),
+                    toggle: document.getElementById("viewSettingsBtn"),
+                    panel: document.getElementById("viewControls"),
+                    keepsOpen: ".answer-btn",
+                });
+                bindFullscreenSwitch(document.getElementById("fullscreenBtn"));
+                bindPressFeedback(document.getElementById("cardStack"), ".answer-btn");
+                this.resultWindow = createResultWindow(document.getElementById("resultWindow"), { confetti: true });
 
-                const gameOverReplayBtn = document.getElementById("gameOverReplayBtn");
-                if (gameOverReplayBtn) {
-                    gameOverReplayBtn.addEventListener("click", () => this.resetGame());
-                }
+                document.getElementById("replayBtn")?.addEventListener("click", () => this.resetGame());
+                document.getElementById("toGamesBtn")?.addEventListener("click", () => window.location.assign(this.boot.hubUrl));
 
                 document.querySelector("[data-check-status-reload]")
                     ?.addEventListener("click", () => window.location.reload());
 
                 document.addEventListener("keydown", (e) => {
-                    if (this.isProcessing) return;
-                    const overlay = document.getElementById("overlay");
-                    if (overlay && overlay.classList.contains("active")) return;
+                    if (e.repeat || this.isProcessing) return;
+                    if (this.resultWindow?.isOpen) return;
 
                     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
                         this.handleAnswer(false);
@@ -623,11 +552,7 @@
 
             loadQuestion() {
                 if (this.currentRound >= this.questions.length) {
-                    if (this.correctAnswers === 0) {
-                        this.gameOver();
-                    } else {
-                        this.endGame();
-                    }
+                    this.endGame();
                     return;
                 }
 
@@ -974,7 +899,7 @@
             }
 
             async handleAnswer(userAnswer) {
-                if (this.isProcessing) return;
+                if (this.isProcessing || !this.questions[this.currentRound]) return;
 
                 this.isProcessing = true;
                 this.isDragging = false;
@@ -1148,65 +1073,22 @@
             endGame() {
                 homeCardRound.finish();
                 this.stopTimer();
+                const total = this.questions.length;
                 setTimeout(() => {
-                    document.getElementById("finalScore").textContent =
-                        this.score.toLocaleString();
-                    const finalTimeEl = document.getElementById("finalTime");
-                    if (finalTimeEl) {
-                        finalTimeEl.textContent = this.formatTime(this.elapsedTime);
-                    }
-                    const overlay = document.getElementById("overlay");
-                    const winModal = document.getElementById("winModal");
-                    overlay.classList.add("active");
-                    winModal.classList.add("active");
-                    this.createConfetti();
+                    const won = this.correctAnswers > 0;
+
+                    this.settingsCard?.setOpen(false);
+                    this.resultWindow?.open({
+                        tone: won ? "won" : "lost",
+                        title: this.labels.roundOver,
+                        message: won ? "" : this.labels.noCorrect,
+                        score: this.score.toLocaleString(),
+                        facts: {
+                            time: this.formatTime(this.elapsedTime),
+                            correct: `${this.correctAnswers}/${total}`,
+                        },
+                    });
                 }, 500);
-            }
-
-            gameOver() {
-                homeCardRound.finish();
-                this.stopTimer();
-                setTimeout(() => {
-                    const gameOverTimeEl = document.getElementById("gameOverTime");
-                    if (gameOverTimeEl) {
-                        gameOverTimeEl.textContent = this.formatTime(this.elapsedTime);
-                    }
-                    const overlay = document.getElementById("overlay");
-                    const gameOverModal = document.getElementById("gameOverModal");
-                    overlay.classList.add("active");
-                    gameOverModal.classList.add("active");
-                }, 500);
-            }
-
-            createConfetti() {
-                const confettiContainer = document.getElementById("confetti");
-                if (!confettiContainer) return;
-
-                confettiContainer.innerHTML = "";
-
-                const colors = [
-                    "#7cb342",
-                    "#558b2f",
-                    "#c5e1a5",
-                    "#4caf50",
-                    "#8bc34a",
-                    "#ffeb3b",
-                    "#ff9800",
-                    "#f44336",
-                    "#2196f3",
-                ];
-                const confettiCount = 50;
-
-                for (let i = 0; i < confettiCount; i++) {
-                    const confetti = document.createElement("div");
-                    confetti.className = "confetti-piece";
-                    confetti.style.left = Math.random() * 100 + "%";
-                    confetti.style.backgroundColor =
-                        colors[Math.floor(Math.random() * colors.length)];
-                    confetti.style.animationDelay = Math.random() * 3 + "s";
-                    confetti.style.animationDuration = Math.random() * 3 + 2 + "s";
-                    confettiContainer.appendChild(confetti);
-                }
             }
 
             async resetGame() {
@@ -1219,17 +1101,11 @@
                 this.currentRound = 0;
                 this.score = 0;
                 this.correctAnswers = 0;
-                this.isProcessing = false;
+                this.isProcessing = true;
                 this.questions = this.shuffleQuestions(this.config.questions);
                 this.stopTimer();
 
-                const overlay = document.getElementById("overlay");
-                const winModal = document.getElementById("winModal");
-                const gameOverModal = document.getElementById("gameOverModal");
-
-                overlay.classList.remove("active");
-                winModal.classList.remove("active");
-                gameOverModal.classList.remove("active");
+                this.resultWindow?.close();
 
                 this.updateScore();
 
@@ -1242,6 +1118,7 @@
                     return;
                 }
 
+                this.isProcessing = false;
                 this.startTimer();
                 this.playIntroSound();
                 this.loadQuestion();

@@ -75,8 +75,8 @@ for (const theme of THEMES) {
             await page.setViewportSize({ width, height: 800 });
             await page.setContent(
                 `<!doctype html><html><body class="oq-live-room-active" style="margin:0">`
-                + `<div class="online-quiz-app is-room-active" data-room-theme="${roomTheme.preset}" data-room-cover="off" style="${style}">`
-                + `<section style="padding:24px 16px">${finalIntroMarkup()}</section></div></body></html>`,
+                + `<div class="online-quiz-app is-room-active" data-room-status="finished" data-room-theme="${roomTheme.preset}" data-room-cover="off" style="${style}">`
+                + `<section class="oq-final"><div class="oq-final-main">${finalIntroMarkup()}</div></section></div></body></html>`,
             );
             await page.addStyleTag({ content: ROOM_CSS });
 

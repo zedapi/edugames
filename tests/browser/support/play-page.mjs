@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandPlayTopbar } from './play-topbar.mjs';
 import { expandResultWindow } from './result-window.mjs';
+import { expandSettingsCard } from './settings-card.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const BUILD_DIR = path.join(ROOT, 'public/build');
@@ -54,7 +55,7 @@ export const translate = (key) => {
 
 const mediaUrl = (source) => `/assets/${JSON.parse(read('public/assets/media-manifest.json'))[source] ?? source}`;
 
-const renderBlade = (source) => expandResultWindow(expandPlayTopbar(source, translate), translate)
+const renderBlade = (source) => expandSettingsCard(expandResultWindow(expandPlayTopbar(source, translate), translate), translate)
     .replace(/\{\{--[\s\S]*?--\}\}/g, '')
     .replace(/\{!![\s\S]*?!!\}/g, '')
     .replace(/@json\(\\App\\Support\\LegalDocuments[^;]*;/g, "'2026-01-01';")

@@ -151,115 +151,9 @@
         display: inline-flex;
     }
 
-    .game-bg-picker .game-bg-trigger {
-        /* Size and radius default to a neutral square but each game sets these
-           (via the picker's size/radius params, or --game-bg-trigger-* in its
-           own CSS where the control size is responsive) so the trigger matches
-           that game's other control buttons. */
-        width: var(--game-bg-trigger-size, 38px);
-        height: var(--game-bg-trigger-size, 38px);
-        flex: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border-radius: var(--game-bg-trigger-radius, 12px);
-        border: 1px solid rgba(15, 23, 42, 0.12);
-        background: rgba(255, 255, 255, 0.9);
-        color: #334155;
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
-        -webkit-backdrop-filter: blur(10px);
-        backdrop-filter: blur(10px);
-        cursor: pointer;
-        transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
-    }
-
-    .game-bg-picker .game-bg-trigger:hover {
-        color: #465fff;
-        border-color: rgba(70, 95, 255, 0.3);
-    }
-
-    .game-bg-picker .game-bg-trigger[aria-expanded="true"] {
-        color: #465fff;
-        border-color: rgba(70, 95, 255, 0.3);
-        background: rgba(70, 95, 255, 0.1);
-    }
-
     .game-bg-picker svg {
         width: 20px;
         height: 20px;
-    }
-
-    .game-bg-picker .game-bg-panel {
-        position: absolute;
-        z-index: 200;
-        width: min(232px, calc(100vw - 24px));
-        max-height: min(70dvh, 460px);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 12px;
-        border-radius: 16px;
-        border: 1px solid rgba(15, 23, 42, 0.1);
-        background: #ffffff;
-        color: #101828;
-        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
-    }
-
-    /* Anchor away from the nearest screen edge: down-pickers live in the games'
-       top-right control clusters (open below, aligned right); up-pickers live in
-       the bottom-left clusters (open above, aligned left). */
-    .game-bg-picker--down .game-bg-panel {
-        top: calc(100% + 8px);
-        right: 0;
-        left: auto;
-    }
-
-    .game-bg-picker--up .game-bg-panel {
-        bottom: calc(100% + 8px);
-        inset-inline-start: 0;
-        inset-inline-end: auto;
-    }
-
-    .game-bg-picker .game-bg-panel[hidden] {
-        display: none;
-    }
-
-    /* Phones: the panel is anchored to a trigger that sits in a corner cluster, so
-       an absolutely positioned 232px box runs off the opposite screen edge. Below
-       this width it becomes a viewport-wide sheet pinned inside the safe area
-       instead, on the same side the picker already opens toward. */
-    @media (max-width: 640px) {
-        .game-bg-picker .game-bg-panel {
-            position: fixed;
-            left: max(10px, env(safe-area-inset-left));
-            right: max(10px, env(safe-area-inset-right));
-            width: auto;
-            max-height: min(58dvh, 420px);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-        }
-
-        .game-bg-picker--up .game-bg-panel {
-            top: auto;
-            bottom: calc(var(--game-bg-sheet-offset, 76px) + env(safe-area-inset-bottom));
-        }
-
-        .game-bg-picker--down .game-bg-panel {
-            bottom: auto;
-            top: calc(var(--game-bg-sheet-offset, 76px) + env(safe-area-inset-top));
-        }
-
-        /* Scoped so the later unscoped two-column base rule cannot win on equal specificity. */
-        .game-bg-picker .game-bg-swatches {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-    }
-
-    .game-bg-panel__title {
-        margin: 0 0 10px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        color: #475467;
     }
 
     .game-bg-swatches {
@@ -341,30 +235,6 @@
         display: inline-flex;
     }
 
-    html.dark .game-bg-picker .game-bg-trigger {
-        background: rgba(15, 27, 48, 0.92);
-        border-color: rgba(148, 163, 184, 0.2);
-        color: #cbd5e1;
-    }
-
-    html.dark .game-bg-picker .game-bg-trigger:hover,
-    html.dark .game-bg-picker .game-bg-trigger[aria-expanded="true"] {
-        color: #93b4ff;
-        border-color: rgba(117, 146, 255, 0.4);
-        background: rgba(117, 146, 255, 0.14);
-    }
-
-    html.dark .game-bg-picker .game-bg-panel {
-        background: #0f1b30;
-        color: #eef5ff;
-        border-color: rgba(148, 163, 184, 0.18);
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
-    }
-
-    html.dark .game-bg-panel__title {
-        color: #9eb4d6;
-    }
-
     html.dark .game-bg-picker .game-bg-swatch {
         background: rgba(15, 27, 48, 0.6);
         border-color: rgba(148, 163, 184, 0.18);
@@ -374,7 +244,8 @@
         color: #cbd5e1;
     }
 
-    html.dark .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
+    html.dark .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview,
+    .view-controls--card[data-card-theme="dark"] .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
         background:
             linear-gradient(135deg, transparent 46%, rgba(248, 113, 113, 0.6) 46%, rgba(248, 113, 113, 0.6) 54%, transparent 54%),
             #0b1220;

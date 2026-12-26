@@ -40,6 +40,7 @@
     <meta name="twitter:description" content="{{ $seoDescription }}">
     @include('partials.seo-alternates')
     @include('partials.app-icons')
+    @include('partials.service-worker')
     @include('partials.mathjax-head')
     <title>{{ $seoTitle }}</title>
     @include('partials.analytics-head')
@@ -89,7 +90,7 @@
         </main>
     </div>
 
-    <div class="view-controls is-collapsed" id="viewControls">
+    <div class="view-controls view-controls--card is-collapsed" id="viewControls" data-card-theme="dark">
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="{{ __('jeopardy.play.home_title') }}" title="{{ __('jeopardy.play.home_title') }}">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -99,17 +100,11 @@
             </button>
         </div>
 
-        <div class="view-controls-panel" id="viewControlsPanel" aria-hidden="true" hidden>
-            <div class="view-group">
-                <button class="view-btn" id="fullscreenBtn" type="button" aria-label="{{ __('jeopardy.play.fullscreen_title') }}" title="{{ __('jeopardy.play.fullscreen_title') }}" data-fullscreen-state="enter">
-                    <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                    <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="settingsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsModal" aria-label="{{ __('jeopardy.play.settings_title') }}" title="{{ __('jeopardy.play.settings_title') }}">
-                    <x-menu.icon name="game" aria-hidden="true" />
-                </button>
-            </div>
-        </div>
+        <x-game.settings-card id="viewControlsPanel">
+            <x-game.settings-switch id="fullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+            <x-game.settings-action id="settingsBtn" tone="ground" icon="game" :label="__('game_shell.game_settings')" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsModal" />
+        </x-game.settings-card>
     </div>
 
     <div id="settingsModal" class="zk-modal" hidden>
@@ -243,23 +238,21 @@
         </div>
     </div>
 
-    <div id="finishModal" class="zk-modal" hidden>
-        <div class="zk-modal-overlay"></div>
-        <div class="zk-modal-card zk-modal-card-finish" role="dialog" aria-modal="true" aria-labelledby="finishModalTitle" aria-describedby="finishModalDescription" tabindex="-1">
-            <div class="zk-finish-icon">
-                <x-menu.icon name="trophy" aria-hidden="true" />
-            </div>
-            <h3 id="finishModalTitle">{{ __('jeopardy.play.game_finished') }}</h3>
-            <p id="finishModalDescription">{{ __('jeopardy.play.game_finished_text') }}</p>
-            <div id="finishRanking" class="zk-ranking"></div>
-            <div class="zk-modal-actions">
-                <button id="playAgainBtn" type="button" class="zk-btn zk-btn-success">
-                    <x-menu.icon name="refresh" aria-hidden="true" />
-                    <span>{{ __('jeopardy.play.restart') }}</span>
-                </button>
-            </div>
-        </div>
-    </div>
+    <x-game.result-window id="finishModal" :eyebrow="__('game_shell.result_over')" :score="__('jeopardy.play.points_suffix')" :detail-label="__('game_shell.places')" copy>
+        <x-slot:detail>
+            <ol id="finishRanking" class="zk-places"></ol>
+        </x-slot:detail>
+        <x-slot:actions>
+            <button class="game-result__action game-result__action--main" id="playAgainBtn" type="button" data-result-main>
+                <x-menu.icon name="refresh" aria-hidden="true" />
+                <span>{{ __('game_shell.play_again') }}</span>
+            </button>
+            <button class="game-result__action" id="toGamesBtn" type="button">
+                <x-menu.icon name="home-solid" aria-hidden="true" />
+                <span>{{ __('game_shell.to_games') }}</span>
+            </button>
+        </x-slot:actions>
+    </x-game.result-window>
 
     <div id="confirmModal" class="zk-modal" hidden>
         <div class="zk-modal-overlay"></div>

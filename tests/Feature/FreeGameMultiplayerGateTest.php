@@ -25,7 +25,7 @@ const MULTIPLAYER_MARKERS = [
     'id="mp-stop"',
     'id="mp-countdown"',
     'id="mp-stop-modal"',
-    'id="mp-result-modal"',
+    'id="mpResultWindow"',
 ];
 
 function freeSignedInUser(): User
