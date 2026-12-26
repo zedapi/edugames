@@ -38,25 +38,20 @@
     ];
 
     $ma = 'games.free_games.mental_arithmetic';
-    $stageRows = [
-        [1, 'simple', 1, 3, 3000],
-        [2, 'simple', 1, 5, 2000],
-        [3, 'simple', 2, 5, 1500],
-        [4, 'five', 1, 3, 3000],
-        [5, 'five', 1, 5, 2000],
-        [6, 'five', 2, 5, 1500],
-        [7, 'ten', 1, 3, 3000],
-        [8, 'ten', 1, 5, 2000],
-        [9, 'ten', 2, 5, 1500],
-        [10, 'mix', 1, 5, 2000],
-        [11, 'mix', 2, 5, 1500],
-        [12, 'mix', 2, 10, 1000],
+    $techniques = [
+        ['law' => 'simple', 'sample' => 2, 'formula' => '2 + 1'],
+        ['law' => 'five', 'sample' => 5, 'formula' => '+4 = +5 − 1'],
+        ['law' => 'ten', 'sample' => 10, 'formula' => '+9 = +10 − 1'],
+        ['law' => 'mix', 'sample' => 16, 'formula' => '+6 = +10 − 5 + 1'],
     ];
-    $stageGroups = [
-        ['law' => 'simple', 'formula' => '2 + 1'],
-        ['law' => 'five', 'formula' => '+4 = +5 − 1'],
-        ['law' => 'ten', 'formula' => '+9 = +10 − 1'],
-        ['law' => 'mix', 'formula' => '+6 = +10 − 5 + 1'],
+    $setupSteps = [
+        ['name' => 'mode', 'icon' => 'user-profile', 'label' => __($ma.'.method')],
+        ['name' => 'exercise', 'icon' => 'shapes', 'label' => __($ma.'.step_exercise')],
+        ['name' => 'stage', 'icon' => 'layer-group', 'label' => __($ma.'.step_stage')],
+        ['name' => 'operations', 'icon' => 'calculator', 'label' => __($ma.'.operation')],
+        ['name' => 'numbers', 'icon' => 'hashtag', 'label' => __($ma.'.step_numbers')],
+        ['name' => 'pace', 'icon' => 'gauge-high', 'label' => __($ma.'.step_pace')],
+        ['name' => 'abacus', 'icon' => 'abacus', 'label' => __($ma.'.mode_abacus')],
     ];
     $i18n = [
         'secondsFormat' => __('games.free_games.rankings.seconds', ['count' => ':count']),
@@ -79,6 +74,13 @@
         'shownProgress' => __($ma.'.shown_progress', ['current' => ':current', 'total' => ':total']),
         'answerPrompt' => __($ma.'.answer_prompt'),
         'stageName' => __($ma.'.stage_name', ['n' => ':n']),
+        'stagesPassed' => __($ma.'.stages_passed', ['n' => ':n']),
+        'modeSolo' => __($ma.'.method_individual'),
+        'modeClass' => __($ma.'.method_group'),
+        'opAdd' => __($ma.'.op_add'),
+        'opSub' => __($ma.'.op_sub'),
+        'opMultiply' => __($ma.'.op_multiply'),
+        'opDivide' => __($ma.'.op_divide'),
         'modeAbacus' => __($ma.'.mode_abacus'),
         'rodLabel' => __($ma.'.rod_label', ['place' => ':place']),
         'digitChip' => __($ma.'.digit_chip', ['n' => ':n']),
@@ -178,40 +180,32 @@
              the stage may occupy. Only .ma-stage carries --game-scale. --}}
         <div class="free-game-shell" id="ma-shell" tabindex="-1">
             {{-- ============ SETTINGS PANEL ============ --}}
-            <div class="free-game-settings ma-start" id="ma-settings">
-                <div class="free-game-settings__head">
-                    <span class="free-game-settings__icon" aria-hidden="true">
-                        <x-menu.icon name="calculator" aria-hidden="true" />
-                    </span>
-                    <div class="free-game-settings__heading">
-                        <h2 class="free-game-settings__title">{{ $title }}</h2>
-                        <p class="free-game-settings__subtitle">{{ __($ma.'.start_subtitle') }}</p>
-                    </div>
-                </div>
-
-                <div class="ma-mode">
-                    <div class="ma-method ma-method--segmented" role="radiogroup" aria-label="{{ __($ma.'.method') }}"
-                        data-hint-individual="{{ __($ma.'.method_individual_hint') }}"
-                        data-hint-group="{{ __($ma.'.method_group_hint') }}"
-                        data-hint-abacus="{{ __($ma.'.mode_abacus_hint') }}">
-                        <label class="ma-method__opt">
-                            <input type="radio" name="ma-method" value="individual" checked>
-                            <x-menu.icon name="user-profile" class="ma-method__icon" aria-hidden="true" />
-                            <span class="ma-method__name">{{ __($ma.'.method_individual') }}</span>
-                        </label>
-                        <label class="ma-method__opt">
-                            <input type="radio" name="ma-method" value="group">
-                            <x-menu.icon name="users" class="ma-method__icon" aria-hidden="true" />
-                            <span class="ma-method__name">{{ __($ma.'.method_group') }}</span>
-                        </label>
-                        <label class="ma-method__opt">
-                            <input type="radio" name="ma-method" value="abacus">
-                            <x-menu.icon name="abacus" class="ma-method__icon" aria-hidden="true" />
-                            <span class="ma-method__name">{{ __($ma.'.mode_abacus') }}</span>
-                        </label>
-                    </div>
-                    <p class="ma-method__hint" id="ma-method-hint">{{ __($ma.'.method_individual_hint') }}</p>
-                </div>
+            <x-game.setup-steps class="ma-setup" id="ma-settings" :title="$title" :subtitle="__($ma.'.start_subtitle')" :steps="$setupSteps">
+                <x-game.setup-step name="mode" :ask="__($ma.'.ask_mode')">
+                    <x-game.setup-options class="ma-modes" step="mode">
+                        <x-game.setup-option class="ma-mode" name="ma-method" value="individual" checked>
+                            <span class="ma-mode__art"><img src="{{ asset('images/games/mental-arithmetic/setup/solo.webp') }}" alt="" width="256" height="254"></span>
+                            <span class="ma-mode__text">
+                                <span class="ma-mode__name">{{ __($ma.'.method_individual') }}</span>
+                                <span class="ma-mode__line">{{ __($ma.'.method_individual_hint') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                        <x-game.setup-option class="ma-mode" name="ma-method" value="group">
+                            <span class="ma-mode__art"><img src="{{ asset('images/games/mental-arithmetic/setup/class.webp') }}" alt="" width="288" height="275"></span>
+                            <span class="ma-mode__text">
+                                <span class="ma-mode__name">{{ __($ma.'.method_group') }}</span>
+                                <span class="ma-mode__line">{{ __($ma.'.method_group_hint') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                        <x-game.setup-option class="ma-mode" name="ma-method" value="abacus">
+                            <span class="ma-mode__art" data-ma-sample="137"></span>
+                            <span class="ma-mode__text">
+                                <span class="ma-mode__name">{{ __($ma.'.mode_abacus') }}</span>
+                                <span class="ma-mode__line">{{ __($ma.'.mode_abacus_hint') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                    </x-game.setup-options>
+                </x-game.setup-step>
 
                 <div class="ma-abacus-panel" id="ma-abacus-panel" hidden>
                     <div class="ma-abacus-panel__board" id="ma-abacus-board"></div>
@@ -227,134 +221,109 @@
                     </div>
                 </div>
 
-                <fieldset class="ma-stages" id="ma-stages">
-                    <legend class="sr-only">{{ __($ma.'.stages') }}</legend>
-                    @foreach ($stageGroups as $group)
-                        <div class="ma-group" data-law="{{ $group['law'] }}">
-                            <div class="ma-group__head">
-                                <h3 class="ma-group__name">{{ __($ma.'.law_'.$group['law']) }}</h3>
-                                <span class="ma-group__formula">{{ $group['formula'] }}</span>
-                            </div>
-                            <p class="ma-group__rule">{{ __($ma.'.rule_'.$group['law']) }}</p>
-                            <div class="ma-group__stages">
-                                @foreach ($stageRows as [$n, $law, $digits, $numbers])
-                                    @if ($law === $group['law'])
-                                        @php($variant = $digits === 2 && $numbers === 5 ? __($ma.'.digit_chip', ['n' => 2]) : __($ma.'.stage_numbers', ['n' => $numbers]))
-                                        <label class="ma-stage-opt">
-                                            <input type="radio" name="ma-stage" value="{{ $n }}" @checked($n === 1)>
-                                            <span class="ma-stage-opt__num" aria-hidden="true">{{ $n }}</span>
-                                            <span class="ma-stage-opt__variant" aria-hidden="true">{{ $variant }}</span>
-                                            <span class="sr-only">{{ __($ma.'.stage_name', ['n' => $n]) }}, {{ __($ma.'.law_'.$law) }}, {{ $variant }}</span>
-                                            <span class="ma-stage-opt__done" hidden>
-                                                <x-menu.icon name="check" aria-hidden="true" />
-                                                <span class="sr-only">, {{ __($ma.'.stage_passed') }}</span>
-                                            </span>
-                                        </label>
-                                    @endif
-                                @endforeach
-                            </div>
-                        </div>
+                <x-game.setup-step name="exercise" :ask="__($ma.'.ask_exercise')">
+                    <x-game.setup-options class="ma-exercises" step="exercise">
+                        @foreach ($techniques as $technique)
+                            <x-game.setup-option class="ma-exercise" name="ma-exercise" :value="$technique['law']" :checked="$loop->first">
+                                <span class="ma-exercise__art" data-ma-sample="{{ $technique['sample'] }}"></span>
+                                <span class="ma-exercise__text">
+                                    <span class="ma-exercise__name">{{ __($ma.'.law_'.$technique['law']) }}</span>
+                                    <span class="ma-exercise__passed" data-ma-passed="{{ $technique['law'] }}"></span>
+                                    <span class="ma-exercise__rule">{{ __($ma.'.rule_'.$technique['law']) }}</span>
+                                    <span class="ma-exercise__formula">{{ $technique['formula'] }}</span>
+                                </span>
+                            </x-game.setup-option>
+                        @endforeach
+                        <x-game.setup-option class="ma-exercise ma-exercise--own" name="ma-exercise" value="custom">
+                            <x-menu.icon name="settings" class="ma-exercise__icon" aria-hidden="true" />
+                            <span class="ma-exercise__text">
+                                <span class="ma-exercise__name">{{ __($ma.'.custom') }}</span>
+                                <span class="ma-exercise__rule">{{ __($ma.'.custom_hint') }}</span>
+                            </span>
+                        </x-game.setup-option>
+                    </x-game.setup-options>
+                </x-game.setup-step>
+
+                <x-game.setup-step name="stage" :ask="__($ma.'.ask_stage')">
+                    <x-game.setup-options class="ma-stages" id="ma-stages" step="stage">
+                        @foreach (range(1, 3) as $slot)
+                            <x-game.setup-option class="ma-stage-opt" name="ma-stage" :value="$slot" :checked="$loop->first">
+                                <span class="ma-stage-opt__num" data-ma-stage="num" aria-hidden="true"></span>
+                                <span class="sr-only" data-ma-stage="name"></span>
+                                <span class="ma-stage-opt__numbers" data-ma-stage="numbers"></span>
+                                <span class="ma-stage-opt__pace" data-ma-stage="pace"></span>
+                                <span class="ma-stage-opt__done" data-ma-stage="done" hidden>
+                                    <x-menu.icon name="check" aria-hidden="true" />
+                                    <span class="sr-only">{{ __($ma.'.stage_passed') }}</span>
+                                </span>
+                            </x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                </x-game.setup-step>
+
+                <x-game.setup-step name="operations" :ask="__($ma.'.ask_operations')">
+                    <x-game.setup-options class="ma-ops" id="ma-ops" step="operations" role="group">
+                        @foreach (['add' => 'plus', 'sub' => 'minus', 'multiply' => 'x', 'divide' => 'math-divide'] as $op => $icon)
+                            <x-game.setup-option class="ma-op" type="checkbox" name="ma-op" :value="$op">
+                                <x-menu.icon :name="$icon" class="ma-op__icon" aria-hidden="true" />
+                                <span>{{ __($ma.'.op_'.$op) }}</span>
+                            </x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                    <x-game.setup-options class="ma-laws" id="ma-law-section" :label="__($ma.'.law')">
+                        @foreach (['simple', 'five', 'ten', 'mix'] as $law)
+                            <x-game.setup-option name="ma-law" :value="$law">{{ __($ma.'.law_'.$law) }}</x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                    @foreach (['five' => 4, 'ten' => 9] as $formula => $count)
+                        <x-game.setup-options class="ma-formulas" id="ma-{{ $formula }}-field" role="group" :label="__($ma.'.'.$formula.'_formulas')">
+                            <x-game.setup-option class="ma-formulas__any" type="checkbox" name="ma-{{ $formula }}" value="any">{{ __($ma.'.any_formula') }}</x-game.setup-option>
+                            @foreach (range(1, $count) as $n)
+                                <x-game.setup-option type="checkbox" name="ma-{{ $formula }}" :value="$n">{{ $n }}</x-game.setup-option>
+                            @endforeach
+                        </x-game.setup-options>
                     @endforeach
-                </fieldset>
+                </x-game.setup-step>
 
-                <button type="button" class="ma-custom-toggle" id="ma-custom-toggle" aria-expanded="false" aria-controls="ma-custom">
-                    <x-menu.icon name="settings" aria-hidden="true" />
-                    <span>{{ __($ma.'.custom') }}</span>
-                    <x-menu.icon name="chevron-down" class="ma-custom-toggle__chevron" aria-hidden="true" />
-                </button>
+                <x-game.setup-step name="numbers" :ask="__($ma.'.ask_numbers')">
+                    <x-game.setup-options class="ma-digits" :label="__($ma.'.digits')">
+                        @foreach ([1 => '0–9', 2 => '10–99', 3 => '100–999'] as $digits => $range)
+                            <x-game.setup-option class="ma-digit" name="ma-digits" :value="$digits">
+                                <span class="ma-digit__range">{{ $range }}</span>
+                                <span class="ma-digit__name">{{ __($ma.'.digit_chip', ['n' => $digits]) }}</span>
+                            </x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                    <x-game.setup-options class="ma-counts" id="ma-numbers-section" :label="__($ma.'.numbers_count')">
+                        @foreach ([2, 3, 4, 5, 7, 10, 15, 20] as $n)
+                            <x-game.setup-option name="ma-numbers" :value="$n">{{ $n }}</x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                </x-game.setup-step>
 
-                <div class="ma-custom" id="ma-custom" hidden>
-                    <div class="ma-row" id="ma-ops-row">
-                        <span class="ma-row__label"><x-menu.icon name="calculator" aria-hidden="true" />{{ __($ma.'.operation') }}</span>
-                        <div class="ma-chips ma-ops" id="ma-ops" role="group" aria-label="{{ __($ma.'.operation') }}">
-                            <button type="button" class="ma-chip is-active" data-op="add" aria-pressed="true">{{ __($ma.'.op_add') }}</button>
-                            <button type="button" class="ma-chip is-active" data-op="sub" aria-pressed="true">{{ __($ma.'.op_sub') }}</button>
-                            <button type="button" class="ma-chip" data-op="multiply" aria-pressed="false">{{ __($ma.'.op_multiply') }}</button>
-                            <button type="button" class="ma-chip" data-op="divide" aria-pressed="false">{{ __($ma.'.op_divide') }}</button>
-                        </div>
-                    </div>
+                <x-game.setup-step name="pace" :ask="__($ma.'.ask_pace')">
+                    <x-game.setup-options class="ma-pace" :label="__($ma.'.pause')">
+                        @foreach ([500 => '0.5', 1000 => '1', 1500 => '1.5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $seconds)
+                            <x-game.setup-option name="ma-pause" :value="$ms">{{ $seconds }}&nbsp;{{ __($ma.'.seconds_short') }}</x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                    <x-game.setup-options class="ma-pace" :label="__($ma.'.examples_count')">
+                        @foreach ([5, 10, 15, 20, 30, 40] as $n)
+                            <x-game.setup-option name="ma-examples" :value="$n">{{ $n }}</x-game.setup-option>
+                        @endforeach
+                    </x-game.setup-options>
+                </x-game.setup-step>
 
-                    <div class="ma-row ma-addsub-only" id="ma-law-section">
-                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.law') }}</span>
-                        <div class="ma-chips ma-law" role="radiogroup" aria-label="{{ __($ma.'.law') }}">
-                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="simple" checked><span>{{ __($ma.'.law_simple') }}</span></label>
-                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="five"><span>{{ __($ma.'.law_five') }}</span></label>
-                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="ten"><span>{{ __($ma.'.law_ten') }}</span></label>
-                            <label class="ma-chip ma-chip--radio"><input type="radio" name="ma-law" value="mix"><span>{{ __($ma.'.law_mix') }}</span></label>
-                        </div>
-                    </div>
-
-                    <div class="ma-row ma-addsub-only" id="ma-five-field">
-                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.five_formulas') }}</span>
-                        <div class="ma-chips ma-formulas" id="ma-five-chips" role="group" aria-label="{{ __($ma.'.five_formulas') }}">
-                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1" aria-pressed="true">{{ __($ma.'.any_formula') }}</button>
-                            @for ($n = 1; $n <= 4; $n++)
-                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}" aria-pressed="false">{{ $n }}</button>
-                            @endfor
-                        </div>
-                    </div>
-
-                    <div class="ma-row ma-addsub-only" id="ma-ten-field">
-                        <span class="ma-row__label"><x-menu.icon name="shapes" aria-hidden="true" />{{ __($ma.'.ten_formulas') }}</span>
-                        <div class="ma-chips ma-formulas" id="ma-ten-chips" role="group" aria-label="{{ __($ma.'.ten_formulas') }}">
-                            <button type="button" class="ma-chip ma-chip--sm is-active" data-any="1" aria-pressed="true">{{ __($ma.'.any_formula') }}</button>
-                            @for ($n = 1; $n <= 9; $n++)
-                                <button type="button" class="ma-chip ma-chip--sm" data-formula="{{ $n }}" aria-pressed="false">{{ $n }}</button>
-                            @endfor
-                        </div>
-                    </div>
-
-                    <div class="ma-row" id="ma-digits-row">
-                        <span class="ma-row__label"><x-menu.icon name="hashtag" aria-hidden="true" />{{ __($ma.'.digits') }}</span>
-                        <div class="ma-chips ma-digits" id="ma-digits-chips" role="group" aria-label="{{ __($ma.'.digits') }}">
-                            <button type="button" class="ma-chip is-active" data-value="1" aria-pressed="true">{{ __($ma.'.digit_chip', ['n' => 1]) }}</button>
-                            <button type="button" class="ma-chip" data-value="2" aria-pressed="false">{{ __($ma.'.digit_chip', ['n' => 2]) }}</button>
-                            <button type="button" class="ma-chip ma-addsub-only" data-value="3" aria-pressed="false">{{ __($ma.'.digit_chip', ['n' => 3]) }}</button>
-                        </div>
-                    </div>
-
-                    <div class="ma-row ma-addsub-only" id="ma-numbers-section">
-                        <span class="ma-row__label"><x-menu.icon name="link" aria-hidden="true" />{{ __($ma.'.numbers_count') }}</span>
-                        <div class="ma-chips" id="ma-numbers-chips" role="group" aria-label="{{ __($ma.'.numbers_count') }}">
-                            @foreach ([2, 3, 4, 5, 7, 10, 15, 20] as $n)
-                                <button type="button" class="ma-chip{{ $n === 3 ? ' is-active' : '' }}" data-value="{{ $n }}" aria-pressed="{{ $n === 3 ? 'true' : 'false' }}">{{ $n }}</button>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="ma-row" id="ma-examples-row">
-                        <span class="ma-row__label"><x-menu.icon name="layer-group" aria-hidden="true" />{{ __($ma.'.examples_count') }}</span>
-                        <div class="ma-chips" id="ma-examples-chips" role="group" aria-label="{{ __($ma.'.examples_count') }}">
-                            @foreach ([5, 10, 15, 20, 30, 40] as $n)
-                                <button type="button" class="ma-chip{{ $n === 10 ? ' is-active' : '' }}" data-value="{{ $n }}" aria-pressed="{{ $n === 10 ? 'true' : 'false' }}">{{ $n }}</button>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <div class="ma-row" id="ma-pause-row">
-                        <span class="ma-row__label"><x-menu.icon name="gauge-high" aria-hidden="true" />{{ __($ma.'.pause') }}</span>
-                        <div class="ma-chips" id="ma-pause-chips" role="group" aria-label="{{ __($ma.'.pause') }}">
-                            @foreach ([500 => '0.5', 1000 => '1', 1500 => '1.5', 2000 => '2', 3000 => '3', 4000 => '4'] as $ms => $label)
-                                <button type="button" class="ma-chip{{ $ms === 3000 ? ' is-active' : '' }}" data-value="{{ $ms }}" aria-pressed="{{ $ms === 3000 ? 'true' : 'false' }}">{{ $label }}{{ __($ma.'.seconds_short') }}</button>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                <div class="ma-foot" id="ma-foot">
-                    <div class="ma-alert">
-                        <span class="ma-alert__icon" aria-hidden="true">
-                            <x-menu.icon name="warning" aria-hidden="true" />
-                        </span>
-                        <p class="ma-alert__text" id="ma-start-hint" role="alert" hidden></p>
-                    </div>
-                    <p class="ma-foot__summary" id="ma-start-summary"></p>
-                    <button type="button" class="ready-btn ma-start-btn" id="ma-start-btn" data-guest-gate-play>
+                <x-slot:alert id="ma-start-hint" role="alert" hidden></x-slot:alert>
+                <x-slot:note id="ma-start-summary"></x-slot:note>
+                <x-slot:finish>
+                    <button type="button" class="setup-steps__main" id="ma-start-btn" data-guest-gate-play>
                         <x-menu.icon name="play" aria-hidden="true" />
                         {{ __($ma.'.start') }}
                     </button>
-                </div>
-            </div>
+                    <button type="button" class="setup-steps__main" id="ma-abacus-open" hidden>{{ __($ma.'.open_abacus') }}</button>
+                </x-slot:finish>
+            </x-game.setup-steps>
 
             {{-- ============ STAGE (the only scaled element) ============ --}}
             <div class="ma-stage" id="ma-stage" hidden>

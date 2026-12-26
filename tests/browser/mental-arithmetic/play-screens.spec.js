@@ -240,7 +240,9 @@ test.describe('mental arithmetic abacus panel', () => {
 
     async function open(page) {
         const writes = await visit(page, { settings: INDIVIDUAL });
-        await page.locator('.ma-method__opt', { has: page.locator('input[value="abacus"]') }).click();
+        await page.locator('.setup-steps__press').first().click();
+        await page.locator('.setup-option', { has: page.locator('input[value="abacus"]') }).click();
+        await page.locator('#ma-abacus-open').click();
         await expect(page.locator('#ma-abacus-panel')).toBeVisible();
 
         return writes;
