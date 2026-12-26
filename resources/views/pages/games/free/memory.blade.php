@@ -58,7 +58,6 @@
         'devtoolsPaused' => __('games.free_games.common.devtools_paused'),
         'statusMemorize' => __('games.free_games.memory.status_memorize'),
         'statusRepeat' => __('games.free_games.memory.status_repeat'),
-        'startLabel' => __('games.free_games.common.start'),
         'readyLabel' => __('games.free_games.memory.ready'),
         'timeoutTitle' => __('games.free_games.memory.timeout_title'),
         'wrongTitle' => __('games.free_games.memory.wrong_title'),

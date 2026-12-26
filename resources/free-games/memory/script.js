@@ -62,7 +62,6 @@ const TEXT = Object.freeze({
     devtoolsPaused: 'Developer tools detected. Game paused.',
     statusMemorize: 'Memorize the numbers',
     statusRepeat: 'Press in order',
-    startLabel: 'Start',
     readyLabel: 'Ready',
     timeoutTitle: 'Time is up!',
     wrongTitle: 'Wrong move!',
