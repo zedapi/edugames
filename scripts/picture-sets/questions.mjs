@@ -68,7 +68,7 @@ export const SETS = [
         grades: [3, 4],
         level: 'easy',
         questions: [
-            change('bag', 200000, "Sumka 120 000 so'm. Xaridor 200 000 so'm berdi. Qaytimi qancha?", [70000, 90000, 100000]),
+            change('bag', 200000, "Sumka 120 000 so'm. Xaridor 200 000 so'm berdi. Qaytimi qancha?", [70000, 90000, 60000]),
             change('ball', 50000, "Koptok 45 000 so'm. Sotuvchiga 50 000 so'm berildi. Qaytim necha so'm?", [15000, 10000, 4000]),
             change('book', 50000, "Kitob 38 000 so'm. Aziz 50 000 so'm to'ladi. Unga qancha qaytim beriladi?", [22000, 18000, 2000]),
             change('pencil', 10000, "Qalam 3 000 so'm. Malika 10 000 so'm berdi. Qaytimi qancha?", [6000, 8000, 13000]),
@@ -174,7 +174,7 @@ export const SETS = [
             join(6, 2, 3, "Pitsaning 2/6 va 3/6 qismi birga qancha bo'ladi?", ['5/12', '1/6', '2/3']),
             join(8, 3, 1, "Pitsaning 3/8 va 1/8 qismi birga qancha bo'ladi?", ['1/4', '3/4', '5/8']),
             { scene: ['pizza', 8, 7], q: "Pitsaning 7/8 qismi bor edi, 2/8 qismi yeyildi. Qancha qismi qoldi?", a: part(5, 8), wrong: ['9/8', '1/2', '3/8'] },
-            { scene: ['pizzas', 4, 3, 8, 5, ''], q: "Ikkita bir xil pitsadan qaysi biri ko'proq qoldi?", a: 'Chapdagisi', wrong: ["O'ngdagisi", 'Ikkalasi teng', "Ikkalasi ham to'liq"] },
+            { scene: ['pizzas', 4, 3, 8, 5, ''], q: "Ikkita bir xil pitsa. Qaysi tomonda ko'proq qoldi?", a: 'Chapda', wrong: ["O'ngda", 'Teng qoldi', "Ikkalasi to'liq"] },
             { scene: ['pizza', 1, 1], q: "Bitta pitsaning qaysi qismi eng katta?", a: '1/2', wrong: ['1/3', '1/4', '1/8'] },
             { scene: ['pizza', 8, 8], q: "Pitsa 8 ta teng bo'lakka kesilgan. Uning 3/4 qismi nechta bo'lak?", a: 8 * 3 / 4, wrong: [3, 4, 5] },
             { scene: ['pizza', 8, 4], q: "Yarim pitsani 4 bola teng bo'lishdi. Har biriga butun pitsaning qancha qismi tegdi?", a: part(1, 8), wrong: ['1/4', '1/2', '1/6'] },
