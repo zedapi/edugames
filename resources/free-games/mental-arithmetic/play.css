@@ -447,7 +447,7 @@
 
 .ma-answer-tile__value {
     max-width: 100%;
-    font-size: min(clamp(28px, 8cqh, 80px), 100cqi / (var(--ma-value-chars, 1) * 0.66));
+    font-size: min(clamp(28px, 8cqh, 80px), 100cqi / (var(--ma-value-chars, 1) * 0.72));
     font-weight: 700;
     line-height: 1.1;
     white-space: nowrap;

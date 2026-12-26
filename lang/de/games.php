@@ -519,7 +519,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'rod_remove' => 'Stab entfernen',
             'rods_count' => 'Stäbe: :n',
             'start_subtitle' => 'Rechnen Sie die Zahlen im Kopf und finden Sie das Ergebnis.',
-            'stages' => 'Stufen',
             'rule_simple' => 'Ohne Formeln',
             'rule_five' => 'Fünfer-Formel',
             'rule_ten' => 'Zehner-Formel',

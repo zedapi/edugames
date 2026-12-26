@@ -496,7 +496,6 @@ return [
             'rod_remove' => 'Remove a rod',
             'rods_count' => 'Rods: :n',
             'start_subtitle' => 'Work out the numbers in your head and find the result.',
-            'stages' => 'Stages',
             'rule_simple' => 'No formula needed',
             'rule_five' => 'Formula of 5',
             'rule_ten' => 'Formula of 10',

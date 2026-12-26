@@ -826,8 +826,12 @@ function setAbacusMode(on) {
     const leaving = abacusActive && !on;
     abacusActive = on;
     saveAbacusActive(on);
-    if (on) showAbacus();
-    else if (leaving) showSettings();
+    if (on) {
+        abortRun();
+        showAbacus();
+    } else if (leaving) {
+        showSettings();
+    }
 }
 
 function formatPause(ms) {
@@ -1618,8 +1622,9 @@ async function startGame() {
 
     if (settings.method === 'individual') {
         try {
-            await startServerRound(submissionSettings());
+            await startServerRound(submissionSettings(), my);
         } catch (error) {
+            if (my !== runId) return;
             startBtn.disabled = false;
             showSettings();
             stopMusic();
@@ -1702,7 +1707,7 @@ function playNextStage() {
 // The settings travel with the round start, not with the submit: the server
 // binds them there and recomputes the score from its own copy, so the tier it
 // returns is the one the result will be judged against.
-async function startServerRound(sub) {
+async function startServerRound(sub, my) {
     if (!ROUND_ENDPOINT) return true;
 
     const { response, data } = await sendFreeGameRequest({
@@ -1724,6 +1729,8 @@ async function startServerRound(sub) {
         error.nameRefused = usernameRefusal(response?.status, data);
         throw error;
     }
+
+    if (my !== runId) return false;
 
     mentalRoundToken = String(data.round_token || '');
     armGuestGate(data);

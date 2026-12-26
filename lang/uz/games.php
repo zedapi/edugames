@@ -496,7 +496,6 @@ return [
             'rod_remove' => 'Xonani olib tashlash',
             'rods_count' => ':n ta xona',
             'start_subtitle' => 'Sonlarni xayolda hisoblang va natijani toping.',
-            'stages' => 'Bosqichlar',
             'rule_simple' => 'Formula kerak emas',
             'rule_five' => '5 lik formula',
             'rule_ten' => '10 lik formula',

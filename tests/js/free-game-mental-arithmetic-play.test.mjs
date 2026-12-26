@@ -269,6 +269,55 @@ describe('mental arithmetic path of the setup', () => {
     });
 });
 
+describe('mental arithmetic start that is overtaken', () => {
+    const refusal = { ok: false, status: 503, text: async () => '{}', json: async () => ({}) };
+    const round = (token) => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, round_token: token }) });
+
+    async function pending() {
+        const harness = await boot();
+        const answers = [];
+        const settleAll = async () => { for (let pass = 0; pass < 20; pass += 1) await settle(); };
+        globalThis.fetch = (url) => (String(url).startsWith('/round') ? new Promise((resolve) => answers.push(resolve)) : ok());
+        harness.click('ma-start-btn');
+        await settleAll();
+        assert.equal(answers.length, 1);
+
+        return { harness, answers, settleAll, screen: () => harness.realm('appRoot.dataset.screen') };
+    }
+
+    it('stays on the abacus whatever the server answers to the start before it', async () => {
+        for (const answer of [round('late'), refusal]) {
+            const { harness, answers, settleAll, screen } = await pending();
+            harness.realm('setAbacusMode(true)');
+            answers[0](answer);
+            await settleAll();
+            assert.equal(screen(), 'abacus');
+            assert.equal(harness.realm('Boolean(session)'), false, 'a drill began under the abacus');
+
+            harness.click('ma-back-abort');
+            assert.equal(screen(), 'settings');
+        }
+    });
+
+    it('lets a second start play on when the first one fails or answers late', async () => {
+        for (const answer of [round('first'), refusal]) {
+            const { harness, answers, settleAll, screen } = await pending();
+            harness.realm('setAbacusMode(true)');
+            harness.click('ma-back-abort');
+            harness.click('ma-start-btn');
+            await settleAll();
+            answers[1](round('second'));
+            await settleAll();
+            assert.equal(screen(), 'play');
+
+            answers[0](answer);
+            await settleAll();
+            assert.equal(screen(), 'play', 'the late answer ended the drill');
+            assert.equal(harness.realm('mentalRoundToken'), 'second');
+        }
+    });
+});
+
 describe('mental arithmetic abacus mode across a reload', () => {
     const SETTINGS = 'edugames:free-games:mental-arithmetic:settings';
     const ABACUS = 'edugames:free-games:mental-arithmetic:abacus';

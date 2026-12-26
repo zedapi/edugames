@@ -663,7 +663,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'rod_remove' => 'Убрать разряд',
             'rods_count' => 'Разрядов: :n',
             'start_subtitle' => 'Считайте числа в уме и найдите результат.',
-            'stages' => 'Этапы',
             'rule_simple' => 'Формулы не нужны',
             'rule_five' => 'Формула на 5',
             'rule_ten' => 'Формула на 10',

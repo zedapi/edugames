@@ -522,7 +522,6 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
             'rod_remove' => 'Quitar una varilla',
             'rods_count' => 'Varillas: :n',
             'start_subtitle' => 'Calcule los números mentalmente y encuentre el resultado.',
-            'stages' => 'Etapas',
             'rule_simple' => 'Sin fórmulas',
             'rule_five' => 'Fórmula del 5',
             'rule_ten' => 'Fórmula del 10',
