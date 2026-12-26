@@ -213,20 +213,6 @@
                     <p class="ma-method__hint" id="ma-method-hint">{{ __($ma.'.method_individual_hint') }}</p>
                 </div>
 
-                <div class="ma-abacus-panel" id="ma-abacus-panel" hidden>
-                    <div class="ma-abacus-panel__board" id="ma-abacus-board"></div>
-                    <div class="ma-abacus-panel__foot">
-                        <div class="ma-abacus-panel__total">
-                            <span class="ma-abacus-panel__label">{{ __($ma.'.abacus_total') }}</span>
-                            <strong class="ma-abacus-panel__value" id="ma-abacus-total" aria-live="polite" aria-atomic="true">0</strong>
-                        </div>
-                        <button type="button" class="ma-abacus-clear" id="ma-abacus-clear" aria-disabled="true">
-                            <x-menu.icon name="refresh" aria-hidden="true" />
-                            {{ __($ma.'.abacus_clear') }}
-                        </button>
-                    </div>
-                </div>
-
                 <fieldset class="ma-stages" id="ma-stages">
                     <legend class="sr-only">{{ __($ma.'.stages') }}</legend>
                     @foreach ($stageGroups as $group)
@@ -354,6 +340,33 @@
                         {{ __($ma.'.start') }}
                     </button>
                 </div>
+            </div>
+
+            <div class="ma-abacus-panel" id="ma-abacus-panel" data-rods-count="{{ __($ma.'.rods_count', ['n' => ':n']) }}" hidden>
+                <p class="ma-abacus-panel__total">
+                    <span class="sr-only">{{ __($ma.'.abacus_total') }}</span>
+                    <strong id="ma-abacus-total">0</strong>
+                </p>
+                <div class="ma-abacus-panel__board" id="ma-abacus-board"></div>
+                <div class="ma-abacus-panel__tools">
+                    <div class="ma-abacus-rods" role="group" aria-labelledby="ma-abacus-rods-label">
+                        <span class="ma-abacus-rods__label" id="ma-abacus-rods-label">{{ __($ma.'.rods') }}</span>
+                        <div class="ma-abacus-rods__stepper">
+                            <button type="button" class="ma-abacus-rods__btn" id="ma-abacus-rod-remove" aria-label="{{ __($ma.'.rod_remove') }}" title="{{ __($ma.'.rod_remove') }}">
+                                <x-menu.icon name="minus" aria-hidden="true" />
+                            </button>
+                            <strong class="ma-abacus-rods__count" id="ma-abacus-rod-count" aria-hidden="true"></strong>
+                            <button type="button" class="ma-abacus-rods__btn" id="ma-abacus-rod-add" aria-label="{{ __($ma.'.rod_add') }}" title="{{ __($ma.'.rod_add') }}">
+                                <x-menu.icon name="plus" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" class="ma-abacus-clear" id="ma-abacus-clear" aria-disabled="true">
+                        <x-menu.icon name="refresh" aria-hidden="true" />
+                        {{ __($ma.'.abacus_clear') }}
+                    </button>
+                </div>
+                <p class="sr-only" id="ma-abacus-spoken" role="status"></p>
             </div>
 
             {{-- ============ STAGE (the only scaled element) ============ --}}

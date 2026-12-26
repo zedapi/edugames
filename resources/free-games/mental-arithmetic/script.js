@@ -8,7 +8,8 @@ import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { createResultWindow } from '../../js/lib/result-window.js';
 import { setSwitch } from '../../js/lib/settings-card.js';
 import { generateSession, LIMITS } from './generator.js';
-import { createAbacus, createInteractiveAbacus, fitValue } from './abacus.js';
+import { createAbacus } from './abacus.js';
+import { createAbacusScreen } from './abacus-screen.js';
 import { STAGES, isStageNumber, matchesLegacyDefaults, matchesStage, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 
@@ -32,8 +33,6 @@ const HIGH_SCORE_KEY = 'edugames:free-games:mental-arithmetic:high-score';
 const SETTINGS_KEY = 'edugames:free-games:mental-arithmetic:settings';
 const STAGES_KEY = 'edugames:free-games:mental-arithmetic:stages';
 const ABACUS_KEY = 'edugames:free-games:mental-arithmetic:abacus';
-const ABACUS_WIDE_QUERY = '(min-width: 768px)';
-const ABACUS_RODS = Object.freeze({ narrow: 5, wide: 9 });
 const ADVANCE_GUARD_MS = 250;
 const CORRECT_HOLD_MS = 950;
 const LOCALE_TAG = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US', de: 'de-DE', es: 'es-ES' }[LOCALE] || 'en-US';
@@ -312,10 +311,11 @@ const startSummary = $('ma-start-summary');
 const footEl = $('ma-foot');
 const customToggle = $('ma-custom-toggle');
 const customPanel = $('ma-custom');
-const abacusPanel = $('ma-abacus-panel');
-const abacusBoard = $('ma-abacus-board');
-const abacusTotal = $('ma-abacus-total');
-const abacusClearBtn = $('ma-abacus-clear');
+const abacusScreen = createAbacusScreen({
+    group: tr('modeAbacus', 'Abacus'),
+    rod: (place) => formatText(tr('rodLabel', 'Place value :place'), { place }),
+    total: (value) => formatText(tr('abacusLabel', ':value on the abacus'), { value }),
+});
 const backControl = $('ma-back');
 const abortControl = $('ma-back-abort');
 
@@ -427,7 +427,6 @@ const isChainOp = (op) => CHAIN_OPS.includes(op);
 
 let settings = { ...DEFAULT_SETTINGS };
 let passedStages = [];
-let abacus = null;
 let abacusActive = false;
 let session = null;
 let runId = 0;
@@ -795,40 +794,12 @@ function commitCustomChange() {
     if (reconcileStage()) saveSettings();
 }
 
-function abacusRods() {
-    return window.matchMedia?.(ABACUS_WIDE_QUERY).matches ? ABACUS_RODS.wide : ABACUS_RODS.narrow;
-}
-
-function renderAbacusTotal(value) {
-    if (abacusTotal) abacusTotal.textContent = String(value);
-    if (abacusClearBtn) abacusClearBtn.setAttribute('aria-disabled', value === 0 ? 'true' : 'false');
-}
-
-function mountAbacus() {
-    if (!abacusBoard) return;
-    const rods = abacusRods();
-    if (abacus && abacus.rods === rods) return;
-    const carried = abacus ? fitValue(abacus.getValue(), rods) : 0;
-    const next = createInteractiveAbacus({
-        rods,
-        onChange: renderAbacusTotal,
-        labels: {
-            group: tr('modeAbacus', 'Abacus'),
-            rod: (place) => formatText(tr('rodLabel', 'Place value :place'), { place }),
-        },
-    });
-    next.setValue(carried);
-    abacusBoard.replaceChildren(next.element);
-    abacusPanel?.style.setProperty('--ma-abacus-ratio', next.ratio.toFixed(4));
-    abacus = next;
-    renderAbacusTotal(carried);
-}
-
 function setAbacusMode(on) {
+    const leaving = abacusActive && !on;
     abacusActive = on;
-    if (settingsPanel) settingsPanel.dataset.mode = on ? 'abacus' : 'drill';
-    if (abacusPanel) abacusPanel.hidden = !on;
-    if (on) mountAbacus();
+    saveAbacusActive(on);
+    if (on) showAbacus();
+    else if (leaving) showSettings();
     updateMethodHint();
 }
 
@@ -886,23 +857,11 @@ function wireSettingsControls() {
         el.addEventListener('change', () => {
             if (el.value === 'abacus') {
                 setAbacusMode(true);
-                saveAbacusActive(true);
                 return;
             }
             setAbacusMode(false);
-            saveAbacusActive(false);
             readSettingsFromUi();
         });
-    });
-
-    abacusClearBtn?.addEventListener('click', () => {
-        if (abacusClearBtn.getAttribute('aria-disabled') === 'true') return;
-        abacus?.clear();
-    });
-
-    const wideQuery = window.matchMedia?.(ABACUS_WIDE_QUERY);
-    wideQuery?.addEventListener?.('change', () => {
-        if (abacusActive) mountAbacus();
     });
 
     document.querySelectorAll('#ma-ops .ma-chip').forEach((btn) => {
@@ -1018,6 +977,7 @@ function setScreen(name) {
 }
 
 function showSettings() {
+    abacusScreen.close();
     if (settingsPanel) settingsPanel.hidden = false;
     if (stage) stage.hidden = true;
     hideAllStageScreens();
@@ -1027,7 +987,20 @@ function showSettings() {
     fitStage();
 }
 
+function showAbacus() {
+    if (settingsPanel) settingsPanel.hidden = true;
+    if (stage) stage.hidden = true;
+    hideAllStageScreens();
+    setScreen('abacus');
+    updateBackControl(true);
+    clearAutoFitZoom();
+    fitStage();
+    abacusScreen.open();
+    shellEl?.focus({ preventScroll: true });
+}
+
 function showStage() {
+    abacusScreen.close();
     if (settingsPanel) settingsPanel.hidden = true;
     if (stage) stage.hidden = false;
     setScreen('play');
@@ -1688,7 +1661,12 @@ function backToSettings() {
             document.exitFullscreen();
         } catch (e) { /* ignore */ }
     }
-    showSettings();
+    if (abacusActive) {
+        setAbacusMode(false);
+        applySettingsToUi();
+    } else {
+        showSettings();
+    }
     updateHighScoreDisplay();
     startBtn?.focus({ preventScroll: true });
 }
@@ -2495,10 +2473,6 @@ function init() {
     applySettingsToUi();
     setCustomOpen(settings.stage === null);
     wireSettingsControls();
-    if (loadAbacusActive()) {
-        setAbacusMode(true);
-        applySettingsToUi();
-    }
     wireAnswerControls();
     wireAdvanceControls();
     wireViewControls();
@@ -2547,6 +2521,7 @@ function init() {
     updateHighScoreDisplay();
     initLeaderboard();
     showSettings();
+    if (loadAbacusActive()) setAbacusMode(true);
     updateVolumeControls();
     fitStage();
 

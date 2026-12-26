@@ -22,20 +22,32 @@
     --ma-canvas-w: 1000px;
     --ma-canvas-h: 600px;
 
-    --ma-abacus-wood: #d99a55;
-    --ma-abacus-wood-edge: #a8682a;
-    --ma-abacus-field: #fffaf0;
-    --ma-abacus-rod: #b9a48a;
-    --ma-abacus-bar: #a8682a;
-    --ma-abacus-dot: #ffffff;
+    --ma-abacus-wood-light: #f0c48c;
+    --ma-abacus-wood: #dba05c;
+    --ma-abacus-wood-deep: #b8783a;
+    --ma-abacus-wood-edge: #95591f;
+    --ma-abacus-field: #fff8ea;
+    --ma-abacus-rod-light: #efe0c8;
+    --ma-abacus-rod: #c9b08d;
+    --ma-abacus-rod-deep: #8f7452;
+    --ma-abacus-bar-light: #b97834;
+    --ma-abacus-bar: #8f5420;
+    --ma-abacus-bar-deep: #6b3b12;
+    --ma-abacus-dot: #fffaf0;
+    --ma-abacus-fall: #6b3b12;
+    --ma-abacus-upper-light: #7db4ff;
     --ma-abacus-upper: #3b82f6;
     --ma-abacus-upper-edge: #1d4ed8;
+    --ma-abacus-l1-light: #6fe39a;
     --ma-abacus-l1: #22c55e;
     --ma-abacus-l1-edge: #15803d;
+    --ma-abacus-l2-light: #ffe680;
     --ma-abacus-l2: #facc15;
     --ma-abacus-l2-edge: #a16207;
+    --ma-abacus-l3-light: #ffc08a;
     --ma-abacus-l3: #fb923c;
     --ma-abacus-l3-edge: #c2410c;
+    --ma-abacus-l4-light: #ff8fa3;
     --ma-abacus-l4: #f43f5e;
     --ma-abacus-l4-edge: #be123c;
 
@@ -107,17 +119,6 @@
 .free-game-app:fullscreen,
 #cookieConsentBanner:not([hidden]) ~ .free-game-app:fullscreen {
     --ma-consent-clearance: 0px;
-    --ma-abacus-lift: 0px;
-}
-
-#cookieConsentBanner:not([hidden]) ~ .free-game-app {
-    --ma-abacus-lift: 52px;
-}
-
-@media (min-width: 1280px) {
-    #cookieConsentBanner:not([hidden]) ~ .free-game-app {
-        --ma-abacus-lift: 0px;
-    }
 }
 
 .free-game-fullscreen .modal-title {
