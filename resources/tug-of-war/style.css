@@ -3593,6 +3593,11 @@ body:has(.guest-gate:not([hidden])) .edugames-cookie-consent {
     --result-film-width: max(136px, 24vw);
   }
 
+  body.is-tug-result-open .game-stage {
+    transform: none;
+    transition: none;
+  }
+
   body.is-tug-result-open .game-board {
     grid-template-columns: minmax(0, 1fr) var(--result-film-width) minmax(0, 1fr);
   }
