@@ -33,7 +33,8 @@ const PICTURE_PHONE = {
   minHeight: 64,
   row: 44,
   tightRow: 36,
-  question: { min: 11, max: 16 },
+  question: { min: 11, readable: 13, max: 16 },
+  leastBesideReadable: 46,
   pairs: { readable: 16, max: 24 },
   column: { forced: 9, min: 12, readable: 14, max: 24 },
 };
@@ -4541,23 +4542,30 @@ class TugOfWarGame {
     }
 
     const keypadHeight = rows * rowMin + (rows - 1) * rowGap + keypadPad;
-    const largestQuestion = (height) =>
+    const largestQuestion = (height, minPx = question.min) =>
       this.largestFontPx(
-        question.min,
+        minPx,
         question.max,
         (px) => roomBesideQuestion(px) - keypadHeight >= height && !textTooWide(),
       );
+    const shared = Math.max(least, wanted * PICTURE_SHARE_FOR_TEXT);
+    const leastBesideReadable = Math.min(least, sizes.leastBesideReadable ?? least);
+    const readablePx =
+      sizes.question.readable &&
+      [wanted, shared, least, leastBesideReadable].reduce(
+        (found, height) => found ?? largestQuestion(height, sizes.question.readable),
+        null,
+      );
     const questionPx =
-      largestQuestion(wanted) ??
-      largestQuestion(Math.max(least, wanted * PICTURE_SHARE_FOR_TEXT)) ??
-      question.min;
+      readablePx || (largestQuestion(wanted) ?? largestQuestion(shared) ?? question.min);
     const room = roomBesideQuestion(questionPx) - keypadHeight;
 
-    const height = Math.min(natural, Math.max(least, room));
+    const lowest = readablePx ? leastBesideReadable : least;
+    const height = Math.min(natural, Math.max(lowest, room));
     boxEl.style.setProperty("--picture-height", `${height}px`);
     keypadEl.style.setProperty("--quiz-row-min", `${rowMin}px`);
     const excess = boxEl.scrollHeight - boxEl.clientHeight;
-    if (excess > 0 && height - excess >= least) {
+    if (excess > 0 && height - excess >= lowest) {
       boxEl.style.setProperty("--picture-height", `${height - excess}px`);
     }
 
