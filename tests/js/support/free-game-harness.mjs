@@ -5,7 +5,7 @@ import { generateSession, LIMITS } from '../../../resources/free-games/mental-ar
 import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
-import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
+import { sendFreeGameRequest, withTimeout } from '../../../resources/free-games/shared/round-request.js';
 import { createStageLine } from '../../../resources/free-games/shared/stage.js';
 import { setSwitch } from '../../../resources/js/lib/settings-card.js';
 import { createSetupSteps } from '../../../resources/js/lib/setup-steps.js';
@@ -352,6 +352,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         rankPanels,
         homeCardRound: { start: () => {}, pause: () => {}, stop: () => {}, finish: () => {} },
         sendFreeGameRequest: (options) => sendFreeGameRequest({ ...options, delay: async () => {} }),
+        withTimeout,
         generateSession,
         LIMITS,
     };
