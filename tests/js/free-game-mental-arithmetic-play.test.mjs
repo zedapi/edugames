@@ -270,7 +270,7 @@ describe('mental arithmetic path of the setup', () => {
 });
 
 describe('mental arithmetic start that is overtaken', () => {
-    const refusal = { ok: false, status: 503, text: async () => '{}', json: async () => ({}) };
+    const refusal = { ok: false, status: 422, text: async () => '{}', json: async () => ({}) };
     const round = (token) => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, round_token: token }) });
 
     async function pending() {
