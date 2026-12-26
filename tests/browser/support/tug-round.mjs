@@ -55,11 +55,14 @@ window.__TUG_AUDIO_PANEL__ = { tracks: [] };
 window.__TUG_I18N__ = ${JSON.stringify(Object.fromEntries(['uz', 'en', 'ru', 'de', 'es'].map((name) => [name, dictionary(name)])))};
 `;
 
-export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0, server = null } = {}) {
-    const html = playPage('tug-of-war', boot(locale, mode, server), { drop: "@include('partials.cookie-consent')" })
+export async function openPage(page, { locale = 'uz', mode = 'quiz', notice = false, question = QUIZ[locale], image = '', formulaDelay = 0, server = null, shape = (html) => html } = {}) {
+    const html = shape(playPage('tug-of-war', boot(locale, mode, server), {
+        notice: CONSENTS[locale],
+        bodyTag: (opening) => opening.replace(/\{\{.*?\}\}/, mode),
+    })
         .replace('<html lang="en">', `<html lang="${locale}">`)
         .replace('id="resultCreateBtn" href=""', `id="resultCreateBtn" href="/${locale}/games/create?game=tug_of_war"`)
-        .replace('</body>', `${server ? gateMarkup(null) : ''}${CONSENTS[locale]}</body>`);
+        .replace('</body>', `${server ? gateMarkup(null) : ''}</body>`));
     const questions = [{ question: question[0], options: question[1], h: hash(question[1][0]), ...(image ? { imageUrl: image } : {}) }];
 
     await page.context().route('**/*', async (route) => {
@@ -118,7 +121,7 @@ const hurryCountdown = (page) => page.evaluate(() => {
     }
 });
 
-export async function openRound(page, { operation = '', ...options } = {}) {
+export async function openRound(page, { operation = '', hurry = true, ...options } = {}) {
     await openPage(page, options);
 
     for (let step = 0; step < 6 && await page.locator('#setupNextBtn').isVisible(); step += 1) {
@@ -140,7 +143,10 @@ export async function openRound(page, { operation = '', ...options } = {}) {
         await page.waitForTimeout(120);
     }
 
-    await hurryCountdown(page);
+    if (hurry) {
+        await hurryCountdown(page);
+    }
+
     await page.locator('#startGameBtn').tap();
     await expect(page.locator('#startScreen')).toBeHidden();
     await expect(page.locator('#countdown')).toBeHidden({ timeout: 8_000 });
