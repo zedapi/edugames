@@ -94,7 +94,7 @@ Edit the file and re-import it; do not edit the set in the builder.
   ```
 
   and the same for `-02` to `-05`.
-- Import the five Uzbek picture sets one file at a time, dry run then `--apply`, and wait 60 seconds between files:
+- Import the five Uzbek picture sets only on a site whose tug-of-war screen shows a question picture at least 80 px high on a 360×640 phone; before that its pictures were 36 px high and could not be counted. One file at a time, dry run then `--apply`, and wait 60 seconds between files:
 
   ```
   php artisan content:import-official-sets database/official-sets/uz/math-uz-picture-counting.json

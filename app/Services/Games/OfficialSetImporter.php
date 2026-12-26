@@ -1116,7 +1116,19 @@ class OfficialSetImporter
             }
         }
 
-        return true;
+        return ! $this->hasUndeclaredQuestionPicture($mediaIds, $slots);
+    }
+
+    /**
+     * @param  array<int, array<int|string, int|null>>  $mediaIds
+     * @param  array<int, array<int|string, string>>  $slots
+     */
+    private function hasUndeclaredQuestionPicture(array $mediaIds, array $slots): bool
+    {
+        $declared = array_filter($slots, fn (array $hashes): bool => isset($hashes[self::QUESTION_SLOT]));
+        $stored = array_filter($mediaIds, fn (array $ids): bool => $ids[self::QUESTION_SLOT] !== null);
+
+        return $declared !== [] && array_diff_key($stored, $declared) !== [];
     }
 
     /**
