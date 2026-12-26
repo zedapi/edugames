@@ -771,3 +771,87 @@ test('REG-01 a double press on Back stays at the card and asks for no code', asy
     await connect(page).tap();
     await expect(page.locator('#card-otp')).toBeFocused();
 });
+
+const painted = async (page, locator, dark) => {
+    await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark);
+
+    return locator.evaluate((element) => {
+        const style = getComputedStyle(element);
+
+        return `${style.backgroundImage} ${style.backgroundColor} ${style.color}`;
+    });
+};
+
+for (const [name, provider, openCharge, find] of [
+    ['confirm', 'click_card', null, codeButton],
+    ['send a new code', 'click_card', null, resend],
+    ['pay', 'click', null, (page) => page.locator('.checkout-primary-button--pay')],
+    ['pay under a notice', 'click', { summary: 'x', url: `${ORIGIN}/x` }, (page) => page.locator('.checkout-primary-button--pay')],
+    ['connect under a notice', 'click_card', { summary: 'x', url: `${ORIGIN}/x` }, connect],
+]) {
+    test(`HOLD-05 ${name} looks waiting in light and dark, also under the pointer`, async ({ page }) => {
+        const server = shop();
+        await page.setViewportSize({ width: 1280, height: 1600 });
+        await openPage(page, server, { panel: { config: panelConfig(provider), openCharge } });
+        await openWindow(page);
+        if (provider === 'click_card' && !openCharge) {
+            await reachCode(page);
+            await page.evaluate(() => {
+                const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+                panel.stopCodeWait();
+                panel.codeWaitSeconds = 0;
+            });
+        }
+        await paymentHold(page);
+        await page.addStyleTag({ content: '* { transition: none !important; }' });
+        const button = find(page);
+        await expect(button).toBeEnabled();
+        const looks = {};
+        for (const pointer of ['away', 'over']) {
+            if (pointer === 'over') await button.hover();
+            else await page.mouse.move(0, 0);
+            for (const dark of [false, true]) looks[`ready ${pointer} ${dark}`] = await painted(page, button, dark);
+            await page.evaluate(() => {
+                const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+                panel.holdTurn += 1;
+                panel.paymentHeld = true;
+            });
+            await expect(button).toHaveAttribute('aria-disabled', 'true');
+            for (const dark of [false, true]) looks[`waiting ${pointer} ${dark}`] = await painted(page, button, dark);
+            await page.evaluate(() => { window.Alpine.$data(document.querySelector('.checkout-panel')).paymentHeld = false; });
+        }
+        const grey = await page.evaluate(() => Object.fromEntries([false, true].map((dark) => {
+            document.documentElement.classList.toggle('dark', dark);
+            const sample = document.body.appendChild(document.createElement('button'));
+            sample.className = 'checkout-primary-button';
+            sample.disabled = true;
+            sample.style.transition = 'none';
+            const style = getComputedStyle(sample);
+            const look = `${style.backgroundImage} ${style.backgroundColor} ${style.color}`;
+            sample.remove();
+
+            return [dark, look];
+        })));
+        expect(grey.true).not.toBe(grey.false);
+        for (const dark of [false, true]) {
+            for (const pointer of ['away', 'over']) {
+                expect(looks[`waiting ${pointer} ${dark}`]).toBe(grey[dark]);
+                expect(looks[`ready ${pointer} ${dark}`]).not.toBe(grey[dark]);
+            }
+        }
+    });
+}
+
+test('HOLD-02 a clock put back never lengthens the wait for a new code', async ({ page }) => {
+    await openPage(page, shop());
+    await openWindow(page);
+    await reachCode(page);
+    await page.evaluate(() => {
+        const real = Date.now.bind(Date);
+        Date.now = () => real() - 86400000;
+    });
+    await page.waitForTimeout(2200);
+    const left = await page.evaluate(() => window.Alpine.$data(document.querySelector('.checkout-panel')).codeWaitSeconds);
+    expect(left).toBeGreaterThan(50);
+    expect(left).toBeLessThan(60);
+});

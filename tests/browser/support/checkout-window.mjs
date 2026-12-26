@@ -91,6 +91,7 @@ export function panelMarkup({ locale = 'uz', token = 'live-token', openCharge = 
     const merged = {
         providerSubscriptionRenewing: false,
         offerBound: false,
+        serverTime: Date.now(),
         serverQuote: null,
         startsHoldOnLoad: true,
         recurringEnabled: true,

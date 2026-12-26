@@ -2758,11 +2758,13 @@ html.dark .material-workspace {
   pointer-events: none;
 }
 
-.checkout-primary-button[aria-disabled='true'] {
+.checkout-primary-button[aria-disabled='true'],
+.checkout-ghost-button[aria-disabled='true'] {
   cursor: default;
 }
 
-.checkout-primary-button:is(:disabled, [aria-disabled='true']) {
+.checkout-primary-button:is(:disabled, [aria-disabled='true']),
+.checkout-ghost-button[aria-disabled='true'] {
   background: var(--color-gray-300);
   color: var(--color-gray-500);
   box-shadow: none;
@@ -3784,7 +3786,8 @@ html.dark .checkout-ghost-button:hover {
   color: #fff;
 }
 
-html.dark .checkout-primary-button:is(:disabled, [aria-disabled='true']) {
+html.dark .checkout-primary-button:is(:disabled, [aria-disabled='true']),
+html.dark .checkout-ghost-button[aria-disabled='true'] {
   background: var(--color-gray-700);
   color: var(--color-gray-400);
 }

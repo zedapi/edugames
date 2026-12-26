@@ -79,6 +79,7 @@
         quoteUrl: @js(route('checkout.promo', ['locale' => app()->getLocale()])),
         holdUrl: @js(route('checkout.hold', ['locale' => app()->getLocale()])),
         holdRestartUrl: @js(route('checkout.hold.restart', ['locale' => app()->getLocale()])),
+        serverTime: @js(now()->getTimestampMs()),
         serverQuote: @js($serverQuote ?? null),
         startsHoldOnLoad: @js($opensOnLoad && ($premiumOffer ?? null) === null),
         offerBound: @js(($premiumOffer ?? null) !== null),
@@ -137,6 +138,10 @@
     })"
     @checkout:open.window="openedFor($event.detail?.plan)"
     @keydown.enter.capture="if ($event.repeat) { $event.preventDefault(); $event.stopPropagation(); }"
+    @pointerdown.window.capture="notePress($event)"
+    @pointercancel.window.capture="press = null"
+    @input.capture="if (!['checkbox', 'radio'].includes($event.target.type)) press = null"
+    @click.capture="dropStrayPress($event)"
 >
     <div class="checkout-panel__main">
         <p x-show="currentPlan" class="checkout-brief">

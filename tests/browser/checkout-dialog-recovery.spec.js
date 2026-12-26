@@ -406,6 +406,7 @@ test('SEC-02 every price, order and resume request names the account of the wind
     await openWindow(page);
     await page.locator('.checkout-campaign__restart').tap();
     await expect.poll(() => server.count('checkout/hold/restart')).toBe(1);
+    await page.waitForTimeout(750);
     await resume(page).tap();
     await expect.poll(() => server.count('checkout/resume')).toBe(1);
     await typePromo(page, 'PHONE30');
@@ -938,6 +939,7 @@ test('NEW-01 a price that came on the second try waits also when it is the amoun
     await openPage(page, server);
     await openWindow(page);
     await method(page).locator('..').tap();
+    await page.waitForTimeout(750);
     await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
     await priced(page);
     await pressNow(payButton(page));
@@ -1206,4 +1208,272 @@ test('REG-03 a press on the waiting button does not call for the renewal terms',
     await paymentHold(page);
     await page.locator('.checkout-action').dispatchEvent('click');
     expect(await refused()).toBe(true);
+});
+
+const renews = [{ code: 'click', title: 'Click', description: '', renews: true, logoUrl: null }];
+const inPanel = (page, act) => page.evaluate(`(() => { const panel = window.Alpine.$data(document.querySelector('.checkout-panel')); ${act} })()`);
+
+for (const width of [320, 360, 390]) {
+    for (const locale of ['uz', 'de']) {
+        test(`HOLD-01 a double tap on the consent orders nothing: ${width} ${locale}`, async ({ page }) => {
+            const server = shop({ locale });
+            server.provider = stay;
+            await page.setViewportSize({ width, height: 640 });
+            await openPage(page, server, { locale, panel: { config: panelConfig('click', { providers: renews }) } });
+            await openWindow(page);
+            const refusal = page.locator('#checkout-renewal-terms-error');
+            let moved = 0;
+
+            for (const share of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+                await inPanel(page, 'panel.acceptRenewalTerms = false; panel.submitAttempted = true;');
+                await expect(refusal).toBeVisible();
+                await refusal.scrollIntoViewIfNeeded();
+                await page.waitForTimeout(750);
+                const box = await refusal.boundingBox();
+                const place = [box.x + 60, box.y + box.height * share];
+                await page.touchscreen.tap(...place);
+                await expect(refusal).toBeHidden();
+                moved += await page.evaluate(([x, y]) => (document.elementFromPoint(x, y).closest('.checkout-primary-button--pay') ? 1 : 0), place);
+                await page.waitForTimeout(100);
+                await page.touchscreen.tap(...place);
+                await page.touchscreen.tap(...place);
+                await page.waitForTimeout(100);
+                expect(server.count('checkout')).toBe(0);
+            }
+            expect(moved).toBeGreaterThan(0);
+
+            await inPanel(page, 'panel.acceptRenewalTerms = false; panel.submitAttempted = true;');
+            await page.waitForTimeout(750);
+            const box = await refusal.boundingBox();
+            await page.touchscreen.tap(box.x + 60, box.y + box.height * 0.9);
+            await page.waitForTimeout(800);
+            const pay = await payButton(page).boundingBox();
+            await page.touchscreen.tap(pay.x + 60, pay.y + 10);
+            await expect.poll(() => server.orders).toEqual([25900000]);
+        });
+    }
+}
+
+test('HOLD-01 a double tap on the pay button never gives the consent', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server, { panel: { config: panelConfig('click', { providers: renews }) } });
+    await openWindow(page);
+    await payButton(page).scrollIntoViewIfNeeded();
+    const box = await payButton(page).boundingBox();
+    let given = 0;
+    for (const share of [0.2, 0.5, 0.8]) {
+        await inPanel(page, 'panel.submitAttempted = false;');
+        await page.waitForTimeout(750);
+        const now = await payButton(page).boundingBox();
+        await page.touchscreen.tap(box.x + 60, now.y + now.height * share);
+        await page.waitForTimeout(100);
+        given += await page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('label.checkout-renewal, label:has([name=accept_renewal_terms])') ? 1 : 0), [box.x + 60, now.y + now.height * share]);
+        await page.touchscreen.tap(box.x + 60, now.y + now.height * share);
+        expect(await page.locator('[name=accept_renewal_terms]').isChecked()).toBe(false);
+    }
+    expect(given).toBeGreaterThan(0);
+});
+
+test('HOLD-01 the second press on a message closed over the pay button orders nothing', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await payButton(page).scrollIntoViewIfNeeded();
+    const box = await payButton(page).boundingBox();
+    const place = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.evaluate(([x, y]) => {
+        const over = document.body.appendChild(document.createElement('button'));
+        over.style.cssText = `position:fixed;z-index:2147483647;left:${x - 20}px;top:${y - 20}px;width:40px;height:40px`;
+        over.onclick = () => over.remove();
+    }, place);
+    await page.touchscreen.tap(...place);
+    await page.waitForTimeout(100);
+    await page.touchscreen.tap(...place);
+    await page.waitForTimeout(200);
+    expect(server.count('checkout')).toBe(0);
+    await page.waitForTimeout(600);
+    await page.touchscreen.tap(...place);
+    await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+const skewed = (page, minutes) => page.addInitScript((shift) => {
+    const real = Date.now.bind(Date);
+    window.__shift = shift;
+    Date.now = () => real() + window.__shift;
+}, minutes * 60000);
+
+for (const minutes of [-4320, -5, 5, 4320]) {
+    test(`HOLD-02 a device clock wrong by ${minutes} minutes neither repeats requests nor keeps an ended price`, async ({ page }) => {
+        const server = shop();
+        server.provider = stay;
+        const end = Date.now() + 5000;
+        server.answers['checkout/hold'] = () => {
+            const over = Date.now() >= end;
+            server.total = over ? 25900000 : 18900000;
+            server.terms = over ? { campaign_lapsed: true } : { proration_credit_minor: 0, campaign_discount_minor: 7000000, campaign_percent: 27, campaign_hold_expires_at: new Date(end).toISOString() };
+        };
+        await skewed(page, minutes);
+        await openPage(page, server, { panel: hosted });
+        await page.locator('[data-pay]').tap();
+        await priced(page, "189 000 so'm");
+        expect(await inPanel(page, 'return panel.campaignSecondsLeft;')).toBeLessThanOrEqual(5);
+        expect(await inPanel(page, 'return panel.campaignSecondsLeft;')).toBeGreaterThan(1);
+        expect(server.count('checkout/hold')).toBe(1);
+        await priced(page, "259 000 so'm");
+        await page.waitForTimeout(1500);
+        expect(server.count('checkout/hold')).toBe(2);
+        await paymentHold(page);
+        await payButton(page).tap();
+        await expect.poll(() => server.orders).toEqual([25900000]);
+    });
+}
+
+test('HOLD-02 a window the server never ends is asked for at most three times, fifteen seconds apart', async ({ page }) => {
+    const server = shop();
+    server.total = 18900000;
+    server.terms = { proration_credit_minor: 0, campaign_discount_minor: 7000000, campaign_percent: 27, campaign_hold_expires_at: new Date(Date.now() - 60000).toISOString() };
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await page.waitForTimeout(2500);
+    expect(server.count('checkout/hold')).toBe(2);
+    expect(await inPanel(page, 'return Math.round((panel.campaignAskAfter - performance.now()) / 1000);')).toBeGreaterThan(9);
+
+    for (let turn = 0; turn < 6; turn += 1) {
+        await inPanel(page, 'panel.campaignAskAfter = 0; panel.syncCampaignCountdown();');
+        await page.waitForTimeout(100);
+    }
+    expect(server.count('checkout/hold')).toBe(4);
+    await payButton(page).tap();
+    await expect.poll(() => server.orders).toEqual([18900000]);
+});
+
+for (const minutes of [-4320, 4320]) {
+    test(`HOLD-02 an unfinished payment keeps its true time with a clock wrong by ${minutes} minutes`, async ({ page }) => {
+        const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+        await skewed(page, minutes);
+        await openPage(page, shop(), { panel: { config: panelConfig('click', { pending }) } });
+        await openWindow(page);
+        await expect(resume(page)).toBeVisible();
+        await expect(page.locator('.checkout-pending__timer strong')).toHaveText(/^9:\d\d$/);
+    });
+}
+
+test('HOLD-02 a clock put back never lengthens the wait after leaving', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await skewed(page, 0);
+    await payButton(page).tap();
+    await expect.poll(() => server.orders.length).toBe(1);
+    await leaving(page);
+    await page.evaluate(() => {
+        const real = Date.now.bind(Date);
+        Date.now = () => real() - 86400000;
+    });
+    await inPanel(page, 'panel.leftAt -= 9500;');
+    await page.waitForTimeout(700);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(payButton(page)).toBeEnabled();
+});
+
+for (const status of [-1, 0]) {
+    test(`HOLD-04 a bank window closed with ${status} over the page is followed by a wait`, async ({ page }) => {
+        const server = shop();
+        server.answers.checkout = (data) => {
+            server.orders.push(data.expected_amount_minor);
+
+            return { status: 200, body: { checkout: { type: 'widget', payload: {}, url: 'https://my.click.uz/services/pay' } } };
+        };
+        await openPage(page, server, { panel: hosted });
+        await openWindow(page);
+        await page.evaluate(() => { window.createPaymentRequest = (payload, done) => { window.__done = done; }; });
+        await payButton(page).tap();
+        await expect.poll(() => page.evaluate(() => Boolean(window.__done))).toBe(true);
+        await expect(payButton(page)).toBeEnabled();
+        await page.evaluate((code) => window.__done({ status: code }), status);
+        await expect(payButton(page)).toHaveAttribute('aria-disabled', 'true');
+        await pressNow(payButton(page));
+        await page.waitForTimeout(200);
+        expect(server.orders).toHaveLength(1);
+        await paymentHold(page);
+        await pressNow(payButton(page));
+        await expect.poll(() => server.orders.length).toBe(2);
+    });
+}
+
+test('HOLD-04 a button freed ten seconds after leaving waits a second more', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await payButton(page).tap();
+    await expect.poll(() => server.orders.length).toBe(1);
+    await leaving(page);
+    await expect(payButton(page)).not.toHaveAttribute('aria-disabled', /./);
+    await inPanel(page, 'panel.leftAt -= 11000;');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(payButton(page)).toHaveJSProperty('disabled', false);
+    await pressNow(payButton(page));
+    await page.waitForTimeout(200);
+    expect(server.orders).toHaveLength(1);
+    await paymentHold(page);
+    await pressNow(payButton(page));
+    await expect.poll(() => server.orders.length).toBe(2);
+});
+
+test('HOLD-05 a second wait begun within the first lasts its whole second', async ({ page }) => {
+    await openPage(page, shop(), { panel: hosted });
+    await openWindow(page);
+    const lasted = await page.evaluate(async () => {
+        const panel = window.Alpine.$data(document.querySelector('.checkout-panel'));
+        panel.holdPayment();
+        await new Promise((done) => { window.setTimeout(done, 700); });
+        const from = performance.now();
+        panel.holdPayment();
+        while (panel.paymentHeld) await new Promise((done) => { window.setTimeout(done, 10); });
+
+        return performance.now() - from;
+    });
+    expect(lasted).toBeGreaterThan(950);
+});
+
+test('HOLD-01 a tap right after a short scroll still orders', async ({ page }) => {
+    const server = shop();
+    server.provider = stay;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await payButton(page).evaluate((button) => button.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(100);
+    const start = await payButton(page).boundingBox();
+    const [x, y] = [start.x + start.width / 2, start.y + start.height + 20];
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at === null ? [] : [{ x, y: at }] });
+    await touch('touchStart', y);
+    for (const step of [10, 20, 30, 40]) await touch('touchMove', y + step);
+    await touch('touchEnd', null);
+    await page.waitForTimeout(250);
+    const box = await payButton(page).boundingBox();
+    expect(Math.abs(box.y - start.y)).toBeGreaterThan(5);
+    await page.touchscreen.tap(x, box.y + box.height / 2);
+    await expect.poll(() => server.orders).toEqual([25900000]);
+});
+
+test('HOLD-01 two quick presses on two neighbours that stay in place both count', async ({ page }) => {
+    await openPage(page, shop(), { panel: hosted });
+    await openWindow(page);
+    const labels = page.locator('label.checkout-method');
+    const chosen = labels.filter({ has: page.locator('input:checked') });
+    await labels.first().scrollIntoViewIfNeeded();
+    const [first, second] = [await labels.nth(0).boundingBox(), await labels.nth(1).boundingBox()];
+    const beside = Math.abs(first.y - second.y) < 5;
+    const from = beside ? [first.x + first.width - 8, first.y + 20] : [first.x + 40, first.y + first.height - 8];
+    const to = beside ? [second.x + 8, second.y + 20] : [second.x + 40, second.y + 8];
+    expect(Math.hypot(from[0] - to[0], from[1] - to[1])).toBeLessThan(60);
+    await page.touchscreen.tap(...from);
+    await expect(chosen).toHaveCount(1);
+    await page.touchscreen.tap(...to);
+    await expect(labels.nth(1).locator('input')).toBeChecked();
 });
