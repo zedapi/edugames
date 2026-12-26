@@ -24,6 +24,7 @@ const SIDEWAYS_PHONE_QUERY =
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
 const TIGHT_OPTION_FONT = { min: 9, readable: 14, max: 16 };
 const LARGE_OPTION_FONT = { min: 9, readable: 16, max: 20 };
+const FINGER_TARGET_PX = 48;
 const PICTURE_PANEL = {
   ratio: 8 / 5,
   minHeight: 64,
@@ -4236,23 +4237,28 @@ class TugOfWarGame {
   fitLargeOptions(keypadEl, buttons) {
     if (keypadEl.querySelector(".quiz-formula-inline, .quiz-formula-block")) return;
 
-    const { whole, smallest } = this.fitLargeLayout(keypadEl, buttons);
-    if (whole && smallest >= LARGE_OPTION_FONT.readable) return;
+    const { layout } = keypadEl.dataset;
 
-    keypadEl.setAttribute("data-wide", "");
-    this.fitOptionLabels(keypadEl, buttons, LARGE_OPTION_FONT);
+    for (const room of [null, "badge", "bare"]) {
+      if (room) keypadEl.dataset.wide = room;
+
+      const { whole, smallest } = this.fitLargeLayout(keypadEl, buttons, layout);
+      if (whole && smallest >= LARGE_OPTION_FONT.readable) return;
+    }
   }
 
-  fitLargeLayout(keypadEl, buttons) {
-    const { layout } = keypadEl.dataset;
-    const { gridTemplateColumns } = window.getComputedStyle(keypadEl);
+  fitLargeLayout(keypadEl, buttons, layout) {
     const fit = (name) => {
       keypadEl.dataset.layout = name;
 
       return this.fitOptionLabels(keypadEl, buttons, LARGE_OPTION_FONT);
     };
 
-    if (this.countGridTracks(gridTemplateColumns) === 1) return fit(layout);
+    keypadEl.dataset.layout = layout;
+    if (this.countGridTracks(window.getComputedStyle(keypadEl).gridTemplateColumns) === 1) return fit(layout);
+
+    keypadEl.dataset.layout = "stack";
+    if (buttons[0].offsetHeight < FINGER_TARGET_PX) return fit(layout);
 
     const column = fit("stack");
     if (column.whole && column.smallest >= LARGE_OPTION_FONT.readable) return column;
