@@ -496,7 +496,8 @@ it('takes the card text from the strings the target page already uses', function
     $demo = createBlogPost($author, ['translation_key' => blogGameKey('/games/tug-of-war/math'), 'locale' => 'ru', 'slug' => 'demo']);
 
     $this->get('/ru/blog/'.$hub->slug)->assertOk()
-        ->assertSee(trans('seo.pages.games_baraban_hub.title', [], 'ru'))
+        ->assertSee('Игра «Барабан»')
+        ->assertDontSee('Игра «Барабан» - EduGames.uz')
         ->assertSee(trans('seo.pages.games_baraban_hub.description', [], 'ru'));
     $this->get('/ru/blog/'.$demo->slug)->assertOk()
         ->assertSee(trans('games.tug_of_war_title', ['title' => 'Математика'], 'ru'))

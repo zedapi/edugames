@@ -172,7 +172,7 @@ class BlogController extends Controller
             $text = $demo['description'];
         } else {
             $key = 'seo.pages.'.($path === '/games' ? 'games_index' : 'games_'.Str::after($path, '/games/').'_hub');
-            $title = __($key.'.title', [], $locale);
+            $title = Str::before((string) __($key.'.title', [], $locale), ' - '.__('seo.site_name', [], $locale));
             $text = __($key.'.description', [], $locale);
         }
 
