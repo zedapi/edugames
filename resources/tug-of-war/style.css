@@ -1352,6 +1352,7 @@ body[data-game-mode="math"] .compare-keypad {
   background: #fff;
 }
 
+.problem-display,
 .quiz-btn,
 .key-btn,
 .compare-btn {
@@ -1892,6 +1893,17 @@ body.is-tug-result-open .calculator-panel {
   }
 }
 
+@keyframes tugQuestionMore {
+  0%,
+  99% {
+    mask-image: linear-gradient(#000 calc(100% - 28px), rgba(0, 0, 0, 0.15));
+  }
+
+  100% {
+    mask-image: none;
+  }
+}
+
 @keyframes confettiFall {
   to {
     transform: translateY(110vh) rotate(360deg);
@@ -2338,6 +2350,14 @@ body.is-tug-result-open .calculator-panel {
     justify-content: safe center;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .problem-display {
+      animation: tugQuestionMore linear both;
+      animation-timeline: scroll(self);
+      animation-range: 0 calc(100% - 4px);
+    }
   }
 
   .problem-image {

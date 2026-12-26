@@ -10,6 +10,7 @@ const LONGEST = {
     question: ['Auf einer Karte im Maßstab 1 : 100 000 liegen zwei Orte 7 cm auseinander. Wie weit ist das in Wirklichkeit?', ['700 m', '7000 km', '70 km', '7 km']],
     answer: ['Fizik hodisa bu nima', ['Yangi modda hosil bo\'lishi', 'Yangi modda hosil bo\'lmasdan jism holati yoki harakatining o\'zgarishi', 'O\'simlik o\'sishi', 'Kimyoviy reaksiya']],
 };
+const LONG_ANSWERS = ['Die Erdachse steht dann senkrecht zur Richtung der Sonne', 'Die Erde ist dann am weitesten von der Sonne entfernt', 'Der Mond verdeckt dann einen Teil des Sonnenlichts', 'Die Erde dreht sich dann langsamer um ihre Achse'];
 const TOO_LONG = `${QUIZ.uz[0]} `.repeat(4).trim();
 
 const answers = (page) => page.locator('.quiz-btn').evaluateAll((buttons) => buttons.map((button) => {
@@ -26,9 +27,27 @@ const answers = (page) => page.locator('.quiz-btn').evaluateAll((buttons) => but
         cut: lines.some((line) => line.top < box.top - 1 || line.bottom > box.bottom + 1 || line.left < box.left - 1 || line.right > box.right + 1),
         inside: box.bottom <= panel.bottom + 1,
         reached: button.contains(hit),
+        size: Number.parseFloat(getComputedStyle(label).fontSize),
         tall: box.height >= 24,
     };
 }));
+
+const drag = async (page, card) => {
+    const box = await card.boundingBox();
+    const client = await page.context().newCDPSession(page);
+    const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const x = box.x + box.width / 2;
+    const from = box.y + box.height * 0.8;
+    await touch('touchStart', { x, y: from });
+
+    for (let by = 12; by <= 180; by += 12) {
+        await touch('touchMove', { x, y: from - by });
+    }
+
+    await touch('touchEnd');
+};
+
+const fade = (card) => card.evaluate((node) => getComputedStyle(node).maskImage);
 
 const whole = ({ cut, inside, reached, tall }) => ! cut && inside && reached && tall;
 
@@ -72,18 +91,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) {
                 });
                 expect(await seen()).toMatchObject({ firstLine: true });
 
-                const box = await card.boundingBox();
-                const client = await page.context().newCDPSession(page);
-                const drag = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
-                const x = box.x + box.width / 2;
-                const from = box.y + box.height * 0.8;
-                await drag('touchStart', { x, y: from });
-
-                for (let by = 12; by <= 180; by += 12) {
-                    await drag('touchMove', { x, y: from - by });
-                }
-
-                await drag('touchEnd');
+                await drag(page, card);
                 await expect.poll(async () => (await seen()).last).toBe(true);
 
                 if (image) {
@@ -93,3 +101,53 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) {
         }
     });
 }
+
+test.describe('390x844', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    for (const [name, question] of [
+        ['four long answers use', ['Warum sind Tag und Nacht gleich lang?', LONG_ANSWERS]],
+        ['one long answer among short ones uses', ["Ekologiya nimani o'rganadi", ['Hujayrani', 'Irsiyatni', 'Tirik organizmlarning muhit bilan munosabatini', 'Organlarni']]],
+    ]) {
+        test(`${name} the room of the buttons`, async ({ page }) => {
+            await openRound(page, { question });
+            await page.waitForTimeout(500);
+            const found = await answers(page);
+            expect(found.filter((answer) => ! whole(answer))).toEqual([]);
+            expect(Math.min(...found.map(({ size }) => size))).toBeGreaterThanOrEqual(14);
+        });
+    }
+
+    test('a question that fits its card has no fade', async ({ page }) => {
+        await openRound(page, { question: ["O'zbekiston poytaxti qaysi shahar?", ['Toshkent', 'Samarqand', 'Buxoro', 'Xiva']] });
+        await page.waitForTimeout(500);
+        expect(await fade(page.locator('#leftProblem'))).toBe('none');
+    });
+});
+
+test.describe('360x640', () => {
+    test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+
+    test('the next long question starts at its first line after a finger scrolled the last one', async ({ page }) => {
+        await openRound(page, { question: [TOO_LONG, QUIZ.uz[1]] });
+        await page.waitForTimeout(500);
+        const card = page.locator('#leftProblem');
+        const top = () => card.evaluate((node) => node.scrollTop);
+        await drag(page, card);
+        await expect.poll(top).toBeGreaterThan(20);
+        await page.locator('#leftQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] }).tap();
+        await expect(page.locator('#leftScore')).toHaveText('1');
+        await expect(page.locator('#leftQuizKeypad .quiz-btn.correct')).toHaveCount(0);
+        await page.waitForTimeout(900);
+        expect(await top()).toBe(0);
+    });
+
+    test('a card with more below fades at its lower edge until the last line is reached', async ({ page }) => {
+        await openRound(page, { question: [TOO_LONG, QUIZ.uz[1]] });
+        await page.waitForTimeout(500);
+        const card = page.locator('#leftProblem');
+        expect(await fade(card)).toContain('gradient');
+        await drag(page, card);
+        await expect.poll(() => fade(card)).toBe('none');
+    });
+});

@@ -22,7 +22,7 @@ const RESULT_GUARD_MS = 600;
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
-const SMALLEST_OPTION_PX = 9;
+const TIGHT_OPTION_FONT = { min: 9, readable: 14, max: 16 };
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
   "--quiz-option-min-font",
@@ -2794,6 +2794,7 @@ class TugOfWarGame {
 
     this.renderTextWithMath(problemTextEl, quiz.question, { displayAuto: true });
     this.markQuestionLanguage(problemTextEl, true);
+    this.elements[`${side}ProblemBox`]?.scrollTo(0, 0);
     this.autoFitProblemText(side);
 
     const options = this.buildAnswerOptions(quiz);
@@ -4195,10 +4196,10 @@ class TugOfWarGame {
     if (this.fitOptionLabels(keypadEl, buttons) || !this.isUprightPhone()) return;
 
     keypadEl.setAttribute("data-tight", "");
-    this.fitOptionLabels(keypadEl, buttons, SMALLEST_OPTION_PX);
+    this.fitOptionLabels(keypadEl, buttons, true);
   }
 
-  fitOptionLabels(keypadEl, buttons, minPx = null) {
+  fitOptionLabels(keypadEl, buttons, tight = false) {
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
     keypadEl.style.setProperty("--quiz-option-font", `${metrics.fontPx}px`);
     keypadEl.style.setProperty("--quiz-option-min-font", `${metrics.minFontPx}px`);
@@ -4208,14 +4209,18 @@ class TugOfWarGame {
     keypadEl.style.setProperty("--quiz-option-badge", `${metrics.badgePx}px`);
     keypadEl.style.setProperty("--quiz-option-badge-font", `${metrics.badgeFontPx}px`);
 
+    const { min, readable, max } = TIGHT_OPTION_FONT;
+    const minPx = tight ? min : metrics.minFontPx;
+    const growTo = tight ? Math.max(metrics.fontPx, max) : null;
     let whole = keypadEl.scrollHeight <= keypadEl.clientHeight + 1;
 
     buttons.forEach((btn) => {
       btn.classList.toggle("quiz-btn--compact", metrics.isCompact);
       btn.classList.toggle("quiz-btn--dense", metrics.isDense);
       const label = btn.querySelector(".quiz-btn-text") || btn;
-      this.fitTextToBox(label, btn, minPx ?? metrics.minFontPx);
-      whole &&= !label.classList.contains("is-force-wrap");
+      this.fitTextToBox(label, btn, minPx, growTo);
+      const px = parseFloat(label.style.fontSize) || metrics.fontPx;
+      whole &&= px >= readable && !label.classList.contains("is-force-wrap");
     });
 
     return whole;

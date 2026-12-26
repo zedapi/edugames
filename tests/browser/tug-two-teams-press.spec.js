@@ -114,13 +114,20 @@ test.describe('on a phone', () => {
         expect(await typed(page)).toEqual(['3', '7']);
     });
 
-    for (const mode of ['math', 'quiz']) {
-        test(`fingers that slide apart on the ${mode} answers do not zoom a page that has no full screen`, async ({ page }) => {
+    const answer = (side, mode) => `#${side}Problem ~ div:not([hidden]) ${KEYS[mode]}:nth-child(2)`;
+
+    for (const [where, mode, ...held] of [
+        ['the math answers', 'math', answer('left', 'math'), answer('right', 'math')],
+        ['the quiz answers', 'quiz', answer('left', 'quiz'), answer('right', 'quiz')],
+        ['the question cards', 'quiz', '#leftProblem', '#rightProblem'],
+        ['a question card and an answer', 'quiz', '#leftProblem', answer('right', 'quiz')],
+    ]) {
+        test(`fingers that slide apart on ${where} do not zoom a page that has no full screen`, async ({ page }) => {
             await noFullScreen(page);
             await openRound(page, { mode, operation: mode === 'math' ? '+' : '' });
             const touch = await fingers(page);
-            const left = await finger(page, 1, `#leftProblem ~ div:not([hidden]) ${KEYS[mode]}:nth-child(2)`);
-            const right = await finger(page, 2, `#rightProblem ~ div:not([hidden]) ${KEYS[mode]}:nth-child(2)`);
+            const left = await finger(page, 1, held[0]);
+            const right = await finger(page, 2, held[1]);
             const apart = (by) => [{ ...left, x: left.x - by }, { ...right, x: right.x + by }];
 
             await touch('touchStart', left, right);
