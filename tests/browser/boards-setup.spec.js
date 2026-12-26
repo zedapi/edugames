@@ -389,6 +389,22 @@ for (const game of GAMES) {
             await expect(page.locator('.match-panel')).toHaveCount(2);
         });
 
+        test('a match started after the room came back drops the round of one player that is on its way', async ({ page }) => {
+            const waiting = [];
+            const rounds = () => new Promise((resolve) => { waiting.push(resolve); });
+            await openStored(page, { game, choice: MATCH_OF_TWO, size: [320, 480], answer: { '/rounds': rounds } });
+            await at(page, 'who');
+            await start(page).click();
+            await expect.poll(() => waiting.length).toBe(1);
+            await resize(page, [390, 844]);
+            await page.locator('[data-setup-next]').click();
+            await start(page).click();
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+            await answerRound(page, waiting[0], { ok: true, round_token: 'round' });
+            await expect(page.locator('.free-game-app')).toHaveAttribute('data-screen', 'multiplayer');
+            await expect(page.locator('.match-panel')).toHaveCount(2);
+        });
+
         test('a name refused for a dropped round opens no window over the names of the match', async ({ page }) => {
             const [resolve] = await soloOnItsWay(page);
             await page.locator('#mp-name-1').click();
