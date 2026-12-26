@@ -151,7 +151,7 @@
                     <span class="min-w-0">
                         <span class="line-clamp-2 text-sm font-semibold leading-6 text-gray-900 transition group-hover:text-brand-600 dark:text-white/90 dark:group-hover:text-brand-300">{{ $gameCard['title'] }}</span>
                         <span class="mt-1 line-clamp-2 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $gameCard['text'] }}</span>
-                        <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-500">
+                        <span class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-500 dark:text-brand-300">
                             {{ __('blog.game_card.action') }}
                             <x-menu.icon name="arrow-right" class="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
