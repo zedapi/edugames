@@ -61,16 +61,60 @@ it('makes two subject demos distinguishable to a crawler', function (): void {
         ->and($similarity)->toBeLessThan(0.75);
 });
 
-it('keeps the math demo working when it has no question list', function (): void {
+it('shows ten math samples without giving the generator a question list', function (): void {
     $html = $this->get('/uz/games/tug-of-war/math')->assertOk()->getContent();
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="utf-8"?>'.$html);
+    $xpath = new DOMXPath($document);
+    $samples = [];
 
-    expect(app(GameContentService::class)->tugOfWarDemoSampleQuestions('math'))->toBe([])
+    foreach ($xpath->query('//details[@id="demoAboutSamplesBlock"]//li') as $item) {
+        $samples[] = trim($item->textContent);
+    }
+
+    expect($samples)->toBe(array_column(require resource_path('data/tug-of-war-demo/tug-math-samples.php'), 'expression'))
+        ->and($samples)->toHaveCount(10)
+        ->and(app(GameContentService::class)->tugOfWarDemoSampleQuestions('math'))->toBe([])
         ->and(app(GameContentService::class)->tugOfWarDemoRoundQuestions('math'))->toBe([])
         ->and(app(GameContentService::class)->tugOfWarDemoSampleQuestions('no-such-demo'))->toBe([])
         ->and(app(GameContentService::class)->tugOfWarDemoRoundQuestions('no-such-demo'))->toBe([])
-        ->and($html)->toContain('demo-about')
-        ->and($html)->not->toContain('demo-about__list')
+        ->and($html)->toContain('questionsUrl: null')
+        ->and($html)->toContain(e(trans('games.demo_about.how_title', [], 'uz')))
+        ->and($html)->toContain(e(trans('games.demo_about.how', [], 'uz')))
+        ->and($html)->toContain(e(trans('games.demo_about.guest', [], 'uz')))
         ->and($html)->not->toContain('id="demoAboutMeta"');
+});
+
+it('writes every math sample with its right answer', function (): void {
+    $samples = require resource_path('data/tug-of-war-demo/tug-math-samples.php');
+    $operations = ['add' => '+', 'subtract' => '−', 'multiply' => '×', 'divide' => '÷'];
+    $wrong = [];
+
+    foreach ($samples as $sample) {
+        $expression = $sample['expression'];
+
+        if ($sample['operation'] === 'compare') {
+            $correct = preg_match('/^(\d+) ([<>=]) (\d+)$/u', $expression, $parts) === 1
+                && $parts[2] === ['<', '=', '>'][((int) $parts[1] <=> (int) $parts[3]) + 1];
+        } else {
+            $correct = preg_match('/^(\d+) (\S+) (\d+) = (\d+)$/u', $expression, $parts) === 1
+                && $parts[2] === $operations[$sample['operation']]
+                && (int) $parts[4] === match ($sample['operation']) {
+                    'add' => (int) $parts[1] + (int) $parts[3],
+                    'subtract' => (int) $parts[1] - (int) $parts[3],
+                    'multiply' => (int) $parts[1] * (int) $parts[3],
+                    'divide' => (int) $parts[1] % (int) $parts[3] === 0 ? intdiv((int) $parts[1], (int) $parts[3]) : null,
+                };
+        }
+
+        if (! $correct) {
+            $wrong[] = $expression;
+        }
+    }
+
+    expect($wrong)->toBe([])
+        ->and(array_count_values(array_column($samples, 'operation')))
+        ->toBe(['add' => 2, 'subtract' => 2, 'multiply' => 2, 'divide' => 2, 'compare' => 2]);
 });
 
 it('keeps demo details available but collapsed until requested', function (): void {

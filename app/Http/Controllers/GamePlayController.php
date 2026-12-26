@@ -1020,6 +1020,7 @@ class GamePlayController extends Controller
         // questions are the only text that actually differs, so they are rendered
         // rather than left to the fetch that populates the board.
         $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoSampleQuestions($demo['slug'], $locale);
+        $mathSamples = $isMathMode ? require resource_path('data/tug-of-war-demo/tug-math-samples.php') : [];
 
         $questionLanguageName = (string) config('localization.enabled.'.strtolower((string) $demo['language']).'.native', (string) $demo['language']);
 
@@ -1035,6 +1036,7 @@ class GamePlayController extends Controller
                 'language' => (string) $demo['language'],
                 'languageName' => $questionLanguageName,
                 'questions' => $demoQuestions,
+                'mathSamples' => $mathSamples,
             ],
             'contentSet' => new Fluent([
                 'title' => $demo['title'],
@@ -1050,7 +1052,7 @@ class GamePlayController extends Controller
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
             'createOfferUrl' => $this->tugOfWarCreateOfferUrl($request->user()),
-            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($demoQuestions), $questionLanguageName),
+            'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($isMathMode ? $mathSamples : $demoQuestions), $questionLanguageName),
             'gameConfig' => [
                 'mode' => $isMathMode ? 'math' : 'quiz',
                 'guestGate' => $this->quota->pageState($request->user(), $request),
@@ -1382,7 +1384,11 @@ class GamePlayController extends Controller
                 'demoAboutSamples' => (string) trans('games.demo_about.samples', [], $locale),
             ];
 
-            if (($demo['mode'] ?? 'quiz') !== 'math') {
+            if (($demo['mode'] ?? 'quiz') === 'math') {
+                $dictionaries[$locale]['demoAboutHowTitle'] = (string) trans('games.demo_about.how_title', [], $locale);
+                $dictionaries[$locale]['demoAboutHow'] = (string) trans('games.demo_about.how', [], $locale);
+                $dictionaries[$locale]['demoAboutGuest'] = (string) trans('games.demo_about.guest', [], $locale);
+            } else {
                 $dictionaries[$locale]['page'] = $this->tugOfWarDemoPageI18n((string) $demo['title'], $locale);
             }
         }

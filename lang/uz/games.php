@@ -872,6 +872,9 @@ return [
         'title' => ":subject demo o'yini haqida",
         'meta' => "Ko'rsatilgan namuna savollar: :count ta. Savollar tili: :language.",
         'samples' => 'Savollardan namunalar',
+        'how_title' => "Qanday o'ynaladi",
+        'how' => "Ikki jamoa bitta ekranda o'ynaydi. O'qituvchi amalni, sonlar necha xonali bo'lishini va vaqtni tanlaydi. To'g'ri javob arqonni o'z jamoasi tomoniga tortadi.",
+        'guest' => "Ro'yxatdan o'tmasdan darhol boshlash mumkin. Bir kunda bir necha o'yindan keyin hisobga kirish so'ralishi mumkin.",
     ],
     'creation_gate' => [
         'title' => [

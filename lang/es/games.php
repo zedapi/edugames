@@ -857,6 +857,9 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'title' => 'Sobre la demo de :subject',
         'meta' => 'Preguntas de ejemplo mostradas: :count. Idioma de las preguntas: :language.',
         'samples' => 'Preguntas de ejemplo',
+        'how_title' => 'Cómo se juega',
+        'how' => 'Dos equipos juegan en una sola pantalla. El docente elige la operación, el número de cifras y el tiempo. Una respuesta correcta tira de la cuerda hacia su equipo.',
+        'guest' => 'Puede empezar de inmediato sin cuenta. Tras varias rondas en un día es posible que se le pida iniciar sesión.',
     ],
     'creation_gate' => [
         'title' => [

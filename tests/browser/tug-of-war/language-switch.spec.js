@@ -374,6 +374,22 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     });
 }
 
+test('a flag on the maths demo turns the how-to-play texts and leaves the ten samples', async ({ page }) => {
+    await page.goto('/uz/games/tug-of-war/math', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#startGameBtn')).toBeEnabled();
+    const samples = page.locator('#demoAboutSamplesBlock li');
+    await expect(samples).toHaveCount(10);
+    const before = await samples.allTextContents();
+    await expect(page.locator('#demoAboutHowTitle')).toHaveText("Qanday o'ynaladi");
+
+    await pressFlag(page, 'ru');
+
+    await expect(page.locator('#demoAboutHowTitle')).toHaveText('Как играть');
+    await expect(page.locator('#demoAboutHow')).toHaveText('Две команды играют на одном экране. Учитель выбирает действие, разрядность чисел и время. Верный ответ тянет канат к своей команде.');
+    await expect(page.locator('#demoAboutGuest')).toHaveText('Начать можно сразу, без регистрации. После нескольких игр за день может появиться просьба войти в аккаунт.');
+    expect(await samples.allTextContents()).toEqual(before);
+});
+
 test('the first flag takes the focus even when Tab follows the opening at once', async ({ page }) => {
     await openDemo(page);
     await startRound(page);

@@ -872,6 +872,9 @@ return [
         'title' => 'About the :subject demo',
         'meta' => 'Sample questions shown: :count. Question language: :language.',
         'samples' => 'Sample questions',
+        'how_title' => 'How to play',
+        'how' => 'Two teams play on one screen. The teacher chooses the operation, the number of digits and the time. A correct answer pulls the rope towards that team.',
+        'guest' => 'You can start at once without an account. After several rounds in a day you may be asked to sign in.',
     ],
     'creation_gate' => [
         'title' => [
