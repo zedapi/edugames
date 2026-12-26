@@ -23,7 +23,7 @@ function node(attributes = {}, children = []) {
         removeAttribute: (name) => { delete element.attributes[name]; },
         toggleAttribute: (name, on) => { if (on) element.attributes[name] = ''; else delete element.attributes[name]; },
         getClientRects: () => (element.hidden ? [] : [{}]),
-        getBoundingClientRect: () => ({ top: 0, bottom: element.edge ?? 0 }),
+        getBoundingClientRect: () => ({ top: element.top ?? 0, bottom: element.edge ?? 0 }),
         closest: () => null,
         matches: () => 'input' in element.attributes,
         focus: () => { focused = element; },
@@ -150,12 +150,34 @@ describe('setup steps', () => {
         assert.equal(focused, first);
 
         second.checked = true;
+        second.top = 240;
         second.edge = 300;
         page.scroll.edge = 200;
         page.scroll.scrollTop = 40;
         page.setup.go('two');
         assert.equal(focused, second);
         assert.equal(page.scroll.scrollTop, 112);
+    });
+
+    it('brings the chosen option back when a smaller room leaves none whole, and only then', () => {
+        let resized = null;
+        globalThis.ResizeObserver = class {
+            constructor(callback) { resized = callback; }
+
+            observe() {}
+        };
+        const page = build();
+        page.setup.go('two');
+        const [first, second] = page.steps.two.children;
+        [first.top, first.edge, second.top, second.edge] = [20, 80, 100, 160];
+        second.checked = true;
+        page.scroll.edge = 90;
+        resized();
+        assert.equal(page.scroll.scrollTop, 0, 'moved although the first option is whole');
+
+        page.scroll.edge = 70;
+        resized();
+        assert.equal(page.scroll.scrollTop, 100, 'the option of 60 px did not start at the edge of a room of 70');
     });
 
     it('says a refusal, holds the way on and lets it go with the next step', () => {

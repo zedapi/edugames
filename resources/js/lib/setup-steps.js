@@ -53,16 +53,32 @@ export function createSetupSteps(root, { path = [], alert = null, onStep = null 
         });
     };
 
+    const shownOptions = () => Array.from(steps.get(current)?.querySelectorAll(OPTIONS) ?? []).filter((node) => node.getClientRects().length > 0);
+    const chosenOf = (options) => options.find((node) => node.checked || node.getAttribute('aria-pressed') === 'true') ?? options[0];
+    const boxOf = (option) => (option.closest('label') ?? option).getBoundingClientRect();
+
+    const reveal = (target) => {
+        if (target && scroller) {
+            const option = boxOf(target);
+            const view = scroller.getBoundingClientRect();
+            scroller.scrollTop += Math.min(Math.max(0, option.bottom + EDGE - view.bottom), option.top - view.top);
+        }
+    };
+
     const focusChosen = () => {
-        const options = Array.from(steps.get(current)?.querySelectorAll(OPTIONS) ?? []).filter((node) => node.getClientRects().length > 0);
-        const target = options.find((node) => node.checked || node.getAttribute('aria-pressed') === 'true') ?? options[0];
+        const target = chosenOf(shownOptions());
 
         target?.focus({ preventScroll: true });
+        reveal(target);
+    };
 
-        if (target && scroller) {
-            const option = (target.closest('label') ?? target).getBoundingClientRect();
-            const view = scroller.getBoundingClientRect();
-            scroller.scrollTop += Math.max(0, option.bottom + EDGE - view.bottom);
+    const keepOptionInView = () => {
+        const options = shownOptions();
+        const view = scroller.getBoundingClientRect();
+        const whole = options.map(boxOf).some(({ top, bottom }) => top >= view.top - 1 && bottom <= view.bottom + 1);
+
+        if (! whole) {
+            reveal(chosenOf(options));
         }
     };
 
@@ -109,7 +125,11 @@ export function createSetupSteps(root, { path = [], alert = null, onStep = null 
 
     if (scroller) {
         scroller.addEventListener('scroll', markMore, { passive: true });
-        const watcher = new ResizeObserver(markMore);
+        scroller.addEventListener('animationend', keepOptionInView);
+        const watcher = new ResizeObserver(() => {
+            keepOptionInView();
+            markMore();
+        });
         [scroller, ...steps.values()].forEach((node) => watcher.observe(node));
     }
 

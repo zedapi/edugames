@@ -605,7 +605,9 @@
     .setup-steps {
         --setup-pad: 12px;
     }
+}
 
+@media (max-width: 374.98px) {
     .setup-steps__back {
         width: 52px;
         flex: none;
@@ -662,19 +664,34 @@
     }
 
     .setup-steps__foot {
-        flex-wrap: nowrap;
         padding-block: 8px calc(max(12px, env(safe-area-inset-bottom)) - 2px);
         padding-inline-start: calc(var(--setup-controls) + env(safe-area-inset-left));
     }
 
     .setup-steps__alert {
-        flex: 1 1 0;
-        padding: 6px 10px;
+        flex: 1 0 100%;
+        margin-inline-start: calc(var(--setup-pad) - var(--setup-controls) - env(safe-area-inset-left));
+        padding: 4px 10px;
     }
 
     .setup-steps__note {
         flex-basis: 0;
         text-align: start;
+    }
+
+    .setup-steps__note strong {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .setup-steps__note span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .setup-steps__actions {

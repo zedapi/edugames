@@ -200,6 +200,7 @@ test.describe('mental arithmetic setup: the way through', () => {
         await page.locator('.setup-steps__press:visible').nth(1).click();
         await expect(page.locator('[data-ma-passed].is-complete')).toHaveCount(1);
         const seconds = (ms) => `${ms / 1000}\u00a0s`;
+        await expect(page.locator('.setup-option', { has: input(page, 'ma-pause', 1500) })).toHaveText(seconds(1500));
 
         for (const law of ['five', 'ten', 'mix', 'simple']) {
             const stages = STAGES.filter((stage) => stage.law === law);
@@ -231,6 +232,7 @@ test.describe('mental arithmetic setup: the way through', () => {
         await expect(page.locator('#ma-abacus-panel')).toBeVisible();
         expect(await stored(page)).toMatchObject(STAGE);
         await expect(page.locator('#ma-settings')).toBeHidden();
+        await expect(page.locator('#ma-back-abort')).toHaveAccessibleName('Sozlamalarga qaytish');
         await page.locator('#ma-back-abort').click();
         await expect(page.locator('#ma-abacus-panel')).toBeHidden();
         await at(page, 'mode');
@@ -309,6 +311,59 @@ test.describe('mental arithmetic setup: its place on the screen', () => {
                 await expect.poll(() => troubles(page), { message: `${width}x${height}` }).toEqual([]);
             }
         });
+    }
+
+    for (const locale of ['uz', 'es']) {
+        for (const [name, settings] of [['a stage', STAGE], ['own settings', OWN]]) {
+            test(`the last step of ${name} keeps its row clear of the gear on narrow phones in ${locale}`, async ({ page }) => {
+                await open(page, { locale, settings, size: [360, 640] });
+
+                for (const width of [360, 366, 370, 374, 375]) {
+                    await page.setViewportSize({ width, height: 640 });
+                    await expect.poll(() => troubles(page), { message: `${width}` }).toEqual([]);
+                    await expect(page.getByRole('button', { name: { uz: 'Ortga', es: 'Atrás' }[locale], exact: true })).toBeVisible();
+                }
+            });
+        }
+    }
+
+    for (const locale of ['uz', 'ru', 'en', 'de', 'es']) {
+        for (const [name, settings] of [['a ready start', STAGE], ['own settings', OWN], ['a refusal', IMPOSSIBLE]]) {
+            test(`a low phone keeps a whole row of options in sight with ${name} in ${locale}`, async ({ page }) => {
+                await open(page, { locale, settings, size: [568, 320], consent: 'open' });
+                const refused = settings === IMPOSSIBLE;
+                const seen = () => page.evaluate(() => {
+                    const lines = (node) => {
+                        const range = document.createRange();
+                        range.selectNodeContents(node);
+
+                        return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+                    };
+                    const view = document.querySelector('[data-setup-scroll]').getBoundingClientRect();
+                    const foot = document.querySelector('.setup-steps__foot').getBoundingClientRect();
+                    const alert = document.querySelector('.setup-steps__alert').getBoundingClientRect();
+                    const whole = [...document.querySelectorAll('[data-setup-step]:not([hidden]) .setup-option')]
+                        .map((option) => option.getBoundingClientRect())
+                        .filter(({ width, top, bottom }) => width > 0 && top >= view.top - 1 && bottom <= view.bottom + 1);
+
+                    return {
+                        whole: whole.length > 1,
+                        alert: alert.width > 0 && { wide: alert.width >= foot.width - 32, short: lines(document.getElementById('ma-start-hint')) <= 2 },
+                        foot: foot.height <= (alert.width > 0 ? 134 : 72),
+                    };
+                });
+                const wanted = { whole: true, alert: refused && { wide: true, short: true }, foot: true };
+
+                await expect.poll(seen, 'with the notice').toEqual(wanted);
+                await page.locator('#cookieConsentBanner button').first().click();
+                await expect.poll(seen).toEqual(wanted);
+                await expect.poll(() => troubles(page)).toEqual([]);
+
+                if (! refused) {
+                    await expect(page.locator('#ma-start-summary')).toContainText(`${settings.pause_ms / 1000}`.replace('.', locale === 'en' ? '.' : ','));
+                }
+            });
+        }
     }
 
     for (const [width, height] of [[1366, 641], [390, 844]]) {
