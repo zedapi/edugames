@@ -47,6 +47,11 @@ const open4 = async (page) => {
     throw new Error('the answers never opened');
 };
 
+const nextFlag = async (page) => {
+    await page.waitForFunction(() => document.getElementById('flags-picture').dataset.state === 'shown');
+    await open4(page);
+};
+
 const eachSize = async (page, check) => {
     for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
@@ -469,8 +474,7 @@ test('a right answer stays 900 ms, a wrong one 1600 ms unless a tap or a key mov
     const number = page.locator('#q-number');
     const next = async (text) => {
         await expect(number).toHaveText(text);
-        await page.waitForFunction(() => document.getElementById('flags-picture').dataset.state === 'shown');
-        await open4(page);
+        await nextFlag(page);
     };
 
     await tapFlag(page, true);
@@ -498,6 +502,78 @@ test('a right answer stays 900 ms, a wrong one 1600 ms unless a tap or a key mov
     await page.clock.runFor(910);
     await page.keyboard.press('Enter');
     await next('5 / 20');
+});
+
+test('a question out of time ends the streak, and it and a mistake mark the right answer', async ({ page }) => {
+    await open(page);
+    await startRound(page);
+    await stopClock(page);
+    const streak = page.locator('#streak-val');
+    const marks = async (kind) => page.locator(`.flag-option__${kind}`).evaluateAll((icons) => icons.flatMap((icon, index) => (icon.checkVisibility() ? [index] : [])));
+
+    for (let question = 0; question < 2; question += 1) {
+        await nextFlag(page);
+        await tapFlag(page, true);
+        await page.clock.runFor(910);
+    }
+
+    await nextFlag(page);
+    await expect(streak).toHaveText('2');
+    await expect(streak).toBeVisible();
+    const late = await answerIndex(page, true);
+    await page.clock.runFor(7100);
+    await expect(page.locator('#flag-options')).toHaveAttribute('data-state', 'revealed');
+    expect([await marks('right'), await marks('wrong')]).toEqual([[late], []]);
+    await expect(streak).toHaveText('0');
+    await expect(streak).toBeHidden();
+
+    await page.clock.runFor(1610);
+    await nextFlag(page);
+    const [right, wrong] = [await answerIndex(page, true), await answerIndex(page, false)];
+    await tapFlag(page, false);
+    expect([await marks('right'), await marks('wrong')]).toEqual([[right], [wrong]]);
+});
+
+test('a drawn flag ends the row of failures', async ({ page }) => {
+    await open(page, { edit: only(['uz', 'jp', 'qa', 'br', 'ke', 'ca'], 4) });
+    await keepOrder(page);
+    await page.route(/\/(uz|jp|br)\.svg$/, (route) => route.abort());
+    await startRound(page);
+    await tapFlag(page, true);
+    await page.clock.fastForward(1000);
+    await expect(page.locator(`${OPTION}:enabled`)).toHaveCount(4);
+    await expect(page.locator('#flag-image')).toHaveAttribute('src', /\/ke\.svg$/);
+    await expect(page.locator('#q-number')).toHaveText('2 / 4');
+    await expect(page.locator('#flags-stopped')).toBeHidden();
+});
+
+test('a tap that lands on the stopped screen as it opens starts nothing', async ({ page }) => {
+    const { requests } = await open(page);
+    await page.route(PICTURES, (route) => route.abort());
+    await stopClock(page);
+    await startRound(page);
+    await page.locator('#flags-stopped-restart').click();
+    await page.clock.runFor(300);
+    await expect(page.locator('#flags-stopped')).toBeVisible();
+    expect(roundsAsked(requests)).toHaveLength(1);
+    await page.locator('#flags-stopped-restart').click();
+    await expect.poll(() => roundsAsked(requests).length).toBe(2);
+});
+
+test('Nepal keeps its own outline, every other flag has a box', async ({ page }) => {
+    await open(page, { edit: only(['np', 'uz', 'jp', 'br'], 4) });
+    await keepOrder(page);
+    await startRound(page);
+    await expect(page.locator(`${OPTION}:enabled`)).toHaveCount(4);
+    const image = page.locator('#flag-image');
+    await expect(image).toHaveCSS('box-shadow', 'none');
+    expect(await image.evaluate(({ width, height, naturalWidth, naturalHeight }) => [height > width, Math.abs(width / height - naturalWidth / naturalHeight) < 0.03])).toEqual([true, true]);
+
+    await tapFlag(page, true);
+    await page.clock.fastForward(1000);
+    await expect(page.locator(`${OPTION}:enabled`)).toHaveCount(4);
+    await expect(image).toHaveAttribute('src', /\/uz\.svg$/);
+    await expect(image).not.toHaveCSS('box-shadow', 'none');
 });
 
 test('a held Enter on an answer answers one question', async ({ page }) => {

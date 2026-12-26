@@ -231,6 +231,42 @@ test.describe('memory played alone', () => {
         await expect(status(page)).toHaveText('Vaqt tugadi');
     });
 
+    test('a second press on a found card is no mistake, and every level has its own thirty seconds', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        const time = page.locator('#timer-display');
+        await ready(page).click();
+        await page.clock.runFor(5000);
+        await expect(time).toHaveText('25');
+
+        const count = await page.locator('#grid .card:not([data-val="0"])').count();
+        await card(page, 1).click();
+        await card(page, 1).click();
+        await expect(page.locator('#score-val')).toHaveText('5');
+        await expect(status(page)).toHaveText('Tartib bilan bosing');
+
+        for (let value = 2; value <= count; value += 1) {
+            await card(page, value).click();
+        }
+
+        await page.clock.runFor(700);
+        await expect(page.locator('#level-val')).toHaveText('2');
+        await ready(page).click();
+        await expect(time).toHaveText('30');
+    });
+
+    test('the clock stands after the end', async ({ page }) => {
+        await play(page);
+        await freezeClock(page);
+        await ready(page).click();
+        await page.clock.runFor(1000);
+        await card(page, 0).click();
+        const left = await page.locator('#timer-display').textContent();
+        await page.clock.runFor(3000);
+        expect(await page.locator('#timer-display').textContent()).toBe(left);
+        await expect(page.locator('#resultWindow')).toBeHidden();
+    });
+
     for (const key of ['Enter', 'Space']) {
         test(`${key} presses "ready" wherever the focus is on the stage`, async ({ page }) => {
             await play(page);

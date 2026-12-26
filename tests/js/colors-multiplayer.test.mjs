@@ -115,7 +115,7 @@ describe('colors multiplayer session', () => {
     beforeEach(installPage);
     afterEach(restorePage);
 
-    function boot({ count = 2, minutes = 2, size = [1366, 641] } = {}) {
+    function boot({ count = 2, minutes = 2, size = [1366, 641], names = ['', '', '', ''], isNameBlocked = () => false } = {}) {
         const stage = new FakeElement('div');
         resizeTo(stage, size);
         const clockPill = new FakeElement('span');
@@ -128,17 +128,17 @@ describe('colors multiplayer session', () => {
             resultUi: { open: ({ tone, title }) => opened.push([tone, title]) },
             stopUi: { closeModal: () => {} },
             resultList: new FakeElement('ol'),
-            selection: { count, minutes, names: ['', '', '', ''] },
+            selection: { count, minutes, names },
             i18n: { mpWinner: ':name wins', mpDraw: 'Draw', mpWrong: 'Wrong', mpTimeUp: 'Time up' },
             title: '',
             defaultNames: ['P1', 'P2', 'P3', 'P4'],
-            isNameBlocked: () => false,
+            isNameBlocked,
         });
         const panels = session.getPanels();
         const board = (item) => stage.querySelectorAll('.match-board')[item.id];
         const tap = (item, right) => {
             press(board(item), right ? item.oddTile : board(item).children.find((tile) => tile !== item.oddTile), item.id);
-            release(stage, item.id);
+            release(item.id);
         };
 
         return {
@@ -215,6 +215,44 @@ describe('colors multiplayer session', () => {
 
         assert.deepEqual(opened, [['won', 'P1 wins']]);
         assert.ok(clock < 120_000);
+    });
+
+    it('names the second player when the second player wins', () => {
+        const { panels: [, two], tap, opened } = boot({ names: ['Ada', 'Bek', '', ''] });
+        tap(two, true);
+        tickTo(20_400);
+
+        assert.deepEqual(opened, [['won', 'Bek wins']]);
+    });
+
+    it('puts the usual name in the place of a blocked one, on the boards and in the end window', () => {
+        const { panels, stage, tap, opened } = boot({ names: ['bad', ' Bek ', '', ''], isNameBlocked: (name) => name === 'bad' });
+        assert.deepEqual(panels.map(({ name }) => name), ['P1', 'Bek']);
+        assert.deepEqual(stage.querySelectorAll('.match-panel__name').map((node) => node.textContent), ['P1', 'Bek']);
+        tap(panels[0], true);
+        tickTo(20_400);
+
+        assert.deepEqual(opened, [['won', 'P1 wins']]);
+    });
+
+    it('hears a pointer released or cancelled anywhere, until the match ends or is left', () => {
+        const heard = () => ['pointerup', 'pointercancel'].map((type) => window.listeners[type]?.length ?? 0);
+
+        for (const leave of [({ session }) => session.destroy(), () => tickTo(clock + 20_400)]) {
+            const match = boot();
+            const [one] = match.panels;
+
+            for (const [index, type] of ['pointerup', 'pointercancel'].entries()) {
+                press(match.board(one), one.oddTile);
+                assert.equal(one.score, (index + 1) * 10);
+                release(1, type);
+                tickTo(clock + 250);
+            }
+
+            assert.deepEqual(heard(), [1, 1]);
+            leave(match);
+            assert.deepEqual(heard(), [0, 0]);
+        }
     });
 
     it('takes no press and spends no time while it waits', () => {

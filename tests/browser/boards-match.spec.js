@@ -44,7 +44,7 @@ const openMatch = async (page, { game, players = 2, minutes = 2, locale = 'uz', 
     return opened;
 };
 
-const press = (page, seat, right) => page.evaluate(({ at, wanted }) => {
+const spot = (page, seat, right) => page.evaluate(({ at, wanted }) => {
     const board = document.querySelectorAll('.match-board')[at];
     const cells = [...board.children];
     const colour = (tile) => tile.style.getPropertyValue('--tile-color');
@@ -54,7 +54,9 @@ const press = (page, seat, right) => page.evaluate(({ at, wanted }) => {
     const { left, top, width, height } = (wanted ? good : cells.find((cell) => cell !== good && (cell.dataset.val ?? '0') === '0')).getBoundingClientRect();
 
     return [left + width / 2, top + height / 2];
-}, { at: seat, wanted: right }).then(([x, y]) => page.mouse.click(x, y));
+}, { at: seat, wanted: right });
+
+const press = async (page, seat, right) => page.mouse.click(...await spot(page, seat, right));
 
 const ready = (page, seat) => panel(page, seat).locator('.match-panel__ready').click();
 
@@ -322,6 +324,45 @@ for (const game of GAMES) {
             await expect(page.locator('.match-strip .match-score__value')).toHaveText(['0', game === 'memory' ? '5' : '10']);
             await page.clock.runFor(1500);
             await expect(panel(page, 0).locator('.match-panel__note')).toBeHidden();
+        });
+
+        test('a mouse press dragged off the boards and released outside does not cost the next one', async ({ page }) => {
+            await openMatch(page, { game, size: [1366, 641] });
+            if (game === 'memory') await ready(page, 1);
+            const outside = [400, 10];
+            expect(await page.evaluate((point) => document.elementFromPoint(...point).closest('#mp-stage'), outside)).toBeNull();
+
+            await page.mouse.move(...await spot(page, 1, true));
+            await page.mouse.down();
+            await page.mouse.move(...outside);
+            await page.mouse.up();
+            await page.clock.runFor(300);
+            await press(page, 1, true);
+            await expect(page.locator('.match-strip .match-score__value')).toHaveText(['0', game === 'memory' ? '10' : '20']);
+        });
+
+        test.describe('on a touch screen', () => {
+            test.use({ hasTouch: true });
+
+            test('two players who press at the same moment both score', async ({ page }) => {
+                await openMatch(page, { game, size: [1366, 641] });
+                if (game === 'memory') {
+                    await ready(page, 0);
+                    await ready(page, 1);
+                }
+                const fingers = await page.context().newCDPSession(page);
+                const touchPoints = [];
+
+                for (const id of [0, 1]) {
+                    const [x, y] = await spot(page, id, true);
+                    touchPoints.push({ x, y, id });
+                }
+
+                await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+                await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                const points = game === 'memory' ? '5' : '10';
+                await expect(page.locator('.match-strip .match-score__value')).toHaveText([points, points]);
+            });
         });
     });
 }

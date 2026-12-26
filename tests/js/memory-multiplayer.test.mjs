@@ -72,7 +72,7 @@ function tapSequence(item, stage) {
     for (let position = 1; position <= item.sequence.length; position += 1) {
         const card = cardsOf(stage, item).find((node) => Number(node.dataset.val) === position);
         tap(stage, item, card);
-        release(stage);
+        release();
     }
 }
 
@@ -131,7 +131,7 @@ describe('memory multiplayer session', () => {
         panels[0].level = MP_MAX_LEVEL;
         tickTo(PREP_TIME_SECONDS * 1000);
         tap(stage, panels[0], cardsOf(stage, panels[0]).find((node) => Number(node.dataset.val) === 0));
-        release(stage);
+        release();
         tickTo(clock + 1600);
 
         assert.equal(panels[0].sequence.length, 13);
@@ -177,7 +177,7 @@ describe('memory multiplayer session', () => {
         tap(stage, panels[0], cardOf(1));
         tap(stage, panels[0], cardOf(2));
         assert.equal(panels[0].score, 5);
-        release(stage);
+        release();
         tap(stage, panels[0], cardOf(2));
         assert.equal(panels[0].score, 10);
     });
@@ -189,7 +189,7 @@ describe('memory multiplayer session', () => {
 
         session.pause();
         tap(stage, panels[0], first);
-        release(stage);
+        release();
         assert.equal(panels[0].score, 0);
         session.resume();
         tap(stage, panels[0], first);

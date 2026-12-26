@@ -145,6 +145,7 @@ export function startMatchSession({
         finished = true;
         round?.finish();
         clearInterval(tickId);
+        stopListening();
         showRemaining(0);
         panels.forEach((panel) => {
             game.close(panel);
@@ -193,6 +194,11 @@ export function startMatchSession({
         activePointers.delete(event.pointerId);
     }
 
+    function stopListening() {
+        window.removeEventListener('pointerup', releasePointer);
+        window.removeEventListener('pointercancel', releasePointer);
+    }
+
     panels.forEach((panel) => {
         const { board, ready } = view.views.get(panel.id);
         board.addEventListener('pointerdown', onPointerDown);
@@ -200,8 +206,8 @@ export function startMatchSession({
             if (running()) game.ready(panel);
         });
     });
-    stage.addEventListener('pointerup', releasePointer);
-    stage.addEventListener('pointercancel', releasePointer);
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
 
     const watcher = typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
@@ -238,8 +244,7 @@ export function startMatchSession({
         panels.forEach((panel) => game.close(panel));
         watcher?.disconnect();
         if (fitFrame) cancelAnimationFrame(fitFrame);
-        stage.removeEventListener('pointerup', releasePointer);
-        stage.removeEventListener('pointercancel', releasePointer);
+        stopListening();
         view.clear();
     }
 
