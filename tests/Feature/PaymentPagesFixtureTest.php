@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\HtmlString;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
@@ -32,8 +33,15 @@ function paymentPageMarkup(string $html): string
             $markup = substr($html, (int) $start, $offset + strlen('</div>') - (int) $start);
 
             return (string) preg_replace(
-                ['/name="_token" value="[^"]*"/', '/(csrfToken.*?u0022)\w{40}/', '/confirm-modal-\w{10}/', '/[ \t]*\n\s*/'],
-                ['name="_token" value="token"', '$1token', 'confirm-modal-harness', "\n"],
+                [
+                    '/name="_token" value="[^"]*"/',
+                    '/(csrfToken.*?u0022)\w{40}/',
+                    '/confirm-modal-\w{10}/',
+                    '/(referenceCountryIds\\\\u0022:\[)\d+/',
+                    '#(/payments/(?:cards|subscriptions)/|"card-(?:renewal-stop|remove)-title-)\d+#',
+                    '/[ \t]*\n\s*/',
+                ],
+                ['name="_token" value="token"', '$1token', 'confirm-modal-harness', '${1}1', '${1}1', "\n"],
                 str_replace(rtrim(url('/'), '/').'/', '/', $markup),
             );
         }
@@ -51,6 +59,8 @@ it('keeps the payment pages of the browser specs equal to the rendered ones', fu
     activeLocalPaymentProviders();
     Http::preventStrayRequests();
     $this->travelTo('2026-12-25 14:05:00');
+    URL::forceRootUrl('http://localhost');
+    URL::forceScheme('http');
     config([
         'organizations.enabled' => true,
         'edugames.payments.click.recurring_enabled' => true,

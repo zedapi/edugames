@@ -385,6 +385,72 @@ for (const locale of LOCALES) {
     });
 }
 
+const spilled = (page) => page.evaluate(() => {
+    const dialog = document.querySelector('.checkout-modal-dialog').getBoundingClientRect();
+    const read = (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+
+        return range.getBoundingClientRect();
+    };
+    const parts = [...document.querySelectorAll('.checkout-ghost-button, .checkout-card-form button, .checkout-card-form p, .checkout-pending__title, [data-checkout-notice] > *')]
+        .filter((element) => element.offsetParent && read(element).width);
+
+    return {
+        seen: parts.length,
+        loose: parts.filter((element) => {
+            const [text, box] = [read(element), element.getBoundingClientRect()];
+
+            return box.right > dialog.right || text.left < box.left - 0.5 || text.right > box.right + 0.5 || text.bottom > box.bottom + 0.5;
+        }).map((element) => element.innerText),
+    };
+});
+
+for (const locale of ['uz', 'ru', 'de']) {
+    test(`UI-01 nothing leaves the card window at double text size: ${locale}`, async ({ page }) => {
+        const pending = {
+            public_id: '1', plan_name: 'PREMIUM', provider_title: 'Click', amount_minor: 9600000, currency: 'UZS',
+            expires_at: new Date(Date.now() + 1800000).toISOString(),
+        };
+        const server = await open(page, { width: 390, height: 844, locale }, { provider: 'click_card', config: { pending } });
+        await openWindow(page);
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        await page.locator('#card-number').fill('8600000000000000');
+        await page.locator('#card-expiry').fill('1230');
+        expect(await page.locator('#card-number').evaluate((field) => [field.value, field.scrollWidth - field.clientWidth])).toEqual(['8600 0000 0000 0000', 0]);
+        expect((await spilled(page)).loose).toEqual([]);
+
+        await page.locator('[x-ref=cardButton]').tap();
+        await expect(page.locator('#card-otp')).toBeFocused();
+        const code = await spilled(page);
+        expect(code.seen).toBeGreaterThanOrEqual(6);
+        expect(code.loose).toEqual([]);
+
+        server.answers['checkout/card/verify'] = () => 'drop';
+        await page.locator('#card-otp').fill('12345');
+        await page.locator('[x-ref=codeButton]').tap();
+        await expect(page.locator('[data-checkout-notice]')).toBeVisible();
+        expect((await spilled(page)).loose).toEqual([]);
+        expect((await sideways(page)).loose).toEqual([]);
+    });
+}
+
+test('UI-03 a phone held sideways keeps fields of sixteen pixels and a large screen does not', async ({ page }) => {
+    const sizes = (selector) => page.locator(selector).evaluateAll((fields) => [...new Set(fields.map((field) => getComputedStyle(field).fontSize))]);
+    const team = 'input:not([type=hidden], [type=checkbox], [type=radio]), select';
+    await open(page, { width: 844, height: 390, locale: 'uz' }, { provider: 'click_card' });
+    await openWindow(page);
+    expect(await sizes('#card-number, #card-expiry, #checkout-promo')).toEqual(['16px']);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect(await sizes('#card-number, #card-expiry, #checkout-promo')).toEqual(['14px']);
+
+    await page.context().unrouteAll();
+    await openShippedPage(page, 'team-uz', { width: 844, height: 390 });
+    expect(await sizes(team)).toEqual(['16px']);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect(await sizes(team)).toEqual(['14px']);
+});
+
 test('the notice of a paid order fits a phone and keeps the pay button', async ({ page }) => {
     const server = await open(page, { width: 320, height: 568, locale: 'uz' }, { lastPayment: "PREMIUM · 96\u00a0000\u00a0so'm · 25-dekabr 2026, 14:05" });
     await openWindow(page);

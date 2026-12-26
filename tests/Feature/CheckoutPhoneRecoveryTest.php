@@ -320,7 +320,7 @@ it('refuses a payment step of a window that belongs to another account and write
         $this->postJson("/ru/{$path}", [...$payload, 'account_marker' => $wrong])
             ->assertStatus(409)
             ->assertJsonPath('code', 'checkout_account_changed')
-            ->assertJsonPath('message', 'Вы вошли в другой аккаунт. Откройте окно заново.');
+            ->assertJsonPath('message', 'Вы вошли в другой аккаунт. Обновите окно.');
     }
 
     expect(phoneSecuredWrites())->toBe($before);
@@ -424,7 +424,7 @@ it('names a payment made an hour ago and still takes a new order', function (str
 
     $text = preg_replace('/[ \\n]+/', ' ', html_entity_decode(strip_tags($panel->getContent()), ENT_QUOTES));
     expect($text)->toContain($title.' '.$line)
-        ->and($panel->getContent())->toContain('href="/'.$locale.'/payments" class="checkout-ghost-button h-11"')
+        ->and($panel->getContent())->toContain('href="/'.$locale.'/payments" class="checkout-ghost-button"')
         ->and($reads)->toHaveCount(1);
 
     $this->postJson("/{$locale}/checkout", ['plan_code' => 'vip', 'payment_method' => 'click'])->assertOk();

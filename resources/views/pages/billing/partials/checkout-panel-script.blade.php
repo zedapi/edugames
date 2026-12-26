@@ -58,6 +58,9 @@
                     get busy() {
                         return this.leaving || this.accountChanged || this.submitting || this.cardLoading || this.resuming;
                     },
+                    get noticeLeads() {
+                        return ['signed_out', 'charge_unknown'].includes(this.notice);
+                    },
                     get codeWaitLabel() {
                         return `${Math.floor(this.codeWaitSeconds / 60)}:${String(this.codeWaitSeconds % 60).padStart(2, '0')}`;
                     },
@@ -365,6 +368,7 @@
 
                         const requestedKey = this.quoteKey;
                         const requestId = ++this.campaignRequestId;
+                        const retried = this.campaignRetryVisible;
                         try {
                             const payload = await this.postJson(url, {
                                 plan_code: this.selectedPlan,
@@ -402,6 +406,7 @@
                         } finally {
                             if (requestId === this.campaignRequestId) {
                                 this.syncCampaignCountdown();
+                                if (retried && !this.campaignRetryVisible) this.focusPay();
                             }
                         }
                     },
@@ -434,6 +439,7 @@
                             this.campaignRestoredKey = this.campaignOffered && this.quoteKey === requestedKey ? requestedKey : '';
                         } finally {
                             this.restartingCampaign = false;
+                            this.focusPay();
                         }
                     },
                     viewRecorded: false,
@@ -530,6 +536,21 @@
                             target?.focus();
                         }));
                     },
+                    restoreFocus(...selectors) {
+                        this.$nextTick(() => requestAnimationFrame(() => {
+                            const held = document.activeElement;
+                            if (held && held !== document.body && held.getClientRects().length > 0 && !held.disabled) return;
+
+                            selectors.flatMap((selector) => [...this.$root.querySelectorAll(selector)])
+                                .find((element) => element.offsetParent !== null && !element.disabled)?.focus();
+                        }));
+                    },
+                    focusPay() {
+                        this.restoreFocus('.checkout-primary-button--pay', '[x-ref=codeButton]', '[x-ref=cardButton]', '#card-otp', '.checkout-campaign__actions button');
+                    },
+                    focusMethod() {
+                        this.restoreFocus('input[name=payment_method]:checked');
+                    },
                     focusNotice() {
                         this.focusOn('[data-checkout-notice] a, [data-checkout-notice] button');
                     },
@@ -561,6 +582,7 @@
                             this.notify('danger', error.message || config.texts.genericError);
                         } finally {
                             this.resuming = this.leaving;
+                            if (!this.leaving) this.restoreFocus('.checkout-pending__continue', 'input[name=payment_method]:checked');
                         }
                     },
                     reloadPanel(plan = this.selectedPlan, page = false) {
@@ -717,6 +739,7 @@
                             return false;
                         } finally {
                             this.checkingPromo = false;
+                            if (!this.busy) this.restoreFocus('.checkout-promo__apply');
                         }
                     },
                     async submit(event) {
@@ -796,6 +819,7 @@
                             if (!error.unanswered) await this.refreshPrice();
                         } finally {
                             this.submitting = this.leaving;
+                            if (!this.leaving) this.focusPay();
                         }
                     },
                     amountChangedMessage() {
@@ -911,6 +935,7 @@
                             this.showCardFailure(error);
                         } finally {
                             this.cardLoading = this.leaving;
+                            if (!this.leaving) this.focusPay();
                         }
                     },
                     showCardFailure(error) {
@@ -976,6 +1001,7 @@
                             }
                         } finally {
                             this.cardLoading = this.leaving;
+                            if (!this.leaving) this.focusPay();
                         }
                     },
                     async openClickWidget(checkout) {

@@ -424,7 +424,7 @@ test('SEC-02 an order of another account is not sent again and a window without 
     server.token = 'token-of-b';
     await payButton(page).tap();
 
-    await expect(notice(page).getByText('Вы вошли в другой аккаунт. Откройте окно заново.')).toBeVisible();
+    await expect(notice(page).getByText('Вы вошли в другой аккаунт. Обновите окно.')).toBeVisible();
     await expect(payButton(page)).toBeDisabled();
     await expect(dialog(page)).not.toContainText('server words');
     expect(server.posts.slice(sent).map((post) => `${post.key} ${post.token}`)).toEqual(['checkout live-token', 'checkout token-of-b']);
@@ -491,7 +491,7 @@ const panelFor = (server, extra = {}) => (url) => panelMarkup({ config: panelCon
 const planName = (page) => page.locator('.checkout-plan-card__name');
 const payOther = (page) => page.locator('[data-pay-other]');
 const shell = (page) => page.locator('.checkout-modal-shell__status[role=alert]');
-const changed = 'Siz endi boshqa hisobdasiz. Oynani qaytadan oching.';
+const changed = 'Siz endi boshqa hisobdasiz. Oynani yangilang.';
 
 function twoAccounts() {
     const server = shop();
@@ -741,4 +741,129 @@ test('N4 Enter in the promo field checks the code and does not order', async ({ 
     await page.waitForTimeout(300);
     expect(server.count('checkout/promo')).toBeGreaterThan(0);
     expect(server.count('checkout')).toBe(0);
+});
+
+const method = (page, code = 'click') => page.locator(`input[type=radio][value=${code}]`);
+const fails = (server) => server.refuse('payment', 'x');
+
+test('UI-02 a refused order or one without an answer gives the focus back to the pay button', async ({ page }) => {
+    const server = shop();
+    server.answers.checkout = (data, turn) => (turn === 1 ? 'drop' : turn === 2 ? fails(server) : undefined);
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+
+    for (const turn of [1, 2, 3]) {
+        if (turn === 3) server.total = 18900000;
+        await payButton(page).tap();
+        await expect.poll(() => server.count('checkout')).toBe(turn);
+        await expect(payButton(page)).toBeEnabled();
+        await expect(payButton(page)).toBeFocused();
+    }
+    await expect(total(page)).toHaveText("189 000 so'm");
+});
+
+test('UI-02 the focus never leaves a field the buyer went to meanwhile', async ({ page }) => {
+    const server = shop();
+    const running = held();
+    server.answers.checkout = running.answer;
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await payButton(page).tap();
+    await expect.poll(() => server.count('checkout')).toBe(1);
+    await typePromo(page, 'PHONE');
+    running.release(fails(server));
+    await expect(payButton(page)).toBeEnabled();
+    await page.waitForTimeout(100);
+    await expect(page.locator('#checkout-promo')).toBeFocused();
+});
+
+test('UI-02 an accepted promo keeps the focus on its button', async ({ page }) => {
+    await openPage(page, shop(), { panel: hosted });
+    await openWindow(page);
+    await typePromo(page, 'PHONE30');
+    await page.locator('.checkout-promo__apply').tap();
+    await expect(total(page)).toHaveText("181 300 so'm");
+    await expect(page.locator('.checkout-promo__apply')).toBeFocused();
+});
+
+test('UI-02 a price asked for again leads to the pay button', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/hold'] = (data, turn) => (turn === 1 ? { status: 500, body: {} } : undefined);
+    await openPage(page, server, { panel: hosted });
+    await page.locator('[data-pay]').tap();
+    await page.getByRole('button', { name: __('billing.campaign.retry') }).tap();
+    await expect(total(page)).toHaveText("259 000 so'm");
+    await expect(payButton(page)).toBeFocused();
+});
+
+test('UI-02 a price window opened again leads to the pay button', async ({ page }) => {
+    const server = shop();
+    server.terms = { campaign_lapsed: true };
+    server.answers['checkout/hold/restart'] = () => { server.terms = {}; };
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    await page.locator('.checkout-campaign__restart').tap();
+    await expect(page.locator('.checkout-campaign__restart')).toBeHidden();
+    await expect(payButton(page)).toBeFocused();
+});
+
+for (const [name, press] of Object.entries({
+    'put aside': (page) => page.locator('.checkout-pending').getByRole('button', { name: __('billing.pending_payment_dismiss') }).tap(),
+    'that cannot be continued': (page) => resume(page).tap(),
+})) {
+    test(`UI-02 an unfinished payment ${name} leads to the chosen way to pay`, async ({ page }) => {
+        const server = shop();
+        server.answers['checkout/resume'] = () => fails(server);
+        const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+        await openPage(page, server, { panel: { config: panelConfig('click', { pending }) } });
+        await openWindow(page);
+        await press(page);
+        await expect(page.locator('.checkout-pending')).toBeHidden();
+        await expect(method(page)).toBeFocused();
+    });
+}
+
+test('UI-02 a continue press without an answer stays on its button', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/resume'] = () => 'drop';
+    const pending = { ...unfinished, expires_at: new Date(Date.now() + 600000).toISOString() };
+    await openPage(page, server, { panel: { config: panelConfig('click', { pending }) } });
+    await openWindow(page);
+    await resume(page).tap();
+    await expect.poll(() => server.count('checkout/resume')).toBe(1);
+    await expect(resume(page)).toBeEnabled();
+    await expect(resume(page)).toBeFocused();
+});
+
+test('UI-02 a window loaded again starts at the chosen way to pay', async ({ page }) => {
+    const server = shop();
+    server.panel = panelFor(server);
+    await openPage(page, server, { marker: null });
+    await openWindow(page);
+    await page.waitForTimeout(400);
+    server.account = 'marker-of-b';
+    await payButton(page).tap();
+    await notice(page).getByRole('button', { name: 'Oynani yangilash' }).tap();
+    await expect(notice(page)).toBeHidden();
+    await expect(method(page)).toBeFocused();
+});
+
+const look = (locator) => locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+
+    return style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'filled' : 'outline';
+});
+
+test('UI-04 the way back in leads while the buyer is signed out', async ({ page }) => {
+    const server = shop();
+    server.answers.checkout = (data, turn) => (turn === 1 ? { status: 401, body: {} } : undefined);
+    await openPage(page, server, { panel: hosted });
+    await openWindow(page);
+    expect(await look(payButton(page))).toBe('filled');
+    await payButton(page).tap();
+    const signIn = notice(page).getByRole('link', { name: __('auth.sign_in') });
+    await expect(signIn).toBeFocused();
+    expect(await look(signIn)).toBe('filled');
+    await expect(payButton(page)).toBeEnabled();
+    await expect.poll(() => look(payButton(page))).toBe('outline');
 });

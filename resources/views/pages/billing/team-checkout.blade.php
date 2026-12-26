@@ -142,7 +142,7 @@
                                     aria-describedby="org-name-error"
                                     @error('name') aria-invalid="true" @enderror
                                     :aria-invalid="fieldError('name') ? 'true' : 'false'"
-                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('name') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('name') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                     :class="fieldClass('name')" />
                                 <p id="org-name-error" aria-live="polite"
                                     class="mt-1.5 items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('name') flex @else hidden @enderror"
@@ -158,7 +158,7 @@
                                     aria-describedby="org-type-error"
                                     @error('type') aria-invalid="true" @enderror
                                     :aria-invalid="fieldError('type') ? 'true' : 'false'"
-                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('type') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('type') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                     :class="fieldClass('type')">
                                     @foreach ($organizationTypes as $type)
                                         <option value="{{ $type }}" @selected(old('type', $organization?->type) === $type)>{{ __('organization.types.'.$type) }}</option>
@@ -180,7 +180,7 @@
                                         aria-describedby="org-region-error"
                                         @error('region_id') aria-invalid="true" @enderror
                                         :aria-invalid="fieldError('region_id') ? 'true' : 'false'"
-                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('region_id') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('region_id') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                         :class="fieldClass('region_id')">
                                         <option value="">{{ __('organization.checkout.region_placeholder') }}</option>
                                         <template x-for="region in regions" :key="region.id">
@@ -193,7 +193,7 @@
                                         aria-describedby="org-region-error"
                                         @error('region_label') aria-invalid="true" @enderror
                                         :aria-invalid="fieldError('region_label') ? 'true' : 'false'"
-                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('region_label') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('region_label') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                         :class="fieldClass('region_label')" />
                                 @endif
 
@@ -213,7 +213,7 @@
                                         aria-describedby="org-district-error"
                                         @error('district_id') aria-invalid="true" @enderror
                                         :aria-invalid="fieldError('district_id') ? 'true' : 'false'"
-                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 disabled:opacity-50 dark:bg-white/[0.03] dark:text-white @error('district_id') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 disabled:opacity-50 dark:bg-white/[0.03] dark:text-white @error('district_id') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                         :class="fieldClass('district_id')">
                                         <option value="">{{ __('organization.checkout.district_placeholder') }}</option>
                                         <template x-for="district in districts" :key="district.id">
@@ -229,7 +229,7 @@
                                         aria-describedby="org-district-error"
                                         @error('district_label') aria-invalid="true" @enderror
                                         :aria-invalid="fieldError('district_label') ? 'true' : 'false'"
-                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('district_label') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                        class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('district_label') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                         :class="fieldClass('district_label')" />
                                 @endif
 
@@ -248,7 +248,7 @@
                                     aria-describedby="org-phone-error"
                                     @error('contact_phone') aria-invalid="true" @enderror
                                     :aria-invalid="fieldError('contact_phone') ? 'true' : 'false'"
-                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('contact_phone') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('contact_phone') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                     :class="fieldClass('contact_phone')" />
                                 <p id="org-phone-error" aria-live="polite"
                                     class="mt-1.5 items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('contact_phone') flex @else hidden @enderror"
@@ -264,7 +264,7 @@
                                     aria-describedby="org-job-error"
                                     @error('job_title') aria-invalid="true" @enderror
                                     :aria-invalid="fieldError('job_title') ? 'true' : 'false'"
-                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('job_title') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('job_title') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                     :class="fieldClass('job_title')" />
                                 <p id="org-job-error" aria-live="polite"
                                     class="mt-1.5 items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('job_title') flex @else hidden @enderror"
@@ -280,7 +280,7 @@
                                     aria-describedby="org-students-error org-students-hint"
                                     @error('student_count') aria-invalid="true" @enderror
                                     :aria-invalid="fieldError('student_count') ? 'true' : 'false'"
-                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('student_count') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                    class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error('student_count') border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                     :class="fieldClass('student_count')" />
                                 <p id="org-students-error" aria-live="polite"
                                     class="mt-1.5 items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('student_count') flex @else hidden @enderror"
@@ -309,7 +309,7 @@
                                             aria-describedby="org-{{ $field }}-error"
                                             @error($field) aria-invalid="true" @enderror
                                             :aria-invalid="fieldError('{{ $field }}') ? 'true' : 'false'"
-                                            class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 sm:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error($field) border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
+                                            class="h-11 w-full rounded-xl border bg-white px-3 text-base text-gray-900 lg:text-sm focus:ring-2 dark:bg-white/[0.03] dark:text-white @error($field) border-error-300 focus:border-error-500 focus:ring-error-500/30 dark:border-error-500/50 @else border-gray-300 focus:border-brand-500 focus:ring-brand-500/30 dark:border-gray-700 @enderror"
                                             :class="fieldClass('{{ $field }}')" />
                                         <p id="org-{{ $field }}-error" aria-live="polite"
                                             class="mt-1.5 items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error($field) flex @else hidden @enderror"

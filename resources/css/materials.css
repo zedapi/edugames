@@ -2711,11 +2711,13 @@ html.dark .material-workspace {
 
 .checkout-ghost-button {
   display: inline-flex;
-  min-height: 2.5rem;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   border-radius: 10px;
   border: 1px solid var(--surface-border);
   background: transparent;
@@ -2775,6 +2777,18 @@ html.dark .material-workspace {
 
 .checkout-primary-button--pay:disabled {
   background: var(--color-gray-300);
+}
+
+.checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+  border: 1px solid var(--color-gray-300);
+  background: transparent;
+  color: var(--color-gray-700);
+  box-shadow: none;
+}
+
+html.dark .checkout-primary-button.checkout-primary-button--quiet:not(:disabled) {
+  border-color: var(--color-gray-600);
+  color: var(--color-gray-200);
 }
 
 .checkout-primary-button__arrow {
@@ -3036,7 +3050,7 @@ html.dark .material-workspace {
 }
 
 .checkout-plan-card__period {
-  color: var(--color-gray-500);
+  color: var(--color-gray-600);
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -3102,7 +3116,7 @@ html.dark .material-workspace {
 }
 
 .checkout-promo__fields {
-  padding: 0 1rem 1rem;
+  padding: 0 min(1rem, 5vw) 1rem;
 }
 
 .checkout-promo__input {
@@ -3114,12 +3128,18 @@ html.dark .material-workspace {
   background: var(--surface-bg);
   padding: 0 0.75rem;
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (min-width: 1024px) {
+  .checkout-promo__input {
+    font-size: 0.875rem;
+  }
 }
 
 .checkout-promo__input:focus {
@@ -3130,6 +3150,7 @@ html.dark .material-workspace {
 .checkout-promo__apply {
   display: inline-flex;
   height: 2.75rem;
+  max-width: 100%;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
@@ -3137,7 +3158,7 @@ html.dark .material-workspace {
   border-radius: 10px;
   border: 1px solid var(--color-brand-200);
   background: var(--color-brand-50);
-  padding: 0 0.9rem;
+  padding: 0 min(0.9rem, 4vw);
   color: var(--color-brand-700);
   font-size: 0.875rem;
   font-weight: 600;
@@ -3361,6 +3382,12 @@ html.dark .material-workspace {
   min-width: 0;
 }
 
+.checkout-pending__title > span,
+[data-checkout-notice] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .checkout-pending__title {
   display: flex;
   align-items: center;
@@ -3536,7 +3563,6 @@ html.dark .checkout-pending--paid .checkout-pending__title {
      scrolling the field on the narrowest phones. */
   .checkout-promo__input {
     height: 2.9rem;
-    font-size: 0.9rem;
   }
 
   .checkout-promo__apply {
@@ -3547,7 +3573,6 @@ html.dark .checkout-pending--paid .checkout-pending__title {
 @media (max-width: 639.98px) {
   .checkout-promo__input {
     flex-basis: 100%;
-    font-size: 1rem;
   }
 
   .checkout-promo__apply {

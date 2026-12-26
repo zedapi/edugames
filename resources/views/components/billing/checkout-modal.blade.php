@@ -31,17 +31,17 @@
             <p x-show="loading" class="checkout-modal-shell__status">{{ __('billing.panel_loading') }}</p>
             <div x-show="failed" x-cloak role="alert" class="checkout-modal-shell__status mt-6">
                 <p x-show="!signedOut && !accountChanged">{{ __('billing.errors.payment_unavailable') }}</p>
-                <button type="button" x-show="!signedOut && !accountChanged" x-on:click="load(requestedPlan)" class="checkout-ghost-button mt-4 h-11">
+                <button type="button" x-show="!signedOut && !accountChanged" x-on:click="load(requestedPlan)" class="checkout-ghost-button mt-4">
                     <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.campaign.retry') }}
                 </button>
                 <p x-show="signedOut" x-cloak>{{ __('billing.errors.signed_out') }}</p>
-                <a x-show="signedOut" x-cloak :href="signInHref" class="checkout-ghost-button mt-4 h-11">
+                <a x-show="signedOut" x-cloak :href="signInHref" class="checkout-ghost-button mt-4">
                     <x-menu.icon name="login" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('auth.sign_in') }}
                 </a>
                 <p x-show="accountChanged" x-cloak>{{ __('billing.errors.account_changed') }}</p>
-                <a x-show="accountChanged" x-cloak :href="signInHref" class="checkout-ghost-button mt-4 h-11">
+                <a x-show="accountChanged" x-cloak :href="signInHref" class="checkout-ghost-button mt-4">
                     <x-menu.icon name="refresh" class="h-4 w-4 shrink-0" aria-hidden="true" />
                     {{ __('billing.reload_window') }}
                 </a>
@@ -175,6 +175,7 @@
                             window.Alpine.initTree(host);
                             this.loaded = true;
                             this.loadedPlan = wanted;
+                            this.panel?.focusMethod?.();
                         } catch (error) {
                             if (requestId === this.requestId) this.failed = true;
                         } finally {

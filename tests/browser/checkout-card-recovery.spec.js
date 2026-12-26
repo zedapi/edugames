@@ -8,7 +8,7 @@ const total = (page) => page.locator('.checkout-total__value > [x-show="totalKno
 const cardError = (page) => page.locator('#checkout-card-error');
 const notice = (page) => page.locator('[data-checkout-notice]');
 const connect = (page) => page.getByRole('button', { name: __('billing.card.connect') });
-const resend = (page) => page.getByRole('button', { name: 'Kodni qayta yuborish' });
+const resend = (page) => page.getByRole('button', { name: 'Yangi kod yuborish' });
 const pay = (page, minor) => page.getByRole('button', { name: `${amount(minor)} so'm to'lash` });
 
 async function typeCard(page, expiry = '1230') {
@@ -375,7 +375,7 @@ for (const step of ['checkout/card/request', 'checkout/card/verify']) {
         server.token = 'token-of-b';
         await (step === 'checkout/card/verify' ? pay(page, 25900000) : connect(page)).tap();
 
-        await expect(notice(page).getByText('Siz endi boshqa hisobdasiz. Oynani qaytadan oching.')).toBeVisible();
+        await expect(notice(page).getByText('Siz endi boshqa hisobdasiz. Oynani yangilang.')).toBeVisible();
         await expect(notice(page).getByRole('button', { name: 'Oynani yangilash' })).toBeFocused();
         await expect(connect(page)).toBeDisabled();
         await expect(page.locator('#card-number')).toHaveValue('');
@@ -490,4 +490,48 @@ test('N5 the card cannot be edited while its code is asked for', async ({ page }
     await expect(page.locator('#card-number')).toBeFocused();
     await expect(page.locator('#card-number')).toBeEditable();
     await expect(page.locator('#card-expiry')).toBeEditable();
+});
+
+const codeButton = (page) => page.locator('[x-ref=codeButton]');
+
+test('UI-02 a card request without an answer gives the focus back to its button', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/card/request'] = () => 'drop';
+    await openPage(page, server);
+    await openWindow(page);
+    await typeCard(page);
+    await connect(page).tap();
+    await expect(cardError(page)).toBeVisible();
+    await expect(connect(page)).toBeEnabled();
+    await expect(connect(page)).toBeFocused();
+});
+
+test('UI-02 a changed amount leaves the focus on the confirmation and Back leads to the card number', async ({ page }) => {
+    const server = shop();
+    await openPage(page, server);
+    await openWindow(page);
+    await reachCode(page);
+    server.total = 18900000;
+    await pay(page, 25900000).tap();
+    await expect(pay(page, 18900000)).toBeEnabled();
+    await expect(codeButton(page)).toBeFocused();
+    expect(server.charges).toEqual([]);
+
+    await page.getByRole('button', { name: __('billing.card.back'), exact: true }).tap();
+    await expect(page.locator('#card-number')).toBeFocused();
+});
+
+test('UI-04 the payment history leads while a charge is unknown', async ({ page }) => {
+    const server = shop();
+    server.answers['checkout/card/verify'] = () => 'drop';
+    await openPage(page, server);
+    await openWindow(page);
+    const look = (locator) => locator.evaluate((element) => (getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)' ? 'outline' : 'filled'));
+    await expect.poll(() => look(connect(page))).toBe('filled');
+    await reachCode(page);
+    await codeButton(page).tap();
+    const history = notice(page).getByRole('link', { name: __('billing.history_title') });
+    await expect(history).toBeFocused();
+    expect(await look(history)).toBe('filled');
+    await expect.poll(() => look(connect(page))).toBe('outline');
 });
