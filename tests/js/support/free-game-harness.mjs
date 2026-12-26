@@ -6,6 +6,7 @@ import { rankPanels } from '../../../resources/free-games/shared/game-core.js';
 import { normalizePlayerName } from '../../../resources/free-games/shared/player-name.js';
 import { createPlayTokenStore, isRefusedPlayToken, isRefusedUsername, usernameRefusal } from '../../../resources/free-games/shared/play-token.js';
 import { sendFreeGameRequest } from '../../../resources/free-games/shared/round-request.js';
+import { createStageLine } from '../../../resources/free-games/shared/stage.js';
 import { setSwitch } from '../../../resources/js/lib/settings-card.js';
 import { createSetupSteps } from '../../../resources/js/lib/setup-steps.js';
 
@@ -70,6 +71,7 @@ export function createDom(nodes) {
         removeEventListener: () => {},
         animate: () => ({ finished: Promise.resolve(), cancel: () => {} }),
         contains: () => false,
+        decode: () => new Promise(() => {}),
         showModal: () => {},
         close: () => {},
         scrollIntoView: () => {},
@@ -195,7 +197,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
     // concatenated into the same realm instead.
     const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}\n${strip('resources/free-games/shared/stage.js')}`;
 
-    const core = ['core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
+    const core = ['lookalikes', 'core', 'multiplayer-settings', 'multiplayer', 'stages', 'abacus', 'abacus-screen']
         .map((name) => `resources/free-games/${game}/${name}.js`)
         .filter((path) => existsSync(new URL(`../../../${path}`, import.meta.url)))
         .map(strip)
@@ -318,6 +320,10 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
         bindPressFeedback: () => {},
         setSwitch,
         createSetupSteps,
+        createStageLine,
+        noticeAside: () => {},
+        ignoreEarlyPresses: () => {},
+        modalLayerIsOpen: () => false,
         initViewControls: () => {
             const controls = { setOpen: () => {}, isOpen: () => false, updateFullscreenIcon: () => {} };
 

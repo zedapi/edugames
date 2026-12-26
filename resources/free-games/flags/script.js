@@ -1,12 +1,16 @@
-import { initFreeGamePage, initFreeGameResult } from '../shared/page-ui';
+import { initFreeGamePage, initFreeGameResult, modalLayerIsOpen } from '../shared/page-ui';
 import { initViewControls } from '../shared/view-controls';
 import { bindPressFeedback } from '../../js/lib/press-feedback.js';
+import { ignoreEarlyPresses } from '../../js/lib/result-window.js';
 import { setSwitch } from '../../js/lib/settings-card.js';
+import { createSetupSteps } from '../../js/lib/setup-steps.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
 import { sendFreeGameRequest } from '../shared/round-request';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
+import { createStageLine, noticeAside } from '../shared/stage.js';
+import { createFlagQueue, pickAnswers } from './core.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API
@@ -30,10 +34,17 @@ const QUESTION_COUNTS = Array.isArray(FREE_GAME_CONFIG.questionCounts) && FREE_G
     : [20, 30, 50, 200];
 const STORAGE_KEY = 'edugames:free-games:flags:high-score';
 const SOUND_KEY = 'edugames:free-games:flags:sound';
+const COUNT_KEY = 'edugames:free-games:flags:count';
 const QUESTION_TIME_SECONDS = 7;
 const QUESTION_TIME_STEP_MS = 100;
 const QUESTION_TIME_STEP = QUESTION_TIME_STEP_MS / 1000;
-const ANSWER_REVEAL_DELAY_MS = 900;
+const RIGHT_REVEAL_MS = 900;
+const WRONG_REVEAL_MS = 1600;
+const PICTURE_WAIT_MS = 8000;
+const PICTURE_WAIT_STEP_MS = 250;
+const PICTURES_AHEAD = 2;
+const STREAK_SHOWN_FROM = 2;
+const OWN_OUTLINE = 'np';
 const TEXT = Object.freeze({
     namePlaceholder: 'Enter your name',
     nameHint: 'Enter your name for the leaderboard.',
@@ -45,8 +56,6 @@ const TEXT = Object.freeze({
     leaderboardQuestions: ':count questions',
     newRecord: 'You set a new record!',
     prompt: 'Which country does this flag belong to?',
-    pickerLabel: 'Choose the number of questions',
-    readyText: 'Pick a set and start the round.',
     emptyDataset: 'The flag dataset is not available yet.',
     resultTitle: 'Round complete',
     resultPerfect: 'Perfect accuracy. You really know these flags.',
@@ -54,9 +63,10 @@ const TEXT = Object.freeze({
     resultGood: 'Good pace. Keep repeating the countries that slowed you down.',
     resultRetry: 'Play again and push your score higher.',
     leaderboardSubtitle: 'Most correct answers with the fastest finish.',
-    questionStatus: 'Question :current of :total',
     startFailed: 'Secure game start failed. Please reload and try again.',
-    imageFallback: 'Flag unavailable',
+    answerRight: 'Correct: :name',
+    answerWrong: 'Wrong. The correct answer is :name',
+    loadFailed: 'The flags did not load. Check your internet connection and start again.',
     devtoolsPaused: 'Developer tools detected. Game paused.',
     ...(FREE_GAME_CONFIG.i18n || {}),
 });
@@ -77,16 +87,20 @@ const playTokens = createPlayTokenStore({
 });
 let flagsRoundToken = '';
 let selectedCount = QUESTION_COUNTS[0] || 20;
-let gameQuestions = [];
-let currentIndex = 0;
+let flagQueue = null;
 let correctCount = 0;
 let currentStreak = 0;
 let bestStreak = 0;
 let startedAt = 0;
 let questionTimerId = 0;
 let transitionTimerId = 0;
+let pictureWaitId = 0;
+let pictureRun = 0;
 let questionTimeLeft = QUESTION_TIME_SECONDS;
 let answerLocked = false;
+let revealedAt = 0;
+let stoppedAt = 0;
+let keyboardAnswer = false;
 let gameActive = false;
 let startInFlight = false;
 const submitsInFlight = new Set();
@@ -99,20 +113,31 @@ let serverBest = null;
 let soundEnabled = true;
 let playerNameValue = '';
 let pendingAutoStart = false;
+let viewCard = null;
+const picturesAhead = new Map();
 
-const countButtons = Array.from(document.querySelectorAll('[data-question-count]'));
-const introScreen = document.getElementById('intro-screen');
+const setupRoot = document.getElementById('flags-setup');
+const countInputs = Array.from(document.querySelectorAll('input[name="flags-count"]'));
+const readyBtn = document.getElementById('ready-btn');
+const shell = document.getElementById('flags-shell');
 const gameScreen = document.getElementById('game-screen');
 const appRoot = document.querySelector('.free-game-app');
 const introNotice = document.getElementById('flags-empty-state');
+const setupSteps = createSetupSteps(setupRoot, { path: ['count'], alert: introNotice });
+const playArea = document.getElementById('flags-play');
+const stoppedArea = document.getElementById('flags-stopped');
+const stoppedText = document.getElementById('flags-stopped-text');
+const stoppedRestartBtn = document.getElementById('flags-stopped-restart');
+const liveText = document.getElementById('flags-live');
 const qNumber = document.getElementById('q-number');
-const timerDisplay = document.getElementById('timer-display');
-const timerText = document.getElementById('timer-text');
-const timerBar = document.getElementById('timer-bar');
-const progressBar = document.getElementById('progress-bar');
+const stageLine = createStageLine(document.getElementById('flags-line'), {
+    fill: document.getElementById('timer-bar'),
+    time: document.getElementById('timer-text'),
+});
+const streakBox = document.getElementById('flags-streak');
 const streakVal = document.getElementById('streak-val');
 const flagImage = document.getElementById('flag-image');
-const flagFallback = document.getElementById('flag-fallback');
+const flagPicture = document.getElementById('flags-picture');
 const optionsWrap = document.getElementById('flag-options');
 const correctDisplay = document.getElementById('correct-val');
 const totalDisplay = document.getElementById('total-val');
@@ -145,17 +170,6 @@ function iconNode(name) {
     const template = document.querySelector(`[data-icon-template="${name}"]`);
     const source = template?.content?.firstElementChild;
     return source ? source.cloneNode(true) : null;
-}
-
-function shuffle(items) {
-    const next = [...items];
-
-    for (let index = next.length - 1; index > 0; index -= 1) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
-        [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
-    }
-
-    return next;
 }
 
 function safeJsonParse(raw) {
@@ -461,22 +475,6 @@ function updateNameState(rawValue) {
     return true;
 }
 
-function canStartGame() {
-    const name = playerNameValue;
-
-    return Boolean(normalizePlayerName(name)) && !serverRefusedNames.has(name) && !containsBadWord(name) && DATASET.length >= selectedCount;
-}
-
-function setIntroNotice(message = '') {
-    if (!introNotice) {
-        return;
-    }
-
-    const next = String(message || '').trim();
-    introNotice.textContent = next;
-    introNotice.hidden = next === '';
-}
-
 function syncNameModalDraft() {
     if (nameInput) {
         nameInput.value = playerNameValue;
@@ -749,13 +747,27 @@ function setSelectedCount(nextCount) {
         totalDisplay.textContent = String(selectedCount);
     }
 
-    countButtons.forEach((button) => {
-        const active = Number(button.dataset.questionCount) === selectedCount;
-        button.classList.toggle('is-active', active);
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    countInputs.forEach((input) => {
+        input.checked = Number(input.value) === selectedCount;
     });
 
     updateLiveStats();
+}
+
+function readStoredCount() {
+    try {
+        return Number(localStorage.getItem(COUNT_KEY));
+    } catch (error) {
+        return 0;
+    }
+}
+
+function storeCount() {
+    try {
+        localStorage.setItem(COUNT_KEY, String(selectedCount));
+    } catch (error) {
+        return;
+    }
 }
 
 function currentDuration() {
@@ -785,21 +797,7 @@ function stopQuestionTimer() {
 }
 
 function updateTimerVisuals() {
-    if (timerText) {
-        timerText.textContent = String(Math.max(0, Math.ceil(questionTimeLeft)));
-    }
-
-    if (timerBar) {
-        const percent = Math.max(0, Math.min(100, (questionTimeLeft / QUESTION_TIME_SECONDS) * 100));
-        timerBar.style.width = `${percent}%`;
-        timerBar.classList.toggle('is-warning', questionTimeLeft <= 4 && questionTimeLeft > 2);
-        timerBar.classList.toggle('is-danger', questionTimeLeft <= 2);
-    }
-
-    if (timerDisplay) {
-        timerDisplay.classList.toggle('is-warning', questionTimeLeft <= 4 && questionTimeLeft > 2);
-        timerDisplay.classList.toggle('is-danger', questionTimeLeft <= 2);
-    }
+    stageLine.show(questionTimeLeft, QUESTION_TIME_SECONDS);
 }
 
 function updateLiveStats() {
@@ -808,174 +806,230 @@ function updateLiveStats() {
     }
 
     if (qNumber) {
-        qNumber.textContent = formatText(tr('questionStatus', 'Question :current of :total'), {
-            current: Math.min(currentIndex + 1, selectedCount),
-            total: selectedCount,
-        });
+        qNumber.textContent = `${flagQueue?.number ?? 1} / ${selectedCount}`;
     }
 
     if (streakVal) {
         streakVal.textContent = String(currentStreak);
     }
 
-    if (progressBar) {
-        const percent = selectedCount > 0
-            ? Math.max(0, Math.min(100, (currentIndex / selectedCount) * 100))
-            : 0;
-        progressBar.style.width = `${percent}%`;
+    if (streakBox) {
+        streakBox.hidden = currentStreak < STREAK_SHOWN_FROM;
     }
 }
 
-function resetFlagFrame() {
-    if (flagImage) {
-        flagImage.onload = null;
-        flagImage.onerror = null;
-        flagImage.classList.add('hidden');
-        flagImage.removeAttribute('src');
-    }
-
-    flagFallback?.classList.remove('hidden');
+function stopPictureWait() {
+    window.clearInterval(pictureWaitId);
+    pictureWaitId = 0;
 }
 
-function showFlag(question) {
-    if (!flagImage || !flagFallback) {
-        return;
-    }
+function clearPicture() {
+    stopPictureWait();
+    pictureRun += 1;
+    flagPicture.dataset.state = 'waiting';
+    flagImage.removeAttribute('src');
+    flagImage.alt = tr('prompt', 'Which country does this flag belong to?');
+}
 
-    flagImage.classList.add('hidden');
-    flagFallback.classList.remove('hidden');
-    flagImage.onload = null;
-    flagImage.onerror = null;
-
-    if (!question?.image) {
-        flagImage.removeAttribute('src');
-        return;
-    }
-
-    const revealImage = () => {
-        flagImage.classList.remove('hidden');
-        flagFallback.classList.add('hidden');
-    };
-
-    const revealFallback = () => {
-        flagImage.classList.add('hidden');
-        flagFallback.classList.remove('hidden');
-    };
-
-    flagImage.onload = revealImage;
-    flagImage.onerror = revealFallback;
-    flagImage.src = String(question.image);
-    flagImage.alt = question.name || tr('prompt', 'Which country does this flag belong to?');
-
-    if (flagImage.complete) {
-        if (flagImage.naturalWidth > 0) {
-            revealImage();
-        } else {
-            revealFallback();
+function fetchPicturesAhead() {
+    flagQueue.next(PICTURES_AHEAD).forEach(({ image }) => {
+        if (picturesAhead.has(image)) {
+            return;
         }
-    }
-}
 
-function renderQuestionOptions(question) {
-    if (!optionsWrap || !question) {
-        return;
-    }
-
-    optionsWrap.innerHTML = '';
-    const options = shuffle([
-        question,
-        ...shuffle(DATASET.filter((item) => item.code !== question.code)).slice(0, 3),
-    ]);
-
-    options.forEach((option) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'flag-option';
-        button.dataset.optionCode = option.code;
-        button.textContent = option.name;
-        button.addEventListener('click', () => handleAnswer(button, option.code === question.code));
-        optionsWrap.appendChild(button);
+        const picture = document.createElement('img');
+        picture.fetchPriority = 'low';
+        picture.onerror = () => picturesAhead.delete(image);
+        picture.src = image;
+        picturesAhead.set(image, picture);
     });
 }
 
-function markCorrectAnswer(question) {
-    const buttons = Array.from(optionsWrap?.querySelectorAll('.flag-option') || []);
+function showPicture(question) {
+    clearPicture();
+    const run = pictureRun;
+    let waited = 0;
+
+    flagImage.src = String(question.image);
+    pictureWaitId = window.setInterval(() => {
+        if (document.hidden) {
+            return;
+        }
+
+        waited += PICTURE_WAIT_STEP_MS;
+
+        if (waited >= PICTURE_WAIT_MS) {
+            failPicture(run);
+        }
+    }, PICTURE_WAIT_STEP_MS);
+
+    flagImage.decode().then(() => revealPicture(run, question), () => failPicture(run));
+    fetchPicturesAhead();
+}
+
+function revealPicture(run, question) {
+    if (run !== pictureRun) {
+        return;
+    }
+
+    stopPictureWait();
+    flagQueue.shown();
+    flagImage.style.setProperty('--flag-ratio', String(flagImage.naturalWidth / flagImage.naturalHeight));
+    flagImage.classList.toggle('is-own-outline', question.code === OWN_OUTLINE);
+    flagPicture.dataset.state = 'shown';
+
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+        if (run === pictureRun) {
+            openAnswers();
+        }
+    }));
+}
+
+function failPicture(run) {
+    if (run !== pictureRun || !gameActive) {
+        return;
+    }
+
+    picturesAhead.delete(flagQueue.current.image);
+    clearPicture();
+    const outcome = flagQueue.fail();
+
+    if (outcome === 'stopped') {
+        stopRound();
+        return;
+    }
+
+    if (outcome === 'unanswered') {
+        currentStreak = 0;
+    }
+
+    renderQuestion();
+}
+
+function stopRound() {
+    gameActive = false;
+    flagsRoundToken = '';
+    stopAllSounds();
+    playArea.hidden = true;
+    stoppedArea.hidden = false;
+    stoppedText.textContent = tr('loadFailed', 'The flags did not load. Check your internet connection and start again.');
+    stoppedAt = performance.now();
+    stoppedRestartBtn.focus();
+    flushGuestGate();
+}
+
+function answerButtons() {
+    return Array.from(optionsWrap?.querySelectorAll('.flag-option') || []);
+}
+
+function answerMark(position) {
+    const mark = document.createElement('span');
+    const number = document.createElement('span');
+
+    mark.className = 'flag-option__mark';
+    mark.setAttribute('aria-hidden', 'true');
+    number.textContent = String(position);
+    mark.append(number, ...['answer-right', 'answer-wrong'].map(iconNode).filter(Boolean));
+
+    return mark;
+}
+
+function renderAnswers(question) {
+    optionsWrap.replaceChildren(...pickAnswers(question, DATASET).map((option, index) => {
+        const button = document.createElement('button');
+        const name = document.createElement('span');
+
+        button.type = 'button';
+        button.className = 'flag-option';
+        button.disabled = true;
+        button.dataset.optionCode = option.code;
+        button.setAttribute('aria-keyshortcuts', String(index + 1));
+        name.className = 'flag-option__name';
+        name.textContent = option.name;
+        button.append(answerMark(index + 1), name);
+        button.addEventListener('click', () => handleAnswer(button, option.code === question.code));
+
+        return button;
+    }));
+}
+
+function openAnswers() {
+    const buttons = answerButtons();
 
     buttons.forEach((button) => {
+        button.disabled = false;
+    });
+    answerLocked = false;
+    startQuestionTimer();
+
+    if (keyboardAnswer) {
+        buttons[0]?.focus({ preventScroll: true });
+    }
+}
+
+function revealAnswer(question, right) {
+    answerLocked = true;
+    revealedAt = performance.now();
+    keyboardAnswer = Boolean(optionsWrap.querySelector(':focus-visible'));
+    stopQuestionTimer();
+    optionsWrap.dataset.state = 'revealed';
+    answerButtons().forEach((button) => {
         button.disabled = true;
 
         if (button.dataset.optionCode === question.code) {
             button.classList.add('is-correct');
         }
     });
+    flagImage.alt = question.name;
+    liveText.textContent = formatText(right ? tr('answerRight', 'Correct: :name') : tr('answerWrong', 'Wrong. The correct answer is :name'), { name: question.name });
+    updateLiveStats();
+    playSound(right ? sounds.correct : sounds.wrong);
+    clearTransitionTimer();
+    transitionTimerId = window.setTimeout(advanceToNextQuestion, right ? RIGHT_REVEAL_MS : WRONG_REVEAL_MS);
 }
 
 function advanceToNextQuestion() {
     clearTransitionTimer();
-    currentIndex += 1;
-
-    if (currentIndex >= gameQuestions.length || currentIndex >= selectedCount) {
-        finishGame();
-        return;
-    }
-
+    picturesAhead.delete(flagQueue.current.image);
+    flagQueue.pass();
     renderQuestion();
 }
 
-function scheduleAdvance() {
-    clearTransitionTimer();
-    transitionTimerId = window.setTimeout(() => {
-        transitionTimerId = 0;
+function hurryOn() {
+    if (gameActive && transitionTimerId && performance.now() - revealedAt >= RIGHT_REVEAL_MS) {
         advanceToNextQuestion();
-    }, ANSWER_REVEAL_DELAY_MS);
-}
-
-function handleTimeout() {
-    if (!gameActive || answerLocked) {
-        return;
     }
-
-    answerLocked = true;
-    stopQuestionTimer();
-    currentStreak = 0;
-    const question = gameQuestions[currentIndex];
-
-    markCorrectAnswer(question);
-    updateLiveStats();
-    playSound(sounds.wrong);
-    scheduleAdvance();
 }
 
 function startQuestionTimer() {
     stopQuestionTimer();
-    questionTimeLeft = QUESTION_TIME_SECONDS;
-    updateTimerVisuals();
-
     questionTimerId = window.setInterval(() => {
         questionTimeLeft = Math.max(0, questionTimeLeft - QUESTION_TIME_STEP);
         updateTimerVisuals();
 
         if (questionTimeLeft <= 0) {
-            stopQuestionTimer();
-            handleTimeout();
+            currentStreak = 0;
+            revealAnswer(flagQueue.current, false);
         }
     }, QUESTION_TIME_STEP_MS);
 }
 
 function renderQuestion() {
-    const question = gameQuestions[currentIndex];
+    const question = flagQueue.current;
 
     if (!question) {
         finishGame();
         return;
     }
 
-    answerLocked = false;
+    answerLocked = true;
+    questionTimeLeft = QUESTION_TIME_SECONDS;
+    liveText.textContent = '';
+    optionsWrap.dataset.state = 'open';
     updateLiveStats();
     updateTimerVisuals();
-    showFlag(question);
-    renderQuestionOptions(question);
-    startQuestionTimer();
+    renderAnswers(question);
+    showPicture(question);
 }
 
 function handleAnswer(button, isCorrect) {
@@ -983,80 +1037,99 @@ function handleAnswer(button, isCorrect) {
         return;
     }
 
-    answerLocked = true;
-    stopQuestionTimer();
-
-    const question = gameQuestions[currentIndex];
-    markCorrectAnswer(question);
-
     if (isCorrect) {
         correctCount += 1;
         roundProgress.report(flagsRoundToken, correctCount);
         currentStreak += 1;
         bestStreak = Math.max(bestStreak, currentStreak);
-        button.classList.add('is-correct');
-        playSound(sounds.correct);
     } else {
         currentStreak = 0;
         button.classList.add('is-wrong');
-        playSound(sounds.wrong);
     }
 
-    updateLiveStats();
-    scheduleAdvance();
+    revealAnswer(flagQueue.current, isCorrect);
+}
+
+function layerIsOpen() {
+    return modalLayerIsOpen() || viewCard.isOpen || resultUi.isOpen || document.body.classList.contains('guest-gate-open');
+}
+
+function answerPosition(event) {
+    return Number(/^[1-4]$/.exec(event.key)?.[0] ?? /^(?:Digit|Numpad)([1-4])$/.exec(event.code)?.[1] ?? 0);
+}
+
+function pressKey(event) {
+    if (!gameActive || event.repeat || event.ctrlKey || event.altKey || event.metaKey || layerIsOpen()) {
+        return;
+    }
+
+    const position = answerPosition(event);
+
+    if (position) {
+        answerButtons()[position - 1]?.click();
+    }
+
+    const elsewhere = event.target.closest?.('a, button');
+
+    if (position || (['Enter', ' ', 'ArrowRight'].includes(event.key) && (!elsewhere || gameScreen.contains(elsewhere)))) {
+        hurryOn();
+    }
 }
 
 function setGameVisibility(active) {
-    introScreen?.classList.toggle('hidden', active);
-    gameScreen?.classList.toggle('hidden', !active);
+    gameScreen.hidden = !active;
+    playArea.hidden = false;
+    stoppedArea.hidden = true;
+    noticeAside(active);
+
     if (appRoot) {
         appRoot.dataset.screen = active ? 'play' : 'settings';
     }
 }
 
-function setCountButtonBusy(busy) {
-    countButtons.forEach((button) => {
-        if (busy && Number(button.dataset.questionCount) === selectedCount) {
-            button.setAttribute('aria-busy', 'true');
+function setStartBusy(busy) {
+    [readyBtn, stoppedRestartBtn].forEach((button) => {
+        if (busy) {
+            button?.setAttribute('aria-busy', 'true');
         } else {
-            button.removeAttribute('aria-busy');
+            button?.removeAttribute('aria-busy');
         }
-    });
-}
-
-function setCountButtonsDisabled(disabled) {
-    countButtons.forEach((button) => {
-        button.disabled = disabled;
     });
 }
 
 function resetRoundState() {
     stopQuestionTimer();
     clearTransitionTimer();
+    clearPicture();
     stopAllSounds();
     answerLocked = false;
+    keyboardAnswer = false;
     gameActive = false;
     startInFlight = false;
     startedAt = 0;
-    gameQuestions = [];
-    currentIndex = 0;
+    flagQueue = null;
+    picturesAhead.clear();
     correctCount = 0;
     currentStreak = 0;
     bestStreak = 0;
     questionTimeLeft = QUESTION_TIME_SECONDS;
-    optionsWrap && (optionsWrap.innerHTML = '');
-    resetFlagFrame();
+    optionsWrap?.replaceChildren();
     updateLiveStats();
     updateTimerVisuals();
 }
 
-function showIntroState() {
+function showIntroState({ focus = false, message = '' } = {}) {
     resetRoundState();
     setGameVisibility(false);
-    setCountButtonsDisabled(DATASET.length === 0);
-    setIntroNotice(DATASET.length === 0 ? tr('emptyDataset', 'The flag dataset is not available yet.') : '');
     updateBestDisplay();
     resultUi?.close();
+    setupSteps.go('count', { focus });
+
+    if (DATASET.length < selectedCount) {
+        setupSteps.refuse(tr('emptyDataset', 'The flag dataset is not available yet.'));
+    } else {
+        setupSteps.say(message);
+    }
 }
 
 function setupSecurityMeasures() {
@@ -1086,10 +1159,8 @@ function onDevToolsDetected(reason = 'unknown') {
     }
 
     devtoolsDetected = true;
-    showIntroState();
-
     const message = tr('devtoolsPaused', 'Developer tools detected. Game paused.');
-    setIntroNotice(message);
+    showIntroState({ message });
 
     try {
         alert(message);
@@ -1129,12 +1200,9 @@ function finishGame() {
     clearTransitionTimer();
     stopSound(sounds.intro);
     gameActive = false;
+    noticeAside(false);
     showResultFor(flagsRoundToken);
     flushGuestGate();
-
-    if (progressBar) {
-        progressBar.style.width = '100%';
-    }
 
     const result = {
         score: correctCount,
@@ -1207,7 +1275,7 @@ async function startGame() {
         return;
     }
 
-    setIntroNotice('');
+    setupSteps.say();
     const playerName = getPlayerName();
 
     if (!playerName) {
@@ -1224,13 +1292,12 @@ async function startGame() {
     }
 
     if (DATASET.length < selectedCount) {
-        setIntroNotice(tr('emptyDataset', 'The flag dataset is not available yet.'));
+        showIntroState();
         return;
     }
 
     startInFlight = true;
-    setCountButtonsDisabled(true);
-    setCountButtonBusy(true);
+    setStartBusy(true);
 
     showResultFor('');
 
@@ -1238,11 +1305,13 @@ async function startGame() {
         await startServerRound();
     } catch (error) {
         startInFlight = false;
-        setCountButtonsDisabled(false);
-        setCountButtonBusy(false);
+        setStartBusy(false);
+
+        if (!stoppedArea.hidden) {
+            showIntroState();
+        }
 
         if (error?.nameRefused) {
-
             serverRefusedNames.set(playerName, error.nameRefused);
             showNameForbidden(playerName);
             pendingAutoStart = true;
@@ -1251,7 +1320,7 @@ async function startGame() {
         }
 
         if (!error?.guestGate) {
-            setIntroNotice(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
+            setupSteps.say(error instanceof Error ? error.message : tr('startFailed', 'Secure game start failed. Please reload and try again.'));
         }
 
         return;
@@ -1260,19 +1329,19 @@ async function startGame() {
     clearNameHint();
     playSound(sounds.intro);
 
-    gameQuestions = shuffle(DATASET).slice(0, selectedCount);
-    currentIndex = 0;
+    flagQueue = createFlagQueue(DATASET, selectedCount);
     correctCount = 0;
     currentStreak = 0;
     bestStreak = 0;
     startedAt = Date.now();
-    questionTimeLeft = QUESTION_TIME_SECONDS;
     gameActive = true;
-    answerLocked = false;
+    keyboardAnswer = false;
     startInFlight = false;
-    setCountButtonBusy(false);
+    setStartBusy(false);
+    storeCount();
 
     setGameVisibility(true);
+    shell?.focus({ preventScroll: true });
     pendingAutoStart = false;
     renderQuestion();
 }
@@ -1365,8 +1434,7 @@ async function submitScore(result, isNewRecord = false) {
 }
 
 function closeResultModal() {
-    showIntroState();
-    countButtons.find((button) => button.classList.contains('is-active'))?.focus();
+    showIntroState({ focus: true });
 }
 
 function initIdentity() {
@@ -1386,17 +1454,27 @@ function initIdentity() {
 }
 
 function bindEvents() {
-    countButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-            setSelectedCount(Number(button.dataset.questionCount));
-            startGame();
-        });
-        button.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' && event.repeat) {
-                event.preventDefault();
+    countInputs.forEach((input) => {
+        input.addEventListener('change', () => {
+            if (startInFlight) {
+                setSelectedCount(selectedCount);
+                return;
             }
+
+            setSelectedCount(Number(input.value));
+            setupSteps.refuse(DATASET.length < selectedCount ? tr('emptyDataset', 'The flag dataset is not available yet.') : '');
         });
     });
+    readyBtn?.addEventListener('click', startGame);
+    ignoreEarlyPresses(stoppedArea, () => performance.now() - stoppedAt);
+    stoppedRestartBtn?.addEventListener('click', startGame);
+    gameScreen.addEventListener('click', hurryOn);
+    optionsWrap.addEventListener('keydown', (event) => {
+        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+        }
+    });
+    document.addEventListener('keydown', pressKey);
 
     editNameBtn?.addEventListener('click', () => openNameModal());
     nameSaveBtn?.addEventListener('click', savePlayerName);
@@ -1448,7 +1526,7 @@ function init() {
         leaderboardModalUi.openModal();
         loadLeaderboard();
     });
-    const viewCard = initViewControls({
+    viewCard = initViewControls({
         controls: document.getElementById('flags-view-controls'),
         toggle: document.getElementById('flags-view-settings'),
         panel: document.getElementById('flags-view-panel'),
@@ -1463,7 +1541,7 @@ function init() {
     initIdentity();
     bindEvents();
     updateNameState(getPlayerName());
-    setSelectedCount(selectedCount);
+    setSelectedCount(readStoredCount());
     updateBestDisplay();
     if (!applyLeaderboardSnapshot(INITIAL_LEADERBOARD)) {
         loadLeaderboard();
