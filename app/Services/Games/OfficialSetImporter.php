@@ -69,6 +69,8 @@ class OfficialSetImporter
 
     private const READY_PAUSE_SECONDS = 5;
 
+    private const QUESTION_SLOT = 'question';
+
     private ?CdnUploadPacer $pacer = null;
 
     private ?Closure $pictureProgress = null;
@@ -93,7 +95,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, ranked: bool|null, indexed: bool|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, picture_slots: array<int, array<int, string>>, pictures: array<string, array{name: string, contents: string}>, set: ContentSet|null}
+     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, ranked: bool|null, indexed: bool|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, picture_slots: array<int, array<int|string, string>>, pictures: array<string, array{name: string, contents: string}>, set: ContentSet|null}
      */
     public function plan(string $file, User $owner): array
     {
@@ -233,7 +235,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, ranked?: bool|null, indexed?: bool|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, picture_slots?: array<int, array<int, string>>, pictures?: array<string, array{name: string, contents: string}>, set: ContentSet|null}  $plan
+     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, ranked?: bool|null, indexed?: bool|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, picture_slots?: array<int, array<int|string, string>>, pictures?: array<string, array{name: string, contents: string}>, set: ContentSet|null}  $plan
      */
     public function apply(User $owner, array $plan): ?ContentSet
     {
@@ -411,6 +413,14 @@ class OfficialSetImporter
                 $errors[] = "{$at} must be an object.";
 
                 continue;
+            }
+
+            if (array_key_exists('image', $question)) {
+                if ($gameKey !== GameContentService::GAME_TUG_OF_WAR) {
+                    $errors[] = "{$at}.image is allowed only in a tug_of_war set.";
+                } elseif (! is_string($question['image']) || trim($question['image']) === '') {
+                    $errors[] = "{$at}.image must be a non-empty relative path.";
+                }
             }
 
             $nonText = array_keys(array_filter($question, fn ($value, $field): bool => in_array($field, ['prompt', 'left', 'right', 'answer', 'category'], true) && ! is_string($value), ARRAY_FILTER_USE_BOTH));
@@ -808,7 +818,7 @@ class OfficialSetImporter
 
     /**
      * @param  array<string, mixed>  $document
-     * @return array{0: array<int, array<int, string>>, 1: array<string, array{name: string, contents: string}>, 2: list<string>}
+     * @return array{0: array<int, array<int|string, string>>, 1: array<string, array{name: string, contents: string}>, 2: list<string>}
      */
     private function pictureData(string $setFile, array $document): array
     {
@@ -817,40 +827,27 @@ class OfficialSetImporter
         $errors = [];
         $read = [];
 
-        if ($document['game_key'] !== GameContentService::GAME_ODD_ONE_OUT) {
-            return [$slots, $pictures, $errors];
-        }
+        foreach ($this->declaredPictures($document) as [$index, $slot, $declared, $label]) {
+            if (! array_key_exists($declared, $read)) {
+                [$path, $hash, $contents, $error] = $this->fileData($setFile, $declared, $label);
+                $read[$declared] = null;
 
-        foreach ($document['questions'] as $index => $question) {
-            foreach ($question['options'] as $position => $option) {
-                if (! is_array($option)) {
-                    continue;
-                }
+                if ($error === null && $path !== null && $hash !== null && $contents !== null) {
+                    $error = $this->pictureError($contents, basename($path), $label);
 
-                $declared = trim((string) $option['image']);
-
-                if (! array_key_exists($declared, $read)) {
-                    $label = "questions.{$index}.options.{$position}.image";
-                    [$path, $hash, $contents, $error] = $this->fileData($setFile, $declared, $label);
-                    $read[$declared] = null;
-
-                    if ($error === null && $path !== null && $hash !== null && $contents !== null) {
-                        $error = $this->pictureError($contents, basename($path), $label);
-
-                        if ($error === null) {
-                            $read[$declared] = $hash;
-                            $pictures[$hash] ??= ['name' => basename($path), 'contents' => $contents];
-                        }
-                    }
-
-                    if ($error !== null) {
-                        $errors[] = $error;
+                    if ($error === null) {
+                        $read[$declared] = $hash;
+                        $pictures[$hash] ??= ['name' => basename($path), 'contents' => $contents];
                     }
                 }
 
-                if ($read[$declared] !== null) {
-                    $slots[$index][$position] = $read[$declared];
+                if ($error !== null) {
+                    $errors[] = $error;
                 }
+            }
+
+            if ($read[$declared] !== null) {
+                $slots[$index][$slot] = $read[$declared];
             }
         }
 
@@ -863,6 +860,33 @@ class OfficialSetImporter
         }
 
         return [$slots, $pictures, $errors];
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @return list<array{0: int, 1: int|string, 2: string, 3: string}>
+     */
+    private function declaredPictures(array $document): array
+    {
+        $declared = [];
+
+        foreach ($document['questions'] as $index => $question) {
+            if ($document['game_key'] === GameContentService::GAME_TUG_OF_WAR && array_key_exists('image', $question)) {
+                $declared[] = [$index, self::QUESTION_SLOT, trim((string) $question['image']), "questions.{$index}.image"];
+            }
+
+            if ($document['game_key'] !== GameContentService::GAME_ODD_ONE_OUT) {
+                continue;
+            }
+
+            foreach ($question['options'] as $position => $option) {
+                if (is_array($option)) {
+                    $declared[] = [$index, $position, trim((string) $option['image']), "questions.{$index}.options.{$position}.image"];
+                }
+            }
+        }
+
+        return $declared;
     }
 
     private function pictureError(string $contents, string $name, string $label): ?string
@@ -891,7 +915,7 @@ class OfficialSetImporter
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array<int, array<int, string>>  $slots
+     * @param  array<int, array<int|string, string>>  $slots
      * @param  array<string, array{name: string, contents: string}>  $pictures
      * @return array<string, mixed>
      */
@@ -907,13 +931,18 @@ class OfficialSetImporter
         }
 
         foreach ($data['questions'] as $index => $question) {
-            foreach (array_keys($question['options']) as $position) {
+            $positions = $data['game_key'] === GameContentService::GAME_TUG_OF_WAR
+                ? [self::QUESTION_SLOT]
+                : array_keys($question['options']);
+
+            foreach ($positions as $position) {
                 $hash = $slots[$index][$position] ?? null;
+                $target = $position === self::QUESTION_SLOT ? "questions.{$index}" : "questions.{$index}.options.{$position}";
 
                 if ($hash === null) {
-                    $data['questions'][$index]['options'][$position]['remove_image'] = true;
+                    data_set($data, "{$target}.remove_image", true);
                 } elseif (isset($reusable[$hash])) {
-                    $data['questions'][$index]['options'][$position]['existing_media_uuid'] = $reusable[$hash];
+                    data_set($data, "{$target}.existing_media_uuid", $reusable[$hash]);
                     $attached[$reusable[$hash]] = $pictures[$hash]['name'];
                 } else {
                     if (! isset($uploaded[$hash])) {
@@ -921,7 +950,7 @@ class OfficialSetImporter
                         $this->reportPictures($source, count($uploaded), $total);
                     }
 
-                    $data['questions'][$index]['options'][$position]['temp_image_uuid'] = $uploaded[$hash];
+                    data_set($data, "{$target}.temp_image_uuid", $uploaded[$hash]);
                     $attached[$uploaded[$hash]] = $pictures[$hash]['name'];
                 }
             }
@@ -1049,12 +1078,12 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array<int, array<int, string>>  $slots
+     * @param  array<int, array<int|string, string>>  $slots
      * @return array<string, int>
      */
     private function storedPictures(ContentSet $set, array $slots): array
     {
-        $mediaIds = $this->optionMediaIds($set);
+        $mediaIds = $this->pictureMediaIds($set);
         $stored = [];
 
         foreach ($slots as $index => $hashes) {
@@ -1067,7 +1096,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array<int, array<int, string>>  $slots
+     * @param  array<int, array<int|string, string>>  $slots
      */
     private function picturesAreCurrent(User $owner, ContentSet $set, array $slots): bool
     {
@@ -1075,7 +1104,7 @@ class OfficialSetImporter
             return true;
         }
 
-        $mediaIds = $this->optionMediaIds($set);
+        $mediaIds = $this->pictureMediaIds($set);
         $stored = (array) data_get($set->config, self::PICTURES_KEY);
         $usable = $this->usablePictures($owner, array_map('intval', array_values($stored)));
 
@@ -1091,19 +1120,22 @@ class OfficialSetImporter
     }
 
     /**
-     * @return array<int, array<int, int|null>>
+     * @return array<int, array<int|string, int|null>>
      */
-    private function optionMediaIds(ContentSet $set): array
+    private function pictureMediaIds(ContentSet $set): array
     {
         return $set->items()
             ->with(['options' => fn ($query) => $query->orderBy('sort_order')->orderBy('id')])
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->map(fn (ContentItem $item): array => $item->options
-                ->map(fn (ContentItemOption $option): ?int => $option->media_id === null ? null : (int) $option->media_id)
-                ->values()
-                ->all())
+            ->map(fn (ContentItem $item): array => [
+                ...$item->options
+                    ->map(fn (ContentItemOption $option): ?int => $option->media_id === null ? null : (int) $option->media_id)
+                    ->values()
+                    ->all(),
+                self::QUESTION_SLOT => $item->media_id === null ? null : (int) $item->media_id,
+            ])
             ->values()
             ->all();
     }

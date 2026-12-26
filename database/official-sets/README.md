@@ -4,9 +4,9 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets and 13 generated maths sets.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets and 5 maths sets with question pictures.
 - `home-card-pools.json` — the question pools of the home page cards: `added` lists the 67 sets written for them, `pools` lists every source of each pool by language, the older sets included. It is not a set and lies outside the language directories, so the importer never reads it.
-- `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options. An option's `image` field (`pictures/<name>.webp`) names one and is looked up exactly like `cover`.
+- `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
@@ -28,6 +28,16 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - `php scripts/build-home-card-sets.php` writes the files. With `--check` it writes nothing and exits non-zero if a committed file differs.
 - They carry no cover, are not indexed, and the odd-one-out sets are not ranked (see the flags below).
 
+## Uzbek maths sets with question pictures
+
+`uz/math-uz-picture-counting`, `-shop`, `-scale`, `-bus-clock` and `-pizza` are tug-of-war sets of 20 questions, each drawn from its own numbers.
+
+- `scripts/build-picture-sets.mjs` writes the five JSON files and the 100 `pictures/math-uz-*.webp` from `scripts/picture-sets/questions.mjs`, never by hand. Three pairs of the pictures are the same drawing and are uploaded once.
+- `node scripts/build-picture-sets.mjs` writes the JSON. With `--check` it writes nothing, compares the JSON only and exits non-zero if a committed file differs. With `--draw` it also renders the pictures and needs Playwright.
+- The pictures are not byte-stable between browser versions: a redraw changes their hashes and the next import reports `update`.
+- The font in the pictures, Outfit, is under the SIL Open Font License (`scripts/picture-sets/OFL.txt`).
+- They carry no cover, are indexed and are ranked.
+
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 
 | File field | Builder field | Notes |
@@ -35,6 +45,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | `source` | `config.official_source` | Idempotency key: a re-import updates the set holding this key instead of creating a new one. |
 | `cover` | `cover_media_id` | Optional `covers/<name>.webp`, looked up in the set's language directory first, then in the shared directory above it; the file must stay inside the directory it was found in and pass the normal cover upload validation. Its content hash participates in idempotency, and sets with the same cover hash share one uploaded media asset. |
 | `options[].image` | `questions.*.options.*` picture | Odd one out only. An option is a text or `{"text": "Apple", "image": "pictures/apple.webp"}`; the four options of a question all carry a picture or none, with four different pictures. Each picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every option and set of the owner that uses it (`config.official_pictures`). |
+| `questions[].image` | `questions.*` picture | Tug of war only, optional per question: `"image": "pictures/clock.webp"` beside `prompt`, `options` and `correct_option`. The picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every question and set of the owner that uses it (`config.official_pictures`). |
 | `game_key`, `title`, `description`, `language` | same | `visibility` is always `public`. |
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
@@ -61,7 +72,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 
 Edit the file and re-import it; do not edit the set in the builder.
 - A builder edit survives only until the file changes. The next import then overwrites it.
-- A picture changed in the builder on a set with option pictures does not wait for the file to change: the next import reports `update` and rewrites the whole set. The same happens when a stored picture is missing or cannot be served, and the import uploads it again.
+- A picture changed in the builder on a set with option or question pictures does not wait for the file to change: the next import reports `update` and rewrites the whole set. The same happens when a stored picture is missing or cannot be served, and the import uploads it again.
 - A re-import keeps question ids by position, so in-progress rooms keep their questions. Even so, run content changes outside school hours.
 
 ## Running
@@ -83,6 +94,15 @@ Edit the file and re-import it; do not edit the set in the builder.
   ```
 
   and the same for `-02` to `-05`.
+- Import the five Uzbek picture sets one file at a time, dry run then `--apply`, and wait 60 seconds between files:
+
+  ```
+  php artisan content:import-official-sets database/official-sets/uz/math-uz-picture-counting.json
+  php artisan content:import-official-sets database/official-sets/uz/math-uz-picture-counting.json --apply
+  sleep 60
+  ```
+
+  and the same for `-shop`, `-scale`, `-bus-clock` and `-pizza`.
 - A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production
