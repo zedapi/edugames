@@ -250,7 +250,7 @@ return [
         'draw' => 'Remis',
         'aborted' => 'Partie abgebrochen',
         'rating_counting' => 'Deine Wertung wird berechnet...',
-        'rating_was' => 'war :rating',
+        'rating_change' => 'Änderung',
         'rating_none' => 'Diese Partie verändert deine Wertung nicht.',
         'rating_casual' => 'Freundschaftspartie, deine Wertung bleibt deshalb gleich.',
         'rating_none_aborted' => 'Keine Änderung der Wertung.',

@@ -63,7 +63,7 @@ it('gives tickets a scripted home control and a square notched card', function (
         ->and($html)->toContain('aspect-square')
         ->and($html)->toContain('tk-card__perf')
         ->and($html)->toContain(':data-tone="tone(ticket.number)"')
-        ->and($html)->toContain('class="view-controls is-collapsed"')
+        ->and($html)->toContain('class="view-controls view-controls--card is-collapsed"')
         ->and($html)->toContain('id="tkViewPanel"')
         ->and($html)->toContain('class="tk-grid"')
         ->and($html)->toContain(':data-opened="isOpened(ticket.id) ? \'true\' : \'false\'"');
@@ -165,8 +165,8 @@ it('draws the baraban view controls with the shared icon component', function ()
         ->and($html)->not->toContain('baraban-fullscreen-icon--')
         ->and($html)->toContain('class="view-controls')
         ->and($html)->toContain('class="view-controls-panel"')
-        ->and($html)->toContain('fullscreen-icon--enter')
-        ->and($html)->toContain('fullscreen-icon--exit');
+        ->and($html)->toContain('id="fullscreenBtn" role="switch"')
+        ->and($html)->toContain('game-settings__tile--screen');
 });
 
 it('ships baraban the wording and icons for a question wheel', function (): void {
@@ -222,28 +222,23 @@ it('boots the tug play screen with the shared theme', function (): void {
         ->and($tug)->toContain('data-game-bg-picker');
 });
 
-it('lays the background choices inside the tug of war settings and keeps the toggle elsewhere', function (): void {
-    [$tugOwner, $tugSet] = playControlsSet(GameContentService::GAME_TUG_OF_WAR);
-    [$barabanOwner, $barabanSet] = playControlsSet(GameContentService::GAME_BARABAN);
+it('lays the background choices inside the settings card of tug of war, the wheel and tickets', function (string $gameKey, string $path): void {
+    [$owner, $set] = playControlsSet($gameKey);
 
-    $tug = $this->actingAs($tugOwner)
-        ->get('/uz/games/tug-of-war/'.$tugSet->uuid)
+    $html = $this->actingAs($owner)
+        ->get('/uz/games/'.$path.'/'.$set->uuid)
         ->assertOk()
         ->getContent();
 
-    expect($tug)->toContain('game-bg-picker--inline')
-        ->and($tug)->toContain('data-game-bg-value="classroom"')
-        ->and($tug)->not->toContain('id="gameBgPanel"')
-        ->and(preg_match('/<button[^>]*data-game-bg-toggle/s', $tug))->toBe(0);
-
-    $baraban = $this->actingAs($barabanOwner)
-        ->get('/uz/games/baraban/'.$barabanSet->uuid)
-        ->assertOk()
-        ->getContent();
-
-    expect(preg_match('/<button[^>]*data-game-bg-toggle/s', $baraban))->toBe(1)
-        ->and($baraban)->toContain('id="gameBgPanel"');
-});
+    expect($html)->toContain('game-bg-picker--inline')
+        ->and($html)->toContain('data-game-bg-value="classroom"')
+        ->and($html)->not->toContain('id="gameBgPanel"')
+        ->and(preg_match('/<button[^>]*data-game-bg-toggle/s', $html))->toBe(0);
+})->with([
+    'tug of war' => [GameContentService::GAME_TUG_OF_WAR, 'tug-of-war'],
+    'wheel' => [GameContentService::GAME_BARABAN, 'baraban'],
+    'tickets' => [GameContentService::GAME_TICKETS, 'tickets'],
+]);
 
 it('opens the jeopardy builder preview above the question modal', function (): void {
     $owner = User::factory()->create();

@@ -402,7 +402,7 @@
 
         <div id="toastContainer" class="baraban-toast-stack" aria-live="polite"></div>
     </div>
-    <div class="view-controls" id="viewControls" role="group" aria-label="{{ __('baraban.view_controls') }}">
+    <div class="view-controls view-controls--card is-collapsed" id="viewControls" role="group" aria-label="{{ __('baraban.view_controls') }}">
         <div class="view-group view-group--primary">
             <button class="view-home-btn" id="homeBtn" type="button" aria-label="{{ __('baraban.view_home') }}" title="{{ __('baraban.view_home') }}">
                 <x-menu.icon name="home-solid" aria-hidden="true" />
@@ -453,25 +453,16 @@
             </div>
         </div>
 
-        <div class="view-controls-panel" id="viewControlsPanel" hidden>
-            <div class="view-group">
-                <button class="view-btn" id="zoomOutBtn" type="button" aria-label="{{ __('baraban.view_zoom_out') }}" title="{{ __('baraban.view_zoom_out') }}">
-                    <x-menu.icon name="minus" aria-hidden="true" />
-                </button>
-                <span class="view-label" id="zoomLabel">100%</span>
-                <button class="view-btn" id="zoomInBtn" type="button" aria-label="{{ __('baraban.view_zoom_in') }}" title="{{ __('baraban.view_zoom_in') }}">
-                    <x-menu.icon name="plus" aria-hidden="true" />
-                </button>
-                <button class="view-btn" id="fullscreenBtn" type="button" data-fullscreen-state="enter" aria-label="{{ __('baraban.view_fullscreen') }}" title="{{ __('baraban.view_fullscreen') }}">
-                    <x-menu.icon name="fullscreen-enter" class="fullscreen-icon fullscreen-icon--enter" aria-hidden="true" />
-                    <x-menu.icon name="fullscreen-exit" class="fullscreen-icon fullscreen-icon--exit" aria-hidden="true" />
-                </button>
-            </div>
+        <x-game.settings-card id="viewControlsPanel">
+            <x-game.settings-stepper tone="size" icon="magnifying-glass-plus" :label="__('game_shell.size')" value="100%" value-id="zoomLabel">
+                <x-slot:down id="zoomOutBtn" aria-label="{{ __('game_shell.zoom_out') }}" title="{{ __('game_shell.zoom_out') }}"></x-slot:down>
+                <x-slot:up id="zoomInBtn" aria-label="{{ __('game_shell.zoom_in') }}" title="{{ __('game_shell.zoom_in') }}"></x-slot:up>
+            </x-game.settings-stepper>
 
-            <div class="view-group view-group--background" role="group" aria-label="{{ __('game_background.title') }}">
-                @include('partials.game-background-picker', ['direction' => 'up'])
-            </div>
-        </div>
+            <x-game.settings-switch id="fullscreenBtn" tone="screen" icon="fullscreen-enter" :label="__('game_shell.fullscreen')" />
+
+            <x-game.settings-ground />
+        </x-game.settings-card>
     </div>
     <x-game.guest-gate :state="$playRecord['guest_gate'] ?? null" />
 </body>

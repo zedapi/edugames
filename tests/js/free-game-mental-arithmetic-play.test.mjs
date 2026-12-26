@@ -224,21 +224,21 @@ describe('mental arithmetic abacus mode across a reload', () => {
     });
 });
 
-async function finishWith(correct) {
-    const harness = await boot();
+async function finishWith(correct, { method = 'individual', stage = 1, storage = {} } = {}) {
+    const harness = await boot(storage);
 
-    harness.realm(`showStage(); runId = 1; session = { examples: new Array(10).fill({}), results: [], correctCount: ${correct}, method: 'individual', stage: 1, startAt: 0 }; finishSession(1);`);
+    harness.realm(`showStage(); runId = 1; session = { examples: new Array(10).fill({}), results: [], correctCount: ${correct}, method: '${method}', stage: ${stage}, startAt: 0 }; finishSession(1);`);
     await settle();
 
-    const text = (id) => harness.document.getElementById(id).textContent;
+    const { data, isOpen } = harness.results.resultWindow;
 
     return {
-        title: text('result-title'),
-        headline: text('result-percent'),
-        note: text('ma-summary-note'),
+        ...data,
+        harness,
+        isOpen,
         nextHidden: harness.document.getElementById('ma-next-stage-btn').hidden,
         passed: harness.realm('passedStages.includes(1)'),
-        againPrimary: harness.document.getElementById('ma-again-btn').classList.contains('restart-btn'),
+        againPrimary: harness.document.getElementById('ma-again-btn').classList.contains('game-result__action--main'),
     };
 }
 
@@ -246,12 +246,14 @@ describe('mental arithmetic stage result', () => {
     it('passes a stage at exactly 7 of 10 and offers the next one', async () => {
         const result = await finishWith(7);
 
+        assert.equal(result.isOpen, true);
         assert.equal(result.passed, true);
-        assert.equal(result.headline, '7 / 10');
+        assert.equal(result.score, '7 / 10');
         assert.equal(result.title, 'Stage 1 passed');
         assert.equal(result.nextHidden, false);
         assert.equal(result.againPrimary, false, 'Play again is primary while a next stage exists');
-        assert.match(result.note, /^Next: /);
+        assert.match(result.message, /^Next: /);
+        assert.equal(result.facts.level, null, 'a stage names its difficulty twice');
     });
 
     it('does not pass at 6 of 10 and states the pass mark', async () => {
@@ -261,6 +263,103 @@ describe('mental arithmetic stage result', () => {
         assert.equal(result.title, 'Stage 1 not passed yet');
         assert.equal(result.nextHidden, true);
         assert.equal(result.againPrimary, true, 'Play again is primary when there is no next stage');
-        assert.equal(result.note, 'You need at least 7 correct answers to pass.');
+        assert.equal(result.message, 'You need at least 7 correct answers to pass.');
+    });
+
+    it('takes the tone from the share of correct answers, and from nothing else in a class', async () => {
+        for (const [correct, tone] of [[10, 'won'], [7, 'won'], [6, 'finished'], [4, 'finished'], [3, 'lost'], [0, 'lost']]) {
+            assert.equal((await finishWith(correct)).tone, tone, `${correct} of 10`);
+        }
+
+        assert.equal((await finishWith(0, { method: 'group', stage: null })).tone, 'finished', 'a class');
+    });
+
+    it('shows no graded number after a class session, a record of this device included', async () => {
+        const { score, facts, message, harness } = await finishWith(0, { method: 'group', storage: { 'edugames:free-games:mental-arithmetic:high-score': '90' } });
+
+        assert.equal(score, null);
+        assert.equal(message, 'Shown 10 of 10');
+        harness.realm('applyPersonalBest({ score: 120 })');
+        assert.deepEqual([facts.points, facts.level, harness.results.resultWindow.data.facts.record], [null, null, null]);
+    });
+
+    it('leaves out a record that does not exist and names the difficulty of a session without a stage', async () => {
+        const { facts } = await finishWith(0, { stage: null });
+
+        assert.equal(facts.record, null);
+        assert.equal(facts.points, 0);
+        assert.match(facts.level, /^\d+ \/ 10$/);
+    });
+
+    it('saves a result with the count of its own session when the next one has begun', async () => {
+        const { harness } = await finishWith(7);
+        const sent = [];
+
+        globalThis.fetch = async (url, { body } = {}) => {
+            sent.push(body);
+
+            return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, rankings: [] }) };
+        };
+        harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0); session = { ...session, correctCount: 0 };");
+        for (let pass = 0; pass < 20; pass += 1) await settle();
+
+        assert.equal(sent.length, 1);
+        assert.match(String(sent[0] instanceof FormData ? JSON.stringify(Object.fromEntries(sent[0])) : sent[0]), /correct_count\W+7\b/);
+    });
+
+    it('sends the result of a session that began before the previous save was answered', async () => {
+        const { harness } = await finishWith(7);
+        const sent = [];
+        let answer;
+
+        globalThis.fetch = (url, { body } = {}) => {
+            sent.push(String(body instanceof FormData ? body.get('round_token') : JSON.parse(body).round_token));
+
+            return new Promise((resolve) => {
+                answer = () => resolve({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, rankings: [] }) });
+            });
+        };
+        const settleAll = async () => { for (let pass = 0; pass < 20; pass += 1) await settle(); };
+
+        harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0)");
+        await settleAll();
+        harness.realm("mentalRoundToken = 'round-2'");
+        answer();
+        await settleAll();
+        harness.realm('submitScore(10, 0)');
+        harness.realm('submitScore(10, 0)');
+        await settleAll();
+
+        assert.deepEqual(sent, ['round-1', 'round-2']);
+    });
+
+    it('keeps the answer to an earlier round out of the window of a later one', async () => {
+        const reply = (status, body) => async () => ({ ok: status === 200, status, text: async () => JSON.stringify(body) });
+        const answers = [
+            ['saved', reply(200, { ok: true, updated: true, rankings: [] }), (shown) => shown.badge],
+            ['refused', reply(503, {}), (shown) => shown.error],
+        ];
+
+        for (const [name, answer, read] of answers) {
+            for (const late of [false, true]) {
+                const { harness } = await finishWith(7);
+                const errorNode = harness.document.getElementById('ma-submit-error');
+                let asked = 0;
+
+                globalThis.fetch = async () => {
+                    asked += 1;
+                    if (late) harness.realm('session = { ...session }');
+
+                    return answer();
+                };
+                harness.realm("mentalRoundToken = 'round-1'; submitScore(10, 0)");
+                for (let pass = 0; pass < 20; pass += 1) await settle();
+
+                const shown = read({ badge: Boolean(harness.results.resultWindow.data.badge), error: Boolean(errorNode.textContent) });
+
+                assert.ok(asked > 0, `${name}: nothing was sent`);
+                assert.equal(shown, !late, `${name}, ${late ? 'a later round' : 'the same round'}`);
+            }
+        }
     });
 });

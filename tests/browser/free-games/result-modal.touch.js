@@ -8,10 +8,10 @@ const COOKIE_MODES = (process.env.FREE_GAMES_COOKIE_MODES || 'accept,keep').spli
 const CONTROL_TAP_TIMEOUT = 5_000;
 
 const GAMES = {
-    colors: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playColors },
-    memory: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playMemory },
-    flags: { restart: '#result-restart-btn', home: '#modal a.home-btn', play: playFlags },
-    'mental-arithmetic': { restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
+    colors: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playColors },
+    memory: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playMemory },
+    flags: { modal: '#resultWindow', restart: '#result-restart-btn', home: '#result-games-link', play: playFlags },
+    'mental-arithmetic': { modal: '#resultWindow', restart: '#ma-again-btn', home: '#ma-to-settings-btn', play: playMentalArithmetic },
 };
 
 async function openGame(page, game, cookieMode) {
@@ -128,18 +128,19 @@ async function driveUntilResult(page, game, step, budgetMs = 120_000) {
 
 async function isModalOpen(page) {
     return page.evaluate(() => {
-        const modal = document.querySelector('#modal');
-        return Boolean(modal && modal.classList.contains('is-open'));
+        const result = document.querySelector('#resultWindow');
+
+        return result ? !result.hidden : Boolean(document.querySelector('#modal.is-open'));
     });
 }
 
 async function waitForResultModal(page) {
-    await expect(page.locator('#modal')).toHaveClass(/is-open/, { timeout: 30_000 });
+    await expect.poll(() => isModalOpen(page), { timeout: 30_000 }).toBe(true);
 }
 
-async function probe(page, actionSelectors) {
-    return page.evaluate((selectors) => {
-        const modal = document.querySelector('#modal');
+async function probe(page, modalSelector, actionSelectors) {
+    return page.evaluate(({ modalSelector: root, selectors }) => {
+        const modal = document.querySelector(root);
         const modalStyle = getComputedStyle(modal);
         const box = (element) => {
             const rect = element.getBoundingClientRect();
@@ -206,7 +207,7 @@ async function probe(page, actionSelectors) {
                 };
             }),
         };
-    }, actionSelectors);
+    }, { modalSelector, selectors: actionSelectors });
 }
 
 for (const cookieMode of COOKIE_MODES) {
@@ -221,7 +222,7 @@ for (const cookieMode of COOKIE_MODES) {
                 await waitForResultModal(page);
 
                 const homeSelector = config.home;
-                const diagnostics = await probe(page, [config.restart, homeSelector]);
+                const diagnostics = await probe(page, config.modal ?? '#modal', [config.restart, homeSelector]);
                 const diagnosticsPath = testInfo.outputPath(`${game}-${cookieMode}-modal-state.json`);
                 await writeFile(diagnosticsPath, JSON.stringify(diagnostics, null, 2), 'utf8');
                 await testInfo.attach(`${game}-${cookieMode}-modal-state.json`, {
@@ -248,7 +249,7 @@ for (const cookieMode of COOKIE_MODES) {
 
                 await page.locator(homeSelector).tap({ trial: true });
                 await page.locator(config.restart).tap();
-                await expect(page.locator('#modal')).not.toHaveClass(/is-open/);
+                await expect.poll(() => isModalOpen(page)).toBe(false);
 
                 expect(pageErrors, 'no uncaught page errors').toEqual([]);
             });

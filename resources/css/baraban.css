@@ -1,5 +1,7 @@
+@import '../../public/fonts/app-onest/fonts.css';
 @import '../css/components/game-view-controls.css';
 @import '../css/components/game-play-topbar.css';
+@import '../css/components/game-settings-panel.css';
 
 :root {
     color-scheme: light;
@@ -30,17 +32,7 @@
     --baraban-radius-lg: 16px;
     --baraban-radius-md: 12px;
     --baraban-radius-sm: 10px;
-    --baraban-font: "Onest", "Segoe UI", sans-serif;
-    /* One size for every fixed bottom control, including the shared background
-       picker trigger, so nothing in that cluster reads as a different control. */
-    --baraban-control-size: 44px;
-    --baraban-control-radius: 13px;
-    --game-bg-trigger-size: var(--baraban-control-size);
-    --game-bg-trigger-radius: var(--baraban-control-radius);
-    --baraban-control-surface: rgba(255, 255, 255, 0.72);
-    --baraban-control-border: rgba(255, 255, 255, 0.6);
-    --baraban-control-text: #465fff;
-    --baraban-control-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05);
+    --baraban-font: "Segoe UI", sans-serif;
     /* The empty wheel plate is canvas-drawn light in both themes, so text on it
        keeps light-theme colours; html.dark must not override these two. */
     --baraban-on-plate: #101828;
@@ -77,12 +69,6 @@ html.dark {
     --baraban-shadow: 0 28px 90px rgba(0, 0, 0, 0.36);
     --baraban-shadow-soft: 0 18px 40px rgba(0, 0, 0, 0.28);
     --baraban-shadow-modal: 0 24px 54px rgba(0, 0, 0, 0.42);
-    --baraban-control-surface: rgba(15, 27, 48, 0.94);
-    --baraban-control-border: rgba(148, 163, 184, 0.18);
-    --baraban-control-text: #dbeafe;
-    --baraban-control-shadow:
-        0 14px 34px rgba(0, 0, 0, 0.32),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05);
     --baraban-glass: rgba(15, 27, 48, 0.6);
     --baraban-glass-strong: rgba(15, 27, 48, 0.74);
     --baraban-glass-border: rgba(148, 163, 184, 0.16);
@@ -375,7 +361,7 @@ svg path[fill="currentColor"] {
 .baraban-spin-button {
     position: absolute;
     inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%);
+    translate: -50% -50%;
     width: 72px;
     height: 72px;
     padding: 0;
@@ -1847,6 +1833,7 @@ html.dark .baraban-question-footer {
     background: rgba(248, 250, 252, 0.72);
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
+    animation: barabanCheckingIn 0.12s ease 0.18s backwards;
 }
 
 html.dark .baraban-question-checking {
@@ -1881,6 +1868,12 @@ html.dark .baraban-question-checking {
     animation: barabanSpin 0.72s linear infinite;
 }
 
+@keyframes barabanCheckingIn {
+    from {
+        opacity: 0;
+    }
+}
+
 .baraban-btn.is-loading {
     cursor: progress;
 }
@@ -1890,9 +1883,6 @@ html.dark .baraban-question-checking {
     --gvc-offset-bottom: calc(var(--gvc-consent-clearance) + max(12px, env(safe-area-inset-bottom)));
     --gvc-size: 44px;
     --gvc-size-sm: 44px;
-    /* The picker sits in the settings panel, which wraps onto its own row below
-       640px, so the sheet has to clear two control rows rather than one. */
-    --game-bg-sheet-offset: calc(var(--gvc-offset-bottom) + (var(--gvc-size) * 2) + var(--gvc-gap) + 8px);
 }
 
 /* Dialogs render inside .baraban-app, whose own stacking context caps their
@@ -2377,9 +2367,7 @@ body.baraban-modal-open .view-controls {
 
     /* Zoom scales the stage, which flow mode deliberately does not transform, so
        the control would be inert here. Fullscreen stays. */
-    #zoomOutBtn,
-    #zoomInBtn,
-    .view-label {
+    .view-controls--card .view-group--zoom {
         display: none;
     }
 
@@ -2608,6 +2596,7 @@ body.baraban-modal-open .view-controls {
     .baraban-option,
     .baraban-modal__dialog,
     .baraban-question-feedback,
+    .baraban-question-checking,
     .baraban-question-checking__spinner {
         transition: none !important;
         animation: none !important;

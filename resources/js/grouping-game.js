@@ -2,8 +2,9 @@ import '../css/guest-gate.css';
 import '../css/grouping-game.css';
 import { goHomeOrBack } from './lib/home-nav.js';
 import { renderRich } from './lib/render-rich.js';
-import { trapDialogFocus } from './lib/modal-focus.js';
-import { ignoreEarlyPresses } from './lib/result-window.js';
+import { bindPressFeedback } from './lib/press-feedback.js';
+import { createResultWindow } from './lib/result-window.js';
+import { bindFullscreenSwitch, createSettingsCard, setSwitch } from './lib/settings-card.js';
 import { isCsrfMismatch, sendWithCsrfRetry } from './lib/csrf-session.js';
 import './lib/play-record.js';
 
@@ -19,6 +20,9 @@ const shuffle = (items) => {
 };
 
 const CHECK_TIMEOUT_MS = 15000;
+const OPEN_DELAY_MS = 450;
+const CHECK_BUTTON = '.gg-check';
+const BOARD_CONTROLS = '.gg-card, .is-receiving :is(.gg-tile, .gg-group):not(.is-own)';
 const DRAG_SLOP = 6;
 const SCROLL_SLOP = 10;
 const HOLD_MS = 200;
@@ -90,11 +94,10 @@ class GroupingGame {
         this.round = 0;
         this.pointerDrag = null;
         this.suppressClickUntil = 0;
-        this.releaseModalFocus = null;
-        this.modalOpenedAt = 0;
+        this.ending = false;
         this.won = false;
-        this.viewControlsOpen = false;
-        this.viewPanelHideTimer = null;
+        this.settingsCard = null;
+        this.resultWindow = null;
         this.notice = null;
         this.layoutFrame = null;
         this.nodes = {
@@ -107,7 +110,6 @@ class GroupingGame {
             mistakes: root.querySelector('[data-mistakes]'),
             remaining: root.querySelector('[data-remaining]'),
             live: root.querySelector('[data-live]'),
-            modal: root.querySelector('[data-modal]'),
             empty: root.querySelector('[data-empty]'),
             actions: root.querySelector('[data-actions]'),
             note: root.querySelector('[data-note]'),
@@ -119,9 +121,6 @@ class GroupingGame {
             returnSelected: root.querySelector('[data-return-selected]'),
             pool: root.querySelector('[data-pool]'),
             stage: root.querySelector('[data-stage]'),
-            viewControls: root.querySelector('[data-view-controls]'),
-            viewSettings: root.querySelector('[data-view-settings]'),
-            viewPanel: root.querySelector('[data-view-panel]'),
         };
         this.iconTemplates = new Map(
             [...root.querySelectorAll('[data-icon-template]')]
@@ -136,11 +135,8 @@ class GroupingGame {
     }
 
     init() {
-        this.bindViewControls();
-        this.bindFullscreen();
-        this.bindSound();
+        this.bindSettings();
         this.root.querySelector('[data-home]')?.addEventListener('click', () => goHomeOrBack(this.root.dataset.homeUrl));
-        this.setViewControlsOpen(false);
 
         if (this.groups.length < 2 || this.elements.length < 2) {
             this.nodes.stage?.setAttribute('hidden', 'hidden');
@@ -162,10 +158,12 @@ class GroupingGame {
 
     bindControls() {
         this.root.querySelector('[data-restart]')?.addEventListener('click', () => this.restart());
-        const { modal } = this.nodes;
-        if (modal) ignoreEarlyPresses(modal, () => (modal.hidden ? Infinity : performance.now() - this.modalOpenedAt));
+        this.resultWindow = createResultWindow(this.root.querySelector('.game-result'), {
+            confetti: true,
+            onClose: () => this.nodes.check.focus({ preventScroll: true }),
+        });
         this.root.querySelector('[data-play-again]')?.addEventListener('click', () => this.playAgain());
-        this.root.querySelector('[data-modal-close]')?.addEventListener('click', () => this.closeModal());
+        this.bindPresses();
         this.nodes.check?.addEventListener('click', () => {
             if (this.won) this.playAgain();
             else void this.checkAnswers();
@@ -182,82 +180,41 @@ class GroupingGame {
                 if (this.pointerDrag?.active && event.cancelable) event.preventDefault();
             }, { passive: false });
         });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.nodes.modal && !this.nodes.modal.hidden) this.closeModal();
-            else if (event.key === 'Escape' && this.viewControlsOpen) this.setViewControlsOpen(false);
-        });
     }
 
-    bindViewControls() {
-        this.nodes.viewSettings?.addEventListener('click', (event) => {
-            event.stopPropagation();
-            this.setViewControlsOpen(!this.viewControlsOpen);
+    bindSettings() {
+        const sound = this.root.querySelector('[data-sound]');
+
+        this.settingsCard = createSettingsCard({
+            cluster: this.root.querySelector('[data-view-controls]'),
+            toggle: this.root.querySelector('[data-view-settings]'),
+            panel: this.root.querySelector('[data-view-panel]'),
+            keepsOpen: '.gg-card, .gg-tile, .gg-group',
         });
-
-        this.nodes.viewPanel?.addEventListener('click', (event) => event.stopPropagation());
-
-        document.addEventListener('click', (event) => {
-            if (!this.viewControlsOpen) return;
-            if (!this.nodes.viewControls?.contains(event.target)) this.setViewControlsOpen(false);
-        });
-    }
-
-    setViewControlsOpen(open) {
-        this.viewControlsOpen = Boolean(open);
-        this.nodes.viewSettings?.setAttribute('aria-expanded', this.viewControlsOpen ? 'true' : 'false');
-        this.nodes.viewPanel?.setAttribute('aria-hidden', this.viewControlsOpen ? 'false' : 'true');
-        window.clearTimeout(this.viewPanelHideTimer);
-
-        if (this.viewControlsOpen) {
-            if (this.nodes.viewPanel) this.nodes.viewPanel.hidden = false;
-            // The first frame latches the collapsed styles, so the reveal animates.
-            window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-                if (!this.viewControlsOpen) return;
-                this.nodes.viewControls?.classList.add('is-open');
-                this.nodes.viewControls?.classList.remove('is-collapsed');
-            }));
-
-            return;
-        }
-
-        this.nodes.viewControls?.classList.remove('is-open');
-        this.nodes.viewControls?.classList.add('is-collapsed');
-        this.viewPanelHideTimer = window.setTimeout(() => {
-            if (!this.viewControlsOpen && this.nodes.viewPanel) this.nodes.viewPanel.hidden = true;
-        }, 320);
-    }
-
-    bindFullscreen() {
-        this.root.querySelector('[data-fullscreen]')?.addEventListener('click', async () => {
-            try {
-                if (document.fullscreenElement) await document.exitFullscreen();
-                else await document.documentElement.requestFullscreen();
-            } catch {
-                return;
-            }
-        });
-        document.addEventListener('fullscreenchange', () => {
-            const button = this.root.querySelector('[data-fullscreen]');
-            const active = Boolean(document.fullscreenElement);
-            const label = active ? this.labels.exit_fullscreen : this.labels.fullscreen;
-
-            if (button) button.dataset.fullscreenState = active ? 'exit' : 'enter';
-            button?.setAttribute('aria-label', label);
-            button?.setAttribute('title', label);
-            this.scheduleLayout();
-        });
-    }
-
-    bindSound() {
-        this.root.querySelector('[data-sound]')?.addEventListener('click', (event) => {
+        bindFullscreenSwitch(this.root.querySelector('[data-fullscreen]'), { onChange: () => this.scheduleLayout() });
+        sound?.addEventListener('click', () => {
             this.sound = !this.sound;
-            const label = this.sound ? this.labels.sound_on : this.labels.sound_off;
-
-            event.currentTarget.dataset.soundState = this.sound ? 'on' : 'off';
-            event.currentTarget.setAttribute('aria-pressed', this.sound ? 'true' : 'false');
-            event.currentTarget.setAttribute('aria-label', label);
-            event.currentTarget.setAttribute('title', label);
+            setSwitch(sound, this.sound);
         });
+    }
+
+    bindPresses() {
+        const { stage, actions } = this.nodes;
+        const swallowWhen = (node, still) => node.addEventListener('click', (event) => {
+            if (still()) event.stopImmediatePropagation();
+        }, true);
+
+        swallowWhen(stage, () => this.isLocked() || Date.now() < this.suppressClickUntil);
+        swallowWhen(actions, () => this.isLocked());
+        [stage, actions].forEach((node) => node.addEventListener('keydown', (event) => {
+            if (event.repeat && event.key === 'Enter') event.preventDefault();
+        }));
+        bindPressFeedback(stage, BOARD_CONTROLS);
+        bindPressFeedback(actions, CHECK_BUTTON);
+    }
+
+    isLocked() {
+        return this.checking || this.ending;
     }
 
     restart() {
@@ -268,8 +225,9 @@ class GroupingGame {
         this.selectedId = null;
         this.checking = false;
         this.notice = null;
+        this.ending = false;
         this.won = false;
-        this.closeModal(false);
+        this.resultWindow?.close();
         this.renderGroups();
         this.renderCards(shuffle(this.elements));
         this.updateInterface();
@@ -330,7 +288,7 @@ class GroupingGame {
         node.dataset.groupKey = String(group.key || '');
         node.dataset.tone = TONES.includes(group.color) ? group.color : TONES[0];
         node.addEventListener('click', (event) => {
-            if (Date.now() < this.suppressClickUntil || event.target.closest('.gg-card')) return;
+            if (event.target.closest('.gg-card')) return;
             if (this.selectedId !== null) this.moveCard(this.selectedId, node.dataset.groupKey);
             else if (!this.isReady()) this.showNotice('start');
         });
@@ -462,15 +420,7 @@ class GroupingGame {
             status.className = 'gg-card__status';
             status.setAttribute('aria-hidden', 'true');
             card.append(status);
-            card.addEventListener('click', (event) => {
-                if (Date.now() < this.suppressClickUntil) {
-                    event.preventDefault();
-
-                    return;
-                }
-
-                this.selectCard(Number(element.id));
-            });
+            card.addEventListener('click', () => this.selectCard(Number(element.id)));
             card.addEventListener('contextmenu', (event) => {
                 if (this.pointerDrag?.card === card) event.preventDefault();
             });
@@ -489,7 +439,7 @@ class GroupingGame {
 
     bindPointerDrag(card, id) {
         card.addEventListener('pointerdown', (event) => {
-            if (!event.isPrimary || this.checking) return;
+            if (!event.isPrimary || this.isLocked()) return;
             if (event.pointerType === 'mouse' && event.button !== 0) return;
 
             this.cleanupPointerDrag();
@@ -697,7 +647,7 @@ class GroupingGame {
     }
 
     selectCard(id) {
-        if (this.checking) return;
+        if (this.isLocked()) return;
 
         this.selectedId = this.selectedId === id ? null : id;
         this.notice = null;
@@ -707,7 +657,7 @@ class GroupingGame {
     }
 
     moveCard(id, groupKey) {
-        if (this.checking || !this.groups.some((group) => String(group.key) === String(groupKey))) return;
+        if (this.isLocked() || !this.groups.some((group) => String(group.key) === String(groupKey))) return;
 
         const card = this.cardFor(id);
         const zone = [...this.nodes.groups.children]
@@ -729,7 +679,7 @@ class GroupingGame {
     }
 
     returnToPool(id) {
-        if (this.checking || !this.assignments.has(id)) return;
+        if (this.isLocked() || !this.assignments.has(id)) return;
 
         const card = this.cardFor(id);
         if (!card) return;
@@ -763,7 +713,6 @@ class GroupingGame {
     }
 
     clearResult(id, card) {
-        this.closeModal(false);
         if (!this.results.delete(id)) return;
 
         this.won = false;
@@ -775,8 +724,7 @@ class GroupingGame {
     }
 
     async checkAnswers() {
-        const solved = this.results.size === this.elements.length && [...this.results.values()].every(Boolean);
-        if (this.checking || solved) return;
+        if (this.isLocked()) return;
 
         if (this.assignments.size !== this.elements.length) {
             this.showNotice('assign_all');
@@ -823,6 +771,7 @@ class GroupingGame {
         });
 
         const allCorrect = correctCount === this.elements.length;
+        this.ending = allCorrect;
         this.applyResults();
         this.updateInterface();
         this.root.querySelector('.gg-card.is-incorrect')?.scrollIntoView({ block: 'end' });
@@ -835,11 +784,8 @@ class GroupingGame {
 
         if (allCorrect) {
             setTimeout(() => {
-                const stillComplete = round === this.round
-                    && this.results.size === this.elements.length
-                    && [...this.results.values()].every(Boolean);
-                if (stillComplete) this.openModal();
-            }, 450);
+                if (round === this.round) this.finish();
+            }, OPEN_DELAY_MS);
         }
     }
 
@@ -1053,27 +999,16 @@ class GroupingGame {
         oscillator.addEventListener('ended', () => void context.close());
     }
 
-    openModal() {
-        if (!this.nodes.modal.hidden) return;
-
+    finish() {
+        this.ending = false;
         this.won = true;
         this.updateControls();
-        this.nodes.modal.hidden = false;
-        this.modalOpenedAt = performance.now();
-        this.releaseModalFocus = trapDialogFocus(this.nodes.modal.querySelector('[role="dialog"]'), {
-            onEscape: () => this.closeModal(),
+        this.settingsCard.setOpen(false);
+        this.resultWindow.open({
+            tone: 'won',
+            title: this.labels.complete_title,
+            message: this.labels.complete_text,
         });
-    }
-
-    closeModal(restoreFocus = true) {
-        if (!this.nodes.modal || this.nodes.modal.hidden) return;
-
-        this.nodes.modal.hidden = true;
-
-        if (typeof this.releaseModalFocus === 'function') {
-            this.releaseModalFocus(restoreFocus);
-            this.releaseModalFocus = null;
-        }
     }
 }
 

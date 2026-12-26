@@ -88,7 +88,7 @@ async function openBoard(page, { dark = false, probes = () => ({ status: 200, bo
             }
 
             if (url.pathname.includes('/probes')) {
-                const { status, body } = probes(request.method(), calls.filter((call) => call.name === name).length);
+                const { status, body } = probes(request.method(), calls.filter((call) => call.name === name).length, request.postDataJSON());
 
                 return route.fulfill(json(status, body));
             }
@@ -123,7 +123,12 @@ async function readAloud(page, recognizer) {
     await expect(page.locator('.sread-countdown--listening')).toBeHidden();
 }
 
-const dialog = (page) => page.locator('.sread-dialog--result');
+const dialog = (page) => page.locator('#speedReadingResult');
+const steady = (page) => page.waitForFunction(() => {
+    const root = document.querySelector('#speedReadingResult');
+
+    return ! root.hidden && root.querySelector('.game-result__window').getAnimations().every((move) => move.playState === 'finished');
+});
 const inside = (page, locator) => locator.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -142,15 +147,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }
 
                 recognizer.commit(WORDS.length);
 
-                await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50', { timeout: 4_000 });
-                expect(await inside(page, dialog(page).locator('.sread-result__headline-value'))).toBe(true);
-                for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+                await expect(dialog(page).locator('[data-result-score]')).toHaveText('50', { timeout: 4_000 });
+                await steady(page);
+                expect(await inside(page, dialog(page).locator('[data-result-score]'))).toBe(true);
+                for (const button of await dialog(page).locator('.game-result__action:visible').all()) {
                     expect(await inside(page, button)).toBe(true);
                 }
 
-                const grounds = await dialog(page).locator('.sread-button:visible').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+                const grounds = await dialog(page).locator('.game-result__action:visible').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
                 expect(grounds).toHaveLength(3);
-                expect(grounds[2]).not.toBe(grounds[1]);
+                expect(grounds[0]).not.toBe(grounds[1]);
+                expect(grounds[2]).toBe(grounds[1]);
                 expect(await dialog(page).evaluate((node) => [...node.querySelectorAll('*')].filter((child) => child.scrollWidth > child.clientWidth + 1 && getComputedStyle(child).display !== 'inline').map((child) => child.className))).toEqual([]);
                 expect(calls.map((call) => call.name)).toEqual(['start', 'token', 'clock', 'clock', 'release', 'probes']);
                 expect(calls.filter((call) => call.name === 'clock').map((call) => call.body.event)).toEqual(['begin', 'end']);
@@ -162,7 +169,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }
 
                 recognizer.commit(WORDS.length - 1);
 
-                await expect(dialog(page).locator('.sread-result__headline-value')).toBeVisible({ timeout: 4_000 });
+                await expect(dialog(page).locator('[data-result-score]')).toBeVisible({ timeout: 4_000 });
                 expect(calls.at(-1).body.marks).toHaveLength(WORDS.length - 1);
             });
 
@@ -173,7 +180,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }
                 await page.getByRole('button', { name: "O'qishni tugatish" }).click();
 
                 await expect(dialog(page).getByText("Birorta so'z eshitilmadi")).toBeVisible();
-                await expect(dialog(page).locator('.sread-result__headline-value')).toBeHidden();
+                await expect(dialog(page).locator('[data-result-score]')).toBeHidden();
+                await steady(page);
                 expect(await inside(page, dialog(page).getByRole('button', { name: 'Qaytadan' }))).toBe(true);
                 expect(calls.some((call) => call.name === 'probes')).toBe(false);
             });
@@ -189,12 +197,13 @@ test.describe('the smallest phone', () => {
         await readAloud(page, recognizer);
         recognizer.commit(WORDS.length);
 
-        const value = dialog(page).locator('.sread-result__headline-value');
+        const value = dialog(page).locator('[data-result-score]');
         await expect(value).toHaveText('50', { timeout: 4_000 });
-        await expect(dialog(page).locator('[data-sread-time-is-limit]')).toBeVisible();
+        await expect(dialog(page).locator('[data-sread-line="limit"]')).toBeVisible();
+        await steady(page);
         expect(await inside(page, value)).toBe(true);
 
-        for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+        for (const button of await dialog(page).locator('.game-result__action:visible').all()) {
             expect(await inside(page, button)).toBe(true);
         }
     });
@@ -209,19 +218,19 @@ test.describe('after the reading', () => {
         });
         await readAloud(page, recognizer);
         recognizer.commit(WORDS.length);
-        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50', { timeout: 4_000 });
+        await expect(dialog(page).locator('[data-result-score]')).toHaveText('50', { timeout: 4_000 });
 
         const third = page.locator('.sread-word').nth(2);
         const correct = await third.evaluate((node) => getComputedStyle(node).backgroundColor);
 
         for (const end of ['Bekor qilish', 'Saqlash']) {
-            await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click();
+            await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ delay: 300 });
             await expect(dialog(page)).toBeHidden();
             await page.locator('.sread-review').getByRole('button', { name: 'Xato' }).click();
             await third.click();
             expect(await third.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe(correct);
             await page.locator('.sread-controls').getByRole('button', { name: end }).click();
-            await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText(end === 'Saqlash' ? '60' : '50');
+            await expect(dialog(page).locator('[data-result-score]')).toHaveText(end === 'Saqlash' ? '60' : '50');
         }
 
         const saved = calls.filter((call) => call.method === 'PATCH');
@@ -239,9 +248,9 @@ test.describe('after the reading', () => {
         const resend = dialog(page).getByRole('button', { name: 'Qayta yuborish' });
         await expect(resend).toBeVisible({ timeout: 4_000 });
         await expect(resend).toBeFocused();
-        await resend.click();
+        await resend.click({ delay: 300 });
 
-        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+        await expect(dialog(page).locator('[data-result-score]')).toHaveText('50');
         expect(calls.filter((call) => call.name === 'clock')).toHaveLength(2);
     });
 
@@ -302,7 +311,12 @@ test.describe('a key or a press that was meant for something else', () => {
         await expect(dialog(page)).toBeHidden();
         await expect(page.getByText('belgilar saqlanmaydi')).toBeHidden();
         await page.locator('[role="alertdialog"]:visible [data-modal-cancel]').click();
-        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+        await expect(dialog(page).locator('[data-result-score]')).toHaveText('50');
+        await page.waitForTimeout(150);
+        await expect(dialog(page).locator('[data-result-main]')).toBeFocused();
+        await dialog(page).locator('[data-result-close]').click({ delay: 300 });
+        await expect(dialog(page)).toBeHidden();
+        expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
     });
 
     test('a key pressed as the result opens does not throw the reading away', async ({ page }) => {
@@ -310,7 +324,7 @@ test.describe('a key or a press that was meant for something else', () => {
         await readAloud(page, recognizer);
         await page.evaluate(() => {
             new MutationObserver((list, observer) => {
-                const primary = document.querySelector('.sread-dialog--result [data-sread-primary]');
+                const primary = document.querySelector('#speedReadingResult [data-result-main]');
 
                 if (document.activeElement === primary) {
                     observer.disconnect();
@@ -319,12 +333,14 @@ test.describe('a key or a press that was meant for something else', () => {
                 }
             }).observe(document.body, { subtree: true, childList: true, attributes: true });
         });
+        await page.keyboard.down('Space');
         recognizer.commit(WORDS.length);
         await expect(dialog(page)).toBeVisible({ timeout: 4_000 });
-        await page.keyboard.press('Space');
+        await page.keyboard.down('Space');
+        await page.keyboard.up('Space');
         await expect(dialog(page)).toBeVisible();
         await page.waitForTimeout(350);
-        await expect(dialog(page).locator('.sread-result__headline-value')).toHaveText('50');
+        await expect(dialog(page).locator('[data-result-score]')).toHaveText('50');
 
         await page.keyboard.press('Enter');
         await expect(dialog(page)).toBeHidden();
@@ -370,7 +386,7 @@ test('a correction that was not saved says so beside its button', async ({ page 
     });
     await readAloud(page, recognizer);
     recognizer.commit(WORDS.length);
-    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ timeout: 4_000 });
+    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ delay: 300, timeout: 4_000 });
     await expect(page.locator('.sread-review [aria-pressed="true"]')).toBeFocused();
     await page.locator('.sread-controls').getByRole('button', { name: 'Saqlash' }).click();
 
@@ -407,15 +423,51 @@ for (const [width, height] of [[568, 320], [592, 304]]) {
         await readAloud(page, recognizer);
         recognizer.commit(WORDS.length);
 
-        const value = dialog(page).locator('.sread-result__headline-value');
+        const value = dialog(page).locator('[data-result-score]');
         await expect(value).toHaveText('50', { timeout: 4_000 });
+        await steady(page);
         expect(await inside(page, value)).toBe(true);
-        for (const button of await dialog(page).locator('.sread-button:visible').all()) {
+        for (const button of await dialog(page).locator('.game-result__action:visible').all()) {
             expect(await inside(page, button)).toBe(true);
             expect(await button.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
         }
     });
 }
+
+test('a tapped reading shows its own numbers, and starting again leaves nothing of it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { calls } = await openBoard(page, {
+        probes: (method, attempt, { marks }) => {
+            const wrong = marks.filter((mark) => mark.state === 'error').length;
+
+            return { status: 200, body: { data: { ...RESULT, words_read: marks.length, correct_count: marks.length - wrong, errors_count: wrong, elapsed_seconds: 65, probe_id: null } } };
+        },
+    });
+    await page.locator('.game-setup__start').click();
+    const words = page.locator('.sread-word');
+    await expect(words.first()).toBeEnabled({ timeout: 8_000 });
+    await words.first().click();
+    expect(await words.first().evaluate((node) => node.getAnimations().some((move) => move.effect.getKeyframes().some((frame) => frame.scale === '0.93')))).toBe(true);
+    await page.locator('.sread-controls .sread-button--error').click();
+
+    for (let index = 2; index < WORDS.length; index += 1) {
+        await words.nth(index).click();
+    }
+
+    await expect(dialog(page)).toHaveAttribute('data-tone', 'won');
+    await expect(dialog(page).locator('[data-result-main]')).toBeFocused();
+    const fact = (name) => dialog(page).locator(`[data-result-fact="${name}"]`);
+    expect(await Promise.all(['words', 'correct', 'errors', 'time'].map((name) => fact(name).textContent()))).toEqual(['15 / 15', '14', '1', '1:05 / 0:30']);
+    await expect(dialog(page).locator('[data-result-detail]')).toBeHidden();
+    expect(calls.map((call) => call.name)).toEqual(['start', 'clock', 'probes']);
+
+    await dialog(page).locator('[data-result-main]').click({ delay: 300 });
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator('.sread-word--correct, .sread-word--error')).toHaveCount(0);
+    await page.locator('.game-setup__cancel').click();
+    await expect(page.locator('.game-setup__start')).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+});
 
 test('the keyboard walks a tapped reading word by word', async ({ page }) => {
     await openBoard(page);
@@ -432,13 +484,19 @@ test('the keyboard walks a tapped reading word by word', async ({ page }) => {
     }
 
     await expect(page.locator('.sread-word--correct')).toHaveCount(4);
+    await expect(page.locator('[data-sread-index="4"]')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(page.locator('[data-sread-index="5"]')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    expect(await page.locator('.sread-word--correct').count()).toBe(5);
 });
 
 test('an error is told from a right word without its colour', async ({ page }) => {
     const { recognizer } = await openBoard(page);
     await readAloud(page, recognizer);
     recognizer.commit(WORDS.length);
-    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ timeout: 4_000 });
+    await dialog(page).getByRole('button', { name: 'Belgilarni tekshirish' }).click({ delay: 300, timeout: 4_000 });
     await page.locator('.sread-review').getByRole('button', { name: 'Xato' }).click();
     await page.locator('.sread-word').nth(2).click();
 

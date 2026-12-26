@@ -63,13 +63,11 @@ return [
         'back' => 'Zurück',
         'home' => 'Startseite',
         'settings' => 'Ansichtseinstellungen',
-        'zoom_in' => 'Vergrößern',
-        'zoom_out' => 'Verkleinern',
-        'fullscreen' => 'Vollbild',
-        'fullscreen_exit' => 'Vollbild verlassen',
         'close' => 'Schließen',
         'open_ticket' => 'Ticket öffnen',
         'questions_count' => ':count Fragen',
+        'finished_title' => 'Alle Tickets geöffnet',
+        'finished_text' => 'In der nächsten Runde sind alle Tickets wieder da.',
     ],
 
     'validation' => [

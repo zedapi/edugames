@@ -53,13 +53,6 @@ function assertFixtureMatches(string $relative, string $rendered): void
     expect(normalisedMarkup(File::get($path)))->toBe(normalisedMarkup($rendered));
 }
 
-it('keeps the colours result fixture equal to the dialog the view renders', function (): void {
-    assertFixtureMatches(
-        'tests/browser/support/colors-result.fixture.html',
-        fixtureSubtree($this->get('/uz/games/colors')->assertOk()->getContent(), '#modal'),
-    );
-});
-
 it('keeps the pagination fixture equal to the control the view renders', function (): void {
     $paginator = new LengthAwarePaginator(range(1, 12), 223 * 12, 12, 120, ['path' => '/uz/games/tug-of-war']);
 

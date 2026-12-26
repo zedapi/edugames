@@ -250,7 +250,7 @@ return [
         'draw' => 'Draw',
         'aborted' => 'Game cancelled',
         'rating_counting' => 'Counting your rating...',
-        'rating_was' => 'was :rating',
+        'rating_change' => 'Change',
         'rating_none' => 'This game does not change your rating.',
         'rating_casual' => 'Friendly game, so your rating stays the same.',
         'rating_none_aborted' => 'No rating change.',

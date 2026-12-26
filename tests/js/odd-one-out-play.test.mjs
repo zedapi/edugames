@@ -168,6 +168,8 @@ describe('Odd One Out play: the end-of-round review', () => {
         const review = new context.Play();
         review.labels = { reviewOdd: 'Odd', reviewPicked: 'Picked' };
         review.misses = misses;
+        review.questions = misses;
+        review.score = 0;
         review.renderReview();
 
         const images = (item) => item.children.flatMap((p) => p.children).filter((n) => n.tagName === 'IMG').map((n) => n.src);

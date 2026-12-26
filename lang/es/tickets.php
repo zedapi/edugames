@@ -63,13 +63,11 @@ return [
         'back' => 'Atrás',
         'home' => 'Inicio',
         'settings' => 'Ajustes de vista',
-        'zoom_in' => 'Acercar',
-        'zoom_out' => 'Alejar',
-        'fullscreen' => 'Pantalla completa',
-        'fullscreen_exit' => 'Salir de pantalla completa',
         'close' => 'Cerrar',
         'open_ticket' => 'Abrir boleto',
         'questions_count' => ':count preguntas',
+        'finished_title' => 'Todos los boletos abiertos',
+        'finished_text' => 'Al jugar otra vez, todos los boletos vuelven al tablero.',
     ],
 
     'validation' => [
