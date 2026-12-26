@@ -77,7 +77,7 @@ test('game and result dialog at five sizes in both themes', async ({ browser }) 
             }
             await a.page.locator('.chess-play__actions .chess-btn--danger').click();
             await a.page.locator('dialog[open] [data-confirm]').click();
-            await a.page.waitForSelector('dialog.chess-result[open]');
+            await a.page.waitForSelector('#chessResult:not([hidden])');
             await a.page.waitForTimeout(400);
             await shoot(a.page, 'result', width, height, theme);
             await a.context.close();

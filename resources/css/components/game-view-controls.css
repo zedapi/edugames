@@ -22,7 +22,6 @@
 
   --gvc-surface: rgba(248, 250, 252, 0.94);
   --gvc-surface-strong: rgba(248, 250, 252, 0.98);
-  --gvc-surface-hover: rgba(224, 242, 254, 0.96);
   --gvc-border: rgba(226, 232, 240, 0.92);
   --gvc-border-strong: rgba(186, 230, 253, 0.96);
   --gvc-fg: #0369a1;
@@ -40,9 +39,6 @@
   --gvc-on-surface: rgba(254, 226, 226, 0.95);
   --gvc-on-border: rgba(252, 165, 165, 0.86);
   --gvc-on-fg: #dc2626;
-
-  --game-bg-trigger-size: var(--gvc-size);
-  --game-bg-trigger-radius: var(--gvc-radius-sm);
 
   position: fixed;
   inset-inline-start: var(--gvc-offset-inline);
@@ -64,22 +60,10 @@
   overflow: visible;
 }
 
-.view-controls--in-shell {
-  --gvc-offset-inline: calc(var(--app-sidebar-current-width, 0px) + max(12px, env(safe-area-inset-left)));
-  --gvc-offset-bottom: calc(
-    var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px) +
-      max(12px, env(safe-area-inset-bottom))
-  );
-}
-
 .view-group {
   display: inline-flex;
   align-items: center;
   gap: var(--gvc-gap);
-}
-
-.view-divider {
-  display: none;
 }
 
 .view-controls-panel {
@@ -203,17 +187,11 @@
 }
 
 .view-btn .audio-icon--off,
-.view-btn[data-audio-state="off"] .audio-icon--on,
-.view-btn .fullscreen-icon--exit,
-.view-btn[data-fullscreen-state="exit"] .fullscreen-icon--enter,
-.view-btn .sound-icon--off,
-.view-btn[data-sound-state="off"] .sound-icon--on {
+.view-btn[data-audio-state="off"] .audio-icon--on {
   display: none;
 }
 
-.view-btn[data-audio-state="off"] .audio-icon--off,
-.view-btn[data-fullscreen-state="exit"] .fullscreen-icon--exit,
-.view-btn[data-sound-state="off"] .sound-icon--off {
+.view-btn[data-audio-state="off"] .audio-icon--off {
   display: block;
 }
 
@@ -233,20 +211,6 @@
   font-size: 12px;
   color: var(--gvc-fg);
   user-select: none;
-}
-
-.view-group--background .game-bg-picker .game-bg-trigger {
-  border: 1px solid var(--gvc-border);
-  background: var(--gvc-surface);
-  color: var(--gvc-fg);
-  box-shadow: var(--gvc-shadow);
-}
-
-.view-group--background .game-bg-picker .game-bg-trigger:hover,
-.view-group--background .game-bg-picker .game-bg-trigger[aria-expanded="true"] {
-  border-color: var(--gvc-border-strong);
-  background: var(--gvc-surface-hover);
-  color: var(--gvc-fg);
 }
 
 .language-selector {
@@ -409,7 +373,6 @@
 html.dark .view-controls {
   --gvc-surface: rgba(15, 27, 48, 0.94);
   --gvc-surface-strong: rgba(15, 27, 48, 0.98);
-  --gvc-surface-hover: rgba(30, 58, 95, 0.96);
   --gvc-border: rgba(148, 163, 184, 0.22);
   --gvc-border-strong: rgba(96, 165, 250, 0.45);
   --gvc-fg: #93c5fd;

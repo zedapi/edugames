@@ -160,7 +160,7 @@ export function startMultiplayerSession({
     countdownPill,
     resultUi,
     stopUi,
-    result,
+    resultList,
     selection,
     i18n,
     title,
@@ -432,8 +432,7 @@ export function startMultiplayerSession({
 
         const { ranked, winners, draw } = rankPanels(panels);
 
-        result.title.textContent = draw ? i18n.mpDraw : fill(i18n.mpWinner, { name: winners[0].name });
-        result.list.replaceChildren(...ranked.map(({ panel, place }) => {
+        resultList.replaceChildren(...ranked.map(({ panel, place }) => {
             const item = document.createElement('li');
             item.className = 'mp-ranking__item';
             if (place === 1) item.dataset.first = '';
@@ -456,7 +455,11 @@ export function startMultiplayerSession({
         }));
 
         stopUi.closeModal({ restoreFocus: false });
-        resultUi.openModal();
+        resultUi.open({
+            tone: draw ? 'finished' : 'won',
+            title: draw ? i18n.mpDraw : fill(i18n.mpWinner, { name: winners[0].name }),
+            message: i18n.mpNotSaved,
+        });
     }
 
     function tick() {

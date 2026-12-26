@@ -15,15 +15,15 @@ return [
         'color' => 'Farbe', 'save' => 'Set speichern', 'update' => 'Änderungen speichern', 'cancel' => 'Abbrechen', 'uploading' => 'Wird hochgeladen…', 'image_ready' => 'Bild bereit',
     ],
     'play_ui' => [
-        'progress' => 'Platziert', 'correct' => 'Richtig', 'mistakes' => 'Falsch', 'remaining' => 'Nicht platziert', 'restart' => 'Neu starten',
+        'progress' => 'Platziert', 'correct' => 'Richtig', 'mistakes' => 'Falsch', 'remaining' => 'Nicht platziert',
         'check' => 'Antworten prüfen', 'checking' => 'Wird geprüft…', 'assign_all' => 'Lege vor der Prüfung alle Karten in Gruppen.',
         'ready_check' => 'Alle Karten sind platziert. Prüfe jetzt deine Antworten.', 'drop_here' => 'Ausgewählte Karte hier ablegen', 'return_selected' => 'Zurücklegen',
         'start' => 'Wähle eine Karte und drücke dann auf ihre Gruppe.', 'selected' => 'Karte ausgewählt. Wähle jetzt eine Gruppe.', 'moved' => 'Karte in die Gruppe verschoben.', 'returned' => 'Karte zurückgelegt.',
         'results_summary' => ':correct von :total Karten sind richtig.', 'correct_state' => 'Richtig platziert', 'incorrect_state' => 'Falsch platziert',
         'wrong' => 'Verschiebe die roten Karten in eine andere Gruppe.', 'right' => 'Alle Antworten sind richtig.',
         'check_unavailable' => 'Prüfen geht gerade nicht. Versuche es gleich noch einmal.', 'check_stale' => 'Diese Seite ist veraltet. Lade sie neu.', 'placed_cards' => 'Platzierte Karten', 'request_failed' => 'Keine Antwort. Prüfe das Internet und versuche es erneut.',
-        'home' => 'Startseite', 'fullscreen' => 'Vollbild', 'exit_fullscreen' => 'Vollbild beenden', 'settings' => 'Ansichtseinstellungen', 'sound_on' => 'Ton an', 'sound_off' => 'Ton aus',
-        'complete_title' => 'Alle Karten sind richtig gruppiert', 'complete_text' => 'Aufgabe erfolgreich abgeschlossen.', 'again' => 'Noch einmal', 'back' => 'Zurück zum Set',
+        'home' => 'Startseite', 'settings' => 'Ansichtseinstellungen',
+        'complete_title' => 'Alle Karten sind richtig gruppiert', 'complete_text' => 'Aufgabe erfolgreich abgeschlossen.', 'back' => 'Zurück zum Set',
         'card_number' => 'Karte :number', 'empty_title' => 'Spiel nicht bereit', 'empty_text' => 'Mindestens zwei Gruppen und zwei Karten sind erforderlich.',
     ],
     'validation' => [

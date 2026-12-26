@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { gamePages, openGame } from './support/game-pages.mjs';
 import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
 
 const ORIGIN = 'https://grouping-harness.test';
@@ -25,6 +26,17 @@ const TEXT = {
         request_failed: 'Ответ не пришёл. Проверьте интернет и повторите.',
         check_stale: 'Страница устарела. Обновите её.',
     },
+};
+
+const withPayload = (name, change, base = 'uz') => {
+    FIXTURE.boards[name] = FIXTURE.boards[base].replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
+        const payload = JSON.parse(json);
+        change(payload);
+
+        return open + JSON.stringify(payload).replaceAll('<', '\\u003C') + close;
+    });
+
+    return name;
 };
 
 const html = (board) => `<!doctype html><html lang="${board.slice(0, 2)}" class="h-full"><head><meta charset="utf-8">
@@ -86,6 +98,8 @@ const panelTarget = (page, index) => panel(page, index).locator('.gg-group__targ
 const tile = (page, index) => page.locator(`.gg-tile[data-group-key="group-${index}"]`);
 const note = (page) => page.locator('[data-note-text]');
 const check = (page) => page.locator('[data-check]');
+const resultWindow = (page) => page.locator('#resultWindow');
+const toSet = (page) => page.locator('#resultWindow a.game-result__action');
 
 const reachable = (locator) => locator.evaluateAll((nodes) => nodes.filter((node) => {
     const box = node.getBoundingClientRect();
@@ -171,7 +185,7 @@ async function placeAll(page, { touch = false } = {}) {
     const ids = await poolCards(page).evaluateAll((nodes) => nodes.map((node) => node.dataset.elementId));
 
     for (const [index, id] of ids.entries()) {
-        const target = stacked ? tile(page, index % 2) : panelTarget(page, index % 2);
+        const target = page.locator(stacked ? '.gg-tile' : '.gg-group__target').nth(index % 2);
 
         if (touch) {
             await card(page, id).tap();
@@ -589,73 +603,204 @@ for (const [board, width, height, touch] of [['uz', 390, 844, true], ['ru', 1440
     });
 }
 
-test('a solved board opens a focused dialog with its drawing and closes onto the success line', async ({ page }) => {
+test('a solved board opens the shared window and Escape leaves it solved with play again on the main button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await stubCheck(page, graded(() => true));
     await open(page, 'uz', { notice: false });
     await placeAll(page);
     await check(page).click();
 
-    const dialog = page.locator('[data-modal] [role="dialog"]');
-    const art = dialog.locator('.gg-modal__art');
+    const dialog = resultWindow(page);
+    const { labels } = payloadOf('uz');
     await expect(dialog).toBeVisible();
-
-    for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
-        await page.setViewportSize({ width, height });
-        await frames(page);
-
-        if (height < 480) {
-            await expect(art).toBeHidden();
-        } else {
-            await expect.poll(() => art.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
-            await expect(art).toBeInViewport({ ratio: 1 });
-            expect(await art.evaluate((node) => {
-                const box = node.getBoundingClientRect();
-                const frame = node.closest('[role="dialog"]').getBoundingClientRect();
-
-                return box.width > 0 && box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom;
-            })).toBe(true);
-        }
-
-        for (const action of ['.gg-modal__again', '.gg-modal__back']) {
-            await expect(dialog.locator(action)).toBeInViewport({ ratio: 1 });
-            expect(await reachable(dialog.locator(action)), `${width}x${height} ${action}`).toBe(1);
-        }
-
-        expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
-    }
+    await expect(dialog).toHaveAttribute('data-tone', 'won');
+    await expect(dialog.locator('[data-result-eyebrow]')).toHaveText('O\'yin tugadi');
+    await expect(dialog.locator('[data-result-title]')).toHaveText(labels.complete_title);
+    await expect(dialog.locator('[data-result-message]')).toHaveText(labels.complete_text);
+    await expect(dialog.locator('[data-result-total], [data-result-facts], .game-result__trophy')).toHaveCount(0);
+    await expect(page.locator('.game-result__confetti span')).toHaveCount(36);
+    await expect(page.locator('[data-play-again]')).toBeFocused();
+    expect(await toSet(page).getAttribute('href')).toMatch(/^\/uz\/games\/[0-9a-f-]{36}$/);
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(note(page)).toHaveText(TEXT.uz.right);
+    await expect(poolCards(page)).toHaveCount(0);
+    await expect(check(page)).toHaveText(labels.again);
+    await expect(check(page)).toBeFocused();
 });
 
-for (const [width, height] of [[390, 844], [600, 340], [1440, 900]]) {
-    test(`open settings cover neither the next step nor the check at ${width}x${height}`, async ({ page }) => {
+test('every action of the window is whole and free at four sizes in five languages', async ({ page }) => {
+    await stubCheck(page, graded(() => true));
+
+    for (const language of ['uz', 'ru', 'en', 'de', 'es']) {
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await open(page, withPayload(`${language}_few`, (payload) => { payload.elements.length = 2; }, language), { notice: false });
+        await placeAll(page);
+        await check(page).click();
+        await expect(resultWindow(page)).toBeVisible();
+
+        for (const [width, height] of [[320, 568], [390, 844], [740, 360], [1366, 768]]) {
+            await page.setViewportSize({ width, height });
+            await frames(page);
+
+            const at = `${language} ${width}x${height}`;
+            expect(await reachable(resultWindow(page).locator('.game-result__action, .game-result__close')), at).toBe(4);
+            expect(await resultWindow(page).evaluate((node) => [node.scrollHeight - node.clientHeight, node.scrollWidth - node.clientWidth]), at).toEqual([0, 0]);
+            expect(await resultWindow(page).locator('.gg-result-art').evaluate((node) => {
+                const box = node.getBoundingClientRect();
+
+                return [node.naturalWidth > 0, box.height === 0 ? null : Math.abs(box.width / box.height - 560 / 413) < 0.01];
+            }), at).toEqual([true, height < 480 ? null : true]);
+        }
+    }
+});
+
+for (const [width, height] of [[320, 568], [390, 844], [600, 340], [1440, 900]]) {
+    test(`the open card leaves the check free and a press on it shows its line at ${width}x${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await open(page, 'uz', { notice: false });
         await page.locator('[data-view-settings]').click();
         await expect(page.locator('[data-view-controls]')).toHaveClass(/is-open/);
-        await expect(page.locator('[data-restart]')).toBeVisible();
-
-        const seen = () => page.evaluate(() => {
-            const shown = (node) => node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().width > 0;
-            const buttons = [...document.querySelectorAll('.view-controls button')].filter(shown);
-            const content = [...document.querySelectorAll('.gg-check, .gg-note')].filter(shown);
-            const overlaps = content.flatMap((node) => buttons.filter((button) => {
-                const a = node.getBoundingClientRect();
-                const b = button.getBoundingClientRect();
-
-                return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-            }).map((button) => `${node.className} under ${button.getAttribute('aria-label')}`));
-
-            return { overlaps, kept: content.length > 0 };
-        });
-
         await page.evaluate(() => Promise.all(document.querySelector('.view-controls').getAnimations({ subtree: true }).map((animation) => animation.finished)));
-        expect(await seen()).toEqual({ overlaps: [], kept: true });
+
+        const [sheet, button] = [await page.locator('[data-view-panel]').boundingBox(), await check(page).boundingBox()];
+        expect(sheet.y + sheet.height).toBeLessThanOrEqual(button.y);
+        expect(sheet.y).toBeGreaterThanOrEqual(0);
+        expect(await reachable(check(page))).toBe(1);
+
+        await clickAt(page, check(page));
+        await expect(page.locator('[data-view-panel]')).toBeHidden();
+        await expect(note(page)).toHaveText(TEXT.uz.assign_all);
+        expect(await reachable(note(page))).toBe(1);
     });
 }
+
+test('a press moves a card, a group that takes it and the check, and a drag moves nothing', async ({ page }) => {
+    await page.addInitScript(() => {
+        const real = Element.prototype.animate;
+        window.moved = [];
+        Element.prototype.animate = function (frames, options) {
+            if (frames[0]?.scale !== undefined) window.moved.push(this.classList[0]);
+
+            return real.call(this, frames, options);
+        };
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, 'uz', { notice: false });
+    const moved = () => page.evaluate(() => window.moved.splice(0));
+    const [first, second] = await poolCards(page).evaluateAll((nodes) => nodes.slice(0, 2).map((node) => node.dataset.elementId));
+
+    await panelTarget(page, 0).click();
+    expect(await moved()).toEqual([]);
+    await card(page, first).click();
+    await panelTarget(page, 0).click();
+    await clickAt(page, check(page));
+    expect(await moved()).toEqual(['gg-card', 'gg-group', 'gg-check']);
+    await card(page, first).click();
+    await panelTarget(page, 0).click();
+    expect(await moved()).toEqual(['gg-card']);
+    await page.keyboard.press('Escape');
+    await card(page, first).click();
+    await moved();
+
+    const from = await centre(card(page, second));
+
+    for (const to of [{ x: from.x + 24, y: from.y + 8 }, await centre(panel(page, 1))]) {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 6 });
+        await page.mouse.up();
+        await frames(page);
+        await expect(card(page, second)).toHaveAttribute('aria-pressed', 'false');
+        expect(await moved()).toEqual([]);
+    }
+
+    await expect(panel(page, 1).locator(`[data-element-id="${second}"]`)).toBeVisible();
+});
+
+test.describe('the rendered page', () => {
+    test.beforeAll(() => {
+        test.setTimeout(150_000);
+        gamePages();
+    });
+
+    const results = (request) => ({ data: { results: request.postDataJSON().placements.map(({ element_id: id }) => ({ element_id: id, correct: true })) } });
+
+    test('a round ends in the window, plays again clean and each row of the card does its work', async ({ page }) => {
+        await page.addInitScript(() => {
+            window.tones = 0;
+            const real = AudioContext.prototype.createOscillator;
+            AudioContext.prototype.createOscillator = function () {
+                window.tones += 1;
+
+                return real.call(this);
+            };
+        });
+        const { requests, errors } = await openGame(page, { game: 'grouping', size: [1366, 768], answer: { '/check': results, '/plays': { ok: true } } });
+        const total = await poolCards(page).count();
+        const sound = page.locator('[data-sound]');
+        const screen = page.locator('[data-fullscreen]');
+        const openCard = async () => {
+            await page.locator('[data-view-settings]').click();
+            await expect(page.locator('[data-view-controls]')).toHaveClass(/is-open/);
+        };
+
+        await placeAll(page);
+        await check(page).click();
+        await expect(page.locator('[data-play-again]')).toBeFocused();
+        await expect(page.locator('[data-correct]')).toHaveText(String(total));
+        expect(await page.evaluate(() => window.tones)).toBe(1);
+        await page.waitForTimeout(300);
+        await page.locator('[data-play-again]').click();
+        await expect(resultWindow(page)).toBeHidden();
+        await expect(poolCards(page)).toHaveCount(total);
+        await expect(page.locator('[data-correct], [data-mistakes]')).toHaveText(['0', '0']);
+        await expect(page.locator('[data-progress]')).toHaveText('0%');
+        await expect(page.locator('.gg-card.is-correct')).toHaveCount(0);
+
+        await openCard();
+        await expect(page.locator('[data-view-panel]').locator('.game-settings__row, .view-group--background').locator('.game-settings__label')).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon']);
+        await expect(sound).toHaveAttribute('aria-checked', 'true');
+        await sound.click();
+        await expect(sound).toHaveAttribute('aria-checked', 'false');
+        await screen.click();
+        await expect(screen).toHaveAttribute('aria-checked', 'true');
+        await screen.click();
+        await expect(screen).toHaveAttribute('aria-checked', 'false');
+        await page.locator('[data-view-panel] [data-game-bg-value="sky"]').click();
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+        await page.locator('[data-settings-close]').click();
+        await expect(page.locator('[data-view-panel]')).toBeHidden();
+
+        await placeAll(page);
+        await openCard();
+        await page.locator('[data-restart]').click();
+        await expect(poolCards(page)).toHaveCount(total);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-view-panel]')).toBeHidden();
+
+        await placeAll(page);
+        await page.evaluate(() => {
+            const text = document.querySelector('[data-note-text]');
+            new MutationObserver((records, observer) => {
+                if (document.querySelectorAll('.gg-card.is-correct').length === 0) return;
+
+                observer.disconnect();
+                document.querySelector('[data-view-settings]').click();
+                window.cardWasOpen = document.querySelector('[data-view-settings]').getAttribute('aria-expanded');
+            }).observe(text, { childList: true, characterData: true, subtree: true });
+        });
+        await check(page).click();
+        await expect(resultWindow(page)).toBeVisible();
+        expect(await page.evaluate(() => window.cardWasOpen)).toBe('true');
+        await expect(page.locator('[data-view-settings]')).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('[data-play-again]')).toBeFocused();
+        expect(await page.evaluate(() => window.tones)).toBe(1);
+        expect(requests.filter(({ path: name }) => name.endsWith('/check'))).toHaveLength(2);
+        expect(errors).toEqual([]);
+    });
+});
 
 const WIDTHS = [[320, 568], [360, 800], [390, 844], [414, 896], [568, 390], [640, 800], [667, 390], [740, 390], [768, 1024], [844, 390], [1023, 768], [1024, 768], [1279, 800], [1280, 800], [1366, 641], [1440, 900]];
 
@@ -903,7 +1048,7 @@ test('after a win the main button plays again', async ({ page }) => {
     await open(page, 'uz');
     await placeAll(page);
     await check(page).click();
-    await expect(page.locator('[data-modal] [role="dialog"]')).toBeVisible();
+    await expect(resultWindow(page)).toBeVisible();
     await page.keyboard.press('Escape');
 
     const { labels } = payloadOf('uz');
@@ -916,17 +1061,6 @@ test('after a win the main button plays again', async ({ page }) => {
     expect(requests).toHaveLength(1);
 });
 
-const withPayload = (name, change, base = 'uz') => {
-    FIXTURE.boards[name] = FIXTURE.boards[base].replace(/(data-game-payload>)(.*?)(<\/script>)/s, (match, open, json, close) => {
-        const payload = JSON.parse(json);
-        change(payload);
-
-        return open + JSON.stringify(payload).replaceAll('<', '\\u003C') + close;
-    });
-
-    return name;
-};
-
 test('a second press on a winning check sends nothing and leaves one dialog to close', async ({ page }) => {
     const requests = await stubCheck(page, graded(() => true));
     await open(page, 'uz', { notice: false });
@@ -937,14 +1071,14 @@ test('a second press on a winning check sends nothing and leaves one dialog to c
             if (text.textContent !== line) return;
 
             observer.disconnect();
-            window.pressedAgain = !document.querySelector('[data-modal]').checkVisibility();
+            window.pressedAgain = !document.querySelector('#resultWindow').checkVisibility();
             document.querySelector('[data-check]').click();
         }).observe(text, { childList: true, characterData: true, subtree: true });
     }, TEXT.uz.right);
     await check(page).click();
     await expect.poll(() => page.evaluate(() => window.pressedAgain)).toBe(true);
 
-    const dialog = page.locator('[data-modal] [role="dialog"]');
+    const dialog = resultWindow(page);
     await expect(dialog).toBeVisible();
     await page.waitForTimeout(600);
     await page.keyboard.press('Escape');
@@ -957,7 +1091,7 @@ test('a second press on a winning check sends nothing and leaves one dialog to c
     expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
 });
 
-test('two right answers inside the opening delay leave one window to close', async ({ page }) => {
+test('a press on a card, a group or the check inside the opening delay does nothing', async ({ page }) => {
     const requests = await stubCheck(page, graded(() => true));
     await page.clock.install();
     await open(page, 'uz', { notice: false });
@@ -966,23 +1100,26 @@ test('two right answers inside the opening delay leave one window to close', asy
     await check(page).click();
     await expect(note(page)).toHaveText(TEXT.uz.right);
     await card(page, first).click();
+    await expect(page.locator('.gg-card[aria-pressed="true"]')).toHaveCount(0);
     await panelTarget(page, 1).click();
-    await card(page, first).click();
-    await panelTarget(page, 0).click();
+    const from = await centre(card(page, first));
+    const to = await centre(panel(page, 1));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
     await check(page).click();
-    await expect(note(page)).toHaveText(TEXT.uz.right);
-    expect(requests).toHaveLength(2);
+    await expect(panel(page, 0).locator(`[data-element-id="${first}"]`)).toHaveCount(1);
+    expect(await resultWindow(page).isHidden()).toBe(true);
     await page.clock.runFor(1000);
     await page.clock.resume();
 
-    const dialog = page.locator('[data-modal] [role="dialog"]');
-    await expect(dialog).toBeVisible();
+    await expect(resultWindow(page)).toBeVisible();
+    expect(requests).toHaveLength(1);
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(resultWindow(page)).toBeHidden();
+    await expect(note(page)).toHaveText(TEXT.uz.right);
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
-    const before = await page.evaluate(() => document.activeElement.outerHTML);
-    await page.keyboard.press('Shift+Tab');
-    expect(await page.evaluate(() => document.activeElement.outerHTML)).not.toBe(before);
 });
 
 test('while a check is running a card stays where it is and a restart drops the late answer', async ({ page }) => {
@@ -1087,7 +1224,7 @@ test('a press on the win window as it opens does nothing and a later one plays a
     await open(page, 'uz', { notice: false });
     await placeAll(page);
     await page.evaluate(() => {
-        const modal = document.querySelector('[data-modal]');
+        const modal = document.querySelector('#resultWindow');
         new MutationObserver((records, observer) => {
             if (modal.hidden) return;
 
@@ -1099,11 +1236,11 @@ test('a press on the win window as it opens does nothing and a later one plays a
     await check(page).click();
     await expect.poll(() => page.evaluate(() => window.pressedEarly)).toBe(true);
 
-    await expect(page.locator('[data-modal]')).toBeVisible();
+    await expect(resultWindow(page)).toBeVisible();
     await expect(poolCards(page)).toHaveCount(0);
     await page.waitForTimeout(300);
     await page.locator('[data-play-again]').click();
-    await expect(page.locator('[data-modal]')).toBeHidden();
+    await expect(resultWindow(page)).toBeHidden();
     await expect(poolCards(page)).toHaveCount(26);
 });
 
@@ -1118,7 +1255,14 @@ test('an Enter held from the check does not press the win window', async ({ page
     await page.keyboard.down('Enter');
     await frames(page);
 
-    await expect(page.locator('[data-modal]')).toBeVisible();
+    await expect(resultWindow(page)).toBeVisible();
+    await expect(poolCards(page)).toHaveCount(0);
+    await page.keyboard.up('Enter');
+    await page.locator('[data-result-close]').focus();
+    await page.keyboard.down('Enter');
+    await expect(check(page)).toBeFocused();
+    await page.keyboard.down('Enter');
+    await frames(page);
     await expect(poolCards(page)).toHaveCount(0);
     await page.keyboard.up('Enter');
     await page.keyboard.press('Enter');
@@ -1178,7 +1322,7 @@ test('after a win a moved card turns the main button back to the check', async (
     await open(page, 'uz');
     const [first] = await placeAll(page);
     await check(page).click();
-    await expect(page.locator('[data-modal] [role="dialog"]')).toBeVisible();
+    await expect(resultWindow(page)).toBeVisible();
     await page.keyboard.press('Escape');
     const { labels } = payloadOf('uz');
     await expect(check(page)).toHaveText(labels.again);
@@ -1491,14 +1635,14 @@ test('the win dialog has a close button after play again in the focus order', as
     await placeAll(page);
     await check(page).click();
     await expect(page.locator('[data-play-again]')).toBeFocused();
-    const close = page.locator('[data-modal-close]');
+    const close = page.locator('[data-result-close]');
     const box = await close.boundingBox();
     expect([box.width, box.height]).toEqual([44, 44]);
     await expect(close).toHaveAttribute('aria-label', /\S/);
     await page.waitForTimeout(300);
     await close.click();
 
-    await expect(page.locator('[data-modal]')).toBeHidden();
+    await expect(resultWindow(page)).toBeHidden();
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
 });
 

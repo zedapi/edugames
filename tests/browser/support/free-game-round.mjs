@@ -1,0 +1,122 @@
+import { openGame } from './game-pages.mjs';
+
+const PLAYER = 'Harness Player';
+const RANKING = { rank: 1, username: PLAYER, level: 3, score: 20, time: 12 };
+
+const PRESS_GUARD_MS = 300;
+
+export const openFreeGame = async (page, { answer = {}, ...options }) => {
+    await page.clock.install();
+    await page.addInitScript((name) => {
+        localStorage.setItem('edugames:free-games:player-name', name);
+    }, PLAYER);
+
+    return openGame(page, {
+        ...options,
+        answer: {
+            '/rounds': { ok: true, round_token: 'round' },
+            '/progress': { ok: true },
+            '/analytics': { ok: true },
+            '/bad-words': [],
+            '/rankings': (request) => ({ ok: true, updated: true, rankings: [RANKING], personal_best: request.method() === 'POST' ? RANKING : null }),
+            ...answer,
+        },
+    });
+};
+
+export const startRound = async (page) => {
+    await page.locator('#ready-btn, .question-count-btn').first().click();
+    await page.locator('.free-game-app[data-screen="play"]').waitFor();
+};
+
+export const tapColor = async (page, right) => {
+    await page.clock.fastForward(1000);
+    const { x, y } = await page.evaluate((wanted) => {
+        const tiles = [...document.querySelectorAll('#color-board .color-tile')];
+        const colour = (tile) => tile.style.getPropertyValue('--tile-color');
+        const odd = tiles.find((tile) => tiles.filter((other) => colour(other) === colour(tile)).length === 1);
+        const tile = wanted ? odd : tiles.find((other) => other !== odd);
+
+        tile.scrollIntoView({ block: 'center', behavior: 'instant' });
+
+        const { left, top, width, height } = tile.getBoundingClientRect();
+
+        return { x: left + width / 2, y: top + height / 2 };
+    }, right);
+    await page.mouse.click(x, y);
+};
+
+export const memoryLevel = async (page) => {
+    await page.locator('#prep-skip-btn').click();
+    const count = await page.locator('#grid .card:not([data-val="0"])').count();
+
+    for (let value = 1; value <= count; value += 1) {
+        await page.locator(`#grid .card[data-val="${value}"]`).click();
+        await page.clock.fastForward(1000);
+    }
+};
+
+export const memoryMistake = async (page) => {
+    await page.locator('#prep-skip-btn').click();
+    await page.locator('#grid .card[data-val="0"]').first().click();
+};
+
+export const FLAG_QUESTIONS = 4;
+
+export const shortFlagRound = (html) => html
+    .replace('questionCounts: [20,', `questionCounts: [${FLAG_QUESTIONS},`)
+    .replace('data-question-count="20"', `data-question-count="${FLAG_QUESTIONS}"`);
+
+export const tapFlag = async (page, right) => {
+    const code = await page.evaluate((wanted) => {
+        const shown = document.getElementById('flag-image').getAttribute('src');
+        const answer = window.__FREE_GAME_CONFIG__.dataset.find(({ image }) => image === shown).code;
+
+        return [...document.querySelectorAll('.flag-option')].map((option) => option.dataset.optionCode)
+            .find((option) => (option === answer) === wanted);
+    }, right);
+    await page.locator(`.flag-option[data-option-code="${code}"]`).click();
+};
+
+export const flagRound = async (page, answers) => {
+    await startRound(page);
+
+    for (const [index, right] of answers.entries()) {
+        if (index > 0) {
+            await page.clock.fastForward(1000);
+        }
+
+        await tapFlag(page, right);
+    }
+};
+
+export const loseRound = {
+    colors: async (page) => {
+        await tapColor(page, true);
+        await tapColor(page, true);
+        await tapColor(page, false);
+    },
+    memory: async (page) => {
+        await memoryLevel(page);
+        await memoryMistake(page);
+    },
+};
+
+export const awaitResult = async (page) => {
+    await page.clock.fastForward(5000);
+    await page.locator('#resultWindow').waitFor();
+    await page.clock.fastForward(PRESS_GUARD_MS);
+};
+
+export const startMatch = async (page, { players = 2, minutes = 1 } = {}) => {
+    await page.locator(`.mp-chip:has(input[name="mp-count"][value="${players}"])`).click();
+    await page.locator(`.mp-chip:has(input[name="mp-minutes"][value="${minutes}"])`).click();
+    await page.locator('#ready-btn').click();
+    await page.locator('.mp-panel').first().waitFor();
+};
+
+export const awaitMatchResult = async (page, { minutes = 1 } = {}) => {
+    await page.clock.fastForward(minutes * 60_000 + 1000);
+    await page.locator('#mpResultWindow').waitFor();
+    await page.clock.fastForward(PRESS_GUARD_MS);
+};

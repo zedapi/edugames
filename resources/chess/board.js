@@ -214,7 +214,7 @@ export function createBoard(options) {
                     if (result.type === PROMOTION_DIALOG_RESULT_TYPE.pieceSelected) {
                         finish(from, to, result.piece.charAt(1), previousFen);
                     } else {
-                        board.setPosition(previousFen, !reducedMotion);
+                        board.setPosition(currentFen, !reducedMotion);
                     }
                 });
                 return true;
@@ -283,6 +283,11 @@ export function createBoard(options) {
         lock(value) {
             locked = Boolean(value);
             applyInput();
+        },
+        cancelPromotion() {
+            if (board.isPromotionDialogShown()) {
+                promotion.contextMenu(new Event('cancel'));
+            }
         },
         markLast(from, to) {
             lastSquares.forEach((square) => {

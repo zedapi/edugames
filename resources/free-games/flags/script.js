@@ -1,5 +1,7 @@
-import { initFreeGamePage } from '../shared/page-ui';
+import { initFreeGamePage, initFreeGameResult } from '../shared/page-ui';
 import { initViewControls } from '../shared/view-controls';
+import { bindPressFeedback } from '../../js/lib/press-feedback.js';
+import { setSwitch } from '../../js/lib/settings-card.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
@@ -51,16 +53,8 @@ const TEXT = Object.freeze({
     resultGreat: 'Strong result. A few more rounds and this will feel effortless.',
     resultGood: 'Good pace. Keep repeating the countries that slowed you down.',
     resultRetry: 'Play again and push your score higher.',
-    correct: 'Correct',
-    total: 'Questions',
-    elapsed: 'Time',
-    best: 'Best',
-    streak: 'Streak',
     leaderboardSubtitle: 'Most correct answers with the fastest finish.',
-    resultScore: ':correct / :total correct',
     questionStatus: 'Question :current of :total',
-    soundOn: 'Sound on',
-    soundOff: 'Sound off',
     startFailed: 'Secure game start failed. Please reload and try again.',
     imageFallback: 'Flag unavailable',
     devtoolsPaused: 'Developer tools detected. Game paused.',
@@ -74,7 +68,7 @@ const sounds = {
     wrong: new Audio(soundPath('fallo.mp3')),
 };
 
-let pageUi = null;
+let resultUi = null;
 let nameModalUi = null;
 const playTokens = createPlayTokenStore({
     endpoint: String(FREE_GAME_CONFIG.playTokenUrl || ''),
@@ -133,19 +127,6 @@ const leaderboardStatus = document.getElementById('leaderboard-status');
 const leaderboardList = document.getElementById('leaderboard-list');
 const leaderboardEmpty = document.getElementById('leaderboard-empty');
 const soundToggleBtn = document.getElementById('sound-toggle-btn');
-const soundToggleLabel = document.getElementById('sound-toggle-label');
-const modal = document.getElementById('modal');
-const modalCard = modal?.querySelector('.modal-card');
-const resultIcon = document.getElementById('result-icon');
-const resultTitle = document.getElementById('result-title');
-const resultPercent = document.getElementById('result-percent');
-const resultMotivation = document.getElementById('result-motivation');
-const finalScore = document.getElementById('final-score');
-const finalTotal = document.getElementById('final-total');
-const finalTime = document.getElementById('final-time');
-const finalBest = document.getElementById('final-best');
-const finalStreak = document.getElementById('final-streak');
-const newRecordText = document.getElementById('new-record-text');
 const resultRestartBtn = document.getElementById('result-restart-btn');
 const nameModalCloseButtons = Array.from(document.querySelectorAll('[data-name-modal-close]'));
 
@@ -259,26 +240,6 @@ function restoreSoundPreference() {
     }
 }
 
-function updateSoundButton() {
-    if (!soundToggleBtn || !soundToggleLabel) {
-        return;
-    }
-
-    const label = soundEnabled ? tr('soundOn', 'Sound on') : tr('soundOff', 'Sound off');
-
-    soundToggleBtn.classList.toggle('is-muted', !soundEnabled);
-    soundToggleBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
-    soundToggleBtn.setAttribute('aria-label', label);
-    soundToggleLabel.textContent = label;
-
-    const currentIcon = soundToggleBtn.querySelector('[data-sound-icon]');
-    const nextIcon = iconNode(soundEnabled ? 'sound-on' : 'sound-off');
-    if (currentIcon && nextIcon) {
-        nextIcon.setAttribute('data-sound-icon', '');
-        currentIcon.replaceWith(nextIcon);
-    }
-}
-
 function toggleSound() {
     soundEnabled = !soundEnabled;
 
@@ -292,7 +253,7 @@ function toggleSound() {
         stopAllSounds();
     }
 
-    updateSoundButton();
+    setSwitch(soundToggleBtn, soundEnabled);
 }
 
 function normalizeForFilter(value) {
@@ -640,10 +601,18 @@ function bestLabel(entry) {
     return `${entry.score}/${entry.level}`;
 }
 
+function recordFact() {
+    const best = bestEntry();
+
+    return best?.score ? bestLabel(best) : null;
+}
+
 function updateBestDisplay() {
     if (highScoreDisplay) {
         highScoreDisplay.textContent = bestLabel(bestEntry());
     }
+
+    resultUi?.update({ facts: { record: recordFact() } });
 }
 
 function leaderboardMeta(entry) {
@@ -1081,16 +1050,13 @@ function resetRoundState() {
     updateTimerVisuals();
 }
 
-function showIntroState({ closeModal = true } = {}) {
+function showIntroState() {
     resetRoundState();
     setGameVisibility(false);
     setCountButtonsDisabled(DATASET.length === 0);
     setIntroNotice(DATASET.length === 0 ? tr('emptyDataset', 'The flag dataset is not available yet.') : '');
     updateBestDisplay();
-
-    if (closeModal) {
-        pageUi?.closeModal({ restoreFocus: false });
-    }
+    resultUi?.close();
 }
 
 function setupSecurityMeasures() {
@@ -1134,35 +1100,28 @@ function onDevToolsDetected(reason = 'unknown') {
     }, 1500);
 }
 
-function setResultPresentation(accuracy) {
-    if (!resultIcon || !modalCard) {
-        return;
+function resultMessage(result, accuracy) {
+    if (result.score === result.level) {
+        return tr('resultPerfect', 'Perfect accuracy. You really know these flags.');
     }
 
-    let icon = 'result-neutral';
-    let variant = 'neutral';
-
-    if (accuracy >= 90) {
-        icon = 'result-trophy';
-        variant = 'victory';
-    } else if (accuracy >= 70) {
-        icon = 'result-medal';
-        variant = 'victory';
-    } else if (accuracy >= 50) {
-        icon = 'result-map';
-        variant = 'timeout';
-    } else {
-        icon = 'result-retry';
-        variant = 'wrong';
+    if (accuracy >= 80) {
+        return tr('resultGreat', 'Strong result. A few more rounds and this will feel effortless.');
     }
 
-    modalCard.dataset.result = variant;
-    resultIcon.className = `modal-icon ${variant === 'neutral' ? '' : variant}`.trim();
-    resultIcon.replaceChildren();
-    const resultIconNode = iconNode(icon);
-    if (resultIconNode) {
-        resultIcon.appendChild(resultIconNode);
+    if (accuracy >= 50) {
+        return tr('resultGood', 'Good pace. Keep repeating the countries that slowed you down.');
     }
+
+    return tr('resultRetry', 'Play again and push your score higher.');
+}
+
+function resultTone(result, accuracy) {
+    if (result.score === 0) {
+        return 'lost';
+    }
+
+    return accuracy >= 50 ? 'won' : 'finished';
 }
 
 function finishGame() {
@@ -1193,31 +1152,19 @@ function finishGame() {
     updateBestDisplay();
 
     const accuracy = result.level > 0 ? Math.round((result.score / result.level) * 100) : 0;
-    resultTitle.textContent = tr('resultTitle', 'Round complete');
-    resultPercent.textContent = formatText(tr('resultScore', ':correct / :total correct'), {
-        correct: result.score,
-        total: result.level,
+
+    resultUi?.open({
+        tone: resultTone(result, accuracy),
+        title: tr('resultTitle', 'Round complete'),
+        message: resultMessage(result, accuracy),
+        score: `${result.score}/${result.level}`,
+        facts: {
+            time: formatText(tr('secondsFormat', ':count s'), { count: result.time }),
+            record: recordFact(),
+            streak: result.streak,
+        },
+        badge: null,
     });
-
-    if (result.score === result.level) {
-        resultMotivation.textContent = tr('resultPerfect', 'Perfect accuracy. You really know these flags.');
-    } else if (accuracy >= 80) {
-        resultMotivation.textContent = tr('resultGreat', 'Strong result. A few more rounds and this will feel effortless.');
-    } else if (accuracy >= 50) {
-        resultMotivation.textContent = tr('resultGood', 'Good pace. Keep repeating the countries that slowed you down.');
-    } else {
-        resultMotivation.textContent = tr('resultRetry', 'Play again and push your score higher.');
-    }
-
-    finalScore.textContent = String(result.score);
-    finalTotal.textContent = String(result.level);
-    finalTime.textContent = formatText(tr('secondsFormat', ':count s'), { count: result.time });
-    finalBest.textContent = bestLabel(bestEntry());
-    finalStreak.textContent = String(result.streak);
-    newRecordText.textContent = '';
-
-    setResultPresentation(accuracy);
-    pageUi?.openModal();
 
     if (result.score > 0) {
         submitScore(result, isNewRecord);
@@ -1350,7 +1297,6 @@ function showScoreSaveNotice(roundToken, message = '') {
 
     notice.textContent = message || tr('scoreNotSaved', 'This result was not saved to the leaderboard. Check your connection and play again.');
     notice.hidden = false;
-    notice.parentElement?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function showResultFor(roundToken) {
@@ -1403,7 +1349,7 @@ async function submitScore(result, isNewRecord = false) {
         }
 
         if (roundToken === resultRoundOnScreen && isNewRecord && data.updated === true) {
-            newRecordText.textContent = tr('newRecord', 'You set a new record!');
+            resultUi?.update({ badge: tr('newRecord', 'You set a new record!') });
         }
 
         renderLeaderboard(data.rankings || []);
@@ -1419,9 +1365,8 @@ async function submitScore(result, isNewRecord = false) {
 }
 
 function closeResultModal() {
-    pageUi?.closeModal({ restoreFocus: false });
-    showIntroState({ closeModal: false });
-    editNameBtn?.focus();
+    showIntroState();
+    countButtons.find((button) => button.classList.contains('is-active'))?.focus();
 }
 
 function initIdentity() {
@@ -1445,6 +1390,11 @@ function bindEvents() {
         button.addEventListener('click', () => {
             setSelectedCount(Number(button.dataset.questionCount));
             startGame();
+        });
+        button.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && event.repeat) {
+                event.preventDefault();
+            }
         });
     });
 
@@ -1474,12 +1424,6 @@ function bindEvents() {
 }
 
 function init() {
-    pageUi = initFreeGamePage({
-        rootSelector: '[data-free-game-page]',
-        modalSelector: '#modal',
-        lockBody: true,
-        onCloseRequest: () => closeResultModal(),
-    });
     nameModalUi = initFreeGamePage({
         rootSelector: null,
         modalSelector: '#name-modal',
@@ -1495,29 +1439,27 @@ function init() {
     });
     document.getElementById('flags-leaderboard-btn')?.addEventListener('click', () => {
         if (!leaderboardModal) return;
+        viewCard.setOpen(false);
         leaderboardModalUi.openModal();
         loadLeaderboard();
     });
     document.getElementById('result-leaderboard-btn')?.addEventListener('click', () => {
         if (!leaderboardModal) return;
-        closeResultModal();
         leaderboardModalUi.openModal();
         loadLeaderboard();
     });
-    initViewControls({
+    const viewCard = initViewControls({
         controls: document.getElementById('flags-view-controls'),
         toggle: document.getElementById('flags-view-settings'),
         panel: document.getElementById('flags-view-panel'),
         fullscreenButton: document.getElementById('flags-fullscreen'),
         fullscreenTarget: appRoot,
-        labels: {
-            enter: tr('fullscreenEnter', 'Full screen'),
-            exit: tr('fullscreenExit', 'Exit full screen'),
-        },
     });
+    resultUi = initFreeGameResult(document.getElementById('resultWindow'), viewCard);
+    bindPressFeedback(optionsWrap, '.flag-option');
 
     restoreSoundPreference();
-    updateSoundButton();
+    setSwitch(soundToggleBtn, soundEnabled);
     initIdentity();
     bindEvents();
     updateNameState(getPlayerName());

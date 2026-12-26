@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
 
 /**
- * The reading screen's start and result dialogs, measured on the shipped markup
+ * The reading screen's start dialog and result window, measured on the shipped markup
  * (tests/browser/support/speed-reading-board.fixture.json, kept equal to the Blade
  * render by SpeedReadingBoardFixtureTest). The defect this guards: the shared dialog
  * gives an icon prop its own column and squeezed the result's numbers into a narrow
@@ -75,7 +75,7 @@ const board = async (page, mutate) => {
 // Two agreeing reads one frame apart: the dialog has stopped moving.
 const settled = (page) => page.waitForFunction(() => new Promise((resolve) => {
     const read = () => {
-        const node = document.querySelector('[role="dialog"]:not([style*="display: none"])');
+        const node = document.querySelector('[role="dialog"]:not([style*="display: none"], [hidden])');
 
         return node ? Math.round(node.getBoundingClientRect().width) : -1;
     };
@@ -106,7 +106,6 @@ const measureDialog = (selector) => (page) => page.evaluate((bodySelector) => {
 }, selector);
 
 const measurePrepare = measureDialog('.game-setup__body');
-const measureResult = measureDialog('.sread-result');
 
 for (const viewport of [
     { name: 'desktop', width: 1280, height: 900 },
@@ -140,48 +139,64 @@ for (const viewport of [
 
             await expect(page.locator('[data-modal-actions] button, [data-modal-actions] a').first()).toBeVisible();
         });
-
-        test('the result dialog fills its panel and lists every row', async ({ page }) => {
-            await open(page, locale);
-
-            await board(page, { prepareOpen: false, phase: 'finished', result: RESULT, resultOpen: true });
-
-            await expect(page.locator('.sread-result__headline-value')).toHaveText('115');
-
-            const metrics = await measureResult(page);
-            expect(metrics.ratio, 'the numbers use the panel they sit in').toBeGreaterThan(0.9);
-            expect(metrics.offCentre, 'the numbers are centred in the panel').toBeLessThanOrEqual(8);
-            expect(metrics.overflowsRight, 'the numbers stay inside the panel').toBe(false);
-
-            // six rows: accuracy, words, correct, errors, elapsed and the named reader
-            await expect(page.locator('.sread-result__row:visible')).toHaveCount(6);
-
-            const rows = await page.locator('.sread-result__row:visible').evaluateAll((nodes) => nodes.map((node) => {
-                const term = node.querySelector('dt').getBoundingClientRect();
-                const value = node.querySelector('dd').getBoundingClientRect();
-
-                return { gap: value.left - term.right, rowWidth: node.getBoundingClientRect().width };
-            }));
-
-            for (const row of rows) {
-                expect(row.gap, 'the label and its value are on one line').toBeGreaterThan(0);
-                expect(row.rowWidth).toBeGreaterThan(160);
-            }
-        });
-
-        test('a guest result says it was not kept and offers the way to keep it', async ({ page }) => {
-            await open(page, locale);
-
-            await board(page, { prepareOpen: false, phase: 'finished', result: { ...RESULT, saved: false, reader_name: null }, resultOpen: true });
-
-            await expect(page.locator('.sread-result__notice:visible')).toHaveCount(1);
-            await expect(page.locator('.sread-result__row:visible')).toHaveCount(5);
-        });
     });
     }
 }
 
-// The owner's report, 2026-12-23: both dialogs read as phone dialogs on a computer. The
+const NAMED = { ...RESULT, probe_id: 'probe', reader_name: 'Abdurahmonova Shahzodaxon', time_is_limit: true };
+
+for (const state of ['de_read_aloud', 'ru_read_aloud']) {
+    test(`the result keeps its number and every action on the screen in ${state}`, async ({ page }) => {
+        await open(page, state);
+        await board(page, { prepareOpen: false, phase: 'finished', effectiveMode: 'read_aloud', durationSeconds: 60, result: NAMED, resultOpen: true });
+
+        for (const [width, height] of [[320, 568], [390, 664], [390, 844], [568, 320], [740, 360], [768, 1024], [1024, 600], [1366, 641], [1366, 768], [1920, 1080]]) {
+            await page.setViewportSize({ width, height });
+
+            const layout = await page.locator('#speedReadingResult').evaluate((root) => {
+                const free = (node) => {
+                    const box = node.getBoundingClientRect();
+
+                    return box.top >= 0 && box.left >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight
+                        && [box.top + 3, box.bottom - 3].every((y) => node.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+                };
+                const actions = [...root.querySelectorAll('.game-result__action')].filter((node) => node.getClientRects().length > 0);
+
+                return {
+                    actions: actions.map(free),
+                    score: free(root.querySelector('[data-result-score]')),
+                    close: free(root.querySelector('[data-result-close]')),
+                    scroll: root.scrollHeight - root.clientHeight,
+                    small: actions.filter((node) => node.offsetHeight < 44 || Number.parseFloat(getComputedStyle(node).fontSize) < 13).length,
+                    spill: [...root.querySelectorAll('.game-result__action, .game-result__fact, .game-result__fact *, .sread-result__line')]
+                        .filter((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline').length,
+                };
+            });
+
+            expect(layout, `${width}x${height}`).toEqual({ actions: [true, true, true], score: true, close: true, scroll: 0, small: 0, spill: 0 });
+        }
+    });
+}
+
+test('a guest result says it was not kept and offers the way to keep it', async ({ page }) => {
+    await open(page, 'uz');
+    await board(page, { prepareOpen: false, phase: 'finished', durationSeconds: 60, result: { ...RESULT, saved: false, reader_name: null }, resultOpen: true });
+
+    const result = page.locator('#speedReadingResult');
+    await expect(result.locator('.sread-result__line:visible')).toHaveCount(1);
+    await expect(result.locator('[data-sread-line="unsaved"]')).toBeVisible();
+    await expect(result.locator('.game-result__fact:visible')).toHaveCount(5);
+    await expect(result.locator('.game-result__action:visible')).toHaveText([/Qaytadan boshlash/, /Kirish/]);
+
+    await result.locator('[data-result-close]').click({ delay: 300 });
+    expect(await result.isHidden()).toBe(true);
+    await expect(page.locator('[data-sread-result]')).toBeFocused();
+    await board(page, { result: RESULT, resultOpen: true });
+    await expect(result.locator('[data-result-fact="reader"]')).toHaveText('Anvar Karimov');
+    await expect(result.locator('[data-result-detail]')).toBeHidden();
+});
+
+// The owner's report, 2026-12-23: the start dialog read as a phone dialog on a computer. The
 // panel owns its own width from `lg` up, so what is measured here is the panel, not the
 // utility class that used to cap it.
 const panelBox = (bodySelector) => (page) => page.evaluate((selector) => {
@@ -217,18 +232,6 @@ for (const viewport of [
             expect(box.ratio, 'no wider than sixteen by nine').toBeLessThanOrEqual(16 / 9 + 0.01);
             expect(box.insideViewport, 'the whole dialog is on screen').toBe(true);
             expect(box.columns, 'the controls stand in two columns, not one scrolling stack').toBe(2);
-        });
-
-        test('the result dialog carries the screen at sixteen by nine or taller', async ({ page }) => {
-            await open(page, 'uz');
-            await board(page, { prepareOpen: false, phase: 'finished', result: RESULT, resultOpen: true });
-
-            const box = await panelBox('.sread-result')(page);
-
-            expect(box.width, 'the panel is wider than the phone cap it used to carry').toBeGreaterThan(480);
-            expect(box.ratio, 'no wider than sixteen by nine').toBeLessThanOrEqual(16 / 9 + 0.01);
-            expect(box.insideViewport, 'the whole dialog is on screen').toBe(true);
-            expect(box.columns, 'the headline and the numbers stand side by side').toBe(2);
         });
     });
 }

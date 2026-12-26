@@ -15,15 +15,15 @@ test('quick match to checkmate shows result and rating change in both browsers, 
     await playSequence([a.page, b.page], MATE_IN_TWELVE);
 
     for (const page of [a.page, b.page]) {
-        const dialog = page.locator('dialog.chess-result[open]');
+        const dialog = page.locator('#chessResult:not([hidden])');
         await expect(dialog).toBeVisible();
-        await expect(dialog.locator('.chess-result__rating-new')).toBeVisible({ timeout: 30_000 });
-        await expect(dialog.locator('.chess-result__rating-delta')).toHaveText(/^[+-]\d+$/);
+        await expect(dialog.locator('[data-result-fact="rating"]')).toBeVisible({ timeout: 30_000 });
+        await expect(dialog.locator('[data-result-fact="change"]')).toHaveText(/^[+-]\d+$/);
     }
     const colors = { [await colorOf(a.page)]: a.page, [await colorOf(b.page)]: b.page };
-    await expect(colors.black.locator('dialog.chess-result h2')).toHaveText('Siz yutdingiz');
-    await expect(colors.white.locator('dialog.chess-result h2')).toHaveText('Siz yutqazdingiz');
-    await expect(colors.white.locator('dialog.chess-result .chess-result__rating-delta--down')).toBeVisible();
+    await expect(colors.black.locator('#chessResult h2')).toHaveText('Siz yutdingiz');
+    await expect(colors.white.locator('#chessResult h2')).toHaveText('Siz yutqazdingiz');
+    await expect(colors.white.locator('#chessResult [data-result-fact="change"][data-direction="down"]')).toBeVisible();
     await a.page.screenshot({ path: `${SHOTS}/result-dialog-1280.png` });
 
     await expect(a.page.getByRole('button', { name: 'Shikoyat' })).toBeEnabled();
@@ -54,7 +54,7 @@ test('disconnect for a few seconds keeps the game and the position', async ({ br
 
     await colors.white.getByRole('button', { name: 'Taslim bo\'lish' }).click();
     await colors.white.locator('dialog[open] [data-confirm]').click();
-    await expect(colors.black.locator('dialog.chess-result[open] h2')).toHaveText('Siz yutdingiz');
+    await expect(colors.black.locator('#chessResult:not([hidden]) h2')).toHaveText('Siz yutdingiz');
     await closeAll(a.context, b.context);
 });
 
@@ -78,7 +78,7 @@ test('friend code and link start a casual game', async ({ browser }) => {
     const colors = { [await colorOf(a.page)]: a.page, [await colorOf(b.page)]: b.page };
     await colors.white.getByRole('button', { name: 'Bekor qilish' }).click();
     await colors.white.locator('dialog[open] [data-confirm]').click();
-    await expect(colors.white.locator('dialog.chess-result[open] h2')).toHaveText('O\'yin bekor qilindi');
+    await expect(colors.white.locator('#chessResult:not([hidden]) h2')).toHaveText('O\'yin bekor qilindi');
     await closeAll(a.context, b.context);
 });
 
@@ -122,6 +122,6 @@ test('a game is playable by keyboard alone', async ({ browser }) => {
     await colors.white.keyboard.press('Enter');
     await colors.white.locator('dialog[open] [data-confirm]').focus();
     await colors.white.keyboard.press('Enter');
-    await expect(colors.black.locator('dialog.chess-result[open]')).toBeVisible();
+    await expect(colors.black.locator('#chessResult:not([hidden])')).toBeVisible();
     await closeAll(a.context, b.context);
 });

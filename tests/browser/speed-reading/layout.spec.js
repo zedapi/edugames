@@ -126,10 +126,10 @@ test.describe('the reading screen', () => {
         // The bar holds a hidden Start beside the visible Finish, both brand buttons.
         await page.locator('.sread-controls .sread-button--brand:visible').click();
 
-        await expect(page.locator('.sread-result__headline')).toBeVisible({ timeout: 10000 });
-        await expect(page.locator('.sread-result__row').first()).toBeVisible();
+        await expect(page.locator('#speedReadingResult [data-result-score]')).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('#speedReadingResult .game-result__fact').first()).toBeVisible();
 
-        const notSaved = page.locator('.sread-result__notice');
+        const notSaved = page.locator('[data-sread-line="unsaved"]');
         await expect(notSaved).toBeVisible({ visible: EMAIL === '' || PASSWORD === '' });
     });
 

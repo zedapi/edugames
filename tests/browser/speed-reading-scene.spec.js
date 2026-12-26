@@ -247,7 +247,7 @@ test('the board chrome stays above the scene', async ({ page }) => {
     await open(page);
     // The start dialog owns the `ready` phase and covers the board until it is answered.
     await page.evaluate(() => Object.assign(document.querySelector('.sread-board')._x_dataStack[0], { prepareOpen: false, phase: 'running' }));
-    await page.waitForFunction(() => ! document.querySelector('[role="dialog"]:not([style*="display: none"])'));
+    await page.waitForFunction(() => ! document.querySelector('[role="dialog"]:not([style*="display: none"], [hidden])'));
 
     const stacking = await page.evaluate(() => {
         const read = (selector) => {

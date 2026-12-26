@@ -63,13 +63,11 @@ return [
         'back' => 'Назад',
         'home' => 'Главная',
         'settings' => 'Настройки вида',
-        'zoom_in' => 'Увеличить',
-        'zoom_out' => 'Уменьшить',
-        'fullscreen' => 'Полный экран',
-        'fullscreen_exit' => 'Выйти из полного экрана',
         'close' => 'Закрыть',
         'open_ticket' => 'Открыть билет',
         'questions_count' => ':count вопросов',
+        'finished_title' => 'Все билеты открыты',
+        'finished_text' => 'Если сыграть ещё раз, все билеты вернутся на поле.',
     ],
 
     'validation' => [

@@ -1,3 +1,6 @@
+import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
+
 (function () {
   "use strict";
 
@@ -285,8 +288,6 @@
   };
   var activeModal = null;
   var modalReturnFocus = null;
-  var viewControlsOpen = false;
-  var viewPanelHideTimer = 0;
   var modalFocusableSelector =
     'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -1186,14 +1187,7 @@
   function applyPrefsUi(sourcePrefs) {
     var prefs = sourcePrefs || state.prefs;
     if (el.muteToggle) el.muteToggle.checked = !!prefs.muted;
-    if (el.soundBtn) {
-      var soundOn = !prefs.muted;
-      var soundLabel = soundOn ? tr("sound_on") : tr("sound_off");
-      el.soundBtn.setAttribute("data-sound-state", soundOn ? "on" : "off");
-      el.soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
-      el.soundBtn.setAttribute("aria-label", soundLabel);
-      el.soundBtn.setAttribute("title", soundLabel);
-    }
+    if (el.soundBtn) setSwitch(el.soundBtn, !prefs.muted);
     if (el.volumeRange) {
       el.volumeRange.value = String(clampVolume(prefs.volume));
       updateVolumeRangeUi(prefs.volume);
@@ -5352,6 +5346,9 @@
       btn.disabled = !show || !!state.joining;
       btn.classList.toggle("is-loading", !!show && !!state.joining);
     });
+    if (el.finalCloseBtn) {
+      el.finalCloseBtn.classList.toggle("game-result__action--main", !show);
+    }
   }
 
   function setHostCreateBusy(isBusy) {
@@ -6498,46 +6495,6 @@
     document.body.classList.toggle("oq-modal-lock", !!isLocked);
   }
 
-  function setViewControlsOpen(open) {
-    viewControlsOpen = !!open;
-    if (el.viewControlsToggle) {
-      el.viewControlsToggle.setAttribute(
-        "aria-expanded",
-        viewControlsOpen ? "true" : "false",
-      );
-    }
-    if (el.viewControlsPanel) {
-      el.viewControlsPanel.setAttribute(
-        "aria-hidden",
-        viewControlsOpen ? "false" : "true",
-      );
-    }
-    window.clearTimeout(viewPanelHideTimer);
-
-    if (viewControlsOpen) {
-      if (el.viewControlsPanel) el.viewControlsPanel.hidden = false;
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          if (!viewControlsOpen || !el.viewControls) return;
-          el.viewControls.classList.add("is-open");
-          el.viewControls.classList.remove("is-collapsed");
-        });
-      });
-
-      return;
-    }
-
-    if (el.viewControls) {
-      el.viewControls.classList.remove("is-open");
-      el.viewControls.classList.add("is-collapsed");
-    }
-    viewPanelHideTimer = window.setTimeout(function () {
-      if (!viewControlsOpen && el.viewControlsPanel) {
-        el.viewControlsPanel.hidden = true;
-      }
-    }, 320);
-  }
-
   function openSettingsModal() {
     if (!el.settingsModal) return;
     hideAlert(el.settingsAlert);
@@ -7481,22 +7438,16 @@
         setMuted(!state.prefs.muted);
       });
     }
-    if (el.viewControlsToggle) {
-      el.viewControlsToggle.addEventListener("click", function () {
-        setViewControlsOpen(!viewControlsOpen);
-      });
-    }
-    if (el.viewControls) {
-      document.addEventListener("click", function (event) {
-        if (!viewControlsOpen) return;
-        if (!el.viewControls.contains(event.target)) setViewControlsOpen(false);
-      });
-      document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && viewControlsOpen && !activeModal) {
-          setViewControlsOpen(false);
-        }
-      });
-    }
+    createSettingsCard({
+      cluster: el.viewControls,
+      toggle: el.viewControlsToggle,
+      panel: el.viewControlsPanel,
+      keepsOpen: ".oq-modal",
+      holdsOpen: function () {
+        return !!activeModal;
+      },
+    });
+    bindPressFeedback(el.options, ".oq-option");
     if (el.leaveBtn) {
       el.leaveBtn.addEventListener("click", function () {
         if (state.role === "host" && state.currentStatus !== "finished") {

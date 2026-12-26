@@ -409,7 +409,7 @@ describe('home cards in colors, several players', () => {
         };
 
         const { startMultiplayerSession } = page.load('resources/free-games/colors/multiplayer.js');
-        const modal = { openModal() {}, closeModal() {} };
+        const modal = { openModal() {}, closeModal() {}, open() {} };
 
         return {
             ...opened,
@@ -418,7 +418,7 @@ describe('home cards in colors, several players', () => {
                 countdownPill: node('div'),
                 resultUi: modal,
                 stopUi: modal,
-                result: { title: node('h2'), list: node('ol') },
+                resultList: node('ol'),
                 selection: { count: 2, minutes, names: ['A', 'B'] },
                 i18n: {},
                 title: '',
@@ -496,7 +496,7 @@ describe('home cards in true/false', () => {
         };
     }
 
-    for (const [label, correct, button] of [['with points', true, 'replayBtn'], ['without one right answer', false, 'gameOverReplayBtn']]) {
+    for (const [label, correct, button] of [['with points', true, 'replayBtn'], ['without one right answer', false, 'replayBtn']]) {
         it(`tells a round once ${label}, and a replay as another`, async () => {
             const { browser, clock, answer, replay } = await openTrueFalse({ correct });
 
