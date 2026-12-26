@@ -38,6 +38,7 @@ return [
     'game_card' => [
         'heading' => 'Darsda sinab ko\'ring',
         'action' => 'O\'yinni ochish',
+        'action_all' => 'O\'yinlarni ko\'rish',
     ],
     'related_posts' => "O'xshash postlar",
     'written_by' => 'Muallif:',

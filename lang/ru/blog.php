@@ -38,6 +38,7 @@ return [
     'game_card' => [
         'heading' => 'Попробуйте на уроке',
         'action' => 'Открыть игру',
+        'action_all' => 'Посмотреть игры',
     ],
     'related_posts' => 'Похожие публикации',
     'written_by' => 'Автор:',

@@ -38,6 +38,7 @@ return [
     'game_card' => [
         'heading' => 'Try it in class',
         'action' => 'Open the game',
+        'action_all' => 'See the games',
     ],
     'related_posts' => 'Related posts',
     'written_by' => 'Written by',

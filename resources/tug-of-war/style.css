@@ -3048,9 +3048,11 @@ html.dark .lang-menu .lang-btn.active {
 .demo-about[open] > .demo-about__summary .demo-about__chevron { transform: rotate(180deg); }
 .demo-about__body { padding: 0 14px 14px 43px; }
 .demo-about__lead, .demo-about__meta { font-size: 13px; line-height: 1.55; }
-#startScreen .demo-about__meta { color: var(--text-primary); }
+#startScreen .demo-about__lead, #startScreen .demo-about__meta, #startScreen .demo-about__item { color: var(--text-primary); }
+.demo-about__subtitle { padding: 11px 0; }
 .demo-about__body > :last-child { margin-bottom: 0; }
-.demo-about__samples { margin-top: 12px; }
+.demo-about__samples { margin-top: 4px; }
+.demo-about__samples[open] .demo-about__subtitle { margin-bottom: 0; }
 
 #startScreen button:focus-visible { outline: 3px solid #9cb9ff; outline-offset: 2px; }
 

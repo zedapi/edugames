@@ -38,6 +38,7 @@ return [
     'game_card' => [
         'heading' => 'Im Unterricht ausprobieren',
         'action' => 'Spiel öffnen',
+        'action_all' => 'Spiele ansehen',
     ],
     'related_posts' => 'Ähnliche Beiträge',
     'written_by' => 'Geschrieben von',

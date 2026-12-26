@@ -149,7 +149,7 @@ class BlogController extends Controller
     }
 
     /**
-     * @return array{url: string, title: string, text: string}|null
+     * @return array{url: string, title: string, text: string, action: string}|null
      */
     private function gameCard(BlogPost $post): ?array
     {
@@ -180,6 +180,7 @@ class BlogController extends Controller
             'url' => Localization::path($path, $locale),
             'title' => (string) $title,
             'text' => (string) $text,
+            'action' => (string) __($path === '/games' ? 'blog.game_card.action_all' : 'blog.game_card.action', [], $locale),
         ];
     }
 

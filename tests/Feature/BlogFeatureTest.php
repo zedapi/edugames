@@ -482,7 +482,7 @@ it('links every mapped article to a page a guest can open in each language', fun
         preg_match('/<a href="([^"]*)" class="blog-game-card.*?<\/a>/s', $html, $card);
 
         expect($card[1] ?? null)->toBe($href)
-            ->and($card[0])->toContain(e(trans('blog.game_card.action', [], $locale)))
+            ->and($card[0])->toContain(e(trans($path === '/games' ? 'blog.game_card.action_all' : 'blog.game_card.action', [], $locale)))
             ->and($card[0])->not->toContain('seo.pages.')
             ->and($html)->toContain(e(trans('blog.game_card.heading', [], $locale)));
 
