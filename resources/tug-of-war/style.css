@@ -2394,6 +2394,83 @@ body.is-tug-result-open .calculator-panel {
   }
 }
 
+.problem-display[data-picture] {
+  flex: 0 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.problem-display[data-picture] > .problem-image {
+  flex: 0 0 auto;
+  width: 100%;
+  height: var(--picture-height);
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+}
+
+.problem-display[data-picture] ~ .quiz-keypad {
+  flex: 1 0 auto;
+}
+
+.problem-display[data-picture] ~ .quiz-keypad .quiz-btn::before,
+.problem-display[data-picture] ~ .quiz-keypad .quiz-btn::after {
+  display: none;
+}
+
+.problem-display[data-picture] ~ .quiz-keypad .quiz-btn-text {
+  line-height: 1.12;
+}
+
+.problem-display[data-picture] ~ .quiz-keypad[data-layout="pairs"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(var(--quiz-row-min), 1fr));
+}
+
+@media (max-width: 480px) {
+  .problem-display[data-picture] {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .problem-display[data-picture] ~ .quiz-keypad {
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .problem-display[data-picture] ~ .quiz-keypad .quiz-btn {
+    padding: 1px 4px;
+  }
+}
+
+@media (orientation: portrait) and (min-width: 481px) and (max-width: 1024px) {
+  .problem-display[data-picture] {
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .problem-display[data-picture] {
+      animation: tugQuestionMore linear both;
+      animation-timeline: scroll(self);
+      animation-range: 0 calc(100% - 4px);
+    }
+  }
+
+  .problem-display[data-picture] ~ .quiz-keypad {
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+
+  .problem-display[data-picture] ~ .quiz-keypad .quiz-btn {
+    padding: 2px 8px;
+  }
+}
+
 @media (max-width: 480px) and (max-height: 600px) {
   .game-board {
     grid-template-rows: 0.6fr 1.4fr;
