@@ -34,6 +34,7 @@ return [
     'enter_login_identifier' => 'Foydalanuvchi nomi yoki emailni kiriting',
     'checkout_intent_plan' => '«:plan» tarifi bilan davom etish uchun tizimga kiring yoki bepul akkaunt oching.',
     'checkout_intent_generic' => "To'lovga o'tish uchun tizimga kiring yoki bepul akkaunt oching.",
+    'payment_return_intent' => "To'lovingizni ko'rish uchun tizimga kiring.",
     'create_free_account' => 'Bepul akkaunt ochish',
     'change_email' => "Emailni o'zgartirish",
     'change_email_hint' => "Manzilda xato bormi? To'g'ri emailni yozing, kod o'sha manzilga yuboriladi.",

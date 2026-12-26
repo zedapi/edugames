@@ -22,6 +22,7 @@ const RESULT_GUARD_MS = 600;
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 const SIDEWAYS_FONT = { min: 12, option: 20, question: 20 };
+const TIGHT_OPTION_FONT = { min: 9, readable: 14, max: 16 };
 const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-font",
   "--quiz-option-min-font",
@@ -502,8 +503,10 @@ class TugOfWarGame {
   }
 
   isTouchInsideElement(event, el) {
-    const touch = event.changedTouches?.[0];
-    if (!touch || !el) return true;
+    const touch = Array.from(event.changedTouches || []).find(({ target }) =>
+      el?.contains(target),
+    );
+    if (!touch) return true;
 
     const rect = el.getBoundingClientRect();
 
@@ -536,6 +539,7 @@ class TugOfWarGame {
     this.fitBoardToViewport();
     this.autoFitAllProblemTexts();
     this.autoFitAllOptionTexts();
+    if (!this.state.gameEnded) this.updateRopePosition();
     this.syncViewControlsMode();
   }
 
@@ -2395,7 +2399,7 @@ class TugOfWarGame {
 
     const timeStr = this.formatTime(displayMs);
 
-    if (this.elements.gameTimer) {
+    if (this.elements.gameTimer && this.elements.gameTimer.textContent !== timeStr) {
       this.elements.gameTimer.textContent = timeStr;
     }
 
@@ -2790,6 +2794,8 @@ class TugOfWarGame {
 
     this.renderTextWithMath(problemTextEl, quiz.question, { displayAuto: true });
     this.markQuestionLanguage(problemTextEl, true);
+    const problemBox = this.elements[`${side}ProblemBox`];
+    if (problemBox) problemBox.scrollTop = 0;
     this.autoFitProblemText(side);
 
     const options = this.buildAnswerOptions(quiz);
@@ -4036,7 +4042,7 @@ class TugOfWarGame {
 
   playRopeVideo() {
     const video = this.elements.ropeVideo;
-    if (!video) return;
+    if (!video || this.prefersReducedMotion()) return;
 
     if ((!video.hasAttribute("src") || video.error) && video.dataset.src) {
       video.preload = "auto";
@@ -4188,6 +4194,13 @@ class TugOfWarGame {
     keypadEl.removeAttribute("data-tight");
     keypadEl.dataset.layout = this.resolveQuizOptionLayout(keypadEl, buttons);
 
+    if (this.fitOptionLabels(keypadEl, buttons) || !this.isUprightPhone()) return;
+
+    keypadEl.setAttribute("data-tight", "");
+    this.fitOptionLabels(keypadEl, buttons, true);
+  }
+
+  fitOptionLabels(keypadEl, buttons, tight = false) {
     const metrics = this.getQuizOptionMetrics(keypadEl, buttons);
     keypadEl.style.setProperty("--quiz-option-font", `${metrics.fontPx}px`);
     keypadEl.style.setProperty("--quiz-option-min-font", `${metrics.minFontPx}px`);
@@ -4197,12 +4210,21 @@ class TugOfWarGame {
     keypadEl.style.setProperty("--quiz-option-badge", `${metrics.badgePx}px`);
     keypadEl.style.setProperty("--quiz-option-badge-font", `${metrics.badgeFontPx}px`);
 
+    const { min, readable, max } = TIGHT_OPTION_FONT;
+    const minPx = tight ? min : metrics.minFontPx;
+    const growTo = tight ? Math.max(metrics.fontPx, max) : null;
+    let whole = keypadEl.scrollHeight <= keypadEl.clientHeight + 1;
+
     buttons.forEach((btn) => {
       btn.classList.toggle("quiz-btn--compact", metrics.isCompact);
       btn.classList.toggle("quiz-btn--dense", metrics.isDense);
       const label = btn.querySelector(".quiz-btn-text") || btn;
-      this.fitTextToBox(label, btn, metrics.minFontPx);
+      this.fitTextToBox(label, btn, minPx, growTo);
+      const px = parseFloat(label.style.fontSize) || metrics.fontPx;
+      whole &&= px >= readable && !label.classList.contains("is-force-wrap");
     });
+
+    return whole;
   }
 
   refitWhenFormulasRender() {
@@ -4227,6 +4249,10 @@ class TugOfWarGame {
         .filter(Boolean)
         .forEach((node) => observer.observe(node, { childList: true, subtree: true }));
     });
+  }
+
+  isUprightPhone() {
+    return window.matchMedia?.("(max-width: 480px)").matches ?? false;
   }
 
   isSidewaysPhone() {

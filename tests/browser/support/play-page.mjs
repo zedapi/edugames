@@ -66,7 +66,7 @@ const renderBlade = (source) => expandSettingsCard(expandResultWindow(expandPlay
     .replace(/^\s*@(if|elseif|else|endif|foreach|endforeach|include|auth|endauth)\b.*$/gm, '')
     .replace(/<x-menu\.icon\s+name="[^"]*"([^>]*?)\s*\/>/g, '<svg viewBox="0 0 24 24" width="24" height="24"$1></svg>');
 
-export const playPage = (view, boot, { drop = null } = {}) => {
+export const playPage = (view, boot, { drop = null, notice = null, bodyTag = null } = {}) => {
     const source = read(`resources/views/pages/games/${view}.blade.php`);
     const blade = drop ? source.replace(drop, '') : source;
     const viewport = blade.match(/<meta name="viewport"[^>]*>/)[0];
@@ -74,12 +74,12 @@ export const playPage = (view, boot, { drop = null } = {}) => {
     const entries = vite.startsWith('[') ? JSON.parse(vite) : [JSON.parse(vite)];
     const opening = blade.match(/<body[^>]*>/)[0];
     const body = blade.slice(blade.indexOf(opening) + opening.length, blade.indexOf('</body>'))
-        .replace("@include('partials.cookie-consent')", () => read('resources/views/partials/cookie-consent.blade.php'));
+        .replace("@include('partials.cookie-consent')", () => notice ?? read('resources/views/partials/cookie-consent.blade.php'));
 
     return `<!doctype html><html lang="en"><head><meta charset="utf-8">${viewport}<title>${view} harness</title>
 <script>${boot}</script>
 ${viteTags(entries)}
-</head><body>${renderBlade(body)}</body></html>`;
+</head>${bodyTag?.(opening) ?? '<body>'}${renderBlade(body)}</body></html>`;
 };
 
 const PAGE_FIXTURES = JSON.parse(readFileSync(new URL('./play-topbar-pages.fixture.json', import.meta.url), 'utf8'));

@@ -34,6 +34,7 @@ return [
     'enter_login_identifier' => 'Введите имя пользователя или email',
     'checkout_intent_plan' => 'Войдите или создайте бесплатный аккаунт, чтобы продолжить с тарифом «:plan».',
     'checkout_intent_generic' => 'Войдите или создайте бесплатный аккаунт, чтобы перейти к оплате.',
+    'payment_return_intent' => 'Войдите, чтобы увидеть свой платёж.',
     'create_free_account' => 'Создать бесплатный аккаунт',
     'change_email' => 'Изменить email',
     'change_email_hint' => 'Ошибка в адресе? Введите правильный email — код придёт на него.',

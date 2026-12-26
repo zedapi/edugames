@@ -34,6 +34,7 @@ return [
     'enter_login_identifier' => 'Enter your username or email',
     'checkout_intent_plan' => 'Sign in or create a free account to continue with :plan.',
     'checkout_intent_generic' => 'Sign in or create a free account to continue to checkout.',
+    'payment_return_intent' => 'Sign in to see your payment.',
     'create_free_account' => 'Create a free account',
     'change_email' => 'Change email',
     'change_email_hint' => 'Typo in the address? Enter the right email and the code goes there.',

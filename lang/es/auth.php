@@ -34,6 +34,7 @@ return [
     'enter_login_identifier' => 'Ingrese su nombre de usuario o correo',
     'checkout_intent_plan' => 'Inicie sesión o cree una cuenta gratuita para continuar con :plan.',
     'checkout_intent_generic' => 'Inicie sesión o cree una cuenta gratuita para continuar con el pago.',
+    'payment_return_intent' => 'Inicie sesión para ver su pago.',
     'create_free_account' => 'Crear una cuenta gratuita',
     'change_email' => 'Cambiar correo',
     'change_email_hint' => '¿Hay un error en la dirección? Escriba el correo correcto y el código irá allí.',

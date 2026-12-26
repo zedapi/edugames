@@ -109,7 +109,7 @@ it('tells the payer how much of a charge was already refunded', function (): voi
     $html = $this->actingAs($scenario['user'])->get('/uz/payments')->assertOk()->getContent();
 
     expect($html)->toContain(e(__('billing.partial_refund_note', [
-        'amount' => Money::fromMinor($refunded).' '.__('pricing.currency_label'),
+        'amount' => Money::nonBreaking(Money::formatLocalized($refunded)),
     ])));
 });
 

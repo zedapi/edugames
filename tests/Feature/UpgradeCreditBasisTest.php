@@ -226,7 +226,7 @@ it('never charges the saved card when the basis is replaced before the charge', 
     Http::fake();
 
     expect(fn () => app(CheckoutService::class)->chargeWithToken($user->fresh(), 'premium', $card, null, false))
-        ->toThrow(ValidationException::class, __('billing.errors.amount_changed', ['amount' => Money::format((int) Plan::query()->where('code', 'premium')->value('price_minor'), 'UZS')]));
+        ->toThrow(ValidationException::class, __('billing.errors.amount_changed', ['amount' => Money::nonBreaking(Money::formatLocalized((int) Plan::query()->where('code', 'premium')->value('price_minor')))]));
 
     Http::assertNothingSent();
     expect($paid)->toBeTrue()

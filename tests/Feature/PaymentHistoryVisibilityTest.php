@@ -123,7 +123,7 @@ it('keeps a partly refunded payment in the history with the refunded amount', fu
 
     $this->actingAs($this->payer)->get('/en/payments')->assertOk()
         ->assertSee($payment->displayReference())
-        ->assertSee(e(__('billing.partial_refund_note', ['amount' => App\Support\Money::fromMinor(1_000_00).' '.__('pricing.currency_label', [], 'en')], 'en')), false);
+        ->assertSee(e(__('billing.partial_refund_note', ['amount' => App\Support\Money::nonBreaking(App\Support\Money::formatLocalized(1_000_00, 'UZS', 'en'))], 'en')), false);
 });
 
 it('shows only the paid order and offers its refund once an earlier checkout for the same plan expired unpaid', function (): void {

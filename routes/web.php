@@ -397,34 +397,34 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         Route::get('/checkout', [CheckoutController::class, 'index'])
             ->name('checkout.index');
         Route::get('/checkout/panel', [CheckoutController::class, 'panel'])
-            ->middleware('throttle:billing.checkout_panel')
+            ->middleware(['throttle:billing.checkout_panel', 'checkout.account'])
             ->name('checkout.panel');
         Route::post('/checkout/select', [CheckoutController::class, 'selectPlan'])
             ->middleware(['throttle:billing.checkout', 'impersonation.critical'])
             ->name('checkout.select');
         Route::post('/checkout', [CheckoutController::class, 'store'])
-            ->middleware(['throttle:billing.checkout', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.store');
         Route::post('/checkout/resume', [CheckoutController::class, 'resume'])
-            ->middleware(['throttle:billing.checkout_resume', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout_resume', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.resume');
         Route::post('/checkout/viewed', [CheckoutController::class, 'viewed'])
             ->middleware(['throttle:billing.checkout_view', 'impersonation.critical'])
             ->name('checkout.viewed');
         Route::post('/checkout/promo', [CheckoutController::class, 'promo'])
-            ->middleware(['throttle:billing.promo', 'impersonation.critical'])
+            ->middleware(['throttle:billing.promo', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.promo');
         Route::post('/checkout/hold', [CheckoutController::class, 'hold'])
-            ->middleware(['throttle:billing.checkout_hold', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout_hold', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.hold');
         Route::post('/checkout/hold/restart', [CheckoutController::class, 'restartHold'])
-            ->middleware(['throttle:billing.checkout_hold_restart', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout_hold_restart', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.hold.restart');
         Route::post('/checkout/card/request', [CardTokenController::class, 'request'])
-            ->middleware(['throttle:billing.checkout', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.card.request');
         Route::post('/checkout/card/verify', [CardTokenController::class, 'verify'])
-            ->middleware(['throttle:billing.checkout', 'impersonation.critical'])
+            ->middleware(['throttle:billing.checkout', 'impersonation.critical', 'checkout.account'])
             ->name('checkout.card.verify');
         Route::get('/payments', [PaymentHistoryController::class, 'index'])
             ->name('payments.index');

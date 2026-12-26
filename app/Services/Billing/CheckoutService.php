@@ -891,7 +891,7 @@ class CheckoutService
 
         return ValidationException::withMessages([
             'amount' => __('billing.errors.amount_changed', [
-                'amount' => Money::format((int) $quote['amount_after_minor'], (string) $quote['currency']),
+                'amount' => Money::nonBreaking(Money::formatLocalized((int) $quote['amount_after_minor'], (string) $quote['currency'])),
             ]),
         ]);
     }
@@ -911,7 +911,7 @@ class CheckoutService
 
         throw ValidationException::withMessages([
             'amount' => __('billing.errors.amount_changed', [
-                'amount' => Money::format((int) $quote['amount_after_minor'], (string) ($quote['currency'] ?? 'UZS')),
+                'amount' => Money::nonBreaking(Money::formatLocalized((int) $quote['amount_after_minor'], (string) ($quote['currency'] ?? 'UZS'))),
             ]),
         ]);
     }
@@ -1212,8 +1212,12 @@ class CheckoutService
             throw ValidationException::withMessages(['card_number' => __('billing.card.invalid_number')]);
         }
 
-        if (strlen($expireDigits) !== 4 || ! $expiry || $expiry->lt(now())) {
+        if (strlen($expireDigits) !== 4 || ! $expiry) {
             throw ValidationException::withMessages(['expire_date' => __('billing.card.invalid_expiry')]);
+        }
+
+        if ($expiry->lt(now())) {
+            throw ValidationException::withMessages(['expire_date' => __('billing.card.expired')]);
         }
 
         // Click's card-token merchant account is an Uzcard/Humo one (owner, 2026-09-19), so any other
@@ -4302,6 +4306,25 @@ class CheckoutService
                 ->where('status', '!=', 'paid')
                 ->select('id'))
             ->exists();
+    }
+
+    public function openChargeIntentFor(User $user): ?PaymentIntent
+    {
+        return PaymentIntent::query()
+            ->with(['plan', 'provider'])
+            ->where('user_id', $user->getKey())
+            ->whereNull('organization_subscription_id')
+            ->whereHas('provider', fn (Builder $query) => $query->whereIn('code', self::SIBLING_BOOKABLE_PROVIDERS))
+            ->where(fn (Builder $open) => $open
+                ->where(fn (Builder $unsettled) => $unsettled->chargeUnsettled())
+                ->orWhereHas('payment', fn (Builder $payment) => $payment
+                    ->whereNotIn('status', [PaymentStatus::Paid->value, PaymentStatus::Refunded->value])
+                    ->whereHas('transactions', fn (Builder $transaction) => $transaction
+                        ->where('type', 'charge')
+                        ->where('status', 'prepared')
+                        ->where('created_at', '>=', now()->subHours(self::CHARGE_IN_FLIGHT_HOURS)))))
+            ->latest('id')
+            ->first();
     }
 
     private function hasChargeTransaction(PaymentIntent $intent): bool

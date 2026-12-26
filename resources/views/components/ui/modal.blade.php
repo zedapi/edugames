@@ -5,9 +5,10 @@
     'descriptionId' => null,
     'closeLabel' => __('navigation.close'),
     'initialFocus' => null,
+    'closeWatcher' => false,
 ])
 
-<div x-data="uiModal({ open: @js($isOpen), initialFocus: @js($initialFocus), close() { this.open = false } })" x-effect="sync(open)" x-show="open" x-cloak @keydown.escape.window="requestClose()" @keydown.tab="trapFocus($event)" @app:close-modal.window="open = false"
+<div x-data="uiModal({ open: @js($isOpen), initialFocus: @js($initialFocus), {{ $closeWatcher ? 'closeWatcher: true, ' : '' }}close() { this.open = false } })" x-effect="sync(open)" x-show="open" x-cloak @keydown.escape.window="requestClose()" @keydown.tab="trapFocus($event)" @app:close-modal.window="open = false"
     class="modal fixed inset-0 z-[100120] flex items-center justify-center overflow-y-auto bg-gray-950/55 p-4 backdrop-blur-sm print:hidden sm:p-6"
     {{ $attributes->except('class') }}>
 
