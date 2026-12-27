@@ -123,7 +123,7 @@
     font-size: 26px;
     font-weight: 800;
     letter-spacing: -0.02em;
-    line-height: 1.12;
+    line-height: 1.2;
     overflow-wrap: anywhere;
 }
 
@@ -175,6 +175,14 @@
     height: 100%;
     inset: 0;
     object-fit: cover;
+}
+
+.lessons-cover--heroes-left img {
+    object-position: left;
+}
+
+.lessons-cover--heroes-right img {
+    object-position: right;
 }
 
 .lessons-cover__topic {
@@ -501,7 +509,7 @@
         }
 
         h1.lessons-lead__topic {
-            font-size: 40px;
+            font-size: 36px;
         }
     }
 }

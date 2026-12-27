@@ -4,7 +4,7 @@
     $picture = $wide ? $lesson->cover() : $lesson->smallCover();
 @endphp
 
-<div {{ $attributes->class(['lessons-cover', 'lessons-cover--'.$lesson->subject]) }}>
+<div {{ $attributes->class(['lessons-cover', 'lessons-cover--'.$lesson->subject, 'lessons-cover--heroes-'.$lesson->heroes => $lesson->heroes !== null]) }}>
     @if ($picture === null)
         <span class="lessons-cover__topic" aria-hidden="true">{{ $lesson->title }}</span>
     @else

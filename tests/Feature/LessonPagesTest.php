@@ -444,6 +444,25 @@ it('never reads the closed document for the list', function (): void {
         ->and(substr_count($lessons, 'document'))->toBe(2);
 });
 
+it('crops a cover from its empty side only', function (array|string|null $free, ?string $side): void {
+    $lesson = ListedLesson::create('bir', cover: 'orchard-cover-v1.webp');
+    $document = $lesson->document;
+    $document['art']['muqova']['free'] = $free;
+    $lesson->forceFill(['document' => $document])->saveQuietly();
+
+    foreach (['/uz/lessons', '/uz/lessons/bir'] as $path) {
+        $html = lessonPagesHtml($path);
+        $side === null
+            ? expect($html)->not->toContain('lessons-cover--heroes-')
+            : expect($html)->toContain('lessons-cover--heroes-'.$side);
+    }
+})->with([
+    'empty on the left' => [[3, 8, 44, 80], 'right'],
+    'empty on the right' => [[56, 8, 42, 80], 'left'],
+    'no zone' => [null, null],
+    'broken zone' => ['left', null],
+]);
+
 it('shows the topic on the subject tone when the picture is missing', function (): void {
     ListedLesson::create('bir', cover: null);
     ListedLesson::create('ikki', ['published_at' => now()->subDay()], subject: 'ona_tili', cover: '../../favicon.svg');

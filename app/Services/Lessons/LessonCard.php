@@ -29,10 +29,14 @@ final readonly class LessonCard
         public bool $draft,
         public ?Carbon $publishedAt,
         private ?string $picture,
+        public ?string $heroes = null,
     ) {}
 
-    public static function from(Lesson $lesson, ?string $picture): self
+    public static function from(Lesson $lesson, mixed $art, mixed $key): self
     {
+        $cover = is_array($art) && is_string($key) && is_array($art[$key] ?? null) ? $art[$key] : [];
+        $picture = $cover['file'] ?? null;
+        $free = $cover['free'] ?? null;
         $subject = (string) $lesson->subject?->getAttribute('code');
 
         return new self(
@@ -51,7 +55,10 @@ final readonly class LessonCard
             slides: $lesson->slides_count,
             draft: $lesson->status !== Lesson::STATUS_PUBLISHED,
             publishedAt: $lesson->published_at,
-            picture: $picture !== null && preg_match(self::PICTURE_NAME, $picture) === 1 ? $picture : null,
+            picture: is_string($picture) && preg_match(self::PICTURE_NAME, $picture) === 1 ? $picture : null,
+            heroes: is_array($free) && is_numeric($free[0] ?? null) && is_numeric($free[2] ?? null)
+                ? ($free[0] + $free[2] / 2 < 50 ? 'right' : 'left')
+                : null,
         );
     }
 

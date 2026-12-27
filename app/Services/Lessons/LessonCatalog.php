@@ -59,7 +59,7 @@ class LessonCatalog
         $lesson->loadMissing(['grade', 'subject']);
         $document = $lesson->document;
 
-        return LessonCard::from($lesson, self::coverFile($document['art'] ?? null, $document['slides'][0]['art'] ?? null));
+        return LessonCard::from($lesson, $document['art'] ?? null, $document['slides'][0]['art'] ?? null);
     }
 
     /**
@@ -146,19 +146,13 @@ class LessonCatalog
             ->selectRaw("JSON_EXTRACT(document, '$.art') AS art, JSON_EXTRACT(document, '$.slides[0].art') AS cover")
             ->with(['grade:id,number', 'subject:id,code,name'])
             ->get()
-            ->map(fn (Lesson $lesson): LessonCard => LessonCard::from($lesson, self::coverFile(
+            ->map(fn (Lesson $lesson): LessonCard => LessonCard::from(
+                $lesson,
                 json_decode((string) $lesson->getAttribute('art'), true),
                 trim((string) $lesson->getAttribute('cover'), '"'),
-            )))
+            ))
             ->sort(fn (LessonCard $first, LessonCard $second): int => $first->order() <=> $second->order())
             ->values()
             ->all();
-    }
-
-    private static function coverFile(mixed $art, mixed $key): ?string
-    {
-        $file = is_array($art) && is_string($key) ? ($art[$key]['file'] ?? null) : null;
-
-        return is_string($file) ? $file : null;
     }
 }

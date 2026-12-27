@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Games\GameContentService;
+use App\Support\MathsCalculation;
 use Illuminate\Support\Facades\File;
 
 function mathsShape(): array
@@ -188,136 +189,6 @@ function mathsStrings(array $node, string $at = ''): array
     }
 
     return $strings;
-}
-
-function mathsFraction(int $numerator, int $denominator): array
-{
-    if ($denominator === 0) {
-        throw new InvalidArgumentException('division by zero');
-    }
-
-    [$a, $b] = [abs($numerator), abs($denominator)];
-
-    while ($b !== 0) {
-        [$a, $b] = [$b, $a % $b];
-    }
-
-    $divisor = ($denominator < 0 ? -1 : 1) * max($a, 1);
-
-    return [intdiv($numerator, $divisor), intdiv($denominator, $divisor)];
-}
-
-function mathsValue(array|string $node): array
-{
-    if (is_string($node)) {
-        [$whole, $part] = array_pad(explode(',', $node), 2, '');
-
-        return mathsFraction((int) ($whole.$part), 10 ** strlen($part));
-    }
-
-    [$operator, $left, $right] = $node;
-    [$a, $b] = mathsValue($left);
-    [$c, $d] = mathsValue($right);
-
-    return match ($operator) {
-        '+' => mathsFraction($a * $d + $c * $b, $b * $d),
-        '−' => mathsFraction($a * $d - $c * $b, $b * $d),
-        '·' => mathsFraction($a * $c, $b * $d),
-        ':' => mathsFraction($a * $d, $b * $c),
-    };
-}
-
-function mathsTree(string $expression): array|string
-{
-    preg_match_all('/\d+(?:,\d+)?|\S/u', $expression, $found);
-    $tokens = $found[0];
-    $at = 0;
-
-    $read = function (int $level) use (&$read, &$at, $tokens): array|string {
-        if ($level === 2) {
-            $token = $tokens[$at++] ?? '';
-
-            if ($token === '(') {
-                $inner = $read(0);
-
-                if (($tokens[$at++] ?? '') !== ')') {
-                    throw new InvalidArgumentException('unclosed bracket');
-                }
-
-                return $inner;
-            }
-
-            if (preg_match('/^\d+(,\d+)?$/', $token) !== 1) {
-                throw new InvalidArgumentException("unexpected '{$token}'");
-            }
-
-            return $token;
-        }
-
-        $node = $read($level + 1);
-
-        while (in_array($tokens[$at] ?? '', [['+', '−'], ['·', ':']][$level], true)) {
-            $operator = $tokens[$at++];
-            $node = [$operator, $node, $read($level + 1)];
-        }
-
-        return $node;
-    };
-
-    $tree = $read(0);
-
-    if ($at !== count($tokens)) {
-        throw new InvalidArgumentException('unread text');
-    }
-
-    return $tree;
-}
-
-function mathsHolds(string $calculation): bool
-{
-    $parts = preg_split('/([=<>])/', $calculation, -1, PREG_SPLIT_DELIM_CAPTURE);
-
-    for ($i = 1; $i < count($parts); $i += 2) {
-        [$left, $operator, $right] = [trim($parts[$i - 1]), $parts[$i], trim($parts[$i + 1])];
-
-        if ($right === '?') {
-            continue;
-        }
-
-        if (preg_match('/^(.*?)\s*\(qold\.\s*(\d+)\)$/u', $right, $match) === 1) {
-            $tree = mathsTree($left);
-
-            if ($operator !== '=' || ! is_array($tree) || $tree[0] !== ':') {
-                throw new InvalidArgumentException('a remainder needs a division');
-            }
-
-            [$a, $ad] = mathsValue($tree[1]);
-            [$b, $bd] = mathsValue($tree[2]);
-            [$q, $qd] = mathsValue(mathsTree($match[1]));
-            $r = (int) $match[2];
-
-            if ($ad !== 1 || $bd !== 1 || $qd !== 1 || $r < 0 || $r >= $b || $a !== $b * $q + $r) {
-                return false;
-            }
-
-            continue;
-        }
-
-        [$a, $b] = mathsValue(mathsTree($left));
-        [$c, $d] = mathsValue(mathsTree($right));
-        $difference = $a * $d - $c * $b;
-        $holds = match ($operator) {
-            '=' => $difference === 0,
-            '<' => $difference < 0,
-            '>' => $difference > 0,
-        };
-
-        if (! $holds) {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 function mathsCalculations(array $lesson): array
@@ -510,7 +381,7 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
         }
 
         try {
-            if (! mathsHolds($piece)) {
+            if (! MathsCalculation::holds($piece)) {
                 $problems[] = "{$path}: '{$piece}' is not true";
             }
         } catch (InvalidArgumentException $exception) {
@@ -519,7 +390,7 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
     }
 
     try {
-        if (mathsHolds($lesson['mistake']['wrong'])) {
+        if (MathsCalculation::holds($lesson['mistake']['wrong'])) {
             $problems[] = 'mistake.wrong is true';
         }
     } catch (InvalidArgumentException $exception) {
@@ -678,7 +549,7 @@ it('reads the calculations of the real lessons', function (): void {
 });
 
 it('judges a calculation', function (string $calculation, bool $holds): void {
-    expect(mathsHolds($calculation))->toBe($holds);
+    expect(MathsCalculation::holds($calculation))->toBe($holds);
 })->with([
     ['17 : 5 = 3 (qold. 2)', true],
     ['17 : 5 = 3 (qold. 3)', false],
