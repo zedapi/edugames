@@ -11,8 +11,8 @@ const files = readdirSync(resolve(setsDir)).filter((name) => name.startsWith('ma
 const check = (root) => spawnSync(process.execPath, [script, '--check'], { cwd: root, encoding: 'utf8' });
 
 describe('picture set generator', () => {
-    it('matches the five committed sets', () => {
-        assert.equal(files.length, 5);
+    it('matches the eleven committed sets', () => {
+        assert.equal(files.length, 11);
 
         const run = check(resolve('.'));
 

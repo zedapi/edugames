@@ -1,0 +1,166 @@
+{
+  "source": "math-uz-picture-board-shapes",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Shakllar, perimetr va yuza — O'rta",
+  "description": "Shakllarni taning, perimetr, yuza va burchaklarni rasmga qarab hisoblang: 20 savolli doska, 4–6-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4,
+    5,
+    6
+  ],
+  "level": "medium",
+  "cover": "covers/math-board-shapes.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Shaklni toping",
+    "Perimetr",
+    "Yuza",
+    "Burchaklar",
+    "Katakli shakl"
+  ],
+  "questions": [
+    {
+      "category": "Shaklni toping",
+      "points": 100,
+      "prompt": "Rasmdagi ko'pburchakning nomi nima?",
+      "image": "pictures/math-uz-board-shapes-01.webp",
+      "answer": "Oltiburchak"
+    },
+    {
+      "category": "Shaklni toping",
+      "points": 200,
+      "prompt": "Tomonlarining uzunligiga ko'ra bu qanday uchburchak?",
+      "image": "pictures/math-uz-board-shapes-02.webp",
+      "answer": "Teng yonli uchburchak"
+    },
+    {
+      "category": "Shaklni toping",
+      "points": 300,
+      "prompt": "Chiziqchalar tomonlarning tengligini bildiradi. Bu qanday to'rtburchak?",
+      "image": "pictures/math-uz-board-shapes-03.webp",
+      "answer": "Romb"
+    },
+    {
+      "category": "Shaklni toping",
+      "points": 400,
+      "prompt": "Bu to'rtburchakning faqat yuqori va pastki tomonlari parallel. U qanday ataladi?",
+      "image": "pictures/math-uz-board-shapes-04.webp",
+      "answer": "Trapetsiya"
+    },
+    {
+      "category": "Perimetr",
+      "points": 100,
+      "prompt": "To'g'ri to'rtburchakning perimetri necha santimetr?",
+      "image": "pictures/math-uz-board-shapes-05.webp",
+      "answer": "26 sm"
+    },
+    {
+      "category": "Perimetr",
+      "points": 200,
+      "prompt": "Uchburchak uchala tomonining uzunligi berilgan. Perimetri qancha?",
+      "image": "pictures/math-uz-board-shapes-06.webp",
+      "answer": "28 sm"
+    },
+    {
+      "category": "Perimetr",
+      "points": 300,
+      "prompt": "Kvadratning perimetri ichiga yozilgan. Uning bir tomoni necha santimetr?",
+      "image": "pictures/math-uz-board-shapes-07.webp",
+      "answer": "9 sm"
+    },
+    {
+      "category": "Perimetr",
+      "points": 400,
+      "prompt": "Shaklning hamma burchaklari to'g'ri. Uning perimetri necha santimetr?",
+      "image": "pictures/math-uz-board-shapes-08.webp",
+      "answer": "38 sm"
+    },
+    {
+      "category": "Yuza",
+      "points": 100,
+      "prompt": "To'g'ri to'rtburchakning yuzasini toping.",
+      "image": "pictures/math-uz-board-shapes-09.webp",
+      "answer": "24 sm²"
+    },
+    {
+      "category": "Yuza",
+      "points": 200,
+      "prompt": "Kvadratning bir tomoni berilgan. Uning yuzasi qancha?",
+      "image": "pictures/math-uz-board-shapes-10.webp",
+      "answer": "81 sm²"
+    },
+    {
+      "category": "Yuza",
+      "points": 300,
+      "prompt": "To'g'ri to'rtburchakning yuzasi ichiga yozilgan. Noma'lum tomoni qancha?",
+      "image": "pictures/math-uz-board-shapes-11.webp",
+      "answer": "8 sm"
+    },
+    {
+      "category": "Yuza",
+      "points": 400,
+      "prompt": "Katta to'rtburchakdan kichigi qirqib olindi. Bo'yalgan qismning yuzasi qancha?",
+      "image": "pictures/math-uz-board-shapes-12.webp",
+      "answer": "48 sm²"
+    },
+    {
+      "category": "Burchaklar",
+      "points": 100,
+      "prompt": "Rasmdagi belgilangan burchak necha gradus?",
+      "image": "pictures/math-uz-board-shapes-13.webp",
+      "answer": "90°"
+    },
+    {
+      "category": "Burchaklar",
+      "points": 200,
+      "prompt": "To'g'ri burchak ikki qismga bo'lindi. Noma'lum qismi necha gradus?",
+      "image": "pictures/math-uz-board-shapes-14.webp",
+      "answer": "55°"
+    },
+    {
+      "category": "Burchaklar",
+      "points": 300,
+      "prompt": "Yoyiq burchak ikki qismga bo'lindi. Noma'lum qismi necha gradus?",
+      "image": "pictures/math-uz-board-shapes-15.webp",
+      "answer": "62°"
+    },
+    {
+      "category": "Burchaklar",
+      "points": 400,
+      "prompt": "Uchburchakning ikki burchagi berilgan. Uchinchi burchagi necha gradus?",
+      "image": "pictures/math-uz-board-shapes-16.webp",
+      "answer": "67°"
+    },
+    {
+      "category": "Katakli shakl",
+      "points": 100,
+      "prompt": "Bitta katakning yuzasi 1 sm². Bo'yalgan shaklning yuzasi qancha?",
+      "image": "pictures/math-uz-board-shapes-17.webp",
+      "answer": "7 sm²"
+    },
+    {
+      "category": "Katakli shakl",
+      "points": 200,
+      "prompt": "Bitta katakning tomoni 1 sm. Bo'yalgan to'rtburchakning perimetri qancha?",
+      "image": "pictures/math-uz-board-shapes-18.webp",
+      "answer": "14 sm"
+    },
+    {
+      "category": "Katakli shakl",
+      "points": 300,
+      "prompt": "Bitta katak 1 sm². Yarim kataklarni ham qo'shib, bo'yalgan yuzani toping.",
+      "image": "pictures/math-uz-board-shapes-19.webp",
+      "answer": "13 sm²"
+    },
+    {
+      "category": "Katakli shakl",
+      "points": 400,
+      "prompt": "Bitta katakning tomoni 1 sm. O'yiq joyi bor shaklning perimetri qancha?",
+      "image": "pictures/math-uz-board-shapes-20.webp",
+      "answer": "20 sm"
+    }
+  ]
+}
