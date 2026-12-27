@@ -8,6 +8,7 @@ use App\Support\BlogSupport;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\OrganizationSupport;
+use App\Support\VideoLessonSupport;
 
 class MenuHelper
 {
@@ -41,12 +42,14 @@ class MenuHelper
             ];
         }
 
-        $items[] = [
-            'icon' => 'play-circle',
-            'name' => __('navigation.videos'),
-            'path' => Localization::path('/videos'),
-            'active_paths' => [Localization::path('/videos')],
-        ];
+        if (VideoLessonSupport::hasPublished()) {
+            $items[] = [
+                'icon' => 'play-circle',
+                'name' => __('navigation.videos'),
+                'path' => Localization::path('/videos'),
+                'active_paths' => [Localization::path('/videos')],
+            ];
+        }
 
         $items[] = [
             'icon' => 'credit-card',

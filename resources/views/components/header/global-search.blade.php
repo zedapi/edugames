@@ -13,8 +13,10 @@
         ['title' => __('navigation.games'), 'url' => \App\Support\Localization::path('/games')],
         ['title' => __('games.online_quiz_title'), 'url' => \App\Support\GameCatalogRoutes::path('online_quiz', $locale, auth()->check())],
         ['title' => __('materials.crossword_title'), 'url' => \App\Support\Localization::path('/materials/crossword/create')],
-        ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')],
     ];
+    if (\App\Support\VideoLessonSupport::hasPublished()) {
+        $suggestions[] = ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')];
+    }
     if (\App\Support\LibrarySupport::isEnabled()) {
         $suggestions[] = ['title' => __('search.types.library'), 'url' => \App\Support\Localization::path('/library')];
     }

@@ -2,6 +2,7 @@
     use App\Support\Localization;
 
     $locale = app()->getLocale();
+    $hasVideos = \App\Support\VideoLessonSupport::hasPublished($locale);
     $contactEmail = __('legal.contact_email');
     $registrationEnabled = app(\App\Services\Auth\RegistrationAvailability::class)->enabled();
     $guestGateRoute = $registrationEnabled ? 'games.guest-gate.register' : 'games.guest-gate.login';
@@ -114,7 +115,7 @@
         ['key' => 'games', 'image' => $homepageImage('images/home/products/7a1ab5b7-bbb6-5354-b773-cc826b378eba.webp'), 'url' => route('games.index', ['locale' => $locale])],
         ['key' => 'materials', 'image' => $homepageImage('images/home/products/0e4a1082-eef8-58a3-83b3-d32f59f9ef4a.webp'), 'url' => $materialsUrl],
         ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => \App\Support\GameCatalogRoutes::path('online_quiz', $locale, auth()->check())],
-        ['key' => 'videos', 'image' => $homepageImage('images/home/products/e05e4bff-71c6-5a7c-9187-22980e44209e.webp'), 'url' => route('videos.index', ['locale' => $locale])],
+        ...($hasVideos ? [['key' => 'videos', 'image' => $homepageImage('images/home/products/e05e4bff-71c6-5a7c-9187-22980e44209e.webp'), 'url' => route('videos.index', ['locale' => $locale])]] : []),
         ['key' => 'blog', 'image' => $homepageImage('images/home/products/ef605c16-f943-598b-bc80-5306fa08d43f.webp'), 'url' => route('blog.index', ['locale' => $locale])],
         ['key' => 'pricing', 'image' => $homepageImage('images/home/products/e66f544d-c76e-5ae9-abbe-2f1c246084dd.webp'), 'url' => route('pricing.index', ['locale' => $locale])],
     ];
@@ -129,7 +130,7 @@
         ['key' => 'connect', 'image' => $homepageImage('images/home/how/df03bdf5-6cab-5c9a-918f-047f054115a9.webp')],
     ];
     $resourceCards = [
-        ['key' => 'videos', 'image' => $homepageImage('images/home/resources/6cfa2d9c-9bc6-5a06-921e-e1a7fa3e9b79.webp'), 'url' => route('videos.index', ['locale' => $locale])],
+        ...($hasVideos ? [['key' => 'videos', 'image' => $homepageImage('images/home/resources/6cfa2d9c-9bc6-5a06-921e-e1a7fa3e9b79.webp'), 'url' => route('videos.index', ['locale' => $locale])]] : []),
         ['key' => 'blog', 'image' => $homepageImage('images/home/resources/a2925ccc-547c-57cf-b974-6892c97d1f9a.webp'), 'url' => route('blog.index', ['locale' => $locale])],
         ['key' => 'faq', 'image' => $homepageImage('images/home/resources/5f762d0f-c576-5843-a7ad-2b49badf746d.webp'), 'url' => route('faq.show', ['locale' => $locale])],
     ];
@@ -148,7 +149,7 @@
     $supportLinks = [
         ['label' => __('home.footer.columns.support.links.contact'), 'href' => route('contact.show', ['locale' => $locale])],
         ['label' => __('home.footer.columns.support.links.blog'), 'href' => route('blog.index', ['locale' => $locale])],
-        ['label' => __('home.footer.columns.support.links.videos'), 'href' => route('videos.index', ['locale' => $locale])],
+        ...($hasVideos ? [['label' => __('home.footer.columns.support.links.videos'), 'href' => route('videos.index', ['locale' => $locale])]] : []),
         ['label' => __('home.footer.columns.support.links.helpdesk'), 'href' => auth()->check() ? Localization::path('/support', $locale) : route('contact.show', ['locale' => $locale])],
         ['label' => __('home.footer.columns.support.links.faq'), 'href' => route('faq.show', ['locale' => $locale])],
     ];
@@ -640,9 +641,9 @@
                     </span>
                     <h2 id="home-resources-title" class="min-w-0 dashboard-page-title">{{ __('home.resources.title') }}</h2>
                 </div>
-                <p class="{{ $sectionTextClass }}">{{ __('home.resources.subtitle') }}</p>
+                <p class="{{ $sectionTextClass }}">{{ __($hasVideos ? 'home.resources.subtitle' : 'home.resources.subtitle_without_videos') }}</p>
             </div>
-            <div class="grid gap-4 px-6 py-6 sm:grid-cols-2 sm:px-8 md:grid-cols-3">
+            <div class="grid gap-4 px-6 py-6 sm:grid-cols-2 sm:px-8{{ count($resourceCards) > 2 ? ' md:grid-cols-3' : '' }}">
                 @foreach ($resourceCards as $resource)
                     <article class="{{ $mediaCardBaseClass }}">
                         <div class="aspect-[16/10] overflow-hidden border-b border-gray-100 bg-brand-50/60 dark:border-gray-800 dark:bg-gray-900/80">

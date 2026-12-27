@@ -230,6 +230,7 @@ return [
         'eyebrow' => 'Ressourcen',
         'title' => 'Weiter lernen und planen',
         'subtitle' => 'Nutzen Sie Videolektionen, praktische Artikel und häufige Fragen, um mehr aus der Plattform herauszuholen.',
+        'subtitle_without_videos' => 'Nutzen Sie praktische Artikel und häufige Fragen, um mehr aus der Plattform herauszuholen.',
         'cards' => [
             'videos' => ['title' => 'Videolektionen', 'text' => 'Öffnen Sie den Katalog der Plattform-Videolektionen.', 'action' => 'Videos ansehen'],
             'blog' => ['title' => 'Blog', 'text' => 'Lesen Sie Bildungsartikel und Produktneuigkeiten.', 'action' => 'Artikel lesen'],

@@ -20,7 +20,6 @@ it('shows guests only public discovery and direct authentication actions', funct
         ->not->toBeEmpty()
         ->toContain('Bosh sahifa')
         ->toContain("O'yinlar")
-        ->toContain('Video darslar')
         ->toContain('Tariflar')
         // Public materials are browsable by everyone, so guests see the entry
         // pointing at the public browse (not the auth-only builder landing).
@@ -30,6 +29,7 @@ it('shows guests only public discovery and direct authentication actions', funct
         ->toContain('href="/uz/register"')
         ->toContain('Kirish')
         ->toContain("Ro'yxatdan o'tish")
+        ->not->toContain('Video darslar')
         ->not->toContain('Autentifikatsiya')
         ->not->toContain('Dashboard')
         ->not->toContain('Bildirishnomalar')
@@ -52,7 +52,6 @@ it('renders the sidebar groups in the requested order for authenticated admins',
             'Asosiy',
             'Bosh sahifa',
             'Dashboard',
-            'Video darslar',
             'Tariflar',
             'Kontent',
             'Blog',
