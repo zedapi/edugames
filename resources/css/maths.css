@@ -189,7 +189,7 @@
 }
 
 .maths-equation {
-    padding: 16px 16px 0;
+    padding: 16px 16px 12px;
     font-size: 1.75rem;
     line-height: 1.35;
     font-weight: 700;
@@ -207,13 +207,80 @@
 .maths-img {
     display: block;
     width: 100%;
-    max-width: 34rem;
     height: auto;
-    margin-inline: auto;
+}
+
+.maths-scene {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-card);
+}
+
+.maths-adults section > .maths-scene + h2 {
+    margin-top: 16px;
+}
+
+div.maths-scene {
+    display: grid;
+    container-type: inline-size;
+    overflow: hidden;
+}
+
+div.maths-scene > * {
+    grid-area: 1 / 1;
+}
+
+.maths-scene__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.maths-scene--right .maths-scene__img {
+    object-position: left center;
+}
+
+.maths-scene--left .maths-scene__img {
+    object-position: right center;
+}
+
+.maths-page .maths-scene h2 {
+    position: relative;
+    align-self: center;
+    min-width: min-content;
+    max-width: 52%;
+    margin: 12px;
+    padding: 8px 12px;
+    border-radius: var(--radius-control);
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(20 24 58 / 0.16);
+    color: #14183a;
+    font-size: 1.25rem;
+}
+
+.maths-scene--right h2 {
+    justify-self: end;
+}
+
+.maths-page .maths-game .maths-scene h2 {
+    max-width: 44%;
+    padding-inline: 8px;
+}
+
+.maths-page .maths-scene--left h2 {
+    justify-self: start;
+    max-width: 46%;
+}
+
+.maths-game > .maths-scene {
+    width: calc(100% + 24px);
+    max-width: none;
+    margin: -24px -12px 0;
 }
 
 .maths-caption {
-    padding: 0 16px 16px;
+    padding: 12px 16px 16px;
     color: #344054;
     font-size: 1rem;
     line-height: 1.5;
@@ -580,6 +647,41 @@
     }
 }
 
+@container (min-width: 35em) {
+    .maths-page .maths-scene h2,
+    .maths-page .maths-game .maths-scene h2 {
+        max-width: 44%;
+        margin: 32px;
+        padding: 12px 20px;
+        font-size: 1.625rem;
+    }
+}
+
+@container (max-width: 15em) {
+    .maths-scene__img {
+        height: auto;
+        border-radius: var(--radius-card);
+    }
+
+    .maths-page .maths-scene h2,
+    .maths-page .maths-game .maths-scene h2 {
+        grid-area: 2 / 1;
+        justify-self: start;
+        min-width: 0;
+        max-width: none;
+        margin: 16px 0 0;
+        padding: 0 0 2px;
+        background: none;
+        box-shadow: none;
+        color: var(--maths-heading);
+        font-size: 1.5rem;
+    }
+
+    .maths-page .maths-game .maths-scene h2 {
+        padding-inline: 12px;
+    }
+}
+
 @media (min-width: 768px) {
     .maths-part.maths-adults {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -645,6 +747,13 @@
     }
 }
 
+@media screen and (max-height: 640px) {
+    .maths-img {
+        max-height: calc(100svh - var(--app-header-height) - 1rem);
+        object-fit: contain;
+    }
+}
+
 @media print {
     @page {
         margin: 14mm;
@@ -661,6 +770,8 @@
     .maths-page details,
     .maths-toc,
     .maths-game,
+    img.maths-scene,
+    .maths-scene__img,
     .maths-neighbours {
         display: none !important;
     }
@@ -713,6 +824,25 @@
 
     .maths-part {
         margin-top: 24px;
+    }
+
+    div.maths-scene {
+        display: block;
+        container-type: normal;
+        overflow: visible;
+        break-after: avoid;
+    }
+
+    .maths-page .maths-scene h2 {
+        justify-self: auto;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        color: #000;
+        font-size: 16pt;
     }
 
     .maths-tasks .maths-task {

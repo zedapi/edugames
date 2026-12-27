@@ -202,13 +202,13 @@ it('walks to published neighbours unless drafts are asked for', function (): voi
 it('gives a picture only when the manifest has it', function (): void {
     expect(app(MathsContent::class)->pictures())->toBe([]);
 
-    file_put_contents($this->root.'/pictures.json', json_encode(['qoldiqli-bolish-01-v1.webp' => ['width' => 1200, 'height' => 620]]));
+    file_put_contents($this->root.'/pictures.json', json_encode(['remainder-groups-v1.webp' => ['width' => 1200, 'height' => 620]]));
     app()->forgetScopedInstances();
 
     $response = $this->get('https://edugames.uz/uz/matematika/birinchi')->assertOk();
 
-    expect(array_keys($response->viewData('pictures')))->toBe(['qoldiqli-bolish-01-v1.webp'])
-        ->and($response->viewData('seo')['image'])->toBe('https://edugames.uz/images/maths/qoldiqli-bolish-01-v1.webp');
+    expect(array_keys($response->viewData('pictures')))->toBe(['remainder-groups-v1.webp'])
+        ->and($response->viewData('seo')['image'])->toBe('https://edugames.uz/images/maths/remainder-groups-v1.webp');
 });
 
 it('describes the page in json-ld that parses', function (): void {
@@ -329,6 +329,44 @@ it('shows a caption only under its picture', function (): void {
     app()->forgetScopedInstances();
 
     $this->get('/uz/matematika/birinchi')->assertOk()->assertSee('<figcaption', false);
+});
+
+it('puts a decorative strip first in its part and none in a lesson without strips', function (): void {
+    File::copy(resource_path('data/maths/pictures.json'), $this->root.'/pictures.json');
+    app()->forgetScopedInstances();
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+
+    preg_match_all('#<section id="([a-z-]+)"[^>]*>\s*(?:<div class="maths-scene maths-scene--(left|right)">\s*)?<img class="(?:maths-scene|maths-scene__img)" src="[^"]+/(scene-[a-z-]+-v1\.webp)" width="1200" height="540" alt="" loading="lazy" decoding="async">\s*<h2>([^<]+)</h2>#', $html, $found, PREG_SET_ORDER);
+
+    expect(array_map(fn (array $strip): array => [$strip[1], $strip[2], $strip[3], $strip[4]], $found))->toBe([
+        ['oxirgi-qadam', 'right', 'scene-teacher-v1.webp', e(__('maths.faded'))],
+        ['ozingiz', 'left', 'scene-pair-v1.webp', e(__('maths.own'))],
+        ['mashqlar', 'right', 'scene-thinking-v1.webp', e(__('maths.exercises'))],
+        ['oyin', '', 'scene-tug-v1.webp', e(__('maths.play'))],
+    ])->and(substr_count($html, 'images/maths/scene-'))->toBe(4);
+
+    foreach (['namuna', 'oxirgi-qadam', 'ozingiz', 'xato', 'mashqlar', 'oyin', 'keyinroq', 'oqituvchi', 'ota-ona'] as $part) {
+        expect(substr_count(Str::before(Str::after($html, '<section id="'.$part.'"'), '</section>'), '<h2'))->toBe(1);
+    }
+
+    $file = $this->root.'/uz/topics/birinchi.json';
+    $lesson = json_decode((string) file_get_contents($file), true);
+    unset($lesson['strips']);
+    file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
+    app()->forgetScopedInstances();
+
+    $this->get('/uz/matematika/birinchi')->assertOk()->assertDontSee('maths-scene', false);
+});
+
+it('leaves out a strip whose file is not in the manifest', function (): void {
+    file_put_contents($this->root.'/pictures.json', json_encode(['scene-pair-v1.webp' => ['width' => 1200, 'height' => 540]]));
+    app()->forgetScopedInstances();
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+
+    expect(substr_count($html, 'images/maths/scene-'))->toBe(1)
+        ->and($html)->toContain('scene-pair-v1.webp')
+        ->and(substr_count($html, 'class="maths-scene '))->toBe(1)
+        ->and($html)->toContain('<h2>'.e(__('maths.faded')).'</h2>');
 });
 
 it('keeps a dash before a number with its neighbours', function (): void {

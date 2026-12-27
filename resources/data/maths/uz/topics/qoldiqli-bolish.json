@@ -21,11 +21,17 @@
       { "text": ")" }
     ],
     "picture": {
-      "file": "qoldiqli-bolish-01-v1.webp",
-      "alt": "17 ta nuqta 5 tadan 3 ta guruhga ajratilgan, 2 ta nuqta ortib qolgan",
-      "scene": { "type": "groups", "total": 17, "size": 5, "made": 3 }
+      "file": "remainder-groups-v1.webp",
+      "alt": "17 ta olma 5 tadan 3 ta guruhga ajratilgan, 2 ta olma ortib qolgan",
+      "scene": { "type": "groups", "art": "apple-table", "total": 17, "size": 5, "made": 3 }
     },
-    "caption": "Ko'k nuqtalar — to'liq guruhlar. To'q sariq nuqtalar — ortib qolgani, ya'ni qoldiq."
+    "caption": "Ko'k ramkalar — to'liq guruhlar. To'q sariq yorliq ostidagi olmalar — ortib qolgani, ya'ni qoldiq."
+  },
+  "strips": {
+    "oxirgi-qadam": { "file": "scene-teacher-v1.webp", "scene": { "type": "strip", "art": "orchard-teacher", "top": 14 }, "side": "right" },
+    "ozingiz": { "file": "scene-pair-v1.webp", "scene": { "type": "strip", "art": "orchard-pair", "top": 110 }, "side": "left" },
+    "mashqlar": { "file": "scene-thinking-v1.webp", "scene": { "type": "strip", "art": "orchard-thinking", "top": 100 }, "side": "right" },
+    "oyin": { "file": "scene-tug-v1.webp", "scene": { "type": "strip", "art": "orchard-tug", "top": 100 } }
   },
   "note": "Kitobda bo'lish `:` bilan, ko'paytirish `·` bilan yoziladi. Ekrandagi o'yinda `÷` va `×` ham uchraydi. Ma'nosi bir xil.",
   "example": {
@@ -34,9 +40,9 @@
       {
         "text": "5 tadan sanaymiz: 5, 10, 15. Keyingi son 20, u 17 dan katta. Demak, 15 da to'xtaymiz.",
         "picture": {
-          "file": "qoldiqli-bolish-02-v1.webp",
+          "file": "remainder-number-line-v1.webp",
           "alt": "0 dan 20 gacha son o'qi: 5 tadan 3 marta sakrab 15 ga kelamiz, 17 gacha yana 2 qoladi",
-          "scene": { "type": "jumps", "to": 17, "step": 5, "max": 20 }
+          "scene": { "type": "jumps", "art": "leap-board", "to": 17, "step": 5, "max": 20 }
         }
       },
       { "text": "15 da 3 ta beshlik bor. Bo'linma — 3.", "math": "5 · 3 = 15" },
@@ -68,9 +74,9 @@
     "why": "Qoldiq 5, bo'luvchi esa 4. Ortib qolgan 5 tadan yana bitta to'rtlik ajratish mumkin.",
     "rule": "Qoldiq har doim bo'luvchidan kichik bo'ladi. Katta yoki teng chiqsa, undan yana to'liq guruhlar ajrating va bo'linmani shuncha oshiring. Qoldiq bo'luvchidan kichik bo'lganda to'xtang.",
     "picture": {
-      "file": "qoldiqli-bolish-03-v1.webp",
-      "alt": "17 ta nuqta: 4 tadan 3 ta guruh va ortib qolgan 5 ta nuqta. Shu 5 tadan 4 tasi yana bitta guruh bo'ladi, 1 tasi ortadi",
-      "scene": { "type": "groups", "total": 17, "size": 4, "made": 3, "hint": true }
+      "file": "remainder-mistake-v1.webp",
+      "alt": "17 ta olma: 4 tadan 3 ta guruh va ortib qolgan 5 ta olma. Shu 5 tadan 4 tasi yana bitta guruh bo'ladi, 1 tasi ortadi",
+      "scene": { "type": "groups", "art": "magnifier-table", "total": 17, "size": 4, "made": 3, "hint": true }
     }
   },
   "exercises": {

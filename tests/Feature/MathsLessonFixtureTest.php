@@ -187,10 +187,13 @@ it('keeps the maths lesson fixture equal to the rendered lessons', function (): 
     }
 
     expect($stored['entries'] ?? null)->toBe($fixture['entries'])
-        ->and($pages['remainder'])->toContain('qoldiqli-bolish-01-v1.webp')
+        ->and($pages['remainder'])->toContain('remainder-groups-v1.webp')
+        ->toContain('scene-tug-v1.webp')
         ->not->toContain('maths-draft')
         ->and($pages['charts'])->toContain('maths-table')
         ->toContain('/uz/games/jeopardy/')
+        ->toContain('chart-fruit-v1.webp')
+        ->toContain('scene-quiz-v1.webp')
         ->and($pages['draft'])->toContain('maths-draft')
         ->and($pages['no-picture'])->not->toContain('<img')
         ->toContain(e(__('maths.game.general')));
