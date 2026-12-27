@@ -19,7 +19,7 @@ class MathsGameButton
 
     /**
      * @param  array<string, mixed>  $game
-     * @return array{url: string, label: string, general: bool}
+     * @return array{url: string, label: string}
      */
     public function resolve(array $game, int $grade): array
     {
@@ -30,7 +30,6 @@ class MathsGameButton
             return [
                 'url' => route('games.tug-of-war.play', ['locale' => self::LANGUAGE, 'contentSet' => $set]),
                 'label' => (string) ($game['label'] ?? ''),
-                'general' => false,
             ];
         }
 
@@ -41,7 +40,6 @@ class MathsGameButton
         return [
             'url' => route('games.tug-of-war.demo.play', ['locale' => self::LANGUAGE, 'slug' => 'math']),
             'label' => (string) __('maths.game.general'),
-            'general' => true,
         ];
     }
 

@@ -102,7 +102,7 @@ function checkBars(scene) {
     assert.deepEqual(role(list, 'unit').map((node) => node.content), [scene.unit.replaceAll('&', '&amp;')]);
 
     const value = (name) => scene.bars.find((bar) => bar.name === name).value;
-    const marked = labels.filter((node) => node.fill === '#C2540A').map((node) => Number(node.content));
+    const marked = labels.filter((node) => node.fill === '#B54708').map((node) => Number(node.content));
     assert.deepEqual(marked, scene.guide ? [value(scene.guide)] : []);
     assert.equal(role(list, 'guide').length, scene.guide ? 1 : 0);
     role(list, 'guide').forEach((line) => {

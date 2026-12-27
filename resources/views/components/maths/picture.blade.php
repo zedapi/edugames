@@ -13,7 +13,7 @@
         $line .= str_replace(['(', ')'], ['<span class="maths-nowrap">(', ')</span>'], $piece);
     }
 @endphp
-@if ($image !== null || $line !== '' || $caption !== null)
+@if ($image !== null || $line !== '')
     <figure class="maths-sheet">
         @if ($line !== '')
             <p class="maths-equation">{!! $line !!}</p>
@@ -22,7 +22,7 @@
             <img class="maths-img" src="{{ $image['url'] }}" width="{{ $image['width'] }}" height="{{ $image['height'] }}" alt="{{ $picture['alt'] }}"
                 @if ($first) fetchpriority="high" @else decoding="async" @endif>
         @endif
-        @if ($caption !== null)
+        @if ($caption !== null && $image !== null)
             <figcaption class="maths-caption"><x-maths.text :value="$caption" /></figcaption>
         @endif
     </figure>

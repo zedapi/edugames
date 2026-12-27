@@ -35,9 +35,45 @@
     --maths-focus: var(--color-brand-300);
 }
 
+.maths-head,
+.maths-toc,
 .maths-column {
     min-width: 0;
-    padding-block: 8px 24px;
+}
+
+.maths-head {
+    padding-top: 8px;
+}
+
+.maths-column {
+    padding-bottom: 24px;
+}
+
+.maths-toc {
+    margin-top: 16px;
+}
+
+.maths-toc .maths-reveal summary {
+    min-height: 48px;
+}
+
+.maths-toc ul {
+    padding-top: 8px;
+}
+
+.maths-toc a {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    line-height: 1.35;
+}
+
+.maths-toc a:hover {
+    color: var(--maths-link);
+}
+
+.maths-hero {
+    margin-top: 16px;
 }
 
 .maths-page :is(h1, h2, h3) {
@@ -165,7 +201,7 @@
 }
 
 .maths-tone-rest {
-    color: #c2540a;
+    color: #b54708;
 }
 
 .maths-img {
@@ -526,7 +562,6 @@
     font-size: 1rem;
 }
 
-.maths-toc,
 .maths-answers {
     display: none;
 }
@@ -572,28 +607,34 @@
         column-gap: 64px;
     }
 
+    .maths-head {
+        grid-area: 1 / 1;
+    }
+
+    .maths-column {
+        grid-area: 2 / 1;
+    }
+
     .maths-toc {
-        display: block;
+        grid-area: 1 / 2 / 3 / 3;
         align-self: start;
+        margin-top: 0;
         padding-top: 8px;
         color: var(--maths-quiet);
         font-size: 1rem;
     }
 
-    .maths-toc p {
+    .maths-toc .maths-reveal summary {
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
         color: var(--maths-heading);
         font-weight: 700;
     }
 
-    .maths-toc a {
-        display: flex;
-        min-height: 44px;
-        align-items: center;
-        line-height: 1.35;
-    }
-
-    .maths-toc a:hover {
-        color: var(--maths-link);
+    .maths-toc ul {
+        padding-top: 0;
     }
 }
 
@@ -607,6 +648,12 @@
 @media print {
     @page {
         margin: 14mm;
+    }
+
+    html,
+    body {
+        color-scheme: light !important;
+        background: #fff !important;
     }
 
     body > :not(.app-shell),
@@ -632,7 +679,8 @@
         background: #fff !important;
     }
 
-    .maths-page {
+    .maths-page,
+    .dark .maths-page {
         --maths-heading: #000;
         --maths-body: #000;
         --maths-quiet: #000;
@@ -652,13 +700,28 @@
     }
 
     .maths-page h3,
+    .maths-part > h2 + p,
     .maths-task,
     .maths-try {
         break-after: avoid;
     }
 
+    .maths-column,
+    .maths-part {
+        break-inside: auto;
+    }
+
     .maths-part {
         margin-top: 24px;
+    }
+
+    .maths-tasks .maths-task {
+        break-after: auto;
+    }
+
+    .maths-part.maths-end {
+        margin-top: 8px;
+        break-before: avoid;
     }
 
     .maths-sheet,
@@ -680,6 +743,14 @@
 
     .maths-caption {
         color: #000;
+    }
+
+    .maths-blank {
+        padding-bottom: 5em;
+    }
+
+    .maths-tasks > li {
+        padding-bottom: 3.3em;
     }
 
     .maths-tasks > li + li {

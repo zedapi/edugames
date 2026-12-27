@@ -120,7 +120,7 @@ class SitemapController extends Controller
         }
 
         foreach ($maths->published() as $topic) {
-            $writeUrl('/matematika/'.$topic['slug'], 'uz', CarbonImmutable::parse((string) $topic['updated_at']));
+            $writeUrl('/matematika/'.$topic['slug'], 'uz', self::versionDate($topic['updated_at'] ?? null));
         }
 
         if (BlogSupport::isReady()) {

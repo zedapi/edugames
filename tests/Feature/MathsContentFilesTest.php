@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Games\GameContentService;
 use Illuminate\Support\Facades\File;
 
 function mathsShape(): array
@@ -93,7 +94,8 @@ function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
             'text' => is_string($value) && trim($value) !== '',
             'int' => is_int($value),
             'bool' => is_bool($value),
-            'date' => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1,
+            'date' => is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $day) === 1
+                && checkdate((int) $day[2], (int) $day[3], (int) $day[1]),
             'tone' => in_array($value, ['main', 'rest'], true),
             'scene' => is_array($value),
         };
@@ -464,6 +466,10 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
     $problems = mathsTextProblems($lesson);
     $expressions = [];
 
+    if ($lesson['updated_at'] < $lesson['published_at']) {
+        $problems[] = 'updated_at is before published_at';
+    }
+
     foreach (mathsCalculations($lesson) as [$path, $piece]) {
         array_push($expressions, ...mathsExpressions($piece));
 
@@ -509,7 +515,25 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
             continue;
         }
 
-        $questions = json_decode((string) file_get_contents($file), true)['questions'] ?? [];
+        $set = (array) json_decode((string) file_get_contents($file), true);
+        $questions = (array) ($set['questions'] ?? []);
+        $asked = [
+            'source' => $game['source'],
+            'game_key' => GameContentService::GAME_TUG_OF_WAR,
+            'language' => 'uz',
+            'subject_code' => 'matematika',
+            'grades' => [$lesson['grades'][0]],
+        ];
+
+        foreach ($asked as $key => $value) {
+            if (($set[$key] ?? null) !== $value) {
+                $problems[] = "games: {$game['source']} has another {$key}";
+            }
+        }
+
+        if (count($questions) !== $game['questions']) {
+            $problems[] = "games: {$game['source']} has another number of questions";
+        }
 
         foreach ($questions as $question) {
             foreach (array_intersect(mathsExpressions((string) ($question['prompt'] ?? '')), $expressions) as $shared) {
@@ -667,3 +691,52 @@ it('refuses a set that repeats a calculation of its lesson', function (): void {
         File::deleteDirectory($sets);
     }
 });
+
+it('refuses a date that is no calendar day or an update before the publication', function (string $published, string $updated, string $problem): void {
+    $problems = mathsBrokenCopy('qoldiqli-bolish', function (array &$lesson) use ($published, $updated): void {
+        $lesson['published_at'] = $published;
+        $lesson['updated_at'] = $updated;
+    });
+
+    expect(implode("\n", $problems))->toContain($problem);
+})->with([
+    'no such month' => ['2026-13-45', '2026-12-27', 'lesson.published_at is not a valid date'],
+    'no such day' => ['2026-12-27', '2027-02-30', 'lesson.updated_at is not a valid date'],
+    'updated first' => ['2026-12-27', '2026-12-26', 'updated_at is before published_at'],
+]);
+
+function mathsSetFileProblems(array $overrides): array
+{
+    $sets = sys_get_temp_dir().'/maths-sets-'.bin2hex(random_bytes(6));
+    File::makeDirectory($sets);
+    file_put_contents($sets.'/math-uz-g3-remainder.json', json_encode(array_replace([
+        'source' => 'math-uz-g3-remainder',
+        'game_key' => 'tug_of_war',
+        'language' => 'uz',
+        'subject_code' => 'matematika',
+        'grades' => [3],
+        'questions' => array_fill(0, 30, ['prompt' => '101 : 9 = ?']),
+    ], $overrides)));
+
+    try {
+        return mathsContentProblems(resource_path('data/maths/uz'), $sets, resource_path('data/maths/pictures.json'));
+    } finally {
+        File::deleteDirectory($sets);
+    }
+}
+
+it('accepts the set file that is what a closed lesson asks for', function (): void {
+    expect(mathsSetFileProblems([]))->toBe([]);
+});
+
+it('refuses a set file that is not what a closed lesson asks for', function (array $overrides, string $problem): void {
+    expect(mathsSetFileProblems($overrides))->toBe(["qoldiqli-bolish: games: math-uz-g3-remainder {$problem}"]);
+})->with([
+    'source' => [['source' => 'math-uz-g3-mixed'], 'has another source'],
+    'game' => [['game_key' => 'baraban'], 'has another game_key'],
+    'language' => [['language' => 'ru'], 'has another language'],
+    'subject' => [['subject_code' => 'ona-tili'], 'has another subject_code'],
+    'grade' => [['grades' => [4]], 'has another grades'],
+    'two grades' => [['grades' => [3, 4]], 'has another grades'],
+    'count' => [['questions' => [['prompt' => '101 : 9 = ?']]], 'has another number of questions'],
+]);

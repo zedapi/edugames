@@ -14,6 +14,7 @@ return [
     'older' => 'Eski mavzudan',
     'try_first' => "Avval o'zingiz yeching",
     'show_answer' => "Javobni ko'rish",
+    'answer_of' => ':section, :number-mashq',
     'hint' => 'Yordam',
     'table_numbers' => "Sonlarni jadvalda ko'rish",
     'play' => "O'yinda mashq qiling",

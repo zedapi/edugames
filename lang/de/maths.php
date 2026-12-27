@@ -14,6 +14,7 @@ return [
     'older' => 'Aus einem früheren Thema',
     'try_first' => 'Löse es zuerst selbst',
     'show_answer' => 'Antwort anzeigen',
+    'answer_of' => ':section, Aufgabe :number',
     'hint' => 'Tipp',
     'table_numbers' => 'Zahlen in einer Tabelle ansehen',
     'play' => 'Im Spiel üben',

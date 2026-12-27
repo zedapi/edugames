@@ -44,22 +44,35 @@
     @endphp
 
     <div class="maths-page">
-        <article class="maths-column">
-            <div class="maths-intro">
-                @if ($preview)
-                    <p class="maths-draft"><x-menu.icon name="warning" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.draft') }}</span></p>
-                @endif
-                <p class="maths-kicker">
-                    <span class="maths-nowrap">{{ __('maths.grade', ['number' => $lesson['grades'][0]]) }}</span> ·
-                    <span class="maths-nowrap">{{ __('maths.quarter', ['number' => $lesson['quarter']]) }}</span>
-                </p>
-                <h1>{{ $lesson['heading'] }}</h1>
-                <div class="maths-lead">
-                    @foreach ($lesson['answer'] as $paragraph)
-                        <p><x-maths.text :value="$paragraph" /></p>
-                    @endforeach
-                </div>
+        <div class="maths-intro maths-head">
+            @if ($preview)
+                <p class="maths-draft"><x-menu.icon name="warning" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.draft') }}</span></p>
+            @endif
+            <p class="maths-kicker">
+                <span class="maths-nowrap">{{ __('maths.grade', ['number' => $lesson['grades'][0]]) }}</span> ·
+                <span class="maths-nowrap">{{ __('maths.quarter', ['number' => $lesson['quarter']]) }}</span>
+            </p>
+            <h1>{{ $lesson['heading'] }}</h1>
+            <div class="maths-lead">
+                @foreach ($lesson['answer'] as $paragraph)
+                    <p><x-maths.text :value="$paragraph" /></p>
+                @endforeach
+            </div>
+        </div>
 
+        <nav class="maths-toc" aria-labelledby="maths-toc-title">
+            <details class="maths-reveal" x-data x-init="const wide = window.matchMedia('(min-width: 1200px)'); $el.open = wide.matches; wide.addEventListener('change', () => $el.open = wide.matches)">
+                <summary><span id="maths-toc-title">{{ __('maths.on_page') }}</span><x-menu.icon name="chevron-down" class="h-5 w-5" aria-hidden="true" /></summary>
+                <ul>
+                    @foreach ($parts as $id => $name)
+                        <li><a href="#{{ $id }}">{{ $name }}</a></li>
+                    @endforeach
+                </ul>
+            </details>
+        </nav>
+
+        <article class="maths-column">
+            <div class="maths-intro maths-hero">
                 @isset($hero['heading'])
                     <h2>{{ $hero['heading'] }}</h2>
                 @endisset
@@ -97,7 +110,7 @@
                 <x-maths.steps :steps="$faded['steps']" :pictures="$pictures">
                     <li>
                         <p class="maths-blank"><x-maths.text :value="$faded['question']" /></p>
-                        <x-maths.reveal :label="__('maths.show_answer')" :answer="$faded['answer']" :text="$faded['reason']" />
+                        <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['oxirgi-qadam']" :answer="$faded['answer']" :text="$faded['reason']" />
                     </li>
                 </x-maths.steps>
             </section>
@@ -112,7 +125,7 @@
                     @endif
                 @endisset
                 <x-maths.reveal :label="__('maths.hint')" :text="$own['hint']" />
-                <x-maths.reveal :label="__('maths.show_answer')" :answer="$own['answer']" :text="$own['reason']" />
+                <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['ozingiz']" :answer="$own['answer']" :text="$own['reason']" />
             </section>
 
             <section id="xato" class="maths-part">
@@ -145,12 +158,12 @@
                 @endisset
                 @isset($exercises['picture'])
                     <x-maths.picture :picture="$exercises['picture']" :pictures="$pictures" />
-                    @if ($needsNumbers($exercises['picture']))
-                        <x-maths.numbers :scene="$exercises['picture']['scene']" />
-                    @endif
                 @endisset
                 <p class="maths-try">{{ __('maths.try_first') }}</p>
-                <x-maths.tasks :items="$exercises['items']" />
+                <x-maths.tasks :items="$exercises['items']" :section="$parts['mashqlar']" />
+                @if (isset($exercises['picture']) && $needsNumbers($exercises['picture']))
+                    <x-maths.numbers :scene="$exercises['picture']['scene']" />
+                @endif
             </section>
 
             <section id="oyin" class="maths-part maths-game">
@@ -172,7 +185,7 @@
                 @elseif (isset($later['intro']))
                     <p><x-maths.text :value="$later['intro']" /></p>
                 @endif
-                <x-maths.tasks :items="$later['items']" />
+                <x-maths.tasks :items="$later['items']" :section="$parts['keyinroq']" />
             </section>
 
             <div class="maths-part maths-adults">
@@ -234,14 +247,5 @@
                 @endforeach
             </section>
         </article>
-
-        <nav class="maths-toc" aria-labelledby="maths-toc-title">
-            <p id="maths-toc-title">{{ __('maths.on_page') }}</p>
-            <ul>
-                @foreach ($parts as $id => $name)
-                    <li><a href="#{{ $id }}">{{ $name }}</a></li>
-                @endforeach
-            </ul>
-        </nav>
     </div>
 @endsection

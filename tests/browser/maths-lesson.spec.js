@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { COLORS } from '../../scripts/build-maths-pictures.mjs';
 import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
@@ -207,5 +208,139 @@ for (const lesson of ['remainder', 'charts']) {
 
         expect(pictures.filter(({ ready }) => !ready)).toEqual([]);
         expect(pdf.match(/\/Subtype\s*\/Image/g) ?? []).toHaveLength(new Set(pictures.map(({ src }) => src)).size);
+    });
+}
+
+const paintedInks = async (page, printBackground) => {
+    const pdf = (await page.pdf({ format: 'A4', printBackground })).toString('latin1');
+    const inks = [...pdf.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].flatMap(([, body]) => {
+        try {
+            return inflateSync(Buffer.from(body, 'latin1')).toString('latin1').match(/(?:[\d.]+ ){3}(?:rg|RG)\b/g) ?? [];
+        } catch {
+            return [];
+        }
+    });
+
+    return [...new Set(inks)].sort();
+};
+
+const goDark = (page) => page.evaluate(() => {
+    document.documentElement.classList.add('dark');
+    document.documentElement.style.colorScheme = 'dark';
+});
+
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: a page read in dark mode prints as the light one`, async ({ page }) => {
+        await open(page, lesson, [1440, 900]);
+        await loadPictures(page);
+        const light = { true: await paintedInks(page, true), false: await paintedInks(page, false) };
+        expect(light.true.length).toBeGreaterThan(1);
+        await goDark(page);
+        await page.emulateMedia({ media: 'print' });
+
+        const contrasts = await page.evaluate(() => {
+            const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            const luminance = (colour) => {
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, 1, 1);
+                context.fillStyle = colour;
+                context.fillRect(0, 0, 1, 1);
+                const [red, green, blue] = [...context.getImageData(0, 0, 1, 1).data].map((part) => {
+                    const share = part / 255;
+
+                    return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+                });
+
+                return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+            };
+
+            return Object.fromEntries(['h1', '.maths-lead p', '.maths-tasks .maths-task', '.maths-caption']
+                .map((selector) => [selector, 1.05 / (luminance(getComputedStyle(document.querySelector(`.maths-page ${selector}`)).color) + 0.05)]));
+        });
+
+        for (const [selector, contrast] of Object.entries(contrasts)) {
+            expect(contrast, selector).toBeGreaterThanOrEqual(4.5);
+        }
+
+        const root = await page.evaluate(() => [document.documentElement, document.body].map((node) => [getComputedStyle(node).colorScheme, getComputedStyle(node).backgroundColor]));
+        expect(root).toEqual([['light', 'rgb(255, 255, 255)'], ['light', 'rgb(255, 255, 255)']]);
+
+        await page.emulateMedia({ media: null });
+
+        for (const printBackground of [true, false]) {
+            expect(await paintedInks(page, printBackground), `background graphics ${printBackground}`).toEqual(light[printBackground]);
+        }
+    });
+}
+
+const contents = (page) => page.evaluate(() => {
+    const list = document.querySelector('.maths-toc details');
+    const summary = list.querySelector('summary').getBoundingClientRect();
+
+    return {
+        open: list.open,
+        summary: summary.height,
+        top: summary.top,
+        left: summary.left,
+        lead: document.querySelector('.maths-lead').getBoundingClientRect().bottom,
+        article: document.querySelector('.maths-column').getBoundingClientRect(),
+        links: [...list.querySelectorAll('a')].map((link) => link.getAttribute('href').slice(1)),
+        parts: [...document.querySelectorAll('.maths-column [id]')].map((node) => node.id),
+    };
+});
+
+const tabToArticle = async (page) => {
+    const stops = [];
+
+    for (let press = 0; press < 80; press += 1) {
+        await page.keyboard.press('Tab');
+        const stop = await page.evaluate(() => (document.activeElement.closest('.maths-toc') ? 'contents' : document.activeElement.closest('.maths-column') ? 'article' : null));
+        stops.push(stop);
+
+        if (stop === 'article') {
+            break;
+        }
+    }
+
+    return stops.filter(Boolean);
+};
+
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: the contents stand closed under the lead on a phone and open beside the lesson on a computer`, async ({ page }) => {
+        await open(page, lesson);
+        const narrow = await contents(page);
+
+        expect(narrow.open).toBe(false);
+        expect(narrow.summary).toBeGreaterThanOrEqual(44);
+        expect(narrow.top).toBeGreaterThanOrEqual(narrow.lead);
+        expect(narrow.top).toBeLessThan(narrow.article.top);
+        expect(narrow.links).toEqual(narrow.parts);
+        expect(await tabToArticle(page)).toEqual(['contents', 'article']);
+
+        await page.locator('.maths-toc summary').click();
+        await expect(page.locator('.maths-toc a')).toHaveCount(9);
+        await expect(page.locator('.maths-toc a').last()).toBeVisible();
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect.poll(async () => (await contents(page)).open).toBe(true);
+        const wide = await contents(page);
+        expect(wide.left).toBeGreaterThan(wide.article.right);
+        await expect(page.locator('.maths-toc a').first()).toBeVisible();
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(async () => (await contents(page)).open).toBe(false);
+    });
+
+    test(`${lesson}: paper leaves room to write`, async ({ page }) => {
+        await open(page, lesson, [1440, 900]);
+        await page.emulateMedia({ media: 'print' });
+        const room = await page.evaluate(() => ['.maths-blank', '.maths-tasks > li'].map((selector) => [...document.querySelectorAll(selector)].map((node) => {
+            const style = getComputedStyle(node);
+
+            return Number.parseFloat(style.paddingBottom) / Number.parseFloat(style.lineHeight || style.fontSize);
+        })));
+
+        expect(Math.min(...room[0])).toBeGreaterThanOrEqual(2.9);
+        expect(Math.min(...room[1])).toBeGreaterThanOrEqual(1.9);
     });
 }

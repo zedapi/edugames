@@ -44,7 +44,6 @@ class MathsController extends Controller
                 array_values($lesson['games'] ?? []),
             ),
             'pictures' => $pictures,
-            'breadcrumbs' => $breadcrumbs,
         ]);
     }
 

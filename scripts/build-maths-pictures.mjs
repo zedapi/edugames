@@ -20,7 +20,7 @@ export const COLORS = {
     ground: '#F6F8FF',
     main: '#2340E6',
     mainTint: '#DDE4FF',
-    rest: '#C2540A',
+    rest: '#B54708',
     restTint: '#FFE6D1',
     text: '#14183A',
     axis: '#667085',

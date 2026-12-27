@@ -10,6 +10,7 @@ use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -231,7 +232,6 @@ it('links the official set that matches the game exactly', function (): void {
     expect(mathsButton())->toBe([
         'url' => route('games.tug-of-war.play', ['locale' => 'uz', 'contentSet' => $set]),
         'label' => 'Qoldiqli bo\'lish: 30 ta savol',
-        'general' => false,
     ]);
 });
 
@@ -241,7 +241,6 @@ it('falls back to the general game when the set does not match', function (Closu
     expect(mathsButton())->toBe([
         'url' => route('games.tug-of-war.demo.play', ['locale' => 'uz', 'slug' => 'math']),
         'label' => __('maths.game.general'),
-        'general' => true,
     ]);
 })->with([
     'missing set' => [fn () => null],
@@ -269,4 +268,59 @@ it('writes one log line for two views of a page without its set', function (): v
     Log::shouldHaveReceived('warning')
         ->with('maths.game_set_unavailable', ['source' => 'math-uz-g3-remainder', 'grade' => 3])
         ->once();
+});
+
+it('keeps the other sitemap entries when a lesson date is impossible', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'qoralama' => true]);
+    $file = $this->root.'/uz/topics/qoralama.json';
+    $lesson = json_decode((string) file_get_contents($file), true);
+    $lesson['updated_at'] = '2026-13-45';
+    file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
+    app()->forgetScopedInstances();
+
+    $xml = (string) $this->get('/sitemap.xml')->assertOk()->getContent();
+
+    expect($xml)->toContain('<url><loc>https://edugames.uz/uz/matematika/birinchi</loc><lastmod>2026-12-27T00:00:00')
+        ->toContain('<url><loc>https://edugames.uz/uz/matematika/qoralama</loc></url>')
+        ->toContain('<loc>https://edugames.uz/uz/about</loc>');
+});
+
+it('tells which exercise every answer button opens', function (): void {
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+
+    preg_match_all('#<summary><span>'.preg_quote(e(__('maths.show_answer')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
+
+    expect($names[1])->toHaveCount(substr_count($html, '<summary><span>'.e(__('maths.show_answer'))))
+        ->toHaveCount(10)
+        ->and(array_unique($names[1]))->toHaveCount(10)
+        ->and($names[1])->toContain(e(__('maths.own')), e(__('maths.answer_of', ['section' => __('maths.exercises'), 'number' => 1])));
+});
+
+it('shows a caption only under its picture', function (): void {
+    $this->get('/uz/matematika/birinchi')->assertOk()->assertDontSee('<figcaption', false);
+
+    File::copy(resource_path('data/maths/pictures.json'), $this->root.'/pictures.json');
+    app()->forgetScopedInstances();
+
+    $this->get('/uz/matematika/birinchi')->assertOk()->assertSee('<figcaption', false);
+});
+
+it('keeps a dash before a number with its neighbours', function (): void {
+    $render = fn (string $value): string => Blade::render('<x-maths.text :value="$value" />', ['value' => $value]);
+    $space = "\u{00A0}";
+
+    expect($render("Bo'linma — 5."))->toBe("Bo&#039;linma{$space}—{$space}5.")
+        ->and($render('uzum – `20`'))->toBe("uzum{$space}–{$space}<span class=\"maths-calc\">20</span>")
+        ->and($render('guruhlar — nuqtalar 5 − 2'))->toBe('guruhlar — nuqtalar 5 − 2');
+});
+
+it('puts the numbers of the exercise chart after the exercises', function (): void {
+    $template = json_decode((string) file_get_contents(resource_path('data/maths/uz/topics/jadval-va-diagramma.json')), true);
+    file_put_contents($this->root.'/uz/topics/birinchi.json', json_encode(array_replace($template, ['slug' => 'birinchi', 'published' => true]), JSON_UNESCAPED_UNICODE));
+    app()->forgetScopedInstances();
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+    $exercises = Str::before(Str::after($html, '<section id="mashqlar"'), '</section>');
+
+    expect(substr_count($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(0)
+        ->and(strpos($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(strrpos($exercises, '</ol>'));
 });
