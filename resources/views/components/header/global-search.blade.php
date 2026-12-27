@@ -53,7 +53,7 @@
             @click="handleFocusIn()"
             @input="handleInput()"
             @keydown="handleKeydown($event)"
-            class="header-global-search__input h-11 min-w-0 w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-11 text-sm text-gray-800 max-md:text-base max-md:placeholder-shown:pr-3 max-md:placeholder:text-sm outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90 dark:placeholder:text-gray-500 dark:focus:border-brand-500/40 dark:focus:bg-gray-900"
+            class="header-global-search__input h-11 min-w-0 w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-11 text-sm text-gray-800 max-md:text-base max-md:placeholder-shown:pr-3 max-md:placeholder:text-sm max-md:text-ellipsis outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90 dark:placeholder:text-gray-500 dark:focus:border-brand-500/40 dark:focus:bg-gray-900"
             placeholder="{{ __('search.placeholder') }}"
             autocomplete="off"
             inputmode="search"
@@ -94,7 +94,7 @@
             x-bind:style="panelStyle"
             class="header-global-search__panel absolute left-0 right-0 top-full z-[100030] mt-2 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
         >
-            <div class="max-h-[min(26rem,70vh)] overflow-y-auto max-md:max-h-[min(26rem,var(--header-search-panel-max-height,70vh))] p-2 custom-scrollbar">
+            <div class="max-h-[min(26rem,70vh)] overflow-y-auto max-md:max-h-[min(26rem,var(--header-search-panel-max-height,70vh))] max-md:overscroll-contain p-2 custom-scrollbar">
             <template x-if="panelState === 'loading'">
                 <div class="space-y-2 px-2 py-2" role="status" aria-live="polite">
                     <template x-for="index in 3" :key="`loading-${index}`">

@@ -1525,7 +1525,7 @@ body.sidebar-mobile-open .app-shell-main {
     display: none;
   }
 
-  .app-header {
+  .app-header:not([data-search-pinned]) {
     position: static;
   }
 

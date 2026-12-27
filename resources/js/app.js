@@ -9,6 +9,7 @@ import { clearPendingSecurityAction } from './lib/pending-security-action';
 import { localeHrefWithSearch } from './lib/locale-href';
 import { watchTemporaryImage } from './lib/media-upload-state';
 import { createContentProtection } from './lib/content-protection';
+import { ignoreEarlyPresses } from './lib/result-window';
 import { isPlayableQuizQuestion, playableQuizQuestionCount } from './lib/online-quiz-playable';
 import { choosePlural } from './lib/plural-choice';
 import { isCsrfMismatch, noteServerContact, refreshCsrfToken, sendWithCsrfRetry, watchCsrfTokenIdleRefresh } from './lib/csrf-session';
@@ -2478,14 +2479,30 @@ const dispatchRecentSearchSync = (locale, items, cacheKey = '') => {
 
 window.headerSearchLayer = () => ({
     searchOpen: false,
+    searchClosedAt: -Infinity,
+    pressBeganInside: false,
+    init() {
+        ignoreEarlyPresses(
+            this.$root.querySelector('.app-header__utility-actions'),
+            () => performance.now() - this.searchClosedAt,
+        );
+    },
     openSearch(event) {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
             return;
         }
 
         event.preventDefault();
-        this.$store.sidebar.setMobileOpen(false);
 
+        if (this.$store.sidebar.isMobileOpen) {
+            this.$store.sidebar.setMobileOpen(false);
+            window.requestAnimationFrame(() => this.showSearch());
+            return;
+        }
+
+        this.showSearch();
+    },
+    showSearch() {
         const pageField = document.getElementById('search-page-q');
 
         if (pageField) {
@@ -2499,12 +2516,17 @@ window.headerSearchLayer = () => ({
     },
     closeSearch(reset = false) {
         if (!this.searchOpen) {
+            if (!reset) {
+                this.$root.removeAttribute('data-search-pinned');
+            }
+
             return;
         }
 
         const search = Alpine.$data(this.$refs.searchSlot.querySelector('.header-global-search'));
 
         this.setSearchLayer(false);
+        this.searchClosedAt = performance.now();
 
         if (reset) {
             search.query = '';
@@ -2524,14 +2546,25 @@ window.headerSearchLayer = () => ({
             this.closeSearch();
         }
     },
-    releaseSearchWhenWide() {
-        if (this.searchOpen && window.matchMedia('(min-width: 768px)').matches) {
-            this.setSearchLayer(false);
+    closeFromOutsidePress() {
+        if (!this.pressBeganInside) {
+            this.closeSearch();
         }
+    },
+    releaseSearchWhenWide() {
+        const wide = window.matchMedia('(min-width: 768px)').matches;
+
+        if (this.searchOpen !== wide) {
+            return;
+        }
+
+        this.setSearchLayer(false);
+        this.$root.toggleAttribute('data-search-pinned', wide);
     },
     setSearchLayer(open) {
         this.searchOpen = open;
         this.$refs.searchSlot.toggleAttribute('data-open', open);
+        this.$root.toggleAttribute('data-search-pinned', open);
     },
 });
 
@@ -2955,6 +2988,9 @@ window.headerGlobalSearch = (config = {}) => ({
             return;
         }
 
+        this.$refs.input?.focus();
+        this.dismissed = false;
+        this.isFocused = true;
         this.recentSearches = nextRecentSearches;
         dispatchRecentSearchSync(this.localeValue(), this.recentSearches, this.historyCacheKey());
 
@@ -2969,12 +3005,7 @@ window.headerGlobalSearch = (config = {}) => ({
             this.activeIndex = this.navigableItems.length - 1;
         }
 
-        this.dismissed = false;
-        this.isFocused = true;
-        this.$nextTick(() => {
-            this.$refs.input?.focus();
-            this.syncPanelPosition();
-        });
+        this.$nextTick(() => this.syncPanelPosition());
     },
     getCachedResult(key) {
         const cached = this.cache[key];
@@ -3025,13 +3056,20 @@ window.headerGlobalSearch = (config = {}) => ({
         this.dismissed = false;
         this.activeIndex = -1;
     },
+    isInOpenPhoneLayer() {
+        return this.$root.closest('[data-open]') !== null;
+    },
     closeFromOutside(event) {
-        if (!event.target.closest('.app-header__search-link')) {
+        if (!this.isInOpenPhoneLayer() && !event.target.closest('.app-header__search-link')) {
             this.close();
         }
     },
     handleFocusOut(event) {
         const nextFocusedElement = event.relatedTarget;
+
+        if (this.isInOpenPhoneLayer()) {
+            return;
+        }
 
         if (nextFocusedElement && this.$root.contains(nextFocusedElement)) {
             return;
@@ -3138,6 +3176,8 @@ window.headerGlobalSearch = (config = {}) => ({
         this.inFlightRequestKey = expectedRequestKey;
         this.loading = true;
 
+        let failureMessage = config.errorMessage || '';
+
         try {
             const url = new URL(config.endpoint || '/api/search', window.location.origin);
             url.searchParams.set('q', expectedQuery);
@@ -3157,7 +3197,11 @@ window.headerGlobalSearch = (config = {}) => ({
             });
 
             if (!response.ok) {
-                throw new Error(response.status === 429 ? (config.tooManyMessage || '') : (config.errorMessage || ''));
+                if (response.status === 429) {
+                    failureMessage = config.tooManyMessage || failureMessage;
+                }
+
+                throw new Error('search_failed');
             }
 
             const payload = await response.json();
@@ -3178,7 +3222,7 @@ window.headerGlobalSearch = (config = {}) => ({
             }
 
             this.results = [];
-            this.error = error?.message || config.errorMessage || '';
+            this.error = failureMessage;
             this.loading = false;
             this.hasSearched = true;
         } finally {
@@ -3235,12 +3279,10 @@ window.headerGlobalSearch = (config = {}) => ({
         // Insert a suggestion into the input WITHOUT submitting/navigating,
         // like Google's ↖ affordance. Keeps the panel open and refreshes the
         // live results for the inserted term.
+        this.$refs.input?.focus();
         this.query = typeof text === 'string' ? text : '';
         this.dismissed = false;
-        this.$nextTick(() => {
-            this.$refs.input?.focus();
-            this.syncPanelPosition();
-        });
+        this.$nextTick(() => this.syncPanelPosition());
         this.scheduleSearch();
     },
     retry() {
@@ -3248,6 +3290,7 @@ window.headerGlobalSearch = (config = {}) => ({
             return;
         }
 
+        this.$refs.input?.focus();
         this.scheduleSearch({ immediate: true, force: true });
     },
     handleKeydown(event) {

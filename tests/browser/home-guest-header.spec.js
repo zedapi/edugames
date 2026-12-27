@@ -16,16 +16,21 @@ const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg
 
 const fixture = JSON.parse(readFileSync(path.join(ROOT, 'tests/browser/support/home-guest-header.fixture.json'), 'utf8'));
 
-const document = (role, locale) => [
+const VIEWPORT_META = /<meta name="viewport"[^>]*>/.exec(readFileSync(path.join(ROOT, 'resources/views/layouts/app.blade.php'), 'utf8'))[0];
+
+const SCROLLED_PAGE = (header) => `<div class="app-shell min-h-screen"><div class="app-shell-main" :inert="$store.sidebar.isMobileOpen && !$store.sidebar.isDesktop">${header}<div class="app-shell-content"><div style="height:4000px"></div></div></div></div>`;
+
+const document = (role, locale, scrolled) => [
     '<!DOCTYPE html>',
-    `<html lang="${locale}" class="min-h-screen">`,
-    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<html lang="${locale}" class="${scrolled ? 'h-full' : 'min-h-screen'}">`,
+    '<head><meta charset="utf-8">',
+    VIEWPORT_META,
     viteTags(fixture.entries),
     '</head>',
     // The shipped page boots the sidebar store and the chrome metrics from its own body, and
     // without them the theme control collapses to zero width and the row measures 46px narrow.
     '<body x-data="{ loaded: true }" x-init="$store.sidebar.init(); window.__syncAppChromeMetrics?.();">',
-    fixture[role][locale],
+    scrolled ? SCROLLED_PAGE(fixture[role][locale]) : fixture[role][locale],
     '</body></html>',
 ].join('\n');
 
@@ -41,10 +46,10 @@ test.beforeEach(async ({ context }) => {
             return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[],"groups":[],"results":[]}' });
         }
 
-        const route_ = /^\/(headers|signedIn)\/(\w\w)$/.exec(url.pathname);
+        const route_ = /^\/(headers|signedIn)\/(\w\w)(\/scrolled)?$/.exec(url.pathname);
 
         if (route_ && fixture[route_[1]][route_[2]]) {
-            return route.fulfill({ status: 200, contentType: 'text/html', body: document(route_[1], route_[2]) });
+            return route.fulfill({ status: 200, contentType: 'text/html', body: document(route_[1], route_[2], Boolean(route_[3])) });
         }
 
         const file = url.pathname.startsWith('/build/')
@@ -281,10 +286,20 @@ test.describe('the search field opens inside the header on a phone', () => {
         await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
         await expect(page.locator(INPUT)).toBeHidden();
 
-        await page.locator(LINK).tap();
-        await page.keyboard.press('Shift+Tab');
-        await expect(page.locator(INPUT)).toBeHidden();
-        await expect(page.locator('.app-header__logo')).toBeFocused();
+        await page.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<a id="before-header" href="#">x</a>'));
+
+        for (const [key, presses, next] of [['Shift+Tab', 1, '#before-header'], ['Tab', 3, LINK]]) {
+            await page.locator(LINK).tap();
+            await page.locator(INPUT).fill('m');
+
+            for (let press = 0; press < presses; press += 1) {
+                await expect(page.locator(INPUT)).toBeVisible();
+                await page.keyboard.press(key);
+            }
+
+            await expect(page.locator(INPUT)).toBeHidden();
+            await expect(page.locator(next)).toBeFocused();
+        }
 
         await respond(page, 200, RESULTS);
         await page.locator(LINK).tap();
@@ -404,5 +419,215 @@ test.describe('the search field opens inside the header on a phone', () => {
         });
 
         await expect.poll(() => page.locator(PANEL).evaluate((panel) => panel.getBoundingClientRect().bottom)).toBeLessThanOrEqual(420);
+    });
+
+    const scrolled = async (page, role = 'headers') => {
+        await respond(page, 200, RESULTS);
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.goto(`${ORIGIN}/${role}/uz/scrolled`, { waitUntil: 'load' });
+        await page.locator('.app-shell-main').evaluate((main) => { main.scrollTop = 1500; });
+        await page.locator(LINK).tap();
+    };
+
+    const place = (page) => page.evaluate((input) => {
+        const field = document.querySelector(input).getBoundingClientRect();
+
+        return {
+            scroll: document.querySelector('.app-shell-main').scrollTop,
+            whole: field.height >= 44 && field.top >= 0 && field.bottom <= window.innerHeight,
+        };
+    }, INPUT);
+
+    test('the open field stays in view and the page in its place when the keyboard cuts the screen', async ({ page }) => {
+        await scrolled(page);
+        await page.setViewportSize({ width: 360, height: 300 });
+        expect(await place(page)).toEqual({ scroll: 1500, whole: true });
+
+        await page.keyboard.type('mat');
+        await expect(page.locator(`${PANEL} [role="option"]`)).toHaveCount(8);
+        expect(await place(page)).toEqual({ scroll: 1500, whole: true });
+        expect(await page.locator(PANEL).evaluate((panel) => panel.getBoundingClientRect().bottom)).toBeLessThanOrEqual(300);
+
+        await page.locator(CLOSE).tap();
+        await expect(page.locator(INPUT)).toBeHidden();
+        expect(await page.locator('.app-shell-main').evaluate((main) => main.scrollTop)).toBe(1500);
+        expect(await page.locator('.app-header').evaluate((header) => window.getComputedStyle(header).position)).toBe('static');
+    });
+
+    for (const [width, height, leave] of [[640, 360, (page) => page.locator(CLOSE).tap()], [844, 390, (page) => page.touchscreen.tap(8, 382)]]) {
+        test(`the open field stays in view when the phone turns to ${width}x${height}`, async ({ page }) => {
+            await scrolled(page);
+            await page.setViewportSize({ width, height });
+            await page.keyboard.type('mat');
+            await expect(page.locator(`${PANEL} [role="option"]`)).toHaveCount(8);
+            expect(await place(page)).toEqual({ scroll: 1500, whole: true });
+
+            await leave(page);
+            await expect(page.locator(PANEL)).toHaveCount(0);
+            await expect.poll(() => page.locator('.app-header').evaluate((header) => window.getComputedStyle(header).position)).toBe('static');
+        });
+    }
+
+    test('the arrow of a suggestion fills the field and keeps focus and the panel', async ({ page }) => {
+        await respond(page, 200, RESULTS);
+        await open(page);
+        await page.locator(`${PANEL} button`).first().tap();
+
+        await expect(page.locator(`${PANEL} a[href*="matematika-"]`)).toHaveCount(8);
+        await expect(page.locator(INPUT)).toBeFocused();
+        await expect(page.locator(INPUT)).toHaveValue('O\'yinlar');
+    });
+
+    test('the cross of a recent search keeps focus and the panel', async ({ page }) => {
+        const left = ['kasrlar', 'olmalar'];
+        await page.route('**/search-history*', (route) => {
+            if (route.request().method() === 'DELETE') {
+                left.shift();
+            }
+
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: left }) });
+        });
+        await open(page, { role: 'signedIn' });
+        await expect(page.getByRole('option', { name: 'kasrlar' })).toBeVisible();
+        await page.locator(`${PANEL} button[aria-label="Qidiruvni tozalash"]`).first().tap();
+
+        await expect(page.getByRole('option', { name: 'kasrlar' })).toHaveCount(0);
+        await expect(page.getByRole('option', { name: 'olmalar' })).toBeVisible();
+        await expect(page.locator(INPUT)).toBeFocused();
+    });
+
+    for (const width of [390, 1280]) {
+        test(`the retry button keeps focus and brings the results at ${width}`, async ({ page }) => {
+            await respond(page, 500);
+            await page.setViewportSize({ width, height: 800 });
+            await page.goto(`${ORIGIN}/headers/uz`, { waitUntil: 'load' });
+
+            if (width === 390) {
+                await page.locator(LINK).tap();
+            }
+
+            await page.locator(INPUT).tap();
+            await page.locator(INPUT).fill('mat');
+            await expect(page.locator(`${PANEL} button`)).toBeVisible();
+            await respond(page, 200, RESULTS);
+            await page.locator(`${PANEL} button`).tap();
+
+            await expect(page.locator(`${PANEL} [role="option"]`)).toHaveCount(8);
+            await expect(page.locator(INPUT)).toBeFocused();
+        });
+    }
+
+    test('without a connection the panel speaks the language of the page', async ({ page }) => {
+        await page.route('**/api/search?**', (route) => route.abort('internetdisconnected'));
+        await open(page);
+        await page.locator(INPUT).fill('mat');
+
+        const message = /errorMessage: '([^']+)'/.exec(fixture.headers.uz)[1];
+        await expect(page.locator(`${PANEL} p`)).toHaveText(JSON.parse(`"${message}"`));
+    });
+
+    test('a double tap on the close button presses nothing under it', async ({ page }) => {
+        for (const role of ROLES) {
+            await open(page, { role });
+            await page.evaluate(() => {
+                window.pressed = [];
+                document.querySelector('.app-header__utility-actions').addEventListener('click', (event) => window.pressed.push(event.target.tagName));
+            });
+            const close = await page.locator(CLOSE).boundingBox();
+            const spot = [close.x + close.width / 2, close.y + close.height / 2];
+            await page.touchscreen.tap(...spot);
+            await page.touchscreen.tap(...spot);
+
+            await expect(page.locator(INPUT)).toBeHidden();
+            expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('.app-header__utility-actions') !== null, spot)).toBe(true);
+            expect(await page.evaluate(() => window.pressed)).toEqual([]);
+            await expect(page).toHaveURL(`${ORIGIN}/${role}/uz`);
+
+            await page.waitForTimeout(300);
+            await page.evaluate(() => document.querySelector('.app-header__utility-actions').addEventListener('click', (event) => event.preventDefault(), true));
+            await page.touchscreen.tap(...spot);
+            expect(await page.evaluate(() => window.pressed.length)).toBe(1);
+        }
+    });
+
+    test('the results stay when the keyboard is put away or the panel itself is pressed', async ({ page }) => {
+        await respond(page, 200, RESULTS);
+        await open(page);
+        await page.locator(`${PANEL} p`).first().tap();
+        await expect(page.locator(INPUT)).not.toBeFocused();
+        await page.waitForTimeout(50);
+        await expect(page.locator(PANEL)).toBeVisible();
+
+        await page.locator(INPUT).fill('mat');
+        await expect(page.locator(`${PANEL} [role="option"]`)).toHaveCount(8);
+        await page.evaluate(() => document.activeElement.blur());
+        await page.waitForTimeout(50);
+        await expect(page.locator(PANEL)).toBeVisible();
+        await expect(page.locator(INPUT)).toBeVisible();
+
+        const field = await page.locator(INPUT).boundingBox();
+        await page.mouse.click(field.x - 6, field.y + 20);
+        await page.waitForTimeout(50);
+        await expect(page.locator(PANEL)).toBeVisible();
+
+        await page.touchscreen.tap(200, 780);
+        await expect(page.locator(PANEL)).toHaveCount(0);
+        await expect(page.locator(INPUT)).toBeHidden();
+    });
+
+    test('the covered controls are out of reach only while the field is open', async ({ page }) => {
+        const covered = ['[data-mobile-sidebar-toggle]', '.app-header__logo', '.app-header__utility-actions'];
+        const inert = () => page.evaluate((selectors) => selectors.map((selector) => document.querySelector(selector).inert), covered);
+        await open(page);
+        expect(await inert()).toEqual([true, true, true]);
+        await page.locator(CLOSE).tap();
+        expect(await inert()).toEqual([false, false, false]);
+
+        await page.locator(LINK).tap();
+        await page.setViewportSize({ width: 768, height: 800 });
+        await expect.poll(inert).toEqual([false, false, false]);
+    });
+
+    test('the search button takes focus from an open sidebar', async ({ page }) => {
+        await page.goto(`${ORIGIN}/headers/uz/scrolled`, { waitUntil: 'load' });
+        await page.locator('[data-mobile-sidebar-toggle]').tap();
+        await expect.poll(() => page.locator('.app-shell-main').evaluate((main) => main.inert)).toBe(true);
+        await page.locator(LINK).evaluate((link) => link.click());
+
+        await expect(page.locator(INPUT)).toBeFocused();
+        await page.waitForTimeout(100);
+        await expect(page.locator(INPUT)).toBeFocused();
+        expect(await page.evaluate(() => window.Alpine.store('sidebar').isMobileOpen)).toBe(false);
+    });
+
+    test('a selection that ends outside does not close the search', async ({ page }) => {
+        await open(page);
+        await page.locator(INPUT).fill('m');
+        const field = await page.locator(INPUT).boundingBox();
+        await page.mouse.move(field.x + 60, field.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(field.x + 20, 700, { steps: 4 });
+        await page.mouse.up();
+        await expect(page.locator(INPUT)).toBeVisible();
+        await expect(page.locator('#global-search-desktop-hint')).toBeVisible();
+
+        await page.mouse.click(200, 780);
+        await expect(page.locator(INPUT)).toBeHidden();
+    });
+
+    test('scrolling past the last result leaves the page in its place', async ({ page }) => {
+        await scrolled(page);
+        await page.locator(INPUT).fill('mat');
+        await expect(page.locator(`${PANEL} [role="option"]`)).toHaveCount(8);
+        await page.locator(PANEL).hover();
+
+        for (let turn = 0; turn < 3; turn += 1) {
+            await page.mouse.wheel(0, 1000);
+            await page.waitForTimeout(400);
+        }
+
+        const list = await page.locator(`${PANEL} > div`).evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop);
+        expect(Math.round(list)).toBe(0);
+        expect((await place(page)).scroll).toBe(1500);
     });
 });

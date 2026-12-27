@@ -3,7 +3,8 @@
     x-data="headerSearchLayer()"
     :class="{ 'max-md:z-[100115]': searchOpen }"
     @keydown.escape.window="$store.sidebar.setMobileOpen(false); closeSearch(true)"
-    @pointerup.outside="closeSearch()"
+    @pointerdown.window.capture="pressBeganInside = $root.contains($event.target)"
+    @pointerup.outside="closeFromOutsidePress()"
     @resize.window="releaseSearchWhenWide()"
     @pageshow.window="$event.persisted && closeSearch()">
     <div class="app-header__inner relative flex min-w-0 grow items-center gap-1 px-2 py-2 2xsm:gap-2 2xsm:px-3 sm:gap-3 xl:gap-4 xl:px-6">
@@ -24,6 +25,7 @@
                 class="relative z-10 flex xl:hidden items-center justify-center h-10 w-10 shrink-0 text-gray-500 rounded-lg dark:text-gray-400"
                 :class="{ 'bg-gray-100 dark:bg-white/[0.03]': $store.sidebar.isMobileOpen }"
                 :aria-expanded="$store.sidebar.isMobileOpen.toString()"
+                :inert="searchOpen"
                 aria-controls="sidebar"
                 @click="$store.sidebar.toggleMobileOpen()" aria-label="{{ __('navigation.toggle_mobile_menu') }}">
                 <x-menu.icon name="menu" class="h-5 w-5" x-show="!$store.sidebar.isMobileOpen" aria-hidden="true" />
@@ -31,6 +33,7 @@
             </button>
 
             <a href="{{ \App\Support\Localization::path('/') }}"
+                :inert="searchOpen"
                 class="app-header__logo inline-flex min-h-10 shrink-0 items-center xl:hidden">
                 <span class="inline-flex md:hidden">
                     <img width="1024" height="1024" class="h-9 w-9 dark:hidden" src="/images/logo/icon-b.svg" alt="EduGames.uz" />
@@ -72,7 +75,7 @@
             </a>
         </div>
 
-        <div class="app-header__utility-actions flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
+        <div :inert="searchOpen" class="app-header__utility-actions flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
             <x-header.theme-dropdown />
 
             <x-header.language-dropdown :interface-only="\App\Support\Localization::isContentSetRoute()" />
