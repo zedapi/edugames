@@ -7,6 +7,7 @@ use App\Models\LiveSession;
 use App\Models\User;
 use App\Services\Live\LiveBroadcastService;
 use App\Services\Live\LiveSupervisorClient;
+use App\Support\QueryParam;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -24,7 +25,7 @@ class LivePreviewController extends Controller
         );
         abort_if($broadcast->active() === null, 404);
 
-        if ($request->query('shown') === LiveSession::SHOWN_CARD) {
+        if (QueryParam::string($request, 'shown') === LiveSession::SHOWN_CARD) {
             abort_unless(is_file(base_path(self::CARD_FILE)), 404);
 
             return $this->picture((string) file_get_contents(base_path(self::CARD_FILE)), 'image/png');
