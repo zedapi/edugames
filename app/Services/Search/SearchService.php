@@ -4,6 +4,7 @@ namespace App\Services\Search;
 
 use App\Models\SearchDocument;
 use App\Models\User;
+use App\Services\Lessons\LessonCatalog;
 use App\Support\DatabaseReadiness;
 use App\Support\GameCatalogRoutes;
 use App\Support\LibrarySupport;
@@ -55,6 +56,7 @@ class SearchService
         SearchDocumentIndexer::CATEGORY_MATERIALS,
         SearchDocumentIndexer::CATEGORY_BLOG,
         SearchDocumentIndexer::CATEGORY_VIDEOS,
+        SearchDocumentIndexer::CATEGORY_LESSONS,
         SearchDocumentIndexer::CATEGORY_SUBJECTS,
         SearchDocumentIndexer::CATEGORY_PRICING,
         SearchDocumentIndexer::CATEGORY_QUIZZES,
@@ -75,6 +77,9 @@ class SearchService
         $excluded = [SearchDocumentIndexer::CATEGORY_SUBJECTS];
         if (! LibrarySupport::isEnabled()) {
             $excluded[] = SearchDocumentIndexer::CATEGORY_LIBRARY;
+        }
+        if (! app(LessonCatalog::class)->opensSection()) {
+            $excluded[] = SearchDocumentIndexer::CATEGORY_LESSONS;
         }
 
         return array_values(array_diff(self::TYPES, $excluded));
@@ -309,7 +314,7 @@ class SearchService
     {
         // The flag joins the key: without it, turning the library off keeps serving
         // library hits from the guest cache for the rest of its window.
-        $gates = LibrarySupport::isEnabled() ? 'l1' : 'l0';
+        $gates = (LibrarySupport::isEnabled() ? 'l1' : 'l0').(app(LessonCatalog::class)->opensSection() ? 'd1' : '');
 
         $reader = ! config('search.blob_reads_enabled') ? 'legacy' : (config('search.blob_only') ? 'blob-only' : 'dual');
 
@@ -346,6 +351,9 @@ class SearchService
             ['title' => __('materials.crossword_title', [], $locale), 'url' => Localization::path('/materials/crossword/create', $locale)],
             ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)],
         ];
+        if ($locale === LessonCatalog::LANGUAGE && app(LessonCatalog::class)->opensSection()) {
+            $suggestions[] = ['title' => __('search.types.lessons', [], $locale), 'url' => Localization::path('/lessons', $locale)];
+        }
         if (LibrarySupport::isEnabled()) {
             $suggestions[] = ['title' => __('search.types.library', [], $locale), 'url' => Localization::path('/library', $locale)];
         }

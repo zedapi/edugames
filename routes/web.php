@@ -64,6 +64,7 @@ use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\VideoLessonController;
+use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
@@ -1465,6 +1466,30 @@ Route::get('/matematika/{slug}', function (Request $request, string $slug) {
     $query = (string) $request->getQueryString();
 
     return redirect()->to('/uz/matematika/'.$slug.($query !== '' ? '?'.$query : ''), 301);
+})->where('slug', '[a-z0-9-]+');
+
+$lessonRedirect = function (Request $request, string $path) {
+    $query = (string) $request->getQueryString();
+
+    return redirect()->to('/'.LessonCatalog::LANGUAGE.$path.($query !== '' ? '?'.$query : ''), 301);
+};
+
+Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($lessonRedirect) {
+    abort_if($catalog->listed(null) === [], 404);
+
+    return $lessonRedirect($request, '/lessons');
+});
+
+Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
+    abort_if($catalog->find($slug, null) === null, 404);
+
+    return $lessonRedirect($request, '/lessons/'.$slug);
+})->where('slug', '[a-z0-9-]+');
+
+Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
+    abort_if($catalog->find($slug, null) === null, 404);
+
+    return $lessonRedirect($request, '/lessons/'.$slug.'/present');
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/{path}', function (Request $request, string $path) use ($localeRedirect) {

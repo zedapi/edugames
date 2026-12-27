@@ -169,6 +169,7 @@ export default defineConfig({
                 'resources/css/materials.css',
                 'resources/css/library.css',
                 'resources/css/maths.css',
+                'resources/css/lessons-page.css',
                 'resources/css/library-reader.css',
                 'resources/css/components/home-hero.css',
                 'resources/css/filament/admin/theme.css',

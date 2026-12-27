@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
@@ -15,7 +16,7 @@ class MathsController extends Controller
 
     private const PUBLISHER = 'EduGames.uz';
 
-    public function topic(Request $request, string $locale, string $slug, MathsContent $content, MathsGameButton $button): View
+    public function topic(Request $request, string $locale, string $slug, MathsContent $content, MathsGameButton $button, LessonCatalog $lessons): View
     {
         abort_unless($locale === self::LANGUAGE, 404);
 
@@ -39,6 +40,7 @@ class MathsController extends Controller
                 array_values($lesson['games'] ?? []),
             ),
             'pictures' => $pictures,
+            'deck' => $lessons->forArticle($slug),
         ]);
     }
 

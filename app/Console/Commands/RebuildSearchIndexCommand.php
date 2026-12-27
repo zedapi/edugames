@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RebuildSearchIndexCommand extends Command
 {
-    private const SEARCHABLE_TYPES = ['content_set', 'saved_item', 'blog_post', 'video_lesson', 'education_subject', 'online_quiz_subject', 'plan', 'library_book', 'static_game'];
+    private const SEARCHABLE_TYPES = ['content_set', 'saved_item', 'blog_post', 'video_lesson', 'lesson', 'education_subject', 'online_quiz_subject', 'plan', 'library_book', 'static_game'];
 
     private const MIN_DRIFT_THRESHOLD = 5;
 

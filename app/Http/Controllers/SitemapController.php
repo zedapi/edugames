@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContentSet;
+use App\Models\Lesson;
 use App\Models\LibraryBook;
 use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Support\BannedAccounts;
 use App\Support\BlogSupport;
@@ -45,20 +47,22 @@ class SitemapController extends Controller
 
     public function __construct(private readonly GameContentService $games) {}
 
-    public function __invoke(MathsContent $maths): Response
+    public function __invoke(MathsContent $maths, LessonCatalog $lessons): Response
     {
         // Regenerating the full multi-locale sitemap on every crawler hit is
         // expensive; cache the rendered XML for a short window.
         $version = $maths->version();
         $key = 'sitemap.xml'.app(BannedAccounts::class)->cacheSuffix().($version === '' ? '' : ':m'.$version);
-        $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths));
+        $lessonVersion = $lessons->sitemapVersion();
+        $key .= $lessonVersion === '' ? '' : ':l'.$lessonVersion;
+        $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths, $lessonVersion !== ''));
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
             ->header('Cache-Control', 'public, max-age=1800');
     }
 
-    private function render(MathsContent $maths): string
+    private function render(MathsContent $maths, bool $withLessons): string
     {
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -121,6 +125,19 @@ class SitemapController extends Controller
 
         foreach ($maths->published() as $topic) {
             $writeUrl('/matematika/'.$topic['slug'], 'uz', self::versionDate($topic['updated_at'] ?? null));
+        }
+
+        if ($withLessons) {
+            $lessons = Lesson::query()
+                ->forLanguage(LessonCatalog::LANGUAGE)
+                ->published()
+                ->orderBy('id')
+                ->get(['id', 'slug', 'updated_at']);
+            $writeUrl('/lessons', LessonCatalog::LANGUAGE, $lessons->max('updated_at'));
+
+            foreach ($lessons as $lesson) {
+                $writeUrl('/lessons/'.$lesson->slug, LessonCatalog::LANGUAGE, $lesson->updated_at);
+            }
         }
 
         if (BlogSupport::isReady()) {
