@@ -68,6 +68,82 @@ for (const [width, height] of SIZES) {
     });
 }
 
+const rect = (page, selector) => page.locator(selector).evaluate((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+
+    return { left, top, right, bottom };
+});
+
+for (const [width, height, least, most] of [[568, 320, 0.24, 150], [640, 360, 0.29, 0], [740, 360, 0.32, 0], [844, 390, 0.34, 0], [877, 411, 0.34, 0], [932, 430, 0.34, 0]]) {
+    test.describe(`the picture at ${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        test('has its share of the board', async ({ page }) => {
+            await openRound(page);
+            const arena = await rect(page, '.arena-container');
+            const [left, right] = [await rect(page, '#gameBoard .calculator-panel >> nth=0'), await rect(page, '#gameBoard .calculator-panel >> nth=1')];
+
+            expect((arena.right - arena.left) / width).toBeGreaterThanOrEqual(least);
+            expect(arena.right - arena.left).toBeLessThanOrEqual(most || width);
+            expect(arena.left - left.right).toBeCloseTo(8, 0);
+            expect(right.left - arena.right).toBeCloseTo(8, 0);
+        });
+    });
+}
+
+const childrenAndCard = (page) => page.evaluate(async () => {
+    const still = new Image();
+    still.src = document.getElementById('ropeVideo').poster;
+    await still.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: still.naturalWidth, height: still.naturalHeight });
+    const context = canvas.getContext('2d');
+    context.drawImage(still, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const coloured = new Array(canvas.width).fill(0);
+
+    for (let at = 0; at < data.length; at += 4) {
+        const pixel = [data[at], data[at + 1], data[at + 2]];
+        coloured[(at / 4) % canvas.width] += Math.max(...pixel) - Math.min(...pixel) > 90 ? 1 : 0;
+    }
+
+    const film = document.getElementById('ropeContainer').getBoundingClientRect();
+    const card = document.querySelector('.arena').getBoundingClientRect();
+    const scale = Math.min(film.width / canvas.width, film.height / canvas.height);
+    const start = (film.left + film.right - canvas.width * scale) / 2;
+
+    return {
+        left: start + coloured.findIndex((count) => count > 3) * scale - card.left,
+        right: card.right - start - (coloured.findLastIndex((count) => count > 3) + 1) * scale,
+        moved: (film.left + film.right - card.left - card.right) / 2,
+    };
+});
+
+for (const [width, height] of [[568, 320], [877, 411]]) {
+    test.describe(`five to nothing at ${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        for (const [side, towards] of [['left', -1], ['right', 1]]) {
+            test(`keeps the children whole when the ${side} team pulls`, async ({ page }) => {
+                await openRound(page);
+                const score = page.locator(`#${side}Score`);
+                const answer = page.locator(`#${side}QuizKeypad .quiz-btn`, { hasText: QUIZ.uz[1][0] });
+
+                for (let given = 1; given <= 5; given += 1) {
+                    await expect(async () => {
+                        await answer.tap({ timeout: 300 }).catch(() => {});
+                        await expect(score).toHaveText(String(given), { timeout: 100 });
+                    }).toPass({ timeout: 10_000 });
+                }
+
+                await page.waitForTimeout(500);
+                const children = await childrenAndCard(page);
+                expect(children.moved * towards).toBeGreaterThan(15);
+                expect(Math.min(children.left, children.right)).toBeGreaterThanOrEqual(0);
+            });
+        }
+    });
+}
+
 const PICTURE = '/images/games/47988719-cbb8-56b1-83c8-d2563fad860d.webp';
 const KINDS = [
     ['number keys', { mode: 'math', operation: '+' }, '.key-btn', 24],
@@ -196,6 +272,45 @@ test.describe('what the smallest sideways phones still show', () => {
             expect(input.top).toBeGreaterThanOrEqual(0);
             expect(input.bottom).toBeLessThanOrEqual(bar.top + 1);
         });
+    }
+});
+
+test.describe('the strip above the keyboard of a phone held sideways', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    for (const [width, height, above] of [[480, 320, 112], [568, 320, 112], [877, 411, 112], [740, 360, 150], [932, 430, 240]]) {
+        for (const notice of [false, true]) {
+            test(`holds the whole field at ${width}x${above}, notice ${notice ? 'open' : 'closed'}`, async ({ page }) => {
+                await page.setViewportSize({ width, height });
+                await openPage(page, { notice });
+                await page.locator('#setupNextBtn').tap();
+
+                for (const field of ['#teamLeftName', '#teamRightName']) {
+                    await page.setViewportSize({ width, height });
+                    await page.locator(field).tap();
+                    await page.setViewportSize({ width, height: above });
+                    await page.keyboard.type('a');
+                    await page.waitForTimeout(300);
+
+                    const seen = await page.locator(field).evaluate((node) => {
+                        const { left, right, top, bottom } = node.getBoundingClientRect();
+                        const shown = node.closest('.start-modal').getBoundingClientRect();
+
+                        return {
+                            whole: top >= shown.top && bottom <= shown.bottom,
+                            uncovered: [top + 1, (top + bottom) / 2, bottom - 1].map((y) => document.elementFromPoint((left + right) / 2, y) === node),
+                        };
+                    });
+                    expect(seen, field).toEqual({ whole: true, uncovered: [true, true, true] });
+                }
+
+                for (const extra of ['.view-controls', '#startScreen .setup-stepper', '#startScreen .setup-step.active .vs-divider', '#startScreen .setup-step.active .team-box__top >> nth=0']) {
+                    await expect(page.locator(extra), extra).toBeHidden();
+                }
+
+                await expect(page.locator('#startScreen .setup-nav')).toHaveCSS('position', 'static');
+            });
+        }
     }
 });
 

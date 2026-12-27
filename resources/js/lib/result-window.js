@@ -77,6 +77,7 @@ export function createResultWindow(root, {
         }
 
         const content = root.querySelector('.game-result__window');
+        const contentHeight = () => Math.max(content.offsetHeight, ...[...content.children].map((part) => part.offsetTop + part.offsetHeight));
         const fits = () => {
             const style = getComputedStyle(root);
 
@@ -84,7 +85,7 @@ export function createResultWindow(root, {
             const cramped = title !== null && offer.parentElement.clientWidth <= 260
                 && title.offsetHeight > 2.5 * parseFloat(getComputedStyle(title).lineHeight);
 
-            return ! cramped && content.offsetHeight <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+            return ! cramped && contentHeight() <= root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
                 && (! notice || notice.hidden || content.offsetTop >= notice.offsetTop + notice.offsetHeight);
         };
 
