@@ -520,6 +520,29 @@ test.describe('the cards of the hero', () => {
         expect(await row(page, 'games').locator('img').evaluateAll((pictures) => pictures.every((picture) => picture.naturalWidth > 0))).toBe(true);
     });
 
+    test('answer an arrow within about a second while the pictures are late', async ({ page, context }) => {
+        let release = null;
+        const late = new Promise((done) => {
+            release = done;
+        });
+        const first = new Set([...fixture.heroes.de.split('<template>')[0].matchAll(/images\/games\/([^" ]+)-(?:320|480)\.webp/g)].map(([, name]) => name));
+
+        await serve(context, { slow: (file) => (/\/images\/games\/.+-(320|480)\.webp$/.test(file) && ![...first].some((name) => file.includes(name)) ? late : null) });
+        await open(page);
+
+        const before = await names(page, 'games');
+
+        await row(page, 'games').locator('[data-turn-arrow="1"]').click();
+        await expect.poll(() => names(page, 'games'), { timeout: 2000 }).not.toEqual(before);
+        await settled(page);
+
+        const pictures = row(page, 'games').locator('.home-hero__card img');
+
+        expect(await pictures.evaluateAll((nodes) => nodes.some((node) => node.naturalWidth > 0))).toBe(false);
+        release();
+        await expect.poll(() => pictures.evaluateAll((nodes) => nodes.every((node) => node.naturalWidth > 0))).toBe(true);
+    });
+
     test('take a press in the middle of a turn to the new card only', async ({ page, context }) => {
         await serve(context);
         await open(page);

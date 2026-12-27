@@ -1,6 +1,7 @@
 const PLACE_DELAY_MS = 110;
 const SETTLE_MS = 430;
 const TOUCH_HOLD_MS = 10000;
+const PRESS_WAIT_MS = 1000;
 const SWIPE_PX = 40;
 const LIGHTS_RUN_MS = 1500;
 
@@ -152,7 +153,12 @@ function createRow(node, { isHeld, onTurn }) {
         const request = ++latest;
 
         finish();
-        await loadAhead(direction);
+        await Promise.race([
+            loadAhead(direction),
+            new Promise((done) => {
+                setTimeout(done, PRESS_WAIT_MS);
+            }),
+        ]);
 
         if (request === latest) {
             swap(direction);
