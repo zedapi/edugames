@@ -14,10 +14,11 @@
   "hero": {
     "heading": "Uchta guruh olgan kitoblar",
     "picture": {
-      "file": "jadval-va-diagramma-01-v1.webp",
+      "file": "chart-books-v1.webp",
       "alt": "Ustunli diagramma, o'qda 0 dan 10 gacha 2 tadan sonlar. 1-guruh ustuni 6 gacha, 2-guruh ustuni 10 gacha, 3-guruh ustuni 4 gacha",
       "scene": {
         "type": "bars",
+        "art": "library-board",
         "unit": "kitob",
         "step": 2,
         "max": 10,
@@ -30,6 +31,9 @@
     },
     "caption": "O'qda 0, 2, 4, 6, 8, 10 yozilgan. Demak, bitta bo'linma — 2 ta kitob."
   },
+  "strips": {
+    "oyin": { "file": "scene-quiz-v1.webp", "scene": { "type": "strip", "art": "orchard-quiz", "top": 92 }, "side": "right" }
+  },
   "note": "Ba'zi diagrammalarda hamma son yozilmaydi. Shunda o'qda yozilgan ikki qo'shni sonning farqini ular orasidagi bo'linmalar soniga bo'ling. Masalan, 0 bilan 10 orasida 5 ta bo'linma bo'lsa, bittasi: `10 : 5 = 2`.",
   "example": {
     "task": "2-guruh 1-guruhdan nechta ko'p kitob oldi?",
@@ -38,10 +42,11 @@
       {
         "text": "2-guruh ustunining tepasidan o'qqa to'g'ri chiziq yuritamiz. Chiziq 10 ga keladi: 2-guruh 10 ta kitob oldi.",
         "picture": {
-          "file": "jadval-va-diagramma-02-v1.webp",
+          "file": "chart-books-scale-v1.webp",
           "alt": "2-guruh ustunining tepasidan o'qdagi 10 soniga uzuq chiziq yuritilgan",
           "scene": {
             "type": "bars",
+            "art": "library-board",
             "unit": "kitob",
             "step": 2,
             "max": 10,
@@ -59,10 +64,11 @@
         "text": "Savol ikki sonning farqini so'rayapti. Rasmda bu farq to'q sariq.",
         "math": "10 − 6 = 4",
         "picture": {
-          "file": "jadval-va-diagramma-03-v1.webp",
+          "file": "chart-books-difference-v1.webp",
           "alt": "1-guruh ustuni 6 gacha, 2-guruh ustuni 10 gacha. 6 bilan 10 orasidagi farq to'q sariq rangda, u 2 ta bo'linma",
           "scene": {
             "type": "bars",
+            "art": "compare-board",
             "unit": "kitob",
             "step": 2,
             "max": 10,
@@ -87,17 +93,18 @@
   "faded": {
     "task": "4-sinf o'quvchilaridan eng yoqtirgan mevasini so'rashdi. Uzumni tanlaganlar anorni tanlaganlardan nechta ko'p?",
     "picture": {
-      "file": "jadval-va-diagramma-04-v1.webp",
+      "file": "chart-fruit-v1.webp",
       "alt": "Sevimli meva diagrammasi, o'qda 0 dan 20 gacha 5 tadan sonlar. Olma ustuni 15 gacha, uzum ustuni 20 gacha, anor ustuni 5 gacha",
       "scene": {
         "type": "bars",
+        "art": "fruit-board",
         "unit": "o'quvchi",
         "step": 5,
         "max": 20,
         "bars": [
-          { "name": "Olma", "value": 15 },
-          { "name": "Uzum", "value": 20 },
-          { "name": "Anor", "value": 5 }
+          { "name": "Olma", "value": 15, "icon": "apple" },
+          { "name": "Uzum", "value": 20, "icon": "grapes" },
+          { "name": "Anor", "value": 5, "icon": "pomegranate" }
         ]
       }
     },
@@ -112,25 +119,29 @@
   "own": {
     "task": "Shu diagrammaga qarang. Olmani tanlaganlar bilan anorni tanlaganlar jami nechta o'quvchi?",
     "picture": {
-      "file": "jadval-va-diagramma-04-v1.webp",
+      "file": "chart-fruit-v1.webp",
       "alt": "Sevimli meva diagrammasi, o'qda 0 dan 20 gacha 5 tadan sonlar. Olma ustuni 15 gacha, uzum ustuni 20 gacha, anor ustuni 5 gacha",
       "scene": {
         "type": "bars",
+        "art": "fruit-board",
         "unit": "o'quvchi",
         "step": 5,
         "max": 20,
         "bars": [
           {
             "name": "Olma",
-            "value": 15
+            "value": 15,
+            "icon": "apple"
           },
           {
             "name": "Uzum",
-            "value": 20
+            "value": 20,
+            "icon": "grapes"
           },
           {
             "name": "Anor",
-            "value": 5
+            "value": 5,
+            "icon": "pomegranate"
           }
         ]
       }
@@ -146,10 +157,11 @@
     "why": "Ustunlar farqi 2 ta bo'linma edi, uni 2 ta kitob deb o'qishdi. Lekin bitta bo'linma 2 ta kitobga teng.",
     "rule": "Bo'linmalarni sanasangiz, bitta bo'linmaning qiymatiga ko'paytiring: `2 · 2 = 4`.",
     "picture": {
-      "file": "jadval-va-diagramma-03-v1.webp",
+      "file": "chart-books-mistake-v1.webp",
       "alt": "1-guruh ustuni 6 gacha, 2-guruh ustuni 10 gacha. 6 bilan 10 orasidagi farq to'q sariq rangda, u 2 ta bo'linma",
       "scene": {
         "type": "bars",
+        "art": "search-board",
         "unit": "kitob",
         "step": 2,
         "max": 10,
@@ -177,10 +189,11 @@
   "exercises": {
     "intro": "Birinchi to'rtta savol shu diagramma bo'yicha: uch bola bir haftada necha sahifa o'qidi?",
     "picture": {
-      "file": "jadval-va-diagramma-05-v1.webp",
+      "file": "chart-pages-v1.webp",
       "alt": "O'qilgan sahifalar diagrammasi, o'qda 0 dan 50 gacha 10 tadan sonlar. Ali ustuni 30 gacha, Lola ustuni 45 gacha, Sardor ustuni 20 gacha",
       "scene": {
         "type": "bars",
+        "art": "reading-board",
         "unit": "sahifa",
         "step": 10,
         "max": 50,

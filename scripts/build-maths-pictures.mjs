@@ -9,30 +9,53 @@ const root = path.resolve(here, '..');
 const topicsDir = path.join(root, 'resources/data/maths/uz/topics');
 const manifestFile = path.join(root, 'resources/data/maths/pictures.json');
 const imagesDir = path.join(root, 'public/images/maths');
+const artDir = path.join(root, 'resources/data/maths/art');
 const fontsDir = path.join(root, 'public/fonts/app-onest');
 const FONTS = { 600: 'Onest-SemiBold.woff2', 700: 'Onest-Bold.woff2' };
-const MOST_BYTES = 40000;
+const MOST_BYTES = { math: 125000, strip: 85000 };
+const QUALITIES = [82, 78, 74, 70, 68];
 
 export const WIDTH = 1200;
-export const HEIGHTS = { groups: 480, jumps: 460, bars: 760 };
+export const HEIGHTS = { groups: 800, jumps: 800, bars: 960, strip: 540 };
 export const SIZE = 60;
 export const COLORS = {
-    ground: '#F6F8FF',
     main: '#2340E6',
-    mainTint: '#DDE4FF',
+    mainLight: '#4A63F5',
     rest: '#B54708',
-    restTint: '#FFE6D1',
+    cream: '#FFFDF6',
     text: '#14183A',
     axis: '#667085',
-    grid: '#CBD3E6',
+    grid: '#948872',
+    shadow: '#7A4A12',
 };
+
+const area = (left, top, right, bottom) => ({ left, top, right, bottom });
+const TABLE = area(0, 400, 1200, 790);
+const STRIP_SOURCE = 675;
+const STRIP = { top: 100 };
+export const AREAS = {
+    groups: { 'apple-table': TABLE, 'magnifier-table': TABLE },
+    jumps: { 'leap-board': area(62, 310, 1138, 706) },
+    bars: {
+        'library-board': area(62, 396, 1138, 892),
+        'compare-board': area(66, 406, 1138, 892),
+        'fruit-board': area(62, 394, 1138, 890),
+        'reading-board': area(60, 373, 1138, 884),
+        'search-board': area(64, 398, 1140, 890),
+    },
+    strip: { 'orchard-teacher': STRIP, 'orchard-pair': STRIP, 'orchard-thinking': STRIP, 'orchard-tug': STRIP, 'orchard-quiz': STRIP },
+};
+const ICONS = { apple: 180 / 216, grapes: 144 / 216, pomegranate: 188 / 216 };
 
 const num = (value) => Number(value.toFixed(2));
 const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const attributes = (map) => Object.entries(map).filter(([, value]) => value !== undefined).map(([key, value]) => ` ${key}="${typeof value === 'number' ? num(value) : value}"`).join('');
 const tag = (name, map) => `<${name}${attributes(map)}/>`;
 const text = (value, x, y, { role, fill = COLORS.text, weight = 600, anchor = 'middle' } = {}) => `<text${attributes({ 'data-role': role, x, y, 'text-anchor': anchor, 'font-size': SIZE, 'font-weight': weight, fill })}>${escape(value)}</text>`;
-const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + (/\s/.test(char) ? 0.27 : /[0-9+]/.test(char) ? 0.63 : 0.48), 0) * SIZE;
+const advance = (char) => [[/\s/, 17], [/1/, 24], [/[0-9]/, 38], [/[+]/, 36], [/[-']/, 28], [/[ijl]/, 15], [/[frt]/, 25], [/[mw]/, 52], [/[A-Z]/, 46]]
+    .find(([pattern]) => pattern.test(char))?.[1] ?? 37;
+export const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + advance(char), 0) * (SIZE / 60);
+const picture = (name, map) => tag('image', { ...map, href: `art:${name}` });
 
 function assert(truth, message) {
     if (!truth) {
@@ -60,94 +83,107 @@ function pattern(size) {
     });
 }
 
-function cluster(size, cx, cy, diameter, map) {
+const APPLE = { most: 86, least: 66, tall: 1.2 };
+const PILL = { top: 412, height: 80, pad: 22 };
+const BOX = { top: 452, bottom: 776, inner: 264, middle: 634, side: 14 };
+
+const spacing = (size) => (size === 5 ? { x: 2, y: -0.3 * APPLE.tall } : { x: 8, y: 8 });
+
+function fitting(size, width) {
     const places = pattern(size);
-    const pitch = diameter * (size === 5 ? 1.05 : 1.3);
     const across = Math.max(...places.map(([x]) => x));
     const down = Math.max(...places.map(([, y]) => y));
-    const ring = map['data-shape'] === 'ring';
-    return places.map(([x, y]) => tag('circle', {
-        ...map,
-        cx: cx + (x - across / 2) * pitch,
-        cy: cy + (y - down / 2) * pitch,
-        r: ring ? diameter / 2 - 5 : diameter / 2,
-    })).join('');
+    const tall = size === 5 ? BOX.inner / 3 : (BOX.inner - 8 * down) / (APPLE.tall * (down + 1));
+    return Math.min(APPLE.most, Math.floor(Math.min((width - BOX.side * 2 - spacing(size).x * across) / (across + 1), tall)));
 }
 
-function extent(size) {
-    const places = pattern(size);
-    const factor = size === 5 ? 1.05 : 1.3;
-    return [Math.max(...places.map(([x]) => x)) * factor + 1, Math.max(...places.map(([, y]) => y)) * factor + 1];
+function apple(x, y, wide, group) {
+    const high = wide * APPLE.tall;
+    return tag('ellipse', { 'data-role': 'shadow', cx: x + wide / 2, cy: y + high - 5, rx: wide * 0.34, ry: 6, fill: COLORS.shadow, opacity: 0.2 })
+        + picture('apple', { 'data-role': 'dot', 'data-group': group, x, y, width: wide, height: high });
 }
+
+function cluster(size, cx, wide, group) {
+    const places = pattern(size);
+    const pitchX = wide + spacing(size).x;
+    const pitchY = size === 5 ? wide * 0.9 : wide * APPLE.tall + 8;
+    const across = Math.max(...places.map(([x]) => x));
+    const down = Math.max(...places.map(([, y]) => y));
+    return places.map(([x, y]) => apple(cx + (x - across / 2) * pitchX - wide / 2, BOX.middle + (y - down / 2) * pitchY - (wide * APPLE.tall) / 2, wide, group)).join('');
+}
+
+const pillWidth = (label) => Math.ceil(widthOf(label)) + PILL.pad * 2;
+
+const pill = (label, cx, colour, role) => tag('rect', { 'data-role': 'pill', x: cx - pillWidth(label) / 2, y: PILL.top, width: pillWidth(label), height: PILL.height, rx: PILL.height / 2, fill: colour })
+    + text(label, cx, PILL.top + PILL.height / 2 + 21, { role, fill: COLORS.cream, weight: 700 });
+
+const frame = (role, x, width, extra) => tag('rect', { 'data-role': role, x, y: BOX.top, width, height: BOX.bottom - BOX.top, rx: 28, fill: COLORS.cream, stroke: COLORS.main, 'stroke-width': 6, ...extra });
 
 function groups({ total, size, made, hint = false }) {
     assert(whole(total, 1) && whole(size, 1) && whole(made, 1) && made * size <= total, 'groups: made · size must be at most total');
     const rest = total - made * size;
     assert(!hint || rest >= size, 'groups: a hint needs a rest of at least one more group');
     const loose = hint ? rest - size : rest;
-    const boxes = made + (hint ? 1 : 0);
-    const gap = 24;
-    const hintGap = hint ? 40 : 0;
-    const looseGap = loose > 0 ? (hint ? 88 : 48) : 0;
+    const gap = hint ? 14 : 16;
+    const hintWidth = hint ? 260 : 0;
+    const hintGap = hint ? Math.ceil(pillWidth(`yana ${size} ta`) / 2) + 18 - hintWidth / 2 : 0;
+    const looseGap = loose > 0 ? (hint ? hintGap : 24) : 0;
     const looseLabel = `${loose} ta${hint ? '' : ' ortdi'}`;
-    const [looseAcross, looseDown] = loose > 0 ? extent(Math.min(loose, 2)) : [0, 0];
-    const looseWidth = loose > 0 ? Math.max(Math.ceil(widthOf(looseLabel)), looseAcross * 64) : 0;
-    const boxWidth = Math.min(280, (WIDTH - 80 - looseWidth - looseGap - hintGap - gap * (made - 1)) / boxes);
-    const [across, down] = extent(size);
-    const diameter = Math.min(72, (boxWidth - 36) / across);
-    assert(diameter >= 56, 'groups: too many dots to draw them 56 px wide');
-    const boxHeight = Math.max(Math.min(340, boxWidth * 1.2), diameter * down + 48);
-    const top = (HEIGHTS.groups - boxHeight - 74) / 2;
-    const middle = top + boxHeight / 2;
-    const under = top + boxHeight + 74;
-    let x = (WIDTH - (boxes * boxWidth + gap * (made - 1) + hintGap + looseGap + looseWidth)) / 2;
+    const perLine = loose > 4 ? 3 : 2;
+    const inLine = Math.min(loose, perLine);
+    const looseRoom = loose > 0 ? Math.max(pillWidth(looseLabel), inLine * APPLE.most + (inLine - 1) * 8) : 0;
+    const margin = 24;
+    const boxWidth = Math.min(hint ? 196 : 300, Math.floor((WIDTH - margin * 2 - looseRoom - looseGap - hintGap - hintWidth - gap * (made - 1)) / made));
+    const wide = fitting(size, boxWidth);
+    assert(wide >= APPLE.least, 'groups: too many apples to draw them 66 px wide');
+    const lines = Math.ceil(loose / perLine);
+    assert(lines * (wide * APPLE.tall + 8) - 8 <= BOX.inner, 'groups: the rest does not fit');
+    let x = (WIDTH - (made * boxWidth + gap * (made - 1) + hintGap + hintWidth + looseGap + looseRoom)) / 2;
+    assert(x >= margin, 'groups: the row does not fit');
+    assert(pillWidth(`${size} ta`) + 6 <= boxWidth + gap, 'groups: the labels do not fit');
     let out = '';
     for (let i = 0; i < made; i += 1) {
-        out += tag('rect', { 'data-role': 'box', x, y: top, width: boxWidth, height: boxHeight, rx: 28, fill: COLORS.mainTint, stroke: COLORS.main, 'stroke-width': 6 })
-            + cluster(size, x + boxWidth / 2, middle, diameter, { 'data-role': 'dot', 'data-group': i, fill: COLORS.main })
-            + text(`${size} ta`, x + boxWidth / 2, under, { role: 'count' });
+        out += frame('box', x, boxWidth, { 'fill-opacity': 0.9 })
+            + cluster(size, x + boxWidth / 2, wide, i)
+            + pill(`${size} ta`, x + boxWidth / 2, COLORS.main, 'count');
         x += boxWidth + (i < made - 1 ? gap : 0);
     }
     if (hint) {
         x += hintGap;
-        out += tag('rect', { 'data-role': 'hint-box', x, y: top, width: boxWidth, height: boxHeight, rx: 28, fill: 'none', stroke: COLORS.main, 'stroke-width': 6, 'stroke-dasharray': '22 14' })
-            + cluster(size, x + boxWidth / 2, middle, diameter, { 'data-role': 'dot', 'data-group': 'hint', 'data-shape': 'ring', fill: 'none', stroke: COLORS.main, 'stroke-width': 10 })
-            + text(`yana ${size} ta`, x + boxWidth / 2, under, { role: 'more', fill: COLORS.main, weight: 700 });
-        x += boxWidth;
+        out += frame('hint-box', x, hintWidth, { 'fill-opacity': 0.75, 'stroke-dasharray': '22 14' })
+            + cluster(size, x + hintWidth / 2, wide, 'hint')
+            + pill(`yana ${size} ta`, x + hintWidth / 2, COLORS.main, 'more');
+        x += hintWidth;
     }
     if (loose > 0) {
         x += looseGap;
-        const perLine = 2;
-        const pitch = diameter * 1.3;
-        const lines = Math.ceil(loose / perLine);
-        assert(lines * pitch * (looseDown || 1) <= boxHeight, 'groups: the rest does not fit');
         for (let i = 0; i < loose; i += 1) {
-            const inLine = Math.floor(i / perLine) === lines - 1 ? loose - (lines - 1) * perLine : perLine;
-            out += tag('circle', {
-                'data-role': 'dot',
-                'data-group': 'rest',
-                cx: x + looseWidth / 2 + ((i % perLine) - (inLine - 1) / 2) * pitch,
-                cy: middle + (Math.floor(i / perLine) - (lines - 1) / 2) * pitch,
-                r: diameter / 2,
-                fill: COLORS.rest,
-            });
+            const line = Math.floor(i / perLine);
+            const here = line === lines - 1 ? loose - (lines - 1) * perLine : perLine;
+            out += apple(
+                x + looseRoom / 2 + ((i % perLine) - (here - 1) / 2) * (wide + 8) - wide / 2,
+                BOX.middle + (line - (lines - 1) / 2) * (wide * APPLE.tall + 8) - (wide * APPLE.tall) / 2,
+                wide,
+                'rest',
+            );
         }
-        out += text(looseLabel, x + looseWidth / 2, under, { role: 'rest', fill: COLORS.rest, weight: 700 });
+        out += pill(looseLabel, x + looseRoom / 2, COLORS.rest, 'rest');
     }
     return out;
 }
 
-function jumps({ to, step, max }) {
+function jumps({ to, step, max }, board) {
     assert(whole(to, 1) && whole(step, 1) && whole(max, 1) && to <= max, 'jumps: to must lie on the line');
-    const left = 80;
-    const unit = (WIDTH - left * 2) / max;
+    const left = board.left + 60;
+    const unit = (board.right - 60 - left) / max;
     assert(unit >= 24, 'jumps: the line is too long to draw every whole number');
     const at = (value) => left + value * unit;
-    const line = 250;
     const reached = Math.floor(to / step) * step;
     const rest = to - reached;
     const nearest = [reached, reached + step].filter((value) => value <= max && value !== to);
     const low = rest > 0 && nearest.some((value) => Math.abs(at(value) - at(to)) - (widthOf(value) + widthOf(to)) / 2 < SIZE);
+    const span = Math.min(120, (step * unit) / 2);
+    const line = (board.top + board.bottom) / 2 + (span + 69 - (low ? 172 : 96)) / 2;
     const arc = (from, till, height, colour, role) => tag('path', {
         'data-role': role,
         'data-from': from,
@@ -155,7 +191,7 @@ function jumps({ to, step, max }) {
         d: `M${num(at(from))} ${line}A${num((at(till) - at(from)) / 2)} ${height} 0 0 1 ${num(at(till))} ${line}`,
         fill: 'none',
         stroke: colour,
-        'stroke-width': 8,
+        'stroke-width': 9,
         'stroke-linecap': 'round',
     });
     let out = tag('line', { x1: at(0), y1: line, x2: at(max), y2: line, stroke: COLORS.axis, 'stroke-width': 6, 'stroke-linecap': 'round' });
@@ -168,7 +204,6 @@ function jumps({ to, step, max }) {
             out += text(value, at(value), line + 96, { role: 'axis-label' });
         }
     }
-    const span = Math.min(120, (step * unit) / 2);
     for (let from = 0; from < reached; from += step) {
         out += arc(from, from + step, span, COLORS.main, 'arc')
             + text(`+${step}`, at(from + step / 2), line - span - 26, { role: 'arc-label', fill: COLORS.main, weight: 700 });
@@ -182,34 +217,52 @@ function jumps({ to, step, max }) {
     return out;
 }
 
-function bars({ unit, step, max, bars: list, guide, compare }) {
+function column(role, x, y, width, floor, map) {
+    const round = Math.min(10, floor - y);
+    const d = `M${num(x)} ${num(floor)}V${num(y + round)}A${num(round)} ${num(round)} 0 0 1 ${num(x + round)} ${num(y)}H${num(x + width - round)}A${num(round)} ${num(round)} 0 0 1 ${num(x + width)} ${num(y + round)}V${num(floor)}Z`;
+    return tag('path', { 'data-role': role, ...map, d });
+}
+
+function bars({ unit, step, max, bars: list, guide, compare }, board) {
     assert(whole(step, 1) && whole(max, step) && max % step === 0, 'bars: max must be a multiple of step');
     assert(Array.isArray(list) && list.length > 0 && list.every(({ value }) => value >= 0 && value <= max), 'bars: every value must lie between 0 and max');
+    assert(list.every(({ icon }) => icon === undefined || Object.hasOwn(ICONS, icon)), 'bars: unknown icon');
     const find = (name) => {
         const index = list.findIndex((bar) => bar.name === name);
         assert(index >= 0, `bars: no bar named ${name}`);
         return index;
     };
-    const left = 150;
-    const right = WIDTH - 40;
-    const top = 164;
-    const bottom = 630;
+    const left = board.left + 150;
+    const right = board.right - 24;
+    const bottom = board.bottom - 88;
+    const highest = board.top + 88;
+    const top = highest + Math.min(20, Math.max(0, bottom - highest - (max / step) * 72));
+    assert((bottom - top) / (max / step) >= 62, 'bars: the axis numbers are too close');
     const slot = (right - left) / list.length;
     const width = Math.min(190, slot * 0.62);
     const y = (value) => bottom - (value / max) * (bottom - top);
     const x = (index) => left + slot * index + (slot - width) / 2;
     const guided = guide === undefined ? null : find(guide);
-    let out = text(unit, 40, 90, { role: 'unit', anchor: 'start' });
+    let out = `<defs><linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${COLORS.mainLight}"/><stop offset="1" stop-color="${COLORS.main}"/></linearGradient></defs>`
+        + text(unit, board.left + 24, board.top + 48, { role: 'unit', anchor: 'start' });
     for (let value = 0; value <= max; value += step) {
         const marked = guided !== null && list[guided].value === value;
         out += tag('line', { 'data-role': 'grid', 'data-value': value, x1: left, y1: y(value), x2: right, y2: y(value), stroke: COLORS.grid, 'stroke-width': 3 })
             + text(value, left - 24, y(value) + 21, { role: 'axis-label', anchor: 'end', ...(marked ? { fill: COLORS.rest, weight: 700 } : {}) });
     }
-    list.forEach(({ name, value }, i) => {
-        out += tag('rect', { 'data-role': 'bar', 'data-name': escape(name), x: x(i), y: y(value), width, height: bottom - y(value), fill: COLORS.main })
-            + text(name, x(i) + width / 2, bottom + 82, { role: 'name' });
+    list.forEach(({ name, value, icon }, i) => {
+        const centre = x(i) + width / 2;
+        out += column('bar', x(i), y(value), width, bottom, { 'data-name': escape(name), fill: 'url(#bar)' });
+        if (icon === undefined) {
+            out += text(name, centre, bottom + 66, { role: 'name' });
+            return;
+        }
+        const iconWidth = 70 * ICONS[icon];
+        const from = centre - (iconWidth + 12 + widthOf(name)) / 2;
+        out += picture(icon, { 'data-role': 'icon', 'data-name': escape(name), x: from, y: bottom + 10, width: iconWidth, height: 70 })
+            + text(name, from + iconWidth + 12, bottom + 66, { role: 'name', anchor: 'start' });
     });
-    out += tag('path', { 'data-role': 'axis', d: `M${left} ${top - 24}V${bottom}H${right}`, fill: 'none', stroke: COLORS.axis, 'stroke-width': 5 });
+    out += tag('path', { 'data-role': 'axis', d: `M${left} ${top - 16}V${bottom}H${right}`, fill: 'none', stroke: COLORS.axis, 'stroke-width': 5 });
     const dashed = (role, x1, x2, level) => tag('line', { 'data-role': role, x1, y1: level, x2, y2: level, stroke: COLORS.rest, 'stroke-width': 8, 'stroke-dasharray': '22 14' });
     if (guided !== null) {
         out += dashed('guide', left, x(guided), y(list[guided].value));
@@ -219,21 +272,29 @@ function bars({ unit, step, max, bars: list, guide, compare }) {
         const from = list[small].value;
         const till = list[big].value;
         assert(from < till, 'bars: compare needs the lower bar first');
-        out += tag('rect', { 'data-role': 'difference', x: x(big), y: y(till), width, height: y(from) - y(till), fill: COLORS.rest });
-        for (let value = (Math.floor(from / step) + 1) * step; value < till; value += step) {
-            out += tag('line', { 'data-role': 'division', 'data-value': value, x1: x(big), y1: y(value), x2: x(big) + width, y2: y(value), stroke: COLORS.ground, 'stroke-width': 6 });
+        out += column('difference', x(big), y(till), width, y(from), { fill: COLORS.rest });
+        for (let value = from; value < till; value += step) {
+            out += tag('line', { 'data-role': 'division', 'data-value': value, x1: x(big), y1: y(value), x2: x(big) + width, y2: y(value), stroke: COLORS.cream, 'stroke-width': 6 });
         }
         out += dashed('across', small < big ? x(small) + width : x(small), small < big ? x(big) : x(big) + width, y(from));
     }
     return out;
 }
 
-const SCENES = { groups, jumps, bars };
+const SCENES = { groups, jumps, bars, strip: () => '' };
 
 export function svg(scene) {
     assert(Object.hasOwn(SCENES, scene?.type), `unknown scene type ${scene?.type}`);
+    assert(Object.hasOwn(AREAS[scene.type], scene.art), `${scene.type}: unknown art ${scene.art}`);
     const height = HEIGHTS[scene.type];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}" width="${WIDTH}" height="${height}"><rect width="${WIDTH}" height="${height}" fill="${COLORS.ground}"/>${SCENES[scene.type](scene)}</svg>`;
+    const board = AREAS[scene.type][scene.art];
+    let top = 0;
+    if (scene.type === 'strip') {
+        top = scene.top ?? board.top;
+        assert(whole(top, 0) && top <= STRIP_SOURCE - height, 'strip: top leaves the art');
+    }
+    const ground = picture(scene.art, { 'data-role': 'art', x: 0, y: 0 - top, width: WIDTH, height: scene.type === 'strip' ? STRIP_SOURCE : height });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}" width="${WIDTH}" height="${height}">${ground}${SCENES[scene.type](scene, board)}</svg>`;
 }
 
 export function collect(documents) {
@@ -263,9 +324,24 @@ async function main() {
     const fontHash = sha(Buffer.concat(Object.values(fonts)));
     const documents = readdirSync(topicsDir).filter((name) => name.endsWith('.json')).sort()
         .map((name) => JSON.parse(readFileSync(path.join(topicsDir, name), 'utf8')));
+    const art = new Map();
+    const bytesOf = (name) => {
+        if (!art.has(name)) {
+            art.set(name, readFileSync(path.join(artDir, `${name}.webp`)));
+        }
+        return art.get(name);
+    };
     const pictures = collect(documents).map(({ file, scene }) => {
         const markup = svg(scene);
-        return { name: file, target: path.join(imagesDir, file), height: HEIGHTS[scene.type], markup, scene: sha(fontHash + markup) };
+        const used = [...new Set([...markup.matchAll(/href="art:([a-z-]+)"/g)].map(([, name]) => name))].sort();
+        return {
+            name: file,
+            target: path.join(imagesDir, file),
+            height: HEIGHTS[scene.type],
+            most: MOST_BYTES[scene.type === 'strip' ? 'strip' : 'math'],
+            markup,
+            scene: sha(fontHash + markup + used.map((name) => sha(bytesOf(name))).join('')),
+        };
     });
     const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
     const state = ({ name, target, height, scene }) => {
@@ -289,19 +365,29 @@ async function main() {
             await page.evaluate((weights) => Promise.all(weights.map((weight) => document.fonts.load(`${weight} 60px Onest`))), Object.keys(FONTS));
             mkdirSync(imagesDir, { recursive: true });
             for (const picture of due) {
-                await page.evaluate(async (html) => {
+                const markup = picture.markup.replace(/href="art:([a-z-]+)"/g, (_, name) => `href="data:image/webp;base64,${bytesOf(name).toString('base64')}"`);
+                const spilling = await page.evaluate(async (html) => {
                     document.getElementById('s').innerHTML = html;
+                    await Promise.all([...document.querySelectorAll('svg image')].map((node) => {
+                        const image = new Image();
+                        image.src = node.getAttribute('href');
+                        return image.decode();
+                    }));
                     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-                }, picture.markup);
+                    return [...document.querySelectorAll('[data-role="pill"]')]
+                        .filter((pill) => pill.nextElementSibling.getComputedTextLength() > Number(pill.getAttribute('width')) - 24)
+                        .map((pill) => pill.nextElementSibling.textContent);
+                }, markup);
+                assert(spilling.length === 0, `${picture.name}: labels spill out of their pill: ${spilling.join(', ')}`);
                 let contents;
-                for (const quality of [82, 60, 40]) {
+                for (const quality of QUALITIES) {
                     const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: 0, y: 0, width: WIDTH, height: picture.height, scale: 1 } });
                     contents = Buffer.from(data, 'base64');
-                    if (contents.length <= MOST_BYTES) {
+                    if (contents.length <= picture.most) {
                         break;
                     }
                 }
-                assert(contents.length <= MOST_BYTES, `${picture.name} is ${contents.length} bytes`);
+                assert(contents.length <= picture.most, `${picture.name} is ${contents.length} bytes`);
                 writeFileSync(picture.target, contents);
                 manifest[picture.name] = { width: WIDTH, height: picture.height, scene: picture.scene, file: sha(contents) };
             }
