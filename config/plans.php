@@ -18,6 +18,7 @@ return [
         'game_set',
         'game_free',
         'library',
+        'lesson',
         'support',
     ],
 
@@ -30,6 +31,7 @@ return [
         'game_set' => 50,
         'game_free' => 70,
         'library' => 75,
+        'lesson' => 77,
         'support' => 80,
     ],
 
@@ -40,6 +42,7 @@ return [
     'access_features' => [
         'game_free',
         'library',
+        'lesson',
         'support',
     ],
 

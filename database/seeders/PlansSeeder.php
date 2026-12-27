@@ -167,6 +167,7 @@ class PlansSeeder extends Seeder
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
                     'library' => $this->unlimited(),
+                    'lesson' => $this->unlimited(),
                 ],
             ],
             [
@@ -191,6 +192,7 @@ class PlansSeeder extends Seeder
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
                     'library' => $this->unlimited(),
+                    'lesson' => $this->unlimited(),
                 ],
             ],
             [
@@ -215,6 +217,7 @@ class PlansSeeder extends Seeder
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
                     'library' => $this->unlimited(),
+                    'lesson' => $this->unlimited(),
                 ],
             ],
             [
@@ -246,6 +249,7 @@ class PlansSeeder extends Seeder
                     'game_free' => $this->unlimited(),
                     'support' => $this->unlimited(),
                     'library' => $this->unlimited(),
+                    'lesson' => $this->unlimited(),
                 ],
                 'seat_prices' => [
                     ['min_seats' => 3, 'max_seats' => 9, 'unit_price' => 199000],
