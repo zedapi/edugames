@@ -13,6 +13,7 @@ function lessonFixtureClean(string $markup): string
 {
     $url = url('/');
     $markup = (string) preg_replace('/ nonce="[^"]*"/', ' nonce="harness"', $markup);
+    $markup = (string) preg_replace('/(data-lesson-rating=")[^"]+"/', '$1harness"', $markup);
 
     return str_replace([$url.'/', str_replace('/', '\\/', $url).'\\/'], ['/', '\\/'], $markup);
 }
