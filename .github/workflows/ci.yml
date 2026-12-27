@@ -98,6 +98,9 @@ jobs:
       - name: Runtime config verifier cases
         run: bash scripts/verify-runtime-config.test.sh
 
+      - name: Live host installer and verifier cases
+        run: sudo env "PATH=$PATH" bash scripts/live-host.test.sh
+
       - name: Realtime nginx renderer cases
         run: bash scripts/install-realtime-nginx.test.sh
 
@@ -377,7 +380,7 @@ jobs:
       # and the green run would prove nothing.
       - name: Install redis-server for the chess realtime tests
         if: needs.scope.outputs.skip_analysis != 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server ffmpeg
 
       - name: Run realtime tests
         if: needs.scope.outputs.skip_analysis != 'true'

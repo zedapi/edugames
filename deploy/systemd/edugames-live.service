@@ -1,0 +1,88 @@
+# YouTube Live supervisor for edugames.uz (docs/production-operations.md,
+# "YouTube Live supervisor").
+#
+#     bash scripts/install-live-host.sh --site=edugames.uz --apply
+#
+# The installer renders this file for each site; staging is
+# lara-edugames-live.service. The unit is never named in deploy/release/*.conf:
+# a release must not restart it during a broadcast.
+# MemoryDenyWriteExecute is absent because V8 needs writable executable memory,
+# and RestrictNamespaces keeps user, pid and net for the Chromium sandbox.
+
+[Unit]
+Description=edugames.uz (production) YouTube Live supervisor
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=edugames-live
+Group=edugames-live
+WorkingDirectory=/www/wwwroot/edugames/current
+Environment=NODE_ENV=production
+Environment=LIVE_ENV_FILE=/etc/edugames-live.env
+Environment=LIVE_RUNTIME_DIR=/run/edugames-live
+ExecStart=/usr/local/bin/node realtime/live-supervisor.cjs
+Restart=always
+RestartSec=5
+TimeoutStartSec=30
+TimeoutStopSec=20
+WatchdogSec=10
+WatchdogSignal=SIGKILL
+KillMode=control-group
+OOMPolicy=continue
+OOMScoreAdjust=200
+LimitCORE=0
+CoredumpFilter=elf-headers
+UMask=0077
+RuntimeDirectory=edugames-live
+RuntimeDirectoryMode=0700
+
+CPUQuota=300%
+CPUWeight=50
+IOWeight=50
+MemoryMax=3G
+MemorySwapMax=0
+TasksMax=768
+
+TemporaryFileSystem=/www:ro
+BindReadOnlyPaths=/www/wwwroot/edugames/current/realtime
+BindReadOnlyPaths=/www/wwwroot/edugames/current/node_modules/dotenv
+TemporaryFileSystem=/dev/shm:mode=1777
+NoExecPaths=/
+ExecPaths=/usr
+ExecPaths=/opt/edugames-live
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateIPC=true
+PrivateUsers=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+CapabilityBoundingSet=
+LockPersonality=true
+RemoveIPC=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=user pid net
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service chroot
+SystemCallErrorNumber=EPERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=edugames-live
+
+[Install]
+WantedBy=multi-user.target
