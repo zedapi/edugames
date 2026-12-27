@@ -296,6 +296,19 @@ it('tells which exercise every answer button opens', function (): void {
         ->and($names[1])->toContain(e(__('maths.own')), e(__('maths.answer_of', ['section' => __('maths.exercises'), 'number' => 1])));
 });
 
+it('gives every summary of a lesson its own name', function (string $slug): void {
+    $template = json_decode((string) file_get_contents(resource_path('data/maths/uz/topics/'.$slug.'.json')), true);
+    file_put_contents($this->root.'/uz/topics/birinchi.json', json_encode(array_replace($template, ['slug' => 'birinchi', 'published' => true]), JSON_UNESCAPED_UNICODE));
+    app()->forgetScopedInstances();
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+
+    preg_match_all('#<summary>(.*?)</summary>#s', Str::before(Str::after($html, '<div class="maths-page">'), '</article>'), $summaries);
+    $names = array_map(fn (string $summary): string => trim(strip_tags($summary)), $summaries[1]);
+
+    expect(count($names))->toBeGreaterThan(8)
+        ->and($names)->toBe(array_values(array_unique($names)));
+})->with(['qoldiqli-bolish', 'jadval-va-diagramma']);
+
 it('shows a caption only under its picture', function (): void {
     $this->get('/uz/matematika/birinchi')->assertOk()->assertDontSee('<figcaption', false);
 
