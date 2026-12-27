@@ -415,6 +415,80 @@ it('counts nothing from an excluded network', function (): void {
     ]);
 });
 
+it('counts a press in the hero without a context, without a cohort, and starts none', function (): void {
+    config()->set('home.hero.count_until', '2027-02-16');
+    $items = [
+        'search', 'games', 'materials', 'arrow', 'pause',
+        'game:tug_of_war', 'game:mental-arithmetic', 'game:online_quiz',
+        'material:crossword', 'material:worksheet', 'material:math-crossword', 'material:topic', 'material:presentation',
+    ];
+    $events = array_map(fn (string $item): array => ['event' => 'hero_pressed', 'item' => $item], $items);
+
+    $this->cards->send('one', null, $events)->assertOk()
+        ->assertExactJson(['accepted' => 13, 'ignored' => 0, 'refused' => 0, 'cohort' => null]);
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [$events[0]])->assertOk()
+        ->assertExactJson(['accepted' => 1, 'ignored' => 0, 'refused' => 0, 'cohort' => null]);
+
+    expect($this->cards->counted('20270203'))->toBe(HomeCardRun::sorted(['||' => [
+        'events_accepted|' => 14,
+        ...array_fill_keys(array_map(fn (string $item): string => 'hero_pressed|'.$item, $items), 1),
+        'hero_pressed|search' => 2,
+    ]]))->and($this->cards->keys('home-cards:*'))->toBe(['home-cards:experiments', $this->cards->key('count:20270203'), $this->cards->key('run')]);
+});
+
+it('refuses a press in the hero on anything outside the list', function (array $fields): void {
+    config()->set('home.hero.count_until', '2027-02-16');
+
+    $this->cards->send('one', null, [['event' => 'hero_pressed', ...$fields]])->assertStatus(422)
+        ->assertExactJson(['accepted' => 0, 'ignored' => 0, 'refused' => 1, 'cohort' => null]);
+
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_refused_event_invalid|' => 1]]);
+})->with([
+    'no item' => [[]],
+    'an unknown item' => [['item' => 'title']],
+    'an item that is a list' => [['item' => ['search']]],
+    'an item that is true' => [['item' => true]],
+    'the online tug of war' => [['item' => 'game:online_tug_of_war']],
+    'an unknown game' => [['item' => 'game:edu_quiz']],
+    'an unknown material' => [['item' => 'material:poster']],
+    'the text of a search' => [['item' => 'search', 'text' => 'kasrlar']],
+]);
+
+it('counts presses in the hero through the last day of the term and ignores them after it or without one', function (mixed $until, string $moment, bool $counted): void {
+    config()->set('home.hero.count_until', $until);
+    $this->cards->at($moment);
+
+    $this->cards->send('one', null, [['event' => 'hero_pressed', 'item' => 'pause']])->assertOk()
+        ->assertExactJson(['accepted' => (int) $counted, 'ignored' => (int) ! $counted, 'refused' => 0, 'cohort' => null]);
+
+    expect($this->cards->counted(substr(str_replace('-', '', $moment), 0, 8)))
+        ->toBe(['||' => $counted ? ['events_accepted|' => 1, 'hero_pressed|pause' => 1] : ['events_ignored|' => 1]]);
+})->with([
+    'no term' => [null, '2027-02-03 10:00:00', false],
+    'an empty term' => ['', '2027-02-03 10:00:00', false],
+    'a word' => ['soon', '2027-02-03 10:00:00', false],
+    'a day that does not exist' => ['2027-02-30', '2027-02-03 10:00:00', false],
+    'a date with more behind it' => ['2027-02-16x', '2027-02-03 10:00:00', false],
+    'a list' => [['2027-02-16'], '2027-02-03 10:00:00', false],
+    'the last second of the last day' => ['2027-02-16', '2027-02-16 23:59:59', true],
+    'the first second of the day after' => ['2027-02-16', '2027-02-17 00:00:00', false],
+]);
+
+it('ignores a press in the hero from a declared bot and from an excluded network', function (): void {
+    config()->set('home.hero.count_until', '2027-02-16');
+    config()->set('edugames.analytics.guest_excluded_asns', [64496]);
+    $this->mock(IpLocationService::class, fn ($mock) => $mock->shouldReceive('asn')
+        ->andReturnUsing(fn (string $ip): ?int => $ip === '203.0.113.9' ? 64496 : null));
+    $press = [['event' => 'hero_pressed', 'item' => 'search']];
+    $ignored = ['accepted' => 0, 'ignored' => 1, 'refused' => 0, 'cohort' => null];
+
+    $this->cards->send('one', null, $press, ['User-Agent' => 'Mozilla/5.0 (compatible; bingbot/2.0)'])->assertOk()->assertExactJson($ignored);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9']);
+    $this->cards->send('one', null, $press, ['User-Agent' => HomeCardRun::AGENT])->assertOk()->assertExactJson($ignored);
+
+    expect($this->cards->counted('20270203'))->toBe(['||' => ['events_ignored|' => 2]]);
+});
+
 it('does not exist while the experiment is off', function (string $setting, mixed $value): void {
     $context = $this->cards->context('one', '20270203');
     config()->set($setting, $value);
