@@ -2,7 +2,7 @@
   "source": "math-uz-g3-mixed",
   "game_key": "tug_of_war",
   "title": "3-sinf matematika: aralash mashq, 40 ta savol",
-  "description": "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "description": "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr, yuza va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
   "language": "uz",
   "subject_code": "matematika",
   "grades": [
@@ -12,12 +12,12 @@
   "indexed": false,
   "questions": [
     {
-      "prompt": "1 116 : 6 = ?",
+      "prompt": "216 : 6 = ?",
       "options": [
-        "186",
-        "184",
-        "176",
-        "185"
+        "36",
+        "34",
+        "26",
+        "35"
       ],
       "correct_option": 0
     },
@@ -72,12 +72,12 @@
       "correct_option": 3
     },
     {
-      "prompt": "4 794 : 3 = ?",
+      "prompt": "294 : 3 = ?",
       "options": [
-        "1 598",
-        "1 599",
-        "1 608",
-        "15 098"
+        "98",
+        "99",
+        "108",
+        "908"
       ],
       "correct_option": 0
     },
@@ -102,12 +102,12 @@
       "correct_option": 2
     },
     {
-      "prompt": "8 475 : 3 = ?",
+      "prompt": "375 : 3 = ?",
       "options": [
-        "2 824",
-        "2 815",
-        "2 825",
-        "20 825"
+        "124",
+        "115",
+        "125",
+        "1 205"
       ],
       "correct_option": 2
     },
@@ -252,12 +252,12 @@
       "correct_option": 3
     },
     {
-      "prompt": "8 264 : 8 = ?",
+      "prompt": "595 : 7 = ?",
       "options": [
-        "1 033",
-        "133",
-        "1 023",
-        "1 034"
+        "85",
+        "84",
+        "75",
+        "805"
       ],
       "correct_option": 0
     },
@@ -272,12 +272,12 @@
       "correct_option": 1
     },
     {
-      "prompt": "255 : 5 = ?",
+      "prompt": "214 : 2 = ?",
       "options": [
-        "52",
-        "61",
-        "51",
-        "501"
+        "117",
+        "109",
+        "107",
+        "108"
       ],
       "correct_option": 2
     },
@@ -402,12 +402,12 @@
       "correct_option": 2
     },
     {
-      "prompt": "387 : 9 = ?",
+      "prompt": "458 : 2 = ?",
       "options": [
-        "403",
-        "42",
-        "43",
-        "33"
+        "2 209",
+        "228",
+        "229",
+        "219"
       ],
       "correct_option": 2
     }

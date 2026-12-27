@@ -2,7 +2,7 @@
   "source": "math-uz-g3-long-division",
   "game_key": "tug_of_war",
   "title": "3-sinf matematika: burchakli bo'lish, 30 ta savol",
-  "description": "Uch va to'rt xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "description": "Ikki va uch xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
   "language": "uz",
   "subject_code": "matematika",
   "grades": [
@@ -11,304 +11,304 @@
   "level": "medium",
   "questions": [
     {
-      "prompt": "2 480 : 8 = ?",
+      "prompt": "460 : 2 = ?",
       "options": [
-        "310",
-        "300",
-        "309",
-        "308"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "618 : 6 = ?",
-      "options": [
-        "104",
-        "113",
-        "13",
-        "103"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "518 : 7 = ?",
-      "options": [
-        "72",
-        "64",
-        "74",
-        "73"
+        "229",
+        "220",
+        "230",
+        "2 030"
       ],
       "correct_option": 2
     },
     {
-      "prompt": "6 198 : 3 = ?",
+      "prompt": "80 : 5 = ?",
       "options": [
-        "2 066",
-        "2 068",
-        "2 067",
-        "2 076"
+        "15",
+        "14",
+        "6",
+        "16"
       ],
-      "correct_option": 0
+      "correct_option": 3
     },
     {
-      "prompt": "3 654 : 7 = ?",
+      "prompt": "92 : 4 = ?",
       "options": [
-        "512",
-        "522",
-        "521",
-        "5 202"
+        "203",
+        "22",
+        "23",
+        "13"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "279 : 9 = ?",
+      "options": [
+        "301",
+        "31",
+        "41",
+        "32"
       ],
       "correct_option": 1
     },
     {
-      "prompt": "112 : 4 = ?",
+      "prompt": "621 : 3 = ?",
       "options": [
         "208",
-        "28",
-        "27",
-        "38"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "2 583 : 9 = ?",
-      "options": [
-        "288",
-        "297",
-        "2 807",
-        "287"
+        "209",
+        "217",
+        "207"
       ],
       "correct_option": 3
     },
     {
-      "prompt": "981 : 9 = ?",
+      "prompt": "460 : 5 = ?",
       "options": [
-        "108",
-        "119",
-        "19",
-        "109"
+        "82",
+        "91",
+        "92",
+        "90"
       ],
-      "correct_option": 3
+      "correct_option": 2
     },
     {
       "prompt": "741 : 3 = ?",
       "options": [
-        "257",
-        "246",
+        "248",
+        "2 407",
         "247",
-        "2 407"
+        "257"
       ],
       "correct_option": 2
     },
     {
-      "prompt": "8 403 : 3 = ?",
+      "prompt": "432 : 4 = ?",
       "options": [
-        "281",
-        "2 800",
-        "2 802",
-        "2 801"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "6 312 : 3 = ?",
-      "options": [
-        "214",
-        "2 104",
-        "2 114",
-        "2 105"
+        "109",
+        "108",
+        "118",
+        "110"
       ],
       "correct_option": 1
     },
     {
-      "prompt": "530 : 5 = ?",
+      "prompt": "954 : 9 = ?",
       "options": [
-        "106",
-        "107",
         "16",
-        "105"
+        "105",
+        "106",
+        "96"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "294 : 7 = ?",
+      "options": [
+        "42",
+        "402",
+        "32",
+        "41"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "6 960 : 6 = ?",
+      "prompt": "792 : 9 = ?",
       "options": [
-        "1 150",
-        "1 160",
-        "1 159",
-        "1 158"
+        "89",
+        "808",
+        "88",
+        "78"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "840 : 8 = ?",
+      "options": [
+        "15",
+        "104",
+        "105",
+        "95"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "96 : 8 = ?",
+      "options": [
+        "12",
+        "11",
+        "2",
+        "102"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "405 : 9 = ?",
+      "options": [
+        "35",
+        "45",
+        "44",
+        "405"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "888 : 6 = ?",
+      "options": [
+        "148",
+        "1 048",
+        "149",
+        "147"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "75 : 3 = ?",
+      "options": [
+        "205",
+        "25",
+        "26",
+        "35"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "117 : 9 = ?",
+      "options": [
+        "103",
+        "13",
+        "3",
+        "14"
       ],
       "correct_option": 1
     },
     {
       "prompt": "260 : 4 = ?",
       "options": [
-        "75",
         "66",
-        "65",
-        "605"
+        "75",
+        "605",
+        "65"
       ],
-      "correct_option": 2
+      "correct_option": 3
     },
     {
-      "prompt": "1 310 : 5 = ?",
+      "prompt": "98 : 7 = ?",
       "options": [
-        "252",
-        "261",
-        "262",
-        "260"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "680 : 2 = ?",
-      "options": [
-        "330",
-        "340",
-        "339",
-        "338"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "2 682 : 9 = ?",
-      "options": [
-        "297",
-        "2 908",
-        "298",
-        "299"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "537 : 3 = ?",
-      "options": [
-        "189",
-        "1 709",
-        "179",
-        "180"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "1 336 : 8 = ?",
-      "options": [
-        "167",
-        "165",
-        "157",
-        "166"
+        "14",
+        "104",
+        "13",
+        "24"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "858 : 6 = ?",
+      "prompt": "84 : 2 = ?",
       "options": [
-        "1 043",
-        "143",
-        "133",
-        "142"
+        "52",
+        "42",
+        "41",
+        "402"
       ],
       "correct_option": 1
     },
     {
-      "prompt": "405 : 9 = ?",
+      "prompt": "880 : 2 = ?",
       "options": [
-        "35",
-        "44",
-        "45",
-        "43"
+        "438",
+        "440",
+        "439",
+        "430"
       ],
-      "correct_option": 2
+      "correct_option": 1
     },
     {
-      "prompt": "8 820 : 9 = ?",
+      "prompt": "981 : 9 = ?",
       "options": [
-        "980",
-        "979",
-        "970",
-        "9 080"
+        "119",
+        "19",
+        "110",
+        "109"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "64 : 4 = ?",
+      "options": [
+        "106",
+        "17",
+        "15",
+        "16"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "876 : 6 = ?",
+      "options": [
+        "146",
+        "136",
+        "144",
+        "145"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "412 : 2 = ?",
+      "prompt": "84 : 7 = ?",
       "options": [
-        "216",
-        "208",
-        "206",
-        "207"
+        "11",
+        "12",
+        "102",
+        "22"
       ],
-      "correct_option": 2
+      "correct_option": 1
     },
     {
-      "prompt": "4 062 : 2 = ?",
+      "prompt": "518 : 7 = ?",
       "options": [
-        "2 032",
-        "2 033",
-        "2 041",
-        "2 031"
+        "74",
+        "73",
+        "704",
+        "64"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "490 : 5 = ?",
+      "options": [
+        "98",
+        "96",
+        "88",
+        "97"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "77 : 7 = ?",
+      "options": [
+        "101",
+        "21",
+        "12",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "56 : 4 = ?",
+      "options": [
+        "13",
+        "104",
+        "4",
+        "14"
       ],
       "correct_option": 3
     },
     {
       "prompt": "644 : 7 = ?",
       "options": [
-        "102",
+        "82",
+        "91",
         "92",
-        "902",
-        "91"
+        "902"
       ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "3 552 : 8 = ?",
-      "options": [
-        "443",
-        "434",
-        "4 404",
-        "444"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "117 : 9 = ?",
-      "options": [
-        "14",
-        "13",
-        "103",
-        "23"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "7 161 : 7 = ?",
-      "options": [
-        "1 033",
-        "123",
-        "1 022",
-        "1 023"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "525 : 5 = ?",
-      "options": [
-        "105",
-        "115",
-        "106",
-        "15"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "7 880 : 8 = ?",
-      "options": [
-        "985",
-        "9 805",
-        "986",
-        "975"
-      ],
-      "correct_option": 0
+      "correct_option": 2
     }
   ]
 }
