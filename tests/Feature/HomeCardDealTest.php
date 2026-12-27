@@ -23,19 +23,75 @@ function homeCardConfiguredPools(string $language): array
 }
 
 /**
+ * @param  array<string, array{0: int, 1: int}>  $sizes
  * @return array<string, array<string, list<string>>>
  */
-function homeCardSmallPools(): array
+function homeCardWrittenPools(array $sizes): array
 {
     $pools = [];
 
-    foreach (HOME_CARD_GAMES as $game) {
-        foreach (['math', 'other'] as $topic) {
-            $pools[$game][$topic] = array_map(fn (int $number): string => "{$game}-{$topic}-{$number}", range(1, 6));
+    foreach ($sizes as $game => $topics) {
+        foreach (array_combine(['math', 'other'], $topics) as $topic => $size) {
+            $pools[$game][$topic] = array_map(fn (int $number): string => "{$game}-{$topic}-{$number}", array_slice(range(0, $size), 1));
         }
     }
 
     return $pools;
+}
+
+/**
+ * @return array<string, array<string, list<string>>>
+ */
+function homeCardSmallPools(): array
+{
+    return homeCardWrittenPools(array_fill_keys(HOME_CARD_GAMES, [6, 6]));
+}
+
+/**
+ * @return array<string, array<string, list<string>>>
+ */
+function homeCardUzbekLikePools(): array
+{
+    $pools = homeCardWrittenPools(['tug_of_war' => [5, 0], 'true_false' => [8, 9], 'odd_one_out' => [6, 9], 'jeopardy' => [3, 0]]);
+    $shared = [...$pools['tug_of_war']['math'], ...array_slice($pools['true_false']['math'], 0, 3)];
+
+    return [...$pools, 'baraban' => ['math' => $shared, 'other' => $pools['true_false']['other']]];
+}
+
+/**
+ * @return array<string, array<string, list<string>>>
+ */
+function homeCardRussianLikePools(): array
+{
+    $pools = homeCardWrittenPools(['tug_of_war' => [5, 17], 'true_false' => [5, 4], 'odd_one_out' => [5, 0], 'jeopardy' => [4, 3]]);
+
+    return [...$pools, 'baraban' => $pools['tug_of_war']];
+}
+
+/**
+ * @param  array{cards: list<array{key: string, set: string|null}>, substitutions: list<string>}  $dealt
+ * @param  array<string, array<string, list<string>>>  $pools
+ * @param  list<string>  $seen
+ * @return list<string>
+ */
+function homeCardNeedlessRepeats(array $dealt, array $pools, array $seen): array
+{
+    $needless = [];
+
+    foreach ($dealt['cards'] as $card) {
+        if ($card['set'] === null || ! in_array($card['set'], $seen, true)) {
+            continue;
+        }
+
+        $pool = $pools[HomeCards::gameFor($card['key'])][str_ends_with($card['key'], '_other') ? 'other' : 'math'];
+        $unseen = array_diff($pool, $seen, homeCardSets($dealt));
+
+        if ($unseen !== []) {
+            $needless[] = $card['key'].' '.$card['set'].' instead of '.implode(' or ', $unseen);
+        }
+    }
+
+    return $needless;
 }
 
 /**
@@ -104,16 +160,17 @@ function homeCardWeek(): HomeCardWeek
     return new HomeCardWeek(new HomeCardDeal);
 }
 
-it('keeps the same game apart and repeats few sets over two weeks', function (string $language, ?float $mostRepeated): void {
+it('keeps the same game apart and repeats no set needlessly over two weeks', function (string $language): void {
     $pools = homeCardConfiguredPools($language);
     $offered = homeCardOffered($pools);
     $monday = CarbonImmutable::parse('2026-12-28');
-    $repeated = array_fill(1, 13, 0);
     $crowded = [];
     $broken = [];
+    $needless = [];
 
     for ($browser = 0; $browser < HOME_CARD_BROWSERS; $browser++) {
-        $yesterday = null;
+        $yesterday = [];
+        $shown = [];
 
         for ($day = 0; $day < 14; $day++) {
             $date = $monday->addDays($day)->format('Ymd');
@@ -128,27 +185,52 @@ it('keeps the same game apart and repeats few sets over two weeks', function (st
                 $broken[] = "browser-{$browser} {$date}";
             }
 
-            if ($yesterday !== null) {
-                $repeated[$day] += count(array_intersect($yesterday, homeCardSets($dealt)));
+            if ($day % 7 === 0) {
+                $shown = [];
             }
 
-            $yesterday = homeCardSets($dealt);
+            $repeats = $day % 7 === 6 ? [] : homeCardNeedlessRepeats($dealt, $pools, $shown);
+
+            if ($day === 7) {
+                $repeats = homeCardNeedlessRepeats($yesterday, $pools, homeCardSets($dealt));
+            }
+
+            foreach ($repeats as $repeat) {
+                $needless[] = "browser-{$browser} {$date}: {$repeat}";
+            }
+
+            $shown = [...$shown, ...homeCardSets($dealt)];
+            $yesterday = $dealt;
         }
     }
 
     expect(array_slice($crowded, 0, 3))->toBe([])
-        ->and(array_slice($broken, 0, 3))->toBe([]);
+        ->and(array_slice($broken, 0, 3))->toBe([])
+        ->and(array_slice($needless, 0, 3))->toBe([]);
+})->with(['uz', 'en', 'ru', 'de', 'es']);
 
-    if ($mostRepeated !== null) {
-        expect(array_sum($repeated) / (13 * HOME_CARD_BROWSERS))->toBeLessThanOrEqual($mostRepeated, 'sets back the next day')
-            ->and($repeated[7] / HOME_CARD_BROWSERS)->toBeLessThanOrEqual($mostRepeated, 'Sunday sets back on Monday');
+it('brings few sets back the next day, from Sunday to Monday too', function (Closure $written, float $most): void {
+    $pools = $written();
+    $offered = homeCardOffered($pools);
+    $monday = CarbonImmutable::parse('2026-12-28');
+    $repeated = array_fill(1, 13, 0);
+
+    for ($browser = 0; $browser < HOME_CARD_BROWSERS; $browser++) {
+        $sets = array_map(
+            fn (int $day): array => homeCardSets(homeCardWeek()->deal($pools, $offered, HOME_CARD_SUBSTITUTES, 'browser-'.$browser, $monday->addDays($day)->format('Ymd'))),
+            range(0, 13),
+        );
+
+        foreach (array_keys($repeated) as $day) {
+            $repeated[$day] += count(array_intersect($sets[$day - 1], $sets[$day]));
+        }
     }
+
+    expect(array_sum($repeated) / (13 * HOME_CARD_BROWSERS))->toBeLessThanOrEqual($most, 'sets back the next day')
+        ->and($repeated[7] / HOME_CARD_BROWSERS)->toBeLessThanOrEqual($most, 'Sunday sets back on Monday');
 })->with([
-    'uz' => ['uz', 2.2],
-    'en' => ['en', null],
-    'ru' => ['ru', 1.0],
-    'de' => ['de', null],
-    'es' => ['es', null],
+    'pools of the Uzbek sizes' => [fn (): array => homeCardUzbekLikePools(), 2.2],
+    'pools of the Russian sizes' => [fn (): array => homeCardRussianLikePools(), 1.0],
 ]);
 
 it('gives a browser one page a day and another browser another page', function (): void {
@@ -163,7 +245,7 @@ it('gives a browser one page a day and another browser another page', function (
 });
 
 it('starts a week without a memory and then remembers the sets really dealt', function (): void {
-    $pools = homeCardConfiguredPools('ru');
+    $pools = homeCardSmallPools();
     $seed = fn (string $day): string => hash('sha256', 'home-cards|deal|browser-1|'.$day);
     $whole = (new HomeCardDeal)->deal($pools, homeCardOffered($pools), HOME_CARD_SUBSTITUTES, $seed('20261228'));
     $gone = homeCardSets($whole)[0];
@@ -216,8 +298,8 @@ it('gives robots one spaced list with the demo first in every language', functio
         ->and(homeCardNearestTwin(homeCardGames($dealt)))->toBe(4);
 })->with(['uz', 'en', 'ru', 'de', 'es']);
 
-it('spaces the games as far as the offered sets allow', function (string $language, Closure $gone, array $distances): void {
-    $pools = homeCardConfiguredPools($language);
+it('spaces the games as far as the offered sets allow', function (?string $language, Closure $gone, ?array $distances): void {
+    $pools = $language === null ? homeCardSmallPools() : homeCardConfiguredPools($language);
     $offered = homeCardOffered($pools, $gone($pools));
     $met = [];
     $pages = [(new HomeCardDeal)->deal($pools, $offered, HOME_CARD_SUBSTITUTES, HomeCardDeal::PUBLIC_SEED)];
@@ -238,13 +320,74 @@ it('spaces the games as far as the offered sets allow', function (string $langua
             ->and(homeCardNearestTwin($games))->toBe($possible, implode(' ', $games));
     }
 
-    expect($pages[0]['cards'][0]['key'])->toBe('tug_math')
-        ->and(array_keys($met))->toEqualCanonicalizing($distances);
+    expect($pages[0]['cards'][0]['key'])->toBe('tug_math');
+
+    if ($distances !== null) {
+        expect(array_keys($met))->toEqualCanonicalizing($distances);
+    }
 })->with([
-    'one set missing' => ['uz', fn (array $pools): array => [$pools['jeopardy']['math'][0]], [4, 3]],
-    'no jeopardy board, uz' => ['uz', fn (array $pools): array => $pools['jeopardy']['math'], [3, 2]],
-    'no jeopardy board, ru' => ['ru', fn (array $pools): array => [...$pools['jeopardy']['math'], ...$pools['jeopardy']['other']], [2]],
-    'nothing offered' => ['uz', fn (array $pools): array => array_keys(homeCardOffered($pools)), [1]],
+    'two jeopardy boards left' => [null, fn (array $pools): array => [...array_slice($pools['jeopardy']['math'], 2), ...$pools['jeopardy']['other']], [4, 3]],
+    'no jeopardy board' => [null, fn (array $pools): array => [...$pools['jeopardy']['math'], ...$pools['jeopardy']['other']], [2]],
+    'nothing offered' => [null, fn (array $pools): array => array_keys(homeCardOffered($pools)), [1]],
+    'two jeopardy boards left, uz' => ['uz', fn (array $pools): array => [...array_slice($pools['jeopardy']['math'], 2), ...$pools['jeopardy']['other']], null],
+    'no jeopardy board, uz' => ['uz', fn (array $pools): array => [...$pools['jeopardy']['math'], ...$pools['jeopardy']['other']], null],
+    'no jeopardy board, ru' => ['ru', fn (array $pools): array => [...$pools['jeopardy']['math'], ...$pools['jeopardy']['other']], null],
+    'nothing offered, uz' => ['uz', fn (array $pools): array => array_keys(homeCardOffered($pools)), [1]],
+]);
+
+it('deals robots these cards in this order', function (?array $only, array $cards, array $substitutions): void {
+    $pools = homeCardSmallPools();
+    $offered = $only === null ? homeCardOffered($pools) : array_fill_keys($only, true);
+    $dealt = (new HomeCardDeal)->deal($pools, $offered, HOME_CARD_SUBSTITUTES, HomeCardDeal::PUBLIC_SEED);
+
+    expect(array_map(fn (array $card): array => [$card['key'], $card['set']], $dealt['cards']))->toBe($cards)
+        ->and($dealt['substitutions'])->toBe($substitutions);
+})->with([
+    'every set offered' => [null, [
+        ['tug_math', null],
+        ['odd_one_out_math', 'odd_one_out-math-1'],
+        ['true_false_math', 'true_false-math-6'],
+        ['baraban_math', 'baraban-math-6'],
+        ['jeopardy_math', 'jeopardy-math-2'],
+        ['tug_of_war_other', 'tug_of_war-other-6'],
+        ['true_false_other', 'true_false-other-2'],
+        ['odd_one_out_other', 'odd_one_out-other-1'],
+        ['baraban_math', 'baraban-math-3'],
+        ['jeopardy_math', 'jeopardy-math-4'],
+        ['tug_of_war_other', 'tug_of_war-other-3'],
+        ['odd_one_out_math', 'odd_one_out-math-4'],
+    ], []],
+    'nine sets offered, no jeopardy board' => [[
+        'tug_of_war-math-1', 'tug_of_war-math-2', 'tug_of_war-other-1', 'true_false-math-1', 'true_false-math-2',
+        'true_false-math-3', 'odd_one_out-math-1', 'baraban-math-1', 'baraban-other-1',
+    ], [
+        ['tug_math', null],
+        ['odd_one_out_math', 'odd_one_out-math-1'],
+        ['true_false_math', 'true_false-math-1'],
+        ['tug_of_war_other', 'tug_of_war-other-1'],
+        ['baraban_math', 'baraban-math-1'],
+        ['tug_of_war_math', 'tug_of_war-math-2'],
+        ['baraban_other', 'baraban-other-1'],
+        ['tug_of_war_math', 'tug_of_war-math-1'],
+        ['true_false_math', 'true_false-math-2'],
+        ['tug_chemistry', null],
+        ['true_false_math', 'true_false-math-3'],
+        ['tug_geography', null],
+    ], ['baraban_math', 'jeopardy_math', 'jeopardy_math', 'true_false_other', 'odd_one_out_other', 'tug_of_war_other', 'odd_one_out_math']],
+]);
+
+it('fills the places of a missing game from the game the seed ranks first', function (string $seed, string $expected): void {
+    $pools = homeCardSmallPools();
+    $offered = homeCardOffered($pools, [...$pools['jeopardy']['math'], ...$pools['jeopardy']['other']]);
+    $whole = array_count_values(homeCardGames((new HomeCardDeal)->deal($pools, homeCardOffered($pools), HOME_CARD_SUBSTITUTES, $seed)));
+    $games = array_count_values(homeCardGames((new HomeCardDeal)->deal($pools, $offered, HOME_CARD_SUBSTITUTES, $seed)));
+
+    expect($games[$expected])->toBe($whole[$expected] + $whole['jeopardy']);
+})->with([
+    ['browser-1', 'baraban'],
+    ['browser-2', 'odd_one_out'],
+    ['browser-3', 'true_false'],
+    ['browser-8', 'tug_of_war'],
 ]);
 
 it('spaces a subject demo as a tug of war', function (): void {

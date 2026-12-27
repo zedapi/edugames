@@ -622,7 +622,7 @@ it('prints twelve cards of the five games in the language of the page', function
     ]],
     'de' => ['de', [
         'title' => 'Mathe- und Logikspiele',
-        'subtitle' => 'Rechenaufgaben, Knobeleien und Teamwettkämpfe: Wähle ein Spiel und leg mit deiner Klasse los.',
+        'subtitle' => 'Rechenaufgaben, Knobeleien und Teamwettkämpfe: Wählen Sie ein Spiel und legen Sie mit Ihrer Klasse los.',
         'tug_of_war' => 'Zwei Teams beantworten Fragen und ziehen am Seil',
         'true_false' => 'Entscheide schnell: richtig oder falsch',
         'odd_one_out' => 'Finde unter vieren, was nicht dazugehört',
