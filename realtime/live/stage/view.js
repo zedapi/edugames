@@ -10,7 +10,6 @@ export function createView(root) {
     const part = (name) => root.querySelector(`[data-part="${name}"]`);
     const tug = part('tug');
     const clockFill = part('clock-fill');
-    const topic = texts.get('topic');
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     let previous = null;
 
@@ -68,18 +67,7 @@ export function createView(root) {
 
     function drawTopic(match, words) {
         const level = words.levels[match.difficulty];
-        const named = [...match.operations.map((operation) => words.operations[operation]), level].join(' · ');
-        const signed = [...match.operations.map((operation) => SIGNS[operation]), level].join('   ');
-        if (topic.dataset.topic === named) {
-            return;
-        }
-        topic.dataset.topic = named;
-        topic.classList.remove('topic--signs');
-        topic.textContent = named;
-        if (topic.scrollWidth > topic.clientWidth) {
-            topic.classList.add('topic--signs');
-            topic.textContent = signed;
-        }
+        write('topic', [...match.operations.map((operation) => SIGNS[operation]), level].join('   '));
     }
 
     function drawBots(match, words) {
@@ -130,7 +118,7 @@ export function createView(root) {
     function drawMatch(match, words, names) {
         const sameMatch = previous?.scene === 'match' && previous.match.id === match.id;
         for (const side of SIDES) {
-            writeName(`${side}.name`, names[side], 56, 40);
+            writeName(`${side}.name`, names[side], 56, 48);
             const raised = sameMatch && match.sides[side].score > previous.match.sides[side].score;
             if (sized(`${side}.score`, match.sides[side].score, 176, 112) && raised) {
                 pulse(texts.get(`${side}.score`));
@@ -150,7 +138,7 @@ export function createView(root) {
         for (const side of SIDES) {
             root.querySelector(`[data-pose="${side}-cheer"]`).hidden = winner !== side;
             root.querySelector(`[data-pose="${side}-clap"]`).hidden = winner === side;
-            writeName(`result.${side}Name`, names[side], 48, 40);
+            writeName(`result.${side}Name`, names[side], 48, 48);
             sized(`result.${side}`, sides[side].score, 256, 140);
         }
         write('result.label', winner === 'draw' ? '' : words.winner);

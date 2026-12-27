@@ -342,11 +342,13 @@ function textFaults() {
         const range = document.createRange();
         range.selectNodeContents(node);
         const box = range.getBoundingClientRect();
-        const size = parseFloat(getComputedStyle(holder).fontSize);
+        const drawn = holder.getBoundingClientRect().width / (holder.offsetWidth || 1);
+        const size = parseFloat(getComputedStyle(holder).fontSize) * Math.min(1, drawn + 0.01);
+        const floor = holder.closest('.topic') ? 54 : 48;
         const middle = (box.top + box.bottom) / 2;
         const ink = { text, left: box.left, right: box.right, top: middle - size * 0.42, bottom: middle + size * 0.42 };
-        if (size < 40) {
-            found.push(`${text}: ${size}px`);
+        if (size < floor) {
+            found.push(`${text}: ${size}px is under ${floor}px`);
         }
         if (range.getClientRects().length !== 1) {
             found.push(`${text}: broken over lines`);
@@ -361,6 +363,10 @@ function textFaults() {
             if (isBox && (ink.left < outer.left - 0.5 || ink.right > outer.right + 0.5 || ink.top < outer.top || ink.bottom > outer.bottom)) {
                 found.push(`${text}: outside its box ${frame.className || frame.tagName}`);
             }
+        }
+        const rope = document.querySelector('.field').getBoundingClientRect();
+        if (document.getElementById('stage').dataset.scene === 'match' && ink.top < rope.bottom && ink.bottom > rope.top) {
+            found.push(`${text}: over the rope`);
         }
         for (const other of boxes) {
             if (ink.left < other.right && other.left < ink.right && ink.top < other.bottom && other.top < ink.bottom) {
@@ -401,6 +407,7 @@ for (const locale of LOCALES) {
             [100, 188, '999 x 9 = ?', ['8991', '8981', '9001', '8891']],
             [888, 888, '888 / 8 = ?', ['111', '121', '101', '110']],
             [0, 0, '888 ? 888', ['<', '=', '>']],
+            [7, 7, '99999 + 9 = ?', ['100008', '888888', '100018', '99998']],
         ];
         for (const [left, right, text, options] of digits) {
             for (const verdict of [null, true, false]) {
@@ -490,6 +497,87 @@ test('the chosen option is marked right or wrong, and the correct one is not giv
     await show(page, stateOf('match', { tick: 1234567990 }, { sides: { left: side('fox', 12, 7, '7 + 5 = ?', ['11', '12', '13', '14'], true), right: side('owl', 47, 6, '1 + 1 = ?', ['1', '2', '3', '4']) } }));
     expect((await read('left')).map(({ pick }) => pick)).toEqual(['none', 'none', 'none', 'none']);
     expect((await read('right')).map(({ pick, opacity }) => [pick, opacity])).toEqual(Array(4).fill(['none', '1']));
+});
+
+test('the bot mark, the topic, the verdict and the next game stay readable at 360 pixels', async ({ page }) => {
+    const inkHeight = async (image, locator, dark) => {
+        const box = await locator.boundingBox();
+        const rows = [];
+        for (let y = Math.ceil(box.y); y < box.y + box.height; y += 1) {
+            for (let x = Math.ceil(box.x); x < box.x + box.width; x += 1) {
+                const [red, green, blue] = image.pixel(x, y);
+                if (dark ? red + green + blue < 300 : red + green + blue > 560) {
+                    rows.push(y);
+                    break;
+                }
+            }
+        }
+        return rows.length === 0 ? 0 : rows.at(-1) - rows[0] + 1;
+    };
+    let tick = 1234567890;
+    for (const locale of LOCALES) {
+        for (const verdict of [true, false]) {
+            tick += 1;
+            const sides = {
+                left: side('squirrel', 88, 888, '999 + 999 = ?', ['1998', '1988', '2008', '1898'], verdict, 1),
+                right: side('turtle', 88, 888, '864 / 4 = ?', ['216', '226', '206', '215']),
+            };
+            await show(page, stateOf('match', { locale, tick }, { sides, operations: ['+', '-', '*', '/', 'compare'], difficulty: 3 }));
+            const image = await shoot(page);
+            for (const name of ['left', 'right']) {
+                expect(await inkHeight(image, page.locator(`.board [data-bot="${name}"] span`), true), `${locale} bot ${name}`).toBeGreaterThanOrEqual(34);
+            }
+            expect(await inkHeight(image, page.locator('.topic'), false), `${locale} topic`).toBeGreaterThanOrEqual(38);
+            const word = page.locator(`[data-panel="left"] .verdict--${verdict ? 'right' : 'wrong'} span`);
+            expect(await inkHeight(image, word, false), `${locale} verdict`).toBeGreaterThanOrEqual(34);
+        }
+        tick += 1;
+        await show(page, stateOf('result', { locale, tick }));
+        const image = await shoot(page);
+        for (const name of ['left', 'right']) {
+            expect(await inkHeight(image, page.locator(`.plate [data-bot="${name}"] span`), true), `${locale} result bot ${name}`).toBeGreaterThanOrEqual(34);
+        }
+        expect(await inkHeight(image, page.locator('[data-text="result.next"]'), false), `${locale} next game`).toBeGreaterThanOrEqual(43);
+    }
+});
+
+test('the letters of a name keep clear of the bot mark under them', async ({ page }) => {
+    const clearRows = async (name, mark) => {
+        const text = await name.boundingBox();
+        const label = await mark.boundingBox();
+        const clip = { x: Math.floor(text.x), y: Math.floor(label.y) - 30, width: Math.floor(text.width), height: 30 };
+        const image = decodePng(await page.screenshot({ clip }));
+        const plate = image.pixel(clip.width - 1, 29);
+        for (let row = 0; row < 30; row += 1) {
+            for (let x = 0; x < clip.width; x += 1) {
+                if (image.pixel(x, 29 - row).some((value, index) => Math.abs(value - plate[index]) > 24)) {
+                    return row;
+                }
+            }
+        }
+        return 30;
+    };
+    let tick = 1234567890;
+    for (const locale of LOCALES) {
+        const { animals } = JSON.parse(fs.readFileSync(path.join(STAGE, 'locales', `${locale}.json`), 'utf8'));
+        const deep = ANIMALS.filter((key) => /[gjpqyруфцщд]/u.test(animals[key]));
+        expect(deep.length, locale).toBeGreaterThan(1);
+        for (let index = 0; index < deep.length; index += 2) {
+            const sides = { left: side(deep[index], 47, 6, null), right: side(deep[(index + 1) % deep.length], 47, 6, null) };
+            tick += 1;
+            await show(page, stateOf('match', { locale, tick }, { sides }));
+            for (const name of ['left', 'right']) {
+                const rows = await clearRows(page.locator(`[data-text="${name}.name"]`), page.locator(`.board [data-bot="${name}"]`));
+                expect(rows, `${locale} ${animals[sides[name].alias.key]} match`).toBeGreaterThanOrEqual(4);
+            }
+            tick += 1;
+            await show(page, stateOf('result', { locale, tick }, { sides }));
+            for (const name of ['left', 'right']) {
+                const rows = await clearRows(page.locator(`[data-text="result.${name}Name"]`), page.locator(`.plate [data-bot="${name}"]`));
+                expect(rows, `${locale} ${animals[sides[name].alias.key]} result`).toBeGreaterThanOrEqual(4);
+            }
+        }
+    }
 });
 
 test('the bot mark is shown only for a bot', async ({ page }) => {
