@@ -672,6 +672,7 @@ it('prints the presses in the hero by item below everything else, and changes no
     homeCardStore($this, '2027-02-02', []);
     homeCardStore($this, '2027-02-03', homeCardDaily());
     homeCardStore($this, '2027-02-04', [], ['incomplete|' => 1]);
+    config(['home.hero.count_until' => '2027-02-16']);
     $options = ['--from' => '2027-02-03', '--to' => '2027-02-04'];
     $heading = 'Presses in the hero, 2027-02-03 to 2027-02-04';
     $before = homeCardReport($options)['text'];
@@ -681,16 +682,17 @@ it('prints the presses in the hero by item below everything else, and changes no
     $press('2027-02-02', 'search', 100);
     $press('2027-02-03', 'search', 4);
     $press('2027-02-04', 'search', 5);
+    $press('2027-02-05', 'search', 1000);
     $press('2027-02-03', 'game:tug_of_war', 12);
     $press('2027-02-03', 'pause', 1);
     $press('2027-02-03', 'pause', 30, 'five-games-other');
     $report = homeCardReport($options);
 
-    expect($before)->toEndWith($heading."\nNo presses.\n")
+    expect($before)->toEndWith($heading."\nLast day counted: 2027-02-16.\nNo presses.\n")
         ->and(strstr($report['text'], $heading, true))->toBe(strstr($before, $heading, true))
         ->and(array_key_last($report['tables']))->toBe($heading)
         ->and(homeCardTable($report, $heading, 'Plain counts of every folded day'))->toBe([
-            ['Item', 'Presses'], ['game:tug_of_war', '12'], ['search', '9'], ['pause', '1'],
+            ['Item', 'Presses', 'Largest day'], ['game:tug_of_war', '12', '12'], ['search', '9', '5'], ['pause', '1', '1'],
         ]);
 });
 

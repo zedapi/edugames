@@ -967,6 +967,7 @@ class HomeCardsReportCommand extends Command
     private function printHeroPresses(CarbonImmutable $from, CarbonImmutable $to): void
     {
         $this->heading(sprintf('Presses in the hero, %s to %s', $from->toDateString(), $to->toDateString()));
+        $this->line('Last day counted: '.(((string) config('home.hero.count_until')) ?: 'none').'.');
         $rows = DB::table(HomeCardFold::TABLE)
             ->where('experiment', $this->experimentId)
             ->whereBetween('stat_date', [$from->toDateString(), $to->toDateString()])
@@ -974,8 +975,8 @@ class HomeCardsReportCommand extends Command
             ->groupBy('dimension')
             ->orderByDesc('total')
             ->orderBy('dimension')
-            ->get(['dimension', DB::raw('sum(value) as total')])
-            ->map(fn (object $row): array => [(string) $row->dimension, (int) $row->total])
+            ->get(['dimension', DB::raw('sum(value) as total'), DB::raw('max(value) as largest')])
+            ->map(fn (object $row): array => [(string) $row->dimension, (int) $row->total, (int) $row->largest])
             ->all();
 
         if ($rows === []) {
@@ -984,8 +985,8 @@ class HomeCardsReportCommand extends Command
             return;
         }
 
-        $this->line('Plain counts of every folded day, days left out above included. One person can press several times. An item that is not listed was not pressed.');
-        $this->table(['Item', 'Presses'], $rows);
+        $this->line('Plain counts of every folded day, days left out above included. One person can press several times, and a day far above the others may be one browser. Each press is also one of the messages received above. An item that is not listed was not pressed.');
+        $this->table(['Item', 'Presses', 'Largest day'], $rows);
     }
 
     private function heading(string $text): void
