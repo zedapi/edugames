@@ -12,6 +12,7 @@ use App\Services\Games\GameContentService;
 use App\Services\Games\OfficialSetImporter;
 use App\Services\Home\HomeCardDeal;
 use App\Services\Home\HomeCardPools;
+use App\Services\Home\HomeCardWeek;
 use App\Support\GuestBinding;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PlansSeeder;
@@ -213,21 +214,30 @@ function homeCardsAllSets(string $language): array
 }
 
 /**
- * @return array{cards: list<array{key: string, set: string|null}>, substitutions: list<string>}
+ * @return array<string, array<string, list<string>>>
  */
-function homeCardsDealt(string $language, string $seed): array
+function homeCardsPools(string $language): array
 {
-    $pools = array_map(
+    return array_map(
         fn (array $topics): array => array_map(fn (array $languages): array => $languages[$language] ?? [], $topics),
         (array) config('home.cards.pools'),
     );
-
-    return app(HomeCardDeal::class)->deal($pools, homeCardsStoredGames($language), HOME_CARDS_DEMO_SUBSTITUTES, $seed);
 }
 
-function homeCardsSeed(string $browser, string $day): string
+/**
+ * @return array{cards: list<array{key: string, set: string|null}>, substitutions: list<string>}
+ */
+function homeCardsPublic(string $language): array
 {
-    return hash('sha256', 'home-cards|deal|'.sha1($browser).'|'.$day);
+    return app(HomeCardDeal::class)->deal(homeCardsPools($language), homeCardsStoredGames($language), HOME_CARDS_DEMO_SUBSTITUTES, HomeCardDeal::PUBLIC_SEED);
+}
+
+/**
+ * @return array{cards: list<array{key: string, set: string|null}>, substitutions: list<string>}
+ */
+function homeCardsDealt(string $language, string $browser, string $day): array
+{
+    return app(HomeCardWeek::class)->deal(homeCardsPools($language), homeCardsStoredGames($language), HOME_CARDS_DEMO_SUBSTITUTES, sha1($browser), $day);
 }
 
 /**
@@ -527,7 +537,7 @@ it('prints twelve cards of the five games in the language of the page', function
     $sets = homeCardsAllSets($locale);
     $browser = homeCardsBrowser(1);
     $this->travelTo(CarbonImmutable::parse('2026-12-26 12:00:00', 'Asia/Tashkent'));
-    $dealt = homeCardsDealt($locale, homeCardsSeed($browser, '20261226'));
+    $dealt = homeCardsDealt($locale, $browser, '20261226');
 
     $page = homeCardsPage($browser, '/'.$locale);
     $result = $page->viewData('homeCards');
@@ -578,8 +588,8 @@ it('prints twelve cards of the five games in the language of the page', function
     expect(array_keys($seen))->toEqualCanonicalizing(['tug_of_war', 'true_false', 'odd_one_out', 'jeopardy', 'baraban']);
 })->with([
     'uz' => ['uz', [
-        'title' => 'Bugungi o\'yinlar',
-        'subtitle' => 'Har kuni yangi to\'plam. Birini tanlang va darhol o\'ynang.',
+        'title' => 'Matematika va mantiq o\'yinlari',
+        'subtitle' => 'Rasmli misollar, topqirlik va jamoaviy bellashuv: birini tanlang va sinf bilan boshlang.',
         'tug_of_war' => 'Ikki jamoa savollarga javob berib arqon tortadi',
         'true_false' => 'Gap to\'g\'rimi yoki noto\'g\'rimi, tez toping',
         'odd_one_out' => 'To\'rttadan ortiqchasini toping',
@@ -589,8 +599,8 @@ it('prints twelve cards of the five games in the language of the page', function
         'all_games' => 'Barcha o\'yinlarni ko\'rish',
     ]],
     'en' => ['en', [
-        'title' => 'Today\'s games',
-        'subtitle' => 'A new selection every day. Pick one and play right away.',
+        'title' => 'Math and logic games',
+        'subtitle' => 'Quick sums, clever puzzles and team contests: pick one and start with your class.',
         'tug_of_war' => 'Two teams answer questions and pull the rope',
         'true_false' => 'Decide quickly whether it is true or false',
         'odd_one_out' => 'Find the one of four that does not belong',
@@ -600,8 +610,8 @@ it('prints twelve cards of the five games in the language of the page', function
         'all_games' => 'View all games',
     ]],
     'ru' => ['ru', [
-        'title' => 'Игры на сегодня',
-        'subtitle' => 'Каждый день новая подборка. Выберите игру и начните сразу.',
+        'title' => 'Игры по математике и логике',
+        'subtitle' => 'Примеры, задачи на смекалку и командные состязания: выберите игру и начните с классом.',
         'tug_of_war' => 'Две команды отвечают на вопросы и тянут канат',
         'true_false' => 'Быстро решите, верно это или нет',
         'odd_one_out' => 'Найдите лишнее из четырёх',
@@ -611,8 +621,8 @@ it('prints twelve cards of the five games in the language of the page', function
         'all_games' => 'Посмотреть все игры',
     ]],
     'de' => ['de', [
-        'title' => 'Spiele für heute',
-        'subtitle' => 'Jeden Tag eine neue Auswahl. Wähle ein Spiel und leg los.',
+        'title' => 'Mathe- und Logikspiele',
+        'subtitle' => 'Rechenaufgaben, Knobeleien und Teamwettkämpfe: Wählen Sie ein Spiel und legen Sie mit Ihrer Klasse los.',
         'tug_of_war' => 'Zwei Teams beantworten Fragen und ziehen am Seil',
         'true_false' => 'Entscheide schnell: richtig oder falsch',
         'odd_one_out' => 'Finde unter vieren, was nicht dazugehört',
@@ -622,8 +632,8 @@ it('prints twelve cards of the five games in the language of the page', function
         'all_games' => 'Alle Spiele ansehen',
     ]],
     'es' => ['es', [
-        'title' => 'Juegos de hoy',
-        'subtitle' => 'Cada día una selección nueva. Elige un juego y empieza ya.',
+        'title' => 'Juegos de matemáticas y lógica',
+        'subtitle' => 'Cálculo, ingenio y duelos por equipos: elige uno y empieza con tu clase.',
         'tug_of_war' => 'Dos equipos responden preguntas y tiran de la cuerda',
         'true_false' => 'Decide rápido si es verdadero o falso',
         'odd_one_out' => 'Encuentra el que sobra entre cuatro',
@@ -642,8 +652,8 @@ it('keeps the page of a browser through the day and sign-in and deals anew after
 
         return homeCardsPaths(homeCardsPage($browser));
     };
-    $saturday = homeCardsDealtPaths(homeCardsDealt('uz', homeCardsSeed($browser, '20261226')), $sets, 'uz');
-    $sunday = homeCardsDealtPaths(homeCardsDealt('uz', homeCardsSeed($browser, '20261227')), $sets, 'uz');
+    $saturday = homeCardsDealtPaths(homeCardsDealt('uz', $browser, '20261226'), $sets, 'uz');
+    $sunday = homeCardsDealtPaths(homeCardsDealt('uz', $browser, '20261227'), $sets, 'uz');
 
     expect($saturday)->not->toBe($sunday)
         ->and($at('2026-12-26 00:00:01'))->toBe($saturday)
@@ -672,7 +682,7 @@ it('gives a robot and a visitor without an id the same public list with the demo
     $result = $page->viewData('homeCards');
 
     expect([$result['variant'], $result['context'], $result['day'], $result['daily']])->toBe([null, null, null, true])
-        ->and(homeCardsPaths($page))->toBe(homeCardsDealtPaths(homeCardsDealt('uz', HomeCardDeal::PUBLIC_SEED), $sets, 'uz'))
+        ->and(homeCardsPaths($page))->toBe(homeCardsDealtPaths(homeCardsPublic('uz'), $sets, 'uz'))
         ->and(homeCardsPaths($page)[0])->toBe('/uz/games/tug-of-war/math')
         ->and($page->getContent())->not->toContain('data-home-cards=')
         ->not->toContain('data-home-card-slot');
@@ -710,7 +720,7 @@ it('shows the daily cards without any counting mark while the experiment is off'
 
     expect($page->viewData('homeCards')['context'])->toBeNull()
         ->and($page->viewData('homeCards')['variant'])->toBeNull()
-        ->and(homeCardsPaths($page))->toBe(homeCardsDealtPaths(homeCardsDealt('uz', homeCardsSeed($browser, '20261226')), $sets, 'uz'))
+        ->and(homeCardsPaths($page))->toBe(homeCardsDealtPaths(homeCardsDealt('uz', $browser, '20261226'), $sets, 'uz'))
         ->and($page->getContent())->not->toContain('data-home-cards')
         ->not->toContain('data-home-card-slot');
 })->with([
@@ -719,7 +729,8 @@ it('shows the daily cards without any counting mark while the experiment is off'
     'no visitor cookie, for a browser with an old cookie' => [['edugames.analytics.visitor_cookie_enabled' => false]],
 ]);
 
-it('changes exactly one card when one set is unpublished during the day', function (): void {
+it('replaces a set unpublished during the day, and nothing else while the week has no memory', function (string $day, bool $onlyOne): void {
+    $this->travelTo(CarbonImmutable::parse($day.' 12:00:00', 'Asia/Tashkent'));
     homeCardsSubscribeOfficial();
     $sets = homeCardsAllSets('uz');
     $browser = homeCardsBrowser(1);
@@ -732,9 +743,16 @@ it('changes exactly one card when one set is unpublished during the day', functi
     $after = homeCardsPaths(homeCardsPage($browser));
     $changed = array_keys(array_diff_assoc($before, $after));
 
-    expect($changed)->toBe([$position])
+    expect($after)->not->toContain($before[$position])
         ->and(array_unique($after))->toHaveCount(12);
-});
+
+    if ($onlyOne) {
+        expect($changed)->toBe([$position]);
+    }
+})->with([
+    'on Monday' => ['2026-12-28', true],
+    'on Sunday' => ['2027-01-03', false],
+]);
 
 it('shows a renamed set under its new title on the next load', function (string $segment): void {
     homeCardsSubscribeOfficial();
@@ -969,7 +987,7 @@ it('links the eleven other subjects under the daily cards, for people and robots
 
 it('opens every card of a daily page at its printed address after an import of the real files', function (string $locale): void {
     $stored = homeCardsStoredGames($locale);
-    $printed = array_values(array_filter(array_column(homeCardsDealt($locale, HomeCardDeal::PUBLIC_SEED)['cards'], 'set')));
+    $printed = array_values(array_filter(array_column(homeCardsPublic($locale)['cards'], 'set')));
     $imported = 0;
 
     foreach ($stored as $identifier => $game) {
