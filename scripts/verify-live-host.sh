@@ -61,7 +61,6 @@ fi
 DROPINS="$(property DropInPaths)"
 expect "no drop-in changes the unit" "drop-ins change the unit: $DROPINS" [ -z "$DROPINS" ]
 expect "systemd has the current definition loaded" "systemctl daemon-reload is owed" [ "$(property NeedDaemonReload)" != yes ]
-expect "the loaded unit has a 10 s watchdog" "the loaded unit has no 10 s watchdog" [ "$(property WatchdogUSec)" = 10s ]
 RELEASE_CONFIG="$LIVE_ROOT/etc/edugames-release/$SITE.conf"
 if [ ! -f "$RELEASE_CONFIG" ]; then
     skip "no $RELEASE_CONFIG on this host"
@@ -169,6 +168,7 @@ else
     HEALTH="$(curl -fsS --max-time 5 "http://127.0.0.1:$LIVE_CONTROL_PORT/healthz" 2>/dev/null)"
     expect "/healthz answers" "/healthz does not answer" grep -q '"ok":true' <<< "$HEALTH"
     BEAT="$(property WatchdogTimestampMonotonic)"
+    expect "the loaded unit has a 10 s watchdog" "the loaded unit has no 10 s watchdog" [ "$(property WatchdogUSec)" = 10s ]
     expect "the watchdog is being fed" "the watchdog was never fed" [ "${BEAT:-0}" -gt 0 ]
     if tr '\0' '\n' < "$PROC/$PID/environ" 2>/dev/null | grep -q '^LIVE_TEST_'; then
         fail "a LIVE_TEST_ variable is set"
