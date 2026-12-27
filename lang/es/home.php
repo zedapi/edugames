@@ -230,6 +230,7 @@ return [
         'eyebrow' => 'Recursos',
         'title' => 'Sigue aprendiendo y planificando',
         'subtitle' => 'Usa videolecciones, artículos prácticos y preguntas frecuentes para aprovechar mejor la plataforma.',
+        'subtitle_without_videos' => 'Usa artículos prácticos y preguntas frecuentes para aprovechar mejor la plataforma.',
         'cards' => [
             'videos' => ['title' => 'Videolecciones', 'text' => 'Abre el catálogo de videolecciones de la plataforma.', 'action' => 'Ver videos'],
             'blog' => ['title' => 'Blog', 'text' => 'Lee artículos educativos y novedades del producto.', 'action' => 'Leer artículos'],

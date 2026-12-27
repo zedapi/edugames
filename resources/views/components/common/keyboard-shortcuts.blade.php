@@ -2,6 +2,7 @@
     use App\Support\BlogSupport;
     use App\Support\Localization;
     use App\Support\AdminSupport;
+    use App\Support\VideoLessonSupport;
 
     $items = [
         ['keys' => ['g', 'h'], 'label' => __('navigation.home'), 'href' => Localization::path('/'), 'icon' => 'home'],
@@ -11,7 +12,10 @@
         $items[] = ['keys' => ['g', 'b'], 'label' => __('navigation.blog'), 'href' => Localization::path('/blog'), 'icon' => 'article'];
     }
 
-    $items[] = ['keys' => ['g', 'v'], 'label' => __('navigation.videos'), 'href' => Localization::path('/videos'), 'icon' => 'play-circle'];
+    if (VideoLessonSupport::hasPublished()) {
+        $items[] = ['keys' => ['g', 'v'], 'label' => __('navigation.videos'), 'href' => Localization::path('/videos'), 'icon' => 'play-circle'];
+    }
+
     $items[] = ['keys' => ['g', 'p'], 'label' => __('navigation.pricing'), 'href' => Localization::path('/pricing'), 'icon' => 'credit-card'];
 
     if (auth()->check()) {

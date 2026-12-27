@@ -9,6 +9,7 @@ use App\Support\GameCatalogRoutes;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\SearchText;
+use App\Support\VideoLessonSupport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\QueryException;
@@ -344,8 +345,10 @@ class SearchService
             ['title' => __('navigation.games', [], $locale), 'url' => Localization::path('/games', $locale)],
             ['title' => __('games.online_quiz_title', [], $locale), 'url' => GameCatalogRoutes::path('online_quiz', $locale, $user !== null)],
             ['title' => __('materials.crossword_title', [], $locale), 'url' => Localization::path('/materials/crossword/create', $locale)],
-            ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)],
         ];
+        if (VideoLessonSupport::hasPublished($locale)) {
+            $suggestions[] = ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)];
+        }
         if (LibrarySupport::isEnabled()) {
             $suggestions[] = ['title' => __('search.types.library', [], $locale), 'url' => Localization::path('/library', $locale)];
         }

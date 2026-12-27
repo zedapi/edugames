@@ -230,6 +230,7 @@ return [
         'eyebrow' => 'Resurslar',
         'title' => 'O\'rganish va rejalashtirishni davom ettiring',
         'subtitle' => 'Video darslar, amaliy maqolalar va savol-javoblar orqali platformadan samaraliroq foydalaning.',
+        'subtitle_without_videos' => 'Amaliy maqolalar va savol-javoblar orqali platformadan samaraliroq foydalaning.',
         'cards' => [
             'videos' => ['title' => 'Video darslar', 'text' => 'Platformadagi video darslar katalogini oching.', 'action' => 'Videolarni ko\'rish'],
             'blog' => ['title' => 'Blog', 'text' => 'Ta\'limiy maqolalar va mahsulot yangiliklarini o\'qing.', 'action' => 'Maqolalarni o\'qish'],
