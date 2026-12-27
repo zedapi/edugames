@@ -13,6 +13,7 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContentSet;
 use App\Models\EducationSubject;
+use App\Models\Lesson;
 use App\Models\LibraryBook;
 use App\Models\Notification;
 use App\Models\OnlineQuizSubject;
@@ -1197,6 +1198,7 @@ class AppServiceProvider extends ServiceProvider
             SavedItem::class,
             BlogPost::class,
             VideoLesson::class,
+            Lesson::class,
             EducationSubject::class,
             OnlineQuizSubject::class,
             Plan::class,

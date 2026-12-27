@@ -6,6 +6,7 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContentSet;
 use App\Models\VideoLesson;
+use App\Services\Lessons\LessonCatalog;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -215,6 +216,7 @@ class Localization
             'blog.show' => self::blogPostUrlFor($locale, $query, $strict),
             'videos.show' => self::videoLessonUrlFor($locale, $query, $strict),
             'maths.topic' => self::mathsTopicUrlFor($locale, $query, $strict),
+            'lessons.index', 'lessons.show', 'lessons.present' => self::lessonUrlFor($locale, $query, $strict),
             // A book exists in one language only, so every alternate points at the same
             // slug rather than at a translation that does not exist.
             'library.show', 'library.read' => self::librarySlugUrlFor($locale, $routeName),
@@ -400,6 +402,15 @@ class Localization
         }
 
         return $strict ? '' : self::appendQuery(url(self::path('/games/tug-of-war/math', $locale)), $query);
+    }
+
+    private static function lessonUrlFor(string $locale, array $query, bool $strict = false): string
+    {
+        if ($locale === LessonCatalog::LANGUAGE) {
+            return self::appendQuery(url(self::path(request()->path(), $locale)), $query);
+        }
+
+        return $strict ? '' : url(self::path('/games', $locale));
     }
 
     private static function blogCategoryUrlFor(string $locale, array $query, bool $strict = false): ?string

@@ -6,6 +6,7 @@ use App\Models\BlogPost;
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
+use App\Models\Lesson;
 use App\Models\LibraryBook;
 use App\Models\OnlineQuizSubject;
 use App\Models\Plan;
@@ -13,6 +14,7 @@ use App\Models\SavedItem;
 use App\Models\SearchDocument;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Services\Lessons\LessonCatalog;
 use App\Support\ContentLanguages;
 use App\Support\DatabaseReadiness;
 use App\Support\Localization;
@@ -32,6 +34,8 @@ class SearchDocumentIndexer
     public const CATEGORY_BLOG = 'blog';
 
     public const CATEGORY_VIDEOS = 'videos';
+
+    public const CATEGORY_LESSONS = 'lessons';
 
     public const CATEGORY_SUBJECTS = 'subjects';
 
@@ -58,6 +62,7 @@ class SearchDocumentIndexer
             SavedItem::class,
             BlogPost::class,
             VideoLesson::class,
+            Lesson::class,
             EducationSubject::class,
             OnlineQuizSubject::class,
             Plan::class,
@@ -73,6 +78,7 @@ class SearchDocumentIndexer
     {
         return match ($modelClass) {
             ContentSet::class, OnlineQuizSubject::class => ['grade:id,name,name_ru,number', 'subject:id,name,name_ru,name_en,name_de,name_es'],
+            Lesson::class => ['grade:id,name,name_ru,number', 'subject:id,code,name,name_ru,name_en,name_de,name_es'],
             LibraryBook::class => ['subject:id,name,name_ru,name_en,name_de,name_es', 'grades', 'coverMedia:id,uuid'],
             default => [],
         };
@@ -89,6 +95,7 @@ class SearchDocumentIndexer
             $model instanceof SavedItem => $this->savedItemPayload($model),
             $model instanceof BlogPost => $this->blogPostPayload($model),
             $model instanceof VideoLesson => $this->videoLessonPayload($model),
+            $model instanceof Lesson => $this->lessonPayload($model),
             $model instanceof OnlineQuizSubject => $this->onlineQuizSubjectPayload($model),
             $model instanceof Plan => $this->planPayload($model),
             $model instanceof LibraryBook => $this->libraryBookPayload($model),
@@ -391,6 +398,42 @@ class SearchDocumentIndexer
             'url' => Localization::path('/videos/'.$lesson->slug, $locale),
             'icon' => 'play-circle',
             'weight' => 700,
+            'published_at' => $lesson->published_at,
+            'source_updated_at' => $lesson->updated_at,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function lessonPayload(Lesson $lesson): ?array
+    {
+        if ($lesson->status !== Lesson::STATUS_PUBLISHED || $lesson->published_at === null) {
+            return null;
+        }
+
+        $card = app(LessonCatalog::class)->card($lesson);
+        $cover = $card->smallCover();
+
+        return $this->payload([
+            'document_key' => $this->documentKey($lesson::class, (int) $lesson->getKey()),
+            'searchable_type' => 'lesson',
+            'searchable_id' => (int) $lesson->getKey(),
+            'owner_id' => null,
+            'locale' => $lesson->language,
+            'category' => self::CATEGORY_LESSONS,
+            'visibility' => SearchDocument::VISIBILITY_PUBLIC,
+            'title' => $lesson->title,
+            'description' => $lesson->summary,
+            'keywords' => implode(' ', [
+                ...array_filter((array) ($lesson->document['sections'] ?? []), 'is_string'),
+                ...$this->educationTerms($lesson->subject, $lesson->grade),
+            ]),
+            'facets' => 'sinf'.str_pad((string) $card->grade, 2, '0', STR_PAD_LEFT),
+            'image_url' => $cover === null ? null : Localization::configuredAbsoluteUrl($cover),
+            'url' => Localization::path('/lessons/'.$lesson->slug, $lesson->language),
+            'icon' => 'presentation',
+            'weight' => 780,
             'published_at' => $lesson->published_at,
             'source_updated_at' => $lesson->updated_at,
         ]);

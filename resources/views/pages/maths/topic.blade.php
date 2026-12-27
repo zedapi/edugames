@@ -198,7 +198,10 @@
                         @foreach ($lesson['teacher'] as $line)
                             <li><x-maths.text :value="$line" /></li>
                         @endforeach
-                    </ul>
+                    </ul>@if ($deck !== null)
+
+                    <p><a href="{{ $deck->url() }}">{{ __('lessons.page.for_article', ['count' => $deck->slides]) }}</a></p>@endif
+
                 </section>
                 <section id="ota-ona">
                     <x-maths.scene :strip="$strips['ota-ona'] ?? null" :pictures="$pictures" :title="$parts['ota-ona']" />

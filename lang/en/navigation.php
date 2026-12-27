@@ -12,6 +12,7 @@ return [
     'library' => 'Library',
     'blog' => 'Blog',
     'games' => 'Games',
+    'lessons' => 'Lessons',
     'install_app' => 'Install app',
     'materials' => 'Materials',
     'saved_materials' => 'Saved materials',

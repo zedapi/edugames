@@ -3,6 +3,7 @@
 namespace App\Helpers;
 
 use App\Services\Auth\RegistrationAvailability;
+use App\Services\Lessons\LessonCatalog;
 use App\Support\AdminSupport;
 use App\Support\BlogSupport;
 use App\Support\LibrarySupport;
@@ -78,6 +79,15 @@ class MenuHelper
                 'name' => __('navigation.my_games'),
                 'path' => Localization::path('/my-games'),
                 'active_paths' => [Localization::path('/my-games')],
+            ];
+        }
+
+        if (app()->getLocale() === LessonCatalog::LANGUAGE && app(LessonCatalog::class)->opensSection()) {
+            $items[] = [
+                'icon' => 'presentation',
+                'name' => __('navigation.lessons'),
+                'path' => Localization::path('/lessons'),
+                'active_paths' => [Localization::path('/lessons')],
             ];
         }
 

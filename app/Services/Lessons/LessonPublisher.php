@@ -78,7 +78,7 @@ class LessonPublisher
             'source' => $row->source,
         ]);
 
-        DB::afterCommit(fn () => $this->catalog->forgetPublishedCount());
+        $this->catalog->forgetPublishedCount();
 
         return $row;
     }

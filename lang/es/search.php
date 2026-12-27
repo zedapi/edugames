@@ -39,6 +39,7 @@ return [
         'materials' => 'Materiales',
         'blog' => 'Blog',
         'videos' => 'Videos',
+        'lessons' => 'Clases',
         'subjects' => 'Materias',
         'pricing' => 'Precios',
         'quizzes' => 'Cuestionarios',
