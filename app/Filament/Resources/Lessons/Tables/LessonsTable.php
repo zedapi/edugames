@@ -6,27 +6,38 @@ use App\Exceptions\LessonRefused;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
 use App\Models\Lesson;
+use App\Models\LessonRating;
 use App\Services\Lessons\LessonCatalog;
 use App\Services\Lessons\LessonPublisher;
+use App\Services\Lessons\LessonStats;
 use App\Support\AdminIcon;
 use App\Support\Localization;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Number;
 
 class LessonsTable
 {
     private const DIGEST_SIGNS = 12;
 
+    private const COMMENTS_SHOWN = 100;
+
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => app(LessonStats::class)->withRecent($query
+                ->withAvg('ratings', 'stars')
+                ->withCount(['ratings', 'ratings as comments_count' => fn (Builder $ratings): Builder => $ratings->whereNotNull('comment')])))
             ->columns([
                 TextColumn::make('grade.number')
                     ->label(AdminIcon::label('heroicon-o-academic-cap', __('admin.lessons.fields.grade')))
@@ -61,6 +72,22 @@ class LessonsTable
                     ->dateTime('d.m.Y H:i')
                     ->placeholder('-')
                     ->sortable(),
+                TextColumn::make('ratings_avg_stars')
+                    ->label(AdminIcon::label('heroicon-o-star', __('admin.lessons.fields.rating')))
+                    ->formatStateUsing(fn (mixed $state, Lesson $record): string => __('admin.lessons.rating.average', [
+                        'average' => Number::format((float) $state, precision: 1),
+                        'votes' => $record->getAttribute('ratings_count'),
+                    ]))
+                    ->placeholder('-')
+                    ->sortable(),
+                ColumnGroup::make(__('admin.lessons.recent.title', ['days' => LessonStats::RECENT_DAYS]), array_map(
+                    fn (string $metric): TextColumn => TextColumn::make('recent_'.$metric)
+                        ->label(__('admin.lessons.recent.'.$metric))
+                        ->numeric()
+                        ->sortable()
+                        ->toggleable(),
+                    LessonStats::METRICS,
+                )),
                 TextColumn::make('updated_at')
                     ->label(AdminIcon::label('heroicon-o-clock', __('admin.lessons.fields.updated_at')))
                     ->dateTime('d.m.Y H:i')
@@ -101,6 +128,7 @@ class LessonsTable
             ->recordActions([
                 self::previewAction('page', 'lessons.show', 'heroicon-o-arrow-top-right-on-square'),
                 self::previewAction('present', 'lessons.present', 'heroicon-o-play'),
+                self::commentsAction(),
                 self::publishAction(),
                 self::withdrawAction(),
             ]);
@@ -117,6 +145,45 @@ class LessonsTable
                 route($route, ['locale' => LessonCatalog::LANGUAGE, 'slug' => $record->slug], false),
             ))
             ->openUrlInNewTab();
+    }
+
+    private static function commentsAction(): Action
+    {
+        return Action::make('comments')
+            ->label(__('admin.lessons.actions.comments'))
+            ->icon('heroicon-o-chat-bubble-left-right')
+            ->color('gray')
+            ->visible(fn (Lesson $record): bool => (int) $record->getAttribute('comments_count') > 0)
+            ->modalHeading(fn (Lesson $record): string => __('admin.lessons.rating.comments_title', ['title' => $record->title]))
+            ->modalDescription(__('admin.lessons.rating.comments_body', ['count' => self::COMMENTS_SHOWN]))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(__('admin.lessons.rating.close'))
+            ->schema([
+                RepeatableEntry::make('comments')
+                    ->hiddenLabel()
+                    ->state(fn (Lesson $record): array => $record->ratings()
+                        ->whereNotNull('comment')
+                        ->latest('updated_at')
+                        ->latest('id')
+                        ->limit(self::COMMENTS_SHOWN)
+                        ->get()
+                        ->map(fn (LessonRating $rating): array => [
+                            'stars' => $rating->stars,
+                            'comment' => $rating->comment,
+                            'updated_at' => $rating->updated_at,
+                        ])
+                        ->all())
+                    ->table([
+                        TableColumn::make(__('admin.lessons.fields.rating')),
+                        TableColumn::make(__('admin.lessons.rating.comment')),
+                        TableColumn::make(__('admin.lessons.rating.date')),
+                    ])
+                    ->schema([
+                        TextEntry::make('stars')->icon('heroicon-o-star'),
+                        TextEntry::make('comment'),
+                        TextEntry::make('updated_at')->dateTime('d.m.Y H:i'),
+                    ]),
+            ]);
     }
 
     private static function publishAction(): Action

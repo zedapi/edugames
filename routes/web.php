@@ -37,7 +37,9 @@ use App\Http\Controllers\Legal\LegalArchiveController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LibraryCoverThumbnailController;
 use App\Http\Controllers\LessonController;
+use App\Http\Controllers\LessonEventController;
 use App\Http\Controllers\LessonPresentController;
+use App\Http\Controllers\LessonRatingController;
 use App\Http\Controllers\MathsController;
 use App\Http\Controllers\Manage\BlogCategoryManagementController;
 use App\Http\Controllers\Manage\BlogManagementController;
@@ -386,6 +388,16 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/lessons/{slug}/present', LessonPresentController::class)
         ->where('slug', '[a-z0-9-]+')
         ->name('lessons.present');
+
+    Route::post('/lessons/{slug}/rating', LessonRatingController::class)
+        ->middleware([\App\Http\Middleware\EnsureLessonRatingEnabled::class, 'auth', 'throttle:lessons.rate', 'impersonation.critical'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.rate');
+
+    Route::post('/lessons/{slug}/event', LessonEventController::class)
+        ->middleware('throttle:lessons.event')
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.event');
 
     Route::get('/matematika/{slug}', [MathsController::class, 'topic'])
         ->where('slug', '[a-z0-9-]+')

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -97,6 +98,14 @@ class Lesson extends Model
     public function grade(): BelongsTo
     {
         return $this->belongsTo(EducationGrade::class, 'grade_id');
+    }
+
+    /**
+     * @return HasMany<LessonRating, $this>
+     */
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(LessonRating::class);
     }
 
     /**

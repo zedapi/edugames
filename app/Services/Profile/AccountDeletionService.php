@@ -94,6 +94,7 @@ class AccountDeletionService
         'blog_post_reactions' => 'user_id',
         'ai_material_attempts' => 'user_id',
         'education_topics' => 'user_id',
+        'lesson_ratings' => 'user_id',
     ];
 
     public function __construct(

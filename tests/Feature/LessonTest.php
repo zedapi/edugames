@@ -112,8 +112,10 @@ it('creates the lessons table with its indexes and never rolls it back', functio
         ->and(Schema::hasTable('lessons'))->toBeTrue();
 });
 
-it('keeps the section closed and four slides open by default', function (): void {
-    expect(lessonsConfigured(['LESSONS_ENABLED' => null, 'LESSONS_OPEN_SLIDES' => null]))->toBe(['enabled' => false, 'open_slides' => 4]);
+it('keeps the section and the rating closed and four slides open by default', function (): void {
+    expect(lessonsConfigured(['LESSONS_ENABLED' => null, 'LESSONS_OPEN_SLIDES' => null, 'LESSONS_RATING_ENABLED' => null]))
+        ->toBe(['enabled' => false, 'open_slides' => 4, 'rating_enabled' => false])
+        ->and(lessonsConfigured(['LESSONS_RATING_ENABLED' => 'true'])['rating_enabled'])->toBeTrue();
 });
 
 it('keeps the open slides between one and eight', function (string $value, int $open): void {

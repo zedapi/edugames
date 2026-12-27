@@ -6,12 +6,14 @@ use App\Models\AdminAuditLog;
 use App\Models\EducationSubject;
 use App\Models\Lesson;
 use App\Models\User;
+use App\Services\Lessons\LessonRatings;
 use App\Services\Lessons\LessonValidator;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
@@ -79,7 +81,7 @@ it('has no page or button that creates, edits or deletes a lesson', function ():
     $page = Livewire::test(ListLessons::class);
     $names = collect($page->instance()->getTable()->getFlatActions())->keys()->sort()->values()->all();
 
-    expect($names)->toBe(['page', 'present', 'publish', 'withdraw'])
+    expect($names)->toBe(['comments', 'page', 'present', 'publish', 'withdraw'])
         ->and($page->instance()->getTable()->getFlatBulkActions())->toBe([]);
     expect($superadmin->can('delete', $lesson))->toBeFalse();
 });
@@ -196,6 +198,89 @@ it('withdraws an open lesson', function (): void {
         ->assertTableActionHidden('withdraw', $lesson);
 
     expect($lesson->fresh()->status)->toBe(Lesson::STATUS_WITHDRAWN);
+});
+
+function lessonVote(Lesson $lesson, int $stars, ?string $comment = null): User
+{
+    $user = User::factory()->create();
+    app(LessonRatings::class)->store($user, $lesson, $stars, $comment);
+
+    return $user;
+}
+
+it('shows the average with the votes and the counters of the last thirty days', function (): void {
+    $this->travelTo('2026-12-27 12:00:00');
+    $rated = StoredLesson::published('ochiq');
+    $silent = StoredLesson::published('jim');
+    lessonVote($rated, 5);
+    lessonVote($rated, 4);
+
+    foreach ([['2026-12-27', 'present', 7], ['2026-11-28', 'present', 5], ['2026-11-27', 'present', 100], ['2026-12-01', 'print', 3]] as [$day, $metric, $total]) {
+        DB::table('lesson_daily_stats')->insert(['stat_date' => $day, 'lesson_id' => $rated->getKey(), 'metric' => $metric, 'total' => $total]);
+    }
+
+    lessonPanel();
+    $page = Livewire::test(ListLessons::class)
+        ->assertSee('Oxirgi 30 kun')
+        ->assertTableColumnFormattedStateSet('ratings_avg_stars', '4.5 (2 ta baho)', $rated)
+        ->assertTableColumnStateSet('ratings_avg_stars', null, $silent);
+
+    foreach (['present' => 12, 'lock' => 0, 'unlock' => 0, 'finish' => 0, 'game' => 0, 'print' => 3] as $metric => $total) {
+        $page->assertTableColumnStateSet('recent_'.$metric, $total, $rated)
+            ->assertTableColumnStateSet('recent_'.$metric, 0, $silent);
+    }
+
+    $page->sortTable('recent_present', 'desc')->assertCanSeeTableRecords([$rated, $silent], inOrder: true)
+        ->sortTable('ratings_avg_stars')->assertCanSeeTableRecords([$silent, $rated], inOrder: true);
+});
+
+it('lists the comments of one lesson as plain text, without their author', function (): void {
+    $lesson = StoredLesson::published('ochiq');
+    $other = StoredLesson::published('boshqa');
+    $author = lessonVote($lesson, 2, '<img src=x onerror=alert(1)> qiyin');
+    lessonVote($lesson, 5);
+    lessonVote($other, 3, 'boshqa-dars-izohi');
+    $silent = StoredLesson::published('jim');
+    lessonVote($silent, 4);
+    lessonPanel();
+
+    Livewire::test(ListLessons::class)
+        ->assertTableActionHidden('comments', $silent)
+        ->mountAction(TestAction::make('comments')->table($lesson))
+        ->assertMountedActionModalSee(['"Sinov darsi" darsiga izohlar', '<img src=x onerror=alert(1)> qiyin'])
+        ->assertMountedActionModalDontSeeHtml('<img src=x')
+        ->assertMountedActionModalDontSee([$author->name, $author->email, 'boshqa-dars-izohi']);
+});
+
+it('closes the comments to a person who lost the permission with the page open', function (): void {
+    $lesson = StoredLesson::published('ochiq');
+    lessonVote($lesson, 2, 'qiyin');
+    $editor = lessonPanel();
+    $page = Livewire::test(ListLessons::class)->assertTableActionVisible('comments', $lesson);
+
+    $editor->revokePermissionTo(config('admin.permissions.content_manage'));
+
+    $page->call('mountAction', 'comments', [], ['table' => true, 'recordKey' => (string) $lesson->getKey()])->assertForbidden();
+});
+
+it('asks the database the same number of questions for one lesson and for eight', function (): void {
+    lessonPanel();
+    $count = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(ListLessons::class)->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    lessonVote(StoredLesson::published('dars-0'), 4, 'izoh');
+    $count();
+    $one = $count();
+
+    foreach (range(1, 7) as $number) {
+        lessonVote(StoredLesson::published('dars-'.$number), 4, 'izoh');
+    }
+
+    expect($count())->toBe($one);
 });
 
 it('has a name for each lesson event of the journal', function (string $locale): void {

@@ -96,6 +96,7 @@ return [
             'published_at' => 'Birinchi ochilgan',
             'updated_at' => 'Yangilangan',
             'source' => 'Manba',
+            'rating' => 'Baho',
             'digest' => 'Fayl belgisi',
         ],
         'statuses' => [
@@ -106,6 +107,7 @@ return [
         'actions' => [
             'page' => 'Dars sahifasi',
             'present' => 'Taqdimot',
+            'comments' => 'Izohlar',
             'publish' => 'Ochish',
             'withdraw' => 'Olib qo\'yish',
         ],
@@ -118,6 +120,23 @@ return [
         'notifications' => [
             'published' => 'Dars ochildi',
             'withdrawn' => 'Dars olib qo\'yildi',
+        ],
+        'rating' => [
+            'average' => ':average (:votes ta baho)',
+            'comments_title' => '":title" darsiga izohlar',
+            'comments_body' => 'Eng yangi izohlar, ko\'pi bilan :count ta. Ular saytda ko\'rinmaydi.',
+            'comment' => 'Izoh',
+            'date' => 'Sana',
+            'close' => 'Yopish',
+        ],
+        'recent' => [
+            'title' => 'Oxirgi :days kun',
+            'present' => 'Taqdimot',
+            'lock' => 'Qulf',
+            'unlock' => 'Obuna tugmasi',
+            'finish' => 'Tugatilgan',
+            'game' => 'O\'yin',
+            'print' => 'Chop etish',
         ],
         'refusals' => [
             'already_published' => 'Bu dars allaqachon ochiq.',
