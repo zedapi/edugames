@@ -12,7 +12,9 @@
     $inviteToken = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($inviteToken ?? request()->query('invite', '')));
     $mainUrl = route('games.online', ['locale' => app()->getLocale()]);
     $watchPageUrl = route('games.online.watch', ['locale' => app()->getLocale()]);
-    $loginUrl = route('login', ['locale' => app()->getLocale()]);
+    $loginUrl = $isSpectatorMode
+        ? route('login', ['locale' => app()->getLocale()])
+        : route('games.guest-gate.login', ['locale' => app()->getLocale(), 'path' => route('games.online', ['locale' => app()->getLocale()], false)]);
     $onlineJsTranslations = \Illuminate\Support\Facades\Lang::get('online-game.js');
     $publicRoomsEnabled = (bool) config('edugames.game_online.public_rooms_enabled', false);
     $publicRoomsCopy = [];

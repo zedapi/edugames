@@ -53,7 +53,7 @@
     ];
     $ctas = match ($state) {
         'paid' => [
-            ['label' => __('billing.result.cta_dashboard'), 'href' => \App\Support\Localization::path('/dashboard'), 'primary' => true, 'icon' => 'sparkles'],
+            ['label' => __('home.hero.dashboard_cta'), 'href' => \App\Support\Localization::path('/dashboard'), 'primary' => true, 'icon' => 'sparkles'],
             ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'primary' => false, 'icon' => 'clipboard-list'],
         ],
         'withheld', 'licence_deferred' => [

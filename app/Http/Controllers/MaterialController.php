@@ -260,6 +260,7 @@ class MaterialController extends Controller
                 ? $this->savedMaterials->mapPublicDetail($record)
                 : $this->savedMaterials->mapDetail($record),
             'sharedView' => $sharedView,
+            'sharedBackPath' => $request->routeIs('materials.public.show') ? '/materials/public' : '/',
         ];
 
         return match ($record->item_type) {

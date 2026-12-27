@@ -4,14 +4,14 @@
     $locale = app()->getLocale();
     $contactEmail = __('legal.contact_email');
     $registrationEnabled = app(\App\Services\Auth\RegistrationAvailability::class)->enabled();
-    $registrationTargetUrl = $registrationEnabled
-        ? route('register', ['locale' => $locale])
-        : route('login', ['locale' => $locale]);
+    $guestGateRoute = $registrationEnabled ? 'games.guest-gate.register' : 'games.guest-gate.login';
+    $materialUrl = static fn (string $routeName): string => auth()->check()
+        ? route($routeName, ['locale' => $locale])
+        : route($guestGateRoute, ['locale' => $locale, 'path' => route($routeName, ['locale' => $locale], false)]);
     $heroPrimaryLabel = __('home.hero.material_cta');
     $heroGamesLabel = __('home.hero.games_cta');
-    $heroPrimaryUrl = auth()->check()
-        ? route('materials.crossword.create', ['locale' => $locale])
-        : $registrationTargetUrl;
+    $materialsUrl = $materialUrl('materials.index');
+    $heroPrimaryUrl = $materialsUrl;
     $heroSecondaryUrl = route('games.index', ['locale' => $locale]);
     $homepageImage = static function (string $path): array {
         $normalizedPath = ltrim(trim($path), '/');
@@ -46,15 +46,12 @@
             'description' => __((string) ($game['description'] ?? 'games.page_subtitle')),
             'image' => $homepageImage((string) ($game['image'] ?? 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp')),
             'url' => route(
-                (string) ($game['route_name'] ?? 'games.index'),
+                \App\Support\GameCatalogRoutes::routeName($game, auth()->check()),
                 ['locale' => $locale, ...((array) ($game['route_params'] ?? []))],
             ),
         ])
         ->values()
         ->all();
-    $materialsUrl = auth()->check()
-        ? Localization::path('/materials', $locale)
-        : $registrationTargetUrl;
     $cardTitleClass = 'min-w-0 hyphens-auto break-words text-lg font-semibold leading-7 text-gray-900 dark:text-white';
     $cardTextClass = 'mt-3 min-h-12 flex-1 text-sm leading-6 text-gray-500 dark:text-gray-400';
     $cardActionClass = 'mt-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-4 text-center text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900';
@@ -62,9 +59,6 @@
     $sectionHeaderClass = 'dashboard-page-heading';
     $sectionTextClass = 'dashboard-page-subtitle';
     $iconToneClass = 'bg-brand-50 text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-200 dark:ring-brand-500/20';
-    $materialUrl = static fn (string $routeName): string => auth()->check()
-        ? route($routeName, ['locale' => $locale])
-        : $registrationTargetUrl;
     $materialTools = [
         [
             'title' => __('home.materials.crossword_title'),
@@ -91,7 +85,7 @@
     $productCards = [
         ['key' => 'games', 'image' => $homepageImage('images/home/products/7a1ab5b7-bbb6-5354-b773-cc826b378eba.webp'), 'url' => route('games.index', ['locale' => $locale])],
         ['key' => 'materials', 'image' => $homepageImage('images/home/products/0e4a1082-eef8-58a3-83b3-d32f59f9ef4a.webp'), 'url' => $materialsUrl],
-        ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => route('games.online-quiz.hub', ['locale' => $locale])],
+        ['key' => 'quiz', 'image' => $homepageImage('images/home/products/035057a5-7222-58d8-bf04-8dd2c46cb62a.webp'), 'url' => \App\Support\GameCatalogRoutes::path('online_quiz', $locale, auth()->check())],
         ['key' => 'videos', 'image' => $homepageImage('images/home/products/e05e4bff-71c6-5a7c-9187-22980e44209e.webp'), 'url' => route('videos.index', ['locale' => $locale])],
         ['key' => 'blog', 'image' => $homepageImage('images/home/products/ef605c16-f943-598b-bc80-5306fa08d43f.webp'), 'url' => route('blog.index', ['locale' => $locale])],
         ['key' => 'pricing', 'image' => $homepageImage('images/home/products/e66f544d-c76e-5ae9-abbe-2f1c246084dd.webp'), 'url' => route('pricing.index', ['locale' => $locale])],
@@ -109,7 +103,7 @@
     $resourceCards = [
         ['key' => 'videos', 'image' => $homepageImage('images/home/resources/6cfa2d9c-9bc6-5a06-921e-e1a7fa3e9b79.webp'), 'url' => route('videos.index', ['locale' => $locale])],
         ['key' => 'blog', 'image' => $homepageImage('images/home/resources/a2925ccc-547c-57cf-b974-6892c97d1f9a.webp'), 'url' => route('blog.index', ['locale' => $locale])],
-        ['key' => 'faq', 'image' => $homepageImage('images/home/resources/5f762d0f-c576-5843-a7ad-2b49badf746d.webp'), 'url' => Localization::path('/', $locale).'#faq'],
+        ['key' => 'faq', 'image' => $homepageImage('images/home/resources/5f762d0f-c576-5843-a7ad-2b49badf746d.webp'), 'url' => route('faq.show', ['locale' => $locale])],
     ];
     $faqItems = collect(['audience', 'difference', 'start', 'pricing', 'devices'])
         ->map(fn (string $key): array => [
@@ -120,14 +114,14 @@
     $platformLinks = [
         ['label' => __('home.footer.columns.platform.links.about'), 'href' => route('about.show', ['locale' => $locale])],
         ['label' => __('home.footer.columns.platform.links.free_games'), 'href' => Localization::path('/games', $locale)],
-        ['label' => __('home.footer.columns.platform.links.materials'), 'href' => Localization::path('/materials', $locale)],
+        ['label' => __('home.footer.columns.platform.links.materials'), 'href' => Localization::path(auth()->check() ? '/materials' : '/materials/public', $locale)],
         ['label' => __('home.footer.columns.platform.links.pricing'), 'href' => route('pricing.index', ['locale' => $locale])],
     ];
     $supportLinks = [
         ['label' => __('home.footer.columns.support.links.contact'), 'href' => route('contact.show', ['locale' => $locale])],
         ['label' => __('home.footer.columns.support.links.blog'), 'href' => route('blog.index', ['locale' => $locale])],
         ['label' => __('home.footer.columns.support.links.videos'), 'href' => route('videos.index', ['locale' => $locale])],
-        ['label' => __('home.footer.columns.support.links.helpdesk'), 'href' => Localization::path('/support', $locale)],
+        ['label' => __('home.footer.columns.support.links.helpdesk'), 'href' => auth()->check() ? Localization::path('/support', $locale) : route('contact.show', ['locale' => $locale])],
         ['label' => __('home.footer.columns.support.links.faq'), 'href' => route('faq.show', ['locale' => $locale])],
     ];
     $socialLinks = collect(['telegram', 'instagram', 'facebook', 'youtube', 'x'])
@@ -148,7 +142,7 @@
         ->filter()
         ->values()
         ->all();
-    $onlineGameUrl = route('games.tug-of-war.hub', ['locale' => $locale]);
+    $onlineGameUrl = route('games.online', ['locale' => $locale]);
     $onlineIllustration = $homepageImage('images/home/a439c9a9-8313-5770-99ae-8474940e5701.webp');
     $onlinePreviewVideo = \App\Support\MediaAsset::url('home/online-preview.mp4');
     $onlinePreviewPoster = asset('images/home/online-preview-poster.webp');
@@ -316,8 +310,8 @@
                 </nav>
             @endif
             <div class="mt-6 flex justify-center">
-                <a href="{{ $homeCards['daily'] ? $heroSecondaryUrl : $onlineGameUrl }}" class="inline-flex{{ $homeCards['daily'] ? ' min-h-11' : '' }} items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
-                    {{ $homeCards['daily'] ? __('home.cards.all_games') : __('home.subjects.cta') }}
+                <a href="{{ $heroSecondaryUrl }}" class="inline-flex{{ $homeCards['daily'] ? ' min-h-11' : '' }} items-center gap-2 rounded-[10px] bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
+                    {{ __('home.cards.all_games') }}
                     <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
                 </a>
             </div>

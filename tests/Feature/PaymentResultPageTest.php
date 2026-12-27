@@ -43,7 +43,8 @@ it('shows a success result when the returned intent is paid', function (): void 
         ->get(resultUrl($intent->public_id))
         ->assertOk()
         ->assertSee(__('billing.result.paid.title'))
-        ->assertSee(__('billing.result.cta_dashboard'));
+        ->assertSee(__('home.hero.dashboard_cta'))
+        ->assertDontSee(__('billing.result.cta_dashboard'));
 });
 
 it('lists the unlocked game sets with the same monthly copy as the pricing page', function (): void {

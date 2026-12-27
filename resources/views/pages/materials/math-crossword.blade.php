@@ -32,7 +32,7 @@
         'solved' => __('materials.crossword_solved'),
         'examplesCount' => __('materials.examples_count', ['count' => ':count']),
     ];
-    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? '/' : '/materials/saved') : '/materials');
+    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? $sharedBackPath : '/materials/saved') : '/materials');
 @endphp
 
 @section('content')

@@ -3,6 +3,10 @@
 @php
     $currentUser = $currentUser ?? null;
     $isAuthenticated = (bool) $currentUser;
+    $keepsRememberedSubject = $prefillSubjectId > 0 && $joinPin === '';
+    $loginUrl = $joinOnly || $keepsRememberedSubject
+        ? route('login', ['locale' => app()->getLocale()])
+        : route('games.guest-gate.login', ['locale' => app()->getLocale(), 'path' => route('games.online-quiz.live', ['locale' => app()->getLocale()], false)]);
 @endphp
 
 @push('head')
@@ -19,7 +23,7 @@
             isAuthenticated: @json($isAuthenticated),
             username: @json((string) ($currentUser['username'] ?? $currentUser['name'] ?? ''), \App\Support\Json::SCRIPT),
             userId: @json((int) ($currentUser['id'] ?? 0)),
-            loginUrl: @json(route('login', ['locale' => app()->getLocale()]), \App\Support\Json::SCRIPT),
+            loginUrl: @json($loginUrl, \App\Support\Json::SCRIPT),
             homeUrl: @json($homeUrl, \App\Support\Json::SCRIPT),
             roomUrl: @json($roomUrl, \App\Support\Json::SCRIPT),
             hostUrl: @json($hostUrl, \App\Support\Json::SCRIPT),
@@ -124,7 +128,7 @@
                                             <x-menu.icon name="lock" class="oq-icon" aria-hidden="true" />
                                             {{ __('online-quiz.live.auth_required') }}
                                         </span>
-                                        <a href="{{ route('login', ['locale' => app()->getLocale()]) }}">{{ __('auth.sign_in') }}</a>
+                                        <a href="{{ $loginUrl }}">{{ __('auth.sign_in') }}</a>
                                     </div>
                                 @endunless
 
