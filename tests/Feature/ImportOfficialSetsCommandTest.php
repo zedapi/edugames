@@ -849,21 +849,21 @@ it('gives every language its previews from the one shared covers directory', fun
         ->and($covers->every(fn (string $cover): bool => is_file(base_path('database/official-sets/'.$cover))))->toBeTrue()
         ->and(glob(base_path("database/official-sets/{$language}/covers/*")))->toBe([]);
 })->with([
-    'en' => ['en', 38],
+    'en' => ['en', 41],
     'ru' => ['ru', 38],
     'de' => ['de', 38],
     'es' => ['es', 38],
     'uz' => ['uz', 9],
 ]);
 
-it('ships exactly one valid shared cover file per declared cover, 52 in all', function (): void {
+it('ships exactly one valid shared cover file per declared cover, 55 in all', function (): void {
     $files = glob(base_path('database/official-sets/covers/*.webp'));
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
     expect($declared)->toHaveCount(272)
-        ->and($declared->filter())->toHaveCount(161)
-        ->and($files)->toHaveCount(52)
+        ->and($declared->filter())->toHaveCount(164)
+        ->and($files)->toHaveCount(55)
         ->and($declared->filter()->unique()->sort()->values()->all())
         ->toBe(collect($files)->map(fn (string $file): string => 'covers/'.basename($file))->sort()->values()->all());
 
@@ -889,7 +889,7 @@ it('ships one unique 16:9 WebP preview for every English set that names one', fu
     $hashes = [];
 
     expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(74)
-        ->and($files)->toHaveCount(38);
+        ->and($files)->toHaveCount(41);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
@@ -905,6 +905,23 @@ it('ships one unique 16:9 WebP preview for every English set that names one', fu
 
     expect($hashes)->toBe(array_unique($hashes));
 });
+
+it('gives every board of a language a cover of its own', function (string $language, int $boards): void {
+    $covers = collect(glob(base_path("database/official-sets/{$language}/*.json")))
+        ->mapWithKeys(fn (string $file): array => [basename($file) => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)])
+        ->where('game_key', GameContentService::GAME_JEOPARDY)
+        ->map(fn (array $set): ?string => $set['cover'] ?? null);
+
+    expect($covers)->toHaveCount($boards)
+        ->and($covers->reject(fn (?string $cover): bool => is_string($cover) && $cover !== '')->keys()->all())->toBe([])
+        ->and($covers->duplicates()->all())->toBe([]);
+})->with([
+    'en' => ['en', 10],
+    'ru' => ['ru', 7],
+    'de' => ['de', 7],
+    'es' => ['es', 7],
+    'uz' => ['uz', 9],
+]);
 
 it('mirrors the English set matrix in every other language', function (string $language): void {
     $englishOnly = [
@@ -1272,7 +1289,7 @@ it('keeps the content hash of a set without option pictures exactly as it was', 
 })->with([
     'without a cover' => ['en-odd-one-out-easy-01', '050742d10e905b6133b72f7606ce292fb07378d3e6fe5b602669f8407882cd02'],
     'with a cover' => ['en-vocab-animals-a1', 'e8ec611692771132119baf70a7792f9cd5008cd68bd1a2b822b44fae16065ac3'],
-    'a board' => ['en-vocab-everyday-board-a1', 'a1c37ee4b5bc0fd419098e8b62a72ce620932c4d20ef4016882977f9ea05ba95'],
+    'a board' => ['en-vocab-everyday-board-a1', '297ba0d9355dcee5931a1d24f4c07f673442202373e9feba7659fcddf584676b'],
     'a board with a cover' => ['math-en-algebra-basics-hard', 'b42da9da3282e4edca331e93af3e36f544d3291e8c5f7748e21ee73821c93b54'],
 ]);
 
@@ -1901,14 +1918,17 @@ it('imports the six committed Uzbek picture boards and shows their pictures and 
 
         $this->get('/uz/games/jeopardy/'.$set->uuid)->assertOk();
         $shown = collect($this->getJson('/uz/games/jeopardy/'.$set->uuid.'/board')->assertOk()->json('questions'));
+        $this->get($shown->firstWhere('type', 'image')['imageUrl'])->assertOk();
 
         expect($declared->whereNotNull('image')->count())->toBeGreaterThanOrEqual(14, basename($file))
+            ->and($set->cover_media_id)->not->toBeNull(basename($file))
             ->and($shown->map(fn (array $question): array => [$question['type'], $question['caption'] ?: $question['content'], $question['answer'], isset($question['imageUrl'])])->all())
             ->toBe($declared->map(fn (array $question): array => [isset($question['image']) ? 'image' : 'text', $question['prompt'], $question['answer'], isset($question['image'])])->all())
             ->and($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
     }
 
-    expect(MediaAsset::query()->where('kind', GameContentService::QUESTION_IMAGE_KIND)->count())->toBe($pictures);
+    expect($pictures)->toBe(116)
+        ->and(MediaAsset::query()->where('kind', GameContentService::QUESTION_IMAGE_KIND)->count())->toBe($pictures);
 });
 
 it('carries the prompt of a pictured board question into the other games and the pages of the set', function (): void {

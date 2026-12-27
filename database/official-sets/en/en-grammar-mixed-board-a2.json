@@ -12,6 +12,7 @@
   ],
   "level": "medium",
   "cefr": "A2",
+  "cover": "covers/en-board-grammar-mixed.webp",
   "board_rows": 4,
   "point_step": 100,
   "categories": [

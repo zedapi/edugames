@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,9 @@ import { SETS } from './picture-sets/questions.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../database/official-sets');
 const check = process.argv.includes('--check');
-const drawAll = process.argv.includes('--draw');
+const draw = process.argv.find((arg) => /^--draw(=|$)/.test(arg));
+const only = draw?.includes('=') ? draw.slice('--draw='.length).split(',') : null;
+const manifestFile = path.join(here, 'picture-sets/drawn.json');
 
 const OBJECTS = { apple: [248, 300], bag: [480, 622], ball: [420, 408], banana: [420, 326], book: [279, 420], bus: [480, 224], notebook: [336, 420], pencil: [409, 420], pizza: [420, 415], scale: [480, 352] };
 const INK = '#101828';
@@ -245,6 +248,21 @@ const boards = BOARDS.map((set) => {
 });
 const built = [...sets, ...boards];
 
+const sha = (contents) => createHash('sha256').update(contents).digest('hex');
+const artHashes = Object.fromEntries(Object.keys(OBJECTS).map((name) => [name, sha(readFileSync(path.join(here, 'picture-sets/objects', `${name}.webp`)))]));
+const fontHash = sha(readFileSync(path.join(here, 'picture-sets/outfit.woff2')));
+const pictures = built.flatMap(({ set, questions }) => questions.filter(({ scene }) => scene).map(({ name, scene }) => {
+    const svg = image(set, scene, 960, 600);
+    return { set, name, svg, file: path.join(root, 'pictures', name), scene: sha(fontHash + svg.replace(/@(\w+)@/g, (_, art) => artHashes[art])) };
+}));
+const drawn = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
+const isDrawn = ({ name, file, scene }) => drawn[name]?.scene === scene && existsSync(file) && drawn[name].file === sha(readFileSync(file));
+const unknown = (only ?? []).filter((source) => !built.some(({ set }) => set.source === source));
+
+if (unknown.length > 0) {
+    throw new Error(`--draw knows no set named ${unknown.join(', ')}`);
+}
+
 if (check) {
     const stale = built.filter(({ file, json }) => {
         try {
@@ -253,14 +271,22 @@ if (check) {
             return true;
         }
     });
-    stale.forEach(({ file }) => console.log(`differs: ${path.relative(process.cwd(), file)}`));
-    process.exit(stale.length === 0 ? 0 : 1);
+    const named = new Set(pictures.map(({ name }) => name));
+    const wrong = [
+        ...stale.map(({ file }) => file),
+        ...pictures.filter((picture) => !isDrawn(picture)).map(({ file }) => file),
+        ...Object.keys(drawn).filter((name) => !named.has(name)).map((name) => path.join(root, 'pictures', name)),
+    ];
+    wrong.forEach((file) => console.log(`differs: ${path.relative(process.cwd(), file)}`));
+    process.exit(wrong.length === 0 ? 0 : 1);
 }
 
 mkdirSync(path.join(root, 'uz'), { recursive: true });
 built.forEach(({ file, json }) => writeFileSync(file, json));
 
-if (drawAll) {
+const due = draw ? pictures.filter((picture) => (only === null || only.includes(picture.set.source)) && !isDrawn(picture)) : [];
+
+if (due.length > 0) {
     const app = process.env.PLAYWRIGHT_ROOT ?? path.resolve(here, '..');
     const { chromium } = createRequire(path.join(app, 'package.json'))('playwright');
     const inline = (file, type) => `data:${type};base64,${readFileSync(path.join(here, 'picture-sets', file)).toString('base64')}`;
@@ -268,14 +294,13 @@ if (drawAll) {
     const font = inline('outfit.woff2', 'font/woff2');
     const browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
-    let bytes = 0;
-    await Promise.all(built.map(async ({ set, questions }) => {
+    await Promise.all(built.map(async ({ set }) => {
         const page = await context.newPage();
         const cdp = await context.newCDPSession(page);
         await page.setContent(`<style>@font-face{font-family:Outfit;src:url(${font});font-weight:100 900}body{margin:0;font:700 20px Outfit}svg{display:block}svg text{font-family:Outfit;font-weight:700}</style><div id="s">0</div>`);
         await page.evaluate(() => document.fonts.load('700 20px Outfit'));
-        for (const question of questions.filter(({ scene }) => scene)) {
-            const svg = image(set, question.scene, 960, 600).replace(/@(\w+)@/g, (_, name) => art[name]);
+        for (const picture of due.filter((one) => one.set === set)) {
+            const svg = picture.svg.replace(/@(\w+)@/g, (_, name) => art[name]);
             await page.evaluate(async (html) => {
                 document.getElementById('s').innerHTML = html;
                 await Promise.all([...document.querySelectorAll('image')].map((node) => {
@@ -293,12 +318,17 @@ if (drawAll) {
                     break;
                 }
             }
-            bytes += contents.length;
-            writeFileSync(path.join(root, 'pictures', question.name), contents);
+            writeFileSync(picture.file, contents);
+            drawn[picture.name] = { scene: picture.scene, file: sha(contents) };
         }
     }));
     await browser.close();
-    console.log(`${built.flatMap(({ questions }) => questions).filter(({ scene }) => scene).length} pictures, ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+}
+
+if (draw) {
+    console.log(`${due.length} pictures drawn`);
+    const kept = pictures.map(({ name }) => name).filter((name) => drawn[name]).sort();
+    writeFileSync(manifestFile, `${JSON.stringify(Object.fromEntries(kept.map((name) => [name, drawn[name]])), null, 2)}\n`);
 }
 
 console.log(built.map(({ set, questions }) => `${set.source}: ${questions.length}`).join('\n'));

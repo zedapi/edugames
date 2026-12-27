@@ -33,8 +33,10 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 `uz/math-uz-picture-counting`, `-shop`, `-scale`, `-bus-clock` and `-pizza` are tug-of-war sets of 20 questions, each drawn from its own numbers.
 
 - `scripts/build-picture-sets.mjs` writes the five JSON files and their 100 `pictures/math-uz-*.webp` from `scripts/picture-sets/questions.mjs`, never by hand. Three pairs of the pictures are the same drawing and are uploaded once.
-- `node scripts/build-picture-sets.mjs` writes the JSON. With `--check` it writes nothing, compares the JSON only and exits non-zero if a committed file differs. With `--draw` it also renders the pictures and needs Playwright.
-- The pictures are not byte-stable between browser versions: a redraw changes their hashes and the next import reports `update`.
+- `node scripts/build-picture-sets.mjs` writes the JSON. With `--draw` it also draws the pictures whose scene has changed, which needs Playwright; `--draw=<source>,<source>` draws only those sets.
+- `scripts/picture-sets/drawn.json` is written by `--draw` and records, for every picture, the hash of the scene it was drawn from and the SHA-256 of the file. A change to a number, to the drawing code, to an object or to the font changes the scene hash.
+- `node scripts/build-picture-sets.mjs --check` writes nothing and exits non-zero if a JSON file, a scene or a picture differs from what is committed.
+- The pictures are not byte-stable between browser versions: a redraw can change their hashes, and the next import then reports `update`. A picture whose scene is unchanged is therefore not drawn again, unless its file is missing or altered.
 - The font in the pictures, Outfit, is under the SIL Open Font License (`scripts/picture-sets/OFL.txt`).
 - They carry no cover, are indexed and are ranked.
 
@@ -86,8 +88,12 @@ Edit the file and re-import it; do not edit the set in the builder.
 
 - `php artisan content:import-official-sets database/official-sets/<lang>` prints the plan, including the owner, and writes nothing. Run it once per language directory.
 - Always do this dry run first and read its table before writing anything.
-- On the first import of the home page card sets, the 67 files listed in `added` of `home-card-pools.json` must show `create` (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`) and every other file `unchanged`.
-- If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the 67 files one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`, with the sources taken from `added`; dry-run each file, then run it again with `--apply`.
+- The plan of this version must show, on a site that already holds the earlier files:
+  - `create` for six files: `uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts`;
+  - `update`, once, for 14 files that gained a cover: the 11 `math-<lang>-arithmetic-board-*` files and `en/en-vocab-everyday-board-a1`, `en/en-vocab-word-power-board-a2` and `en/en-grammar-mixed-board-a2`;
+  - `unchanged` for every other file.
+- On a site without the home page card sets, the 67 files listed in `added` of `home-card-pools.json` show `create` too (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`), the 11 arithmetic boards among them.
+- If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the files you want one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`; dry-run each file, then run it again with `--apply`.
 - Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.
 - Any invalid file aborts the whole batch.
 - `--apply` holds a lock for up to an hour, so a second run is refused while one is going. A run that was killed leaves the lock behind until it expires.
@@ -110,7 +116,7 @@ Edit the file and re-import it; do not edit the set in the builder.
   ```
 
   and the same for `-shop`, `-scale`, `-bus-clock` and `-pizza`.
-- Import the six Uzbek picture boards the same way, one file at a time from `math-uz-picture-board-shop.json` on, with 60 seconds between files. The 11 `math-<lang>-arithmetic-board-*` files show `update` once, because they gained a cover.
+- Import the six Uzbek picture boards the same way, one file at a time from `math-uz-picture-board-shop.json` on, with 60 seconds between files.
 - A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production
