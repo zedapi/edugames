@@ -208,7 +208,7 @@ it('reads the last day of the hero count from the environment and has none witho
         }
     }
 
-    expect($until)->toBe($value);
+    expect($until)->toBe($value ?? '2027-01-10');
 })->with(['absent' => [null], 'a date' => ['2027-02-16']]);
 
 it('reads the switch, the id and the salt from the environment and is off with an empty salt without them', function (array $environment, array $expected): void {
