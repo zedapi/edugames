@@ -62,8 +62,8 @@ export function countHeroPresses(hero) {
         }
     }, { capture: true });
 
-    field?.addEventListener('keydown', ({ key }) => {
-        if (key === 'Enter' && (hasQuery() || field.getAttribute('aria-activedescendant'))) {
+    field?.addEventListener('keydown', ({ key, repeat }) => {
+        if (key === 'Enter' && !repeat && (hasQuery() || field.getAttribute('aria-activedescendant'))) {
             count('search');
         }
     }, { capture: true });

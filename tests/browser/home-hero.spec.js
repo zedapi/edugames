@@ -94,6 +94,17 @@ async function open(page, { hero = 'de', width = 1440, height = 900, notice = fa
     }
 }
 
+const WAITING_GAME = new RegExp(`(${[...fixture.heroes.de.split('<template>')[1].split('</template>')[0].matchAll(/data-src="\/(images\/games\/[^"]+)-480\.webp"/g)].map(([, file]) => file).join('|')})-(320|480)\\.webp$`);
+
+function holdBack() {
+    let release = null;
+    const late = new Promise((done) => {
+        release = done;
+    });
+
+    return { release: () => release(), slow: (file) => (WAITING_GAME.test(file) ? late : null) };
+}
+
 const row = (page, name) => page.locator(`[data-turn-row="${name}"]`);
 const names = (page, name) => row(page, name).locator('.home-hero__card:not(.is-leaving)').evaluateAll((cards) => cards.map((card) => card.dataset.heroItem));
 const bar = (page, name) => row(page, name).locator('[data-turn-bar]');
@@ -292,6 +303,15 @@ test.describe('the hero of the home page', () => {
             }
         });
     }
+
+    test('gives the answers the room it made for a keyboard', async ({ page, context }) => {
+        await serve(context);
+        await open(page, { width: 320, height: 640 });
+        await page.locator('#home-hero-search-input').evaluate((node) => node.focus({ preventScroll: true }));
+        await page.keyboard.type('mathe');
+        await expect(page.locator('.home-hero [role="option"]')).toHaveCount(8);
+        expect((await page.locator('.home-hero .header-global-search__panel').boundingBox()).height).toBeGreaterThan(300);
+    });
 
     test('sends a search where Enter goes when the button is pressed', async ({ page, context }) => {
         await serve(context);
@@ -521,13 +541,9 @@ test.describe('the cards of the hero', () => {
     });
 
     test('answer an arrow within about a second while the pictures are late', async ({ page, context }) => {
-        let release = null;
-        const late = new Promise((done) => {
-            release = done;
-        });
-        const first = new Set([...fixture.heroes.de.split('<template>')[0].matchAll(/images\/games\/([^" ]+)-(?:320|480)\.webp/g)].map(([, name]) => name));
+        const { release, slow } = holdBack();
 
-        await serve(context, { slow: (file) => (/\/images\/games\/.+-(320|480)\.webp$/.test(file) && ![...first].some((name) => file.includes(name)) ? late : null) });
+        await serve(context, { slow });
         await open(page);
 
         const before = await names(page, 'games');
@@ -541,6 +557,76 @@ test.describe('the cards of the hero', () => {
         expect(await pictures.evaluateAll((nodes) => nodes.some((node) => node.naturalWidth > 0))).toBe(false);
         release();
         await expect.poll(() => pictures.evaluateAll((nodes) => nodes.every((node) => node.naturalWidth > 0))).toBe(true);
+    });
+
+    test('stay under the pointer that came while a picture was late', async ({ page, context }) => {
+        const { release, slow } = holdBack();
+
+        await serve(context, { slow });
+        await open(page);
+
+        const before = await names(page, 'games');
+
+        await seek(page, 'games', TURN_MS - 1);
+        await page.waitForTimeout(200);
+        await row(page, 'games').locator('.home-hero__label').hover();
+        await expect(page.locator('.home-hero')).toHaveClass(/is-held/);
+        release();
+        await page.waitForTimeout(700);
+        expect(await names(page, 'games')).toEqual(before);
+        await page.mouse.move(2, 2);
+        await expect.poll(() => names(page, 'games')).not.toEqual(before);
+    });
+
+    test('come with their pictures when the phone is turned while they are late', async ({ page, context }) => {
+        const { release, slow } = holdBack();
+
+        await serve(context, { slow });
+        await open(page, { width: 390, height: 844 });
+
+        const before = await names(page, 'games');
+
+        await seek(page, 'games', TURN_MS - 1);
+        await page.waitForTimeout(200);
+        await page.setViewportSize({ width: 844, height: 390 });
+        await expect.poll(() => names(page, 'games')).toHaveLength(3);
+        await page.evaluate(() => document.querySelector('[data-turn-row="games"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+        release();
+        await expect.poll(async () => (await names(page, 'games')).some((name) => before.includes(name))).toBe(false);
+        await settled(page);
+        await expect.poll(() => row(page, 'games').locator('.home-hero__card img').evaluateAll((pictures) => pictures.map((picture) => picture.naturalWidth > 0)), { timeout: 2000 }).toEqual([true, true, true]);
+    });
+
+    test('fill the places a new width has and leave none in a hidden one', async ({ page, context }) => {
+        await serve(context);
+        await open(page);
+
+        const wide = await names(page, 'games');
+
+        expect(wide).toHaveLength(3);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(() => names(page, 'games')).toEqual(wide.slice(0, 2));
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect.poll(() => names(page, 'games')).toEqual(wide);
+    });
+
+    test('open with Enter after a swipe that made no click', async ({ page, context }) => {
+        await serve(context);
+        await open(page);
+
+        const before = await names(page, 'games');
+        const card = await row(page, 'games').locator('.home-hero__card').first().boundingBox();
+        const label = await row(page, 'games').locator('.home-hero__label').boundingBox();
+
+        await page.mouse.move(card.x + card.width - 10, card.y + card.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(label.x + 5, label.y + 5, { steps: 4 });
+        await page.mouse.up();
+        await expect.poll(() => names(page, 'games')).not.toEqual(before);
+        await settled(page);
+        await row(page, 'games').locator('.home-hero__card').first().focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveTitle('elsewhere');
     });
 
     test('take a press in the middle of a turn to the new card only', async ({ page, context }) => {
@@ -594,6 +680,27 @@ test.describe('the cards of the hero', () => {
         expect(await page.evaluate(() => window.together)).toBe(3);
         expect(await running()).toBe(0);
         await context.close();
+    });
+
+    test('stop moving as soon as reduced motion is switched on', async ({ page, context }) => {
+        await serve(context);
+        await open(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+
+        const before = await names(page, 'games');
+
+        await page.evaluate(() => {
+            const list = document.querySelector('[data-turn-cards]');
+
+            window.together = 0;
+            new MutationObserver(() => {
+                window.together = Math.max(window.together, list.querySelectorAll('.home-hero__card').length);
+            }).observe(list, { childList: true, subtree: true });
+        });
+        await row(page, 'games').locator('[data-turn-arrow="1"]').click();
+        await expect.poll(() => names(page, 'games')).not.toEqual(before);
+        expect(await page.evaluate(() => window.together)).toBe(3);
+        await expect(page.locator('.home-hero__bell')).not.toHaveClass(/is-ringing/);
     });
 
     test('leave the first cards and both buttons without JavaScript', async ({ browser }) => {
@@ -651,6 +758,20 @@ test.describe('the count of presses', () => {
         await expect(page).toHaveTitle('elsewhere');
         await expect.poll(() => items(sent)).toEqual([['search']]);
         expect(faults).toEqual([]);
+    });
+
+    test('counts one search while Enter is held', async ({ page, context }) => {
+        const sent = [];
+
+        await serve(context, { sent });
+        await open(page, { query: '?count' });
+        await page.locator('#home-hero-search-input').fill('mathe');
+        await page.locator('#home-hero-search-input').evaluate((field) => {
+            [false, true, true].forEach((repeat) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })));
+        });
+        await expect(page).toHaveTitle('elsewhere');
+        await page.waitForTimeout(300);
+        expect(items(sent)).toEqual([['search']]);
     });
 
     test('sends a card at once when it opens beside the page', async ({ page, context }) => {

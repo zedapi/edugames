@@ -130,6 +130,8 @@ function createRow(node, { isHeld, onTurn }) {
         const coming = direction > 0 ? queue.splice(0, count) : queue.splice(-count);
         const leaving = turning.map((place) => place.firstElementChild);
 
+        coming.forEach(loadPicture);
+
         if (direction > 0) {
             firstPlace += count;
             queue.push(...leaving);
@@ -204,6 +206,9 @@ function createRow(node, { isHeld, onTurn }) {
     window.addEventListener('pointerup', ({ clientX }) => {
         if (start !== null && Math.abs(clientX - start) > SWIPE_PX) {
             isSwiped = true;
+            setTimeout(() => {
+                isSwiped = false;
+            });
             turnWhenReady(clientX < start ? 1 : -1);
         }
 
@@ -213,7 +218,6 @@ function createRow(node, { isHeld, onTurn }) {
         if (isSwiped) {
             event.preventDefault();
             event.stopPropagation();
-            isSwiped = false;
         }
     }, { capture: true });
 

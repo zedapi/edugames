@@ -2774,6 +2774,7 @@ window.headerGlobalSearch = (config = {}) => ({
     makeRoom() {
         if (config.fitsPage && this.roomBelowInput() < LEAST_PANEL_HEIGHT) {
             this.$root.scrollIntoView({ block: 'start' });
+            this.syncPanelPosition();
         }
     },
     syncPanelPosition() {
