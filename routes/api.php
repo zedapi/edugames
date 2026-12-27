@@ -5,6 +5,7 @@
 
 use App\Http\Controllers\Auth\UsernameSuggestionController;
 use App\Http\Controllers\Chess\ChessInternalController;
+use App\Http\Controllers\Live\LiveInternalController;
 use App\Http\Controllers\OnlineGameController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,4 +40,14 @@ Route::middleware(['chess.enabled', 'throttle:games.online.internal'])->prefix('
         ->name('chess.internal.standings');
 
     Route::post('/results', [ChessInternalController::class, 'store'])->name('chess.internal.results');
+});
+
+Route::middleware('throttle:live.internal')->prefix('/live/internal')->group(function (): void {
+    Route::get('/desired', [LiveInternalController::class, 'desired'])->name('live.internal.desired');
+
+    Route::post('/sessions/{session}/output', [LiveInternalController::class, 'output'])
+        ->where('session', '[0-9]{1,18}')
+        ->name('live.internal.output');
+
+    Route::post('/report', [LiveInternalController::class, 'report'])->name('live.internal.report');
 });

@@ -69,6 +69,7 @@ use App\Services\Auth\IpLocationService;
 use App\Services\Auth\LoginUserResolver;
 use App\Services\Games\ContentFreeze;
 use App\Services\Library\LibraryCdnReadMemo;
+use App\Services\Live\LiveSupervisorClient;
 use App\Services\Materials\AiGenerationConfig;
 use App\Services\Materials\AiGenerationMeter;
 use App\Services\Materials\AiMaterialAttemptState;
@@ -601,6 +602,14 @@ class AppServiceProvider extends ServiceProvider
             $route = (string) ($request->route()?->getName() ?: 'internal');
 
             return $this->apiLimit('games.online.internal|'.$route.'|'.$ip, 1, 600);
+        });
+
+        RateLimiter::for('live.internal', function (Request $request) {
+            $ip = $request->ip() ?: 'unknown';
+            $route = (string) ($request->route()?->getName() ?: 'internal');
+            $caller = app(LiveSupervisorClient::class)->hasValidSecret($request) ? 'supervisor' : 'unknown';
+
+            return $this->apiLimit('live.internal|'.$route.'|'.$caller.'|'.$ip, 1, 300);
         });
 
         foreach (['token', 'bot-games', 'lessons', 'report', 'blocks'] as $chessBucket) {

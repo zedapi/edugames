@@ -29,6 +29,7 @@ $permissions = [
     'library_manage' => 'library.manage',
     'games_manage' => 'games.manage',
     'referrals_manage' => 'referrals.manage',
+    'live_manage' => 'live.manage',
     'audit_view' => 'audit.view',
     'settings_manage' => 'settings.manage',
 ];

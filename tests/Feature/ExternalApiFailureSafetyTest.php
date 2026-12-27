@@ -43,6 +43,7 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Geoip/GeoipDatabaseUpdater.php',
         'app/Services/Library/LibraryBookImporter.php',
         'app/Services/Library/LibraryCoverThumbnailService.php',
+        'app/Services/Live/LiveSupervisorClient.php',
         'app/Services/Mail/BrevoTransactionalMailService.php',
         'app/Services/Materials/OpenAiResponseService.php',
         'app/Services/Media/CdnMediaClient.php',
@@ -68,6 +69,7 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Http/Controllers/TelegramWebhookController.php',
         'app/Jobs/ImportGoogleProfileAvatar.php',
         'app/Jobs/SendContactMessageAlertJob.php',
+        'app/Jobs/SendLiveBroadcastAlertJob.php',
         'app/Services/Library/LibraryBookDirectoryImporter.php',
         'app/Services/Library/LibraryCoverAttacher.php',
         'app/Services/Media/MediaUploadService.php',
@@ -82,6 +84,7 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Services/Auth/GoogleProfileAvatarService.php' => ['$binary = $response->body();'],
         'app/Services/Geoip/GeoipDatabaseUpdater.php' => ['$expected = strtolower((string) strtok(trim($response->body()'],
         'app/Services/Library/LibraryBookImporter.php' => ['$binary = $response->body();'],
+        'app/Services/Live/LiveSupervisorClient.php' => ['$binary = $response->body();'],
         'app/Console/Commands/SeedPlatformBlogPosts.php' => ['$binary = $response->body();'],
     ];
 

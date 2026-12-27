@@ -55,6 +55,7 @@ it('schedules every recurring maintenance task with the expected cron expression
     'quiz subject tombstone retention' => ['games:prune-quiz-subject-deletions', '50 3 * * *'],
     'ai support sweeper' => ['ai-support:sweep', '* * * * *'],
     'chess arena finalisation' => ['chess:finalize-arenas', '* * * * *'],
+    'live session reconciliation' => ['live:reconcile', '* * * * *'],
     'ai support log retention' => ['ai-support:prune --apply', '10 4 * * *'],
     'ai material generation sweeper' => ['ai-materials:sweep', '* * * * *'],
     'ai material attempt retention' => ['ai-materials:prune --apply', '15 4 * * *'],
@@ -100,7 +101,7 @@ it('registers every scheduled task the application declares', function (): void 
     $registered = count(scheduledEvents());
 
     // Guards the dataset above against a task added without coverage.
-    expect($registered)->toBe(47);
+    expect($registered)->toBe(48);
 });
 
 it('runs every scheduled media sweep as a report only', function (): void {

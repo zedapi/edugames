@@ -174,6 +174,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping(5);
 
         $schedule
+            ->command('live:reconcile')
+            ->everyMinute()
+            ->withoutOverlapping(5);
+
+        $schedule
             ->command('ai-materials:sweep')
             ->everyMinute()
             ->withoutOverlapping(5);
