@@ -1,0 +1,234 @@
+{
+  "source": "math-uz-picture-cross-ten",
+  "game_key": "tug_of_war",
+  "title": "1-sinf matematika: o'nlikdan o'tish rasmlarda, 20 ta savol",
+  "description": "O'nta katak va son o'qi yordamida 20 ichida qo'shish va ayirish: 20 ta rasmli savol. 1-sinf uchun, ikki jamoa o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "6 ni 10 ga to'ldirish uchun yana nechta kerak?",
+      "image": "pictures/math-uz-cross-ten-01.webp",
+      "options": [
+        "5",
+        "6",
+        "3",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "14 − 6 misolida avval 4 ni ayirib, 10 ga keldik. Yana nechta ayiramiz?",
+      "image": "pictures/math-uz-cross-ten-02.webp",
+      "options": [
+        "4",
+        "6",
+        "8",
+        "2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 ta katak to'ldi. 10 ta bo'lishi uchun yana nechta kerak?",
+      "image": "pictures/math-uz-cross-ten-03.webp",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "9"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "13 ta doiradan 5 tasi o'chirildi. Nechta qoldi?",
+      "image": "pictures/math-uz-cross-ten-04.webp",
+      "options": [
+        "7",
+        "9",
+        "8",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "8 ga nechta qo'shsak, 10 bo'ladi?",
+      "image": "pictures/math-uz-cross-ten-05.webp",
+      "options": [
+        "10",
+        "8",
+        "3",
+        "2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 + 3 + 4 = ? Son o'qiga qarang.",
+      "image": "pictures/math-uz-cross-ten-06.webp",
+      "options": [
+        "14",
+        "11",
+        "13",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 ga 4 qo'shib, 10 ga keldik. 15 ga yetish uchun yana nechta kerak?",
+      "image": "pictures/math-uz-cross-ten-07.webp",
+      "options": [
+        "6",
+        "5",
+        "4",
+        "15"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "13 dan avval 3 ni, keyin 4 ni ayirdik. Qaysi songa keldik?",
+      "image": "pictures/math-uz-cross-ten-08.webp",
+      "options": [
+        "6",
+        "10",
+        "7",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 dan 10 gacha necha qadam bor?",
+      "image": "pictures/math-uz-cross-ten-09.webp",
+      "options": [
+        "6",
+        "8",
+        "3",
+        "2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 + 7 misolida 7 dan 2 tasi 10 ni to'ldirdi. 7 dan nechtasi qoldi?",
+      "image": "pictures/math-uz-cross-ten-10.webp",
+      "options": [
+        "5",
+        "2",
+        "3",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 ga avval 1, keyin 7 qo'shdik. Qaysi son chiqdi?",
+      "image": "pictures/math-uz-cross-ten-11.webp",
+      "options": [
+        "15",
+        "16",
+        "17",
+        "8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "16 − 7 = ? O'chirilmagan doiralarni sanang.",
+      "image": "pictures/math-uz-cross-ten-12.webp",
+      "options": [
+        "7",
+        "6",
+        "9",
+        "8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 + 6 misolida 10 ni to'ldirish uchun 6 dan nechtasini olamiz?",
+      "image": "pictures/math-uz-cross-ten-13.webp",
+      "options": [
+        "5",
+        "1",
+        "3",
+        "2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 6 = ? Avval 10 ni to'ldiring.",
+      "image": "pictures/math-uz-cross-ten-14.webp",
+      "options": [
+        "12",
+        "13",
+        "14",
+        "15"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 5 = ? Rasmga qarab hisoblang.",
+      "image": "pictures/math-uz-cross-ten-15.webp",
+      "options": [
+        "13",
+        "14",
+        "2",
+        "12"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 ta ko'k va 4 ta to'q sariq doira bor. Jami nechta?",
+      "image": "pictures/math-uz-cross-ten-16.webp",
+      "options": [
+        "5",
+        "11",
+        "13",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "15 − 5 − 3 = ? Son o'qiga qarang.",
+      "image": "pictures/math-uz-cross-ten-17.webp",
+      "options": [
+        "5",
+        "7",
+        "2",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "12 dan chapga 2 qadam, keyin 5 qadam yurdik. Qaysi songa keldik?",
+      "image": "pictures/math-uz-cross-ten-18.webp",
+      "options": [
+        "5",
+        "3",
+        "7",
+        "4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "11 ta doiradan 5 tasini oldik. Nechta doira qoldi?",
+      "image": "pictures/math-uz-cross-ten-19.webp",
+      "options": [
+        "8",
+        "6",
+        "7",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 dan o'ngga 2 qadam, keyin 3 qadam yurdik. Qaysi songa keldik?",
+      "image": "pictures/math-uz-cross-ten-20.webp",
+      "options": [
+        "11",
+        "13",
+        "15",
+        "12"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

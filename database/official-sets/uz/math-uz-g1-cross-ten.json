@@ -1,0 +1,314 @@
+{
+  "source": "math-uz-g1-cross-ten",
+  "game_key": "tug_of_war",
+  "title": "1-sinf matematika: o'nlikdan o'tish (+ va −), 30 ta savol",
+  "description": "20 ichida o'nlikdan o'tib qo'shish va ayirish: 9 + 4, 15 − 7 kabi 30 ta misol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "7 + 9 = ?",
+      "options": [
+        "17",
+        "15",
+        "6",
+        "16"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "11 − 2 = ?",
+      "options": [
+        "6",
+        "8",
+        "9",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "12 − 4 = ?",
+      "options": [
+        "7",
+        "6",
+        "12",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 + 3 = ?",
+      "options": [
+        "12",
+        "2",
+        "13",
+        "14"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "14 − 6 = ?",
+      "options": [
+        "6",
+        "7",
+        "5",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 + 7 = ?",
+      "options": [
+        "15",
+        "5",
+        "16",
+        "17"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "14 − 5 = ?",
+      "options": [
+        "10",
+        "9",
+        "19",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "2 + 9 = ?",
+      "options": [
+        "11",
+        "12",
+        "1",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 + 3 = ?",
+      "options": [
+        "10",
+        "11",
+        "5",
+        "1"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "18 − 9 = ?",
+      "options": [
+        "11",
+        "9",
+        "19",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 + 5 = ?",
+      "options": [
+        "14",
+        "17",
+        "16",
+        "15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "12 − 6 = ?",
+      "options": [
+        "14",
+        "5",
+        "4",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "12 − 9 = ?",
+      "options": [
+        "13",
+        "4",
+        "3",
+        "17"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 + 8 = ?",
+      "options": [
+        "17",
+        "18",
+        "7",
+        "19"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "12 − 8 = ?",
+      "options": [
+        "14",
+        "4",
+        "16",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 9 = ?",
+      "options": [
+        "13",
+        "12",
+        "3",
+        "11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 + 8 = ?",
+      "options": [
+        "12",
+        "2",
+        "11",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "17 − 8 = ?",
+      "options": [
+        "7",
+        "8",
+        "6",
+        "9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 + 6 = ?",
+      "options": [
+        "1",
+        "11",
+        "13",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 8 = ?",
+      "options": [
+        "15",
+        "16",
+        "0",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "13 − 4 = ?",
+      "options": [
+        "7",
+        "8",
+        "9",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11 − 9 = ?",
+      "options": [
+        "18",
+        "2",
+        "12",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 6 = ?",
+      "options": [
+        "4",
+        "2",
+        "14",
+        "15"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "14 − 8 = ?",
+      "options": [
+        "5",
+        "3",
+        "6",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 5 = ?",
+      "options": [
+        "2",
+        "14",
+        "13",
+        "12"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "13 − 9 = ?",
+      "options": [
+        "16",
+        "14",
+        "4",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 6 = ?",
+      "options": [
+        "15",
+        "16",
+        "14",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "16 − 7 = ?",
+      "options": [
+        "11",
+        "8",
+        "9",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "6 + 9 = ?",
+      "options": [
+        "16",
+        "17",
+        "15",
+        "18"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11 − 8 = ?",
+      "options": [
+        "17",
+        "3",
+        "2",
+        "13"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { boardScenes, GROUNDS as BOARD_GROUNDS } from './picture-sets/board-scenes.mjs';
 import { BOARDS } from './picture-sets/boards.mjs';
 import { SETS } from './picture-sets/questions.mjs';
+import { topicScenes, GROUNDS as TOPIC_GROUNDS } from './picture-sets/topic-scenes.mjs';
+import { TOPICS } from './picture-sets/topics.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../database/official-sets');
@@ -16,7 +18,7 @@ const manifestFile = path.join(here, 'picture-sets/drawn.json');
 
 const OBJECTS = { apple: [248, 300], bag: [480, 622], ball: [420, 408], banana: [420, 326], book: [279, 420], bus: [480, 224], notebook: [336, 420], pencil: [409, 420], pizza: [420, 415], scale: [480, 352] };
 const INK = '#101828';
-const GROUNDS = { count: '#dff1ff', shop: '#ffe0e6', scale: '#e6e9ff', trip: '#d5f3f0', pizza: '#ffe9c9', ...BOARD_GROUNDS };
+const GROUNDS = { count: '#dff1ff', shop: '#ffe0e6', scale: '#e6e9ff', trip: '#d5f3f0', pizza: '#ffe9c9', ...BOARD_GROUNDS, ...TOPIC_GROUNDS };
 
 function seeded(seed) {
     let state = seed >>> 0;
@@ -175,16 +177,17 @@ const SCENES = {
     pizzas: (n1, a, n2, b, sign) => pizza(118, 150, 104, n1, a, 'a') + pizza(362, 150, 104, n2, b, 'b') + (sign ? text(240, 150, sign, 60, '#9a3412') : ''),
 };
 Object.assign(SCENES, boardScenes({ INK, OBJECTS, box, cross, groups, kilo, polar, spread, tag, text, thing }));
+const TOPIC_SCENES = { ...SCENES, ...topicScenes({ INK, OBJECTS, box, cross, groups, kilo, polar, spread, tag, text, thing }) };
 
 const image = (set, scene, w, h) => {
     const [kind, ...args] = scene;
     const ground = kind === 'clock' ? '#fff3bf' : GROUNDS[set.slug];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="${w}" height="${h}"><rect width="480" height="300" fill="${ground}"/>${SCENES[kind](...args)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="${w}" height="${h}"><rect width="480" height="300" fill="${ground}"/>${(TOPICS.includes(set) ? TOPIC_SCENES : SCENES)[kind](...args)}</svg>`;
 };
 
 const spaced = (value) => value.replace(/(\d) (?=\d{3})/g, '$1\u00a0');
 
-const sets = SETS.map((set, index) => {
+const sets = [...SETS, ...TOPICS].map((set, index) => {
     const random = seeded(20261226 + index);
     const places = positions(random);
     const questions = shuffled(set.questions, random).map((question, i) => {
@@ -311,7 +314,7 @@ if (due.length > 0) {
                 await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
             }, svg);
             let contents;
-            for (const quality of set.cover ? [82, 60, 40] : [82]) {
+            for (const quality of set.cover || TOPICS.includes(set) ? [82, 60, 40] : [82]) {
                 const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: 0, y: 0, width: 960, height: 600, scale: 1 } });
                 contents = Buffer.from(data, 'base64');
                 if (contents.length <= 40000) {

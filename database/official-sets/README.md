@@ -4,7 +4,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 5 maths sets with question pictures and 6 maths boards with question pictures.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 9 maths sets with question pictures, 6 maths boards with question pictures and 11 maths sets by grade.
 - `home-card-pools.json` — the sets behind the home page cards, read by `config/home.php`: `pools.<game>.<topic>.<language>` lists identifiers, a `source` of this directory or the `uuid` of a set made in the builder, and `titles` names each `uuid`. Every Baraban set also stands in the tug-of-war or true/false list. `added` lists the 67 sets of 2026-12-24. It is not a set and lies outside the language directories, so the importer never reads it.
 - `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war and jeopardy questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
@@ -40,12 +40,40 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - The font in the pictures, Outfit, is under the SIL Open Font License (`scripts/picture-sets/OFL.txt`).
 - They carry no cover, are indexed and are ranked.
 
+`uz/math-uz-picture-cross-ten`, `-times`, `-remainder` and `-long-division` are four more tug-of-war sets of 20 questions, written by the same script: ten-frames, number lines, rows, boxes and long division drawn step by step.
+
+- Their questions stand in `scripts/picture-sets/topics.mjs` and their scenes in `scripts/picture-sets/topic-scenes.mjs`. The 80 pictures are `pictures/math-uz-<cross-ten|times|remainder|corner>-<number>.webp`, at most 40,000 bytes each.
+- A hidden value is a violet tile with a question mark.
+- `tests/js/picture-topics.test.mjs` works out every answer and every scene number again from the prompt.
+- They carry no cover, are indexed and are ranked. Import each alone with the digest commands under *Uzbek maths sets by grade*, with 60 seconds between files.
+
 `uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts` are jeopardy boards of 5 categories and 4 rows, written by the same script.
 
 - Their questions stand in `scripts/picture-sets/boards.mjs` and the scenes only they use in `scripts/picture-sets/board-scenes.mjs`. An answer is computed from the numbers of its scene; only the names of shapes are written as words.
 - 116 of the 120 questions carry a picture, `pictures/math-uz-board-<board>-<number>.webp`, at most 40,000 bytes each. A picture never prints the answer.
 - `tests/js/picture-boards.test.mjs` works out every answer a second time from the prompt and the scene.
 - Each names its own cover, is indexed and is ranked.
+
+## Uzbek maths sets by grade
+
+`scripts/build-math-sets.php` writes 11 tug-of-war sets in `uz/`, never by hand: `math-uz-g1-within-10`, `-g1-cross-ten`, `-g2-times-2-5`, `-g2-times-6-9`, `-g3-remainder` and `-g3-long-division` (30 questions, indexed), and `math-uz-g1-mixed` to `-g5-mixed` (40 questions, not indexed). They carry no cover and are ranked.
+
+- `php scripts/build-math-sets.php` writes the files. With `--check` it writes nothing and exits non-zero naming every differing, missing or extra `math-uz-g[1-5]-*.json`.
+- The seed is fixed. `tests/Feature/MathSetAnswersTest.php` works out every answer again without the generator.
+- The calculations printed with answers on the lesson pages are reserved and appear in none of these 11 sets.
+- The 15 grade sets, these 11 and the four picture sets `math-uz-picture-cross-ten`, `-times`, `-remainder` and `-long-division`, are never imported by directory. Import each alone, with `--only-new`: it refuses anything but the creation of one new set, and with `--apply` it needs `--digest`, the digest of the approved plan.
+- The digest covers the bytes of the set file, with `level`, `ranked` and `indexed`, and the bytes of its cover and pictures. It holds no database id, so one value holds on every host.
+- On the machine where the owner's approved version is looked at, the dry run prints the digest as `Digest: <64 hex characters>`:
+
+  ```
+  php artisan content:import-official-sets database/official-sets/uz/math-uz-g1-within-10.json --only-new
+  ```
+
+- On the host, type the approved digest in as a literal in place of `APPROVED_DIGEST`. Never compute it there.
+
+  ```
+  php artisan content:import-official-sets database/official-sets/uz/math-uz-g1-within-10.json --only-new --digest=APPROVED_DIGEST --apply
+  ```
 
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 
@@ -92,6 +120,7 @@ Edit the file and re-import it; do not edit the set in the builder.
   - `create` for six files: `uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts`;
   - `update`, once, for 14 files that gained a cover: the 11 `math-<lang>-arithmetic-board-*` files and `en/en-vocab-everyday-board-a1`, `en/en-vocab-word-power-board-a2` and `en/en-grammar-mixed-board-a2`;
   - `unchanged` for every other file.
+- The 15 grade sets are never imported by directory: a dry run of the directory shows `create` for the 15 maths sets by grade: import each of them alone, as under *Uzbek maths sets by grade*.
 - On a site without the home page card sets, the 67 files listed in `added` of `home-card-pools.json` show `create` too (18 in `en`, 13 in `uz`, 12 each in `ru`, `de` and `es`), the 11 arithmetic boards among them.
 - If any other file shows `update`, do not import the directory: `--apply` would write that file too. Import the files you want one by one instead. The command also accepts the path of a single file, `database/official-sets/<lang>/<source>.json`; dry-run each file, then run it again with `--apply`.
 - Add `--apply` to write. The owner is the account in `edugames.official_sets.owner_id`; the plan prints it.

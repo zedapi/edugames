@@ -1,0 +1,415 @@
+{
+  "source": "math-uz-g5-mixed",
+  "game_key": "tug_of_war",
+  "title": "5-sinf matematika: aralash mashq, 40 ta savol",
+  "description": "Qavsli ifodalar, yuza, nisbat, o'nli kasr, foiz va o'rtacha qiymat: 40 ta savol. 5-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    5
+  ],
+  "level": "medium",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "27, 15 va 30 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "24",
+        "23",
+        "22",
+        "21"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9, 5, 30 va 28 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "19",
+        "72",
+        "17",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "330 ning 40 foizi necha?",
+      "options": [
+        "1 320",
+        "40",
+        "132",
+        "66"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Uchburchakning asosi 10 cm, balandligi 10 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "100",
+        "52",
+        "51",
+        "50"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5,84 : 10 = ?",
+      "options": [
+        "0,584",
+        "0,0584",
+        "0,000584",
+        "0,00584"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "25, 24 va 26 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "26",
+        "25",
+        "27",
+        "75"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "18 · (16 + 4) − 15 = ?",
+      "options": [
+        "360",
+        "330",
+        "345",
+        "277"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3,55 : 10 = ?",
+      "options": [
+        "0,00355",
+        "0,355",
+        "0,000355",
+        "0,0355"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "12, 22 va 5 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "15",
+        "14",
+        "39",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Uchburchakning asosi 16 cm, balandligi 13 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "104",
+        "208",
+        "106",
+        "105"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9,18 · 100 = ?",
+      "options": [
+        "9 180",
+        "0,0918",
+        "91,8",
+        "918"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "29, 16, 24 va 27 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "24",
+        "96",
+        "26",
+        "25"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "97,8 : 1 000 = ?",
+      "options": [
+        "0,000978",
+        "0,00978",
+        "0,0000978",
+        "0,0978"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "(14 − 4) · 4 + 9 = ?",
+      "options": [
+        "58",
+        "50",
+        "49",
+        "59"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "880 ning 75 foizi necha?",
+      "options": [
+        "660",
+        "6 600",
+        "66",
+        "75"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "13 · (11 + 6) − 12 = ?",
+      "options": [
+        "197",
+        "137",
+        "209",
+        "221"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "400 ning 5 foizi necha?",
+      "options": [
+        "40",
+        "20",
+        "5",
+        "200"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "0,36 · 100 = ?",
+      "options": [
+        "36",
+        "3,6",
+        "360",
+        "3 600"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "42 : 48 nisbatni qisqartiring.",
+      "options": [
+        "6 : 8",
+        "7 : 8",
+        "8 : 7",
+        "7 : 9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "36 : 63 nisbatni qisqartiring.",
+      "options": [
+        "2 : 7",
+        "4 : 7",
+        "3 : 7",
+        "4 : 8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(18 + 18) : 3 + 17 = ?",
+      "options": [
+        "12",
+        "46",
+        "41",
+        "29"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "24 : 15 nisbatni qisqartiring.",
+      "options": [
+        "8 : 5",
+        "8 : 6",
+        "7 : 5",
+        "5 : 8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "38,4 · 1 000 = ?",
+      "options": [
+        "3 840 000",
+        "384 000",
+        "38 400",
+        "3 840"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "30 : 6 nisbatni qisqartiring.",
+      "options": [
+        "5 : 2",
+        "1 : 5",
+        "6 : 1",
+        "5 : 1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Uchburchakning asosi 16 cm, balandligi 12 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "96",
+        "6",
+        "28",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "30, 26, 23 va 9 sonlarining o'rtacha qiymati necha?",
+      "options": [
+        "88",
+        "22",
+        "20",
+        "21"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "810 ning 20 foizi necha?",
+      "options": [
+        "162",
+        "20",
+        "324",
+        "1 620"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Uchburchakning asosi 18 cm, balandligi 14 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "9",
+        "32",
+        "7",
+        "126"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "21,9 : 100 = ?",
+      "options": [
+        "21,9",
+        "2,19",
+        "0,219",
+        "2 190"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(13 − 9) · 8 + 2 = ?",
+      "options": [
+        "36",
+        "34",
+        "32",
+        "44"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3,63 · 10 = ?",
+      "options": [
+        "363",
+        "3,63",
+        "36,3",
+        "3 630"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "20 : 12 nisbatni qisqartiring.",
+      "options": [
+        "5 : 2",
+        "5 : 3",
+        "6 : 3",
+        "3 : 5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "10 : 2 nisbatni qisqartiring.",
+      "options": [
+        "1 : 5",
+        "5 : 2",
+        "5 : 1",
+        "4 : 1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(8 + 18) : 2 + 19 = ?",
+      "options": [
+        "13",
+        "32",
+        "36",
+        "22"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "240 ning 15 foizi necha?",
+      "options": [
+        "36",
+        "360",
+        "15",
+        "18"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "640 ning 30 foizi necha?",
+      "options": [
+        "1 920",
+        "384",
+        "192",
+        "202"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(10 + 7) · 3 − 7 = ?",
+      "options": [
+        "51",
+        "24",
+        "44",
+        "54"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(16 + 12) · 5 − 9 = ?",
+      "options": [
+        "132",
+        "131",
+        "141",
+        "140"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Uchburchakning asosi 14 cm, balandligi 9 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "64",
+        "65",
+        "126",
+        "63"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Uchburchakning asosi 15 cm, balandligi 2 cm. Yuzi necha kvadrat santimetr?",
+      "options": [
+        "1",
+        "14",
+        "13",
+        "15"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

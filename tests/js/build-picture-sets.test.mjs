@@ -31,8 +31,8 @@ const inCopy = (work) => {
 };
 
 describe('picture set generator', () => {
-    it('matches the eleven committed sets', () => {
-        assert.equal(files.length, 11);
+    it('matches the fifteen committed sets', () => {
+        assert.equal(files.length, 15);
 
         const run = check(resolve('.'));
 

@@ -806,6 +806,44 @@ function officialSetShape(string $file, string $language): array
     ];
 }
 
+function mathSetImportCounts(): array
+{
+    return [
+        'math-uz-g1-within-10' => 30,
+        'math-uz-g1-cross-ten' => 30,
+        'math-uz-g2-times-2-5' => 30,
+        'math-uz-g2-times-6-9' => 30,
+        'math-uz-g3-remainder' => 30,
+        'math-uz-g3-long-division' => 30,
+        'math-uz-g1-mixed' => 40,
+        'math-uz-g2-mixed' => 40,
+        'math-uz-g3-mixed' => 40,
+        'math-uz-g4-mixed' => 40,
+        'math-uz-g5-mixed' => 40,
+    ];
+}
+
+function mathSetImport(string $path, array $options = []): array
+{
+    $status = Artisan::call('content:import-official-sets', ['path' => $path, ...$options]);
+
+    return [$status, Artisan::output()];
+}
+
+function officialSetDigest(string $file): string
+{
+    [, $output] = mathSetImport($file);
+
+    expect(preg_match('/^Digest: ([0-9a-f]{64})$/m', $output, $match))->toBe(1, $output);
+
+    return $match[1];
+}
+
+function mathSetNewOptions(string $file): array
+{
+    return ['--only-new' => true, '--digest' => officialSetDigest($file), '--apply' => true];
+}
+
 it('plans every committed official set file without errors', function (string $language, int $count): void {
     linkOfficialSubjects();
 
@@ -820,7 +858,7 @@ it('plans every committed official set file without errors', function (string $l
         expect($plan['errors'])->toBe([], basename($file).': '.implode(' | ', $plan['errors']))
             ->and($plan['status'])->toBe(OfficialSetImporter::STATUS_CREATE)
             ->and($plan['data']['language'])->toBe($language)
-            ->and(count($plan['data']['questions']))->toBe(20);
+            ->and(count($plan['data']['questions']))->toBe(mathSetImportCounts()[basename($file, '.json')] ?? 20);
 
         $declared = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null;
 
@@ -835,7 +873,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 39],
+    'uz' => ['uz', 54],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -861,7 +899,7 @@ it('ships exactly one valid shared cover file per declared cover, 55 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(272)
+    expect($declared)->toHaveCount(287)
         ->and($declared->filter())->toHaveCount(164)
         ->and($files)->toHaveCount(55)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -960,8 +998,17 @@ it('keeps official sources, titles and prompts unique', function (): void {
         if (in_array($set['game_key'], ['tug_of_war', 'odd_one_out'], true)) {
             $positions = array_count_values(array_column($set['questions'], 'correct_option'));
             ksort($positions);
+            $count = mathSetImportCounts()[$set['source']] ?? null;
 
-            expect($positions)->toBe([0 => 5, 1 => 5, 2 => 5, 3 => 5], basename($file).' correct options are unbalanced');
+            if ($count === null) {
+                expect($positions)->toBe([0 => 5, 1 => 5, 2 => 5, 3 => 5], basename($file).' correct options are unbalanced');
+            } else {
+                $spread = array_values($positions);
+                sort($spread);
+
+                expect(array_keys($positions))->toBe([0, 1, 2, 3], basename($file))
+                    ->and($spread)->toBe($count === 30 ? [7, 7, 8, 8] : [10, 10, 10, 10], basename($file).' correct options are unbalanced');
+            }
         }
     }
 
@@ -1245,6 +1292,47 @@ it('checks the committed maths sets against their generator and names the one fi
     'true or false' => ['en/math-en-true-false-01.json', 'prompt'],
     'odd one out' => ['ru/math-ru-odd-one-out-04.json', 'options'],
     'board of one language only' => ['uz/math-uz-arithmetic-board-03.json', 'answer'],
+]);
+
+it('checks the committed maths sets by grade against their generator and names the one file that drifted', function (string $drifted): void {
+    $script = $this->setsDir.'/scripts/build-math-sets.php';
+    File::ensureDirectoryExists(dirname($script));
+    File::copy(base_path('scripts/build-math-sets.php'), $script);
+    File::ensureDirectoryExists($this->setsDir.'/database/official-sets/uz');
+
+    foreach (glob(base_path('database/official-sets/uz/math-uz-g[1-5]-*.json')) as $file) {
+        File::copy($file, $this->setsDir.'/database/official-sets/uz/'.basename($file));
+    }
+
+    $check = function () use ($script): array {
+        $output = [];
+        exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' --check 2>&1', $output, $status);
+
+        return [$status, (string) end($output)];
+    };
+
+    expect($check())->toBe([0, 'Checked 11 maths sets.']);
+
+    $path = $this->setsDir.'/database/official-sets/'.$drifted;
+    $committed = File::get($path);
+    $changed = preg_replace_callback(
+        '/("prompt": "[^"]*?)(\d+)/u',
+        fn (array $match): string => $match[1].((int) $match[2] + 1),
+        $committed,
+        1,
+        $replaced,
+    );
+
+    expect($replaced)->toBe(1)
+        ->and($changed)->not->toBe($committed);
+
+    File::put($path, $changed);
+
+    expect($check())->toBe([1, 'Out of date: differs database/official-sets/'.$drifted])
+        ->and(File::get($path))->toBe($changed);
+})->with([
+    'one topic' => ['uz/math-uz-g1-within-10.json'],
+    'mixed' => ['uz/math-uz-g5-mixed.json'],
 ]);
 
 it('adds the Spanish language subject for grades 1-11 once', function (): void {
@@ -1746,13 +1834,13 @@ it('takes away a picture the builder gave to a question the file leaves without 
     expect(itemPictureIds($set->fresh()))->toBe($ids);
 });
 
-it('imports the five committed Uzbek picture sets with a picture on each of their twenty questions', function (): void {
+it('imports the nine committed Uzbek picture sets with a picture on each of their twenty questions', function (): void {
     Storage::fake('local');
     linkOfficialSubjects();
     $files = preg_grep('/-picture-board-/', glob(base_path('database/official-sets/uz/math-uz-picture-*.json')), PREG_GREP_INVERT);
     $importer = app(OfficialSetImporter::class);
 
-    expect($files)->toHaveCount(5);
+    expect($files)->toHaveCount(9);
 
     foreach ($files as $file) {
         $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
@@ -1763,7 +1851,7 @@ it('imports the five committed Uzbek picture sets with a picture on each of thei
             ->and(array_filter($ids))->toHaveCount(20);
     }
 
-    expect(MediaAsset::query()->count())->toBe(97);
+    expect(MediaAsset::query()->count())->toBe(177);
 
     foreach ($files as $file) {
         expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
@@ -2187,3 +2275,270 @@ it('does not create a source a second time from a plan that went stale', functio
         ->toThrow(RuntimeException::class, 'appeared after the plan was made')
         ->and(officialSetsFor($this->owner))->toHaveCount(1);
 })->with(['live' => false, 'trashed' => true]);
+
+it('creates one new set with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+
+    [$status, $output] = mathSetImport($file, mathSetNewOptions($file));
+
+    expect($status)->toBe(0, $output)
+        ->and(officialSetsFor($this->owner))->toHaveCount(1);
+});
+
+it('refuses a second only-new run and changes nothing', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    mathSetImport($file, $options);
+    $before = officialSetsFor($this->owner)->sole()->getAttributes();
+    $this->travel(5)->minutes();
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain('already has a set with the source en-vocab-animals-a1')
+        ->and(officialSetsFor($this->owner)->sole()->getAttributes())->toBe($before);
+});
+
+it('refuses to update an existing set with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    mathSetImport($file, ['--apply' => true]);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
+
+    [$status, $output] = mathSetImport($file, mathSetNewOptions($file));
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain('nothing was written')
+        ->and(officialSetsFor($this->owner)->sole()->title)->toBe('English Vocabulary: Animals — Easy (A1)');
+});
+
+it('refuses a source whose set was deleted with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    mathSetImport($file, ['--apply' => true]);
+    officialSetsFor($this->owner)->sole()->delete();
+
+    foreach ([$options, ['--only-new' => true]] as $attempt) {
+        [$status, $output] = mathSetImport($file, $attempt);
+
+        expect($status)->toBe(1)
+            ->and($output)->toContain('holds a deleted set with the source en-vocab-animals-a1')
+            ->and($output)->not->toContain('Digest:');
+    }
+
+    expect(officialSetsFor($this->owner)->sole()->trashed())->toBeTrue();
+});
+
+it('prints the errors of an invalid file with the only-new option and writes nothing', function (array $options): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['description' => 'Short.']));
+
+    [$status, $output] = mathSetImport($this->setsDir.'/en-vocab-animals-a1.json', ['--only-new' => true, ...$options]);
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain('en-vocab-animals-a1:')
+        ->and($output)->toContain('  - description must be at least 20 characters.')
+        ->and($output)->toContain('1 invalid file(s); nothing was written.')
+        ->and($output)->not->toContain('Digest:')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+})->with([
+    'dry run' => [[]],
+    'apply without a digest' => [['--apply' => true]],
+    'apply with a digest' => [['--apply' => true, '--digest' => str_repeat('0', 64)]],
+]);
+
+it('prints the digest of the plan in a dry run of one file and writes nothing', function (array $options): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $file = $this->setsDir.'/en-odd-one-out-pictures.json';
+    $plan = app(OfficialSetImporter::class)->plan($file, $this->owner);
+    $digest = hash('sha256', json_encode([hash_file('sha256', $file), $plan['cover_hash'], $plan['picture_slots']]));
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect($status)->toBe(0, $output)
+        ->and($output)->toContain('Digest: '.$digest)
+        ->and($output)->toContain('Dry run')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'plain' => [[]],
+    'only new' => [['--only-new' => true]],
+]);
+
+it('prints no digest for a directory', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    [$status, $output] = mathSetImport($this->setsDir);
+
+    expect($status)->toBe(0, $output)
+        ->and($output)->not->toContain('Digest:');
+});
+
+it('accepts the same digest where the subject and grade rows have other ids', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    $plan = fn (): array => app(OfficialSetImporter::class)->plan($file, $this->owner);
+    $before = $plan();
+
+    EducationSubjectLevel::query()->delete();
+    DB::table('education_subjects')->where('code', 'ENGLISH')->update(['id' => 900]);
+    DB::table('education_grades')->update(['id' => DB::raw('id + 100')]);
+    EducationGrade::query()->where('number', '>=', 1)->get()->each(fn (EducationGrade $grade) => EducationSubjectLevel::query()->create([
+        'subject_id' => 900,
+        'grade_id' => $grade->id,
+        'grade_number' => $grade->number,
+    ]));
+    $after = $plan();
+
+    expect($after['errors'])->toBe([])
+        ->and($after['data']['subject_id'])->not->toBe($before['data']['subject_id'])
+        ->and($after['data']['grade_ids'])->not->toBe($before['data']['grade_ids'])
+        ->and(officialSetDigest($file))->toBe($options['--digest']);
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect($status)->toBe(0, $output)
+        ->and(officialSetsFor($this->owner))->toHaveCount(1);
+});
+
+it('refuses a file that changed while it was read', function (array $options): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    app()->instance(OfficialSetImporter::class, new class(app(GameContentService::class)) extends OfficialSetImporter
+    {
+        public function plan(string $file, User $owner): array
+        {
+            $plan = parent::plan($file, $owner);
+            File::append($file, "\n");
+
+            return $plan;
+        }
+    });
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect($status)->toBe(1, $output)
+        ->and($output)->toContain('The file changed while it was read, so nothing was written.')
+        ->and($output)->not->toContain('Digest:')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+})->with([
+    'dry run' => [[]],
+    'only new with apply' => [['--only-new' => true, '--apply' => true, '--digest' => str_repeat('0', 64)]],
+]);
+
+it('refuses the approved digest once a picture changed under an unchanged file', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureSet($this->setsDir));
+    $file = $this->setsDir.'/en-odd-one-out-pictures.json';
+    $options = mathSetNewOptions($file);
+    $json = File::get($file);
+    writeOfficialPicture($this->setsDir, 'apple', 250);
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect(File::get($file))->toBe($json)
+        ->and($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('refuses the approved digest once only the bytes of the cover changed', function (): void {
+    Storage::fake('local');
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    $json = File::get($file);
+    File::copy(base_path('database/official-sets/covers/math-board-operations-1.webp'), $this->setsDir.'/'.$cover);
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect(File::get($file))->toBe($json)
+        ->and($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('refuses a wrong digest in a dry run with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    [$status, $output] = mathSetImport($this->setsDir.'/en-vocab-animals-a1.json', ['--only-new' => true, '--digest' => str_repeat('0', 64)]);
+
+    expect($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and($output)->not->toContain('Digest:')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+});
+
+it('refuses the approved digest once a published flag changed', function (array $change): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', $change));
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+})->with([
+    'level' => [['level' => 'medium']],
+    'indexed' => [['indexed' => false]],
+]);
+
+it('refuses a digest that is wrong, missing or malformed with the only-new option', function (?string $digest, string $message): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $options = ['--only-new' => true, '--apply' => true, ...($digest === null ? [] : ['--digest' => $digest])];
+
+    [$status, $output] = mathSetImport($this->setsDir.'/en-vocab-animals-a1.json', $options);
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain($message)
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+})->with([
+    'wrong' => [str_repeat('0', 64), 'does not match the expected digest'],
+    'missing' => [null, 'must hold 64 hex characters'],
+    'malformed' => ['abc', 'must hold 64 hex characters'],
+]);
+
+it('refuses a directory with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    [$status, $output] = mathSetImport($this->setsDir, mathSetNewOptions($this->setsDir.'/en-vocab-animals-a1.json'));
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain('must be one set file')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+});
+
+it('refuses a digest given without the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+
+    [$status, $output] = mathSetImport($file, ['--digest' => officialSetDigest($file), '--apply' => true]);
+
+    expect($status)->toBe(1)
+        ->and($output)->toContain('only together with --only-new')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+});
+
+it('still updates an existing set without the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    mathSetImport($file, mathSetNewOptions($file));
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['title' => 'English Vocabulary: Farm Animals — Easy (A1)']));
+
+    [$status, $output] = mathSetImport($file, ['--apply' => true]);
+
+    expect($status)->toBe(0, $output)
+        ->and(officialSetsFor($this->owner)->sole()->title)->toBe('English Vocabulary: Farm Animals — Easy (A1)');
+});
