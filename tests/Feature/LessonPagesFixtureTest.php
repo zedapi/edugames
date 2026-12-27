@@ -7,18 +7,9 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\View;
 use Tests\Support\ListedLesson;
 
 uses(RefreshDatabase::class);
-
-const LESSON_PAGES_SLIDE_DOUBLE = '<style>.slide-double{--u:calc(100cqw/1600);position:relative;height:calc(900*var(--u));background:#cfe6ff;color:#14183a}'
-    .'.slide-double img{width:100%;height:100%;object-fit:cover}'
-    .'.slide-double div{position:absolute;left:6%;top:12%;width:44%;overflow:hidden;border-radius:calc(34*var(--u));background:#fffdf6}'
-    .'.slide-double h3{padding:calc(17*var(--u)) calc(38*var(--u));background:#2340e6;color:#fff;font-size:calc(48*var(--u));font-weight:700}'
-    .'.slide-double p{padding:calc(30*var(--u)) calc(38*var(--u));font-size:calc(44*var(--u))}'
-    .'@media(max-width:639.98px){.slide-double{height:auto}.slide-double img{height:auto}.slide-double div{position:static;width:auto;margin:12px;border-radius:16px}'
-    .'.slide-double h3{padding:10px 16px;font-size:20px}.slide-double p{padding:14px 16px 18px;font-size:18px}}</style>';
 
 function lessonPagesFixtureCut(string $html, string $opening): string
 {
@@ -74,7 +65,6 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
 
     $this->travelTo(CarbonImmutable::parse('2026-12-27 12:00:00'));
     config()->set('edugames.lessons.enabled', true);
-    View::getFinder()->prependLocation(base_path('tests/Support/views'));
 
     $render = fn (string $path): string => (string) $this->get('/uz/lessons'.$path)->assertOk()->getContent();
     $page = '<div class="lessons-page">';
@@ -116,8 +106,8 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
         lessonPagesFixtureCut($shell, '<div class="app-shell '),
     );
     $fixture = [
-        'entries' => ['resources/css/app.css', 'resources/css/lessons-page.css', 'resources/js/app.js'],
-        'scene' => lessonPagesFixtureClean(lessonPagesFixtureTheme($shell)).LESSON_PAGES_SLIDE_DOUBLE,
+        'entries' => ['resources/css/app.css', 'resources/css/lessons.css', 'resources/css/lessons-page.css', 'resources/js/app.js', 'resources/js/lessons/present.js'],
+        'scene' => lessonPagesFixtureClean(lessonPagesFixtureTheme($shell)),
         'frame' => lessonPagesFixtureClean(lessonPagesFixtureConsent($shell).$frame),
         'pages' => array_map(fn (string $html): string => lessonPagesFixtureClean(lessonPagesFixtureCut($html, $page)), $pages),
     ];

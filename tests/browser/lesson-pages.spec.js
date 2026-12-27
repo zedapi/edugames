@@ -131,7 +131,7 @@ for (const theme of ['light', 'dark']) {
                 };
 
                 return [...document.querySelectorAll('.lessons-page *')]
-                    .filter((node) => !node.closest('.slide-double') && [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim()))
+                    .filter((node) => [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim()))
                     .map((node) => {
                         const pair = [light(rgb(getComputedStyle(node).color)), light(ground(node))].sort((a, b) => b - a);
 

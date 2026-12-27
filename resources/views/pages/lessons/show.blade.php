@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @push('head')
-    @vite('resources/css/lessons-page.css')
+    @vite(['resources/css/lessons.css', 'resources/css/lessons-page.css', 'resources/js/lessons/present.js'])
 @endpush
 
 @section('content')

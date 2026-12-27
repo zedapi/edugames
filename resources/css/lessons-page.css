@@ -30,7 +30,7 @@
     --lessons-focus: var(--color-brand-300);
 }
 
-.lessons-page :is(h1, h2, h3) {
+.lessons-page :is(h1, h2, h3):not(.ls-frame *) {
     color: var(--lessons-heading);
     text-wrap: balance;
 }
@@ -317,7 +317,7 @@
     margin-top: 12px;
 }
 
-.lessons-page .lessons-part h2 {
+.lessons-page .lessons-part h2:not(.ls-frame *) {
     font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.01em;

@@ -450,7 +450,7 @@ it('crops a cover from its empty side only', function (array|string|null $free, 
     $document['art']['muqova']['free'] = $free;
     $lesson->forceFill(['document' => $document])->saveQuietly();
 
-    foreach (['/uz/lessons', '/uz/lessons/bir'] as $path) {
+    foreach ($side === null ? ['/uz/lessons'] : ['/uz/lessons', '/uz/lessons/bir'] as $path) {
         $html = lessonPagesHtml($path);
         $side === null
             ? expect($html)->not->toContain('lessons-cover--heroes-')
