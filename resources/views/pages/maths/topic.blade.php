@@ -49,8 +49,10 @@
                 <p class="maths-draft"><x-menu.icon name="warning" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.draft') }}</span></p>
             @endif
             <p class="maths-kicker">
-                <span class="maths-nowrap">{{ __('maths.grade', ['number' => $lesson['grades'][0]]) }}</span> ·
-                <span class="maths-nowrap">{{ __('maths.quarter', ['number' => $lesson['quarter']]) }}</span>
+                <span class="maths-nowrap">{{ __('maths.grade', ['number' => $lesson['grades'][0]]) }}</span>
+                @isset($lesson['quarter'])
+                    · <span class="maths-nowrap">{{ __('maths.quarter', ['number' => $lesson['quarter']]) }}</span>
+                @endisset
             </p>
             <h1>{{ $lesson['heading'] }}</h1>
             <div class="maths-lead">

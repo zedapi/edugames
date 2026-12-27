@@ -34,4 +34,5 @@ return [
     'updated' => 'Yangilangan: :date',
     'answers' => 'Javoblar',
     'result' => 'Javob',
+    'lessons' => 'Matematika darslari',
 ];

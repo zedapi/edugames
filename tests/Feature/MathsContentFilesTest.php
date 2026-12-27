@@ -15,7 +15,7 @@ function mathsShape(): array
         'published_at' => 'date',
         'updated_at' => 'date',
         'grades' => ['int'],
-        'quarter' => 'int',
+        'quarter?' => 'int',
         'title' => 'text',
         'description' => 'text',
         'heading' => 'text',
@@ -51,7 +51,7 @@ function mathsShape(): array
             'picture?' => 'picture',
         ],
         'exercises' => ['intro?' => 'text', 'picture?' => 'picture', 'items' => $items],
-        'games' => [['source' => 'text', 'questions' => 'int', 'label' => 'text']],
+        'games' => [['game?' => 'text', 'source' => 'text', 'questions' => 'int', 'label' => 'text']],
         'teacher' => ['text'],
         'parent' => ['text'],
         'later' => ['intro?' => 'text', 'table?' => $table, 'items' => $items],
@@ -505,6 +505,14 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
     }
 
     foreach ($lesson['games'] as $game) {
+        $key = $game['game'] ?? GameContentService::GAME_TUG_OF_WAR;
+
+        if (! in_array($key, [GameContentService::GAME_TUG_OF_WAR, GameContentService::GAME_JEOPARDY], true)) {
+            $problems[] = "games: {$game['source']} asks for an unknown game";
+
+            continue;
+        }
+
         $file = $sets.'/'.$game['source'].'.json';
 
         if (! is_file($file)) {
@@ -519,11 +527,18 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
         $questions = (array) ($set['questions'] ?? []);
         $asked = [
             'source' => $game['source'],
-            'game_key' => GameContentService::GAME_TUG_OF_WAR,
+            'game_key' => $key,
             'language' => 'uz',
             'subject_code' => 'matematika',
-            'grades' => [$lesson['grades'][0]],
         ];
+        $grades = (array) ($set['grades'] ?? []);
+        $held = $key === GameContentService::GAME_JEOPARDY
+            ? in_array($lesson['grades'][0], $grades, true)
+            : $grades === [$lesson['grades'][0]];
+
+        if (! $held) {
+            $problems[] = "games: {$game['source']} has another grades";
+        }
 
         foreach ($asked as $key => $value) {
             if (($set[$key] ?? null) !== $value) {
@@ -677,6 +692,12 @@ it('refuses broken content in a copy', function (string $slug, Closure $break, s
         $lesson['published'] = true;
         $lesson['games'][0]['source'] = 'math-uz-g3-absent';
     }, 'math-uz-g3-absent has no set file'],
+    'unknown game' => ['jadval-va-diagramma', function (array &$lesson): void {
+        $lesson['games'][0]['game'] = 'baraban';
+    }, 'games: math-uz-picture-board-charts asks for an unknown game'],
+    'board without the grade' => ['jadval-va-diagramma', function (array &$lesson): void {
+        $lesson['grades'] = [6];
+    }, 'games: math-uz-picture-board-charts has another grades'],
 ]);
 
 it('refuses a set that repeats a calculation of its lesson', function (): void {

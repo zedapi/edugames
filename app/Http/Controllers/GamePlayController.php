@@ -17,6 +17,7 @@ use App\Services\Games\GameSetQuota;
 use App\Services\Games\GameProjectionService;
 use App\Services\Games\GuestRoundQuota;
 use App\Services\Games\TugOfWarRoundService;
+use App\Services\Maths\MathsContent;
 use App\Support\ApiResponse;
 use App\Support\ContentSetRobots;
 use App\Support\GameBackground;
@@ -997,7 +998,7 @@ class GamePlayController extends Controller
             ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
-    public function playTugOfWarDemo(Request $request, string $locale, string $slug): View|RedirectResponse
+    public function playTugOfWarDemo(Request $request, string $locale, string $slug, MathsContent $maths): View|RedirectResponse
     {
         $demo = $this->games->tugOfWarDemo($slug, $locale);
         abort_unless($demo !== null, 404);
@@ -1021,6 +1022,12 @@ class GamePlayController extends Controller
         // rather than left to the fetch that populates the board.
         $demoQuestions = $isMathMode ? [] : $this->games->tugOfWarDemoSampleQuestions($demo['slug'], $locale);
         $mathSamples = $isMathMode ? require resource_path('data/tug-of-war-demo/tug-math-samples.php') : [];
+        $mathsLessons = $isMathMode && $locale === 'uz'
+            ? array_map(fn (array $lesson): array => [
+                'url' => route('maths.topic', ['locale' => $locale, 'slug' => $lesson['slug']]),
+                'heading' => (string) $lesson['heading'],
+            ], $maths->published())
+            : [];
 
         $questionLanguageName = (string) config('localization.enabled.'.strtolower((string) $demo['language']).'.native', (string) $demo['language']);
 
@@ -1038,6 +1045,7 @@ class GamePlayController extends Controller
                 'questions' => $demoQuestions,
                 'mathSamples' => $mathSamples,
             ],
+            'mathsLessons' => $mathsLessons,
             'contentSet' => new Fluent([
                 'title' => $demo['title'],
                 'description' => $demo['description'],

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
-use App\Support\StructuredData;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -27,15 +26,11 @@ class MathsController extends Controller
         abort_if($preview && ! $request->user()?->can('manage-blog'), 404);
 
         $pictures = $content->pictures();
-        $breadcrumbs = [
-            ['name' => (string) __('navigation.home'), 'url' => route('home', ['locale' => $locale])],
-            ['name' => (string) $lesson['heading'], 'url' => route('maths.topic', ['locale' => $locale, 'slug' => $slug])],
-        ];
         $title = $lesson['title'].' - '.self::PUBLISHER;
 
         return view('pages.maths.topic', [
             'title' => $title,
-            'seo' => $this->seo($lesson, $title, $pictures[$lesson['hero']['picture']['file'] ?? '']['url'] ?? null, $breadcrumbs, $preview),
+            'seo' => $this->seo($lesson, $title, $pictures[$lesson['hero']['picture']['file'] ?? '']['url'] ?? null, $preview),
             'lesson' => $lesson,
             'preview' => $preview,
             'neighbours' => $content->neighbours($lesson, $preview),
@@ -49,10 +44,9 @@ class MathsController extends Controller
 
     /**
      * @param  array<string, mixed>  $lesson
-     * @param  list<array{name: string, url: string}>  $breadcrumbs
      * @return array<string, mixed>
      */
-    private function seo(array $lesson, string $title, ?string $picture, array $breadcrumbs, bool $preview): array
+    private function seo(array $lesson, string $title, ?string $picture, bool $preview): array
     {
         $published = CarbonImmutable::parse((string) $lesson['published_at'])->toAtomString();
         $modified = CarbonImmutable::parse((string) $lesson['updated_at'])->toAtomString();
@@ -83,7 +77,7 @@ class MathsController extends Controller
             'article_published_time' => $published,
             'article_modified_time' => $modified,
             'image' => $image,
-            'json_ld' => [$article, StructuredData::breadcrumbList($breadcrumbs)],
+            'json_ld' => [$article],
         ];
 
         if ($preview) {

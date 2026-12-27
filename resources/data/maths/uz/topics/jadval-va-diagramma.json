@@ -4,7 +4,6 @@
   "published_at": "2026-12-27",
   "updated_at": "2026-12-27",
   "grades": [4],
-  "quarter": 1,
   "title": "Jadval va diagramma: o'qish va savolga javob",
   "description": "Ustunli diagramma va jadvaldan ma'lumotni qanday topish mumkin? Rasmli misollar, solishtirish savollari, ko'p uchraydigan xato va mashqlar. 4-sinf.",
   "heading": "Jadval va diagramma",
@@ -31,10 +30,11 @@
     },
     "caption": "O'qda 0, 2, 4, 6, 8, 10 yozilgan. Demak, bitta bo'linma — 2 ta kitob."
   },
+  "note": "Ba'zi diagrammalarda hamma son yozilmaydi. Shunda qo'shni sonlar farqini ular orasidagi bo'linmalar soniga bo'ling. Masalan, 0 bilan 10 orasida 5 ta bo'linma bo'lsa, bittasi: `10 : 5 = 2`.",
   "example": {
     "task": "2-guruh 1-guruhdan nechta ko'p kitob oldi?",
     "steps": [
-      { "text": "Yonma-yon turgan ikki sonni olamiz va bitta bo'linma nechaga tengligini topamiz.", "math": "4 − 2 = 2" },
+      { "text": "Bitta bo'linma nechaga tengligini topamiz. O'qda yozilgan ikki qo'shni sonni ayiramiz. 2 bilan 4 orasida bitta bo'linma bor, demak u 2 ga teng.", "math": "4 − 2 = 2" },
       {
         "text": "2-guruh ustunining tepasidan o'qqa to'g'ri chiziq yuritamiz. Chiziq 10 ga keladi: 2-guruh 10 ta kitob oldi.",
         "picture": {
@@ -110,7 +110,7 @@
     "reason": "Uzumni 15 ta ko'p o'quvchi tanlagan. Rasmda farq 3 ta bo'linma: `3 · 5 = 15`."
   },
   "own": {
-    "task": "Shu diagrammaga qarang: olma va anorni birga nechta o'quvchi tanlagan?",
+    "task": "Shu diagrammaga qarang. Olmani tanlaganlar bilan anorni tanlaganlar jami nechta o'quvchi?",
     "picture": {
       "file": "jadval-va-diagramma-04-v1.webp",
       "alt": "Sevimli meva diagrammasi, o'qda 0 dan 20 gacha 5 tadan sonlar. Olma ustuni 15 gacha, uzum ustuni 20 gacha, anor ustuni 5 gacha",
@@ -135,9 +135,9 @@
         ]
       }
     },
-    "hint": "Avval ikkala ustunni o'qing. Keyin savol nimani so'rayotganini ayting.",
+    "hint": "Avval ikkala ustunni alohida o'qing. «Jami» so'zi qaysi amalni bildiradi?",
     "answer": "15 + 5 = 20",
-    "reason": "Olma — 15, anor — 5. Savol ikkalasini birga so'rayapti, shuning uchun qo'shamiz. Javob: 20 ta o'quvchi."
+    "reason": "Olmani 15 ta, anorni 5 ta o'quvchi tanlagan. Savol jamini so'rayapti, shuning uchun qo'shamiz. Javob: 20 ta o'quvchi."
   },
   "mistake": {
     "task": "2-guruh 1-guruhdan nechta ko'p kitob oldi?",
@@ -175,7 +175,7 @@
     }
   },
   "exercises": {
-    "intro": "Birinchi uchta savol shu diagramma bo'yicha: uch bola bir haftada necha sahifa o'qidi?",
+    "intro": "Birinchi to'rtta savol shu diagramma bo'yicha: uch bola bir haftada necha sahifa o'qidi?",
     "picture": {
       "file": "jadval-va-diagramma-05-v1.webp",
       "alt": "O'qilgan sahifalar diagrammasi, o'qda 0 dan 50 gacha 10 tadan sonlar. Ali ustuni 30 gacha, Lola ustuni 45 gacha, Sardor ustuni 20 gacha",
@@ -195,12 +195,14 @@
       { "task": "O'qdagi bitta bo'linma necha sahifaga teng?", "answer": "10 sahifaga", "reason": "Yonma-yon sonlar orasi 10: `20 − 10 = 10`." },
       { "task": "Lola necha sahifa o'qidi?", "answer": "45 sahifa", "reason": "Ustun 40 bilan 50 ning o'rtasida tugagan. Bo'linmaning yarmi 5 ta sahifa: `40 + 5 = 45`." },
       { "task": "Ali Sardordan necha sahifa ko'p o'qidi?", "answer": "30 − 20 = 10", "reason": "Ali 30, Sardor 20 sahifa o'qidi. Farq bitta bo'linma, ya'ni 10 sahifa." },
+      { "task": "Diagrammani daftarga ko'chiring va to'rtinchi bolani qo'shing: Nodira 25 sahifa o'qidi. Uning ustuni qayerda tugaydi?", "answer": "20 bilan 30 ning o'rtasida", "reason": "Bitta bo'linma 10 sahifa. 25 soni 20 dan 5 ta ko'p, bu bo'linmaning yarmi: `20 + 5 = 25`." },
+      { "task": "Boshqa diagrammaning o'qida faqat 0 va 20 yozilgan, ular orasida 4 ta bo'linma bor. Bitta bo'linma nechaga teng?", "answer": "20 : 4 = 5", "reason": "Sonlar farqini bo'linmalar soniga bo'lamiz. Tekshiramiz: `5 · 4 = 20`." },
       { "task": "`64 − 38 = ?`", "older": true, "answer": "64 − 38 = 26", "reason": "`64 − 30 = 34`, keyin `34 − 8 = 26`. Farqni topish diagrammada ham kerak bo'ladi." },
       { "task": "5 tadan sanab 35 ga necha qadamda yetasiz?", "older": true, "answer": "35 : 5 = 7", "reason": "`5 · 7 = 35`. O'q bo'ylab ham shunday sanaymiz." }
     ]
   },
   "games": [
-    { "source": "math-uz-g4-charts", "questions": 20, "label": "Jadval va diagramma: 20 ta savol" }
+    { "game": "jeopardy", "source": "math-uz-picture-board-charts", "questions": 20, "label": "Diagramma va naqshlar: 20 ta savol" }
   ],
   "teacher": [
     "Diagrammani ustunlarsiz, faqat o'q bilan ko'rsating va so'rang: «Bitta bo'linma nechaga teng?» Ustunlarni keyin oching.",
@@ -221,7 +223,8 @@
     "items": [
       { "task": "Seshanba kuni nechta daftar sotildi?", "answer": "18 ta", "reason": "«Seshanba» qatorini topib, yonidagi sonni o'qiymiz." },
       { "task": "Chorshanba kuni dushanbadan nechta ko'p daftar sotildi?", "answer": "30 − 24 = 6", "reason": "Ikkala qatorni o'qib, farqini topamiz. Javob: 6 ta daftar." },
-      { "task": "Shu jadvaldan diagramma chizmoqchisiz. Bitta bo'linmani 1 ta, 6 ta yoki 50 ta daftarga teng qilish mumkin. Qaysi biri qulay?", "answer": "6 ta daftarga", "reason": "18, 24 va 30 sonlari 6 tadan sanaganda chiqadi, ustunlar aniq chiziqqa keladi. 1 tadan olsangiz o'q juda uzun, 50 tadan olsangiz ustunlar juda past bo'ladi." }
+      { "task": "Shu jadvaldan diagramma chizmoqchisiz. Bitta bo'linmani 1 ta, 6 ta yoki 50 ta daftarga teng qilish mumkin. Qaysi biri qulay?", "answer": "6 ta daftarga", "reason": "18, 24 va 30 sonlari 6 tadan sanaganda chiqadi, ustunlar aniq chiziqqa keladi. 1 tadan olsangiz o'q juda uzun, 50 tadan olsangiz ustunlar juda past bo'ladi." },
+      { "task": "Endi shu diagrammani chizing. Bitta bo'linma 6 ta daftar bo'lsa, har bir ustun necha bo'linma baland bo'ladi?", "answer": "Dushanba 4, seshanba 3, chorshanba 5 bo'linma", "reason": "Har bir sonni 6 ga bo'lamiz: `24 : 6 = 4`, `18 : 6 = 3`, `30 : 6 = 5`. Ustunlar ostiga kunlarni yozing." }
     ]
   }
 }

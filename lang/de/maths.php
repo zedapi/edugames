@@ -34,4 +34,5 @@ return [
     'updated' => 'Aktualisiert: :date',
     'answers' => 'Lösungen',
     'result' => 'Ergebnis',
+    'lessons' => 'Mathe-Lektionen',
 ];

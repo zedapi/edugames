@@ -376,3 +376,44 @@ for (const lesson of ['remainder', 'charts']) {
         expect(Math.min(...room[1])).toBeGreaterThanOrEqual(1.9);
     });
 }
+
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: the bottom menu of a phone hides no focused control`, async ({ page }) => {
+        await page.addInitScript(() => window.localStorage.setItem('edugames:cookie-consent',
+            JSON.stringify({ version: '9999-12-31', analytics: true, decidedAt: '2026-12-25T00:00:00.000Z' })));
+
+        for (const [width, height] of [[390, 844], [360, 740]]) {
+            await open(page, lesson, [width, height]);
+            await loadPictures(page);
+            await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+            await expect(page.locator('.mobile-bottom-nav')).toBeVisible();
+            const hidden = [];
+            let stops = 0;
+
+            for (let press = 0; press < 200; press += 1) {
+                await page.keyboard.press('Tab');
+                const stop = await page.evaluate(() => {
+                    const focused = document.activeElement;
+
+                    return focused.closest('.maths-page') && {
+                        name: focused.textContent.trim().slice(0, 40),
+                        below: focused.getBoundingClientRect().bottom - document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top,
+                    };
+                });
+
+                if (stop) {
+                    stops += 1;
+
+                    if (stop.below > 0.5) {
+                        hidden.push(`${stop.name}: ${Math.round(stop.below)}px`);
+                    }
+                } else if (stops > 0) {
+                    break;
+                }
+            }
+
+            expect(stops, `${width}x${height}`).toBeGreaterThan(9);
+            expect(hidden, `${width}x${height}`).toEqual([]);
+        }
+    });
+}
