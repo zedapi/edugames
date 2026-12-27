@@ -179,12 +179,14 @@ for (const consent of ['accepted', 'none']) {
                             const range = document.createRange();
                             range.selectNodeContents(score);
                             const room = box(card.querySelector('.zk-team-tools')).width - box(range).width - 12 - 6;
+                            range.selectNodeContents(name);
+                            const needed = box(range).width + 6;
 
                             return {
                                 cut: [name, score].some((node) => node.scrollWidth > node.clientWidth) || box(card).right > box(list).right,
                                 badge: Boolean(card.querySelector('.zk-team-active-flag')?.offsetParent),
                                 buttons: [...card.querySelectorAll('.zk-team-op')].map((button) => box(button).height),
-                                misplaced: shared ? box(name).width < 76 : room > 77,
+                                misplaced: shared ? needed > box(name).width + 1 : needed < room - 1,
                             };
                         }),
                     };
@@ -219,6 +221,16 @@ test('board: the names the game gives its teams in Russian are whole beside ever
     }
 });
 
+test('board: names a teacher gives the teams are whole beside every score', async ({ page }) => {
+    const names = ['Bilimdonlar', "O'g'il bolalar", 'Qizlar jamoasi', 'Zukkolar', 'Yulduzlar', 'Kitobxonlar'];
+    await open(page, { size: SIZES[0], teams: SIX.map(({ score }, index) => ({ name: names[index], score })) });
+
+    for (const size of SIZES) {
+        await resize(page, size);
+        expect(await page.locator('.zk-team-name').evaluateAll((nodes) => nodes.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent)), size.join('x')).toEqual([]);
+    }
+});
+
 const whole = (page, index) => page.locator('#teamList').evaluate((list, at) => {
     const frame = list.getBoundingClientRect();
     const card = list.children[at].getBoundingClientRect();
@@ -248,12 +260,34 @@ for (const size of [[390, 844], [568, 320], [877, 411]]) {
     });
 }
 
+test('turn: the active team is whole in the list after a late font', async ({ page }) => {
+    await open(page, { size: [568, 320], teams: SIX, active: 2 });
+    await page.route(/\.woff2/, async (route) => {
+        await new Promise((done) => setTimeout(done, 500));
+        await route.fallback();
+    });
+
+    for (const size of [[568, 320], [667, 375], [877, 411]]) {
+        await page.setViewportSize({ width: size[0], height: size[1] });
+        await page.reload();
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(100);
+        expect(await page.locator('#teamList').evaluate((list) => {
+            const card = list.querySelector('.active').getBoundingClientRect();
+            const frame = list.getBoundingClientRect();
+
+            return Math.max(frame.top - card.top, card.bottom - frame.bottom);
+        }), size.join('x')).toBeLessThanOrEqual(1);
+    }
+});
+
 test('turn: the active team stays in the list when the phone is turned', async ({ page }) => {
     await open(page, { size: [390, 844], teams: SIX, active: 4 });
     expect(await whole(page, 4)).toBe(true);
 
     for (const size of [[877, 411], [390, 844], [568, 320], [390, 844]]) {
         await resize(page, size);
+        await page.waitForTimeout(300);
         expect(await whole(page, 4), size.join('x')).toBe(true);
         await pageStill(page);
     }
@@ -369,6 +403,28 @@ for (const [name, width, height] of [['very wide', 2400, 240], ['very small', 12
         }
     });
 }
+
+for (const size of [[900, 482], [1366, 500]]) {
+    test(`question: a short one does not scroll at ${size.join('x')}`, async ({ page }) => {
+        await open(page, { size, set: { columns: 1, rows: 2, names: [NAMES[0]] } });
+        await page.locator('button.zk-value-cell').first().click();
+        await page.waitForTimeout(260);
+        expect((await measureQuestion(page)).slack).toBe(0);
+        await page.locator('#revealAnswerBtn').click();
+        expect((await measureQuestion(page)).slack).toBe(0);
+    });
+}
+
+test('question: the answer does not scroll the window on an upright phone', async ({ page }) => {
+    await open(page, { size: [390, 844], set: { columns: 1, rows: 2, names: [NAMES[0]], question: { content: text(2000), answer: text(600) } } });
+    await page.locator('button.zk-value-cell').first().click();
+    await page.waitForTimeout(260);
+    await page.locator('#revealAnswerBtn').click();
+    await page.waitForTimeout(100);
+    const { top, slack } = await measureQuestion(page);
+    expect(slack).toBeGreaterThan(200);
+    expect(top).toBe(0);
+});
 
 for (const width of [568, 740, 877]) {
     test(`settings: the name being typed is whole above the keyboard at ${width}px`, async ({ page }) => {

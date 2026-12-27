@@ -3565,6 +3565,7 @@ body:has(.guest-gate:not([hidden])) .edugames-cookie-consent {
 @media (orientation: landscape) and (min-width: 480px) and (max-height: 340px) and (min-aspect-ratio: 7/5) {
   body {
     --tug-shell-top: 4px;
+    --tug-arena-column: clamp(128px, 60vw - 206px, max(22vw, 134px));
     --gpt-height: 40px;
   }
 

@@ -437,7 +437,10 @@ const SIDEWAYS_PHONE_QUERY =
     updateDockSpace();
     window.setTimeout(updateDockSpace, 120);
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(updateDockSpace).catch(() => {});
+      document.fonts.ready
+        .then(updateDockSpace)
+        .then(showActiveTeam)
+        .catch(() => {});
     }
     // no-op in production: overflow slots are silently ignored
   }

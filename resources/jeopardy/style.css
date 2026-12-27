@@ -1738,6 +1738,10 @@ body.zk-security-lock .zk-team-list-stage {
     padding: 5px;
   }
 
+  .zk-team-item {
+    transition-property: border-color, box-shadow;
+  }
+
   .zk-team-item.active {
     transform: none;
   }
@@ -1752,15 +1756,11 @@ body.zk-security-lock .zk-team-list-stage {
   }
 
   .zk-team-card .zk-team-name {
-    flex: 999 1 76px;
+    flex: 999 1 auto;
     width: auto;
     font-size: clamp(14px, var(--zk-team-name-size), 16px);
     line-height: 1.3;
     text-align: start;
-  }
-
-  .zk-team-card .zk-team-name:lang(ru) {
-    flex-basis: 92px;
   }
 
   .zk-team-card .zk-team-score {
@@ -1911,6 +1911,11 @@ body.zk-security-lock .zk-team-list-stage {
     margin: 0 -12px;
     padding: 8px 12px;
     background: #0d2c6e;
+  }
+
+  #questionModal .zk-answer-wrap::before,
+  #questionModal .zk-modal-actions::before {
+    content: none;
   }
 
   #questionModal .zk-modal-actions:not(:has(button:not([hidden]))) {

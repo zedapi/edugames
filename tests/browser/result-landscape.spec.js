@@ -208,6 +208,28 @@ test.describe('tug of war on a phone held sideways', () => {
         });
     }
 
+    for (const [width, height] of [[740, 360], [870, 345]]) {
+        test(`the short offer opens the builder from its title and its button at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page);
+            await winRound(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await page.waitForTimeout(500);
+            expect((await offerShape(page)).short).toBe(true);
+
+            const seen = await page.locator('#winnerDisplay [data-result-offer]').evaluate((offer) => {
+                const link = offer.querySelector('#resultCreateBtn');
+                const title = offer.querySelector('strong').getBoundingClientRect();
+
+                return {
+                    width: link.getBoundingClientRect().width,
+                    title: link.contains(document.elementFromPoint((title.left + title.right) / 2, (title.top + title.bottom) / 2)),
+                };
+            });
+            expect(seen).toEqual({ width: 44, title: true });
+        });
+    }
+
     for (const [width, height] of [[568, 280], [640, 280], [740, 280]]) {
         test(`shows the four actions without scrolling at ${width}x${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });

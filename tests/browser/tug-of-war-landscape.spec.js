@@ -226,11 +226,13 @@ test.describe('what the smallest sideways phones still show', () => {
         expect(await sizes()).toEqual(before);
     });
 
-    test('a question with a picture keeps whole words at 520x340', async ({ page }) => {
-        await page.setViewportSize({ width: 520, height: 340 });
-        await openRound(page, { image: PICTURE });
-        expect([...new Set((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken))]).toEqual([]);
-    });
+    for (const [width, height, locale] of [[520, 340, 'uz'], [640, 304, 'uz'], [740, 304, 'uz'], [740, 304, 'de'], [667, 320, 'ru']]) {
+        test(`a question with a picture keeps whole words at ${width}x${height} in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page, { image: PICTURE, locale });
+            expect([...new Set((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken))]).toEqual([]);
+        });
+    }
 
     test('one overlong word does not break the shorter ones', async ({ page }) => {
         await openRound(page, { locale: 'ru', question: [QUIZ.ru[0], ['Дистиллированная', 'Электроотрицательность', 'Кислород', 'Водород']] });
