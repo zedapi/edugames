@@ -18,6 +18,10 @@ return [
         'pools' => json_decode((string) file_get_contents(database_path('official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR)['pools'],
     ],
     'hero' => [
+        'season' => [
+            'first_day' => '2026-12-27',
+            'last_day' => '2027-01-05',
+        ],
         'count_until' => env('HOME_HERO_COUNT_UNTIL', '2027-01-10'),
     ],
 ];

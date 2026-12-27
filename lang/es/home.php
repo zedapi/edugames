@@ -2,18 +2,16 @@
 
 return [
     'hero' => [
-        'badge' => 'Juegos y materiales',
         'multilingual_badge' => ':count idiomas de interfaz',
         'eyebrow' => 'Una plataforma educativa interactiva para cada clase',
-        'title' => 'Plataforma de juegos educativos y materiales de clase para docentes',
-        'description' => 'Crea, guarda y comparte juegos interactivos, materiales IA y recursos listos para el aula en un solo lugar.',
+        'title' => 'Juegos y materiales para tu clase',
+        'description' => 'Para docentes: abre un juego listo o crea uno nuevo con tus preguntas. La IA prepara el crucigrama y las tareas.',
         'primary_cta' => 'Explorar juegos',
         'secondary_cta' => 'Ver planes',
         'material_cta' => 'Crear material',
         'games_cta' => 'Explorar juegos',
         'register_cta' => 'Regístrate gratis',
         'dashboard_cta' => 'Abrir panel',
-        'reassurance' => 'Todas las funciones principales funcionan igual en móvil, tableta y escritorio.',
         'metrics' => [
             'formats' => 'formatos de juego',
             'ai_tools' => 'herramientas IA',
@@ -74,6 +72,14 @@ return [
                 'result_note' => 'Los resultados se pueden guardar, descargar y reutilizar en clases posteriores.',
             ],
         ],
+        'search_label' => 'Buscar juegos y materiales',
+        'search_placeholder' => 'Busca: matemáticas, banderas',
+        'games_previous' => 'Juegos anteriores',
+        'games_next' => 'Juegos siguientes',
+        'materials_previous' => 'Materiales anteriores',
+        'materials_next' => 'Materiales siguientes',
+        'pause' => 'Detener el cambio de tarjetas',
+        'resume' => 'Reanudar el cambio de tarjetas',
     ],
     'games' => [
         'section_title' => 'Juegos interactivos',

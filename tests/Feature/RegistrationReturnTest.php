@@ -539,7 +539,7 @@ it('returns to no book while the library is off', function (string $suffix): voi
     signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
 })->with(['book page' => '', 'reader' => '/read']);
 
-const RETURN_TOOLS = ['/uz/materials', '/uz/materials/crossword/create', '/uz/materials/worksheet/create', '/uz/materials/topic/create'];
+const RETURN_TOOLS = ['/uz/materials', '/uz/materials/crossword/create', '/uz/materials/worksheet/create', '/uz/materials/topic/create', '/uz/materials/math-crossword/create', '/uz/materials/presentation/create'];
 
 function clickToolOnHome(Tests\TestCase $test, string $tool, string $gate): void
 {

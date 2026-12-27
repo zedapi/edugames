@@ -10,6 +10,8 @@ const EVENTS_PATH = '/api/v1/home-cards/events';
 const CARD_PATH = '/uz/games/tug-of-war/math';
 const EXPERIMENT = 'five-games-browser-spec';
 const ID = /^[0-9a-f]{32}$/;
+const SHARED_SCRIPT = /^\/build\/assets\/home-cards-events-[\w-]+\.js$/;
+const CARDS_BELOW_THE_FOLD = { width: 1280, height: 560 };
 const CARDS = '[aria-labelledby="home-subjects-title"] a.group';
 const HAS_REDIS = spawnSync('redis-server', ['--version']).status === 0;
 
@@ -89,7 +91,7 @@ function watch(page) {
     page.on('request', (request) => {
         const { pathname } = new URL(request.url());
 
-        if (pathname.includes('home-cards')) seen.scripts.push(pathname);
+        if (pathname.includes('home-cards') && !SHARED_SCRIPT.test(pathname)) seen.scripts.push(pathname);
         if (pathname === EVENTS_PATH) seen.messages.push({ request, body: request.postDataJSON(), status: null, answer: undefined });
     });
     page.on('response', async (response) => {
@@ -171,6 +173,7 @@ test('a card opened on the home page and played to its end is counted at every s
 
     const seen = watch(page);
 
+    await page.setViewportSize(CARDS_BELOW_THE_FOLD);
     await openHome(page);
 
     const card = page.locator(`a[data-home-card-slot][href="${ORIGIN}${CARD_PATH}"]`);
@@ -180,6 +183,7 @@ test('a card opened on the home page and played to its end is counted at every s
     await expect(page.locator('[data-home-card-slot]')).toHaveCount(12);
     await expectDemoCards(page);
     expect(seen.messages).toEqual([]);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await card.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await expect.poll(seen.names).toEqual(['exposed']);
     await page.clock.runFor(2_000);

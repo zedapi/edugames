@@ -2,18 +2,16 @@
 
 return [
     'hero' => [
-        'badge' => 'Spiele und Materialien',
         'multilingual_badge' => ':count Oberflächensprachen',
         'eyebrow' => 'Eine interaktive Bildungsplattform für jede Unterrichtsstunde',
-        'title' => 'Plattform für Lernspiele und Unterrichtsmaterialien für Lehrkräfte',
-        'description' => 'Erstellen, speichern und teilen Sie interaktive Spiele, KI-Materialien und fertige Unterrichtsressourcen an einem Ort.',
+        'title' => 'Spiele und Materialien für den Unterricht',
+        'description' => 'Für Lehrkräfte: Öffnen Sie ein fertiges Spiel oder erstellen Sie ein neues aus eigenen Fragen. Kreuzworträtsel und Aufgaben erstellt die KI.',
         'primary_cta' => 'Spiele ansehen',
         'secondary_cta' => 'Tarife ansehen',
         'material_cta' => 'Material erstellen',
         'games_cta' => 'Spiele ansehen',
         'register_cta' => 'Kostenlos registrieren',
         'dashboard_cta' => 'Dashboard öffnen',
-        'reassurance' => 'Alle Kernfunktionen funktionieren auf Handy, Tablet und Desktop gleich.',
         'metrics' => [
             'formats' => 'Spielformate',
             'ai_tools' => 'KI-Materialwerkzeuge',
@@ -74,6 +72,14 @@ return [
                 'result_note' => 'Ergebnisse können gespeichert, heruntergeladen und später wiederverwendet werden.',
             ],
         ],
+        'search_label' => 'Spiele und Materialien suchen',
+        'search_placeholder' => 'Suchen: Mathe, Flaggen',
+        'games_previous' => 'Vorherige Spiele',
+        'games_next' => 'Nächste Spiele',
+        'materials_previous' => 'Vorherige Materialien',
+        'materials_next' => 'Nächste Materialien',
+        'pause' => 'Kartenwechsel anhalten',
+        'resume' => 'Kartenwechsel fortsetzen',
     ],
     'games' => [
         'section_title' => 'Interaktive Spiele',

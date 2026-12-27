@@ -2,18 +2,16 @@
 
 return [
     'hero' => [
-        'badge' => 'O\'yinlar va materiallar',
         'multilingual_badge' => ':count ta interfeys tili',
         'eyebrow' => 'Dars uchun yagona interaktiv ta\'lim platformasi',
-        'title' => 'O\'qituvchilar uchun ta\'limiy o\'yinlar va dars materiallari platformasi',
-        'description' => 'Interaktiv o\'yinlar, AI materiallar va sinf uchun tayyor resurslarni bir joyda yarating, saqlang va ulashing.',
+        'title' => 'Dars uchun o\'yinlar va materiallar',
+        'description' => 'O\'qituvchilar uchun: tayyor o\'yinni oching yoki o\'z savollaringizdan yangisini tuzing. Krossvord va topshiriqlarni AI tayyorlab beradi.',
         'primary_cta' => 'O\'yinlarni ko\'rish',
         'secondary_cta' => 'Tariflarni ko\'rish',
         'material_cta' => 'Material yaratish',
         'games_cta' => 'O\'yinlarni ko\'rish',
         'register_cta' => 'Bepul ro\'yxatdan o\'tish',
         'dashboard_cta' => 'Kabinetni ochish',
-        'reassurance' => 'Barcha asosiy funksiyalar mobil, planshet va desktopda bir xil ishlaydi.',
         'metrics' => [
             'formats' => 'o\'yin formati',
             'ai_tools' => 'AI material vositasi',
@@ -74,6 +72,14 @@ return [
                 'result_note' => 'Natijalarni saqlash, yuklab olish va keyingi darslarda qayta ishlatish mumkin.',
             ],
         ],
+        'search_label' => 'O\'yin va material qidirish',
+        'search_placeholder' => 'Qidiring: matematika, bayroq',
+        'games_previous' => 'Oldingi o\'yinlar',
+        'games_next' => 'Keyingi o\'yinlar',
+        'materials_previous' => 'Oldingi materiallar',
+        'materials_next' => 'Keyingi materiallar',
+        'pause' => 'Kartalar almashishini to\'xtatish',
+        'resume' => 'Kartalar almashishini davom ettirish',
     ],
     'games' => [
         'section_title' => 'Interaktiv o\'yinlar',

@@ -64,6 +64,11 @@ function homeLinkTable(string $locale, bool $teacher): array
         ['home.materials.crossword_action', $tool('/materials/crossword/create')],
         ['home.materials.worksheet_action', $tool('/materials/worksheet/create')],
         ['home.materials.topic_action', $tool('/materials/topic/create')],
+        ['materials.crossword_card_title', $tool('/materials/crossword/create')],
+        ['materials.worksheet_card_title', $tool('/materials/worksheet/create')],
+        ['materials.math_crossword_card_title', $tool('/materials/math-crossword/create')],
+        ['materials.topic_card_title', $tool('/materials/topic/create')],
+        ['materials.presentation_card_title', $tool('/materials/presentation/create')],
         ...($teacher ? [['home.hero.dashboard_cta', "/{$locale}/dashboard"]] : [['pricing.free_cta', "/{$locale}/register"]]),
         ['home.resources.cards.videos.action', "/{$locale}/videos"],
         ['home.resources.cards.blog.action', "/{$locale}/blog"],
@@ -117,7 +122,7 @@ function homeRenderedLinks(string $html): array
     $xpath = new DOMXPath($document);
     $links = [];
 
-    foreach ($xpath->query("//main[@id='main']//a | //footer[@id='footer']//a") as $link) {
+    foreach ($xpath->query("//main[@id='main']//a[not(ancestor::*[contains(@class, 'header-global-search__panel')])] | //footer[@id='footer']//a") as $link) {
         assert($link instanceof DOMElement);
         $text = trim((string) preg_replace('/\s+/u', ' ', $link->textContent));
         $links[] = [
@@ -200,5 +205,6 @@ it('sends the material tools to sign in while registration is closed', function 
     $destinations = array_column(homeRenderedLinks((string) $this->get('/uz')->assertOk()->getContent()), 'destination', 'label');
 
     expect($destinations[__('home.hero.material_cta')])->toBe('/uz/games/continue/login?path=%2Fuz%2Fmaterials')
+        ->and($destinations[__('materials.presentation_card_title')])->toBe('/uz/games/continue/login?path=%2Fuz%2Fmaterials%2Fpresentation%2Fcreate')
         ->and($destinations[__('home.materials.topic_action')])->toBe('/uz/games/continue/login?path=%2Fuz%2Fmaterials%2Ftopic%2Fcreate');
 });

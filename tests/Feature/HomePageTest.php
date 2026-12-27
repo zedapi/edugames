@@ -15,7 +15,6 @@ it('renders the public home product discovery flow and footer', function () {
         ->assertSee('class="app-header', false)
         ->assertSee(__('home.footer.columns.legal.title'))
         ->assertSee(__('home.hero.title'))
-        ->assertSee(__('home.hero.badge'))
         ->assertSee('id="sidebar"', false)
         ->assertSee(__('home.hero.material_cta'))
         ->assertSee(__('home.hero.games_cta'))
