@@ -11,302 +11,302 @@
   "level": "easy",
   "questions": [
     {
+      "prompt": "6 : 3 = ?",
+      "options": [
+        "5",
+        "1",
+        "2",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 · 4 = ?",
+      "options": [
+        "8",
+        "10",
+        "16",
+        "12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 · 2 = ?",
+      "options": [
+        "4",
+        "2",
+        "6",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "14 : 2 = ?",
+      "options": [
+        "9",
+        "6",
+        "10",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
       "prompt": "2 · 3 = ?",
       "options": [
-        "3",
+        "8",
+        "9",
         "6",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "15 : 5 = ?",
+      "options": [
+        "1",
         "4",
+        "3",
+        "0"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "12 : 3 = ?",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "1"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 · 4 = ?",
+      "options": [
+        "20",
+        "16",
+        "8",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "18 : 3 = ?",
+      "options": [
+        "5",
+        "4",
+        "6",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "28 : 4 = ?",
+      "options": [
+        "9",
+        "6",
+        "7",
         "8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 · 3 = ?",
+      "options": [
+        "12",
+        "15",
+        "16",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "36 : 4 = ?",
+      "options": [
+        "7",
+        "9",
+        "6",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "18 : 2 = ?",
+      "options": [
+        "7",
+        "9",
+        "8",
+        "6"
       ],
       "correct_option": 1
     },
     {
       "prompt": "6 · 4 = ?",
       "options": [
-        "20",
-        "24",
-        "18",
-        "30"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "15 : 3 = ?",
-      "options": [
-        "7",
-        "8",
-        "4",
-        "5"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "2 · 9 = ?",
-      "options": [
-        "27",
-        "18",
-        "16",
-        "20"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "2 · 2 = ?",
-      "options": [
-        "4",
-        "6",
-        "0",
-        "2"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "6 : 2 = ?",
-      "options": [
-        "3",
-        "2",
-        "5",
-        "6"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "10 : 2 = ?",
-      "options": [
-        "6",
-        "3",
-        "2",
-        "5"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "4 · 8 = ?",
-      "options": [
+        "30",
         "28",
         "36",
-        "24",
-        "32"
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "20 : 4 = ?",
+      "options": [
+        "2",
+        "4",
+        "3",
+        "5"
       ],
       "correct_option": 3
     },
     {
       "prompt": "3 · 3 = ?",
       "options": [
-        "6",
         "9",
+        "6",
         "3",
         "12"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "36 : 4 = ?",
-      "options": [
-        "7",
-        "8",
-        "9",
-        "6"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "3 · 5 = ?",
-      "options": [
-        "21",
-        "18",
-        "20",
-        "15"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "4 · 9 = ?",
-      "options": [
-        "32",
-        "27",
-        "36",
-        "13"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "21 : 3 = ?",
-      "options": [
-        "6",
-        "5",
-        "7",
-        "4"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "2 · 8 = ?",
-      "options": [
-        "14",
-        "10",
-        "8",
-        "16"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "2 · 5 = ?",
-      "options": [
-        "8",
-        "15",
-        "10",
-        "12"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "20 : 5 = ?",
-      "options": [
-        "4",
-        "5",
-        "3",
-        "6"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "28 : 4 = ?",
+      "prompt": "24 : 3 = ?",
       "options": [
-        "6",
-        "4",
-        "5",
-        "7"
+        "9",
+        "11",
+        "10",
+        "8"
       ],
       "correct_option": 3
     },
     {
-      "prompt": "7 · 4 = ?",
+      "prompt": "3 · 5 = ?",
       "options": [
-        "42",
-        "32",
-        "28",
-        "35"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "2 · 6 = ?",
-      "options": [
-        "12",
-        "14",
-        "16",
+        "15",
+        "21",
+        "20",
         "18"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "35 : 5 = ?",
+      "prompt": "12 : 4 = ?",
       "options": [
-        "6",
-        "7",
-        "5",
-        "4"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "25 : 5 = ?",
-      "options": [
-        "8",
+        "4",
         "6",
         "5",
-        "7"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "5 · 8 = ?",
-      "options": [
-        "40",
-        "35",
-        "13",
-        "32"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "4 · 3 = ?",
-      "options": [
-        "16",
-        "15",
-        "12",
-        "8"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "20 : 4 = ?",
-      "options": [
-        "3",
-        "2",
-        "5",
-        "6"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "5 · 9 = ?",
-      "options": [
-        "55",
-        "45",
-        "50",
-        "54"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "15 : 5 = ?",
-      "options": [
-        "2",
-        "5",
-        "6",
         "3"
       ],
       "correct_option": 3
     },
     {
-      "prompt": "2 · 4 = ?",
+      "prompt": "9 · 2 = ?",
       "options": [
-        "0",
-        "4",
+        "16",
+        "18",
+        "9",
+        "27"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "21 : 3 = ?",
+      "options": [
+        "7",
+        "9",
+        "10",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "40 : 5 = ?",
+      "options": [
+        "7",
         "6",
+        "5",
         "8"
       ],
       "correct_option": 3
     },
     {
-      "prompt": "5 · 4 = ?",
+      "prompt": "5 · 2 = ?",
       "options": [
-        "20",
-        "24",
-        "30",
-        "25"
+        "15",
+        "5",
+        "10",
+        "8"
       ],
-      "correct_option": 0
+      "correct_option": 2
     },
     {
-      "prompt": "12 : 2 = ?",
+      "prompt": "10 : 5 = ?",
       "options": [
-        "6",
-        "8",
-        "7",
-        "9"
+        "5",
+        "2",
+        "1",
+        "4"
       ],
-      "correct_option": 0
+      "correct_option": 1
     },
     {
-      "prompt": "7 · 3 = ?",
+      "prompt": "2 · 6 = ?",
       "options": [
         "18",
-        "21",
-        "28",
+        "10",
+        "12",
         "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "27 : 3 = ?",
+      "options": [
+        "6",
+        "7",
+        "10",
+        "9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 · 5 = ?",
+      "options": [
+        "20",
+        "30",
+        "25",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "15 : 3 = ?",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 · 5 = ?",
+      "options": [
+        "20",
+        "16",
+        "9",
+        "15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 · 8 = ?",
+      "options": [
+        "35",
+        "40",
+        "45",
+        "32"
       ],
       "correct_option": 1
     }

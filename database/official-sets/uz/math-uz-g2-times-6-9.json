@@ -11,42 +11,232 @@
   "level": "easy",
   "questions": [
     {
-      "prompt": "42 : 6 = ?",
+      "prompt": "7 · 7 = ?",
       "options": [
-        "10",
-        "9",
-        "8",
-        "7"
+        "14",
+        "35",
+        "49",
+        "42"
       ],
-      "correct_option": 3
+      "correct_option": 2
     },
     {
-      "prompt": "64 : 8 = ?",
+      "prompt": "9 · 7 = ?",
       "options": [
-        "8",
-        "10",
-        "7",
-        "11"
+        "63",
+        "54",
+        "72",
+        "70"
       ],
       "correct_option": 0
     },
     {
-      "prompt": "3 · 7 = ?",
+      "prompt": "56 : 8 = ?",
       "options": [
-        "10",
-        "21",
-        "14",
-        "18"
+        "5",
+        "7",
+        "6",
+        "8"
       ],
       "correct_option": 1
     },
     {
-      "prompt": "48 : 6 = ?",
+      "prompt": "4 · 9 = ?",
+      "options": [
+        "40",
+        "45",
+        "36",
+        "44"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "54 : 9 = ?",
       "options": [
         "6",
-        "7",
+        "5",
         "8",
-        "10"
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 · 8 = ?",
+      "options": [
+        "48",
+        "56",
+        "64",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "30 : 6 = ?",
+      "options": [
+        "6",
+        "5",
+        "4",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 · 9 = ?",
+      "options": [
+        "72",
+        "63",
+        "64",
+        "17"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "18 : 6 = ?",
+      "options": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "16 : 8 = ?",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "0"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 · 7 = ?",
+      "options": [
+        "21",
+        "24",
+        "11",
+        "28"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "48 : 6 = ?",
+      "options": [
+        "11",
+        "10",
+        "9",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "12 : 6 = ?",
+      "options": [
+        "5",
+        "2",
+        "3",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 · 9 = ?",
+      "options": [
+        "63",
+        "54",
+        "48",
+        "60"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 · 8 = ?",
+      "options": [
+        "16",
+        "21",
+        "24",
+        "27"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "42 : 6 = ?",
+      "options": [
+        "7",
+        "6",
+        "9",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "64 : 8 = ?",
+      "options": [
+        "5",
+        "7",
+        "6",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 · 4 = ?",
+      "options": [
+        "24",
+        "28",
+        "40",
+        "32"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "32 : 8 = ?",
+      "options": [
+        "4",
+        "5",
+        "2",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "48 : 8 = ?",
+      "options": [
+        "8",
+        "9",
+        "6",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 · 9 = ?",
+      "options": [
+        "18",
+        "90",
+        "72",
+        "81"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "45 : 9 = ?",
+      "options": [
+        "2",
+        "5",
+        "4",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "36 : 9 = ?",
+      "options": [
+        "6",
+        "3",
+        "4",
+        "7"
       ],
       "correct_option": 2
     },
@@ -54,109 +244,29 @@
       "prompt": "7 · 8 = ?",
       "options": [
         "63",
-        "49",
-        "48",
-        "56"
+        "56",
+        "70",
+        "64"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "27 : 9 = ?",
+      "options": [
+        "5",
+        "4",
+        "6",
+        "3"
       ],
       "correct_option": 3
     },
     {
-      "prompt": "4 · 7 = ?",
+      "prompt": "9 · 5 = ?",
       "options": [
-        "32",
-        "28",
-        "35",
-        "36"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "18 : 6 = ?",
-      "options": [
-        "3",
-        "2",
-        "1",
-        "0"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "8 · 5 = ?",
-      "options": [
-        "13",
-        "40",
-        "35",
-        "32"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "8 · 9 = ?",
-      "options": [
-        "80",
-        "72",
-        "88",
-        "81"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "32 : 8 = ?",
-      "options": [
-        "5",
-        "3",
-        "4",
-        "2"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "36 : 9 = ?",
-      "options": [
-        "6",
-        "4",
-        "5",
-        "7"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "9 · 9 = ?",
-      "options": [
-        "72",
-        "90",
-        "81",
-        "99"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "45 : 9 = ?",
-      "options": [
-        "5",
-        "7",
-        "8",
-        "6"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "8 · 4 = ?",
-      "options": [
-        "28",
-        "40",
-        "32",
-        "24"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "3 · 8 = ?",
-      "options": [
-        "21",
-        "27",
-        "32",
-        "24"
+        "54",
+        "63",
+        "50",
+        "45"
       ],
       "correct_option": 3
     },
@@ -164,151 +274,41 @@
       "prompt": "72 : 8 = ?",
       "options": [
         "9",
-        "7",
         "10",
-        "8"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "6 · 9 = ?",
-      "options": [
-        "48",
-        "45",
-        "60",
-        "54"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "4 · 9 = ?",
-      "options": [
-        "40",
-        "45",
-        "32",
-        "36"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "27 : 9 = ?",
-      "options": [
-        "6",
-        "3",
-        "4",
-        "5"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "8 · 8 = ?",
-      "options": [
-        "48",
-        "64",
-        "56",
-        "16"
-      ],
-      "correct_option": 1
-    },
-    {
-      "prompt": "9 · 7 = ?",
-      "options": [
-        "16",
-        "54",
-        "56",
-        "63"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "30 : 6 = ?",
-      "options": [
-        "2",
-        "4",
-        "5",
-        "3"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "7 · 7 = ?",
-      "options": [
-        "56",
-        "63",
-        "49",
-        "42"
-      ],
-      "correct_option": 2
-    },
-    {
-      "prompt": "9 · 5 = ?",
-      "options": [
-        "45",
-        "50",
-        "54",
-        "63"
+        "12",
+        "11"
       ],
       "correct_option": 0
     },
     {
       "prompt": "81 : 9 = ?",
       "options": [
-        "11",
+        "9",
         "8",
-        "10",
-        "9"
+        "12",
+        "11"
       ],
-      "correct_option": 3
+      "correct_option": 0
     },
     {
-      "prompt": "6 · 2 = ?",
+      "prompt": "3 · 7 = ?",
       "options": [
-        "10",
         "18",
-        "12",
-        "6"
+        "24",
+        "21",
+        "28"
       ],
       "correct_option": 2
     },
     {
       "prompt": "2 · 8 = ?",
       "options": [
-        "16",
-        "14",
-        "10",
-        "8"
-      ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "54 : 9 = ?",
-      "options": [
-        "5",
         "8",
-        "9",
-        "6"
-      ],
-      "correct_option": 3
-    },
-    {
-      "prompt": "4 · 6 = ?",
-      "options": [
-        "24",
-        "20",
+        "16",
         "10",
-        "18"
+        "14"
       ],
-      "correct_option": 0
-    },
-    {
-      "prompt": "2 · 9 = ?",
-      "options": [
-        "18",
-        "27",
-        "20",
-        "22"
-      ],
-      "correct_option": 0
+      "correct_option": 1
     }
   ]
 }

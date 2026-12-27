@@ -58,11 +58,11 @@ const MATH_SET_TEXTS = [
     ],
     'math-uz-g3-long-division' => [
         "3-sinf matematika: burchakli bo'lish, 30 ta savol",
-        "Uch va to'rt xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Ikki va uch xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g1-mixed' => [
         '1-sinf matematika: aralash mashq, 40 ta savol',
-        "Qo'shish, ayirish, taqqoslash va noma'lum sonni topish: 40 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "100 ichida qo'shish va ayirish, taqqoslash, noma'lum sonni topish: 40 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g2-mixed' => [
         '2-sinf matematika: aralash mashq, 40 ta savol',
@@ -70,11 +70,11 @@ const MATH_SET_TEXTS = [
     ],
     'math-uz-g3-mixed' => [
         '3-sinf matematika: aralash mashq, 40 ta savol',
-        "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr, yuza va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g4-mixed' => [
         '4-sinf matematika: aralash mashq, 40 ta savol',
-        "Bo'linish alomatlari, yaxlitlash, kasrlar, o'nli kasr va foiz: 40 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Bo'linish alomatlari, ko'paytirish, bo'lish, yaxlitlash, kasrlar va o'nli kasr: 40 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g5-mixed' => [
         '5-sinf matematika: aralash mashq, 40 ta savol',
@@ -182,7 +182,7 @@ function mathSetIsNeighbour(array $candidate, array $correct, int $step): bool
     return $a * $d === ($c + $step * $d) * $b;
 }
 
-function mathSetPick(array $correct, array $candidates, int $rank, bool $both, bool $lowerFirst): ?array
+function mathSetPick(array $correct, array $candidates, array $required, int $rank, bool $both, bool $lowerFirst): ?array
 {
     $seen = [$correct['value'] => true];
     $sides = [-1 => [], 1 => []];
@@ -231,12 +231,20 @@ function mathSetPick(array $correct, array $candidates, int $rank, bool $both, b
         }
     }
 
+    $values = array_column($picked, 'value');
+
+    foreach ($required as $candidate) {
+        if (! in_array($candidate['value'], $values, true)) {
+            return null;
+        }
+    }
+
     return $picked;
 }
 
-function mathSetQuestion(string $prompt, ?array $correct, array $candidates, bool $exempt = false): ?array
+function mathSetQuestion(string $prompt, ?array $correct, array $candidates, bool $exempt = false, array $required = []): ?array
 {
-    return $correct === null ? null : ['prompt' => $prompt, 'correct' => $correct, 'candidates' => $candidates, 'exempt' => $exempt];
+    return $correct === null ? null : ['prompt' => $prompt, 'correct' => $correct, 'candidates' => $candidates, 'exempt' => $exempt, 'required' => $required];
 }
 
 function mathSetPlain(string $prompt): string
@@ -397,7 +405,7 @@ function mathSetHasInnerZero(int $value): bool
 function mathSetLongDivision(Randomizer $random, int $digits, bool $innerZero): ?array
 {
     $divisor = $random->getInt(2, 9);
-    $lowest = intdiv(10 ** ($digits - 1) + $divisor - 1, $divisor);
+    $lowest = max(11, intdiv(10 ** ($digits - 1) + $divisor - 1, $divisor));
     $highest = intdiv(10 ** $digits - 1, $divisor);
     $quotient = $random->getInt($lowest, $highest);
 
@@ -548,6 +556,33 @@ function mathSetTwoOperations(Randomizer $random, string $first, string $second)
 function mathSetTimesOneDigit(Randomizer $random, int $digits): ?array
 {
     return mathSetProduct($random->getInt(10 ** ($digits - 1) + 1, 10 ** $digits - 1), $random->getInt(2, 9));
+}
+
+function mathSetTimesTwoDigit(Randomizer $random): ?array
+{
+    $left = $random->getInt(12, 60);
+    $right = $random->getInt(11, 25);
+
+    if ($left % 10 === 0 || $right % 10 === 0) {
+        return null;
+    }
+
+    $question = mathSetProduct($left, $right);
+    array_unshift($question['candidates'], mathSetWhole($left * intdiv($right, 10) + $left * ($right % 10)));
+
+    return $question;
+}
+
+function mathSetDivisionByTwoDigit(Randomizer $random): ?array
+{
+    $divisor = $random->getInt(11, 25);
+    $quotient = $random->getInt(11, 40);
+
+    if ($divisor % 10 === 0 || $quotient % 10 === 0) {
+        return null;
+    }
+
+    return mathSetQuestion(mathSetBinary($divisor * $quotient, MATH_SET_DIVIDE, $divisor), mathSetWhole($quotient), mathSetAround($quotient, [1, 2, 10, 3, 20]));
 }
 
 function mathSetRectangle(Randomizer $random, bool $area): ?array
@@ -803,6 +838,7 @@ function mathSetTriangle(Randomizer $random): ?array
     }
 
     $area = intdiv($base * $height, 2);
+    $unhalved = mathSetWhole($base * $height);
     $halves = array_map(
         fn (int $factor): ?array => $factor % 2 === 0 ? mathSetWhole(intdiv($factor, 2)) : null,
         $random->shuffleArray([$base, $height]),
@@ -811,7 +847,8 @@ function mathSetTriangle(Randomizer $random): ?array
     return mathSetQuestion(
         "Uchburchakning asosi {$base} cm, balandligi {$height} cm. Yuzi necha kvadrat santimetr?",
         mathSetWhole($area),
-        [...mathSetWholes([$base * $height, $base + $height]), ...$halves, ...mathSetAround($area, [1, 2, 10, 3])],
+        [$unhalved, mathSetWhole($base + $height), ...$halves, ...mathSetAround($area, [1, 2, 10, 3])],
+        required: [$unhalved],
     );
 }
 
@@ -910,14 +947,19 @@ function mathSetDraw(int $count, string $kind, Closure $draw, array &$used, arra
             continue;
         }
 
-        $wrong = $question['exempt'] ? $question['candidates'] : mathSetPick($question['correct'], $question['candidates'], ...$slots[0]);
+        $wrong = $question['exempt'] ? $question['candidates'] : null;
+        $servable = $question['required'] === [] ? array_slice($slots, 0, 1) : $slots;
+
+        for ($slot = 0; $wrong === null && $slot < count($servable); $slot++) {
+            $wrong = mathSetPick($question['correct'], $question['candidates'], $question['required'], ...$servable[$slot]);
+        }
 
         if ($wrong === null || count($wrong) !== 3) {
             continue;
         }
 
         if (! $question['exempt']) {
-            array_shift($slots);
+            array_splice($slots, $slot - 1, 1);
         }
 
         $used[$key] = true;
@@ -1019,10 +1061,10 @@ function mathSetBoth(int $plus, int $minus, Closure $draw, array &$used, array &
     ];
 }
 
-function mathSetTableProducts(Randomizer $random, int $lowest, int $highest, array $excluded, array &$used, array &$slots): array
+function mathSetTableProducts(Randomizer $random, int $count, array $factors, array $others, array $excluded, array &$used, array &$slots): array
 {
-    return mathSetDraw(18, 'product', function () use ($random, $lowest, $highest, $excluded): ?array {
-        $pair = [$random->getInt($lowest, $highest), $random->getInt(2, 9)];
+    return mathSetDraw($count, 'product', function () use ($random, $factors, $others, $excluded): ?array {
+        $pair = [$random->getInt(...$factors), $random->getInt(...$others)];
 
         if (mathSetHasPair($excluded, ...$pair)) {
             return null;
@@ -1032,10 +1074,8 @@ function mathSetTableProducts(Randomizer $random, int $lowest, int $highest, arr
     }, $used, $slots);
 }
 
-function mathSetTopicQuestions(string $source, Randomizer $random, array $excluded, array $slots): array
+function mathSetTopicQuestions(string $source, Randomizer $random, array $used, array $excluded, array $slots): array
 {
-    $used = [];
-
     if ($source === 'math-uz-g1-within-10') {
         return mathSetBoth(15, 15, fn (string $operator): ?array => mathSetWithin10($random, $operator), $used, $slots, 'within');
     }
@@ -1049,24 +1089,25 @@ function mathSetTopicQuestions(string $source, Randomizer $random, array $exclud
     }
 
     if ($source === 'math-uz-g3-long-division') {
-        $questions = [];
-
-        foreach ([3, 4] as $digits) {
-            $questions = [
-                ...$questions,
-                ...mathSetDraw(5, 'digits-'.$digits, fn (): ?array => mathSetLongDivision($random, $digits, true), $used, $slots),
-                ...mathSetDraw(10, 'digits-'.$digits, fn (): ?array => mathSetLongDivision($random, $digits, false), $used, $slots),
-            ];
-        }
-
-        return $questions;
+        return [
+            ...mathSetDraw(10, 'digits-2', fn (): ?array => mathSetLongDivision($random, 2, false), $used, $slots),
+            ...mathSetDraw(5, 'digits-3-zero', fn (): ?array => mathSetLongDivision($random, 3, true), $used, $slots),
+            ...mathSetDraw(15, 'digits-3', fn (): ?array => mathSetLongDivision($random, 3, false), $used, $slots),
+        ];
     }
 
     [$lowest, $highest] = $source === 'math-uz-g2-times-2-5' ? [2, 5] : [6, 9];
 
+    $products = $source === 'math-uz-g2-times-2-5'
+        ? [
+            ...mathSetTableProducts($random, 10, [2, 5], [2, 5], $excluded, $used, $slots),
+            ...mathSetTableProducts($random, 4, [2, 5], [6, 9], $excluded, $used, $slots),
+        ]
+        : mathSetTableProducts($random, 14, [6, 9], [2, 9], $excluded, $used, $slots);
+
     return [
-        ...mathSetTableProducts($random, $lowest, $highest, $excluded, $used, $slots),
-        ...mathSetDraw(12, 'quotient', fn (): ?array => mathSetQuotient($random->getInt($lowest, $highest), $random->getInt(2, 9)), $used, $slots),
+        ...$products,
+        ...mathSetDraw(16, 'quotient', fn (): ?array => mathSetQuotient($random->getInt($lowest, $highest), $random->getInt(2, 9)), $used, $slots),
     ];
 }
 
@@ -1112,10 +1153,8 @@ function mathSetMixedQuestions(string $source, Randomizer $random, array $used, 
             ...mathSetDraw(4, 'times', fn (): ?array => mathSetTimesOneDigit($random, 2), $used, $slots),
             ...mathSetDraw(4, 'times', fn (): ?array => mathSetTimesOneDigit($random, 3), $used, $slots),
             ...mathSetDraw(8, 'remainder', fn (): ?array => mathSetDivisionWithRemainder($random), $used, $slots),
-            ...mathSetDraw(2, 'division', fn (): ?array => mathSetLongDivision($random, 3, true), $used, $slots),
-            ...mathSetDraw(2, 'division', fn (): ?array => mathSetLongDivision($random, 3, false), $used, $slots),
-            ...mathSetDraw(1, 'division', fn (): ?array => mathSetLongDivision($random, 4, true), $used, $slots),
-            ...mathSetDraw(3, 'division', fn (): ?array => mathSetLongDivision($random, 4, false), $used, $slots),
+            ...mathSetDraw(3, 'division', fn (): ?array => mathSetLongDivision($random, 3, true), $used, $slots),
+            ...mathSetDraw(5, 'division', fn (): ?array => mathSetLongDivision($random, 3, false), $used, $slots),
             ...mathSetDraw(2, 'rectangle', fn (): ?array => mathSetRectangle($random, false), $used, $slots),
             ...mathSetDraw(2, 'rectangle', fn (): ?array => mathSetRectangle($random, true), $used, $slots),
         ];
@@ -1130,7 +1169,6 @@ function mathSetMixedQuestions(string $source, Randomizer $random, array $used, 
     if ($source === 'math-uz-g4-mixed') {
         $divisors = [3, 4, 9, 5, 2, 10];
         $units = [10, 10, 10, 100, 100, 100, 1000, 1000];
-        $percents = [1, 10, 25, 50, 10, 25];
 
         return [
             ...mathSetDraw(6, 'divisibility', fn (int $index): ?array => mathSetDivisibility($random, $divisors[$index]), $used, $slots),
@@ -1140,7 +1178,8 @@ function mathSetMixedQuestions(string $source, Randomizer $random, array $used, 
             ...mathSetDraw(3, 'compare', fn (): ?array => mathSetFractionCompare($random, false), $used, $slots),
             ...mathSetDraw(3, 'decimal', fn (): ?array => mathSetDecimalWriting($random, 1), $used, $slots),
             ...mathSetDraw(3, 'decimal', fn (): ?array => mathSetDecimalWriting($random, 2), $used, $slots),
-            ...mathSetDraw(6, 'percent', fn (int $index): ?array => mathSetPercent($random, $percents[$index]), $used, $slots),
+            ...mathSetDraw(3, 'times', fn (): ?array => mathSetTimesTwoDigit($random), $used, $slots),
+            ...mathSetDraw(3, 'division', fn (): ?array => mathSetDivisionByTwoDigit($random), $used, $slots),
         ];
     }
 
@@ -1225,7 +1264,7 @@ function buildMathSets(): array
 
             try {
                 $questions = $topic
-                    ? mathSetTopicQuestions($source, $random, $reservedPairs, $slots)
+                    ? mathSetTopicQuestions($source, $random, $topicKeys, $reservedPairs, $slots)
                     : mathSetMixedQuestions($source, $random, $topicKeys, $reservedProducts, $slots);
             } catch (RuntimeException) {
                 $questions = null;

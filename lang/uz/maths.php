@@ -18,7 +18,7 @@ return [
     'hint' => 'Yordam',
     'table_numbers' => "Sonlarni jadvalda ko'rish",
     'play' => "O'yinda mashq qiling",
-    'play_text' => "Ikki jamoa bitta ekranda o'ynaydi.",
+    'play_text' => "Jamoalar bitta ekranda o'ynaydi.",
     'game' => [
         'general' => "Umumiy matematika o'yini",
     ],
@@ -34,4 +34,5 @@ return [
     'updated' => 'Yangilangan: :date',
     'answers' => 'Javoblar',
     'result' => 'Javob',
+    'lessons' => 'Matematika darslari',
 ];

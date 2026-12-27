@@ -348,6 +348,17 @@
                             </details>
                         @endif
 
+                        @if (($mathsLessons ?? []) !== [])
+                            <h3 id="demoAboutLessonsTitle" class="demo-about__title">{{ __('maths.lessons') }}</h3>
+                            <ul class="demo-about__list">
+                                @foreach ($mathsLessons as $mathsLesson)
+                                    <li class="demo-about__item">
+                                        <a class="demo-about__link" href="{{ $mathsLesson['url'] }}">{{ $mathsLesson['heading'] }}</a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+
                         @if ($demoAbout['questions'] !== [])
                             <p id="demoAboutMeta" class="demo-about__meta">{{ __('games.demo_about.meta', ['count' => count($demoAbout['questions']), 'language' => $demoAbout['languageName']]) }}</p>
                             <details id="demoAboutSamplesBlock" class="demo-about__samples">

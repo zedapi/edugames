@@ -18,7 +18,7 @@ return [
     'hint' => 'Pista',
     'table_numbers' => 'Ver los números en una tabla',
     'play' => 'Practica con un juego',
-    'play_text' => 'Dos equipos juegan en una sola pantalla.',
+    'play_text' => 'Los equipos juegan en una sola pantalla.',
     'game' => [
         'general' => 'Juego general de matemáticas',
     ],
@@ -34,4 +34,5 @@ return [
     'updated' => 'Actualizado: :date',
     'answers' => 'Respuestas',
     'result' => 'Resultado',
+    'lessons' => 'Lecciones de matemáticas',
 ];

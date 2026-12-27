@@ -379,6 +379,7 @@ body.sidebar-mobile-open .app-shell-main {
   flex-direction: column;
   overflow-x: hidden;
   overflow-y: auto;
+  scroll-padding-bottom: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px) + env(safe-area-inset-bottom) + 1rem);
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   background: var(--page-bg);

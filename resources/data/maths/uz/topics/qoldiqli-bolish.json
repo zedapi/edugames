@@ -66,7 +66,7 @@
     "wrong": "17 : 4 = 3 (qold. 5)",
     "right": "17 : 4 = 4 (qold. 1)",
     "why": "Qoldiq 5, bo'luvchi esa 4. Ortib qolgan 5 tadan yana bitta to'rtlik ajratish mumkin.",
-    "rule": "Qoldiq har doim bo'luvchidan kichik bo'ladi. Katta yoki teng chiqsa, bo'linmani 1 ga oshiring.",
+    "rule": "Qoldiq har doim bo'luvchidan kichik bo'ladi. Katta yoki teng chiqsa, undan yana to'liq guruhlar ajrating va bo'linmani shuncha oshiring. Qoldiq bo'luvchidan kichik bo'lganda to'xtang.",
     "picture": {
       "file": "qoldiqli-bolish-03-v1.webp",
       "alt": "17 ta nuqta: 4 tadan 3 ta guruh va ortib qolgan 5 ta nuqta. Shu 5 tadan 4 tasi yana bitta guruh bo'ladi, 1 tasi ortadi",

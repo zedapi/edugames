@@ -15,6 +15,11 @@ class MathsGameButton
 
     private const SUBJECT_CODE = 'matematika';
 
+    private const ROUTES = [
+        GameContentService::GAME_TUG_OF_WAR => 'games.tug-of-war.play',
+        GameContentService::GAME_JEOPARDY => 'games.jeopardy.play',
+    ];
+
     public function __construct(private readonly HomeCardPools $pools) {}
 
     /**
@@ -24,11 +29,12 @@ class MathsGameButton
     public function resolve(array $game, int $grade): array
     {
         $source = (string) ($game['source'] ?? '');
-        $set = $this->set($source, (int) ($game['questions'] ?? 0), $grade);
+        $key = (string) ($game['game'] ?? GameContentService::GAME_TUG_OF_WAR);
+        $set = isset(self::ROUTES[$key]) ? $this->set($key, $source, (int) ($game['questions'] ?? 0), $grade) : null;
 
         if ($set !== null) {
             return [
-                'url' => route('games.tug-of-war.play', ['locale' => self::LANGUAGE, 'contentSet' => $set]),
+                'url' => route(self::ROUTES[$key], ['locale' => self::LANGUAGE, 'contentSet' => $set]),
                 'label' => (string) ($game['label'] ?? ''),
             ];
         }
@@ -43,13 +49,13 @@ class MathsGameButton
         ];
     }
 
-    private function set(string $source, int $questions, int $grade): ?ContentSet
+    private function set(string $key, string $source, int $questions, int $grade): ?ContentSet
     {
         if ($source === '') {
             return null;
         }
 
-        $sets = $this->pools->offerable(GameContentService::GAME_TUG_OF_WAR, self::LANGUAGE, [$source])
+        $sets = $this->pools->offerable($key, self::LANGUAGE, [$source])
             ->with('subject:id,code')
             ->limit(2)
             ->get(['id', 'uuid', 'subject_id', 'grade_id', 'config', 'items_count']);
@@ -65,6 +71,8 @@ class MathsGameButton
             ->map(fn (mixed $number): int => (int) $number)
             ->all();
 
-        return $numbers === [$grade] ? $set : null;
+        $held = $key === GameContentService::GAME_JEOPARDY ? in_array($grade, $numbers, true) : $numbers === [$grade];
+
+        return $held ? $set : null;
     }
 }

@@ -151,3 +151,127 @@ test.describe('360x640', () => {
         await expect.poll(() => fade(card)).toBe('none');
     });
 });
+
+const holdTheVerdict = (page) => page.evaluate(() => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, wait, ...rest) => ([850, 1000].includes(wait) ? 0 : real(run, wait, ...rest));
+});
+
+const pickWrong = async (page, theme, question) => {
+    await openRound(page, question ? { question } : {});
+    await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
+    await holdTheVerdict(page);
+    const right = (question ?? QUIZ.uz)[1][0];
+    await page.locator('#leftQuizKeypad .quiz-btn').filter({ hasNotText: right }).first().tap();
+};
+
+const verdicts = (page, keypad = '#leftQuizKeypad') => page.evaluate((root) => ['.correct', '.wrong', 'button:not(.correct, .wrong)']
+    .map((selector) => getComputedStyle(document.querySelector(`${root} ${selector}`)))
+    .map((style) => ({ mark: style.backgroundImage, colour: style.backgroundColor, opacity: style.opacity, text: style.color })), keypad);
+
+const settled = (page, keypad = '#leftQuizKeypad') => page.evaluate((root) => Promise.all(document.querySelector(root)
+    .getAnimations({ subtree: true }).map((animation) => animation.finished)), keypad);
+
+const standApart = async (page, keypad) => {
+    await expect.poll(async () => (await verdicts(page, keypad)).slice(0, 2).map(({ opacity }) => opacity)).toEqual(['1', '1']);
+    await settled(page, keypad);
+    const [correct, wrong, untouched] = await verdicts(page, keypad);
+
+    expect([correct.mark, wrong.mark]).not.toContain('none');
+    expect(correct.mark).not.toBe(wrong.mark);
+    expect(new Set([correct.colour, wrong.colour, untouched.colour]).size).toBe(3);
+    expect(Number(untouched.opacity)).toBeLessThan(1);
+
+    return [correct, wrong];
+};
+
+const luminance = (parts) => parts.map((part) => part / 255)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, part, at) => sum + part * [0.2126, 0.7152, 0.0722][at], 0);
+
+const contrast = (first, second) => {
+    const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+
+    return (light + 0.05) / (dark + 0.05);
+};
+
+const disc = (mark) => {
+    const [, hex] = decodeURIComponent(mark).match(/<circle[^>]*fill='#([0-9a-f]{6})'/);
+
+    return [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+};
+
+const inkUnderMark = async (button) => {
+    const shot = async (mark, label) => {
+        await button.evaluate((node, [keepMark, keepLabel]) => {
+            node.style.backgroundImage = keepMark ? '' : 'none';
+            node.querySelector('.quiz-btn-text').style.visibility = keepLabel ? '' : 'hidden';
+        }, [mark, label]);
+
+        return (await button.screenshot({ animations: 'disabled', scale: 'css' })).toString('base64');
+    };
+    const shots = [await shot(false, false), await shot(true, false), await shot(false, true)];
+
+    return button.evaluate(async (node, sources) => {
+        const [plain, mark, label] = await Promise.all(sources.map(async (source) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${source}`;
+            await image.decode();
+            const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            context.drawImage(image, 0, 0);
+
+            return context.getImageData(0, 0, image.width, image.height).data;
+        }));
+        const differs = (data, at) => [0, 1, 2].some((part) => Math.abs(data[at + part] - plain[at + part]) > 24);
+        let marked = 0;
+        let covered = 0;
+
+        for (let at = 0; at < plain.length; at += 4) {
+            if (differs(mark, at)) {
+                marked += 1;
+                covered += differs(label, at) ? 1 : 0;
+            }
+        }
+
+        return { marked, covered };
+    }, shots);
+};
+
+for (const [width, height] of [[390, 844], [360, 640]]) {
+    test.describe(`after a wrong pick at ${width}x${height}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+        for (const theme of ['light', 'dark']) {
+            test(`the right and the wrong answer stand apart in the ${theme} theme`, async ({ page }) => {
+                await pickWrong(page, theme, LONGEST.answer);
+
+                for (const { mark, text } of await standApart(page, '#leftQuizKeypad')) {
+                    expect(contrast(disc(mark), text.match(/\d+/g).slice(0, 3).map(Number))).toBeGreaterThan(4);
+                }
+            });
+
+            test(`the right and the wrong sign stand apart in the ${theme} theme`, async ({ page }) => {
+                await openRound(page, { mode: 'math', operation: 'compare' });
+                await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
+                await holdTheVerdict(page);
+                const [first, second] = (await page.locator('#leftProblemText').textContent()).match(/\d+/g).map(Number);
+                await page.locator(`#leftCompareKeypad [data-compare="${first > second ? '<' : '>'}"]`).tap();
+                await standApart(page, '#leftCompareKeypad');
+            });
+        }
+
+        test('a one-line answer does not run under its mark', async ({ page }) => {
+            await pickWrong(page, 'light', [QUIZ.uz[0], ['Industrializatsiya', 'Elektrlashtirish', 'Mustamlakachilik', 'Konstitutsiyaviylik']]);
+            await settled(page);
+            const buttons = await page.locator('#leftQuizKeypad :is(.correct, .wrong)').all();
+            expect(buttons).toHaveLength(2);
+
+            for (const button of buttons) {
+                const { marked, covered } = await inkUnderMark(button);
+
+                expect(marked).toBeGreaterThan(60);
+                expect(covered).toBeLessThanOrEqual(2);
+            }
+        });
+    });
+}

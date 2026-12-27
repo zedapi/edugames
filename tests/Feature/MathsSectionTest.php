@@ -217,13 +217,13 @@ it('describes the page in json-ld that parses', function (): void {
     preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $blocks);
 
     expect(substr_count($html, '<h1'))->toBe(1)
-        ->and($blocks[1])->toHaveCount(2);
+        ->and($blocks[1])->toHaveCount(1);
     $items = collect($blocks[1])->map(fn (string $json): array => json_decode(trim($json), true, flags: JSON_THROW_ON_ERROR))->keyBy('@type');
 
     expect($items['Article']['inLanguage'])->toBe('uz')
         ->and($items['Article']['mainEntityOfPage'])->toBe('https://edugames.uz/uz/matematika/birinchi')
         ->and($items['Article']['author']['name'])->toBe('EduGames.uz')
-        ->and($items['BreadcrumbList']['itemListElement'])->toHaveCount(2);
+        ->and($items->keys()->all())->toBe(['Article']);
 });
 
 it('links the official set that matches the game exactly', function (): void {
@@ -349,4 +349,88 @@ it('puts the numbers of the exercise chart after the exercises', function (): vo
 
     expect(substr_count($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(0)
         ->and(strpos($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(strrpos($exercises, '</ol>'));
+});
+
+function mathsBoardSet(array $overrides = [], array $grades = [3, 4, 5]): ContentSet
+{
+    $set = mathsOfficialSet(array_replace(['items_count' => 20], $overrides), $grades);
+    $set->forceFill(['config' => array_replace($set->config, [
+        'game_key' => GameContentService::GAME_JEOPARDY,
+        'official_source' => 'math-uz-picture-board-charts',
+    ])])->save();
+
+    return $set;
+}
+
+function mathsBoardButton(string $game = 'jeopardy'): array
+{
+    return app(MathsGameButton::class)->resolve([
+        'game' => $game,
+        'source' => 'math-uz-picture-board-charts',
+        'questions' => 20,
+        'label' => 'Diagramma va naqshlar: 20 ta savol',
+    ], 4);
+}
+
+it('leads to the board for a jeopardy game of a set that holds the grade', function (): void {
+    $set = mathsBoardSet();
+
+    expect(mathsBoardButton())->toBe([
+        'url' => route('games.jeopardy.play', ['locale' => 'uz', 'contentSet' => $set]),
+        'label' => 'Diagramma va naqshlar: 20 ta savol',
+    ]);
+});
+
+it('falls back to the general game when the board does not match', function (Closure $arrange, string $game): void {
+    Log::spy();
+    $arrange();
+
+    expect(mathsBoardButton($game))->toBe([
+        'url' => route('games.tug-of-war.demo.play', ['locale' => 'uz', 'slug' => 'math']),
+        'label' => __('maths.game.general'),
+    ]);
+
+    Log::shouldHaveReceived('warning')
+        ->with('maths.game_set_unavailable', ['source' => 'math-uz-picture-board-charts', 'grade' => 4])
+        ->once();
+})->with([
+    'grade not held' => [fn () => mathsBoardSet(grades: [3, 5]), 'jeopardy'],
+    'private board' => [fn () => mathsBoardSet(['visibility' => 'private']), 'jeopardy'],
+    'another count' => [fn () => mathsBoardSet(['items_count' => 19]), 'jeopardy'],
+    'unknown game' => [fn () => mathsBoardSet(), 'baraban'],
+]);
+
+it('shows the grade and no quarter for a lesson without one', function (): void {
+    $file = $this->root.'/uz/topics/birinchi.json';
+    $lesson = json_decode((string) file_get_contents($file), true);
+    unset($lesson['quarter']);
+    file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
+    app()->forgetScopedInstances();
+
+    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+    $kicker = Str::before(Str::after($html, '<p class="maths-kicker">'), '</p>');
+
+    expect($kicker)->toContain(e(__('maths.grade', ['number' => 3], 'uz')))
+        ->not->toContain('chorak')
+        ->not->toContain('·');
+});
+
+it('links the published lessons from the Uzbek maths game page only', function (): void {
+    $published = route('maths.topic', ['locale' => 'uz', 'slug' => 'birinchi']);
+    $draft = route('maths.topic', ['locale' => 'uz', 'slug' => 'qoralama']);
+
+    $this->get('/uz/games/tug-of-war/math')->assertOk()
+        ->assertSee('href="'.$published.'"', false)
+        ->assertSee('Sarlavha birinchi')
+        ->assertSee(__('maths.lessons', [], 'uz'))
+        ->assertSee('id="demoAboutLessonsTitle"', false)
+        ->assertViewHas('demoAboutI18n', fn (array $texts): bool => $texts['ru']['demoAboutLessonsTitle'] === __('maths.lessons', [], 'ru'))
+        ->assertDontSee('href="'.$draft.'"', false);
+
+    $this->get('/uz/games/tug-of-war/chemistry')->assertOk()
+        ->assertDontSee('/matematika/birinchi', false);
+
+    $this->get('/en/games/tug-of-war/math')->assertOk()
+        ->assertDontSee('/matematika/birinchi', false)
+        ->assertDontSee('id="demoAboutLessonsTitle"', false);
 });

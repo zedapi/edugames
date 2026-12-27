@@ -45,7 +45,7 @@
       "prompt": "Uchburchakning asosi 10 cm, balandligi 10 cm. Yuzi necha kvadrat santimetr?",
       "options": [
         "100",
-        "52",
+        "20",
         "51",
         "50"
       ],
@@ -194,10 +194,10 @@
     {
       "prompt": "42 : 48 nisbatni qisqartiring.",
       "options": [
-        "6 : 8",
+        "7 : 9",
         "7 : 8",
-        "8 : 7",
-        "7 : 9"
+        "6 : 8",
+        "5 : 8"
       ],
       "correct_option": 1
     },
@@ -245,8 +245,8 @@
       "prompt": "30 : 6 nisbatni qisqartiring.",
       "options": [
         "5 : 2",
+        "4 : 1",
         "1 : 5",
-        "6 : 1",
         "5 : 1"
       ],
       "correct_option": 3
@@ -255,9 +255,9 @@
       "prompt": "Uchburchakning asosi 16 cm, balandligi 12 cm. Yuzi necha kvadrat santimetr?",
       "options": [
         "96",
-        "6",
-        "28",
-        "8"
+        "98",
+        "192",
+        "97"
       ],
       "correct_option": 0
     },
@@ -284,9 +284,9 @@
     {
       "prompt": "Uchburchakning asosi 18 cm, balandligi 14 cm. Yuzi necha kvadrat santimetr?",
       "options": [
-        "9",
         "32",
-        "7",
+        "252",
+        "9",
         "126"
       ],
       "correct_option": 3
@@ -324,10 +324,10 @@
     {
       "prompt": "20 : 12 nisbatni qisqartiring.",
       "options": [
-        "5 : 2",
+        "4 : 3",
         "5 : 3",
-        "6 : 3",
-        "3 : 5"
+        "3 : 5",
+        "5 : 4"
       ],
       "correct_option": 1
     },
@@ -394,8 +394,8 @@
     {
       "prompt": "Uchburchakning asosi 14 cm, balandligi 9 cm. Yuzi necha kvadrat santimetr?",
       "options": [
-        "64",
-        "65",
+        "23",
+        "7",
         "126",
         "63"
       ],
@@ -404,9 +404,9 @@
     {
       "prompt": "Uchburchakning asosi 15 cm, balandligi 2 cm. Yuzi necha kvadrat santimetr?",
       "options": [
-        "1",
-        "14",
-        "13",
+        "30",
+        "17",
+        "16",
         "15"
       ],
       "correct_option": 3

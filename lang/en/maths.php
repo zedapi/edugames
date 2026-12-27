@@ -18,7 +18,7 @@ return [
     'hint' => 'Hint',
     'table_numbers' => 'See the numbers in a table',
     'play' => 'Practise in a game',
-    'play_text' => 'Two teams play on one screen.',
+    'play_text' => 'The teams play on one screen.',
     'game' => [
         'general' => 'General maths game',
     ],
@@ -34,4 +34,5 @@ return [
     'updated' => 'Updated: :date',
     'answers' => 'Answers',
     'result' => 'Answer',
+    'lessons' => 'Maths lessons',
 ];

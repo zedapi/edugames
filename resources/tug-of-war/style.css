@@ -2792,14 +2792,43 @@ html.dark .panel-right .math-answer-display:not(.is-empty) {
   color: #fca5a5;
 }
 
-html.dark .compare-btn.correct {
+html.dark .compare-btn.correct,
+html.dark .quiz-btn.correct {
   background: rgba(34, 197, 94, 0.2);
   color: #86efac;
 }
 
-html.dark .compare-btn.wrong {
+html.dark .compare-btn.wrong,
+html.dark .quiz-btn.wrong {
   background: rgba(239, 68, 68, 0.2);
   color: #fca5a5;
+}
+
+.quiz-btn.correct,
+.compare-btn.correct {
+  --answer-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23166534'/%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.quiz-btn.wrong,
+.compare-btn.wrong {
+  --answer-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23991b1b'/%3E%3Cpath d='M7.5 7.5l9 9M16.5 7.5l-9 9' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+html:root .quiz-btn.correct,
+html:root .quiz-btn.wrong,
+html:root .compare-btn.correct,
+html:root .compare-btn.wrong {
+  background-image: var(--answer-mark);
+  background-repeat: no-repeat;
+  background-position: right 4px top 4px;
+  background-size: auto clamp(10px, min(0.85em, 26%), 22px);
+}
+
+.quiz-btn.correct:disabled,
+.quiz-btn.wrong:disabled,
+.compare-btn.correct:disabled,
+.compare-btn.wrong:disabled {
+  opacity: 1;
 }
 
 html.dark .lang-menu .lang-btn.active {
@@ -2886,6 +2915,21 @@ html.dark .lang-menu .lang-btn.active {
 .demo-about__options {
   display: block;
   margin-top: 2px;
+}
+
+.demo-about__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.demo-about__link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 /* Setup dialog: keep the current choice prominent and secondary information optional. */

@@ -23,11 +23,11 @@ const MATH_SET_EXPECTED_TEXTS = [
     ],
     'math-uz-g3-long-division' => [
         "3-sinf matematika: burchakli bo'lish, 30 ta savol",
-        "Uch va to'rt xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Ikki va uch xonali sonni bir xonali songa bo'lishga oid 30 ta misol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g1-mixed' => [
         '1-sinf matematika: aralash mashq, 40 ta savol',
-        "Qo'shish, ayirish, taqqoslash va noma'lum sonni topish: 40 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "100 ichida qo'shish va ayirish, taqqoslash, noma'lum sonni topish: 40 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g2-mixed' => [
         '2-sinf matematika: aralash mashq, 40 ta savol',
@@ -35,11 +35,11 @@ const MATH_SET_EXPECTED_TEXTS = [
     ],
     'math-uz-g3-mixed' => [
         '3-sinf matematika: aralash mashq, 40 ta savol',
-        "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Ko'p xonali sonlar, ko'paytirish, bo'lish, perimetr, yuza va tezlik: 40 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g4-mixed' => [
         '4-sinf matematika: aralash mashq, 40 ta savol',
-        "Bo'linish alomatlari, yaxlitlash, kasrlar, o'nli kasr va foiz: 40 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+        "Bo'linish alomatlari, ko'paytirish, bo'lish, yaxlitlash, kasrlar va o'nli kasr: 40 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
     ],
     'math-uz-g5-mixed' => [
         '5-sinf matematika: aralash mashq, 40 ta savol',
@@ -557,4 +557,75 @@ it('writes the agreed notation', function (): void {
             }
         }
     }
+});
+
+function mathSetExactPrompts(array $set, string $pattern): array
+{
+    $found = [];
+
+    foreach ($set['questions'] as $question) {
+        if (preg_match($pattern, mathSetBare($question['prompt']), $parts) === 1) {
+            $found[] = $parts;
+        }
+    }
+
+    return $found;
+}
+
+it('keeps the third grade long division within three digits', function (): void {
+    $documents = mathSetDocuments();
+    $topic = mathSetExactPrompts($documents['math-uz-g3-long-division'], '/^(\d+) : (\d) = \?$/');
+    $mixed = mathSetExactPrompts($documents['math-uz-g3-mixed'], '/^(\d+) : (\d) = \?$/');
+
+    foreach ([...$topic, ...$mixed] as [$prompt, $dividend]) {
+        expect(strlen($dividend))->toBeLessThanOrEqual(3, $prompt);
+    }
+
+    $digits = array_count_values(array_map(fn (array $parts): int => strlen($parts[1]), $topic));
+    ksort($digits);
+
+    expect($digits)->toBe([2 => 10, 3 => 20]);
+
+    foreach ($topic as [$prompt, $dividend, $divisor]) {
+        expect(intdiv((int) $dividend, (int) $divisor))->toBeGreaterThanOrEqual(11, $prompt);
+    }
+});
+
+it('asks a fourth grader two digit products and divisions instead of percentages', function (): void {
+    $set = mathSetDocuments()['math-uz-g4-mixed'];
+
+    expect(mathSetExactPrompts($set, '/foiz/u'))->toBe([])
+        ->and(mathSetExactPrompts($set, '/^\d{2} · \d{2} = \?$/u'))->toHaveCount(3)
+        ->and(mathSetExactPrompts($set, '/^\d+ : \d{2} = \?$/'))->toHaveCount(3);
+});
+
+it('always offers the triangle area that was not halved', function (): void {
+    $triangles = mathSetDocuments()['math-uz-g5-mixed']['questions'];
+    $checked = 0;
+
+    foreach ($triangles as $question) {
+        if (preg_match('/^Uchburchakning asosi (\d+) cm, balandligi (\d+) cm\./', $question['prompt'], $parts) !== 1) {
+            continue;
+        }
+
+        expect($question['options'])->toContain((string) ($parts[1] * $parts[2]));
+        $checked++;
+    }
+
+    expect($checked)->toBe(6);
+});
+
+it('shares no multiplication fact between the two times table sets', function (): void {
+    $documents = mathSetDocuments();
+    $facts = fn (string $source): array => array_map(
+        fn (array $parts): string => min($parts[1], $parts[2]).'·'.max($parts[1], $parts[2]),
+        mathSetExactPrompts($documents[$source], '/^(\d+) · (\d+) = \?$/u'),
+    );
+    $low = $facts('math-uz-g2-times-2-5');
+    $high = $facts('math-uz-g2-times-6-9');
+
+    expect(array_values(array_intersect($low, $high)))->toBe([])
+        ->and($low)->toHaveCount(14)
+        ->and($high)->toHaveCount(14)
+        ->and(array_filter($low, fn (string $fact): bool => (int) explode('·', $fact)[1] > 5))->toHaveCount(4);
 });

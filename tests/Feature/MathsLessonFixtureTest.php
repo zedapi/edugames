@@ -39,16 +39,16 @@ function mathsFixtureLessons(string $root, bool $published, bool $pictures = tru
     app()->forgetScopedInstances();
 }
 
-function mathsFixtureSet(string $source, int $grade, int $questions, string $id): void
+function mathsFixtureSet(string $source, array $grades, int $questions, string $id, string $game = GameContentService::GAME_TUG_OF_WAR): void
 {
     $owner = User::query()->find((int) config('edugames.official_sets.owner_id'))
         ?? User::factory()->create(['id' => (int) config('edugames.official_sets.owner_id')]);
-    $gradeId = EducationGrade::query()->firstOrCreate(['number' => $grade], ['code' => 'g'.$grade, 'name' => $grade.'-sinf'])->getKey();
+    $gradeIds = array_map(fn (int $grade): int => (int) EducationGrade::query()->firstOrCreate(['number' => $grade], ['code' => 'g'.$grade, 'name' => $grade.'-sinf'])->getKey(), $grades);
     $subjectId = EducationSubject::query()->updateOrCreate(['slug' => 'matematika'], ['code' => 'matematika', 'name' => 'Matematika'])->getKey();
 
     ContentSet::query()->create([
         'public_id' => $id,
-        'uuid' => '00000000-0000-4000-8000-0000000000'.str_pad((string) $grade, 2, '0', STR_PAD_LEFT),
+        'uuid' => '00000000-0000-4000-8000-0000000000'.substr($id, -2),
         'owner_id' => $owner->getKey(),
         'subject_id' => $subjectId,
         'type' => GameContentService::SET_TYPE,
@@ -59,9 +59,9 @@ function mathsFixtureSet(string $source, int $grade, int $questions, string $id)
         'status' => 'published',
         'items_count' => $questions,
         'config' => [
-            'game_key' => GameContentService::GAME_TUG_OF_WAR,
+            'game_key' => $game,
             'official_source' => $source,
-            'grade_ids' => [$gradeId],
+            'grade_ids' => $gradeIds,
         ],
     ]);
 }
@@ -136,8 +136,8 @@ it('keeps the maths lesson fixture equal to the rendered lessons', function (): 
     mathsFixtureLessons($this->root, true, false);
     $lessons['no-picture'] = $render('qoldiqli-bolish');
 
-    mathsFixtureSet('math-uz-g3-remainder', 3, 30, '01J00000000000000000000003');
-    mathsFixtureSet('math-uz-g4-charts', 4, 20, '01J00000000000000000000004');
+    mathsFixtureSet('math-uz-g3-remainder', [3], 30, '01J00000000000000000000003');
+    mathsFixtureSet('math-uz-picture-board-charts', [3, 4, 5], 20, '01J00000000000000000000004', GameContentService::GAME_JEOPARDY);
 
     mathsFixtureLessons($this->root, true);
     $lessons['remainder'] = $render('qoldiqli-bolish');
@@ -190,6 +190,7 @@ it('keeps the maths lesson fixture equal to the rendered lessons', function (): 
         ->and($pages['remainder'])->toContain('qoldiqli-bolish-01-v1.webp')
         ->not->toContain('maths-draft')
         ->and($pages['charts'])->toContain('maths-table')
+        ->toContain('/uz/games/jeopardy/')
         ->and($pages['draft'])->toContain('maths-draft')
         ->and($pages['no-picture'])->not->toContain('<img')
         ->toContain(e(__('maths.game.general')));
