@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\HomeCardRun;
 
 uses(RefreshDatabase::class);
 
@@ -138,4 +139,31 @@ it('names the page and its search field in the language of the page', function (
 
 it('leaves the counters of the twelve cards alone', function (): void {
     expect(homeHero($this))->not->toContain('data-home-card-slot');
+});
+
+it('names in the page only things the counter accepts, until the configured last day', function (): void {
+    $lastDay = CarbonImmutable::parse(config('home.hero.count_until').' 23:59:59');
+    $this->travelTo($lastDay);
+    $cards = HomeCardRun::start($this);
+
+    try {
+        config()->set('home.cards.layout', 'daily');
+        $hero = homeHero($this);
+        preg_match_all('/data-hero-item="([^"]+)"/', $hero, $pressed);
+        $items = array_values(array_unique([...$pressed[1], 'search']));
+
+        expect($hero)->toContain('data-hero-count="'.route('api.home-cards.events.store').'"')
+            ->and(count($items))->toBeGreaterThan(20);
+
+        foreach (array_chunk($items, 20) as $chunk) {
+            $cards->send('one', null, array_map(fn (string $item): array => ['event' => 'hero_pressed', 'item' => $item], $chunk))
+                ->assertOk()
+                ->assertJson(['accepted' => count($chunk), 'refused' => 0]);
+        }
+
+        $this->travelTo($lastDay->addSecond());
+        expect(homeHero($this))->not->toContain('data-hero-count');
+    } finally {
+        $cards->stop();
+    }
 });
