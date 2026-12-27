@@ -2,18 +2,16 @@
 
 return [
     'hero' => [
-        'badge' => 'Games and materials',
         'multilingual_badge' => ':count interface languages',
         'eyebrow' => 'One interactive education platform for every lesson',
-        'title' => 'Educational games and lesson materials platform for teachers',
-        'description' => 'Create, save, and share interactive games, AI materials, and ready-to-use classroom resources in one place.',
+        'title' => 'Games and materials for your lesson',
+        'description' => 'For teachers: open a ready-made game or build one from your own questions. AI prepares crosswords and tasks.',
         'primary_cta' => 'Explore games',
         'secondary_cta' => 'View pricing',
         'material_cta' => 'Create material',
         'games_cta' => 'Explore games',
         'register_cta' => 'Register free',
         'dashboard_cta' => 'Open dashboard',
-        'reassurance' => 'All core features work the same on mobile, tablet, and desktop.',
         'metrics' => [
             'formats' => 'game formats',
             'ai_tools' => 'AI material tools',
@@ -74,6 +72,14 @@ return [
                 'result_note' => 'Outputs can be saved, downloaded, and reused in later lessons.',
             ],
         ],
+        'search_label' => 'Search games and materials',
+        'search_placeholder' => 'Search: math, flags',
+        'games_previous' => 'Previous games',
+        'games_next' => 'Next games',
+        'materials_previous' => 'Previous materials',
+        'materials_next' => 'Next materials',
+        'pause' => 'Stop changing the cards',
+        'resume' => 'Keep changing the cards',
     ],
     'games' => [
         'section_title' => 'Interactive games',

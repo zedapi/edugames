@@ -41,7 +41,9 @@
     $gameCatalog = collect((array) config('games.catalog', []));
     $featuredGames = $gameCatalog
         ->except(['online_tug_of_war'])
-        ->map(fn (array $game): array => [
+        ->map(fn (array $game, string $key): array => [
+            'key' => $key,
+            'locked' => ($game['guest_playable'] ?? false) !== true && ! auth()->check(),
             'title' => __((string) ($game['label'] ?? 'games.page_title')),
             'description' => __((string) ($game['description'] ?? 'games.page_subtitle')),
             'image' => $homepageImage((string) ($game['image'] ?? 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp')),
@@ -51,6 +53,35 @@
             ),
         ])
         ->values()
+        ->all();
+    $heroTones = ['sun', 'coral', 'mint', 'lilac', 'blue'];
+    $heroGames = collect($featuredGames)
+        ->sortBy(fn (array $game): bool => $game['key'] === 'tug_of_war')
+        ->values()
+        ->map(fn (array $game, int $index): array => [
+            'item' => 'game:'.$game['key'],
+            'title' => $game['title'],
+            'url' => $game['url'],
+            'image' => $game['image']['src'],
+            'locked' => $game['locked'],
+            'tone' => $heroTones[$index % 5],
+        ])
+        ->all();
+    $heroMaterials = collect([
+        ['crossword', 'materials.crossword_card_title', '44a7fd34-6158-5c4d-b0c9-f973de214462'],
+        ['worksheet', 'materials.worksheet_card_title', '93f7ff3d-9d50-5707-b00c-06be1ac540f0'],
+        ['math-crossword', 'materials.math_crossword_card_title', 'ede216ee-29dd-5166-8e4a-19b178cca2c7'],
+        ['topic', 'materials.topic_card_title', '3acdbf63-7b09-5c5b-8560-ec66e399a760'],
+        ['presentation', 'materials.presentation_card_title', 'presentation-card'],
+    ])
+        ->map(fn (array $tool, int $index): array => [
+            'item' => 'material:'.$tool[0],
+            'title' => __($tool[1]),
+            'url' => $materialUrl("materials.{$tool[0]}.create"),
+            'image' => asset("images/materials/{$tool[2]}.webp"),
+            'locked' => false,
+            'tone' => $heroTones[($index + 2) % 5],
+        ])
         ->all();
     $cardTitleClass = 'min-w-0 hyphens-auto break-words text-lg font-semibold leading-7 text-gray-900 dark:text-white';
     $cardTextClass = 'mt-3 min-h-12 flex-1 text-sm leading-6 text-gray-500 dark:text-gray-400';
@@ -221,6 +252,7 @@
     ])),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) !!}
 </script>
+@vite(['resources/css/components/home-hero.css', 'resources/js/home-hero.js'])
 @if ($homeCards['context'] !== null)
 @vite('resources/js/home-cards.js')
 @endif
@@ -230,40 +262,7 @@
     <main id="main" class="space-y-6" data-landing-scroll-restore>
 
         {{-- HERO --}}
-        <section aria-labelledby="home-hero-title" data-home-hero>
-            <article class="relative isolate overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-9 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8 sm:py-11 lg:py-12">
-                <div class="relative mx-auto flex max-w-3xl flex-col items-center text-center">
-                    <span class="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-200">
-                        <x-menu.icon name="sparkles" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {{ __('home.hero.badge') }}
-                    </span>
-
-                    <h1 id="home-hero-title" class="mt-6 hyphens-auto break-words text-[clamp(1.6rem,4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gray-950 dark:text-white">
-                        {{ __('home.hero.title') }}
-                    </h1>
-
-                    <p class="mt-5 max-w-2xl text-base leading-7 text-gray-600 dark:text-gray-300 sm:text-lg sm:leading-8">
-                        {{ __('home.hero.description') }}
-                    </p>
-
-                    <div class="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
-                        <a href="{{ $heroPrimaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-theme-md transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
-                            {{ $heroPrimaryLabel }}
-                            <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
-                        </a>
-                        <a href="{{ $heroSecondaryUrl }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-gray-200 bg-white/80 px-6 py-3 text-sm font-semibold text-gray-700 shadow-theme-xs transition hover:border-brand-200 hover:bg-white hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.08] dark:hover:text-brand-200 dark:focus-visible:ring-offset-gray-900">
-                            <x-menu.icon name="game" class="h-4 w-4" aria-hidden="true" />
-                            {{ $heroGamesLabel }}
-                        </a>
-                    </div>
-
-                    <p class="mt-5 inline-flex items-center justify-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                        <x-menu.icon name="check" class="h-4 w-4 shrink-0 text-success-500" aria-hidden="true" />
-                        {{ __('home.hero.reassurance') }}
-                    </p>
-                </div>
-            </article>
-        </section>
+        <x-home.hero :games="$heroGames" :materials="$heroMaterials" :games-url="$heroSecondaryUrl" :materials-url="$heroPrimaryUrl" />
 
         {{-- SUBJECTS --}}
         <section aria-labelledby="home-subjects-title" class="overflow-hidden rounded-[10px] border border-gray-200 bg-white px-6 py-8 dark:border-gray-800 dark:bg-white/[0.03] sm:px-8"@if ($homeCards['context'] !== null) data-home-cards="{{ $homeCards['context'] }}" data-home-cards-day="{{ $homeCards['day'] }}" data-home-cards-url="{{ route('api.home-cards.events.store') }}"@endif>
