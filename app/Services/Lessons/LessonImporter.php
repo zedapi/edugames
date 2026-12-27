@@ -89,9 +89,9 @@ class LessonImporter
         }
 
         try {
-            return DB::transaction(fn (): Lesson => $this->write($plan['document'], $plan['file_hash'], (string) $plan['digest']));
+            return DB::transaction(fn (): Lesson => $this->write($plan['document'], $plan['file_hash'], (string) $plan['digest']), attempts: 3);
         } catch (QueryException $exception) {
-            throw new RuntimeException("The database refused the lesson (SQLSTATE {$exception->getCode()}).");
+            throw new RuntimeException("The database refused the lesson (SQLSTATE {$exception->getCode()}, error ".($exception->errorInfo[1] ?? 'unknown').').');
         }
     }
 
@@ -104,7 +104,7 @@ class LessonImporter
     {
         $problems = [];
 
-        if ($row !== null && ($row->slug !== $document['slug'] || $row->language !== $document['language'])) {
+        if ($row?->published_at !== null && ($row->slug !== $document['slug'] || $row->language !== $document['language'])) {
             $problems[] = "slug: the stored lesson keeps its address {$row->language}/{$row->slug}";
         }
 
@@ -154,6 +154,7 @@ class LessonImporter
         }
 
         $values = [
+            ...($row?->published_at === null ? ['slug' => $document['slug'], 'language' => $document['language']] : []),
             'subject_id' => EducationSubject::query()->where('code', $document['subject'])->sole()->getKey(),
             'grade_id' => EducationGrade::query()->where('number', $document['grade'])->sole()->getKey(),
             'quarter' => $document['quarter'],
@@ -171,8 +172,6 @@ class LessonImporter
             return Lesson::query()->create([
                 ...$values,
                 'source' => $document['source'],
-                'slug' => $document['slug'],
-                'language' => $document['language'],
                 'status' => Lesson::STATUS_DRAFT,
             ]);
         }

@@ -748,12 +748,22 @@ it('updates a stored lesson and keeps its status, publication time and identity'
     'published' => [Lesson::STATUS_PUBLISHED, 1],
 ]);
 
-it('refuses an address that differs from the stored one', function (): void {
+it('refuses another address for a lesson that was published once', function (string $status): void {
     $lesson = importLesson(InventedLesson::json());
+    $lesson->update(['status' => $status, 'published_at' => now()]);
     [$code, $output] = runLessonImport(InventedLesson::json(fn (array &$l) => $l['slug'] = 'boshqa-manzil'));
 
     expect($output)->toContain('  - slug: the stored lesson keeps its address uz/sinov-darsi')->and($code)->toBe(1)
         ->and($lesson->fresh()->slug)->toBe('sinov-darsi');
+})->with([Lesson::STATUS_PUBLISHED, Lesson::STATUS_WITHDRAWN]);
+
+it('corrects the address of a draft that was never published', function (): void {
+    $lesson = importLesson(InventedLesson::json());
+    $corrected = importLesson(InventedLesson::json(fn (array &$l) => $l['slug'] = 'boshqa-manzil'));
+
+    expect($corrected->getKey())->toBe($lesson->getKey())
+        ->and($corrected->slug)->toBe('boshqa-manzil')
+        ->and(Lesson::query()->count())->toBe(1);
 });
 
 it('refuses an address that belongs to another lesson', function (): void {

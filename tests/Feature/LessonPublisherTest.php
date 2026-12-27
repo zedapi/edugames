@@ -196,13 +196,13 @@ it('counts published lessons of the section language only', function (): void {
     expect($this->catalog->publishedCount())->toBe(1);
 });
 
-it('remembers the number of published lessons for ten minutes', function (): void {
+it('remembers the number of published lessons for a minute', function (): void {
     StoredLesson::published('bir');
     expect($this->catalog->publishedCount())->toBe(1);
     StoredLesson::published('ikki');
 
     DB::enableQueryLog();
-    $this->travel(599)->seconds();
+    $this->travel(59)->seconds();
     expect($this->catalog->publishedCount())->toBe(1)->and(DB::getQueryLog())->toBe([]);
 
     $this->travel(2)->seconds();

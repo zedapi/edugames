@@ -210,3 +210,15 @@ it('holds the same words in both languages of the panel', function (): void {
 
     expect($keys('en'))->toBe($keys('uz'));
 });
+
+it('lists the lessons without reading their closed text', function (): void {
+    StoredLesson::create('qoralama');
+    lessonPanel();
+
+    \Illuminate\Support\Facades\DB::enableQueryLog();
+    Livewire::test(ListLessons::class)->assertOk();
+    $reads = array_filter(array_column(\Illuminate\Support\Facades\DB::getQueryLog(), 'query'), fn (string $query): bool => str_starts_with($query, 'select') && str_contains($query, 'from "lessons"') && str_contains($query, '"title"'));
+
+    expect($reads)->not->toBeEmpty()
+        ->and(implode(' ', $reads))->not->toContain('"document"')->not->toContain('select *');
+});

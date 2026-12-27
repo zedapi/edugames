@@ -42,7 +42,7 @@ class LessonPublisher
             $row->published_at ??= now();
 
             return $this->move($row, $actor, Lesson::STATUS_PUBLISHED, 'lesson_published');
-        });
+        }, attempts: 3);
     }
 
     public function withdraw(Lesson $lesson, User $actor): Lesson
@@ -57,7 +57,7 @@ class LessonPublisher
             }
 
             return $this->move($row, $actor, Lesson::STATUS_WITHDRAWN, 'lesson_withdrawn');
-        });
+        }, attempts: 3);
     }
 
     private function locked(Lesson $lesson): Lesson

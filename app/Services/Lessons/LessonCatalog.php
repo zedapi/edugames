@@ -16,7 +16,7 @@ class LessonCatalog
 
     private const COUNT_KEY = 'lessons:published-count';
 
-    private const COUNT_SECONDS = 600;
+    private const COUNT_SECONDS = 60;
 
     public function enabled(): bool
     {

@@ -59,6 +59,8 @@ class LessonResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['grade', 'subject']);
+        return parent::getEloquentQuery()
+            ->select(['id', 'uuid', 'source', 'slug', 'language', 'subject_id', 'grade_id', 'quarter', 'position', 'title', 'status', 'slides_count', 'content_hash', 'published_at', 'updated_at'])
+            ->with(['grade', 'subject']);
     }
 }
