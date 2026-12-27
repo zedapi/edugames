@@ -5,6 +5,8 @@ namespace App\Providers\Filament;
 use App\Filament\Auth\AdminEmailAuthentication;
 use App\Filament\Pages\Auth\AdminLogin;
 use App\Filament\Pages\Auth\AdminRequestPasswordReset;
+use App\Filament\Pages\LiveBroadcast;
+use App\Http\Controllers\Live\LivePreviewController;
 use App\Http\Middleware\EnforceRememberCookieLifetime;
 use App\Http\Middleware\EnsureAdminSecondFactorPassed;
 use App\Http\Middleware\SetLocale;
@@ -25,12 +27,14 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -70,12 +74,20 @@ class AdminPanelProvider extends PanelProvider
                     ($baseTheme?->getHtml()->toHtml() ?? '').$overrideTheme->toHtml()
                 );
             }))
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): HtmlString => app(Vite::class)('resources/js/pages/live-broadcast.js'),
+                scopes: LiveBroadcast::class,
+            )
             ->login(AdminLogin::class)
             ->passwordReset(AdminRequestPasswordReset::class)
             ->multiFactorAuthentication([
                 AdminEmailAuthentication::make()->codeNotification(AdminPanelSignInCodeNotification::class),
             ])
             ->authGuard('admin')
+            ->authenticatedRoutes(function (): void {
+                Route::get('/live-broadcast/preview', LivePreviewController::class)->name('live-broadcast.preview');
+            })
             ->colors([
                 'primary' => Color::Blue,
             ])

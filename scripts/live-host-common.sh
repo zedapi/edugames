@@ -1,0 +1,122 @@
+# Sourced by scripts/install-live-host.sh and scripts/verify-live-host.sh.
+
+LIVE_CHROMIUM_REVISION="1248"
+LIVE_CHROMIUM_VERSION="156.0.8078.4"
+LIVE_CHROMIUM_URL="https://storage.googleapis.com/chrome-for-testing-public/$LIVE_CHROMIUM_VERSION/linux64/chrome-linux64.zip"
+LIVE_CHROMIUM_ARCHIVE_SHA256="43fd31766c7533a02dda2ded5ad50c2f861cd5400be7509c0abad71129f79d79"
+LIVE_CHROMIUM_TREE_SHA256="dd6c96bd12601809412b1e8a583fca320201a27f64ab2f177bc955965f3b64b5"
+
+LIVE_ROOT="${LIVE_HOST_ROOT:-}"
+LIVE_CHROMIUM_HOME="/opt/edugames-live"
+LIVE_CHROMIUM_DIR="$LIVE_CHROMIUM_HOME/chromium-$LIVE_CHROMIUM_REVISION"
+LIVE_COMMITTED_UNIT="deploy/systemd/edugames-live.service"
+
+live_site() {
+    case "$1" in
+        edugames.uz)
+            LIVE_USER="edugames-live"
+            LIVE_OTHER_USER="lara-edugames-live"
+            LIVE_APP_BASE="/www/wwwroot/edugames"
+            LIVE_APP_URL="https://edugames.uz"
+            LIVE_STAGE_PORT=3400
+            LIVE_CONTROL_PORT=3401
+            LIVE_DISPLAY=":97"
+            ;;
+        lara.edugames.uz)
+            LIVE_USER="lara-edugames-live"
+            LIVE_OTHER_USER="edugames-live"
+            LIVE_APP_BASE="/www/wwwroot/lara-edugames"
+            LIVE_APP_URL="https://lara.edugames.uz"
+            LIVE_STAGE_PORT=3410
+            LIVE_CONTROL_PORT=3411
+            LIVE_DISPLAY=":98"
+            ;;
+        *) return 1 ;;
+    esac
+    LIVE_UNIT="$LIVE_USER.service"
+    LIVE_UNIT_FILE="$LIVE_ROOT/etc/systemd/system/$LIVE_UNIT"
+    LIVE_ENV_FILE="$LIVE_ROOT/etc/$LIVE_USER.env"
+    LIVE_OTHER_ENV_FILE="$LIVE_ROOT/etc/$LIVE_OTHER_USER.env"
+}
+
+live_render_unit() {
+    if [ "$LIVE_USER" = edugames-live ]; then
+        cat "$1"
+        return
+    fi
+    sed -e '/^#/d' \
+        -e "s|edugames-live|$LIVE_USER|g" \
+        -e "s|/opt/$LIVE_USER|$LIVE_CHROMIUM_HOME|g" \
+        -e "s|/www/wwwroot/edugames/|$LIVE_APP_BASE/|g" \
+        -e 's|edugames.uz (production)|lara.edugames.uz (staging)|' "$1" | sed '/./,$!d'
+}
+
+live_managed_env() {
+    cat <<ENV
+LIVE_APP_URL=$LIVE_APP_URL
+LIVE_STAGE_PORT=$LIVE_STAGE_PORT
+LIVE_CONTROL_PORT=$LIVE_CONTROL_PORT
+LIVE_DISPLAY=$LIVE_DISPLAY
+LIVE_CHROMIUM_PATH=$LIVE_CHROMIUM_DIR/chrome
+ENV
+}
+
+live_foreign_lines() {
+    awk '
+        /^[[:space:]]*(#|$)/ { next }
+        /^LIVE_(BROADCAST_SECRET|APP_URL|STAGE_PORT|CONTROL_PORT|DISPLAY|CHROMIUM_PATH)=/ { next }
+        match($0, /^[A-Z][A-Z0-9_]*=/) { print substr($0, 1, RLENGTH - 1); next }
+        { print "line " NR }
+    ' "$1"
+}
+
+live_stale_lines() {
+    local line
+    while IFS= read -r line; do
+        [ "$(grep -c "^${line%%=*}=" "$1")" = 1 ] && grep -qxF -- "$line" "$1" || printf '%s\n' "${line%%=*}"
+    done < <(live_managed_env)
+}
+
+live_secret_ready() {
+    awk '
+        /^LIVE_BROADCAST_SECRET=/ {
+            count++
+            value = substr($0, index($0, "=") + 1)
+            gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", value)
+        }
+        END { exit !(count == 1 && length(value) >= 32) }
+    ' "$1"
+}
+
+live_secret_digest() {
+    awk '
+        /^LIVE_BROADCAST_SECRET=/ {
+            value = substr($0, index($0, "=") + 1)
+            gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", value)
+        }
+        END { if (value == "") exit 1; printf "%s", value }
+    ' "$1" | sha256sum | cut -d' ' -f1
+    return "${PIPESTATUS[0]}"
+}
+
+live_tree_sha256() {
+    (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum | cut -d' ' -f1
+}
+
+live_unsafe_entries() {
+    find "$1" \( -type l -o ! -user root -o -perm /022 -o -perm /6000 -o ! -type f ! -type d \) -print
+}
+
+live_missing_libraries() {
+    ldd "$1" 2>/dev/null | awk '/not found/ { print $1 }'
+}
+
+live_user_problem() {
+    local entry
+    entry="$(getent passwd "$LIVE_USER")" || { echo "does not exist"; return; }
+    case "${entry##*:}" in
+        */nologin|*/false) ;;
+        *) echo "has the login shell ${entry##*:}"; return ;;
+    esac
+    [ "$(id -Gn "$LIVE_USER")" = "$LIVE_USER" ] || echo "is in groups other than its own: $(id -Gn "$LIVE_USER")"
+}

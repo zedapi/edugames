@@ -1,0 +1,51 @@
+{
+  "idleTitle": "Mathe-Tauziehen",
+  "idleText": "Wir starten in Kürze",
+  "nextMatch": "Nächstes Spiel",
+  "endTitle": "Vielen Dank fürs Zuschauen",
+  "winner": "Gewinner",
+  "draw": "Unentschieden",
+  "correct": "Richtig",
+  "incorrect": "Falsch",
+  "nextQuestion": "Nächste Frage",
+  "bot": "Bot",
+  "nickname": ":animal :number",
+  "operations": {
+    "+": "Addition",
+    "-": "Subtraktion",
+    "*": "Multiplikation",
+    "/": "Division",
+    "compare": "Vergleich"
+  },
+  "levels": {
+    "1": "1-stellige Zahlen",
+    "2": "2-stellige Zahlen",
+    "3": "3-stellige Zahlen"
+  },
+  "animals": {
+    "fox": "Fuchs",
+    "owl": "Eule",
+    "bear": "Bär",
+    "wolf": "Wolf",
+    "hare": "Hase",
+    "lynx": "Luchs",
+    "deer": "Hirsch",
+    "hawk": "Habicht",
+    "crane": "Kranich",
+    "otter": "Otter",
+    "panda": "Panda",
+    "tiger": "Tiger",
+    "lion": "Löwe",
+    "eagle": "Adler",
+    "falcon": "Falke",
+    "dolphin": "Delfin",
+    "turtle": "Schildkröte",
+    "penguin": "Pinguin",
+    "koala": "Koala",
+    "camel": "Kamel",
+    "horse": "Pferd",
+    "swan": "Schwan",
+    "beaver": "Biber",
+    "squirrel": "Eichhörnchen"
+  }
+}

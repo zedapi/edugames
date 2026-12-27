@@ -49,6 +49,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $admin->syncPermissions($permissions->except([
             config('admin.permissions.roles_manage'),
             config('admin.permissions.settings_manage'),
+            config('admin.permissions.live_manage'),
         ])->all());
 
         $operator->syncPermissions($permissions->only([

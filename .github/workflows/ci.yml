@@ -98,6 +98,9 @@ jobs:
       - name: Runtime config verifier cases
         run: bash scripts/verify-runtime-config.test.sh
 
+      - name: Live host installer and verifier cases
+        run: sudo env "PATH=$PATH" bash scripts/live-host.test.sh
+
       - name: Realtime nginx renderer cases
         run: bash scripts/install-realtime-nginx.test.sh
 
@@ -377,7 +380,7 @@ jobs:
       # and the green run would prove nothing.
       - name: Install redis-server for the chess realtime tests
         if: needs.scope.outputs.skip_analysis != 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends redis-server ffmpeg
 
       - name: Run realtime tests
         if: needs.scope.outputs.skip_analysis != 'true'
@@ -413,7 +416,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 
     steps:
       - name: Checkout
@@ -483,7 +486,7 @@ jobs:
 
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser -- --shard=${{ matrix.shard }}/12
+        run: npm run test:browser -- --shard=${{ matrix.shard }}/13
 
   browser:
     needs: [scope, browser-shard]

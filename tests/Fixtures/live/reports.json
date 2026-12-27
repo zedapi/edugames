@@ -1,0 +1,114 @@
+{
+  "idle": {
+    "session_id": null,
+    "revision": 0,
+    "phase": "idle",
+    "reason": null,
+    "shown": "card",
+    "first_frame_at": null,
+    "encoder": {
+      "fps": 0,
+      "speed": 0,
+      "dropped": 0,
+      "kbps": 0
+    },
+    "restarts": 0,
+    "supervisor_started_at": 1798350000000
+  },
+  "starting": {
+    "session_id": 12,
+    "revision": 1,
+    "phase": "starting",
+    "reason": null,
+    "shown": "card",
+    "first_frame_at": null,
+    "encoder": {
+      "fps": 0,
+      "speed": 0,
+      "dropped": 0,
+      "kbps": 0
+    },
+    "restarts": 0,
+    "supervisor_started_at": 1798350000000
+  },
+  "live": {
+    "session_id": 12,
+    "revision": 1,
+    "phase": "live",
+    "reason": null,
+    "shown": "game",
+    "first_frame_at": 1798350002000,
+    "encoder": {
+      "fps": 30,
+      "speed": 0.98,
+      "dropped": 2,
+      "kbps": 8104
+    },
+    "restarts": 0,
+    "supervisor_started_at": 1798350000000
+  },
+  "starting_again": {
+    "session_id": 12,
+    "revision": 1,
+    "phase": "starting",
+    "reason": "output_closed",
+    "shown": "card",
+    "first_frame_at": 1798350002000,
+    "encoder": {
+      "fps": 0,
+      "speed": 0,
+      "dropped": 0,
+      "kbps": 0
+    },
+    "restarts": 1,
+    "supervisor_started_at": 1798350000000
+  },
+  "stopping": {
+    "session_id": 12,
+    "revision": 2,
+    "phase": "stopping",
+    "reason": "stopped",
+    "shown": "game",
+    "first_frame_at": 1798350002000,
+    "encoder": {
+      "fps": 30,
+      "speed": 0.98,
+      "dropped": 2,
+      "kbps": 8104
+    },
+    "restarts": 1,
+    "supervisor_started_at": 1798350000000
+  },
+  "ended": {
+    "session_id": 12,
+    "revision": 2,
+    "phase": "ended",
+    "reason": "stopped",
+    "shown": "card",
+    "first_frame_at": 1798350002000,
+    "encoder": {
+      "fps": 0,
+      "speed": 0,
+      "dropped": 0,
+      "kbps": 0
+    },
+    "restarts": 1,
+    "supervisor_started_at": 1798350000000
+  },
+  "failed": {
+    "session_id": 13,
+    "revision": 1,
+    "phase": "failed",
+    "reason": "encoder_unstable",
+    "shown": "card",
+    "first_frame_at": null,
+    "encoder": {
+      "fps": 0,
+      "speed": 0,
+      "dropped": 0,
+      "kbps": 0
+    },
+    "restarts": 5,
+    "supervisor_started_at": 1798350000000
+  }
+}

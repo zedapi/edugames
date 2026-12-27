@@ -149,7 +149,7 @@ it('counts only failed credential checks against the account budget', function (
     expect(app(AuthRateLimiterService::class)->accountIsLockedOut('careful_owner'))->toBeFalse();
 });
 it('keeps the internal realtime endpoints out of the session stack', function (): void {
-    foreach (['games.online.internal.catalog', 'games.online.internal.content-set'] as $name) {
+    foreach (['games.online.internal.catalog', 'games.online.internal.content-set', 'live.internal.desired', 'live.internal.output', 'live.internal.report'] as $name) {
         $route = Route::getRoutes()->getByName($name);
 
         $middleware = collect($route->gatherMiddleware())

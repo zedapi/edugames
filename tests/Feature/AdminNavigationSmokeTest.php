@@ -5,10 +5,12 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Vite;
 
 uses(RefreshDatabase::class);
 
 it('opens each visible superadmin navigation page', function (): void {
+    config()->set('live.enabled', true);
     $this->seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create();
     $admin->assignRole(config('admin.roles.superadmin'));
@@ -23,9 +25,15 @@ it('opens each visible superadmin navigation page', function (): void {
         ->unique()
         ->values();
 
-    expect($urls->count())->toBeGreaterThan(15);
+    expect($urls->count())->toBeGreaterThan(15)
+        ->and($urls->contains(fn (string $url): bool => str_ends_with($url, '/live-broadcast')))->toBeTrue();
+
+    $script = Vite::asset('resources/js/pages/live-broadcast.js');
 
     foreach ($urls as $url) {
-        $this->get($url)->assertOk();
+        $page = (string) $this->get($url)->assertOk()->getContent();
+
+        expect(preg_match_all('#<script[^>]*\ssrc="'.preg_quote($script, '#').'"#', $page))
+            ->toBe(str_ends_with($url, '/live-broadcast') ? 1 : 0, $url);
     }
 });
