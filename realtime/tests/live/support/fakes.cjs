@@ -29,7 +29,8 @@ function createChild(pid) {
   child.stdin.resume();
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
-  child.stdio = [child.stdin, child.stdout, child.stderr, new PassThrough()];
+  child.stdio = [child.stdin, child.stdout, child.stderr, new PassThrough(), new PassThrough()];
+  child.stdio[4].resume();
   child.leave = (code = 0) => {
     child.exitCode = code;
     child.emit("exit", code, null);

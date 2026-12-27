@@ -53,6 +53,8 @@ const { storeGameResult } = require("./lib/game-result-store.cjs");
 const roomReport = require("./lib/room-report-store.cjs");
 const { createRoomReportHandler } = require("./lib/room-report-handler.cjs");
 const { appendDeadLetter } = require("./lib/result-dead-letter.cjs");
+const { openLiveGame } = require("./lib/live-game.cjs");
+const { newMark } = require("./lib/live-marks.cjs");
 
 const envPath =
   process.env.GAME_ONLINE_ENV || path.resolve(process.cwd(), ".env");
@@ -1027,6 +1029,7 @@ const httpServer = http.createServer(function (req, res) {
     );
     return;
   }
+  if (live.handle(req, res)) return;
   res.statusCode = 404;
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.end("Not found");
@@ -1103,6 +1106,23 @@ const notificationSubscriptions = new Map();
 const notificationUserSockets = new Map();
 const supportSubscriptions = new Map();
 
+const live = openLiveGame({
+  enabled: toBool(process.env.LIVE_BROADCAST_ENABLED, false),
+  secret: process.env.LIVE_BROADCAST_SECRET,
+  io: io,
+  rooms: rooms,
+  makeState: makeState,
+  loadFit: function () {
+    return require("./lib/live-fit.cjs").fitsBroadcast;
+  },
+  now: function () {
+    return Date.now();
+  },
+  log: function (line) {
+    console.log("[online-game:live] " + line);
+  },
+});
+
 const supportStatusMap = {
   new: { label: "Yangi", className: "status-new" },
   in_review: { label: "Ko'rib chiqilmoqda", className: "status-review" },
@@ -1119,6 +1139,15 @@ function emitRoomEvent(roomCode, eventName, payload) {
 function emitSocketEvent(socketId, eventName, payload) {
   if (!socketId) return;
   io.to(socketId).emit(eventName, payload);
+}
+
+function emitToSpectators(room, eventName, payload) {
+  if (room.spectators instanceof Set) {
+    room.spectators.forEach(function (socketId) {
+      emitSocketEvent(socketId, eventName, payload);
+    });
+  }
+  live.event(room, eventName, payload);
 }
 
 const PUBLIC_ROOM_SIGN_IN_ERROR =
@@ -2070,6 +2099,8 @@ function normalizeSpectatorQuestionEntry(room, raw, fallbackSide) {
     correctIndex: correctIndex,
     isCorrect: !!raw.isCorrect,
     playerName: playerName,
+    imageUrl: String(raw.imageUrl || "").trim(),
+    imageUnavailable: !!raw.imageUnavailable,
   };
 }
 
@@ -2270,10 +2301,14 @@ function emitRoomState(room) {
       emitSocketEvent(socketId, "room:state", spectatorState);
     });
   }
+
+  live.roomState(room);
 }
 
 function emitTick(room) {
-  emitRoomEvent(room.code, "game:tick", { remainingSec: room.remainingSec });
+  var tick = { remainingSec: room.remainingSec };
+  emitRoomEvent(room.code, "game:tick", tick);
+  live.event(room, "game:tick", tick);
 }
 
 function emitToSide(room, side, eventName, payload) {
@@ -2624,7 +2659,7 @@ function finalizeGame(room, reason, forcedWinner) {
   clearRoomInviteTokens(room.code);
 
   emitRoomState(room);
-  emitRoomEvent(room.code, "game:ended", {
+  var ending = {
     winner: room.winner,
     reason: room.finishReason,
     ropePosition: room.rope.position,
@@ -2634,7 +2669,9 @@ function finalizeGame(room, reason, forcedWinner) {
       guest: room.players.guest.score,
     },
     finishedAt: room.endedAt,
-  });
+  };
+  emitRoomEvent(room.code, "game:ended", ending);
+  live.event(room, "game:ended", ending);
 
   if (room.finishReason === "unfinished") {
     room.resultPersisted = true;
@@ -2844,11 +2881,7 @@ function issueNextQuestion(room, side) {
   };
   setSpectatorQuestionEntry(room, side, spectatorQuestion);
   // Spectator-only feed: players must not see the opponent's question text.
-  if (room.spectators instanceof Set) {
-    room.spectators.forEach(function (socketId) {
-      emitSocketEvent(socketId, "game:question:spectator", spectatorQuestion);
-    });
-  }
+  emitToSpectators(room, "game:question:spectator", spectatorQuestion);
 
   if (side === "guest") {
     scheduleBotAnswer(room);
@@ -2996,14 +3029,13 @@ function applyAnswer(room, side, optionIndex, actionId) {
   // indistinguishable from a real viewer, so a live correctIndex — or a
   // selectedIndex on a correct answer — would hand them an answer key.
   setSpectatorQuestionEntry(room, side, spectatorAnswer);
-  if (room.spectators instanceof Set && room.spectators.size > 0) {
-    var spectatorFeed = isAnswerRevealAllowed(room)
+  emitToSpectators(
+    room,
+    "game:answer:spectator",
+    isAnswerRevealAllowed(room)
       ? spectatorAnswer
-      : maskLiveSpectatorEntry(spectatorAnswer);
-    room.spectators.forEach(function (socketId) {
-      emitSocketEvent(socketId, "game:answer:spectator", spectatorFeed);
-    });
-  }
+      : maskLiveSpectatorEntry(spectatorAnswer),
+  );
 
   emitRoomState(room);
   return isCorrect;
@@ -3335,6 +3367,7 @@ function destroyRoom(code) {
   clearRoomInviteTokens(room.code);
   clearRoomWatchTokens(room.code);
   rooms.delete(code);
+  live.roomGone(room);
 }
 
 async function getSubjectsForHost(userId) {
@@ -4613,6 +4646,8 @@ io.on("connection", function (socket) {
           : cfg.roomWaitTimeoutSeconds;
       var room = {
         code: code,
+        liveMark: newMark(),
+        questionBank: questionBank,
         createdAt: createdAt,
         guestJoinedAt: 0,
         lastActivityAt: createdAt,

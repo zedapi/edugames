@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+#ground { position: fixed; inset: 0; }
+.film { position: fixed; left: 0; top: 0; width: 1920px; height: 1064px; object-fit: fill; clip-path: polygon(0 0, 1400px 0, 1400px 400px, 1600px 400px, 1600px 0, 100% 0, 100% 100%, 0 100%); }
+#flash { position: fixed; left: 0; top: 0; width: 960px; height: 540px; background: #000; }
+#runner { position: fixed; top: 700px; width: 200px; height: 200px; background: #fff; }
+</style>
+<div id="ground"></div><div id="flash"></div><div id="runner"></div>
+<script src="/fixture/watch.js"></script>
+</html>

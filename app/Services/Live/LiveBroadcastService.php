@@ -9,10 +9,12 @@ use App\Models\LiveSession;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use SensitiveParameter;
 use Throwable;
 
@@ -23,6 +25,7 @@ class LiveBroadcastService
     public function __construct(
         private readonly LiveSupervisorClient $supervisor,
         private readonly AdminAuditLogService $audit,
+        private readonly LiveGameClient $game,
     ) {}
 
     public static function enabled(): bool
@@ -88,11 +91,21 @@ class LiveBroadcastService
         });
     }
 
-    public function start(User $actor, string $locale, int $minutes): LiveSession
+    public function start(User $actor, string $locale, int $minutes, string $source = LiveSession::SOURCE_DEMO): LiveSession
     {
-        return $this->audited($actor, 'started', function () use ($actor, $locale, $minutes): LiveSession {
+        return $this->audited($actor, 'started', function () use ($actor, $locale, $minutes, $source): LiveSession {
+            $this->refuseIf(! in_array($source, LiveSession::SOURCES, true), 'invalid_source');
+
+            if ($source === LiveSession::SOURCE_ROOM && self::enabled() && $this->supervisor->hasUsableSecret()) {
+                $refusal = $this->supervisor->roomRefusal();
+
+                if ($refusal !== null) {
+                    throw new LiveBroadcastRefused($refusal);
+                }
+            }
+
             try {
-                return DB::transaction(function () use ($actor, $locale, $minutes): LiveSession {
+                return DB::transaction(function () use ($actor, $locale, $minutes, $source): LiveSession {
                     $this->refuseIf(! self::enabled(), 'disabled');
                     $this->refuseIf(! $this->supervisor->hasUsableSecret(), 'weak_secret');
                     $this->refuseIf(! array_key_exists($locale, (array) config('localization.enabled')), 'invalid_locale');
@@ -110,11 +123,13 @@ class LiveBroadcastService
 
                     return LiveSession::query()->create([
                         'live_channel_id' => $channel->id,
-                        'source' => LiveSession::SOURCE_DEMO,
+                        'source' => $source,
                         'locale' => $locale,
                         'desired' => LiveSession::DESIRED_ON,
                         'hidden' => false,
                         'revision' => 1,
+                        'picture_revision' => 1,
+                        'room_choice' => 0,
                         'phase' => LiveSession::PHASE_STARTING,
                         'active_slot' => LiveSession::ACTIVE_SLOT,
                         'starts_at' => $now,
@@ -126,7 +141,7 @@ class LiveBroadcastService
             } catch (UniqueConstraintViolationException) {
                 throw new LiveBroadcastRefused('already_active');
             }
-        }, fn (): array => ['locale' => $locale, 'minutes' => $minutes]);
+        }, fn (): array => ['locale' => $locale, 'minutes' => $minutes, 'source' => $source]);
     }
 
     public function hide(User $actor): LiveSession
@@ -156,6 +171,94 @@ class LiveBroadcastService
         });
     }
 
+    public function lookUp(User $actor, string $by, #[SensitiveParameter] string $value): LiveMatch|false|null
+    {
+        $match = $by === 'pin' ? $this->game->findByCode($value) : $this->game->findByMark($value);
+
+        $this->record($actor, 'match_looked_up', $this->active()?->id, match ($match) {
+            null => 'no_answer',
+            false => 'not_found',
+            default => 'found',
+        }, [
+            'by' => $by,
+            'private' => $match instanceof LiveMatch ? $match->summary()['private'] : null,
+        ]);
+
+        return $match;
+    }
+
+    /**
+     * @param  (Closure(LiveMatch|false|null): void)|null  $seen
+     */
+    public function putOnAir(
+        User $actor,
+        #[SensitiveParameter] string $room,
+        #[SensitiveParameter] ?string $people,
+        ?Closure $seen = null,
+    ): LiveSession {
+        return $this->command($actor, 'on_air', function (LiveSession $session) use ($room, $people): void {
+            $this->guardRoom($session);
+            $session->fill([
+                'room_choice' => $session->room_choice + 1,
+                'room_mark' => $room,
+                'room_people' => $people,
+                'room_state' => null,
+            ]);
+        }, before: function () use ($room, $people, $seen): ?int {
+            $session = $this->active();
+            $this->guardRoom($session);
+            $this->refuseIf(! LiveMatch::isMark($room), 'room_gone');
+            $match = $this->game->findByMark($room);
+
+            if ($seen !== null) {
+                $seen($match);
+            }
+
+            if (! $match instanceof LiveMatch) {
+                throw new LiveBroadcastRefused($match === false ? 'room_gone' : 'game_unreachable');
+            }
+
+            $this->refuseIf($match->room() !== $room, 'room_gone');
+            $this->refuseIf($match->people() !== $people && $people !== null, 'people_changed');
+            $this->refuseIf($match->people() === null || $people === null, 'no_guest');
+            $this->refuseIf($match->tooLong() !== [], 'too_long');
+
+            return $session?->id;
+        });
+    }
+
+    public function takeOffAir(User $actor): LiveSession
+    {
+        return $this->command($actor, 'off_air', function (LiveSession $session): void {
+            $this->guardRoom($session);
+
+            if ($session->hasMatch()) {
+                $session->fill([
+                    'room_choice' => $session->room_choice + 1,
+                    'room_mark' => null,
+                    'room_people' => null,
+                    'room_state' => null,
+                ]);
+            }
+        });
+    }
+
+    public function saveCaption(User $actor, ?string $caption): LiveSession
+    {
+        return $this->command($actor, 'caption_saved', function (LiveSession $session) use ($caption): void {
+            $this->guardRoom($session);
+            $session->caption = $caption;
+        }, changesPicture: false);
+    }
+
+    private function guardRoom(?LiveSession $session): void
+    {
+        $this->refuseIf(! self::enabled(), 'disabled');
+        $this->refuseIf($session === null, 'not_active');
+        $this->refuseIf($session?->isRoom() !== true, 'not_room');
+        $this->refuseIf($session?->isOn() !== true || $session->ends_at->isPast(), 'stopping');
+    }
+
     /**
      * @return array{enabled: bool, now: int, session: array<string, mixed>|null}
      */
@@ -166,15 +269,7 @@ class LiveBroadcastService
         return [
             'enabled' => self::enabled(),
             'now' => (int) now()->getTimestampMs(),
-            'session' => $session === null ? null : [
-                'id' => $session->id,
-                'revision' => $session->revision,
-                'desired' => $session->desired,
-                'hidden' => $session->isHidden(),
-                'source' => $session->source,
-                'locale' => $session->locale,
-                'ends_at' => (int) $session->ends_at->getTimestampMs(),
-            ],
+            'session' => $session?->order(),
         ];
     }
 
@@ -218,6 +313,7 @@ class LiveBroadcastService
             }
 
             $session->confirm($revision, $data['shown'] ?? null);
+            $session->noteRoomState($revision, $data['room'] ?? null);
             $session->fill([
                 'phase' => $data['phase'],
                 'reason' => $data['reason'] ?? null,
@@ -232,8 +328,7 @@ class LiveBroadcastService
             }
 
             if (in_array($data['phase'], [LiveSession::PHASE_ENDED, LiveSession::PHASE_FAILED], true)) {
-                $session->active_slot = null;
-                $session->ended_at = now();
+                $session->release();
             }
 
             return $session->save();
@@ -260,6 +355,7 @@ class LiveBroadcastService
             if ($session->isOn() && (! self::enabled() || $session->ends_at->isPast())) {
                 $session->desired = LiveSession::DESIRED_OFF;
                 $session->revision++;
+                $session->picture_revision = $session->revision;
                 $counts[self::enabled() ? 'expired' : 'disabled']++;
             }
 
@@ -274,8 +370,7 @@ class LiveBroadcastService
             if (! $session->isOn() && $silent >= LiveSession::LOST_AFTER_MINUTES * 60) {
                 $session->phase = LiveSession::PHASE_FAILED;
                 $session->reason = LiveSession::REASON_SUPERVISOR_LOST;
-                $session->active_slot = null;
-                $session->ended_at = now();
+                $session->release();
                 $counts['lost']++;
             }
 
@@ -308,28 +403,51 @@ class LiveBroadcastService
 
     /**
      * @param  Closure(LiveSession): void  $change
+     * @param  (Closure(): (int|null))|null  $before
      */
-    private function command(User $actor, string $action, Closure $change): LiveSession
+    private function command(User $actor, string $action, Closure $change, ?Closure $before = null, bool $changesPicture = true): LiveSession
     {
-        return $this->audited($actor, $action, function () use ($actor, $action, $change): LiveSession {
-            $session = $this->transition($change);
+        $stored = [];
+
+        return $this->audited($actor, $action, function () use ($actor, $action, $change, $before, $changesPicture, &$stored): LiveSession {
+            $checkedId = $before === null ? null : $before();
+            $session = $this->transition(function (LiveSession $session) use ($change, $checkedId): void {
+                $this->refuseIf($checkedId !== null && $session->id !== $checkedId, 'stopping');
+                $change($session);
+            }, $changesPicture);
+            $picture = $session->picture_revision;
+            $stored = $session->isRoom() ? ['choice' => $session->room_choice] : [];
 
             try {
-                return $this->push($session);
+                return $this->push($session)->answersCommand($picture);
             } catch (Throwable $exception) {
-                $this->record($actor, $action, $session->id, 'not_confirmed', []);
+                $this->record($actor, $action, $session->id, 'not_confirmed', $stored);
 
                 throw $exception;
             }
+        }, function () use (&$stored): array {
+            return $stored;
         });
     }
 
     /**
      * @param  Closure(LiveSession): void  $change
      */
-    private function transition(Closure $change): LiveSession
+    private function transition(Closure $change, bool $changesPicture): LiveSession
     {
-        return DB::transaction(function () use ($change): LiveSession {
+        try {
+            return $this->store($change, $changesPicture);
+        } catch (QueryException $exception) {
+            throw new RuntimeException('live_sessions was not saved, SQLSTATE '.$exception->getCode().', driver code '.(int) ($exception->errorInfo[1] ?? 0));
+        }
+    }
+
+    /**
+     * @param  Closure(LiveSession): void  $change
+     */
+    private function store(Closure $change, bool $changesPicture): LiveSession
+    {
+        return DB::transaction(function () use ($change, $changesPicture): LiveSession {
             $session = $this->lockActive();
 
             if ($session === null) {
@@ -340,6 +458,11 @@ class LiveBroadcastService
 
             if ($session->isDirty()) {
                 $session->revision++;
+
+                if ($changesPicture) {
+                    $session->picture_revision = $session->revision;
+                }
+
                 $session->save();
             }
 
@@ -396,7 +519,7 @@ class LiveBroadcastService
             match (true) {
                 $result instanceof LiveChannel => 'saved',
                 $action === 'started' => 'started',
-                $result->isConfirmed() => 'confirmed',
+                $result->isCarriedOut() => 'confirmed',
                 default => 'not_confirmed',
             },
             $context === null ? [] : $context($result),

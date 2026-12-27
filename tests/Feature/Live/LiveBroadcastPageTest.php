@@ -45,7 +45,7 @@ function liveRunAction(string $name): void
 {
     $name === 'save_channel'
         ? (new LiveBroadcast)->saveChannel(LIVE_TEST_KEY)
-        : liveCallAction($name, ['locale' => 'uz', 'minutes' => 30]);
+        : liveCallAction($name, ['source' => 'demo', 'locale' => 'uz', 'minutes' => 30]);
 }
 
 function liveDocument(): DOMXPath
@@ -85,7 +85,7 @@ it('starts, hides, shows again and stops from the page', function (): void {
             __('admin.live_broadcast.confirm.start_body', ['channel' => 'EduGames sinov kanali']),
             __('admin.live_broadcast.actions.start'),
         ])
-        ->setActionData(['locale' => 'ru', 'minutes' => 15])
+        ->setActionData(['source' => 'demo', 'locale' => 'ru', 'minutes' => 15])
         ->callMountedAction()
         ->assertHasNoActionErrors()
         ->assertSee(__('admin.live_broadcast.states.starting'));
@@ -152,9 +152,9 @@ it('says that a hide is not confirmed until the supervisor confirms it', functio
 it('keeps Hide at hand and sends it once more until the hide is confirmed', function (): void {
     $sent = [];
     Http::fake(function (Request $request) use (&$sent) {
-        $sent[] = $request->data();
+        $sent[] = $request->data()['session'];
 
-        return Http::response(['applied' => true, 'shown' => count($sent) > 1 ? 'card' : 'game']);
+        return liveSigned(['applied' => true, 'shown' => count($sent) > 1 ? 'card' : 'game'])($request);
     });
     $session = liveSession();
     app(LiveBroadcastService::class)->report(liveReport($session));
@@ -217,9 +217,10 @@ it('locks the button that confirms a dialog at first, the longest for the game',
 it('announces a confirmed showing of the game as done', function (): void {
     $session = liveSession();
     app(LiveBroadcastService::class)->report(liveReport($session));
-    Http::fake(['*' => Http::sequence()
-        ->push(['applied' => true, 'shown' => 'card'])
-        ->push(['applied' => true, 'shown' => 'game'])]);
+    Http::fake(['*' => liveInTurn(
+        liveSigned(['applied' => true, 'shown' => 'card']),
+        liveSigned(['applied' => true, 'shown' => 'game']),
+    )]);
 
     Livewire::test(LiveBroadcast::class)
         ->callAction('hide')
@@ -446,7 +447,7 @@ it('tells screen readers what changed but not how much time is left', function (
 it('hands the browser the facts it needs to judge a lost command', function (): void {
     $facts = fn (): array => json_decode((string) liveDocument()->query('//*[@data-live-facts]')->item(0)?->getAttribute('data-live-facts'), true);
 
-    expect($facts())->toBe(['on' => false, 'hidden' => false, 'confirmed' => false, 'channel' => '', 'every' => 10000]);
+    expect($facts())->toBe(['on' => false, 'hidden' => false, 'confirmed' => false, 'channel' => '', 'choice' => 0, 'match' => false, 'caption' => '', 'every' => 10000]);
 
     liveSupervisorDown();
     $session = liveSession();
@@ -454,12 +455,27 @@ it('hands the browser the facts it needs to judge a lost command', function (): 
     app(LiveBroadcastService::class)->hide($this->admin);
     $channel = (string) LiveChannel::query()->sole()->updated_at->getTimestamp();
 
-    expect($facts())->toBe(['on' => true, 'hidden' => true, 'confirmed' => false, 'channel' => $channel, 'every' => 2000])
+    expect($facts())->toBe(['on' => true, 'hidden' => true, 'confirmed' => false, 'channel' => $channel, 'choice' => 0, 'match' => false, 'caption' => '', 'every' => 2000])
         ->and((new LiveBroadcast)->hasErrorNotifications())->toBeFalse()
         ->and(liveParts('//*[@data-live-facts]//*[@role="alert"]'))->toContain(__('admin.live_broadcast.connection.lost_title'))
         ->toContain(__('admin.live_broadcast.connection.error_title'))
         ->toContain(__('admin.live_broadcast.connection.channel_unknown'))
-        ->toContain('href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer"');
+        ->toContain('href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer"')
+        ->toContain(__('admin.live_broadcast.connection.match_unknown'));
+
+    $session->fresh()->update(['source' => 'room', 'room_choice' => 3, 'room_mark' => LIVE_TEST_ROOM, 'caption' => 'Final']);
+    expect($facts())->toMatchArray(['choice' => 3, 'match' => true, 'caption' => 'Final']);
+});
+
+it('keeps the page and its facts fresh behind an open dialog', function (): void {
+    liveSupervisorDown();
+    $session = liveSession();
+    $page = Livewire::test(LiveBroadcast::class)->mountAction('stop');
+    $session->fresh()->update(['source' => 'room', 'room_choice' => 4, 'room_mark' => LIVE_TEST_ROOM]);
+
+    $page->call('$refresh');
+
+    expect(html_entity_decode((string) ($page->effects['html'] ?? ''), ENT_QUOTES))->toContain('"choice":4,"match":true');
 });
 
 it('does not offer a start while the feature is off or no key is stored', function (): void {
@@ -622,7 +638,7 @@ it('refuses to save the channel while a session is active', function (): void {
 
 it('proxies the preview to a permitted admin only', function (): void {
     $picture = "\xFF\xD8\xFF".'picture';
-    Http::fake(['127.0.0.1:3401/preview.jpg' => Http::response($picture, 200, ['Content-Type' => 'image/jpeg'])]);
+    Http::fake(['127.0.0.1:3401/preview.jpg' => liveSigned($picture)]);
 
     $this->get('/admin/live-broadcast/preview')->assertNotFound();
     Http::assertNothingSent();
@@ -631,7 +647,7 @@ it('proxies the preview to a permitted admin only', function (): void {
     $response = $this->get('/admin/live-broadcast/preview')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
     expect($response->getContent())->toBe($picture)
         ->and((string) $response->headers->get('Cache-Control'))->toContain('no-store');
-    Http::assertSent(fn (Request $request): bool => $request->hasHeader('X-Live-Control'));
+    Http::assertSent(fn (Request $request): bool => $request->hasHeader('X-Live-Signature'));
 
     $card = $this->get('/admin/live-broadcast/preview?shown=card')->assertOk()->assertHeader('Content-Type', 'image/png');
     expect($card->getContent())->toBe(file_get_contents(base_path('realtime/live/card.png')))
@@ -647,7 +663,7 @@ it('proxies the preview to a permitted admin only', function (): void {
 });
 
 it('refuses the preview to an admin who has not passed the second factor', function (): void {
-    Http::fake(['*' => Http::response("\xFF\xD8\xFF".'picture')]);
+    Http::fake(['*' => liveSigned("\xFF\xD8\xFF".'picture')]);
     liveSession();
     $this->get('/admin/live-broadcast/preview')->assertOk();
 
@@ -687,8 +703,10 @@ it('answers 404 when the supervisor has no picture', function (Closure $fake): v
     $this->get('/admin/live-broadcast/preview')->assertNotFound();
 })->with([
     'unreachable' => [fn () => liveSupervisorDown()],
-    'not found' => [fn () => Http::fake(['*' => Http::response('', 404)])],
-    'not a picture' => [fn () => Http::fake(['*' => Http::response('<html>', 200)])],
+    'not found' => [fn () => Http::fake(['*' => liveSigned('', 404)])],
+    'not a picture' => [fn () => Http::fake(['*' => liveSigned('<html>')])],
+    'not signed' => [fn () => Http::fake(['*' => Http::response("\xFF\xD8\xFF".'picture')])],
+    'signed with the key of the game server' => [fn () => Http::fake(['*' => liveSigned("\xFF\xD8\xFF".'picture', label: 'live-game:v2')])],
 ]);
 
 it('translates every state the page can show', function (string $locale): void {

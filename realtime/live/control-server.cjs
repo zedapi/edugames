@@ -1,83 +1,68 @@
 "use strict";
 
-const crypto = require("node:crypto");
 const http = require("node:http");
-const { isWholeNumber } = require("./laravel-client.cjs");
+const { createNonceBook, liveKey, signReply, verifyRequest } = require("../lib/live-signing.cjs");
+const { readOrder } = require("./laravel-client.cjs");
 
 const MAX_BODY_BYTES = 4096;
 const MAX_CONNECTIONS = 32;
-const TOKEN_MESSAGE = "live-control:v1";
+const VERSION = 2;
+const NOTHING = Buffer.alloc(0);
 
-function controlToken(secret) {
-  return secret ? crypto.createHmac("sha256", secret).update(TOKEN_MESSAGE).digest("hex") : "";
-}
-
-function sameSecret(given, expected) {
-  if (typeof given !== "string" || !expected) return false;
-  const digest = (value) => crypto.createHash("sha256").update(value).digest();
-  return crypto.timingSafeEqual(digest(given), digest(expected));
-}
-
-function readCommand(text) {
-  let body = null;
+function readCommand(bytes) {
   try {
-    body = JSON.parse(text);
+    return readOrder(JSON.parse(bytes.toString("utf8")).session);
   } catch (_) {
     return null;
   }
-  if (!body || typeof body !== "object") return null;
-  if (!isWholeNumber(body.session_id) || !isWholeNumber(body.revision)) return null;
-  if (body.desired !== "on" && body.desired !== "off") return null;
-  if (typeof body.hidden !== "boolean") return null;
-  return { session_id: body.session_id, revision: body.revision, desired: body.desired, hidden: body.hidden };
+}
+
+async function readBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function createControlServer(options) {
-  const token = controlToken(options.secret);
+  const { now } = options;
+  const key = options.secret ? liveKey(options.secret, "live-control:v2") : null;
+  const book = createNonceBook(now);
 
-  function sendJson(response, status, body) {
-    const text = JSON.stringify(body);
-    response.writeHead(status, {
-      "Content-Type": "application/json",
-      "Content-Length": Buffer.byteLength(text),
-      "Cache-Control": "no-store",
-    });
-    response.end(text);
+  function send(response, status, type, body, nonce) {
+    const headers = { "Content-Type": type, "Content-Length": body.length, "Cache-Control": "no-store" };
+    if (nonce) headers["X-Live-Signature"] = signReply(key, { status, nonce, body });
+    response.writeHead(status, headers);
+    response.end(body);
   }
 
-  async function control(request, response) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-      size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
-        response.setHeader("Connection", "close");
-        sendJson(response, 413, { error: "too_large" });
-        return;
-      }
-      chunks.push(chunk);
-    }
-    const command = readCommand(Buffer.concat(chunks).toString("utf8"));
+  function sendJson(response, status, body, nonce) {
+    send(response, status, "application/json", Buffer.from(JSON.stringify(body)), nonce);
+  }
+
+  function refuse(response, status, error) {
+    response.setHeader("Connection", "close");
+    sendJson(response, status, { error });
+  }
+
+  async function control(body, response, nonce) {
+    const command = readCommand(body);
     if (!command) {
-      sendJson(response, 422, { error: "invalid" });
+      sendJson(response, 422, { error: "invalid" }, nonce);
       return;
     }
     const answer = await options.control(command);
-    sendJson(response, answer.status, answer.body);
+    sendJson(response, answer.status, answer.body, nonce);
   }
 
-  async function preview(response) {
+  async function preview(response, nonce) {
     const picture = await options.preview();
-    if (!picture) {
-      sendJson(response, 404, { error: "not_found" });
-      return;
-    }
-    response.writeHead(200, {
-      "Content-Type": "image/jpeg",
-      "Content-Length": picture.length,
-      "Cache-Control": "no-store",
-    });
-    response.end(picture);
+    if (picture) send(response, 200, "image/jpeg", picture, nonce);
+    else sendJson(response, 404, { error: "not_found" }, nonce);
   }
 
   const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (request, response) => {
@@ -87,14 +72,21 @@ function createControlServer(options) {
         sendJson(response, 200, options.health());
         return;
       }
-      if (!sameSecret(request.headers["x-live-control"], token)) {
-        response.setHeader("Connection", "close");
-        sendJson(response, 403, { error: "forbidden" });
+      const body = request.method === "GET" ? NOTHING : await readBody(request);
+      if (body === null) {
+        refuse(response, 413, "too_large");
         return;
       }
-      if (route === "POST /control") await control(request, response);
-      else if (route === "GET /preview.jpg") await preview(response);
-      else sendJson(response, 404, { error: "not_found" });
+      const call = { method: request.method, path: request.url, headers: request.headers, body };
+      if (!key || !verifyRequest(key, book, call, now())) {
+        refuse(response, 403, "forbidden");
+        return;
+      }
+      const nonce = request.headers["x-live-nonce"];
+      if (route === "POST /control") await control(body, response, nonce);
+      else if (route === "GET /preview.jpg") await preview(response, nonce);
+      else if (route === "GET /state") sendJson(response, 200, { version: VERSION, ...(await options.state()) }, nonce);
+      else sendJson(response, 404, { error: "not_found" }, nonce);
     } catch (_) {
       if (response.headersSent) response.destroy();
       else sendJson(response, 500, { error: "failed" });
@@ -106,4 +98,4 @@ function createControlServer(options) {
   return server;
 }
 
-module.exports = { MAX_BODY_BYTES, MAX_CONNECTIONS, controlToken, createControlServer };
+module.exports = { MAX_BODY_BYTES, MAX_CONNECTIONS, VERSION, createControlServer };

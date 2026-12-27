@@ -3,8 +3,11 @@
 const { WIDTH, HEIGHT } = require("./frame-code.cjs");
 
 const SIZE = WIDTH + "x" + HEIGHT;
+const SCREEN = WIDTH + 1 + "x" + (HEIGHT + 1) + "x24";
 const FPS = "30";
 const COLOR = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
+const ROOM_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 EduGamesLiveBot/2";
 const TO_VIDEO = "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p";
 
 function childEnv(extra) {
@@ -16,7 +19,7 @@ function xvfbArgs(options) {
     options.display,
     "-screen",
     "0",
-    SIZE + "x24",
+    SCREEN,
     "-nolisten",
     "tcp",
     "-nolisten",
@@ -64,10 +67,57 @@ function chromiumArgs(options) {
   return options.noSandbox ? args.concat("--no-sandbox", "--test-type") : args;
 }
 
+function roomChromiumArgs(options) {
+  const { host, port, hosts } = options;
+  const rules = ["MAP " + host + ":" + port + " 127.0.0.1:" + port, "MAP * ~NOTFOUND", ...hosts.map((name) => "EXCLUDE " + name)];
+  const changed = { "--app": null, "--mute-audio": null, "--kiosk": ["--kiosk", "about:blank"], "--host-resolver-rules": null };
+  return chromiumArgs({ ...options, stagePort: 0 })
+    .flatMap((value) => {
+      const name = value.split("=")[0];
+      if (!(name in changed)) return [value];
+      return changed[name] || [];
+    })
+    .concat(
+      "--host-resolver-rules=" + rules.join(", "),
+      "--remote-debugging-pipe",
+      "--autoplay-policy=no-user-gesture-required",
+      "--user-agent=" + ROOM_AGENT,
+      "--disable-quic",
+      "--deny-permission-prompts",
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    );
+}
+
+function pulseArgs(socket) {
+  return [
+    "-n",
+    "--daemonize=no",
+    "--use-pid-file=no",
+    "--exit-idle-time=-1",
+    "--disallow-module-loading=yes",
+    "--disallow-exit=yes",
+    "--disable-shm=yes",
+    "--realtime=no",
+    "--high-priority=no",
+    "--log-target=stderr",
+    "--log-level=error",
+    "-L",
+    "module-null-sink sink_name=live format=s16le rate=44100 channels=2",
+    "-L",
+    "module-native-protocol-unix auth-cookie-enabled=0 socket=" + socket,
+  ];
+}
+
+function recorderArgs() {
+  return ["--raw", "--device=live.monitor", "--format=s16le", "--rate=44100", "--channels=2", "--latency-msec=20"];
+}
+
 function captureArgs(options) {
   return [
     "-nostdin",
     "-hide_banner",
+    "-filter_threads",
+    "1",
     "-loglevel",
     "error",
     "-f",
@@ -94,6 +144,8 @@ function cardArgs(source) {
   return [
     "-nostdin",
     "-hide_banner",
+    "-filter_threads",
+    "1",
     "-loglevel",
     "error",
     "-i",
@@ -112,14 +164,16 @@ function cardArgs(source) {
 
 function encoderArgs(options) {
   const input = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", SIZE, "-r", FPS, ...COLOR, "-i", "pipe:0"];
-  const silence = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"];
+  const sound = ["-probesize", "32", "-analyzeduration", "0", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "pipe:4"];
   const video = [
     "-c:v",
     "libx264",
     "-preset",
     "veryfast",
     "-threads",
-    "4",
+    "1",
+    "-tune",
+    "zerolatency",
     "-profile:v",
     "high",
     "-pix_fmt",
@@ -139,7 +193,7 @@ function encoderArgs(options) {
     "-sc_threshold",
     "0",
     "-bf",
-    "2",
+    "0",
     ...COLOR,
   ];
   const audio = ["-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2"];
@@ -150,6 +204,8 @@ function encoderArgs(options) {
   return [
     "-nostdin",
     "-hide_banner",
+    "-filter_threads",
+    "1",
     "-y",
     "-loglevel",
     "warning",
@@ -159,7 +215,7 @@ function encoderArgs(options) {
     "-progress",
     "pipe:3",
     ...input,
-    ...silence,
+    ...sound,
     "-map",
     "0:v",
     "-map",
@@ -170,10 +226,35 @@ function encoderArgs(options) {
     "-flvflags",
     "no_duration_filesize",
     ...network,
-    "-map",
-    "0:v",
+  ];
+}
+
+function previewArgs(file) {
+  return [
+    "-nostdin",
+    "-hide_banner",
+    "-filter_threads",
+    "1",
+    "-y",
+    "-loglevel",
+    "error",
+    "-threads",
+    "1",
+    "-f",
+    "rawvideo",
+    "-pix_fmt",
+    "yuv420p",
+    "-s",
+    SIZE,
+    ...COLOR,
+    "-i",
+    "pipe:0",
+    "-frames:v",
+    "1",
+    "-threads",
+    "1",
     "-vf",
-    "fps=1/2,scale=640:-2:in_range=tv:out_range=pc,format=yuvj420p",
+    "scale=640:-2:in_range=tv:out_range=pc,format=yuvj420p",
     "-q:v",
     "5",
     "-f",
@@ -182,7 +263,7 @@ function encoderArgs(options) {
     "1",
     "-atomic_writing",
     "1",
-    options.previewFile,
+    file,
   ];
 }
 
@@ -214,9 +295,13 @@ module.exports = {
   childEnv,
   xvfbArgs,
   chromiumArgs,
+  roomChromiumArgs,
+  pulseArgs,
+  recorderArgs,
   captureArgs,
   cardArgs,
   encoderArgs,
+  previewArgs,
   xauthority,
   signalGroup,
 };

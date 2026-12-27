@@ -82,3 +82,12 @@ test("a key that could add a line to the preset is refused", () => {
   assert.equal(readKey("abcd-efgh-ijkl-mnop"), "abcd-efgh-ijkl-mnop");
   ["", "short", "abcd-efgh\nrtmp_tcurl=x", "abcd efgh ijkl"].forEach((key) => assert.throws(() => readKey(key), /output_refused/));
 });
+
+test("the keys of a real match are optional and take host names only", () => {
+  assert.deepEqual([load().gamePort, load().pageHosts], [0, []]);
+  const config = load({ LIVE_GAME_PORT: "3100", LIVE_PAGE_HOSTS: " CDN.example.test, a.example.test," });
+  assert.deepEqual([config.gamePort, config.pageHosts], [3100, ["cdn.example.test", "a.example.test"]]);
+  ["127.0.0.1", "localhost", "x.localhost", "*.example.test", "https://example.test", "a.test, MAP * 1.1.1.1", "a.test:80", "[::1]", "*"].forEach(
+    (value) => assert.throws(() => load({ LIVE_PAGE_HOSTS: value }), /^Error: LIVE_PAGE_HOSTS /, value),
+  );
+});

@@ -1,12 +1,18 @@
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
+import { createBroadcast, takeBroadcastOrder } from "./broadcast.js";
+import { MUSIC_PERCENT } from "./broadcast-sound.js";
+import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
 (function () {
   "use strict";
 
+  var broadcastOrder = takeBroadcastOrder();
   var cfg = window.__GAME_ONLINE__ || {};
   if (!cfg) return;
+  if (!cfg.spectatorMode) broadcastOrder = null;
+  var broadcast = null;
   var BAD_WORDS_ENDPOINT = String(
     cfg.badWordsUrl || "/api/free-games/bad-words",
   ).trim();
@@ -459,7 +465,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
   }
 
   function writeViewSettingsPatch(patch) {
-    if (!patch || typeof patch !== "object") return;
+    if (broadcast || !patch || typeof patch !== "object") return;
     try {
       var current = readViewSettings();
       Object.keys(patch).forEach(function (key) {
@@ -2122,7 +2128,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
   }
 
   function playSoundEffect(kind) {
-    if (!soundFx || !soundFx.clips) return;
+    if (broadcast || !soundFx || !soundFx.clips) return;
     var clip = soundFx.clips[kind];
     if (!clip) return;
 
@@ -3699,7 +3705,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
   }
 
   function getRoomWaitRemainingSec(room) {
-    if (!room) return 0;
+    if (broadcast || !room) return 0;
     var status = String(room.status || "");
     if (status !== "waiting" && status !== "ready") return 0;
 
@@ -3988,6 +3994,13 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     scheduleRoomFitZoom();
   }
 
+  function showBroadcastRoom() {
+    setRoomFocusMode(true);
+    els.lobbyShell.classList.add("hidden");
+    els.roomShell.classList.remove("hidden");
+    ensureBackgroundMusicPlayback();
+  }
+
   function resetRoomState() {
     disableVoice(false);
     setRoomCode("");
@@ -4198,6 +4211,9 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       els.questionImage.classList.add("hidden");
       els.questionImage.removeAttribute("src");
     }
+    if (els.questionImageUnavailable) {
+      els.questionImageUnavailable.classList.add("hidden");
+    }
     if (els.answersGrid) els.answersGrid.innerHTML = "";
     syncPublicRoomWaitingNote();
     syncReportControls();
@@ -4264,6 +4280,11 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
   }
 
   function autoSizeQuestionContent() {
+    if (broadcast) {
+      fitBroadcastQuestion(els.questionCard);
+      return;
+    }
+
     if (els.questionText && state.currentQuestion) {
       var qText = String(els.questionText.textContent || "").trim();
       var qLen = qText.length;
@@ -5313,6 +5334,8 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       seq: Number(source.seq || 0),
       question: question,
       options: options,
+      imageUrl: String(source.imageUrl || "").trim(),
+      imageUnavailable: !!source.imageUnavailable,
       answered: !!source.answered,
       selectedIndex: Number(source.selectedIndex),
       correctIndex: Number(source.correctIndex),
@@ -5750,7 +5773,9 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     }
     state.lastRoomStatus = nextStatus;
 
-    if (room && room.code) {
+    if (broadcast) {
+      showBroadcastRoom();
+    } else if (room && room.code) {
       setRoomCode(room.code);
       showRoom();
     }
@@ -5910,6 +5935,8 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
         seq: payload && payload.seq,
         question: payload && payload.question,
         options: payload && payload.options,
+        imageUrl: payload && payload.imageUrl,
+        imageUnavailable: payload && payload.imageUnavailable,
         answered: true,
         selectedIndex: payload && payload.selectedIndex,
         correctIndex: payload && payload.correctIndex,
@@ -6157,6 +6184,78 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     }, waitMs);
   }
 
+  function handleGameTick(payload) {
+    var sec = Number(payload && payload.remainingSec ? payload.remainingSec : 0);
+    if (els.timeValue) {
+      els.timeValue.textContent = formatRoomTimer(state.roomState, sec);
+    }
+    var timerEl = els.timeValue ? els.timeValue.closest(".room-timer") : null;
+    if (timerEl) {
+      timerEl.classList.toggle("is-urgent", sec > 0 && sec <= 30);
+    }
+  }
+
+  function handleGameEnded(payload) {
+    if (!payload) return;
+    state.pendingQuestion = null;
+    state.answerRevealUntil = 0;
+    state.questionExhausted = false;
+    if (state.answerRevealTimer) {
+      clearTimeout(state.answerRevealTimer);
+      state.answerRevealTimer = null;
+    }
+
+    var winner = String(payload.winner || "");
+    var hs = Number(payload && payload.scores ? payload.scores.host || 0 : 0);
+    var gs = Number(payload && payload.scores ? payload.scores.guest || 0 : 0);
+    winner = resolveDisplayedWinner(winner, hs, gs, payload.reason);
+
+    if (broadcast) {
+      broadcast.endMatch(winner);
+    } else {
+      playMatchEndSound(winner);
+    }
+    pauseBackgroundMusic(false);
+
+    if (state.roomState) {
+      if (typeof payload.ropePosition === "number") {
+        state.roomState.ropePosition = payload.ropePosition;
+      }
+      if (typeof payload.ropeLimit === "number" && payload.ropeLimit > 0) {
+        state.roomState.ropeLimit = payload.ropeLimit;
+      }
+      if (state.roomState.players && state.roomState.players.host) {
+        state.roomState.players.host.score = hs;
+      }
+      if (state.roomState.players && state.roomState.players.guest) {
+        state.roomState.players.guest.score = gs;
+      }
+      state.roomState.status = "finished";
+      state.roomState.winner = winner;
+      state.roomState.finishReason = payload.reason;
+    }
+
+    state.lastFinishedSignature =
+      String(state.roomCode || "") +
+      "|" +
+      String(winner) +
+      "|" +
+      String(hs) +
+      "|" +
+      String(gs);
+
+    renderQuestion(null);
+    updateRope(state.roomState);
+    updateRoomActions();
+    setArenaStatus("Yakunlandi");
+
+    setTimeout(function () {
+      if (state.roomState && state.roomState.status === "finished") {
+        showWinnerCelebration(winner, state.roomState);
+      }
+    }, 220);
+  }
+
   function attachSocketListeners(socket) {
     socket.on("connect", function () {
       setConnectionState("online");
@@ -6271,16 +6370,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       playSoundEffect("join");
     });
 
-    socket.on("game:tick", function (payload) {
-      var sec = Number(payload && payload.remainingSec ? payload.remainingSec : 0);
-      if (els.timeValue) {
-        els.timeValue.textContent = formatRoomTimer(state.roomState, sec);
-      }
-      var timerEl = els.timeValue ? els.timeValue.closest(".room-timer") : null;
-      if (timerEl) {
-        timerEl.classList.toggle("is-urgent", sec > 0 && sec <= 30);
-      }
-    });
+    socket.on("game:tick", handleGameTick);
 
     socket.on("game:question", function (payload) {
       renderIncomingQuestion(payload);
@@ -6329,62 +6419,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       handleVoiceSignal(payload);
     });
 
-    socket.on("game:ended", function (payload) {
-      if (!payload) return;
-      state.pendingQuestion = null;
-      state.answerRevealUntil = 0;
-      state.questionExhausted = false;
-      if (state.answerRevealTimer) {
-        clearTimeout(state.answerRevealTimer);
-        state.answerRevealTimer = null;
-      }
-
-      var winner = String(payload.winner || "");
-      var hs = Number(payload && payload.scores ? payload.scores.host || 0 : 0);
-      var gs = Number(payload && payload.scores ? payload.scores.guest || 0 : 0);
-      winner = resolveDisplayedWinner(winner, hs, gs, payload.reason);
-
-      playMatchEndSound(winner);
-      pauseBackgroundMusic(false);
-
-      if (state.roomState) {
-        if (typeof payload.ropePosition === "number") {
-          state.roomState.ropePosition = payload.ropePosition;
-        }
-        if (typeof payload.ropeLimit === "number" && payload.ropeLimit > 0) {
-          state.roomState.ropeLimit = payload.ropeLimit;
-        }
-        if (state.roomState.players && state.roomState.players.host) {
-          state.roomState.players.host.score = hs;
-        }
-        if (state.roomState.players && state.roomState.players.guest) {
-          state.roomState.players.guest.score = gs;
-        }
-        state.roomState.status = "finished";
-        state.roomState.winner = winner;
-        state.roomState.finishReason = payload.reason;
-      }
-
-      state.lastFinishedSignature =
-        String(state.roomCode || "") +
-        "|" +
-        String(winner) +
-        "|" +
-        String(hs) +
-        "|" +
-        String(gs);
-
-      renderQuestion(null);
-      updateRope(state.roomState);
-      updateRoomActions();
-      setArenaStatus("Yakunlandi");
-
-      setTimeout(function () {
-        if (state.roomState && state.roomState.status === "finished") {
-          showWinnerCelebration(winner, state.roomState);
-        }
-      }, 220);
-    });
+    socket.on("game:ended", handleGameEnded);
 
     socket.on("room:closed", function (payload) {
       var shouldRedirect = !!(payload && payload.redirectToMain);
@@ -8027,6 +8062,85 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     }
   }
 
+  function connectBroadcast() {
+    var serverUrl = String(cfg.socketUrl || "").trim().replace(/\/+$/, "");
+    var close = function (reason) {
+      broadcast.close(reason);
+      pauseBackgroundMusic(false);
+      if (state.socket) state.socket.disconnect();
+    };
+
+    if (state.bootBlocked || !serverUrl) {
+      close("lost");
+      return;
+    }
+
+    var socket = window.io(serverUrl + "/live-broadcast", {
+      path: String(cfg.socketPath || "/socket.io").trim() || "/socket.io",
+      transports: ["websocket"],
+      reconnection: false,
+      autoConnect: false,
+      auth: { ticket: broadcastOrder.ticket },
+    });
+
+    broadcastOrder.ticket = "";
+    socket.on("room:state", function (room) {
+      if (!room) return;
+      var players = room.players || {};
+      broadcast.applyState(
+        room,
+        resolveDisplayedWinner(
+          room.winner,
+          players.host && players.host.score,
+          players.guest && players.guest.score,
+          room.finishReason,
+        ),
+      );
+      handleRoomState(room);
+    });
+    socket.on("game:question:spectator", applySpectatorQuestion);
+    socket.on("game:answer:spectator", function (payload) {
+      broadcast.answered(payload || {});
+      applySpectatorAnswer(payload);
+    });
+    socket.on("game:tick", handleGameTick);
+    socket.on("game:ended", handleGameEnded);
+    socket.on("live:beat", broadcast.beat);
+    socket.on("live:closed", function (payload) {
+      close(payload && payload.reason);
+    });
+    socket.on("disconnect", function () {
+      close("lost");
+    });
+    socket.on("connect_error", function () {
+      close("lost");
+    });
+    state.socket = socket;
+    socket.connect();
+  }
+
+  function bootstrapBroadcast() {
+    broadcast = createBroadcast({
+      caption: broadcastOrder.caption,
+      topbar: els.roomTopbar,
+      soundBaseUrl: normalizeSoundBaseUrl(cfg.soundBaseUrl),
+    });
+    els.subjectName.after(els.spectatorFeedbackRow);
+    state.pendingWatchToken = "";
+    state.volumePercent = MUSIC_PERCENT;
+    soundFx.userActivated = true;
+    winnerWindow = createResultWindow(els.winnerModal, {
+      confetti: true,
+      layerAbove: null,
+      beside: null,
+    });
+    warmMedia([els.backgroundMusic, els.blueWinVideo, els.redWinVideo]);
+    setYouSide("spectator");
+    document.fonts.ready.then(autoSizeQuestionContent);
+    document.fonts.addEventListener("loadingdone", autoSizeQuestionContent);
+    connectBroadcast();
+  }
+
   function bootstrap() {
     consumePendingFlashError();
     restoreRoomSession();
@@ -8087,5 +8201,9 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     connectSocket();
   }
 
-  bootstrap();
+  if (broadcastOrder) {
+    bootstrapBroadcast();
+  } else {
+    bootstrap();
+  }
 })();

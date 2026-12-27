@@ -9,8 +9,11 @@ use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use App\Services\Auth\AdminImpersonationService;
 use App\Services\Live\LiveBroadcastService;
+use App\Services\Live\LiveGameClient;
+use App\Services\Live\LiveMatch;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -24,9 +27,11 @@ use Filament\Schemas\Components\UnorderedList;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\ComponentAttributeBag;
 use Livewire\Attributes\Locked;
@@ -39,6 +44,12 @@ class LiveBroadcast extends Page
     private const SHOW_LOCK_MS = 2000;
 
     private const CONFIRM_LOCK_MS = 800;
+
+    private const SEARCH_NOTICES = ['pin_invalid', 'pin_unknown', 'too_many_searches', 'game_unreachable'];
+
+    private const SEARCHES_A_MINUTE = 10;
+
+    private const CAPTION_LENGTH = 60;
 
     private const STREAM_KEY_PATTERN = '/\A[A-Za-z0-9_-]{8,128}\z/';
 
@@ -58,6 +69,7 @@ class LiveBroadcast extends Page
         'game' => 'success',
         'card' => 'warning',
         'farewell' => 'warning',
+        'waiting' => 'info',
         'unknown' => 'danger',
         'nothing' => 'gray',
     ];
@@ -80,6 +92,59 @@ class LiveBroadcast extends Page
 
     #[Locked]
     public ?string $streamKeyError = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    #[Locked]
+    public ?array $match = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    #[Locked]
+    public ?array $asked = null;
+
+    /**
+     * @var list<array<string, mixed>>|null
+     */
+    #[Locked]
+    public ?array $rooms = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    #[Locked]
+    public ?array $chosen = null;
+
+    #[Locked]
+    public ?string $matchNotice = null;
+
+    #[Locked]
+    public bool $gameSilent = false;
+
+    #[Locked]
+    public ?string $questionsShown = null;
+
+    #[Locked]
+    public ?string $captionError = null;
+
+    #[Locked]
+    public ?string $storedCaption = null;
+
+    public ?string $caption = null;
+
+    /**
+     * @var list<array<string, mixed>>|null
+     */
+    private ?array $questions = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $matchView = null;
+
+    private bool $isGameAsked = false;
 
     private bool $sessionLoaded = false;
 
@@ -163,6 +228,14 @@ class LiveBroadcast extends Page
             'ingest_url' => $channel->ingest_url ?? config('live.ingest_urls.0'),
             'watch_url' => $channel?->watch_url,
         ]);
+        $this->followCaption();
+    }
+
+    public function hydrate(): void
+    {
+        if ($this->mountedActions !== []) {
+            $this->forceRender();
+        }
     }
 
     public function rendering(): void
@@ -170,6 +243,10 @@ class LiveBroadcast extends Page
         if ($this->pendingNotice !== null && $this->activeSession()?->isConfirmed() !== false) {
             $this->closePendingNotice();
         }
+
+        $this->lookAtTheGame();
+        $this->chosen = $this->isChosenRoom() ? $this->match : $this->chosen;
+        $this->followCaption();
     }
 
     public function form(Schema $schema): Schema
@@ -245,7 +322,10 @@ class LiveBroadcast extends Page
             Callout::make(__('admin.live_broadcast.notices.not_confirmed_title'))
                 ->description(__('admin.live_broadcast.notices.not_confirmed_body'))
                 ->warning()
-                ->visible(fn (): bool => $this->activeSession()?->isConfirmed() === false),
+                ->visible(fn (): bool => ! $this->isRoomBroadcast() && $this->isOrderUnconfirmed()),
+            View::make('filament.pages.live-broadcast.match')
+                ->visible(fn (): bool => $this->isRoomBroadcast())
+                ->viewData(fn (): array => $this->matchView ??= $this->matchView()),
             Grid::make(['lg' => 2])->extraAttributes([
                 'class' => 'admin-live-watch',
                 'x-data' => '{}',
@@ -359,6 +439,12 @@ class LiveBroadcast extends Page
                 ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
                 ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->schema([
+                    Radio::make('source')
+                        ->label(__('admin.live_broadcast.fields.source'))
+                        ->options(fn (): array => $this->sourceTexts('sources'))
+                        ->descriptions(fn (): array => $this->sourceTexts('source_help'))
+                        ->default(LiveSession::SOURCE_ROOM)
+                        ->required(),
                     Select::make('locale')
                         ->label(__('admin.live_broadcast.fields.locale'))
                         ->options(fn (): array => array_map(
@@ -379,7 +465,12 @@ class LiveBroadcast extends Page
                 ])
                 ->action(fn (array $data) => $this->perform(
                     'start',
-                    fn (User $actor): LiveSession => $this->broadcast()->start($actor, (string) $data['locale'], (int) $data['minutes']),
+                    fn (User $actor): LiveSession => $this->broadcast()->start(
+                        $actor,
+                        (string) $data['locale'],
+                        (int) $data['minutes'],
+                        (string) ($data['source'] ?? ''),
+                    ),
                 )),
             Action::make('hide')
                 ->label(__('admin.live_broadcast.actions.hide'))
@@ -394,7 +485,7 @@ class LiveBroadcast extends Page
                 ->disabled(fn (): bool => ! LiveBroadcastService::enabled())
                 ->requiresConfirmation()
                 ->modalHeading(__('admin.live_broadcast.confirm.resume_title'))
-                ->modalDescription(__('admin.live_broadcast.confirm.resume_body'))
+                ->modalDescription(fn (): string => $this->resumeText())
                 ->modalSubmitAction($this->lockedAtFirst(self::SHOW_LOCK_MS))
                 ->modalSubmitActionLabel(__('admin.live_broadcast.actions.resume'))
                 ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
@@ -414,6 +505,109 @@ class LiveBroadcast extends Page
                 ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->action(fn () => $this->perform('stop', fn (User $actor): LiveSession => $this->broadcast()->stop($actor))),
         ];
+    }
+
+    protected function putOnAirAction(): Action
+    {
+        return Action::make('putOnAir')
+            ->label(fn (): string => __('admin.live_broadcast.actions.'.($this->isChosenRoom() ? 'put_on_air_again' : 'put_on_air')))
+            ->icon(Heroicon::OutlinedSignal)
+            ->size(Size::Large)
+            ->color(fn (): string => $this->isChosen() ? 'gray' : 'primary')
+            ->disabled(fn (): bool => $this->mountedActions === [] && $this->putOnAirObstacle() !== null)
+            ->requiresConfirmation()
+            ->mountUsing(function (): void {
+                $this->asked = $this->match;
+            })
+            ->modalIcon(Heroicon::OutlinedSignal)
+            ->modalHeading(__('admin.live_broadcast.confirm.put_on_air_title'))
+            ->modalDescription(__('admin.live_broadcast.confirm.put_on_air_body'))
+            ->modalContent(fn (): ViewContract => view('filament.pages.live-broadcast.people', [
+                'match' => $this->asked,
+                'isAsked' => true,
+                'isHidden' => $this->activeSession()?->isHidden() === true,
+                'replaces' => $this->replacedByAsked(),
+                'storedCaption' => $this->activeSession()?->caption,
+                'isCaptionUnsaved' => $this->cleanCaption() !== (string) $this->activeSession()?->caption,
+            ]))
+            ->modalSubmitAction($this->lockedAtFirst(self::SHOW_LOCK_MS))
+            ->modalSubmitActionLabel(__('admin.live_broadcast.actions.put_on_air'))
+            ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
+            ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
+            ->action(fn () => $this->putAskedOnAir());
+    }
+
+    protected function takeOffAirAction(): Action
+    {
+        return Action::make('takeOffAir')
+            ->label(__('admin.live_broadcast.actions.take_off_air'))
+            ->icon(Heroicon::OutlinedXMark)
+            ->color('gray')
+            ->extraAttributes(['aria-describedby' => 'live-take-off-help'])
+            ->action(fn () => $this->perform('take_off_air', fn (User $actor): LiveSession => $this->broadcast()->takeOffAir($actor)));
+    }
+
+    public function chooseRoom(#[SensitiveParameter] mixed $room = null): void
+    {
+        $actor = $this->authorizeCall('choose_room');
+
+        $own = array_column($this->rooms ?? [], 'room');
+        $offered = [...$own, $this->activeSession()?->room_mark];
+
+        if (! $this->isRoomBroadcast() || ! LiveMatch::isMark($room) || ! in_array($room, $offered, true)) {
+            return;
+        }
+
+        $this->showFound($this->lookUp($actor, in_array($room, $own, true) ? 'own_room' : 'chosen_match', $room), 'room_closed');
+
+        if ($this->matchNotice === 'room_closed') {
+            $this->focusFirstOf('live-match-notice');
+        }
+    }
+
+    public function findMatch(#[SensitiveParameter] mixed $code = null): void
+    {
+        $actor = $this->authorizeCall('find_match');
+
+        if (! $this->isRoomBroadcast()) {
+            return;
+        }
+
+        $code = is_string($code) ? trim($code) : '';
+
+        if (preg_match('/\A[0-9]{6}\z/', $code) !== 1) {
+            $this->matchNotice = 'pin_invalid';
+
+            return;
+        }
+
+        $key = 'live-match-search:'.$actor->getKey();
+
+        if (RateLimiter::tooManyAttempts($key, self::SEARCHES_A_MINUTE)) {
+            $this->matchNotice = 'too_many_searches';
+
+            return;
+        }
+
+        RateLimiter::hit($key);
+        $this->showFound($this->lookUp($actor, 'pin', $code), 'pin_unknown');
+    }
+
+    public function saveCaption(): void
+    {
+        $this->authorizeCall('save_caption');
+
+        $caption = $this->cleanCaption();
+        $this->captionError = strlen(mb_convert_encoding($caption, 'UTF-16LE', 'UTF-8')) / 2 > self::CAPTION_LENGTH ? 'caption_long' : null;
+
+        if ($this->captionError !== null) {
+            $this->focusFirstOf('live-caption');
+
+            return;
+        }
+
+        $this->caption = $caption;
+        $this->perform('save_caption', fn (User $actor): LiveSession => $this->broadcast()->saveCaption($actor, $caption === '' ? null : $caption));
     }
 
     public function saveChannel(#[SensitiveParameter] mixed $streamKey = null): void
@@ -472,6 +666,342 @@ class LiveBroadcast extends Page
         return app(LiveBroadcastService::class);
     }
 
+    private function game(): LiveGameClient
+    {
+        $this->isGameAsked = true;
+
+        return app(LiveGameClient::class);
+    }
+
+    private function isRoomBroadcast(): bool
+    {
+        return LiveBroadcastService::enabled()
+            && $this->activeSession()?->isRoom() === true
+            && $this->activeSession()->isOn();
+    }
+
+    private function isOrderUnconfirmed(): bool
+    {
+        $session = $this->activeSession();
+
+        if ($session === null || $session->isConfirmed()) {
+            return false;
+        }
+
+        if (! $session->isRoom() || ! $session->isAcknowledged() || $session->isHidden()) {
+            return true;
+        }
+
+        return ! $session->hasMatch() && $session->phase === LiveSession::PHASE_LIVE;
+    }
+
+    private function lookAtTheGame(): void
+    {
+        $actor = auth()->user();
+
+        if (! $this->isRoomBroadcast() || ! $actor instanceof User) {
+            $this->reset('match', 'asked', 'rooms', 'chosen', 'matchNotice', 'gameSilent', 'questionsShown', 'caption', 'storedCaption', 'captionError');
+
+            return;
+        }
+
+        if ($this->isGameAsked) {
+            return;
+        }
+
+        $chosen = $this->activeSession()?->room_mark;
+        $viewed = $this->match['room'] ?? ($this->matchNotice === null ? $chosen : null);
+        $found = $this->game()->look((int) $actor->getKey(), array_values(array_unique(array_filter([$viewed, $chosen]))));
+
+        if ($found === null) {
+            $this->gameSilent = $this->gameSilent || $this->rooms === null;
+
+            return;
+        }
+
+        $this->rooms = $found['rooms'] === null
+            ? $this->rooms
+            : array_map(fn (LiveMatch $match): array => $match->listing(), $found['rooms']);
+
+        if ($viewed !== null) {
+            $this->show($found['matches'][$viewed], $viewed);
+        }
+
+        if ($chosen !== null && $found['matches'][$chosen] instanceof LiveMatch) {
+            $this->chosen = $found['matches'][$chosen]->summary();
+        }
+
+        $this->gameSilent = $found['rooms'] === null || in_array(null, $found['matches'], true);
+    }
+
+    private function followCaption(): void
+    {
+        $stored = $this->activeSession()?->caption;
+
+        if ($stored === $this->storedCaption) {
+            return;
+        }
+
+        if ($this->cleanCaption() === (string) $this->storedCaption) {
+            $this->caption = $stored;
+        }
+
+        $this->storedCaption = $stored;
+    }
+
+    private function cleanCaption(): string
+    {
+        return trim((string) preg_replace('/[\p{C}\s]+/u', ' ', (string) $this->caption));
+    }
+
+    private function lookUp(User $actor, string $by, #[SensitiveParameter] string $value): LiveMatch|false|null
+    {
+        $this->isGameAsked = true;
+
+        return $this->broadcast()->lookUp($actor, $by, $value);
+    }
+
+    private function showFound(LiveMatch|false|null $match, string $missing): void
+    {
+        $this->matchNotice = match (true) {
+            $match === null => 'game_unreachable',
+            $match === false => $missing,
+            default => null,
+        };
+
+        if ($match instanceof LiveMatch) {
+            $this->show($match, $match->room());
+            $this->focusFirstOf('live-found-heading');
+        }
+    }
+
+    private function focusFirstOf(string ...$ids): void
+    {
+        $this->dispatch('live-focus', ids: $ids);
+    }
+
+    private function show(LiveMatch|false|null $match, ?string $room): void
+    {
+        if ($match === null) {
+            return;
+        }
+
+        $this->gameSilent = false;
+
+        if ($match === false) {
+            $this->match = null;
+            $this->questionsShown = null;
+            $this->matchNotice ??= $room === $this->activeSession()?->room_mark ? null : 'room_gone';
+
+            return;
+        }
+
+        $this->match = $match->summary();
+        $this->questions = $match->questions();
+    }
+
+    private function putAskedOnAir(): void
+    {
+        $asked = $this->asked;
+        $this->matchNotice = null;
+
+        $this->isGameAsked = true;
+        $isDone = $this->perform('put_on_air', fn (User $actor): LiveSession => $this->broadcast()->putOnAir(
+            $actor,
+            (string) ($asked['room'] ?? ''),
+            $asked['people'] ?? null,
+            fn (LiveMatch|false|null $match) => $this->show($match, $asked['room'] ?? null),
+        ));
+
+        if (! $isDone) {
+            $this->focusFirstOf('live-match-notice', 'live-found-heading', 'live-match-state');
+        }
+
+        if ($this->match !== null && ($this->match['people'] ?? null) !== ($asked['people'] ?? null)) {
+            $this->matchNotice = 'people_changed';
+        } elseif ($isDone && $this->activeSession()?->room_mark !== $asked['room']) {
+            $this->matchNotice = 'replaced';
+        }
+    }
+
+    private function isChosen(): bool
+    {
+        $session = $this->activeSession();
+
+        return $this->match !== null
+            && $session?->room_mark === $this->match['room']
+            && $session->room_people === $this->match['people'];
+    }
+
+    private function isChosenRoom(): bool
+    {
+        return $this->match !== null && $this->activeSession()?->room_mark === $this->match['room'];
+    }
+
+    private function isOnItsWay(): bool
+    {
+        return in_array($this->activeSession()?->room_state, [null, 'empty', 'opening', 'on_air'], true);
+    }
+
+    private function chosenNames(): ?string
+    {
+        $session = $this->activeSession();
+
+        foreach ([$this->match, $this->chosen] as $match) {
+            if ($match !== null && $match['room'] === $session?->room_mark) {
+                $isSame = $match['people'] === $session->room_people || $session->room_state === 'people_changed';
+
+                return $isSame ? $this->namesOf($match['host']['name'], $match['guest']['name'] ?? null) : null;
+            }
+        }
+
+        return null;
+    }
+
+    private function namesOf(string $host, ?string $guest): string
+    {
+        return $guest === null
+            ? $host.', '.__('admin.live_broadcast.match.no_guest_yet')
+            : $host.' '.__('admin.live_broadcast.match.versus').' '.$guest;
+    }
+
+    private function replacedByAsked(): ?string
+    {
+        $session = $this->activeSession();
+
+        if ($session?->hasMatch() !== true || $session->room_mark === ($this->asked['room'] ?? null)) {
+            return null;
+        }
+
+        $names = $this->chosenNames();
+
+        return $names === null
+            ? __('admin.live_broadcast.confirm.put_on_air_replaces')
+            : __('admin.live_broadcast.confirm.put_on_air_replaces_named', ['names' => $names]);
+    }
+
+    private function resumeText(): string
+    {
+        if (! $this->isRoomBroadcast()) {
+            return __('admin.live_broadcast.confirm.resume_body');
+        }
+
+        if ($this->activeSession()?->hasMatch() !== true || ! $this->isOnItsWay()) {
+            return __('admin.live_broadcast.confirm.resume_waiting');
+        }
+
+        $names = $this->chosenNames();
+
+        return $names === null
+            ? __('admin.live_broadcast.confirm.resume_unnamed')
+            : __('admin.live_broadcast.confirm.resume_match', ['names' => $names]);
+    }
+
+    private function putOnAirObstacle(): ?string
+    {
+        return match (true) {
+            $this->match === null => 'nothing',
+            $this->match['guest'] === null || $this->match['people'] === null => 'no_guest',
+            $this->match['too_long'] !== [] => 'too_long',
+            default => null,
+        };
+    }
+
+    private function roomSituation(): string
+    {
+        $session = $this->activeSession();
+
+        return match (true) {
+            $session === null || ! $session->hasMatch() => 'empty',
+            $session->state() === 'unknown' => 'unknown',
+            $session->isHidden() && $this->isOnItsWay() => 'hidden',
+            $session->room_state === null || $session->room_state === 'empty' => 'opening',
+            $session->room_state === 'on_air' && $session->viewersSee() !== LiveSession::SHOWN_GAME => 'not_reaching',
+            in_array($session->room_state, LiveSession::ROOM_STATES, true) => $session->room_state,
+            default => 'unknown',
+        };
+    }
+
+    private function situationHelp(string $situation, bool $isElsewhere): string
+    {
+        return __('admin.live_broadcast.match.situations.'.$situation.'.'.match (true) {
+            $situation === 'not_reaching' && blank($this->activeSession()?->reason) => 'help_wait',
+            $isElsewhere && in_array($situation, ['people_changed', 'page_lost'], true) => 'help_elsewhere',
+            default => 'help',
+        });
+    }
+
+    private function shownInstead(string $situation): ?string
+    {
+        $shown = $this->activeSession()?->viewersSee();
+
+        if ($situation === 'not_reaching') {
+            return $shown;
+        }
+
+        $expected = $this->activeSession()?->isHidden() === true ? LiveSession::SHOWN_CARD : LiveSession::SHOWN_WAITING;
+
+        return $shown === $expected ? $shown : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function matchView(): array
+    {
+        $situation = $this->roomSituation();
+        $hasMatch = $this->activeSession()?->hasMatch() === true;
+        $isElsewhere = $hasMatch && ! $this->isChosenRoom();
+        $isMatchFirst = $hasMatch && $this->match !== null;
+        $version = $this->questions === null || $this->match === null
+            ? $this->questionsShown
+            : $this->match['room'].'-'.substr(hash('sha256', serialize([$isMatchFirst, $this->questions])), 0, 12);
+        $isNew = $version !== null && $version !== $this->questionsShown;
+        $this->questionsShown = $version;
+
+        return [
+            'situation' => $situation,
+            'tone' => ['on_air' => 'good', 'empty' => 'calm', 'opening' => 'calm', 'finished' => 'calm', 'hidden' => 'calm'][$situation] ?? 'warning',
+            'help' => $this->situationHelp($situation, $isElsewhere),
+            'sees' => in_array($situation, ['on_air', 'opening', 'unknown'], true) ? null : $this->shownInstead($situation),
+            'names' => $hasMatch ? $this->chosenNames() : null,
+            'isUnconfirmed' => $this->isOrderUnconfirmed(),
+            'hasMatch' => $hasMatch,
+            'isMatchFirst' => $isMatchFirst,
+            'chosenRoom' => $this->activeSession()?->room_mark,
+            'isChosen' => $this->isChosen(),
+            'isElsewhere' => $isElsewhere,
+            'isHidden' => $this->activeSession()?->isHidden() === true,
+            'match' => $this->match,
+            'rooms' => $this->rooms === null ? null : array_map(
+                fn (array $room): array => [...$room, 'names' => $this->namesOf($room['host'], $room['guest'])],
+                $this->rooms,
+            ),
+            'silent' => $this->gameSilent,
+            'notice' => $this->matchNotice,
+            'isSearchNotice' => in_array($this->matchNotice, self::SEARCH_NOTICES, true),
+            'isOffered' => ! $this->isChosen() || ! $this->isOnItsWay(),
+            'obstacle' => $this->putOnAirObstacle(),
+            'questionsVersion' => $version,
+            'questions' => $isNew ? $this->questions : null,
+            'putOnAir' => $this->getAction('putOnAir'),
+            'takeOffAir' => $this->getAction('takeOffAir'),
+            'captionLength' => self::CAPTION_LENGTH,
+            'captionError' => $this->captionError,
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function sourceTexts(string $group): array
+    {
+        return array_combine(LiveSession::SOURCES, array_map(
+            fn (string $source): string => __('admin.live_broadcast.'.$group.'.'.$source),
+            LiveSession::SOURCES,
+        ));
+    }
+
     /**
      * @param  Closure(User): (LiveSession|LiveChannel)  $change
      */
@@ -494,18 +1024,33 @@ class LiveBroadcast extends Page
 
         $this->dispatch('live-command-done', command: $action);
 
-        $confirmed = $action === 'start' || ! $result instanceof LiveSession || $result->isConfirmed();
-
         $this->closePendingNotice();
 
+        if ($action !== 'save_caption' && $result instanceof LiveSession && $result->isOvertaken()) {
+            Notification::make()->warning()->title(__('admin.live_broadcast.overtaken'))->send();
+
+            return true;
+        }
+
+        $confirmed = in_array($action, ['start', 'save_caption'], true) || ! $result instanceof LiveSession || $result->isConfirmed();
+
         $notice = Notification::make()
-            ->status($confirmed ? 'success' : 'warning')
-            ->title(__(($confirmed || $action === 'stop' ? 'admin.live_broadcast.done.' : 'admin.live_broadcast.pending.').$action))
+            ->status(match (true) {
+                $confirmed => 'success',
+                in_array($action, ['put_on_air', 'take_off_air'], true) => 'info',
+                default => 'warning',
+            })
+            ->title(__(($confirmed || $action === 'stop' ? 'admin.live_broadcast.done.' : 'admin.live_broadcast.pending.').$this->noticeKey($action, $result)))
             ->send();
 
         $this->pendingNotice = $confirmed ? null : $notice->getId();
 
         return true;
+    }
+
+    private function noticeKey(string $action, LiveSession|LiveChannel $result): string
+    {
+        return $action === 'put_on_air' && $result instanceof LiveSession && $result->isHidden() ? 'put_on_air_hidden' : $action;
     }
 
     private function closePendingNotice(): void
@@ -604,6 +1149,7 @@ class LiveBroadcast extends Page
         $session = $this->activeSession();
 
         return $session !== null
+            && ! $session->isRoom()
             && ($session->phase === LiveSession::PHASE_STOPPING || (! $session->isOn() && $session->isConfirmed()));
     }
 
@@ -619,7 +1165,7 @@ class LiveBroadcast extends Page
     }
 
     /**
-     * @return array{on: bool, hidden: bool, confirmed: bool, channel: string, every: int}
+     * @return array{on: bool, hidden: bool, confirmed: bool, channel: string, choice: int, match: bool, caption: string, every: int}
      */
     private function connectionFacts(): array
     {
@@ -630,6 +1176,9 @@ class LiveBroadcast extends Page
             'hidden' => $session?->isHidden() === true,
             'confirmed' => $session?->isConfirmed() === true,
             'channel' => (string) $this->broadcast()->channel()?->updated_at?->getTimestamp(),
+            'choice' => (int) $session?->room_choice,
+            'match' => $session?->hasMatch() === true,
+            'caption' => (string) $session?->caption,
             'every' => (int) $this->pollInterval() * 1000,
         ];
     }

@@ -87,7 +87,7 @@ function createEncoder(options) {
 
   return {
     async start() {
-      const wiring = { previewFile: path.join(runtimeDir, "preview.jpg"), file: target.path };
+      const wiring = { file: target.path };
       if (target.kind === "relay") {
         relay = createRelay({
           target,
@@ -105,10 +105,11 @@ function createEncoder(options) {
       }
       child = spawn("ffmpeg", encoderArgs(wiring), {
         env: childEnv(),
-        stdio: ["pipe", "ignore", "pipe", "pipe"],
+        stdio: ["pipe", "ignore", "pipe", "pipe", "pipe"],
         detached: true,
       });
       child.stdin.on("error", () => {});
+      child.stdio[4].on("error", () => {});
       child.stderr.on("data", createLineReader((line) => line && log.event("encoder_message", { line })));
       child.stdio[3].on("data", createLineReader(onProgress));
       child.on("error", () => {
@@ -118,7 +119,8 @@ function createEncoder(options) {
       child.on("exit", leave);
       movedAt = mono();
     },
-    write(bytes, done) {
+    write(bytes, done, sound) {
+      child.stdio[4].write(sound);
       child.stdin.write(bytes, done);
     },
     step() {
@@ -132,8 +134,10 @@ function createEncoder(options) {
       if (exited || finishAt !== null) return;
       finishAt = mono();
       if (relay) relay.dropAnswers();
-      if (child) child.stdin.end();
-      else kill("finish");
+      if (child) {
+        child.stdio[4].end();
+        child.stdin.end();
+      } else kill("finish");
     },
     kill,
     pid: () => (child && !left ? child.pid : null),

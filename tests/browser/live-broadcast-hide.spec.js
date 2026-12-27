@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -8,6 +9,7 @@ import { ROOT } from './support/play-page.mjs';
 
 const ORIGIN = 'http://127.0.0.1:8162';
 const CONTROL_PORT = 8163;
+const GAME_PORT = 8164;
 const PAGE = `${ORIGIN}/admin/live-broadcast`;
 const UPDATES = '**/livewire*/update';
 const SECRET = 'live-test-live-test-live-test-live-test';
@@ -22,12 +24,28 @@ const NO_CONNECTION = "Sayt bilan aloqa yo'q";
 const SITE_ERROR = 'Sayt xato javob qaytardi';
 const OUTDATED = "Sahifadagi ma'lumot eskirgan bo'lishi mumkin.";
 const NOT_CARRIED_OUT = `"${HIDE}" bajarilmadi.`;
+const PUT_ON_AIR = 'Efirga chiqarish';
+const TAKE_OFF_AIR = "O'yinni efirdan olish";
+const SAVE_CAPTION = 'Yozuvni saqlash';
+const MATCH_UNKNOWN = "O'yin hozir efirdami yoki yo'qmi, noma'lum.";
+const MATCH = {
+    room: 'a'.repeat(32), people: 'b'.repeat(32), status: 'ready', mode: 'math', created_at: 1, question_count: 0, too_long: [], questions: [],
+    host: { name: 'Birinchi', connected: true, bot: false }, guest: { name: 'Ikkinchi', connected: true, bot: false }, subject: { id: 0, name: 'math' },
+};
+const OTHER = {
+    ...MATCH, room: 'c'.repeat(32), people: 'd'.repeat(32), mode: 'subject', subject: { id: 0, name: 'Poytaxtlar' }, question_count: 1,
+    host: { name: 'Abdurahmonjon Muhammadaliyev-Sinovov', connected: true, bot: false },
+    guest: { name: 'Shahzodaxon Mirzarahimova-Sinovova', connected: true, bot: false },
+    questions: [{ number: 1, text: 'Yaponiya poytaxti qaysi?', options: ['Tokio', 'Kioto'], correct: 'Tokio', image_url: '', image_unavailable: false }],
+};
 const GAPS_MS = [200, 500, 1000];
 const TAP_EVERY_MS = 500;
 
 let home;
 let application;
 let control;
+let closed = null;
+let gameServer;
 let signedIn;
 let commands = [];
 let commandAt = null;
@@ -61,6 +79,7 @@ const settings = () => ({
     LIVE_BROADCAST_SECRET: SECRET,
     LIVE_INTERNAL_ALLOWLIST: '',
     LIVE_CONTROL_URL: `http://127.0.0.1:${CONTROL_PORT}`,
+    GAME_ONLINE_PORT: String(GAME_PORT),
 });
 
 async function supervisor(route, body) {
@@ -77,16 +96,39 @@ async function supervisor(route, body) {
 
 const stored = async () => (await supervisor('desired')).session;
 
+function signedAnswer(request, response, label, payload, status = 200) {
+    const answer = JSON.stringify(payload);
+    const key = createHmac('sha256', SECRET).update(label).digest();
+    const reply = ['res', status, request.headers['x-live-nonce'], createHash('sha256').update(answer).digest('hex')];
+
+    response.writeHead(status, { 'Content-Type': 'application/json', 'X-Live-Signature': createHmac('sha256', key).update(reply.join('\n')).digest('hex') });
+    response.end(answer);
+}
+
+function startGameServer() {
+    gameServer = createServer(async (request, response) => {
+        const { room } = JSON.parse(Buffer.concat(await request.toArray()).toString());
+
+        if (room && room === closed) return signedAnswer(request, response, 'live-game:v2', { error: 'room_gone' }, 404);
+        signedAnswer(request, response, 'live-game:v2', request.url.endsWith('/rooms') ? { rooms: [OTHER] } : { room: room === OTHER.room ? OTHER : MATCH });
+    });
+
+    return new Promise((resolve, reject) => gameServer.once('error', reject).listen(GAME_PORT, '127.0.0.1', resolve));
+}
+
+function changeSession(change) {
+    execFileSync('php', ['-r', '(new PDO("sqlite:".$argv[1], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]))->exec("update live_sessions set ".$argv[2]);', path.join(home, 'database.sqlite'), change], { stdio: 'ignore' });
+}
+
 function startControl() {
     control = createServer(async (request, response) => {
         if (request.url !== '/control') return response.writeHead(404).end();
 
-        const command = JSON.parse(Buffer.concat(await request.toArray()).toString());
+        const { session: command } = JSON.parse(Buffer.concat(await request.toArray()).toString());
 
         commands.push(command.desired === 'off' ? 'stop' : command.hidden ? 'hide' : 'resume');
         commandAt = Date.now();
-        response.writeHead(200, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify({ applied: true, shown: command.hidden ? 'card' : 'game', applied_at: Date.now() }));
+        signedAnswer(request, response, 'live-control:v2', { version: 2, applied: true, shown: command.hidden ? 'card' : 'game', revision: command.revision, applied_at: Date.now() });
     });
 
     return new Promise((resolve, reject) => control.once('error', reject).listen(CONTROL_PORT, '127.0.0.1', resolve));
@@ -193,6 +235,7 @@ test.beforeAll(async ({ browser }) => {
     writeFileSync(env.DB_DATABASE, '');
     execFileSync('php', ['-d', 'variables_order=EGPCS', path.join(ROOT, 'tests/browser/support/live-broadcast-setup.php'), env.DB_DATABASE, LOGIN, PASSWORD, STREAM_KEY], { cwd: ROOT, env, stdio: 'ignore' });
     await startControl();
+    await startGameServer();
 
     application = spawn('php', ['-d', 'variables_order=EGPCS', '-S', new URL(ORIGIN).host, path.join(ROOT, 'vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], {
         cwd: path.join(ROOT, 'public'), env, stdio: 'ignore', detached: true,
@@ -218,6 +261,8 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
     control?.close();
     control?.closeAllConnections();
+    gameServer?.close();
+    gameServer?.closeAllConnections();
 
     if (application && application.exitCode === null && application.signalCode === null) {
         await new Promise((resolve) => {
@@ -273,6 +318,8 @@ test.describe('at 360x440', () => {
         await openPage(page, HIDE);
         await page.getByRole('button', { name: HIDE }).tap();
         await expect(page.getByRole('button', { name: SHOW })).toBeVisible();
+        await expect(page.locator('#live-state-heading')).toBeFocused();
+        await page.evaluate(() => window.scrollTo(0, 0));
 
         const waited = await tapUntilCarriedOut(page, { name: SHOW, command: 'resume', answersAfter: 2700 });
 
@@ -338,6 +385,278 @@ for (const [name, problem, cut, mend] of [
         await expect(alert).toContainText(NOT_CARRIED_OUT);
     });
 }
+
+test.describe('in a real match broadcast', () => {
+    const alert = (page) => page.locator('.admin-live-bar [role="alert"]');
+    const offline = [(page) => page.context().setOffline(true), (page) => page.context().setOffline(false)];
+    const press = {
+        [PUT_ON_AIR]: (page) => page.locator('.fi-modal').getByRole('button', { name: PUT_ON_AIR }).click(),
+        [TAKE_OFF_AIR]: (page) => page.getByRole('button', { name: TAKE_OFF_AIR }).click(),
+        [SAVE_CAPTION]: (page) => page.getByRole('button', { name: SAVE_CAPTION }).click(),
+    };
+
+    async function prepare(page, command) {
+        changeSession(command === TAKE_OFF_AIR ? `room_mark='${MATCH.room}', room_people='${MATCH.people}'` : 'room_mark=null, room_people=null');
+        await openPage(page, HIDE);
+
+        if (command === SAVE_CAPTION) await page.locator('#live-caption').fill('Yarim final');
+        if (command !== PUT_ON_AIR) return;
+
+        await page.locator('#live-room-pin').fill('123456');
+        await page.locator('#live-room-pin').press('Enter');
+        await page.getByRole('button', { name: PUT_ON_AIR }).click();
+        await expect(page.locator('.fi-modal').getByRole('button', { name: PUT_ON_AIR })).toBeEnabled();
+    }
+
+    const chosen = `room_mark='${MATCH.room}', room_people='${MATCH.people}', room_state='on_air'`;
+    const situation = (page) => page.locator('.admin-live-situation');
+    const ownRoom = (page) => page.locator('.admin-live-room');
+
+    test.beforeAll(() => changeSession("source='room', hidden=0"));
+    test.afterAll(() => changeSession("source='demo', room_mark=null, room_people=null, room_state=null, caption=null"));
+
+    for (const [name, command, problem, [cut, mend]] of [
+        ['Put on air that was lost while offline', PUT_ON_AIR, NO_CONNECTION, offline],
+        ['Put on air that was lost while answered with 500', PUT_ON_AIR, SITE_ERROR, [answerWith(500), (page) => page.unroute(UPDATES)]],
+        ['Take off air that was lost while offline', TAKE_OFF_AIR, NO_CONNECTION, offline],
+        ['a caption that was lost while offline', SAVE_CAPTION, NO_CONNECTION, offline],
+    ]) {
+        test(`${name} leaves the match in doubt until the site answers`, async ({ page }) => {
+            await prepare(page, command);
+            const before = await stored();
+
+            await cut(page);
+            await press[command](page);
+
+            const places = command === PUT_ON_AIR ? [alert(page), page.locator('.fi-modal [role="alert"]')] : [alert(page)];
+            for (const place of places) {
+                await expect(place).toContainText(problem);
+                await expect(place).toContainText(`"${command}" bajarilmagan bo'lishi mumkin.`);
+                await page.waitForTimeout(300);
+                await expect(place.getByText(MATCH_UNKNOWN)).toBeVisible({ visible: command !== SAVE_CAPTION });
+                await expect(place.getByRole('link')).toHaveAttribute('href', 'https://studio.youtube.com');
+            }
+
+            await mend(page);
+            await expect(alert(page)).toContainText(`"${command}" bajarilmadi.`, { timeout: 10_000 });
+            await expect(alert(page)).not.toContainText(MATCH_UNKNOWN);
+            expect(await stored()).toEqual(before);
+            expect(commands).toEqual([]);
+        });
+    }
+
+    test('Put on air that was carried out is not reported when only its answer was lost', async ({ page }) => {
+        await prepare(page, PUT_ON_AIR);
+        let isLost = false;
+        await page.route(UPDATES, async (route) => {
+            if (! isLost && /callMountedAction/.test(route.request().postData() ?? '')) {
+                await route.fetch();
+                isLost = true;
+            }
+            await (isLost ? route.abort() : route.continue());
+        });
+
+        await press[PUT_ON_AIR](page);
+        await expect(alert(page).getByText(MATCH_UNKNOWN)).toBeVisible();
+        expect((await stored()).room.mark).toBe(MATCH.room);
+
+        await page.unroute(UPDATES);
+        await expect(alert(page)).toHaveText('', { timeout: 10_000 });
+        await expect(page.locator('.admin-live-situation')).toBeVisible();
+        await expect(page.locator('.admin-live-situation').getByRole('button', { name: TAKE_OFF_AIR })).toBeVisible();
+    });
+
+    test('the focus goes to what a press has changed', async ({ page }) => {
+        changeSession('room_mark=null, room_people=null, room_state=null');
+        await openPage(page, HIDE);
+        await page.locator('#live-room-pin').fill('123456');
+        await page.locator('#live-room-pin').press('Enter');
+        await expect(page.locator('#live-found-heading')).toBeFocused();
+
+        await ownRoom(page).click();
+        await expect(page.locator('#live-found-people')).toContainText(OTHER.host.name);
+        await expect(page.locator('#live-found-heading')).toBeFocused();
+
+        await page.getByText("Savollarni ko'rish").click();
+        await expect(page.getByText(OTHER.questions[0].text)).toBeVisible();
+        await page.getByRole('button', { name: PUT_ON_AIR }).click();
+        await press[PUT_ON_AIR](page);
+        await expect(situation(page)).toContainText(`${OTHER.host.name} va ${OTHER.guest.name}`);
+        await expect(page.locator('#live-match-state')).toBeFocused();
+        await page.getByText("Savollarni ko'rish").click();
+        await expect(page.getByText(OTHER.questions[0].text)).toBeVisible();
+
+        await press[TAKE_OFF_AIR](page);
+        await expect(situation(page)).toContainText("O'yin tanlanmagan");
+        await expect(page.locator('#live-match-state')).toBeFocused();
+    });
+
+    test('a room that is being opened keeps the focus of its button', async ({ page }) => {
+        changeSession('room_mark=null, room_people=null, room_state=null');
+        await openPage(page, HIDE);
+        let answer;
+        await page.route(UPDATES, async (route) => {
+            if (/chooseRoom/.test(route.request().postData() ?? '')) await new Promise((resolve) => { answer = resolve; });
+            await route.continue();
+        });
+
+        await ownRoom(page).click();
+        await expect(ownRoom(page)).toHaveAttribute('aria-busy', 'true');
+        await expect(ownRoom(page)).toBeFocused();
+        answer();
+        await expect(page.locator('#live-found-heading')).toBeFocused();
+        await expect(ownRoom(page)).not.toHaveAttribute('aria-busy');
+    });
+
+    for (const [width, height, isPhone] of [[390, 664, true], [390, 844, true], [1280, 900, false]]) {
+        test(`the result of a press is on the screen and has the focus at ${width}x${height}`, async ({ browser }) => {
+            test.setTimeout(60_000);
+            const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height }, hasTouch: isPhone, isMobile: isPhone });
+            const page = await context.newPage();
+            const people = OTHER.people;
+            const notice = page.locator('#live-match-notice');
+            const isShown = async (...places) => {
+                await page.waitForTimeout(300);
+                for (const place of places) {
+                    await expect(place).toBeInViewport({ ratio: 1 });
+                    if (isPhone) expect((await place.boundingBox()).y).toBeGreaterThan(125);
+                }
+            };
+
+            changeSession('room_mark=null, room_people=null, room_state=null');
+            await openPage(page, HIDE);
+            await ownRoom(page).click();
+            await expect(page.locator('#live-found-heading')).toBeFocused();
+            await isShown(page.locator('#live-found-heading'), page.locator('#live-found-people').getByText(OTHER.guest.name));
+
+            await page.getByRole('button', { name: PUT_ON_AIR }).click();
+            await expect(page.locator('.fi-modal').getByRole('button', { name: PUT_ON_AIR })).toBeEnabled();
+            OTHER.people = 'e'.repeat(32);
+            await press[PUT_ON_AIR](page);
+            await expect(notice).toContainText("O'yinchi yoki ism o'zgargan");
+            await expect(notice).toBeFocused();
+            await isShown(notice, page.locator('#live-found-people').getByText(OTHER.guest.name));
+
+            closed = OTHER.room;
+            await page.locator('#live-found-heading').focus();
+            await expect(page.locator('#live-found-heading')).toHaveCount(0, { timeout: 10_000 });
+            await expect(notice).toBeFocused();
+            closed = null;
+            OTHER.people = people;
+
+            changeSession(`${chosen}, last_report_at=datetime('now', '+1 day')`);
+            await openPage(page, HIDE);
+            await page.getByRole('button', { name: HIDE }).click();
+            await expect(page.locator('#live-match-state')).toBeFocused();
+            await isShown(page.locator('#live-match-state'), situation(page).getByText('Birinchi va Ikkinchi'));
+            if (! isPhone) expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+            await page.getByRole('button', { name: SHOW }).click();
+            await page.locator('.fi-modal').getByRole('button', { name: SHOW }).click();
+            await expect(page.getByRole('button', { name: HIDE })).toBeVisible();
+            await expect(page.locator('#live-match-state')).toBeFocused();
+            await isShown(page.locator('#live-match-state'));
+
+            await page.locator('#live-caption').fill('Yarim final');
+            await page.getByRole('button', { name: SAVE_CAPTION }).click();
+            await expect.poll(async () => (await stored()).room.caption).toBe('Yarim final');
+            await expect(page.locator('#live-caption')).toBeFocused();
+            changeSession("caption=null, last_report_at=datetime('now')");
+            await context.close();
+        });
+
+        test(`taps repeated at the place of Hide do not take the match off air at ${width}x${height}`, async ({ browser }) => {
+            const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height }, hasTouch: isPhone, isMobile: isPhone });
+            const page = await context.newPage();
+
+            for (const gap of GAPS_MS) {
+                changeSession(`${chosen}, hidden=0`);
+                await openPage(page, HIDE);
+                const place = await middleOf(page.getByRole('button', { name: HIDE }));
+
+                for (let tap = 0; tap < 4; tap += 1) {
+                    await (isPhone ? page.touchscreen.tap(...place) : page.mouse.click(...place));
+                    await page.waitForTimeout(gap);
+                }
+                await page.waitForTimeout(500);
+                expect((await stored())).toMatchObject({ hidden: true, room: { mark: MATCH.room } });
+            }
+            changeSession('hidden=0');
+            await context.close();
+        });
+    }
+
+    test('a caption that was stored before the connection broke is not reported', async ({ page }) => {
+        changeSession(`${chosen}, caption='Final'`);
+        await openPage(page, HIDE);
+        await page.context().setOffline(true);
+        await press[SAVE_CAPTION](page);
+        await expect(alert(page)).toContainText(`"${SAVE_CAPTION}" bajarilmagan bo'lishi mumkin.`);
+
+        await page.context().setOffline(false);
+        await expect(alert(page)).toHaveText('', { timeout: 10_000 });
+        changeSession('caption=null');
+    });
+
+    test('a lost connection marks the match as old', async ({ page }) => {
+        const mark = page.locator('.admin-live-match .admin-live-stale');
+
+        changeSession(chosen);
+        await openPage(page, HIDE);
+        await expect(situation(page)).toContainText('Birinchi va Ikkinchi');
+        await expect(mark).toBeHidden();
+
+        await page.context().setOffline(true);
+        await expect(mark).toBeVisible();
+        await expect(situation(page)).toHaveCSS('filter', 'grayscale(1)');
+        await page.context().setOffline(false);
+        await expect(mark).toBeHidden();
+    });
+
+    for (const [width, height] of [[360, 640], [390, 664]]) {
+        test(`the question before a match goes on air opens at its top at ${width}x${height}`, async ({ browser }) => {
+            const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height }, hasTouch: true, isMobile: true });
+            const page = await context.newPage();
+            const dialog = page.locator('.fi-modal.fi-modal-open');
+
+            changeSession(chosen);
+            await openPage(page, HIDE);
+            await ownRoom(page).tap();
+            await page.getByRole('button', { name: PUT_ON_AIR }).tap();
+            await expect(dialog.getByRole('button', { name: 'Orqaga' })).toBeFocused();
+            await page.waitForTimeout(500);
+
+            for (const text of ["Shu o'yin efirga chiqsinmi?", OTHER.host.name, OTHER.guest.name]) {
+                await expect(dialog.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+            }
+            await expect(dialog).toContainText('(Birinchi va Ikkinchi)');
+            await context.close();
+        });
+    }
+
+    test('the names on air are on the first screen of a phone', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+
+        changeSession(chosen);
+        await openPage(page, HIDE);
+        await expect(situation(page).getByText('Birinchi va Ikkinchi')).toBeInViewport({ ratio: 1 });
+        expect((await page.locator('#live-caption').boundingBox()).width).toBeGreaterThan(250);
+
+        await ownRoom(page).tap();
+        await page.getByText("Savollarni ko'rish").tap();
+        await expect(page.locator('.admin-live-questions')).toHaveCSS('max-height', 'none');
+        await context.close();
+    });
+
+    test('a lost connection without a command does not name the match', async ({ page }) => {
+        await prepare(page, TAKE_OFF_AIR);
+        await page.context().setOffline(true);
+        await expect(alert(page)).toContainText(OUTDATED);
+        await expect(alert(page).getByText(MATCH_UNKNOWN)).toBeHidden();
+        await page.context().setOffline(false);
+    });
+});
 
 test.describe('at 360x440, as the last case because it ends the broadcast', () => {
     test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });

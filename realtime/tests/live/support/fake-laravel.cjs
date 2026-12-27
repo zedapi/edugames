@@ -19,6 +19,7 @@ function createFakeLaravel(options) {
       text += chunk;
     });
     request.on("end", () => {
+      if (options.page && options.page(request, response, text)) return;
       if (silent) return;
       if (request.headers["x-live-secret"] !== options.secret) {
         calls.refused += 1;

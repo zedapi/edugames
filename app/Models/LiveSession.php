@@ -15,6 +15,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $revision
  * @property int|null $confirmed_revision
  * @property int|null $game_revision
+ * @property int $picture_revision
+ * @property int $room_choice
+ * @property string|null $room_mark
+ * @property string|null $room_people
+ * @property string|null $room_state
+ * @property string|null $caption
  * @property string $phase
  * @property string|null $reason
  * @property string|null $shown
@@ -35,6 +41,10 @@ class LiveSession extends Model
     public const ACTIVE_SLOT = 1;
 
     public const SOURCE_DEMO = 'demo';
+
+    public const SOURCE_ROOM = 'room';
+
+    public const SOURCES = [self::SOURCE_ROOM, self::SOURCE_DEMO];
 
     public const DESIRED_ON = 'on';
 
@@ -65,6 +75,15 @@ class LiveSession extends Model
 
     public const SHOWN_CARD = 'card';
 
+    public const SHOWN_WAITING = 'waiting';
+
+    public const SHOWN = [self::SHOWN_GAME, self::SHOWN_CARD, self::SHOWN_WAITING];
+
+    public const ROOM_STATES = [
+        'empty', 'opening', 'on_air', 'finished', 'people_changed',
+        'gone', 'too_long', 'page_lost', 'sound_lost', 'game_unreachable',
+    ];
+
     public const REASON_SUPERVISOR_LOST = 'supervisor_lost';
 
     public const REASON_PICTURE_LOST = 'picture_lost';
@@ -75,6 +94,8 @@ class LiveSession extends Model
 
     public const LOST_AFTER_MINUTES = 10;
 
+    private ?int $commandedPicture = null;
+
     protected $fillable = [
         'live_channel_id',
         'source',
@@ -84,6 +105,12 @@ class LiveSession extends Model
         'revision',
         'confirmed_revision',
         'game_revision',
+        'picture_revision',
+        'room_choice',
+        'room_mark',
+        'room_people',
+        'room_state',
+        'caption',
         'phase',
         'reason',
         'shown',
@@ -108,6 +135,8 @@ class LiveSession extends Model
             'revision' => 'integer',
             'confirmed_revision' => 'integer',
             'game_revision' => 'integer',
+            'picture_revision' => 'integer',
+            'room_choice' => 'integer',
             'active_slot' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -151,10 +180,89 @@ class LiveSession extends Model
         return $this->getAttribute('hidden') === true;
     }
 
-    public function isConfirmed(): bool
+    public function isRoom(): bool
+    {
+        return $this->source === self::SOURCE_ROOM;
+    }
+
+    public function hasMatch(): bool
+    {
+        return $this->room_mark !== null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function order(): array
+    {
+        return [
+            'id' => $this->id,
+            'revision' => $this->revision,
+            'desired' => $this->desired,
+            'hidden' => $this->isHidden(),
+            'source' => $this->source,
+            'locale' => $this->locale,
+            'ends_at' => (int) $this->ends_at->getTimestampMs(),
+            'room' => $this->isRoom() ? [
+                'choice' => $this->room_choice,
+                'mark' => $this->room_mark,
+                'people' => $this->room_people,
+                'caption' => $this->caption,
+            ] : null,
+        ];
+    }
+
+    public function isAcknowledged(): bool
     {
         return $this->confirmed_revision !== null
-            && $this->confirmed_revision >= $this->revision
+            && $this->confirmed_revision >= ($this->isRoom() ? $this->picture_revision : $this->revision);
+    }
+
+    public function isConfirmed(): bool
+    {
+        return $this->isRoom() ? $this->isRoomConfirmed() : $this->isShowConfirmed();
+    }
+
+    public function answersCommand(int $pictureRevision): static
+    {
+        $this->commandedPicture = $pictureRevision;
+
+        return $this;
+    }
+
+    public function isOvertaken(): bool
+    {
+        return $this->commandedPicture !== null && $this->commandedPicture !== $this->picture_revision;
+    }
+
+    public function isCarriedOut(): bool
+    {
+        return ! $this->isOvertaken() && $this->isConfirmed();
+    }
+
+    public function release(): void
+    {
+        $this->fill([
+            'active_slot' => null,
+            'room_mark' => null,
+            'room_people' => null,
+            'ended_at' => now(),
+        ]);
+    }
+
+    private function isRoomConfirmed(): bool
+    {
+        return $this->isAcknowledged() && match (true) {
+            $this->isHidden() => $this->shown === self::SHOWN_CARD,
+            ! $this->isOn() => true,
+            $this->hasMatch() => $this->shown === self::SHOWN_GAME && (int) $this->game_revision >= $this->picture_revision,
+            default => $this->shown === self::SHOWN_WAITING,
+        };
+    }
+
+    private function isShowConfirmed(): bool
+    {
+        return $this->isAcknowledged()
             && match (true) {
                 $this->isHidden() => $this->shown === self::SHOWN_CARD,
                 $this->isResumed() && $this->phase === self::PHASE_LIVE => $this->game_revision === $this->revision,
@@ -169,10 +277,21 @@ class LiveSession extends Model
         }
 
         $this->confirmed_revision = $revision;
-        $this->shown = $shown;
+        $this->shown = $shown === self::SHOWN_WAITING && ! $this->isRoom() ? null : $shown;
 
         if ($shown === self::SHOWN_GAME) {
             $this->game_revision = $revision;
+        }
+    }
+
+    public function noteRoomState(int $revision, mixed $room): void
+    {
+        if (! $this->isRoom() || $revision < (int) $this->confirmed_revision || ! is_array($room)) {
+            return;
+        }
+
+        if (($room['choice'] ?? null) === $this->room_choice && is_string($room['state'] ?? null)) {
+            $this->room_state = $room['state'];
         }
     }
 

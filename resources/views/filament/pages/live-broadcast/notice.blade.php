@@ -1,0 +1,1 @@
+<p wire:key="live-match-notice" id="live-match-notice" class="admin-live-key__error admin-live-heading" tabindex="-1" role="alert">{{ $notice === null || $isSearchNotice ? '' : __('admin.live_broadcast.match.notices.'.$notice) }}</p>
