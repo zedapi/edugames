@@ -42,6 +42,21 @@ export function hideWhenIdle(deck, controls, mustStay) {
         }, IDLE_MS);
     };
 
+    const hidden = (part) => deck.classList.contains('is-idle') && getComputedStyle(part).opacity !== '1';
+    let asleep = false;
+
+    document.addEventListener('pointerdown', (event) => {
+        asleep = controls.some((part) => part.contains(event.target) && hidden(part));
+    }, { capture: true, passive: true });
+    document.addEventListener('click', (event) => {
+        if (asleep && event.detail > 0 && controls.some((part) => part.contains(event.target))) {
+            event.preventDefault();
+            event.stopPropagation();
+            deck.focus({ preventScroll: true });
+        }
+
+        asleep = false;
+    }, { capture: true });
     ['pointermove', 'pointerdown', 'keydown', 'focusin', 'focusout'].forEach((name) => document.addEventListener(name, wake, { passive: true }));
     wake();
 

@@ -28,12 +28,13 @@ export function taskClock(root, { words, ring, say }) {
     let remaining = whole;
     let endsAt = 0;
     let timer = null;
+    let begun = false;
 
     const draw = () => {
         const ended = remaining <= 0;
         face.classList.toggle('ls-end', ended);
         left.textContent = ended ? words.time_up : clockText(Math.ceil(remaining / 1000));
-        run.textContent = timer === null ? words.clock_start : words.clock_pause;
+        run.textContent = timer !== null ? words.clock_pause : begun ? words.clock_go : words.clock_start;
     };
 
     const pause = () => {
@@ -56,6 +57,7 @@ export function taskClock(root, { words, ring, say }) {
 
         window.clearInterval(timer);
         timer = null;
+        begun = false;
         remaining = 0;
         draw();
         ring();
@@ -71,6 +73,7 @@ export function taskClock(root, { words, ring, say }) {
 
         remaining = remaining > 0 ? remaining : whole;
         endsAt = performance.now() + remaining;
+        begun = true;
         timer = window.setInterval(tick, TICK_MS);
         draw();
     });

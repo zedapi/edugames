@@ -65,6 +65,11 @@ return [
         'homework' => 'Hausaufgabe',
         'in_text' => 'Im Text: „:line“',
         'sorted' => 'Alles ist an seinem Platz.',
+        'hint' => [
+            'baskets' => 'Drücken Sie zuerst eine Karte, dann den Korb.',
+            'pairs' => 'Drücken Sie zuerst links eine Karte, dann rechts die passende.',
+            'order' => 'Drücken Sie die Karten in der richtigen Reihenfolge.',
+        ],
         'clock_more' => '+1 Minute',
         'game' => [
             'start' => 'Spiel starten · :count Fragen',
@@ -88,6 +93,7 @@ return [
             'right' => 'Richtig',
             'wrong' => 'Falsch',
             'clock_start' => 'Starten',
+            'clock_go' => 'Fortsetzen',
             'clock_pause' => 'Pause',
             'time_up' => 'Die Zeit ist um',
             'sound_on' => 'Ton ausschalten',

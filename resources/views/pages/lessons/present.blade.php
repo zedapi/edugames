@@ -13,15 +13,6 @@
     @endphp
 
     <main id="main-content" class="lesson-deck" tabindex="-1" aria-label="{{ __('lessons.present.deck') }}: {{ $lesson->title }}" data-lesson-deck data-total="{{ $total }}" data-words="{{ json_encode($words) }}" data-sounds="{{ json_encode($sounds) }}" @unless ($draft) data-lesson-event="{{ route('lessons.event', ['locale' => $lesson->language, 'slug' => $lesson->slug], false) }}" @endunless>
-        <div class="lesson-top" data-part="top">
-            <a class="lesson-button" data-part="exit" href="{{ route('lessons.show', ['locale' => $lesson->language, 'slug' => $lesson->slug]) }}"><x-menu.icon name="logout" aria-hidden="true" /><span>{{ __('lessons.present.exit') }}</span></a>
-            @if ($draft)
-                <strong class="lesson-draft">{{ __('lessons.present.draft') }}</strong>
-            @endif
-            <span class="lesson-time" role="timer" aria-label="{{ __('lessons.present.time') }}" data-part="time" hidden>0:00</span>
-            <button type="button" class="lesson-button lesson-sound" aria-pressed="true" data-part="sound" hidden><x-menu.icon name="volume-high" aria-hidden="true" /><x-menu.icon name="volume-off" aria-hidden="true" /><span>{{ __('lessons.present.sound') }}</span></button>
-        </div>
-
         <div class="lesson-stage" data-part="stage">
             <script nonce="{{ $cspNonce }}">document.documentElement.classList.add('lesson-live');</script>
             <div class="lesson-slides">
@@ -47,6 +38,15 @@
                     @endif
                 </p>
             </div>
+        </div>
+
+        <div class="lesson-top" data-part="top">
+            <a class="lesson-button" data-part="exit" href="{{ route('lessons.show', ['locale' => $lesson->language, 'slug' => $lesson->slug]) }}"><x-menu.icon name="logout" aria-hidden="true" /><span>{{ __('lessons.present.exit') }}</span></a>
+            @if ($draft)
+                <strong class="lesson-draft">{{ __('lessons.present.draft') }}</strong>
+            @endif
+            <span class="lesson-time" role="timer" aria-label="{{ __('lessons.present.time') }}" data-part="time" hidden>0:00</span>
+            <button type="button" class="lesson-button lesson-sound" aria-pressed="true" data-part="sound" hidden><x-menu.icon name="volume-high" aria-hidden="true" /><x-menu.icon name="volume-off" aria-hidden="true" /><span>{{ __('lessons.present.sound') }}</span></button>
         </div>
 
         <div class="lesson-bar" data-part="bar" hidden>

@@ -70,6 +70,7 @@ export function startSort(root, tick, changed) {
     const places = numbered(root, 'place');
     const board = boardOf(root, pieces, places, tick);
     const placed = new Set();
+    let before = [];
     let selected = null;
     let wrong = null;
     let timer = 0;
@@ -152,10 +153,16 @@ export function startSort(root, tick, changed) {
             return { result, text: key === null ? '' : pieces.get(key).textContent.trim() };
         },
         finish: () => {
+            before = [...placed];
             pieces.forEach((_, key) => placed.add(key));
             selected = null;
             wrong = null;
             window.clearTimeout(timer);
+            render();
+        },
+        reopen: () => {
+            placed.clear();
+            before.forEach((key) => placed.add(key));
             render();
         },
     };

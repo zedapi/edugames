@@ -352,7 +352,7 @@
     width: 100%;
     text-align: left;
     background: #fff;
-    border: calc(4 * var(--u)) solid #cfd6ee;
+    border: calc(4 * var(--u)) solid #7b88bf;
     border-radius: calc(24 * var(--u));
     padding: calc(10 * var(--u)) calc(20 * var(--u));
     min-height: calc(82 * var(--u));
@@ -739,7 +739,7 @@
 
 .ls-k-sort .ls-in {
     gap: calc(16 * var(--u));
-    padding-block: calc(20 * var(--u)) calc(24 * var(--u));
+    padding-block: calc(18 * var(--u)) calc(22 * var(--u));
 }
 
 .ls-piece {
@@ -750,7 +750,7 @@
     color: var(--ink);
     text-align: left;
     background: #fff;
-    border: calc(4 * var(--u)) solid #cfd6ee;
+    border: calc(4 * var(--u)) solid #7b88bf;
     border-radius: calc(20 * var(--u));
     padding: calc(9 * var(--u)) calc(20 * var(--u));
     min-height: calc(66 * var(--u));
@@ -816,8 +816,9 @@ button.ls-piece:hover {
 }
 
 .ls-pool:not(.ls-small) .ls-piece {
-    font-size: calc(30 * var(--u));
-    padding-block: calc(6 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: 1.12;
+    padding-block: calc(5 * var(--u));
     min-height: 0;
 }
 
@@ -852,6 +853,11 @@ button.ls-piece:hover {
     align-content: start;
     gap: calc(10 * var(--u));
     min-height: calc(160 * var(--u));
+    cursor: pointer;
+}
+
+.ls-basket:has(> button:disabled) {
+    cursor: default;
 }
 
 .ls-basket > button {
@@ -879,12 +885,13 @@ button.ls-piece:hover {
 .ls-basket > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: calc(8 * var(--u));
+    gap: calc(6 * var(--u));
 }
 
 .ls-basket .ls-piece {
-    font-size: calc(30 * var(--u));
-    padding: calc(5 * var(--u)) calc(12 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: 1.12;
+    padding: calc(3 * var(--u)) calc(12 * var(--u));
     min-height: 0;
 }
 
@@ -898,7 +905,7 @@ button.ls-piece:hover {
 }
 
 .ls-baskets.ls-small.ls-trio .ls-piece {
-    font-size: calc(31 * var(--u));
+    font-size: calc(34 * var(--u));
     gap: calc(8 * var(--u));
     padding-inline: calc(9 * var(--u));
 }
@@ -942,6 +949,36 @@ button.ls-piece:hover {
     align-items: center;
 }
 
+.ls-k-sort .ls-hint {
+    grid-area: 3 / 1;
+    place-self: start;
+    font-size: calc(34 * var(--u));
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--dim);
+}
+
+.ls-k-sort .ls-why {
+    grid-area: 3 / 1;
+    align-self: start;
+    padding: calc(12 * var(--u)) calc(24 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: 1.22;
+}
+
+@media screen {
+    .ls-sort:has(> .ls-pool:not(.ls-small)) ~ .ls-why.ls-later {
+        display: none;
+    }
+}
+
+.ls-hint.ls-now {
+    color: var(--main);
+    background: var(--tint);
+    border-radius: calc(4 * var(--u));
+    box-shadow: 0 0 0 calc(10 * var(--u)) var(--tint);
+}
+
 .ls-hole {
     min-height: calc(66 * var(--u));
     border: calc(4 * var(--u)) dashed #a9b5ea;
@@ -972,6 +1009,20 @@ button.ls-piece:hover {
 .ls-options .ls-yes em svg,
 .ls-options .ls-no em svg {
     display: block;
+}
+
+.ls-told {
+    display: none;
+}
+
+.ls-yes .ls-told,
+.ls-no .ls-told {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
 .ls-options button span,
@@ -1117,7 +1168,8 @@ button.ls-piece:hover {
         animation: ls-rise 0.4s;
     }
 
-    .ls-piece.ls-bad {
+    .ls-piece.ls-bad,
+    .ls-hint.ls-now {
         animation: ls-shake 0.4s;
     }
 
@@ -1486,6 +1538,7 @@ button.ls-piece:hover {
     }
 
     .ls-slide .ls-cbtn button {
+        min-height: 44px;
         font-size: 16px;
     }
 
@@ -1507,7 +1560,19 @@ button.ls-piece:hover {
         gap: 8px;
     }
 
+    .ls-k-sort .ls-hint {
+        grid-area: auto;
+        font-size: 18px;
+    }
+
+    .ls-k-sort .ls-why {
+        grid-area: auto;
+        font-size: 18px;
+        padding: 12px 16px;
+    }
+
     .ls-basket > button {
+        min-height: 44px;
         font-size: 18px;
         padding: 10px 6px;
         border-radius: 10px;
@@ -1801,6 +1866,23 @@ button.ls-piece:hover {
         width: min(100%, max(560px, calc((100dvh - var(--lesson-bar) - var(--lesson-reserve)) * 16 / 9)));
     }
 
+    .lesson-live .ls-options button {
+        min-height: max(44px, calc(82 * var(--u)));
+    }
+
+    .lesson-live .ls-wide .ls-options.ls-two button {
+        min-height: max(44px, calc(112 * var(--u)));
+    }
+
+    .lesson-live [data-sort] button.ls-piece {
+        min-height: max(44px, calc(66 * var(--u)));
+    }
+
+    .lesson-live .ls-basket > button,
+    .lesson-live .ls-cbtn button {
+        min-height: 44px;
+    }
+
     .lesson-top,
     .lesson-bar {
         transition: opacity 0.25s;
@@ -1813,6 +1895,17 @@ button.ls-piece:hover {
 
     .lesson-deck:fullscreen {
         --lesson-reserve: 0px;
+    }
+}
+
+@media screen and (min-width: 641px) and (max-aspect-ratio: 4/3) {
+    .lesson-over {
+        position: fixed;
+        bottom: calc(var(--lesson-bar) + var(--lesson-reserve));
+    }
+
+    .lesson-live .ls-options {
+        gap: calc(8 * var(--u));
     }
 }
 
@@ -1834,7 +1927,140 @@ button.ls-piece:hover {
 
 @media screen and (min-width: 641px) and (max-height: 480px) {
     .lesson-deck {
-        --lesson-bar: 52px;
+        --lesson-bar: calc(52px + env(safe-area-inset-bottom));
+        --lesson-low: calc(100dvh - var(--lesson-bar) - var(--lesson-reserve));
+        --lesson-strip: 44px;
+    }
+
+    .lesson-live .lesson-stage {
+        width: 100%;
+        max-width: none;
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+        box-sizing: border-box;
+    }
+
+    .lesson-live .ls-slide {
+        --u: 0.48px;
+        height: var(--lesson-low);
+    }
+
+    .lesson-live .ls-pic {
+        left: auto;
+        width: calc(var(--lesson-low) * 16 / 9);
+    }
+
+    .lesson-live .ls-right .ls-pic {
+        left: 0;
+        right: auto;
+    }
+
+    .lesson-live .ls-panel {
+        --side: calc(100 - var(--x) - var(--w));
+        left: 0;
+        top: 0;
+        width: max(clamp(56%, calc(100% - var(--side) * var(--lesson-low) * 16 / 900), 70%), calc(100% - var(--lesson-low) * 16 / 9));
+        height: 100%;
+        justify-content: flex-start;
+        gap: 0;
+        padding-bottom: 12px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scroll-padding-block: 12px;
+        background: var(--paper);
+    }
+
+    .lesson-live .ls-right .ls-panel {
+        --side: var(--x);
+        left: auto;
+        right: 0;
+    }
+
+    .lesson-live .ls-k-game .ls-panel {
+        width: 46%;
+    }
+
+    .lesson-live .ls-card {
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .lesson-live .ls-k-cover .ls-card {
+        margin-block: auto;
+    }
+
+    .lesson-live .ls-card > .ls-strip {
+        display: flex;
+        align-items: center;
+        min-height: var(--lesson-strip);
+        box-sizing: border-box;
+        padding: 6px 16px;
+        font-size: 21px;
+    }
+
+    .lesson-live .ls-in {
+        gap: 8px;
+        padding: 10px 16px 0;
+    }
+
+    .lesson-live .ls-answer {
+        margin: 8px 16px 0;
+        padding: 10px 16px;
+        box-shadow: none;
+    }
+
+    .lesson-live .ls-slide .ls-later:not(li) {
+        display: none;
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-pic {
+        z-index: 1;
+        top: var(--lesson-strip);
+        width: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-panel {
+        left: 0;
+        width: 100%;
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-in {
+        margin-right: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-answer {
+        margin-right: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9 + 16px);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-mark {
+        z-index: 1;
+        top: calc(var(--lesson-strip) + 8px);
+        bottom: auto;
+    }
+
+    .lesson-live .ls-tag {
+        padding: 2px 9px;
+        font-size: 14px;
+    }
+
+    .lesson-live .ls-tag span {
+        display: none;
+    }
+
+    .lesson-live .ls-options:has(> :nth-child(4)) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .lesson-live .ls-mark {
+        left: auto;
+        right: 8px;
+        bottom: 8px;
+    }
+
+    .lesson-live .ls-right .ls-mark {
+        left: 8px;
+        right: auto;
     }
 }
 
@@ -1851,6 +2077,7 @@ button.ls-piece:hover {
     }
 
     .lesson-top {
+        order: -1;
         min-height: 56px;
         padding: 0 12px;
     }
@@ -2007,7 +2234,7 @@ button.ls-piece:hover {
     .ls-options .ls-no {
         color: var(--ink) !important;
         background: #fff !important;
-        border-color: #cfd6ee !important;
+        border-color: #7b88bf !important;
     }
 
     .ls-options .ls-yes i,

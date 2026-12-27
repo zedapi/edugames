@@ -65,6 +65,11 @@ return [
         'homework' => 'Homework',
         'in_text' => 'In the text: “:line”',
         'sorted' => 'Everything is in its place.',
+        'hint' => [
+            'baskets' => 'First press a card, then its basket.',
+            'pairs' => 'First press a card on the left, then its pair on the right.',
+            'order' => 'Press the cards in the right order.',
+        ],
         'clock_more' => '+1 minute',
         'game' => [
             'start' => 'Start the game · :count questions',
@@ -88,6 +93,7 @@ return [
             'right' => 'Right',
             'wrong' => 'Wrong',
             'clock_start' => 'Start',
+            'clock_go' => 'Continue',
             'clock_pause' => 'Pause',
             'time_up' => 'Time is up',
             'sound_on' => 'Turn the sound off',

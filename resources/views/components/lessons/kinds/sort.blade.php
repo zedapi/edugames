@@ -39,4 +39,5 @@
         </div>
     </div>
 @endif
+<p class="ls-hint" hidden>{{ __("lessons.present.hint.{$mode}") }}</p>
 <p class="ls-why" hidden><x-lessons.text :value="$slide['why'] ?? __('lessons.present.sorted')" /></p>

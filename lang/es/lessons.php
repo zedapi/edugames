@@ -65,6 +65,11 @@ return [
         'homework' => 'Tarea para casa',
         'in_text' => 'En el texto: «:line»',
         'sorted' => 'Todo está en su sitio.',
+        'hint' => [
+            'baskets' => 'Pulse primero una tarjeta y luego la cesta.',
+            'pairs' => 'Pulse primero una tarjeta de la izquierda y luego su pareja de la derecha.',
+            'order' => 'Pulse las tarjetas en el orden correcto.',
+        ],
         'clock_more' => '+1 minuto',
         'game' => [
             'start' => 'Empezar el juego · :count preguntas',
@@ -88,6 +93,7 @@ return [
             'right' => 'Correcto',
             'wrong' => 'Incorrecto',
             'clock_start' => 'Empezar',
+            'clock_go' => 'Continuar',
             'clock_pause' => 'Pausa',
             'time_up' => 'Se acabó el tiempo',
             'sound_on' => 'Desactivar el sonido',

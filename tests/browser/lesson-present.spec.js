@@ -8,6 +8,7 @@ import { BUILD_DIR, ROOT, viteTags } from './support/play-page.mjs';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/lesson-present.fixture.json', import.meta.url), 'utf8'));
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+const LOW = [[667, 331], [740, 360], [844, 340]];
 const LIGHT_BLUE = 'rgb(207, 230, 255)';
 
 const html = (name, { scripts = true, head = '' } = {}) => `<!doctype html><html lang="uz" class="lesson-page"><head><meta charset="utf-8">
@@ -154,7 +155,7 @@ test('steps open one at a time and going back shows everything', async ({ page }
     await press(page, 'PageDown', 'ArrowRight', 'ArrowRight');
     expect(await at(page)).toBe('3 / 16');
     expect(await current(page, '.ls-later').count()).toBe(1);
-    await press(page, 'ArrowLeft');
+    await press(page, 'ArrowLeft', 'ArrowLeft');
     expect(await at(page)).toBe('2 / 16');
     expect(await current(page, '.ls-later').count()).toBe(0);
     await press(page, 'End');
@@ -221,18 +222,28 @@ test('a held key and a key with Ctrl, Alt or Meta do nothing', async ({ page }) 
     }
 });
 
-test('a key inside a button or a field belongs to it', async ({ page }) => {
+test('space on a button and every key in a field belong to it, the other keys move the lesson', async ({ page }) => {
     await open(page, 'sums', { hash: '#s=9' });
     await current(page, '[data-option]').nth(0).focus();
     await press(page, ' ');
     expect(await at(page)).toBe('9 / 16');
     await expect(current(page, '[data-option]').nth(0)).toHaveClass(/ls-no/);
     await expect(current(page, '[data-right]')).not.toHaveClass(/ls-yes/);
-    await press(page, 'ArrowRight', 'End', 'o');
-    expect(await at(page)).toBe('9 / 16');
-    await expect(page.locator('[data-part="over"]')).toBeHidden();
-    await press(page, 'PageUp');
-    expect(await at(page)).toBe('8 / 16');
+    await press(page, 'ArrowRight');
+    await expect(current(page, '[data-right]')).toHaveClass(/ls-yes/);
+    await page.locator('[data-part="grid"]').focus();
+    await press(page, 'Home');
+    expect(await at(page)).toBe('1 / 16');
+    await page.locator('[data-part="exit"]').focus();
+    await press(page, 'End');
+    expect(await at(page)).toBe('16 / 16');
+    await page.locator('[data-part="grid"]').focus();
+    await press(page, 'o');
+    await expect(page.locator('[data-part="over"]')).toBeVisible();
+    await press(page, 'ArrowRight', 'End');
+    expect(await at(page)).toBe('16 / 16');
+    await press(page, 'Escape');
+    await go(page, 8);
     await page.evaluate(() => {
         const field = document.createElement('textarea');
         document.querySelector('[data-part="bar"]').append(field);
@@ -497,6 +508,360 @@ test('a swipe of 60 px moves the lesson and a shorter one does not', async ({ pa
     expect(await at(page)).toBe('1 / 16');
 });
 
+test.describe('with a finger', () => {
+    test.use({ hasTouch: true });
+
+    const middle = async (locator) => {
+        const box = await locator.boundingBox();
+
+        return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const tap = async (page, locator) => page.touchscreen.tap(...await middle(locator));
+    const drag = async (page, [x, y], across) => {
+        const client = await page.context().newCDPSession(page);
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+
+        for (let step = 1; step <= 6; step += 1) {
+            await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (across * step) / 6, y }] });
+        }
+
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await client.detach();
+    };
+
+    test('a drag of a card is not a swipe, a swipe beside the cards is', async ({ page }) => {
+        await open(page, 'words', { hash: '#s=8' });
+
+        for (const [number, across] of [[8, -200], [8, 200], [9, -200], [10, -200], [10, 200]]) {
+            await go(page, number);
+            await drag(page, await middle(current(page, '.ls-screen-only [data-piece]').last()), across);
+            expect(await at(page), `${number} ${across}`).toBe(`${number} / 15`);
+            await expect(current(page, '.ls-screen-only .ls-ok')).toHaveCount(0);
+        }
+
+        await drag(page, await middle(current(page, '.ls-strip')), 200);
+        expect(await at(page)).toBe('9 / 15');
+        await go(page, 8);
+        await drag(page, await middle(current(page, '.ls-strip')), -200);
+        await expect(current(page, '.ls-screen-only .ls-ok')).toHaveCount(5);
+    });
+
+    test('the first press on a hidden control only wakes the controls', async ({ page }) => {
+        await page.route('**/uz/lessons/belgili-sonlar', (route) => route.fulfill({ contentType: 'text/html', body: '<title>lesson page</title>' }));
+        await page.clock.install();
+        await open(page, 'sums', { hash: '#s=12' });
+        const deck = page.locator('[data-lesson-deck]');
+        const hide = async () => {
+            await page.clock.runFor(3100);
+            await expect(deck).toHaveClass(/is-idle/);
+            await expect(page.locator('[data-part="top"]')).toHaveCSS('opacity', '0');
+            await expect(page.locator('[data-part="bar"]')).toHaveCSS('opacity', '0');
+        };
+        const shown = () => expect(page.locator('[data-part="top"]')).toHaveCSS('opacity', '1');
+
+        await hide();
+        await tap(page, page.locator('[data-part="forward"]'));
+        await shown();
+        expect(await at(page)).toBe('12 / 16');
+        await tap(page, page.locator('[data-part="forward"]'));
+        expect(await at(page)).toBe('13 / 16');
+
+        await go(page, 12);
+        await hide();
+        await tap(page, current(page, '[data-clock="run"]'));
+        await expect(current(page, '[data-clock="run"]')).toHaveText("To'xtatish");
+
+        await hide();
+        await tap(page, page.locator('[data-part="exit"]'));
+        await shown();
+        await expect(deck).toBeFocused();
+        await page.locator('[data-part="forward"]').focus();
+        await press(page, 'Enter');
+        expect(await at(page)).toBe('13 / 16');
+        await deck.focus();
+        await go(page, 12);
+        await hide();
+        await tap(page, page.locator('[data-part="exit"]'));
+        await shown();
+        await tap(page, page.locator('[data-part="exit"]'));
+        await expect(page).toHaveTitle('lesson page');
+    });
+
+    test('on a phone nothing is hidden, so the first press acts', async ({ page }) => {
+        await page.clock.install();
+        await open(page, 'sums', { size: [390, 844] });
+        await page.clock.runFor(3100);
+        await tap(page, page.locator('[data-part="forward"]'));
+        expect(await at(page)).toBe('2 / 16');
+    });
+});
+
+test('a phone on its side shows the whole slide and the whole bar', async ({ page }) => {
+    for (const size of LOW) {
+        for (const [name, count] of [['sums', 16], ['words', 15], ['cut', 5]]) {
+            await open(page, name, { size });
+
+            for (let number = 1; number <= count; number += 1) {
+                await go(page, number);
+                const seen = await page.evaluate(() => {
+                    const frame = document.querySelector('.ls-on');
+                    const box = (node) => node.getBoundingClientRect();
+                    const picture = box(frame.querySelector('.ls-pic'));
+                    const panel = box(frame.querySelector('.ls-panel'));
+                    const table = frame.querySelector('.ls-table') !== null;
+
+                    return {
+                        scrolls: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth,
+                        next: [box(document.querySelector('[data-part="forward"]')).right <= innerWidth, box(document.querySelector('[data-part="forward"]')).bottom <= innerHeight],
+                        top: box(frame).top,
+                        bottom: box(frame).bottom <= box(document.querySelector('[data-part="bar"]')).top,
+                        card: table ? 1 : panel.width / box(frame).width,
+                        hero: table ? picture.width / box(frame).width : (box(frame).width - panel.width) / box(frame).width,
+                        targets: [...frame.querySelectorAll('button')].filter((button) => button.getClientRects().length > 0).map((button) => box(button).height),
+                    };
+                });
+                const where = `${size} ${name} ${number}`;
+                expect(seen, where).toMatchObject({ scrolls: false, next: [true, true], top: 0, bottom: true });
+                expect(seen.card, where).toBeGreaterThanOrEqual(0.45);
+                expect(seen.hero, where).toBeGreaterThanOrEqual(0.29);
+                expect(Math.min(40, ...seen.targets), where).toBe(40);
+            }
+        }
+    }
+});
+
+test('a press anywhere in a basket counts, and without a card it says what to do', async ({ page }) => {
+    await open(page, 'words', { hash: '#s=8' });
+    const basket = (index) => current(page, '.ls-screen-only .ls-basket').nth(index);
+    const press = async (index) => {
+        const box = await basket(index).boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height - 6);
+    };
+    const hint = current(page, '.ls-hint');
+    await expect(hint).toHaveText('Avval kartani, keyin savatni bosing.');
+    await expect(hint).toBeVisible();
+    await expect(hint).not.toHaveClass(/ls-now/);
+    await press(1);
+    await expect(hint).toHaveClass(/ls-now/);
+    await expect(page.locator('[data-part="said"]')).toHaveText('Avval kartani, keyin savatni bosing.');
+    await current(page, '.ls-screen-only [data-piece]').filter({ hasText: 'iliq' }).click();
+    await expect(hint).not.toHaveClass(/ls-now/);
+    await press(1);
+    await expect(basket(1).locator('.ls-ok')).toHaveCount(1);
+    expect(await page.locator('button button').count()).toBe(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(hint).toBeHidden();
+    await expect(current(page, '.ls-why')).toBeVisible();
+
+    await go(page, 9);
+    await expect(hint).toHaveText("Avval chapdagi kartani, keyin o'ngdagi juftini bosing.");
+    await current(page, '.ls-screen-only [data-place="0"]').click();
+    await expect(hint).toHaveClass(/ls-now/);
+    await go(page, 10);
+    await expect(hint).toHaveText("Kartalarni to'g'ri tartibda bosing.");
+});
+
+test('the clock of a task runs on while an earlier slide is shown and pauses on the way forward', async ({ page }) => {
+    await page.clock.install();
+    await open(page, 'sums', { hash: '#s=12' });
+    const task = page.locator('[data-slide="12"]');
+    const left = task.locator('[data-clock-left]');
+    const run = task.locator('[data-clock="run"]');
+    await expect(run).toHaveText('Boshlash');
+    await run.click();
+    await page.clock.runFor(30000);
+    await run.click();
+    await expect(run).toHaveText('Davom ettirish');
+    await run.click();
+    await press(page, 'ArrowLeft', 'ArrowLeft', 'ArrowRight');
+    expect(await at(page)).toBe('11 / 16');
+    await page.clock.runFor(30000);
+    await expect(left).toHaveText('1:00');
+    await press(page, 'ArrowRight');
+    await expect(run).toHaveText("To'xtatish");
+    await press(page, 'ArrowRight');
+    expect(await at(page)).toBe('13 / 16');
+    await page.clock.runFor(30000);
+    await expect(left).toHaveText('1:00');
+    await expect(run).toHaveText('Davom ettirish');
+    await press(page, 'ArrowLeft');
+    await run.click();
+    await go(page, 5);
+    await go(page, 14);
+    await page.clock.runFor(10000);
+    await expect(left).toHaveText('1:00');
+    await go(page, 12);
+    await run.click();
+    await go(page, 5);
+    await page.clock.runFor(61000);
+    expect(await at(page)).toBe('5 / 16');
+    await expect(page.locator('[data-part="said"]')).toHaveText('Vaqt tugadi');
+    await expect(run).toHaveText('Boshlash');
+});
+
+test('Back gives a sorting task back as far as the class had come', async ({ page }) => {
+    await open(page, 'words');
+
+    for (const number of [8, 9, 10]) {
+        await go(page, number);
+        const sort = current(page, '.ls-screen-only');
+        await sort.locator('[data-piece="0"]').click();
+
+        if (number < 10) {
+            await sort.locator('[data-place="0"]').click();
+        }
+
+        await expect(sort.locator('.ls-ok')).toHaveCount(number === 9 ? 2 : 1);
+        const before = await sort.evaluate((node) => node.innerHTML);
+        await press(page, 'PageDown');
+        await expect(sort.locator('[data-piece]')).toHaveCount(0);
+        await press(page, 'PageUp');
+        expect(await at(page)).toBe(`${number} / 15`);
+        expect(await sort.evaluate((node) => node.innerHTML), `${number}`).toBe(before);
+        await expect(current(page, '.ls-hint')).toBeVisible();
+    }
+});
+
+test('Back takes back what Next has just opened, once and for five seconds', async ({ page }) => {
+    await page.clock.install();
+    await open(page, 'sums');
+    const said = page.locator('[data-part="said"]');
+    const back = page.locator('[data-part="back"]');
+    const forward = page.locator('[data-part="forward"]');
+    const markup = () => current(page, '.ls-panel').evaluate((node) => node.innerHTML);
+
+    for (const number of [2, 4, 6, 8, 9, 13]) {
+        await go(page, number);
+        await expect(said).toContainText(`${number}-slayd`);
+        const [before, words] = [await markup(), await said.textContent()];
+        await forward.click();
+        expect(await markup(), `${number}`).not.toBe(before);
+        await back.click();
+        expect(await at(page)).toBe(`${number} / 16`);
+        expect(await markup(), `${number}`).toBe(before);
+        await expect(said).toHaveText(words);
+        await expect(forward).toHaveText('Keyingi');
+        await back.click();
+        expect(await at(page)).toBe(`${number - 1} / 16`);
+    }
+
+    await go(page, 9);
+    await forward.click();
+    await page.clock.runFor(5100);
+    await press(page, 'ArrowLeft');
+    expect(await at(page)).toBe('8 / 16');
+
+    await go(page, 13);
+    await current(page, '[data-option]').nth(0).click();
+    await forward.click();
+    await press(page, 'ArrowLeft');
+    expect(await at(page)).toBe('13 / 16');
+    await expect(current(page, '[data-option]').nth(0)).toHaveClass(/ls-no/);
+    await expect(current(page, '[data-right]')).not.toHaveClass(/ls-yes/);
+    await expect(current(page, '.ls-why')).toContainText('Bu toq son');
+    await current(page, '[data-right]').click();
+    await press(page, 'ArrowLeft');
+    expect(await at(page)).toBe('12 / 16');
+    await go(page, 13);
+    await expect(current(page, '[data-right]')).toHaveClass(/ls-yes/);
+
+    posted = [];
+    await press(page, 'End', 'ArrowRight', 'ArrowLeft', 'ArrowRight');
+    await expect.poll(() => posted.map(([, body]) => body.metric)).toEqual(['finish']);
+});
+
+test('the first Tab goes to the slide and the arrows work after an answer by keyboard', async ({ page }) => {
+    await open(page, 'sums', { hash: '#s=9' });
+    await press(page, 'Tab');
+    await expect(current(page, '[data-option="0"]')).toBeFocused();
+    await press(page, 'Tab', 'Enter');
+    await expect(current(page, '[data-right]')).toHaveClass(/ls-yes/);
+    await press(page, 'ArrowRight');
+    expect(await at(page)).toBe('10 / 16');
+    await press(page, 'ArrowLeft', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab');
+    await expect(page.locator('[data-part="exit"]')).toBeFocused();
+    expect(await page.locator('[tabindex]:not([tabindex="-1"])').count()).toBe(0);
+});
+
+const withSentences = (page) => page.route('**/uz/lessons/words/present', (route) => route.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    body: html('words').replaceAll('ls-pool ls-small', 'ls-pool').replaceAll('ls-baskets ls-small', 'ls-baskets'),
+}));
+
+test('cards are written large and their border can be seen', async ({ page }) => {
+    await withSentences(page);
+    await open(page, 'words', { hash: '#s=8' });
+    const units = (selector) => current(page, selector).first().evaluate((node) => (parseFloat(getComputedStyle(node).fontSize) * 1600) / node.closest('.ls-frame').clientWidth);
+    const contrast = (selector) => current(page, selector).first().evaluate((node) => {
+        const [red, green, blue] = getComputedStyle(node).borderTopColor.match(/\d+/g).map((part) => part / 255).map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+
+        return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05);
+    });
+    expect(Math.round(await units('.ls-pool .ls-piece'))).toBeGreaterThanOrEqual(34);
+    expect(await contrast('.ls-pool .ls-piece')).toBeGreaterThanOrEqual(3);
+    await press(page, 'ArrowRight');
+    expect(Math.round(await units('.ls-screen-only .ls-ok'))).toBeGreaterThanOrEqual(34);
+    await go(page, 11);
+    expect(await contrast('[data-option]')).toBeGreaterThanOrEqual(3);
+});
+
+test('everything that is pressed on a small screen is 44 px high', async ({ page }) => {
+    await withSentences(page);
+
+    for (const size of [[768, 1024], [390, 844], [360, 740], ...LOW]) {
+        for (const [name, numbers] of [['sums', [8, 9, 12, 13]], ['words', [8, 9, 10, 11, 14]]]) {
+            await open(page, name, { size });
+
+            for (const number of numbers) {
+                await go(page, number);
+                const heights = await current(page, 'button:visible').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height * 10) / 10));
+                expect(heights.length).toBeGreaterThan(1);
+                expect(Math.min(...heights), `${size} ${name} ${number}`).toBeGreaterThanOrEqual(44);
+            }
+        }
+    }
+});
+
+test('a press on a phone brings the baskets and the reason into view', async ({ page }) => {
+    const hidden = (selector) => current(page, selector).evaluateAll((nodes) => Math.round(Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)) - document.querySelector('[data-part="bar"]').getBoundingClientRect().top));
+    await open(page, 'words', { size: [360, 520], hash: '#s=8' });
+    expect(await hidden('.ls-screen-only [data-place]')).toBeGreaterThan(0);
+    await current(page, '.ls-screen-only [data-piece]').first().evaluate((node) => node.click());
+    expect(await hidden('.ls-screen-only .ls-basket')).toBeLessThanOrEqual(0);
+
+    for (const size of [[360, 520], [667, 331]]) {
+        for (const option of [0, 1]) {
+            await open(page, 'words', { size, hash: '#s=11' });
+            await current(page, '[data-option]').nth(option).evaluate((node) => node.click());
+            expect(await hidden('.ls-why'), `${size} ${option}`).toBeLessThanOrEqual(0);
+        }
+    }
+});
+
+test('a step is announced without its number and an answered option says how it was', async ({ page }) => {
+    await open(page, 'sums', { hash: '#s=6' });
+    await press(page, 'ArrowRight');
+    await expect(page.locator('[data-part="said"]')).toHaveText(/^To'qqiztadan sakraymiz\./);
+    await go(page, 9);
+    const names = () => current(page, '.ls-options').ariaSnapshot();
+    expect(await names()).not.toContain("o'g'ri");
+    await current(page, '[data-option="0"]').click();
+    await expect(current(page, '.ls-options').getByRole('button', { name: /^A.*Noto'g'ri$/ })).toHaveCount(1);
+    await current(page, '[data-right]').click();
+    await expect(current(page, '.ls-options').getByRole('button', { name: /^B.* To'g'ri$/ })).toHaveCount(1);
+    await expect(current(page, '.ls-options').getByRole('button', { name: /^[CD].*o'g'ri/ })).toHaveCount(0);
+});
+
+test('the overview uses the whole height of an upright tablet', async ({ page }) => {
+    await open(page, 'sums', { size: [768, 1024] });
+    await press(page, 'o');
+    const box = await page.locator('[data-part="over"]').boundingBox();
+    expect(box.height).toBeGreaterThan(900);
+    expect(box.y + box.height).toBeLessThanOrEqual((await page.locator('[data-part="bar"]').boundingBox()).y);
+    await page.locator('[data-tiles] button').last().click();
+    expect(await at(page)).toBe('16 / 16');
+});
+
 test('nothing moves by itself with reduced motion', async ({ page }) => {
     await open(page, 'sums', { hash: '#s=3' });
     await press(page, 'ArrowLeft', 'ArrowRight');
@@ -531,10 +896,13 @@ test('the controls stay inside the screen and can be pressed with a finger', asy
 });
 
 test('the cookie notice never covers the button that moves the lesson', async ({ page }) => {
-    for (const size of [[1366, 768], [390, 844], [360, 740]]) {
+    for (const size of [[1366, 768], [390, 844], [360, 740], ...LOW]) {
         await open(page, 'sums', { size, consent: false });
         await page.evaluate(() => localStorage.clear());
         await expect(page.locator('#cookieConsentBanner')).toBeVisible();
+        const notice = await page.locator('.edugames-cookie-consent__card').boundingBox();
+        const bar = await page.locator('[data-part="bar"]').boundingBox();
+        expect(bar.y + 44, `${size}`).toBeLessThanOrEqual(notice.y + 1);
         await page.locator('[data-part="forward"]').click({ timeout: 3000 });
         expect(await at(page)).toBe('2 / 16');
     }
