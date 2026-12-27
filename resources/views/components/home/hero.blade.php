@@ -19,7 +19,7 @@
     @if ($isCounted) data-hero-count="{{ route('api.home-cards.events.store') }}" @endif
 >
     @if ($inSeason)
-        <div class="home-hero__garland" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="home-hero__garland" aria-hidden="true">@for ($swag = 0; $swag < 6; $swag++)<i></i>@endfor</div>
     @endif
     <div class="home-hero__inner">
         <div class="home-hero__words">

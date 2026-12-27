@@ -1,5 +1,24 @@
 @import './home-hero-season.css';
 
+@font-face {
+  font-family: 'Hero Fallback';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  font-weight: 400;
+  ascent-override: 92.4%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+  size-adjust: 105%;
+}
+
+@font-face {
+  font-family: 'Hero Fallback';
+  src: local('Arial Bold'), local('Roboto Bold'), local('Liberation Sans Bold');
+  font-weight: 700;
+  ascent-override: 97%;
+  descent-override: 30.5%;
+  line-gap-override: 0%;
+}
+
 .home-hero {
   --hero-ground: var(--color-brand-50);
   --hero-ink: var(--color-gray-900);
@@ -63,6 +82,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
+}
+
+.home-hero__title,
+.home-hero__text {
+  font-family: Onest, 'Hero Fallback', sans-serif;
 }
 
 .home-hero__title {
@@ -856,7 +880,8 @@
   }
 
   .home-hero *,
-  .home-hero *::before {
+  .home-hero *::before,
+  .home-hero *::after {
     animation: none !important;
     transition: none !important;
   }

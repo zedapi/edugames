@@ -3,28 +3,37 @@
   position: absolute;
   z-index: -1;
   inset: -14px -6px auto;
+  display: grid;
+  grid-template-columns: repeat(var(--season-swags), minmax(0, 1fr));
   pointer-events: none;
 }
 
 .home-hero__garland i {
-  display: block;
-  aspect-ratio: calc(var(--season-swags) * 2);
-  background: url('../../../public/images/home/season-garland.webp') 0 0 / calc(100% / var(--season-swags)) 100% repeat-x;
+  position: relative;
+  aspect-ratio: 2;
+  background: url('../../../public/images/home/season-garland.webp') 0 0 / 100% 100%;
 }
 
-.home-hero__garland i + i,
+.home-hero__garland i::before,
+.home-hero__garland i::after,
 .home-hero__lights {
   position: absolute;
   inset: 0;
   opacity: 0.6;
 }
 
-.home-hero__garland i:nth-child(2) {
-  background-image: url('../../../public/images/home/season-garland-lights-1.webp');
+.home-hero__garland i::before {
+  background: url('../../../public/images/home/season-garland-lights-1.webp') 0 0 / 100% 100%;
+  content: '';
 }
 
-.home-hero__garland i:nth-child(3) {
-  background-image: url('../../../public/images/home/season-garland-lights-2.webp');
+.home-hero__garland i::after {
+  background: url('../../../public/images/home/season-garland-lights-2.webp') 0 0 / 100% 100%;
+  content: '';
+}
+
+.home-hero__garland i:nth-child(n + 3) {
+  display: none;
 }
 
 .home-hero__tree {
@@ -41,23 +50,31 @@
   height: auto;
 }
 
-.home-hero.is-live :is(.home-hero__garland i + i, .home-hero__lights) {
+.home-hero.is-live .home-hero__garland i::before,
+.home-hero.is-live .home-hero__garland i::after,
+.home-hero.is-live .home-hero__lights {
   animation: home-hero-glow 2.8s ease-in-out infinite;
 }
 
-.home-hero.is-live :is(.home-hero__garland, .home-hero__tree) > :nth-child(3) {
+.home-hero.is-live .home-hero__garland i::after,
+.home-hero.is-live .home-hero__tree > :nth-child(3) {
   animation-delay: -1.4s;
 }
 
-.home-hero.is-bright :is(.home-hero__garland i + i, .home-hero__lights) {
+.home-hero.is-bright .home-hero__garland i::before,
+.home-hero.is-bright .home-hero__garland i::after,
+.home-hero.is-bright .home-hero__lights {
   animation: home-hero-run 0.44s steps(2, jump-none) 3;
 }
 
-.home-hero.is-bright :is(.home-hero__garland, .home-hero__tree) > :nth-child(3) {
+.home-hero.is-bright .home-hero__garland i::after,
+.home-hero.is-bright .home-hero__tree > :nth-child(3) {
   animation-delay: -0.22s;
 }
 
-.home-hero.is-stopped :is(.home-hero__garland i + i, .home-hero__lights) {
+.home-hero.is-stopped .home-hero__garland i::before,
+.home-hero.is-stopped .home-hero__garland i::after,
+.home-hero.is-stopped .home-hero__lights {
   animation-play-state: paused;
 }
 
@@ -101,6 +118,10 @@
     --season-swags: 3;
   }
 
+  .home-hero__garland i:nth-child(-n + 3) {
+    display: block;
+  }
+
   .home-hero__tree {
     top: -58px;
     right: 0;
@@ -125,6 +146,10 @@
 @container home-hero (min-width: 900px) {
   .home-hero__garland {
     --season-swags: 5;
+  }
+
+  .home-hero__garland i:nth-child(-n + 5) {
+    display: block;
   }
 
   .home-hero__tree {
@@ -184,6 +209,10 @@
 @container home-hero (min-width: 1400px) {
   .home-hero__garland {
     --season-swags: 6;
+  }
+
+  .home-hero__garland i:nth-child(-n + 6) {
+    display: block;
   }
 
   .home-hero__tree {

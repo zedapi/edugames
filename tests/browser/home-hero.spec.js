@@ -34,7 +34,7 @@ const pageOf = (hero, isCounted) => [
     '</body></html>',
 ].join('\n');
 
-async function serve(context, { slow = () => null, sent = [] } = {}) {
+async function serve(context, { slow = () => null, sent = [], loaded = [] } = {}) {
     await context.route('**/*', async (route) => {
         const url = new URL(route.request().url());
 
@@ -68,7 +68,11 @@ async function serve(context, { slow = () => null, sent = [] } = {}) {
 
         await slow(url.pathname);
 
-        return route.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: readFileSync(file) });
+        const body = readFileSync(file);
+
+        loaded.push([url.pathname, body.length]);
+
+        return route.fulfill({ contentType: TYPES[path.extname(file)] || 'application/octet-stream', body });
     });
 }
 
@@ -245,6 +249,48 @@ test.describe('the hero of the home page', () => {
                 await expect(page).toHaveTitle('elsewhere');
             });
         }
+    }
+
+    for (const [width, height, deviceScaleFactor] of [[390, 844, 3], [1440, 900, 2]]) {
+        test(`stays light and still before the first turn at ${width}x${height}`, async ({ browser }) => {
+            for (const hero of ['de', 'de-season']) {
+                const context = await browser.newContext({ deviceScaleFactor });
+                const page = await context.newPage();
+                const loaded = [];
+                const weigh = (isCounted) => loaded.filter(([file]) => isCounted(file)).reduce((sum, [, bytes]) => sum + bytes, 0) / 1024;
+
+                await serve(context, { loaded });
+                await open(page, { hero, width, height });
+                await page.waitForLoadState('networkidle');
+
+                const { largest, shifted } = await page.evaluate(() => new Promise((done) => {
+                    let largestPaint = null;
+                    const moved = [];
+
+                    new PerformanceObserver((list) => {
+                        largestPaint = list.getEntries().at(-1);
+                    }).observe({ type: 'largest-contentful-paint', buffered: true });
+                    new PerformanceObserver((list) => {
+                        moved.push(...list.getEntries().flatMap(({ sources }) => sources.map(({ node }) => node)));
+                    }).observe({ type: 'layout-shift', buffered: true });
+                    setTimeout(() => done({
+                        largest: largestPaint.element?.className,
+                        shifted: moved.filter((node) => node && document.querySelector('.home-hero').contains(node)).length,
+                    }), 200);
+                }));
+
+                const pictures = await page.locator('.home-hero img').evaluateAll((nodes) => nodes.map((node) => node.currentSrc && new URL(node.currentSrc).pathname));
+                const isSeason = (file) => /season-(tree|garland)/.test(file);
+                const season = weigh(isSeason);
+
+                expect(weigh((file) => pictures.includes(file) && !isSeason(file))).toBeLessThanOrEqual(130);
+                expect(season > 0).toBe(hero === 'de-season');
+                expect(season).toBeLessThanOrEqual(95);
+                expect(['home-hero__title', 'home-hero__text']).toContain(largest);
+                expect(shifted).toBe(0);
+                await context.close();
+            }
+        });
     }
 
     test('sends a search where Enter goes when the button is pressed', async ({ page, context }) => {
