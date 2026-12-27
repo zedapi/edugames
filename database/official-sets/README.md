@@ -4,9 +4,9 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets and 5 maths sets with question pictures.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 5 maths sets with question pictures and 6 maths boards with question pictures.
 - `home-card-pools.json` — the sets behind the home page cards, read by `config/home.php`: `pools.<game>.<topic>.<language>` lists identifiers, a `source` of this directory or the `uuid` of a set made in the builder, and `titles` names each `uuid`. Every Baraban set also stands in the tug-of-war or true/false list. `added` lists the 67 sets of 2026-12-24. It is not a set and lies outside the language directories, so the importer never reads it.
-- `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
+- `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war and jeopardy questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
 - `<lang>/<source>.json` (`uz`, `en`, `ru`, `de`, `es`) — one file per set; the file name equals its `source`.
 - `covers/<name>.webp` — repository-managed 16:9 preview images shared by every language. A set's `cover` field (`covers/<name>.webp`) names one; RU/DE/ES sets reuse the English image of the same topic, and a topic with no matching image has no `cover`. A `<lang>/covers/` directory, if present, takes precedence for that language.
@@ -26,17 +26,24 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - Sets 01 to 03 and boards 01 and 03 are easy (grades 1–4, numbers up to 100); sets 04 and 05 and board 02 are medium (grades 5–7).
 - The seed is fixed and the numbers are the same in every language; only the texts differ. To change a number or a text, change the generator and run it again.
 - `php scripts/build-home-card-sets.php` writes the files. With `--check` it writes nothing and exits non-zero if a committed file differs.
-- They carry no cover, are not indexed, and the odd-one-out sets are not ranked (see the flags below). Their pictures on the home page, `public/images/home-cards/math-*.webp`, are drawn by `scripts/build-home-card-pictures.mjs`, which needs Playwright.
+- They are not indexed, and the odd-one-out sets are not ranked (see the flags below). Board 01 of every language names the cover `covers/math-board-operations-1.webp`, board 02 `-2` and board 03 `-3`; the other sets carry no cover. Their pictures on the home page, `public/images/home-cards/math-*.webp`, are drawn by `scripts/build-home-card-pictures.mjs`, which needs Playwright.
 
 ## Uzbek maths sets with question pictures
 
 `uz/math-uz-picture-counting`, `-shop`, `-scale`, `-bus-clock` and `-pizza` are tug-of-war sets of 20 questions, each drawn from its own numbers.
 
-- `scripts/build-picture-sets.mjs` writes the five JSON files and the 100 `pictures/math-uz-*.webp` from `scripts/picture-sets/questions.mjs`, never by hand. Three pairs of the pictures are the same drawing and are uploaded once.
+- `scripts/build-picture-sets.mjs` writes the five JSON files and their 100 `pictures/math-uz-*.webp` from `scripts/picture-sets/questions.mjs`, never by hand. Three pairs of the pictures are the same drawing and are uploaded once.
 - `node scripts/build-picture-sets.mjs` writes the JSON. With `--check` it writes nothing, compares the JSON only and exits non-zero if a committed file differs. With `--draw` it also renders the pictures and needs Playwright.
 - The pictures are not byte-stable between browser versions: a redraw changes their hashes and the next import reports `update`.
 - The font in the pictures, Outfit, is under the SIL Open Font License (`scripts/picture-sets/OFL.txt`).
 - They carry no cover, are indexed and are ranked.
+
+`uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts` are jeopardy boards of 5 categories and 4 rows, written by the same script.
+
+- Their questions stand in `scripts/picture-sets/boards.mjs` and the scenes only they use in `scripts/picture-sets/board-scenes.mjs`. An answer is computed from the numbers of its scene; only the names of shapes are written as words.
+- 116 of the 120 questions carry a picture, `pictures/math-uz-board-<board>-<number>.webp`, at most 40,000 bytes each. A picture never prints the answer.
+- `tests/js/picture-boards.test.mjs` works out every answer a second time from the prompt and the scene.
+- Each names its own cover, is indexed and is ranked.
 
 ## Field mapping to the builder payload (`StoreGameContentSetRequest`)
 
@@ -45,7 +52,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | `source` | `config.official_source` | Idempotency key: a re-import updates the set holding this key instead of creating a new one. |
 | `cover` | `cover_media_id` | Optional `covers/<name>.webp`, looked up in the set's language directory first, then in the shared directory above it; the file must stay inside the directory it was found in and pass the normal cover upload validation. Its content hash participates in idempotency, and sets with the same cover hash share one uploaded media asset. |
 | `options[].image` | `questions.*.options.*` picture | Odd one out only. An option is a text or `{"text": "Apple", "image": "pictures/apple.webp"}`; the four options of a question all carry a picture or none, with four different pictures. Each picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every option and set of the owner that uses it (`config.official_pictures`). |
-| `questions[].image` | `questions.*` picture | Tug of war only, optional per question: `"image": "pictures/clock.webp"` beside `prompt`, `options` and `correct_option`. The picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every question and set of the owner that uses it (`config.official_pictures`). |
+| `questions[].image` | `questions.*` picture | Tug of war and jeopardy only, optional per question: `"image": "pictures/clock.webp"` beside `prompt`. The picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every question and set of the owner that uses it (`config.official_pictures`). |
 | `game_key`, `title`, `description`, `language` | same | `visibility` is always `public`. |
 | `subject_code` | `subject_id` | Resolved through `education_subjects.code`. |
 | `grades` | `grade_ids` | **Grade numbers, not ids.** Resolved through `education_grades.number` (id = number + 1 today, never assume it). |
@@ -56,7 +63,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | test `prompt`, `options[4]`, `correct_option` | `questions.*.type=test`, `prompt`, `options.*.text`, `correct_option` | |
 | true/false `prompt`, `correct` | `questions.*.type=true_false`, `prompt`, `correct_bool` | Option labels come from `games.true_label`/`false_label` in the set language. |
 | match pair `left`, `right` | `questions.*.left_type=text`, `left_text`, `right_type=text`, `right_text` | |
-| jeopardy `category`, `points`, `prompt`, `answer` | `questions.*.category`, `points`, `content_type=text`, `prompt`, `answer` | `points` is a multiple of `point_step`, one cell per category × row. |
+| jeopardy `category`, `points`, `prompt`, `answer` | `questions.*.category`, `points`, `content_type=text`, `prompt`, `answer` | `points` is a multiple of `point_step`, one cell per category × row. With an `image` the question is stored as `content_type=image` and `prompt` becomes its `caption`, shown under the picture. |
 | `note` | — | Reviewer-facing source note; never imported. |
 
 `ranked` and `indexed` are not part of the payload hash. The importer compares each with the stored value and reports `update` when it differs; a set stored without the keys counts as ranked and indexed.
@@ -103,6 +110,7 @@ Edit the file and re-import it; do not edit the set in the builder.
   ```
 
   and the same for `-shop`, `-scale`, `-bus-clock` and `-pizza`.
+- Import the six Uzbek picture boards the same way, one file at a time from `math-uz-picture-board-shop.json` on, with 60 seconds between files. The 11 `math-<lang>-arithmetic-board-*` files show `update` once, because they gained a cover.
 - A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production

@@ -9,6 +9,7 @@ use App\Models\FeatureUsage;
 use App\Models\MediaAsset;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameProjectionService;
 use App\Services\Games\OfficialSetImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -834,7 +835,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 33],
+    'uz' => ['uz', 39],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -848,21 +849,21 @@ it('gives every language its previews from the one shared covers directory', fun
         ->and($covers->every(fn (string $cover): bool => is_file(base_path('database/official-sets/'.$cover))))->toBeTrue()
         ->and(glob(base_path("database/official-sets/{$language}/covers/*")))->toBe([]);
 })->with([
-    'en' => ['en', 36],
-    'ru' => ['ru', 36],
-    'de' => ['de', 36],
-    'es' => ['es', 36],
-    'uz' => ['uz', 0],
+    'en' => ['en', 38],
+    'ru' => ['ru', 38],
+    'de' => ['de', 38],
+    'es' => ['es', 38],
+    'uz' => ['uz', 9],
 ]);
 
-it('ships exactly one valid shared cover file per declared cover, 43 in all', function (): void {
+it('ships exactly one valid shared cover file per declared cover, 52 in all', function (): void {
     $files = glob(base_path('database/official-sets/covers/*.webp'));
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(266)
-        ->and($declared->filter())->toHaveCount(144)
-        ->and($files)->toHaveCount(43)
+    expect($declared)->toHaveCount(272)
+        ->and($declared->filter())->toHaveCount(161)
+        ->and($files)->toHaveCount(52)
         ->and($declared->filter()->unique()->sort()->values()->all())
         ->toBe(collect($files)->map(fn (string $file): string => 'covers/'.basename($file))->sort()->values()->all());
 
@@ -880,7 +881,7 @@ it('ships exactly one valid shared cover file per declared cover, 43 in all', fu
     expect($hashes)->toBe(array_unique($hashes));
 });
 
-it('ships one unique 16:9 WebP preview for every English set', function (): void {
+it('ships one unique 16:9 WebP preview for every English set that names one', function (): void {
     $files = array_values(array_filter(
         glob(base_path('database/official-sets/en/*.json')),
         fn (string $file): bool => isset(json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover']),
@@ -888,7 +889,7 @@ it('ships one unique 16:9 WebP preview for every English set', function (): void
     $hashes = [];
 
     expect(glob(base_path('database/official-sets/en/*.json')))->toHaveCount(74)
-        ->and($files)->toHaveCount(36);
+        ->and($files)->toHaveCount(38);
 
     foreach ($files as $file) {
         $set = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
@@ -1118,7 +1119,7 @@ it('keeps the home card manifest to the five games, the two topics and their siz
             'tug_of_war' => ['math' => $languages(5, 5, 5, 5, 5), 'other' => $languages(0, 17, 17, 17, 17)],
             'true_false' => ['math' => $languages(8, 5, 5, 5, 5), 'other' => $languages(9, 7, 4, 4, 4)],
             'odd_one_out' => ['math' => $languages(6, 5, 5, 5, 5), 'other' => $languages(9, 5, 0, 0, 0)],
-            'jeopardy' => ['math' => $languages(3, 4, 4, 4, 4), 'other' => $languages(0, 6, 3, 3, 3)],
+            'jeopardy' => ['math' => $languages(9, 4, 4, 4, 4), 'other' => $languages(0, 6, 3, 3, 3)],
             'baraban' => ['math' => $languages(8, 5, 5, 5, 5), 'other' => $languages(9, 17, 17, 17, 17)],
         ]);
 });
@@ -1271,6 +1272,8 @@ it('keeps the content hash of a set without option pictures exactly as it was', 
 })->with([
     'without a cover' => ['en-odd-one-out-easy-01', '050742d10e905b6133b72f7606ce292fb07378d3e6fe5b602669f8407882cd02'],
     'with a cover' => ['en-vocab-animals-a1', 'e8ec611692771132119baf70a7792f9cd5008cd68bd1a2b822b44fae16065ac3'],
+    'a board' => ['en-vocab-everyday-board-a1', 'a1c37ee4b5bc0fd419098e8b62a72ce620932c4d20ef4016882977f9ea05ba95'],
+    'a board with a cover' => ['math-en-algebra-basics-hard', 'b42da9da3282e4edca331e93af3e36f544d3291e8c5f7748e21ee73821c93b54'],
 ]);
 
 it('keeps the content hash of a committed set with option pictures exactly as it was', function (): void {
@@ -1608,8 +1611,8 @@ it('refuses a wrong question picture', function (string $game, Closure $image, s
         ->and(MediaAsset::query()->count())->toBe(0)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([
-    'a true or false question' => ['true_false', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war set.'],
-    'an odd one out question' => ['odd_one_out', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war set.'],
+    'a true or false question' => ['true_false', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war or jeopardy set.'],
+    'an odd one out question' => ['odd_one_out', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war or jeopardy set.'],
     'an empty string' => ['tug_of_war', fn (string $dir): string => '  ', 'questions.0.image must be a non-empty relative path.'],
     'not a string' => ['tug_of_war', fn (string $dir): int => 7, 'questions.0.image must be a non-empty relative path.'],
     'a missing file' => ['tug_of_war', fn (string $dir): string => 'pictures/none.webp', 'questions.0.image file does not exist.'],
@@ -1729,7 +1732,7 @@ it('takes away a picture the builder gave to a question the file leaves without 
 it('imports the five committed Uzbek picture sets with a picture on each of their twenty questions', function (): void {
     Storage::fake('local');
     linkOfficialSubjects();
-    $files = glob(base_path('database/official-sets/uz/math-uz-picture-*.json'));
+    $files = preg_grep('/-picture-board-/', glob(base_path('database/official-sets/uz/math-uz-picture-*.json')), PREG_GREP_INVERT);
     $importer = app(OfficialSetImporter::class);
 
     expect($files)->toHaveCount(5);
@@ -1748,6 +1751,192 @@ it('imports the five committed Uzbek picture sets with a picture on each of thei
     foreach ($files as $file) {
         expect($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
     }
+});
+
+function pictureBoard(string $dir, array $overrides = []): array
+{
+    $shades = ['apple' => 10, 'pear' => 60, 'car' => 160];
+    $pictures = [0 => 'apple', 1 => 'pear', 3 => 'apple', 7 => 'car'];
+    $categories = ['Fruit', 'Cars', 'Trees'];
+
+    return officialSet('en-picture-board', [
+        'game_key' => 'jeopardy',
+        'board_rows' => 3,
+        'point_step' => 100,
+        'categories' => $categories,
+        'questions' => array_map(fn (int $n): array => [
+            'category' => $categories[intdiv($n, 3)],
+            'points' => ($n % 3 + 1) * 100,
+            'prompt' => "What is number {$n}?",
+            ...(isset($pictures[$n]) ? ['image' => is_file("{$dir}/pictures/{$pictures[$n]}.webp")
+                ? "pictures/{$pictures[$n]}.webp"
+                : writeOfficialPicture($dir, $pictures[$n], $shades[$pictures[$n]])] : []),
+            'answer' => "Answer {$n}",
+        ], range(0, 8)),
+        ...$overrides,
+    ]);
+}
+
+function pictureBoardPlan(object $test): array
+{
+    return app(OfficialSetImporter::class)->plan($test->setsDir.'/en-picture-board.json', $test->owner);
+}
+
+/**
+ * @return list<array{0: string, 1: string, 2: string}>
+ */
+function boardItemTexts(ContentSet $set): array
+{
+    return $set->items()->orderBy('sort_order')->get()
+        ->map(fn ($item): array => [$item->answer_payload['content_type'], (string) $item->prompt, $item->answer_payload['caption']])
+        ->all();
+}
+
+it('stores a pictured board question as a picture with the prompt under it and reports it unchanged', function (): void {
+    Storage::fake('local');
+    $file = pictureBoard($this->setsDir);
+    $file['questions'][0]['prompt'] = str_repeat('a', 160);
+    writeOfficialSet($this->setsDir, $file);
+
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $ids = itemPictureIds($set);
+    $texts = boardItemTexts($set);
+
+    expect(array_keys(array_filter($ids)))->toBe([0, 1, 3, 7])
+        ->and($ids[0])->toBe($ids[3])
+        ->and($texts[0])->toBe(['image', '', str_repeat('a', 160)])
+        ->and($texts[7])->toBe(['image', '', 'What is number 7?'])
+        ->and($texts[2])->toBe(['text', 'What is number 2?', ''])
+        ->and(MediaAsset::query()->count())->toBe(3)
+        ->and(data_get($set->config, OfficialSetImporter::PICTURES_KEY))->toHaveCount(3)
+        ->and(pictureBoardPlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe($ids)
+        ->and(MediaAsset::query()->max('id'))->toBe(max($ids));
+});
+
+it('re-uploads a changed board picture and turns a question without one back into text', function (): void {
+    Storage::fake('local');
+    $file = pictureBoard($this->setsDir);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $before = itemPictureIds($set);
+
+    $file['questions'][7]['prompt'] = 'Which car is it?';
+    writeOfficialSet($this->setsDir, $file);
+    writeOfficialPicture($this->setsDir, 'pear', 251);
+
+    expect(pictureBoardPlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    importOfficialDir($this);
+    $changed = itemPictureIds($set->fresh());
+
+    expect($changed[1])->toBeGreaterThan(max($before))
+        ->and(array_replace($changed, [1 => $before[1]]))->toBe($before)
+        ->and(boardItemTexts($set)[7])->toBe(['image', '', 'Which car is it?'])
+        ->and(MediaAsset::query()->whereKey($before[1])->exists())->toBeFalse()
+        ->and(MediaAsset::query()->count())->toBe(3);
+
+    unset($file['questions'][1]['image']);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+
+    expect(itemPictureIds($set->fresh()))->toBe(array_replace($before, [1 => null]))
+        ->and(boardItemTexts($set)[1])->toBe(['text', 'What is number 1?', ''])
+        ->and(MediaAsset::query()->count())->toBe(2)
+        ->and(pictureBoardPlan($this)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    $file['questions'] = array_map(fn (array $question): array => array_diff_key($question, ['image' => true]), $file['questions']);
+    writeOfficialSet($this->setsDir, $file);
+    importOfficialDir($this);
+
+    expect(array_filter(itemPictureIds($set->fresh())))->toBe([])
+        ->and(array_unique(array_column(boardItemTexts($set), 0)))->toBe(['text'])
+        ->and(data_get($set->fresh()->config, OfficialSetImporter::PICTURES_KEY))->toBeNull()
+        ->and(MediaAsset::query()->count())->toBe(0);
+});
+
+it('refuses a wrong picture of a board question', function (Closure $image, string $error): void {
+    Storage::fake('local');
+    $file = pictureBoard($this->setsDir);
+    $file['questions'][2]['image'] = $image($this->setsDir);
+    writeOfficialSet($this->setsDir, $file);
+
+    $plan = pictureBoardPlan($this);
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertFailed();
+    File::delete($this->setsDir.'-outside.webp');
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and(implode(' | ', $plan['errors']))->toContain($error)
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0);
+})->with([
+    'an empty string' => [fn (string $dir): string => '  ', 'questions.2.image must be a non-empty relative path.'],
+    'a missing file' => [fn (string $dir): string => 'pictures/none.webp', 'questions.2.image file does not exist.'],
+    'outside the directory' => [function (string $dir): string {
+        File::copy($dir.'/pictures/apple.webp', $dir.'-outside.webp');
+
+        return '../'.basename($dir).'-outside.webp';
+    }, 'questions.2.image must stay inside the official set directory.'],
+]);
+
+it('imports the six committed Uzbek picture boards and shows their pictures and prompts to a guest', function (): void {
+    Storage::fake('local');
+    linkOfficialSubjects();
+    $files = glob(base_path('database/official-sets/uz/math-uz-picture-board-*.json'));
+    $importer = app(OfficialSetImporter::class);
+    $pictures = 0;
+
+    expect($files)->toHaveCount(6);
+
+    foreach ($files as $file) {
+        $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
+        $declared = collect(json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['questions']);
+        $pictures += $declared->whereNotNull('image')->count();
+
+        $this->get('/uz/games/jeopardy/'.$set->uuid)->assertOk();
+        $shown = collect($this->getJson('/uz/games/jeopardy/'.$set->uuid.'/board')->assertOk()->json('questions'));
+
+        expect($declared->whereNotNull('image')->count())->toBeGreaterThanOrEqual(14, basename($file))
+            ->and($shown->map(fn (array $question): array => [$question['type'], $question['caption'] ?: $question['content'], $question['answer'], isset($question['imageUrl'])])->all())
+            ->toBe($declared->map(fn (array $question): array => [isset($question['image']) ? 'image' : 'text', $question['prompt'], $question['answer'], isset($question['image'])])->all())
+            ->and($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+    }
+
+    expect(MediaAsset::query()->where('kind', GameContentService::QUESTION_IMAGE_KIND)->count())->toBe($pictures);
+});
+
+it('carries the prompt of a pictured board question into the other games and the pages of the set', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, pictureBoard($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $prompts = array_map(fn (int $n): string => "What is number {$n}?", range(0, 8));
+    $projection = app(GameProjectionService::class);
+
+    $this->actingAs($this->owner);
+    $this->followingRedirects()->get('/uz/games/'.$set->uuid)->assertOk()->assertSee('What is number 0?');
+    $this->get('/uz/games/'.$set->uuid.'/edit')->assertOk()->assertSee('What is number 0?');
+
+    $tug = $projection->payloadFor($set, GameContentService::GAME_TUG_OF_WAR, 'uz');
+    $baraban = $projection->payloadFor($set, GameContentService::GAME_BARABAN, 'uz')['questions'];
+    $pairs = $projection->payloadFor($set, GameContentService::GAME_MATCH_PAIRS, 'uz');
+    $statements = $projection->payloadFor($set, GameContentService::GAME_TRUE_FALSE, 'uz');
+    $elements = $projection->payloadFor($set, GameContentService::GAME_GROUPING, 'uz')['elements'];
+    $tickets = collect($projection->payloadFor($set, GameContentService::GAME_TICKETS, 'uz')['tickets'])->flatMap(fn (array $ticket): array => $ticket['questions'])->all();
+
+    expect(array_map(fn (array $pair): string => $pair['left']['caption'] ?: $pair['left']['value'], $pairs))->toBe($prompts)
+        ->and(array_map(fn (array $statement): string => Str::before($statement['caption'] ?? $statement['content'], ' — '), $statements))->toBe($prompts)
+        ->and(array_column($tug, 'question'))->toBe($prompts)
+        ->and(array_column($baraban, 'question'))->toBe($prompts)
+        ->and(array_column($elements, 'text'))->toBe($prompts)
+        ->and(array_column($tickets, 'question'))->toBe($prompts)
+        ->and(array_keys(array_filter(array_column($tickets, 'imageUrl'))))->toBe([0, 1, 3, 7]);
 });
 
 it('shows the question pictures of an imported set to a guest who plays it', function (): void {
