@@ -37,7 +37,7 @@ const LESSON_SET_ADDENDS = [[2, 9], [3, 8], [4, 9], [5, 6], [5, 9], [6, 6], [6, 
 
 const LESSON_SET_REPEATED = [[2, 3], [3, 2], [3, 5], [4, 3], [4, 5], [5, 2], [5, 4], [6, 3], [8, 2], [9, 4]];
 
-const LESSON_SET_FACTORS = [[2, 3], [2, 6], [2, 8], [3, 5], [3, 8], [3, 9], [4, 2], [4, 7], [5, 3], [5, 5]];
+const LESSON_SET_FACTORS = [[2, 3], [2, 6], [2, 8], [2, 9], [3, 8], [3, 9], [4, 2], [4, 7], [5, 5], [5, 6]];
 
 function failLessonSets(string $message): never
 {
