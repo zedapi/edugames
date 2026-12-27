@@ -583,8 +583,8 @@ body.zk-security-lock .zk-team-list-stage {
   font-weight: 800;
 }
 
-/* One quiet frame around the board and one around each cell: the yellow is the
-   accent on the text, not an outline repeated on every surface. */
+/* One quiet frame around the board: the yellow is the accent on the headings,
+   not an outline repeated on every surface. */
 .zk-board {
   flex: 1;
   min-height: 0;
@@ -745,10 +745,10 @@ body.zk-security-lock .zk-team-list-stage {
   appearance: none;
   min-height: 0;
   border-radius: 12px;
-  border: 1px solid rgba(159, 192, 255, 0.28);
-  background: var(--zk-cell-bg);
-  color: #ffd700;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  border: 1px solid transparent;
+  background: var(--zk-level, var(--zk-level-6)) padding-box;
+  box-shadow: inset 0 -3px 0 var(--zk-cell-edge);
+  color: #ffffff;
   font-family: Onest, sans-serif;
   font-size: clamp(18px, min(3.3vw, 7.5vh), 56px);
   font-weight: 900;
@@ -756,13 +756,49 @@ body.zk-security-lock .zk-team-list-stage {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zk-value-cell[data-level="1"] {
+  --zk-level: var(--zk-level-1);
+}
+
+.zk-value-cell[data-level="2"] {
+  --zk-level: var(--zk-level-2);
+}
+
+.zk-value-cell[data-level="3"] {
+  --zk-level: var(--zk-level-3);
+}
+
+.zk-value-cell[data-level="4"] {
+  --zk-level: var(--zk-level-4);
+}
+
+.zk-value-cell[data-level="5"] {
+  --zk-level: var(--zk-level-5);
+}
+
+.zk-value-cell[data-level="6"] {
+  --zk-level: var(--zk-level-6);
+}
+
+.zk-value-cell[data-level="7"] {
+  --zk-level: var(--zk-level-7);
+}
+
+.zk-value-cell[data-level="8"] {
+  --zk-level: var(--zk-level-8);
 }
 
 .zk-value-cell:hover:not(.used):not(.empty) {
   transform: translateY(-2px);
-  filter: brightness(1.08);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 -3px 0 var(--zk-cell-edge), 0 12px 26px rgba(0, 0, 0, 0.36);
+}
+
+.zk-value-cell:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
 }
 
 /* Answered: the slot is held so the board never reflows, but nothing of the
@@ -776,6 +812,7 @@ body.zk-security-lock .zk-team-list-stage {
   cursor: default;
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(159, 192, 255, 0.16);
+  box-shadow: none;
 }
 
 .zk-board-empty {
@@ -1487,7 +1524,15 @@ body.zk-security-lock .zk-team-list-stage {
    exactly one set of values here. */
 :root {
   --zk-board-bg: linear-gradient(180deg, #091778 0%, #081367 100%);
-  --zk-cell-bg: linear-gradient(180deg, #0022ff 0%, #0026ff 100%);
+  --zk-level-1: #1f7480;
+  --zk-level-2: #8561b3;
+  --zk-level-3: #8f6610;
+  --zk-level-4: #b0506b;
+  --zk-level-5: #35703f;
+  --zk-level-6: #3d5f96;
+  --zk-level-7: #9c4f2c;
+  --zk-level-8: #5d6776;
+  --zk-cell-edge: rgba(0, 0, 0, 0.18);
   --zk-dialog-title: #e7efff;
   --zk-dialog-accent: var(--zk-warning);
   --zk-dialog-divider: rgba(159, 192, 255, 0.2);
@@ -1644,4 +1689,254 @@ body.zk-security-lock .zk-team-list-stage {
   margin: 0;
   overflow-wrap: anywhere;
   text-align: center;
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  :root {
+    --gpt-height: 44px;
+  }
+
+  .view-controls {
+    --gvc-offset-inline: max(8px, env(safe-area-inset-left));
+    --gvc-offset-bottom: max(6px, env(safe-area-inset-bottom), var(--gvc-consent-clearance));
+  }
+
+  .zk-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / clamp(136px, 21vw, 196px) minmax(0, 1fr);
+    gap: 8px;
+    padding:
+      6px
+      max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom), var(--gvc-consent-clearance))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  .zk-team-stage {
+    align-self: start;
+    max-height: calc(100% - var(--gvc-size) - 6px);
+    margin: 0;
+    padding: 5px;
+  }
+
+  .zk-team-list-stage {
+    flex-flow: column nowrap;
+    justify-content: flex-start;
+    gap: 5px;
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .zk-team-card {
+    flex: none;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+    max-width: none;
+    padding: 5px;
+  }
+
+  .zk-team-item.active {
+    transform: none;
+  }
+
+  .zk-team-head,
+  .zk-team-body {
+    display: contents;
+  }
+
+  .zk-team-active-flag {
+    display: none;
+  }
+
+  .zk-team-card .zk-team-name {
+    flex: 999 1 76px;
+    width: auto;
+    font-size: clamp(14px, var(--zk-team-name-size), 16px);
+    line-height: 1.3;
+    text-align: start;
+  }
+
+  .zk-team-card .zk-team-name:lang(ru) {
+    flex-basis: 92px;
+  }
+
+  .zk-team-card .zk-team-score {
+    flex: 1 0 auto;
+    padding: 2px 6px 0;
+    font-size: 18px;
+  }
+
+  .zk-team-tools {
+    flex: 1 0 100%;
+    gap: 5px;
+    padding: 0;
+  }
+
+  .zk-team-op {
+    flex: 1;
+    border-radius: 10px;
+  }
+
+  .zk-board {
+    padding: 6px;
+    border-radius: var(--zk-radius-lg);
+  }
+
+  .zk-grid-scroll {
+    container-type: size;
+    overflow: hidden;
+  }
+
+  .zk-grid {
+    grid-template-columns: repeat(var(--zk-cols), minmax(0, 1fr));
+    grid-template-rows: auto repeat(var(--zk-rows), minmax(0, 1fr));
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .zk-category-cell {
+    min-height: 0;
+    padding: 2px 0;
+    font-size: clamp(11px, 1.6vw, 15px);
+    line-height: 1.2;
+  }
+
+  .zk-category-name {
+    display: -webkit-box;
+    padding: 0 4px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .zk-value-cell {
+    font-size: clamp(16px, calc(48cqh / var(--zk-rows)), 28px);
+    line-height: 1;
+    border-radius: 9px;
+  }
+
+  #questionModal {
+    padding: 6px;
+  }
+
+  #questionModal .zk-modal-card {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 12px);
+    max-height: none;
+    padding: 8px 12px 0;
+  }
+
+  #questionModal .zk-modal-card > * {
+    flex: none;
+  }
+
+  #questionModal .zk-modal-close {
+    top: 6px;
+    right: 6px;
+  }
+
+  #questionModal .zk-modal-meta {
+    flex-wrap: nowrap;
+    min-height: 36px;
+    margin-bottom: 6px;
+  }
+
+  #questionModal .zk-meta-chip {
+    flex: none;
+  }
+
+  #questionModal .zk-meta-chip:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  #modalQuestionIndex {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #modalQuestionTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #questionModal .zk-question-content {
+    flex: 1 0 auto;
+    min-height: 0;
+    padding: 8px 12px;
+  }
+
+  #questionModal .zk-question-content:has(img) {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 90px;
+    padding: 4px 12px;
+  }
+
+  #questionModal .zk-question-content img {
+    max-height: 100%;
+  }
+
+  #questionModal .zk-caption {
+    margin-top: 4px;
+    font-size: 16px;
+  }
+
+  #questionModal .zk-answer-wrap {
+    margin-top: 8px;
+  }
+
+  #questionModal .zk-answer {
+    padding: 6px 12px;
+  }
+
+  #questionModal .zk-answer h4 {
+    margin-bottom: 2px;
+  }
+
+  #questionModal .zk-answer-wrap:has(#answerBlock[hidden]),
+  #questionModal .zk-modal-actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -12px;
+    padding: 8px 12px;
+    background: #0d2c6e;
+  }
+
+  #questionModal .zk-modal-actions:not(:has(button:not([hidden]))) {
+    display: none;
+  }
+
+  @media (max-height: 340px) {
+    .zk-category-name {
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  @media (max-height: 240px) {
+    #settingsModal {
+      padding: 4px;
+    }
+
+    #settingsModal .zk-modal-card-settings {
+      display: block;
+      max-height: calc(100dvh - 8px);
+      overflow-y: auto;
+      scroll-padding-block: 24px;
+    }
+
+    #settingsModal .zk-settings-body {
+      overflow: visible;
+    }
+  }
 }
