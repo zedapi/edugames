@@ -287,6 +287,7 @@ const measureQuestion = (page) => page.evaluate(() => {
         image: image && {
             height: box(image).height,
             ratio: box(image).width / box(image).height,
+            shape: (box(image).width - 2 * parseFloat(getComputedStyle(image).borderTopWidth)) / (box(image).height - 2 * parseFloat(getComputedStyle(image).borderTopWidth)),
             inside: box(image).top >= frame.top && box(image).bottom <= frame.bottom && box(image).left >= frame.left && box(image).right <= frame.right,
             room: frame.height - box(image).height,
         },
@@ -337,6 +338,34 @@ for (const [name, question] of Object.entries(QUESTIONS)) {
             await page.locator('#markCorrectBtn').click();
             await page.locator('button.zk-value-cell:not(.used)').click();
             expect((await measureQuestion(page)).top, at).toBe(0);
+        }
+    });
+}
+
+for (const [name, width, height] of [['very wide', 2400, 240], ['very small', 120, 80], ['very tall', 300, 2400]]) {
+    test(`question: a ${name} picture leaves the next button on the screen`, async ({ page }) => {
+        for (const caption of [0, 90]) {
+            const imageUrl = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#9cb9ff"/></svg>`)}`;
+
+            for (const size of [[568, 320], [667, 375], [740, 360], [844, 390], [877, 411]]) {
+                await resize(page, size);
+                await open(page, { size, set: { columns: 1, rows: 2, names: [NAMES[0]], question: { ...picture(caption), imageUrl } } });
+                const at = `${size.join('x')}, caption ${caption}`;
+
+                await page.locator('button.zk-value-cell').first().click();
+                await expect(page.locator('#questionModal')).toBeVisible();
+                await page.waitForTimeout(260);
+
+                expect(await topmost(page.locator('#revealAnswerBtn')), at).toEqual([]);
+                const { image, slack } = await measureQuestion(page);
+                expect(slack, at).toBe(0);
+                expect(image.inside, at).toBe(true);
+                expect(Math.abs(image.shape / (width / height) - 1), at).toBeLessThan(0.02);
+
+                await page.locator('#revealAnswerBtn').click();
+                expect(await topmost(page.locator('#markCorrectBtn, #markWrongBtn')), at).toEqual([]);
+                expect((await measureQuestion(page)).line, at).toBe(true);
+            }
         }
     });
 }
