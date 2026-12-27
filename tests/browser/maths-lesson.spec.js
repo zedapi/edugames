@@ -194,6 +194,14 @@ for (const lesson of ['remainder', 'charts']) {
         expect(await page.locator('.app-shell-main').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
         const tallest = await page.locator('.maths-img').evaluateAll((images) => Math.max(...images.map((image) => image.getBoundingClientRect().height)));
         expect(tallest).toBeLessThanOrEqual((12 / 2.54) * 96);
+        await loadPictures(page);
+        const mistake = await page.locator('#xato .maths-img').evaluate((image) => ({
+            height: image.getBoundingClientRect().height,
+            stretch: Math.abs(image.clientWidth / image.clientHeight - image.naturalWidth / image.naturalHeight),
+        }));
+        expect(mistake.height).toBeGreaterThan((6 / 2.54) * 96);
+        expect(mistake.height).toBeLessThanOrEqual((6.8 / 2.54) * 96 + 0.5);
+        expect(mistake.stretch).toBeLessThan(0.05);
     });
 }
 

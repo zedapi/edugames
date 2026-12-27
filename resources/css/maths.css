@@ -741,6 +741,10 @@
         margin-inline: auto;
     }
 
+    #xato .maths-img {
+        max-height: 6.8cm;
+    }
+
     .maths-caption {
         color: #000;
     }
