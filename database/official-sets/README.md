@@ -60,7 +60,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 
 - `php scripts/build-math-sets.php` writes the files. With `--check` it writes nothing and exits non-zero naming every differing, missing or extra `math-uz-g[1-5]-*.json`.
 - The seed is fixed. `tests/Feature/MathSetAnswersTest.php` works out every answer again without the generator.
-- The calculations printed with answers on the lesson pages are reserved and appear in none of these 11 sets.
+- The calculations the generator reserves for the lesson pages appear in none of these 11 sets, and a lesson shares no calculation with the set its own button opens (`tests/Feature/MathsContentFilesTest.php`).
 - The 15 grade sets, these 11 and the four picture sets `math-uz-picture-cross-ten`, `-times`, `-remainder` and `-long-division`, are never imported by directory. Import each alone, with `--only-new`: it refuses anything but the creation of one new set, and with `--apply` it needs `--digest`, the digest of the approved plan.
 - The digest covers the bytes of the set file, with `level`, `ranked` and `indexed`, and the bytes of its cover and pictures. It holds no database id, so one value holds on every host.
 - On the machine where the owner's approved version is looked at, the dry run prints the digest as `Digest: <64 hex characters>`:

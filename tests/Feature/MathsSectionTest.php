@@ -423,9 +423,14 @@ it('links the published lessons from the Uzbek maths game page only', function (
         ->assertSee('href="'.$published.'"', false)
         ->assertSee('Sarlavha birinchi')
         ->assertSee(__('maths.lessons', [], 'uz'))
+        ->assertSee('id="demoAboutLessonsTitle"', false)
+        ->assertViewHas('demoAboutI18n', fn (array $texts): bool => $texts['ru']['demoAboutLessonsTitle'] === __('maths.lessons', [], 'ru'))
         ->assertDontSee('href="'.$draft.'"', false);
+
+    $this->get('/uz/games/tug-of-war/chemistry')->assertOk()
+        ->assertDontSee('/matematika/birinchi', false);
 
     $this->get('/en/games/tug-of-war/math')->assertOk()
         ->assertDontSee('/matematika/birinchi', false)
-        ->assertDontSee(__('maths.lessons', [], 'en'));
+        ->assertDontSee('id="demoAboutLessonsTitle"', false);
 });

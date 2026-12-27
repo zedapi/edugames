@@ -377,29 +377,33 @@ for (const lesson of ['remainder', 'charts']) {
     });
 }
 
-for (const lesson of ['remainder', 'charts']) {
-    test(`${lesson}: the bottom menu of a phone hides no focused control`, async ({ page }) => {
-        await page.addInitScript(() => window.localStorage.setItem('edugames:cookie-consent',
-            JSON.stringify({ version: '9999-12-31', analytics: true, decidedAt: '2026-12-25T00:00:00.000Z' })));
+for (const [lesson, cover] of [['remainder', '.mobile-bottom-nav'], ['charts', '.mobile-bottom-nav'], ['charts', '#cookieConsentBanner']]) {
+    test(`${lesson}: ${cover} of a phone hides no focused control`, async ({ page }) => {
+        const answered = cover === '.mobile-bottom-nav';
 
-        for (const [width, height] of [[390, 844], [360, 740]]) {
+        if (answered) {
+            await page.addInitScript(() => window.localStorage.setItem('edugames:cookie-consent',
+                JSON.stringify({ version: '9999-12-31', analytics: true, decidedAt: '2026-12-25T00:00:00.000Z' })));
+        }
+
+        for (const [width, height] of [[390, 844], [360, 640]]) {
             await open(page, lesson, [width, height]);
             await loadPictures(page);
-            await expect(page.locator('#cookieConsentBanner')).toBeHidden();
+            await expect(page.locator('#cookieConsentBanner')).toBeVisible({ visible: ! answered });
             await expect(page.locator('.mobile-bottom-nav')).toBeVisible();
             const hidden = [];
             let stops = 0;
 
             for (let press = 0; press < 200; press += 1) {
                 await page.keyboard.press('Tab');
-                const stop = await page.evaluate(() => {
+                const stop = await page.evaluate((selector) => {
                     const focused = document.activeElement;
 
                     return focused.closest('.maths-page') && {
                         name: focused.textContent.trim().slice(0, 40),
-                        below: focused.getBoundingClientRect().bottom - document.querySelector('.mobile-bottom-nav').getBoundingClientRect().top,
+                        below: focused.getBoundingClientRect().bottom - document.querySelector(selector).getBoundingClientRect().top,
                     };
-                });
+                }, cover);
 
                 if (stop) {
                     stops += 1;

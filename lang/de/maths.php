@@ -18,7 +18,7 @@ return [
     'hint' => 'Tipp',
     'table_numbers' => 'Zahlen in einer Tabelle ansehen',
     'play' => 'Im Spiel üben',
-    'play_text' => 'Zwei Teams spielen an einem Bildschirm.',
+    'play_text' => 'Die Teams spielen an einem Bildschirm.',
     'game' => [
         'general' => 'Allgemeines Mathespiel',
     ],

@@ -30,7 +30,7 @@
     },
     "caption": "O'qda 0, 2, 4, 6, 8, 10 yozilgan. Demak, bitta bo'linma — 2 ta kitob."
   },
-  "note": "Ba'zi diagrammalarda hamma son yozilmaydi. Shunda qo'shni sonlar farqini ular orasidagi bo'linmalar soniga bo'ling. Masalan, 0 bilan 10 orasida 5 ta bo'linma bo'lsa, bittasi: `10 : 5 = 2`.",
+  "note": "Ba'zi diagrammalarda hamma son yozilmaydi. Shunda o'qda yozilgan ikki qo'shni sonning farqini ular orasidagi bo'linmalar soniga bo'ling. Masalan, 0 bilan 10 orasida 5 ta bo'linma bo'lsa, bittasi: `10 : 5 = 2`.",
   "example": {
     "task": "2-guruh 1-guruhdan nechta ko'p kitob oldi?",
     "steps": [

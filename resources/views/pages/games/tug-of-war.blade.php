@@ -349,7 +349,7 @@
                         @endif
 
                         @if (($mathsLessons ?? []) !== [])
-                            <h3 class="demo-about__title">{{ __('maths.lessons') }}</h3>
+                            <h3 id="demoAboutLessonsTitle" class="demo-about__title">{{ __('maths.lessons') }}</h3>
                             <ul class="demo-about__list">
                                 @foreach ($mathsLessons as $mathsLesson)
                                     <li class="demo-about__item">

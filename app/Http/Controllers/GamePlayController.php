@@ -1396,6 +1396,7 @@ class GamePlayController extends Controller
                 $dictionaries[$locale]['demoAboutHowTitle'] = (string) trans('games.demo_about.how_title', [], $locale);
                 $dictionaries[$locale]['demoAboutHow'] = (string) trans('games.demo_about.how', [], $locale);
                 $dictionaries[$locale]['demoAboutGuest'] = (string) trans('games.demo_about.guest', [], $locale);
+                $dictionaries[$locale]['demoAboutLessonsTitle'] = (string) trans('maths.lessons', [], $locale);
             } else {
                 $dictionaries[$locale]['page'] = $this->tugOfWarDemoPageI18n((string) $demo['title'], $locale);
             }
