@@ -1,5 +1,5 @@
 const BLUE = '#2340e6';
-const ORANGE = '#c2540a';
+const ORANGE = '#b54708';
 const VIOLET = '#6d28d9';
 const RED = '#d92d20';
 
@@ -167,19 +167,36 @@ export const topicScenes = ({ INK, OBJECTS, box, cross, text, thing }) => {
             const max = step * (count + 1);
             const right = (size) => 468 - wide(max, size) / 2;
             const spacing = (size) => ((right(size) - 30) * step) / max;
+            const narrow = (size, gap) => spacing(size) < wide(max, size) + gap;
             let size = 58;
-            while (size > 34 && spacing(size) < wide(max, size) + (rest ? 18 : 10)) {
+            while (size > 44 && narrow(size, rest ? 18 : 10)) {
                 size -= 1;
             }
+            while (size > 34 && narrow(size, rest ? 14 : 10)) {
+                size -= 1;
+            }
+            const thin = size < 44;
+            size = thin ? 46 : size;
             const at = (value) => 30 + (value * (right(size) - 30)) / max;
             const pitch = spacing(size);
             const over = pitch >= 72 ? Math.min(54, Math.floor((pitch - (rest ? 24 : 8)) / wide(`+${step}`, 1))) : 54;
             const y = rest ? 182 : 196;
             const last = step * count;
             const secret = hide === 'end' || hide === 'last';
-            const labels = Array.from({ length: count + 2 }, (_, i) => i * step).map((value) => slot(value === last ? 'end' : `at${value}`, value === last && secret
-                ? hidden(at(value), y + 42, size * 1.1, Math.min(size * 1.1, 50), size)
-                : text(at(value), y + 42, value, size))).join('');
+            const place = (i) => at(i * step);
+            const apart = (i, k) => Math.abs(place(i) - place(k)) >= (wide(i * step, size) + wide(k * step, size)) / 2 + 8;
+            const shown = thin ? [0, 1, count] : Array.from({ length: count + 2 }, (_, i) => i);
+            for (let i = 2; thin && i < count; i += 2) {
+                if (shown.every((k) => apart(i, k))) {
+                    shown.push(i);
+                }
+            }
+            const labels = shown.sort((a, b) => a - b).map((i) => {
+                const value = i * step;
+                return slot(value === last ? 'end' : `at${value}`, value === last && secret
+                    ? hidden(place(i), y + 42, size * 1.1, Math.min(size * 1.1, 50), size)
+                    : text(place(i), y + 42, value, size));
+            }).join('');
             const h = rest ? 56 : 80;
             const arcs = Array.from({ length: count }, (_, i) => {
                 const [a, b] = [at(i * step), at((i + 1) * step)];

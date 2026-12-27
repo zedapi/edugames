@@ -2449,6 +2449,36 @@ it('refuses the approved digest once a picture changed under an unchanged file',
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 });
 
+it('refuses the approved digest once only the bytes of the cover changed', function (): void {
+    Storage::fake('local');
+    $cover = writeOfficialCover($this->setsDir);
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1', ['cover' => $cover]));
+    $file = $this->setsDir.'/en-vocab-animals-a1.json';
+    $options = mathSetNewOptions($file);
+    $json = File::get($file);
+    File::copy(base_path('database/official-sets/covers/math-board-operations-1.webp'), $this->setsDir.'/'.$cover);
+
+    [$status, $output] = mathSetImport($file, $options);
+
+    expect(File::get($file))->toBe($json)
+        ->and($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0)
+        ->and(MediaAsset::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('refuses a wrong digest in a dry run with the only-new option', function (): void {
+    writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
+
+    [$status, $output] = mathSetImport($this->setsDir.'/en-vocab-animals-a1.json', ['--only-new' => true, '--digest' => str_repeat('0', 64)]);
+
+    expect($status)->toBe(1, $output)
+        ->and($output)->toContain('does not match the expected digest')
+        ->and($output)->not->toContain('Digest:')
+        ->and(officialSetsFor($this->owner))->toHaveCount(0);
+});
+
 it('refuses the approved digest once a published flag changed', function (array $change): void {
     writeOfficialSet($this->setsDir, officialSet('en-vocab-animals-a1'));
     $file = $this->setsDir.'/en-vocab-animals-a1.json';

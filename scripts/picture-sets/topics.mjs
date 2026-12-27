@@ -116,7 +116,7 @@ export const TOPICS = [
             corner(735, 5, 2, 'n1', 35, "735 : 5 misolida 23 dan 20 ni ayirib, 5 ni tushirdik. Endi qaysi sonni bo'lamiz?", [15, 25, 30]),
             corner(735, 5, 2, 'q2', 7, "735 : 5 misolida 35 ni 5 ga bo'lamiz. Bo'linmaning oxirgi raqami qaysi?", [5, 6, 8]),
             corner(852, 6, 0, 'q0', 1, "852 : 6 misolida 8 ichida nechta to'liq 6 bor?", [2, 3, 8]),
-            corner(72, 4, 2, 'n1', 0, "72 : 4 misolida oxirida 32 dan 32 ni ayirdik. Qoldiq nechaga teng?", [1, 2, 4]),
+            corner(72, 4, 2, 'n1', 0, "72 : 4 misolining oxirida 32 dan 32 ni ayirdik. Qoldiq nechaga teng?", [1, 2, 4]),
             corner(312, 4, 0, 'q0', 7, "312 : 4 misolida 3 soni 4 dan kichik, shuning uchun 31 ni olamiz. Birinchi raqam qaysi?", [5, 6, 8]),
             corner(312, 4, 1, 'm0', 28, "312 : 4 misolida bo'linmaga 7 yozdik. 31 dan qaysi sonni ayiramiz?", [24, 30, 32]),
             corner(416, 4, 1, 'q1', 0, "416 : 4 misolida 1 soni 4 dan kichik. Bo'linmaga qaysi raqamni yozamiz?", [1, 4, 6]),

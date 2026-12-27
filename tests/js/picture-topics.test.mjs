@@ -161,7 +161,7 @@ const SOLVERS = {
         return { scene: [thing, all, each], answer };
     },
     corner(prompt) {
-        const [, all, by, told] = prompt.match(/^(\d+) : (\d+)(?: misolida| = \d+ \(qold\. \?\)\.) (.+)$/);
+        const [, all, by, told] = prompt.match(/^(\d+) : (\d+)(?: misolida| misolining| = \d+ \(qold\. \?\)\.) (.+)$/);
         const steps = division(Number(all), Number(by));
         const found = (test) => {
             const i = steps.findIndex(test);
