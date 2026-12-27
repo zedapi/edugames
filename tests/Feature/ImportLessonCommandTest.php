@@ -69,7 +69,7 @@ function importLesson(string $contents): Lesson
 
     expect($code)->toBe(0)->and($output)->toContain('Imported: ');
 
-    return Lesson::query()->where('source', InventedLesson::SOURCE)->sole();
+    return Lesson::query()->where('source', json_decode($contents, true)['source'])->sole();
 }
 
 function lessonGame(array $values = [], array $prompts = []): ContentSet
@@ -333,6 +333,260 @@ it('refuses a broken lesson and writes nothing', function (Closure $break, strin
     'lone backtick' => [fn (array &$l) => $l['slides'][3]['notes'] = 'Bir ` ikki', 'slides.3.notes: a backtick has no pair'],
 
     'unknown article' => [fn (array &$l) => $l['article'] = 'boshqa-mavzu', 'article: boshqa-mavzu is not in the maths content'],
+]);
+
+it('refuses words in a maths lesson and writes nothing', function (Closure $break, string $problem): void {
+    [$code, $output] = runLessonImport(InventedLesson::json($break), ['--apply' => true, '--digest' => str_repeat('0', 64)]);
+
+    expect($output)->toContain('  - '.$problem."\n")->not->toContain('Digest: ')
+        ->and($code)->toBe(1)
+        ->and(Lesson::query()->count())->toBe(0);
+})->with([
+    'passage' => [fn (array &$l) => $l['slides'][3] = InventedLesson::languageLesson()['slides'][1], 'slides.3.kind: passage is allowed only in a language lesson'],
+    'example beside math on a rule' => [fn (array &$l) => $l['slides'][3]['example'] = 'quti', 'slides.3.example: is allowed only in a language lesson'],
+    'example in a step' => [fn (array &$l) => $l['slides'][4]['steps'][0]['example'] = 'quti', 'slides.4.steps.0.example: is allowed only in a language lesson'],
+    'proof' => [fn (array &$l) => $l['slides'][5]['proof'] = ['slide' => 'sinov-muqova', 'line' => 1], 'slides.5.proof: is allowed only in a language lesson'],
+    'rule without math' => [function (array &$l): void {
+        unset($l['slides'][3]['math']);
+    }, 'slides.3.math: is missing'],
+    'question longer than a maths question' => [fn (array &$l) => $l['slides'][6]['text'] = str_repeat('a', 61), 'slides.6.text: must be 3 to 60 characters, has 61'],
+    'option longer than a maths option' => [fn (array &$l) => $l['slides'][6]['options'][0]['text'] = str_repeat('a', 21), 'slides.6.options.0.text: must be 1 to 20 characters, has 21'],
+    'mistake longer than a calculation' => [fn (array &$l) => $l['slides'][7]['wrong'] = str_repeat('a', 29), 'slides.7.wrong: must be 3 to 28 characters, has 29'],
+    'mistake in words' => [fn (array &$l) => $l['slides'][7]['wrong'] = 'quti', 'slides.7.wrong: must hold one of =, < or >'],
+    'answer longer than a calculation' => [fn (array &$l) => $l['slides'][8]['items'][0]['answer'] = str_repeat('a', 29), 'slides.8.items.0.answer: must be 3 to 28 characters, has 29'],
+    'answer in words' => [fn (array &$l) => $l['slides'][8]['items'][1]['answer'] = 'quti', 'slides.8.items.1.answer: must hold one of =, < or >'],
+    'homework longer than a calculation' => [fn (array &$l) => $l['slides'][11]['homework'][0] = str_repeat('a', 21), 'slides.11.homework.0: must be 3 to 20 characters, has 21'],
+    'sort in place of practice' => [fn (array &$l) => $l['slides'][8] = InventedLesson::languageLesson()['slides'][8], 'slides: at least one practice is needed'],
+    'wrong sum in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = 5`'], ['text' => '`5 · 2 = 10`'], ['text' => '`10 − 1 = 9`']]], "slides.9.items.0.text: '2 + 2 = 5' is not true"],
+    'open question in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = ?`'], ['text' => 'ikki'], ['text' => 'uch']]], "slides.9.items.0.text: '2 + 2 = ?' may not hold ? here"],
+]);
+
+it('accepts a sort and walnuts in a maths lesson and lists the sort for a person', function (): void {
+    $contents = InventedLesson::json(function (array &$l): void {
+        $l['slides'][1]['scene']['item'] = 'walnut';
+        $l['slides'][2]['scene']['item'] = 'walnut';
+        $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][7], 'section' => 2];
+    });
+    [$code, $output] = runLessonImport($contents);
+
+    expect($output)->toContain("A person must check the sort: sinov-savat: Narsa: quti, qalam; Rang: ko'k, yashil\n")
+        ->toContain('A person must check the quiz: '.InventedLesson::UNCHECKED."\n")
+        ->not->toContain('quiz: sinov-savol')
+        ->not->toContain('mistake: ')
+        ->not->toContain('practice: ')
+        ->and($code)->toBe(0)
+        ->and(importLesson($contents)->slides_count)->toBe(12);
+});
+
+it('compares the sums of a sort with the game set', function (): void {
+    lessonGame(prompts: ['45 + 38 = ?']);
+    [$code, $output] = runLessonImport(InventedLesson::json(fn (array &$l) => $l['slides'][9] = [
+        ...InventedLesson::languageLesson()['slides'][9],
+        'items' => [['text' => '`45 + 38 = 83`'], ['text' => 'ikki'], ['text' => 'uch']],
+    ]));
+
+    expect($output)->toContain('  - slides.10.game: sinov-toplam repeats 45+38 from the lesson')->and($code)->toBe(1);
+});
+
+it('stores a language lesson as a draft and lists every answer for a person', function (string $code, string $slug): void {
+    $subject = EducationSubject::query()->updateOrCreate(['slug' => $slug], ['code' => $code, 'name' => 'Sinov']);
+    $break = fn (array &$l) => $l['subject'] = $code;
+    $contents = InventedLesson::languageLessonJson($break);
+    [$exit, $output] = runLessonImport($contents);
+    preg_match_all('/^A person must check the (.+)$/m', $output, $listed);
+
+    expect($exit)->toBe(0)
+        ->and($output)->not->toContain('Warning')
+        ->and($listed[1])->toBe([
+            "quiz: sinov-savol: osmon rangiga o'xshash ko'k (in the text: Stolda ko'k quti turibdi.)",
+            "mistake: sinov-xato: Qutida to'rtta qalam bor ekan. (wrong: Qutida beshta qalam bor ekan.)",
+            "sort: sinov-savat: Narsa: quti, qalam; Rang: ko'k, yashil",
+            'sort: sinov-juft: quti – qutilar; stol – stollar; gap – gaplar',
+            'sort: sinov-tartib: stol; quti; qalam',
+            "practice: sinov-mashq: Qutida to'rtta qalam bor.; Stolda.",
+        ])
+        ->and(Lesson::query()->count())->toBe(0);
+
+    $lesson = importLesson($contents);
+
+    expect($lesson->subject_id)->toBe($subject->getKey())
+        ->and($lesson->article)->toBeNull()
+        ->and($lesson->status)->toBe(Lesson::STATUS_DRAFT)
+        ->and($lesson->document)->toBe(InventedLesson::languageLesson($break));
+})->with([['ona_tili', 'ona-tili'], ['oqish_savodxonligi', 'oqish-savodxonligi']]);
+
+it('prints an answer as it stands in the file', function (): void {
+    [$code, $output] = runLessonImport(InventedLesson::languageLessonJson(fn (array &$l) => $l['slides'][9]['items'][0]['text'] = '<info>stol</info>'));
+
+    expect($output)->toContain('A person must check the sort: sinov-tartib: <info>stol</info>; quti; qalam')->and($code)->toBe(1);
+});
+
+it('refuses a language subject the site does not hold', function (string $subject): void {
+    EducationSubject::query()->where('code', $subject)->update(['code' => 'boshqa']);
+    [$code, $output] = runLessonImport(InventedLesson::languageLessonJson(fn (array &$l) => $l['subject'] = $subject));
+
+    expect($output)->toContain("  - subject: {$subject} must match exactly one subject")->and($code)->toBe(1);
+})->with(['ona_tili', 'oqish_savodxonligi']);
+
+it('accepts a language lesson at its limits', function (Closure $change): void {
+    EducationSubject::query()->updateOrCreate(['slug' => 'oqish-savodxonligi'], ['code' => 'oqish_savodxonligi', 'name' => 'Sinov']);
+    [$code, $output] = runLessonImport(InventedLesson::languageLessonJson($change));
+
+    expect($output)->toContain('Digest: ')->and($code)->toBe(0);
+})->with([
+    'longest words' => [function (array &$l): void {
+        $l['slides'][1]['lines'][0] = str_repeat('a', 110);
+        $l['slides'][3]['example'] = str_repeat('a', 40);
+        $l['slides'][4]['steps'][1]['example'] = str_repeat('a', 32);
+        $l['slides'][5]['text'] = str_repeat('a', 80);
+        $l['slides'][5]['options'][0]['text'] = str_repeat('a', 32);
+        $l['slides'][6]['wrong'] = str_repeat('a', 40);
+        $l['slides'][6]['right'] = str_repeat('b', 40);
+        $l['slides'][7]['text'] = str_repeat('a', 60);
+        $l['slides'][7]['why'] = str_repeat('a', 100);
+        $l['slides'][7]['baskets'][0] = str_repeat('a', 18);
+        $l['slides'][7]['items'][0]['text'] = str_repeat('a', 40);
+        $l['slides'][8]['items'][0] = ['text' => str_repeat('a', 40), 'match' => str_repeat('b', 40)];
+        $l['slides'][9]['items'][0]['text'] = str_repeat('a', 40);
+        $l['slides'][10]['items'][0]['answer'] = str_repeat('a', 60);
+        $l['slides'][12]['homework'][0] = str_repeat('a', 60);
+    }],
+    'shortest words' => [function (array &$l): void {
+        $l['slides'][6]['wrong'] = 'a';
+        $l['slides'][6]['right'] = 'b';
+        $l['slides'][10]['items'][0]['answer'] = 'a';
+    }],
+    'most entries' => [function (array &$l): void {
+        $l['slides'][1]['lines'] = array_fill(0, 7, 'Quti turibdi.');
+        $l['slides'][5]['proof']['line'] = 7;
+        $l['slides'][7]['baskets'][] = 'Son';
+        $l['slides'][7]['items'] = array_map(fn (int $n): array => ['text' => 'narsa '.$n, 'to' => $n % 3], range(1, 8));
+        $l['slides'][8]['items'] = array_map(fn (int $n): array => ['text' => 'chap '.$n, 'match' => "o'ng ".$n], range(1, 5));
+        $l['slides'][9]['items'] = array_map(fn (int $n): array => ['text' => 'narsa '.$n], range(1, 6));
+    }],
+    'a sort without a practice' => [function (array &$l): void {
+        array_splice($l['slides'], 10, 1);
+    }],
+    'a practice without a sort' => [function (array &$l): void {
+        array_splice($l['slides'], 7, 3);
+    }],
+    'an initial and a quoted sentence in one line' => [fn (array &$l) => $l['slides'][1]['lines'] = ['Matnni A. Sinovchi yozdi.', '«Kel! Qutini och», dedi u.']],
+    'a proof whose slide id holds numbers' => [function (array &$l): void {
+        $l['slides'][1]['id'] = $l['slides'][5]['proof']['slide'] = 'matn-1-2';
+    }],
+    'a dash that is not a word' => [fn (array &$l) => $l['slides'][1]['lines'] = [str_repeat('a ', 38).'– a', 'quti –', '– – –']],
+]);
+
+it('caps the words of a passage by grade', function (int $grade, int $most): void {
+    EducationSubject::query()->updateOrCreate(['slug' => 'oqish-savodxonligi'], ['code' => 'oqish_savodxonligi', 'name' => 'Sinov']);
+    $with = fn (int $words): string => InventedLesson::languageLessonJson(function (array &$l) use ($grade, $words): void {
+        $l['grade'] = $grade;
+        $l['slides'][1]['lines'] = array_map(fn (array $line): string => implode(' ', $line), array_chunk(array_fill(0, $words, 'soz'), 20));
+    });
+
+    [$code, $output] = runLessonImport($with($most));
+    [$refused, $refusal] = runLessonImport($with($most + 1));
+
+    expect($output)->toContain('Digest: ')->and($code)->toBe(0)
+        ->and($refusal)->toContain("  - slides.1.lines: must hold at most {$most} words in grade {$grade}, has ".($most + 1))->and($refused)->toBe(1);
+})->with([[1, 25], [2, 40], [3, 55], [4, 70], [5, 90], [11, 90]]);
+
+it('refuses a broken language lesson and writes nothing', function (Closure $break, string $problem): void {
+    EducationSubject::query()->updateOrCreate(['slug' => 'oqish-savodxonligi'], ['code' => 'oqish_savodxonligi', 'name' => 'Sinov']);
+    [$code, $output] = runLessonImport(InventedLesson::languageLessonJson($break), ['--apply' => true, '--digest' => str_repeat('0', 64)]);
+
+    expect($output)->toContain('  - '.$problem."\n")->not->toContain('Digest: ')
+        ->and($code)->toBe(1)
+        ->and(Lesson::query()->count())->toBe(0);
+})->with([
+    'article' => [fn (array &$l) => $l['article'] = InventedLesson::ARTICLE, 'article: is allowed only in a maths lesson'],
+    'game' => [fn (array &$l) => $l['slides'][11] = InventedLesson::document()['slides'][10], 'slides.11.kind: game is allowed only in a maths lesson'],
+    'scene on think' => [fn (array &$l) => $l['slides'][11] += ['scene' => ['type' => 'pile', 'total' => 4, 'item' => 'apple'], 'alt' => "To'rtta olma"], 'slides.11.scene: is allowed only in a maths lesson'],
+    'scene on explain' => [fn (array &$l) => $l['slides'][2] += ['scene' => ['type' => 'groups', 'total' => 4, 'size' => 2, 'made' => 2], 'alt' => 'Ikkita guruh'], 'slides.2.scene: is allowed only in a maths lesson'],
+    'scene on steps' => [fn (array &$l) => $l['slides'][4] += ['scene' => ['type' => 'groups', 'total' => 4, 'size' => 2, 'made' => 2], 'alt' => 'Ikkita guruh'], 'slides.4.scene: is allowed only in a maths lesson'],
+    'scene on a mistake' => [fn (array &$l) => $l['slides'][6] += ['scene' => ['type' => 'groups', 'total' => 4, 'size' => 2, 'made' => 2], 'alt' => 'Ikkita guruh'], 'slides.6.scene: is allowed only in a maths lesson'],
+    'math on a rule' => [fn (array &$l) => $l['slides'][3]['math'] = '2 + 2 = 4', 'slides.3.math: is allowed only in a maths lesson'],
+    'rule without an example' => [function (array &$l): void {
+        unset($l['slides'][3]['example']);
+    }, 'slides.3.example: is missing'],
+    'example length' => [fn (array &$l) => $l['slides'][3]['example'] = str_repeat('a', 41), 'slides.3.example: must be 1 to 40 characters, has 41'],
+    'math in a step' => [fn (array &$l) => $l['slides'][4]['steps'][0]['math'] = '2 + 2 = 4', 'slides.4.steps.0.math: is allowed only in a maths lesson'],
+    'step example length' => [fn (array &$l) => $l['slides'][4]['steps'][1]['example'] = str_repeat('a', 33), 'slides.4.steps.1.example: must be 1 to 32 characters, has 33'],
+    'question length' => [fn (array &$l) => $l['slides'][5]['text'] = str_repeat('a', 81), 'slides.5.text: must be 3 to 80 characters, has 81'],
+    'option length' => [fn (array &$l) => $l['slides'][5]['options'][1]['text'] = str_repeat('a', 33), 'slides.5.options.1.text: must be 1 to 32 characters, has 33'],
+    'two right options' => [fn (array &$l) => $l['slides'][5]['options'][1]['correct'] = true, 'slides.5.options: exactly one must be correct, 2 are'],
+    'equal wrong and right' => [fn (array &$l) => $l['slides'][6]['wrong'] = $l['slides'][6]['right'], 'slides.6: wrong and right must differ'],
+    'wrong length' => [fn (array &$l) => $l['slides'][6]['wrong'] = str_repeat('a', 41), 'slides.6.wrong: must be 1 to 40 characters, has 41'],
+    'right length' => [fn (array &$l) => $l['slides'][6]['right'] = str_repeat('a', 41), 'slides.6.right: must be 1 to 40 characters, has 41'],
+    'answer length' => [fn (array &$l) => $l['slides'][10]['items'][0]['answer'] = str_repeat('a', 61), 'slides.10.items.0.answer: must be 1 to 60 characters, has 61'],
+    'homework length' => [fn (array &$l) => $l['slides'][12]['homework'][0] = str_repeat('a', 61), 'slides.12.homework.0: must be 3 to 60 characters, has 61'],
+    'no practice and no sort' => [function (array &$l): void {
+        array_splice($l['slides'], 7, 4);
+    }, 'slides: at least one practice or sort is needed'],
+    'no quiz' => [function (array &$l): void {
+        array_splice($l['slides'], 5, 1);
+    }, 'slides: at least one quiz is needed'],
+
+    'proof without a line' => [function (array &$l): void {
+        unset($l['slides'][5]['proof']['line']);
+    }, 'slides.5.proof.line: is missing'],
+    'proof slide form' => [fn (array &$l) => $l['slides'][5]['proof']['slide'] = 'Matn', 'slides.5.proof.slide: is not in the allowed form'],
+    'proof line zero' => [fn (array &$l) => $l['slides'][5]['proof']['line'] = 0, 'slides.5.proof.line: must be a whole number from 1 to 7'],
+    'proof line eight' => [fn (array &$l) => $l['slides'][5]['proof']['line'] = 8, 'slides.5.proof.line: must be a whole number from 1 to 7'],
+    'proof past the last line' => [fn (array &$l) => $l['slides'][5]['proof']['line'] = 4, 'slides.5.proof.line: sinov-matn has only 3 lines, not 4'],
+    'proof to nothing' => [fn (array &$l) => $l['slides'][5]['proof']['slide'] = 'sinov-boshqa', 'slides.5.proof.slide: sinov-boshqa is not an earlier passage'],
+    'proof to another kind' => [fn (array &$l) => $l['slides'][5]['proof']['slide'] = 'sinov-izoh', 'slides.5.proof.slide: sinov-izoh is not an earlier passage'],
+    'proof to a later passage' => [function (array &$l): void {
+        $passage = array_splice($l['slides'], 1, 1);
+        array_splice($l['slides'], 5, 0, [[...$passage[0], 'section' => 1]]);
+    }, 'slides.4.proof.slide: sinov-matn is not an earlier passage'],
+
+    'passage of one line' => [fn (array &$l) => $l['slides'][1]['lines'] = ['Quti turibdi.'], 'slides.1.lines: must hold 2 to 7 entries, has 1'],
+    'passage of eight lines' => [fn (array &$l) => $l['slides'][1]['lines'] = array_fill(0, 8, 'Quti turibdi.'), 'slides.1.lines: must hold 2 to 7 entries, has 8'],
+    'passage line length' => [fn (array &$l) => $l['slides'][1]['lines'][0] = str_repeat('a', 111), 'slides.1.lines.0: must be 3 to 110 characters, has 111'],
+    'two sentences in a line' => [fn (array &$l) => $l['slides'][1]['lines'][1] = 'Quti turibdi. Qalam ham bor.', 'slides.1.lines.1: must hold one sentence'],
+    'curly apostrophe in a passage' => [fn (array &$l) => $l['slides'][1]['lines'][0] = "Ko\u{2018}k quti turibdi.", 'slides.1.lines.0: only the plain apostrophe is allowed'],
+
+    'sort without a mode' => [function (array &$l): void {
+        unset($l['slides'][7]['mode']);
+    }, 'slides.7.mode: must be one of baskets, pairs, order'],
+    'unknown sort mode' => [fn (array &$l) => $l['slides'][7]['mode'] = 'drag', 'slides.7.mode: must be one of baskets, pairs, order'],
+    'sort text length' => [fn (array &$l) => $l['slides'][7]['text'] = str_repeat('a', 61), 'slides.7.text: must be 3 to 60 characters, has 61'],
+    'sort reason length' => [fn (array &$l) => $l['slides'][7]['why'] = str_repeat('a', 101), 'slides.7.why: must be 1 to 100 characters, has 101'],
+    'one basket' => [fn (array &$l) => $l['slides'][7]['baskets'] = ['Narsa'], 'slides.7.baskets: must hold 2 to 3 entries, has 1'],
+    'four baskets' => [fn (array &$l) => $l['slides'][7]['baskets'] = ['Bir', 'Ikki', 'Uch', "To'rt"], 'slides.7.baskets: must hold 2 to 3 entries, has 4'],
+    'basket name length' => [fn (array &$l) => $l['slides'][7]['baskets'][0] = str_repeat('a', 19), 'slides.7.baskets.0: must be 1 to 18 characters, has 19'],
+    'three basket items' => [function (array &$l): void {
+        array_pop($l['slides'][7]['items']);
+    }, 'slides.7.items: must hold 4 to 8 entries, has 3'],
+    'nine basket items' => [fn (array &$l) => $l['slides'][7]['items'] = array_fill(0, 9, ['text' => 'quti', 'to' => 0]), 'slides.7.items: must hold 4 to 8 entries, has 9'],
+    'basket item length' => [fn (array &$l) => $l['slides'][7]['items'][0]['text'] = str_repeat('a', 41), 'slides.7.items.0.text: must be 1 to 40 characters, has 41'],
+    'item without a basket' => [function (array &$l): void {
+        unset($l['slides'][7]['items'][0]['to']);
+    }, 'slides.7.items.0.to: is missing'],
+    'basket number as text' => [fn (array &$l) => $l['slides'][7]['items'][0]['to'] = '0', 'slides.7.items.0.to: must be a whole number from 0 to 2'],
+    'basket outside the list' => [fn (array &$l) => $l['slides'][7]['items'][2]['to'] = 2, 'slides.7.items.2.to: 2 is not in baskets'],
+    'empty basket' => [fn (array &$l) => $l['slides'][7]['baskets'][] = 'Son', 'slides.7.baskets.2: Son stays empty'],
+    'two pairs' => [function (array &$l): void {
+        array_pop($l['slides'][8]['items']);
+    }, 'slides.8.items: must hold 3 to 5 entries, has 2'],
+    'six pairs' => [fn (array &$l) => $l['slides'][8]['items'] = array_fill(0, 6, ['text' => 'quti', 'match' => 'qutilar']), 'slides.8.items: must hold 3 to 5 entries, has 6'],
+    'pair text length' => [fn (array &$l) => $l['slides'][8]['items'][0]['text'] = str_repeat('a', 41), 'slides.8.items.0.text: must be 1 to 40 characters, has 41'],
+    'pair match length' => [fn (array &$l) => $l['slides'][8]['items'][0]['match'] = str_repeat('a', 41), 'slides.8.items.0.match: must be 1 to 40 characters, has 41'],
+    'pair without a match' => [function (array &$l): void {
+        unset($l['slides'][8]['items'][0]['match']);
+    }, 'slides.8.items.0.match: is missing'],
+    'pairs with baskets' => [fn (array &$l) => $l['slides'][8]['baskets'] = ['Bir', 'Ikki'], 'slides.8.baskets: is unknown'],
+    'left text twice' => [fn (array &$l) => $l['slides'][8]['items'][2]['text'] = 'quti', "slides.8.items.2.text: 'quti' is used twice"],
+    'right text twice' => [fn (array &$l) => $l['slides'][8]['items'][2]['match'] = 'qutilar', "slides.8.items.2.match: 'qutilar' is used twice"],
+    'text in both columns' => [fn (array &$l) => $l['slides'][8]['items'][2]['match'] = 'quti', "slides.8.items.2.match: 'quti' is used twice"],
+    'two things in order' => [function (array &$l): void {
+        array_pop($l['slides'][9]['items']);
+    }, 'slides.9.items: must hold 3 to 6 entries, has 2'],
+    'seven things in order' => [fn (array &$l) => $l['slides'][9]['items'] = array_fill(0, 7, ['text' => 'quti']), 'slides.9.items: must hold 3 to 6 entries, has 7'],
+    'order item length' => [fn (array &$l) => $l['slides'][9]['items'][0]['text'] = str_repeat('a', 41), 'slides.9.items.0.text: must be 1 to 40 characters, has 41'],
+    'order text twice' => [fn (array &$l) => $l['slides'][9]['items'][2]['text'] = 'stol', "slides.9.items.2.text: 'stol' is used twice"],
+    'order with a basket' => [fn (array &$l) => $l['slides'][9]['items'][0]['to'] = 0, 'slides.9.items.0.to: is unknown'],
 ]);
 
 it('refuses a file that is not one JSON object', function (string $contents, string $problem): void {

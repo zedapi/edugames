@@ -64,7 +64,7 @@ class ImportLessonCommand extends Command
         }
 
         foreach ($plan['unchecked'] as $slide) {
-            $this->warn('A person must check the quiz: '.$slide);
+            $this->warn('A person must check the '.OutputFormatter::escape($slide));
         }
 
         if ($plan['digest'] === null) {

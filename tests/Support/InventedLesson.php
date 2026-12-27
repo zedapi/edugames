@@ -16,6 +16,10 @@ final class InventedLesson
 
     public const UNCHECKED = 'sinov-boshqa';
 
+    public const LANGUAGE_SOURCE = 'lesson-uz-g2-sinov-matni';
+
+    public const PASSAGE = 'sinov-matn';
+
     /**
      * @return array<string, mixed>
      */
@@ -101,6 +105,86 @@ final class InventedLesson
     public static function json(?Closure $break = null): string
     {
         return json_encode(self::document($break), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function languageLesson(?Closure $break = null): array
+    {
+        $lesson = [
+            'format' => 1,
+            'source' => self::LANGUAGE_SOURCE,
+            'slug' => 'sinov-matni',
+            'language' => 'uz',
+            'subject' => 'oqish_savodxonligi',
+            'grade' => 2,
+            'quarter' => 2,
+            'minutes' => 40,
+            'title' => 'Sinov matni',
+            'summary' => "Bu o'qish darsi faqat sinov uchun yozilgan.",
+            'position' => 8,
+            'sections' => ['Birinchi', 'Ikkinchi', 'Uchinchi'],
+            'art' => [
+                'sinov-bir' => ['file' => self::PICTURES[0], 'alt' => 'Birinchi sinov rasmi', 'free' => [5, 5, 50, 80.5]],
+                'sinov-ikki' => ['file' => self::PICTURES[1], 'alt' => 'Ikkinchi sinov rasmi', 'free' => [0, 0, 100, 100], 'on' => 'board'],
+            ],
+            'slides' => [
+                self::slide('sinov-muqova', 'cover', 0, ['text' => 'Sinov matni']),
+                self::slide(self::PASSAGE, 'passage', 0, ['lines' => ["Stolda ko'k quti turibdi.", "Qutida to'rtta qalam bor.", 'Sinovchi «Qalamlar menga kerak!» dedi.']]),
+                self::slide('sinov-izoh', 'explain', 0, ['lines' => ['Quti matnda aytilgan.']]),
+                self::slide('sinov-qoida', 'rule', 1, ['example' => 'quti – qutilar', 'lines' => ["Ko'plik shunday yasaladi."]], 'sinov-ikki'),
+                self::slide('sinov-qadam', 'steps', 1, ['steps' => [['text' => "So'zni o'qiymiz."], ['text' => "Qo'shimcha qo'shamiz.", 'example' => 'qalam – qalamlar']]]),
+                self::slide('sinov-savol', 'quiz', 1, [
+                    'text' => 'Matndagi stolda turgan qutining rangi qanday deb yozilgan ekan?',
+                    'options' => [
+                        ['text' => "osmon rangiga o'xshash ko'k", 'correct' => true, 'why' => 'Birinchi gapda aytilgan.'],
+                        ['text' => 'yashil', 'why' => "Matnda bunday so'z yo'q."],
+                    ],
+                    'proof' => ['slide' => self::PASSAGE, 'line' => 1],
+                ]),
+                self::slide('sinov-xato', 'mistake', 1, [
+                    'text' => 'Bu gapda xato bor.',
+                    'wrong' => 'Qutida beshta qalam bor ekan.',
+                    'right' => "Qutida to'rtta qalam bor ekan.",
+                    'why' => 'Ikkinchi gapga qarang.',
+                ]),
+                self::slide('sinov-savat', 'sort', 1, [
+                    'mode' => 'baskets',
+                    'text' => "So'zlarni savatlarga ajrating.",
+                    'baskets' => ['Narsa', 'Rang'],
+                    'items' => [['text' => 'quti', 'to' => 0], ['text' => "ko'k", 'to' => 1], ['text' => 'qalam', 'to' => 0], ['text' => 'yashil', 'to' => 1]],
+                    'why' => "Rang «qanday?» so'rog'iga javob beradi.",
+                ]),
+                self::slide('sinov-juft', 'sort', 2, [
+                    'mode' => 'pairs',
+                    'text' => 'Juftini toping.',
+                    'items' => [['text' => 'quti', 'match' => 'qutilar'], ['text' => 'stol', 'match' => 'stollar'], ['text' => 'gap', 'match' => 'gaplar']],
+                ]),
+                self::slide('sinov-tartib', 'sort', 2, [
+                    'mode' => 'order',
+                    'text' => 'Tartib bilan qo\'ying.',
+                    'items' => [['text' => 'stol'], ['text' => 'quti'], ['text' => 'qalam']],
+                ]),
+                self::slide('sinov-mashq', 'practice', 2, ['items' => [
+                    ['text' => 'Qutida nima bor?', 'answer' => "Qutida to'rtta qalam bor."],
+                    ['text' => 'Quti qayerda?', 'answer' => 'Stolda.'],
+                ]]),
+                self::slide('sinov-uyum', 'think', 2, ['text' => 'Qalamlar kimga kerak?', 'answer' => 'Sinovchiga.']),
+                self::slide('sinov-yakun', 'finish', 2, ['items' => ['Tamom.'], 'homework' => ["Matnni uyda ovoz chiqarib o'qing."]]),
+            ],
+        ];
+
+        if ($break !== null) {
+            $break($lesson);
+        }
+
+        return $lesson;
+    }
+
+    public static function languageLessonJson(?Closure $break = null): string
+    {
+        return json_encode(self::languageLesson($break), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
 
     /**

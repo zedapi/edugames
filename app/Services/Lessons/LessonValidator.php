@@ -16,13 +16,23 @@ use TypeError;
 
 class LessonValidator
 {
-    public const ITEMS = ['apple', 'flower'];
+    public const ITEMS = ['apple', 'flower', 'walnut'];
+
+    public const LANGUAGE_SUBJECTS = ['ona_tili', 'oqish_savodxonligi'];
 
     private const SLUG = '/\A[a-z0-9]+(-[a-z0-9]+)*\z/';
 
     private const ART_KEY = '/\A[a-z0-9-]{2,40}\z/';
 
     private const ALT = ['text', 10, 200];
+
+    private const MATHS_ONLY = ['refused', 'is allowed only in a maths lesson'];
+
+    private const LANGUAGE_ONLY = ['refused', 'is allowed only in a language lesson'];
+
+    private const PASSAGE_WORDS = [1 => 25, 2 => 40, 3 => 55, 4 => 70];
+
+    private const PASSAGE_WORDS_ABOVE = 90;
 
     private const DRAWN_SCENES = ['scene', ['groups', 'jumps']];
 
@@ -31,7 +41,7 @@ class LessonValidator
         'source' => ['code', '/\Alesson-[a-z0-9-]{3,90}\z/', 97],
         'slug' => ['code', self::SLUG, 80],
         'language' => ['one', ['uz']],
-        'subject' => ['one', ['matematika']],
+        'subject' => ['one', ['matematika', ...self::LANGUAGE_SUBJECTS]],
         'grade' => ['int', 1, 11],
         'quarter' => ['int', 1, 4],
         'minutes' => ['int', 10, 90],
@@ -41,8 +51,13 @@ class LessonValidator
         'position?' => ['int', 1, 250],
         'sections' => ['list', 3, 6, ['text', 3, 28]],
         'art' => ['art'],
-        'slides' => ['list', 8, 24, ['slide']],
+        'slides' => ['list', 8, 24, ['slide', self::KINDS]],
     ];
+
+    private const LANGUAGE_HEAD = [
+        'article?' => self::MATHS_ONLY,
+        'slides' => ['list', 8, 24, ['slide', self::LANGUAGE_KINDS]],
+    ] + self::HEAD;
 
     private const ART = [
         'file' => ['code', '/\A[a-z0-9-]{2,60}-v[0-9]{1,3}\.webp\z/', 70],
@@ -76,12 +91,14 @@ class LessonValidator
         ],
         'rule' => [
             'math' => ['text', 3, 26],
+            'example?' => self::LANGUAGE_ONLY,
             'lines' => ['list', 1, 3, ['text', 1, 72]],
         ],
         'steps' => [
             'steps' => ['list', 2, 4, ['object', [
                 'text' => ['text', 1, 70],
                 'math?' => ['text', 3, 20],
+                'example?' => self::LANGUAGE_ONLY,
                 'part?' => ['part'],
             ]]],
             'scene?' => self::DRAWN_SCENES,
@@ -94,6 +111,7 @@ class LessonValidator
                 'correct?' => ['one', [true]],
                 'why' => ['text', 1, 66],
             ]]],
+            'proof?' => self::LANGUAGE_ONLY,
         ],
         'mistake' => [
             'text' => ['text', 3, 50],
@@ -124,6 +142,78 @@ class LessonValidator
             'items' => ['list', 1, 3, ['text', 1, 58]],
             'homework?' => ['list', 1, 3, ['text', 3, 20]],
         ],
+        'passage' => self::LANGUAGE_ONLY,
+        'sort' => ['sort'],
+    ];
+
+    private const LANGUAGE_KINDS = [
+        'think' => ['scene?' => self::MATHS_ONLY] + self::KINDS['think'],
+        'explain' => ['scene?' => self::MATHS_ONLY] + self::KINDS['explain'],
+        'rule' => [
+            'example' => ['text', 1, 40],
+            'math?' => self::MATHS_ONLY,
+            'lines' => self::KINDS['rule']['lines'],
+        ],
+        'steps' => [
+            'steps' => ['list', 2, 4, ['object', [
+                'text' => ['text', 1, 70],
+                'example?' => ['text', 1, 32],
+                'math?' => self::MATHS_ONLY,
+                'part?' => ['part'],
+            ]]],
+            'scene?' => self::MATHS_ONLY,
+        ] + self::KINDS['steps'],
+        'quiz' => [
+            'text' => ['text', 3, 80],
+            'options' => ['list', 2, 4, ['object', [
+                'text' => ['text', 1, 32],
+                'correct?' => ['one', [true]],
+                'why' => ['text', 1, 66],
+            ]]],
+            'proof?' => ['object', [
+                'slide' => ['code', self::SLUG, 80],
+                'line' => ['int', 1, 7],
+            ]],
+        ],
+        'mistake' => [
+            'wrong' => ['text', 1, 40],
+            'right' => ['text', 1, 40],
+            'scene?' => self::MATHS_ONLY,
+        ] + self::KINDS['mistake'],
+        'practice' => [
+            'items' => ['list', 1, 3, ['object', [
+                'text' => ['text', 3, 96],
+                'answer' => ['text', 1, 60],
+            ]]],
+        ],
+        'game' => self::MATHS_ONLY,
+        'finish' => ['homework?' => ['list', 1, 3, ['text', 3, 60]]] + self::KINDS['finish'],
+        'passage' => ['lines' => ['list', 2, 7, ['text', 3, 110]]],
+    ] + self::KINDS;
+
+    private const SORT = [
+        'mode' => ['text', 1, 10],
+        'text' => ['text', 3, 60],
+        'why?' => ['text', 1, 100],
+    ];
+
+    private const SORT_MODES = [
+        'baskets' => [
+            'baskets' => ['list', 2, 3, ['text', 1, 18]],
+            'items' => ['list', 4, 8, ['object', [
+                'text' => ['text', 1, 40],
+                'to' => ['int', 0, 2],
+            ]]],
+        ],
+        'pairs' => [
+            'items' => ['list', 3, 5, ['object', [
+                'text' => ['text', 1, 40],
+                'match' => ['text', 1, 40],
+            ]]],
+        ],
+        'order' => [
+            'items' => ['list', 3, 6, ['object', ['text' => ['text', 1, 40]]]],
+        ],
     ];
 
     private const SCENES = [
@@ -148,7 +238,7 @@ class LessonValidator
         ],
     ];
 
-    private const CODE_FIELDS = ['source', 'slug', 'language', 'subject', 'article', 'file', 'on', 'id', 'kind', 'art', 'type', 'item'];
+    private const CODE_FIELDS = ['source', 'slug', 'language', 'subject', 'article', 'file', 'on', 'id', 'kind', 'art', 'type', 'item', 'slide'];
 
     private const UNREADABLE = 'cannot be read as a calculation';
 
@@ -163,7 +253,8 @@ class LessonValidator
      */
     public function validate(array $lesson): array
     {
-        $problems = $this->shapeProblems($lesson, ['object', self::HEAD], '');
+        $words = in_array($lesson['subject'] ?? null, self::LANGUAGE_SUBJECTS, true);
+        $problems = $this->shapeProblems($lesson, ['object', $words ? self::LANGUAGE_HEAD : self::HEAD], '');
 
         if ($problems !== []) {
             return ['problems' => $problems, 'warnings' => [], 'unchecked' => []];
@@ -172,14 +263,14 @@ class LessonValidator
         $problems = [
             ...$this->headProblems($lesson),
             ...$this->artProblems($lesson),
-            ...$this->orderProblems($lesson),
+            ...$this->orderProblems($lesson, $words),
         ];
 
         foreach ($this->texts($lesson) as $at => $text) {
             $problems = [...$problems, ...$this->textProblems($text, $at)];
         }
 
-        $problems = [...$problems, ...$this->calculationProblems($lesson)];
+        $problems = [...$problems, ...$this->calculationProblems($lesson, $words)];
         $warnings = [];
         $unchecked = [];
 
@@ -198,9 +289,29 @@ class LessonValidator
                 [$found, $checked] = $this->quizProblems($slide, $at);
                 $problems = [...$problems, ...$found];
 
-                if (! $checked) {
-                    $unchecked[] = $slide['id'];
+                if (! $checked && ! $words) {
+                    $unchecked[] = "quiz: {$slide['id']}";
                 }
+            }
+
+            if (isset($slide['proof'])) {
+                $problems = [...$problems, ...$this->proofProblems($lesson['slides'], $index, "{$at}.proof")];
+            }
+
+            if ($slide['kind'] === 'mistake' && $slide['wrong'] === $slide['right']) {
+                $problems[] = "{$at}: wrong and right must differ";
+            }
+
+            if ($slide['kind'] === 'passage') {
+                $problems = [...$problems, ...$this->passageProblems($slide, $lesson['grade'], $at)];
+            }
+
+            if ($slide['kind'] === 'sort') {
+                $problems = [...$problems, ...$this->sortProblems($slide, $at)];
+            }
+
+            if ($slide['kind'] === 'sort' || ($words && in_array($slide['kind'], ['quiz', 'mistake', 'practice'], true))) {
+                $unchecked[] = "{$slide['kind']}: {$slide['id']}: {$this->answer($slide, $lesson['slides'])}";
             }
 
             if ($slide['kind'] === 'game') {
@@ -230,10 +341,11 @@ class LessonValidator
             'one' => in_array($value, $shape[1], true)
                 ? [] : ["{$at}: must be ".implode(' or ', array_map(fn (mixed $allowed): string => (string) json_encode($allowed), $shape[1]))],
             'part' => ["{$at}: part exists only beside a corner scene"],
+            'refused' => ["{$at}: {$shape[1]}"],
             'list' => $this->listProblems($value, $shape[1], $shape[2], $shape[3], $at),
             'object' => $this->objectProblems($value, $shape[1], $at),
             'art' => $this->artShapeProblems($value, $at),
-            'slide' => $this->slideShapeProblems($value, $at),
+            'slide' => $this->slideShapeProblems($value, $shape[1], $at),
             'scene' => $this->sceneShapeProblems($value, $shape[1], $at),
             default => throw new LogicException('unknown shape'),
         };
@@ -328,17 +440,34 @@ class LessonValidator
     }
 
     /**
+     * @param  array<string, array<array-key, mixed>>  $kinds
      * @return list<string>
      */
-    private function slideShapeProblems(mixed $value, string $at): array
+    private function slideShapeProblems(mixed $value, array $kinds, string $at): array
     {
         $kind = is_array($value) ? ($value['kind'] ?? null) : null;
 
-        if (! is_string($kind) || ! isset(self::KINDS[$kind])) {
+        if (! is_string($kind) || ! isset($kinds[$kind])) {
             return ["{$at}.kind: must be one of ".implode(', ', array_keys(self::KINDS))];
         }
 
-        $problems = $this->objectProblems($value, self::SLIDE + self::KINDS[$kind], $at);
+        $fields = $kinds[$kind];
+
+        if (($fields[0] ?? null) === 'refused') {
+            return ["{$at}.kind: {$kind} {$fields[1]}"];
+        }
+
+        if ($kind === 'sort') {
+            $mode = $value['mode'] ?? null;
+
+            if (! is_string($mode) || ! isset(self::SORT_MODES[$mode])) {
+                return ["{$at}.mode: must be one of ".implode(', ', array_keys(self::SORT_MODES))];
+            }
+
+            $fields = self::SORT + self::SORT_MODES[$mode];
+        }
+
+        $problems = $this->objectProblems($value, self::SLIDE + $fields, $at);
 
         if (isset($value['scene']) !== isset($value['alt'])) {
             $problems[] = "{$at}: scene and alt must stand together";
@@ -432,7 +561,7 @@ class LessonValidator
      * @param  array<string, mixed>  $lesson
      * @return list<string>
      */
-    private function orderProblems(array $lesson): array
+    private function orderProblems(array $lesson, bool $words): array
     {
         $slides = $lesson['slides'];
         $kinds = array_column($slides, 'kind');
@@ -448,9 +577,9 @@ class LessonValidator
             $problems[] = 'slides.'.(count($kinds) - 1).'.kind: the last slide must be finish';
         }
 
-        foreach (['quiz', 'practice'] as $kind) {
-            if (! in_array($kind, $kinds, true)) {
-                $problems[] = "slides: at least one {$kind} is needed";
+        foreach ([['quiz'], $words ? ['practice', 'sort'] : ['practice']] as $needed) {
+            if (array_intersect($needed, $kinds) === []) {
+                $problems[] = 'slides: at least one '.implode(' or ', $needed).' is needed';
             }
         }
 
@@ -529,9 +658,9 @@ class LessonValidator
      * @param  array<string, mixed>  $lesson
      * @return list<string>
      */
-    private function calculationProblems(array $lesson): array
+    private function calculationProblems(array $lesson, bool $words): array
     {
-        [$fields, $asking, $options] = $this->calculationPlaces($lesson['slides']);
+        [$fields, $asking, $options] = $this->calculationPlaces($lesson['slides'], $words);
         $problems = [];
 
         foreach ($this->texts($lesson) as $at => $text) {
@@ -557,7 +686,7 @@ class LessonValidator
      * @param  list<array<string, mixed>>  $slides
      * @return array{array<string, bool>, list<string>, list<string>}
      */
-    private function calculationPlaces(array $slides): array
+    private function calculationPlaces(array $slides, bool $words): array
     {
         $fields = [];
         $asking = [];
@@ -570,7 +699,7 @@ class LessonValidator
                 $fields["{$at}.math"] = true;
             }
 
-            if ($slide['kind'] === 'mistake') {
+            if ($slide['kind'] === 'mistake' && ! $words) {
                 $fields["{$at}.wrong"] = false;
                 $fields["{$at}.right"] = true;
             }
@@ -589,7 +718,10 @@ class LessonValidator
 
             if ($slide['kind'] === 'practice') {
                 foreach ($slide['items'] as $item => $entry) {
-                    $fields["{$at}.items.{$item}.answer"] = true;
+                    if (! $words) {
+                        $fields["{$at}.items.{$item}.answer"] = true;
+                    }
+
                     $asking[] = "{$at}.items.{$item}.text";
                 }
             }
@@ -753,6 +885,124 @@ class LessonValidator
         }
 
         return [$problems, true];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $slides
+     * @return list<string>
+     */
+    private function proofProblems(array $slides, int $index, string $at): array
+    {
+        ['slide' => $id, 'line' => $line] = $slides[$index]['proof'];
+        $earlier = array_column(array_slice($slides, 0, $index), null, 'id');
+
+        if (($earlier[$id]['kind'] ?? null) !== 'passage') {
+            return ["{$at}.slide: {$id} is not an earlier passage"];
+        }
+
+        $count = count($earlier[$id]['lines']);
+
+        return $line > $count ? ["{$at}.line: {$id} has only {$count} lines, not {$line}"] : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     * @return list<string>
+     */
+    private function passageProblems(array $slide, int $grade, string $at): array
+    {
+        $most = self::PASSAGE_WORDS[$grade] ?? self::PASSAGE_WORDS_ABOVE;
+        $count = (int) preg_match_all('/[^\s]*[\p{L}\p{N}][^\s]*/u', implode(' ', $slide['lines']));
+        $problems = $count > $most ? ["{$at}.lines: must hold at most {$most} words in grade {$grade}, has {$count}"] : [];
+
+        foreach ($slide['lines'] as $index => $line) {
+            $unquoted = (string) preg_replace('/«[^»]*»/u', '«»', $line);
+
+            if (preg_match('/(?<![\s.]\p{Lu})(?<!\A\p{Lu})[.!?…]\s+[«–]?\s*\p{Lu}/u', $unquoted) === 1) {
+                $problems[] = "{$at}.lines.{$index}: must hold one sentence";
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     * @return list<string>
+     */
+    private function sortProblems(array $slide, string $at): array
+    {
+        $problems = [];
+
+        if ($slide['mode'] === 'baskets') {
+            foreach ($slide['items'] as $index => $item) {
+                if (! isset($slide['baskets'][$item['to']])) {
+                    $problems[] = "{$at}.items.{$index}.to: {$item['to']} is not in baskets";
+                }
+            }
+
+            foreach (array_diff_key($slide['baskets'], array_flip(array_column($slide['items'], 'to'))) as $index => $name) {
+                $problems[] = "{$at}.baskets.{$index}: {$name} stays empty";
+            }
+
+            return $problems;
+        }
+
+        $seen = [];
+
+        foreach ($slide['items'] as $index => $item) {
+            foreach ($item as $field => $text) {
+                if (in_array($text, $seen, true)) {
+                    $problems[] = "{$at}.items.{$index}.{$field}: '{$text}' is used twice";
+                }
+
+                $seen[] = $text;
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     * @param  list<array<string, mixed>>  $slides
+     */
+    private function answer(array $slide, array $slides): string
+    {
+        return match ($slide['kind']) {
+            'quiz' => implode(', ', array_column(array_filter($slide['options'], fn (array $option): bool => isset($option['correct'])), 'text')).$this->quotation($slide, $slides),
+            'mistake' => "{$slide['right']} (wrong: {$slide['wrong']})",
+            'practice' => implode('; ', array_column($slide['items'], 'answer')),
+            default => $this->sorted($slide),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     * @param  list<array<string, mixed>>  $slides
+     */
+    private function quotation(array $slide, array $slides): string
+    {
+        $proof = $slide['proof'] ?? null;
+        $line = $proof === null ? null : (array_column($slides, null, 'id')[$proof['slide']]['lines'][$proof['line'] - 1] ?? null);
+
+        return $line === null ? '' : " (in the text: {$line})";
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     */
+    private function sorted(array $slide): string
+    {
+        return match ($slide['mode']) {
+            'baskets' => implode('; ', array_map(
+                fn (string $name, int $basket): string => "{$name}: ".implode(', ', array_column(array_filter($slide['items'], fn (array $item): bool => $item['to'] === $basket), 'text')),
+                $slide['baskets'],
+                array_keys($slide['baskets']),
+            )),
+            'pairs' => implode('; ', array_map(fn (array $item): string => "{$item['text']} – {$item['match']}", $slide['items'])),
+            default => implode('; ', array_column($slide['items'], 'text')),
+        };
     }
 
     /**
