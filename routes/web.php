@@ -36,6 +36,7 @@ use App\Http\Controllers\Legal\ConsentController;
 use App\Http\Controllers\Legal\LegalArchiveController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LibraryCoverThumbnailController;
+use App\Http\Controllers\MathsController;
 use App\Http\Controllers\Manage\BlogCategoryManagementController;
 use App\Http\Controllers\Manage\BlogManagementController;
 use App\Http\Controllers\Manage\VideoLessonManagementController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\VideoLessonController;
+use App\Services\Maths\MathsContent;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use Illuminate\Http\Request;
@@ -372,6 +374,10 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/blog/{slug}', [BlogController::class, 'show'])
         ->middleware('blog.ready')
         ->name('blog.show');
+
+    Route::get('/matematika/{slug}', [MathsController::class, 'topic'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('maths.topic');
 
     if (! LibrarySupport::isFrozen()) {
         Route::get('/library', [LibraryController::class, 'index'])
@@ -1440,6 +1446,14 @@ $excludedPaths = array_filter([
     $adminPath !== '' ? preg_quote($adminPath, '/') : null,
 ]);
 $fallbackPathPattern = '^(?!(?:'.implode('|', $excludedPaths).')(?:/|$)).*';
+
+Route::get('/matematika/{slug}', function (Request $request, string $slug) {
+    abort_unless((app(MathsContent::class)->topic($slug)['published'] ?? false) === true, 404);
+
+    $query = (string) $request->getQueryString();
+
+    return redirect()->to('/uz/matematika/'.$slug.($query !== '' ? '?'.$query : ''), 301);
+})->where('slug', '[a-z0-9-]+');
 
 Route::get('/{path}', function (Request $request, string $path) use ($localeRedirect) {
     $allowed = [

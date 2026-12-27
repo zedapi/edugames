@@ -161,7 +161,7 @@ class HomeCardPools
      * @param  list<string>  $identifiers
      * @return Builder<ContentSet>
      */
-    private function offerable(string $gameKey, string $language, array $identifiers): Builder
+    public function offerable(string $gameKey, string $language, array $identifiers): Builder
     {
         $uuids = array_values(array_filter($identifiers, fn (string $identifier): bool => Str::isUuid($identifier)));
         $sources = array_values(array_diff($identifiers, $uuids));

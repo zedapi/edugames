@@ -1,0 +1,50 @@
+{
+  "jadval-va-diagramma-01-v1.webp": {
+    "width": 1200,
+    "height": 760,
+    "scene": "63378f57fadf9191f345507289819905a8ab791bf4ab14aa2fe170a67f9e7131",
+    "file": "fa48850e4f7461a6413dd466c8d0000965a4b2fa8c7be8be8ccb17240c95165b"
+  },
+  "jadval-va-diagramma-02-v1.webp": {
+    "width": 1200,
+    "height": 760,
+    "scene": "6c429739ab0aa3b987e788f2e4509bb210d69bd4505838ede76abca0004a9bcd",
+    "file": "cda6f0d5774735cc60e9dd7d4b1b2d7a940fd70bc6974c7d6a0fbd4811819924"
+  },
+  "jadval-va-diagramma-03-v1.webp": {
+    "width": 1200,
+    "height": 760,
+    "scene": "144b3d4724efa16d469e63e2b335a8c75737abdcaa5ef9df26720d9667d036b2",
+    "file": "0720f7eee149bf34c9b24bbacd825bb63d68611f36472ee135e60ee734fc1938"
+  },
+  "jadval-va-diagramma-04-v1.webp": {
+    "width": 1200,
+    "height": 760,
+    "scene": "c1a31ea2be9ea569234709f1580a9334e018494ed36ba7b0204df6d1a3212dc3",
+    "file": "804f04ab817f26a56f8083451677a16fb368184c50c1bdf0342b55469dc4348b"
+  },
+  "jadval-va-diagramma-05-v1.webp": {
+    "width": 1200,
+    "height": 760,
+    "scene": "accb6c44b618bcf82dd3ce7c9cb5fea179ebf8a15d4e08755dd89277b0a1d495",
+    "file": "531aba630715c2acfae3db921ee2cf9ac52415ec9debf3fe0a315ecba40ee38c"
+  },
+  "qoldiqli-bolish-01-v1.webp": {
+    "width": 1200,
+    "height": 480,
+    "scene": "286b9ac5d49ec362af6300477d7893888bf57e7ac2cf6e61aad297be548ce58a",
+    "file": "929b3b7dfb5427be47a13503830756f39fa1d802c9ab4056edd631c25e9dd906"
+  },
+  "qoldiqli-bolish-02-v1.webp": {
+    "width": 1200,
+    "height": 460,
+    "scene": "8cbdb79702d2351cf32dd763222aa41a001fc6870d814c02d095dee8347b0dd4",
+    "file": "ac9b24d9d1fb1c32a54a07da7593b9861dc88064415fcf5d13f18b2a0839f941"
+  },
+  "qoldiqli-bolish-03-v1.webp": {
+    "width": 1200,
+    "height": 480,
+    "scene": "8a77a9954b681ffbcc0e32b6d9fe85177fe053c0198f4888bb0f4d9556409832",
+    "file": "46a24fc3a33361664475e0341bcab5e84b371ba29a2ca084245a25390d669a38"
+  }
+}
