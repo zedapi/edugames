@@ -119,8 +119,8 @@ return [
         ],
     ],
     'cards' => [
-        'title' => 'Juegos de hoy',
-        'subtitle' => 'Cada día una selección nueva. Elige un juego y empieza ya.',
+        'title' => 'Juegos de matemáticas y lógica',
+        'subtitle' => 'Cálculo, ingenio y duelos por equipos: elige uno y empieza con tu clase.',
         'tug_of_war' => 'Dos equipos responden preguntas y tiran de la cuerda',
         'true_false' => 'Decide rápido si es verdadero o falso',
         'odd_one_out' => 'Encuentra el que sobra entre cuatro',

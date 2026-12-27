@@ -119,8 +119,8 @@ return [
         ],
     ],
     'cards' => [
-        'title' => 'Bugungi o\'yinlar',
-        'subtitle' => 'Har kuni yangi to\'plam. Birini tanlang va darhol o\'ynang.',
+        'title' => 'Matematika va mantiq o\'yinlari',
+        'subtitle' => 'Rasmli misollar, topqirlik va jamoaviy bellashuv: birini tanlang va sinf bilan boshlang.',
         'tug_of_war' => 'Ikki jamoa savollarga javob berib arqon tortadi',
         'true_false' => 'Gap to\'g\'rimi yoki noto\'g\'rimi, tez toping',
         'odd_one_out' => 'To\'rttadan ortiqchasini toping',
