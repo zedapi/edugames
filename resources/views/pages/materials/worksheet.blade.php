@@ -37,7 +37,7 @@
         'confirmDelete' => __('materials.confirm_delete'),
         'redirectMissing' => __('materials.errors.redirect_missing'),
     ];
-    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? '/' : '/materials/saved') : '/materials');
+    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? $sharedBackPath : '/materials/saved') : '/materials');
 @endphp
 
 @section('content')

@@ -227,7 +227,7 @@
                                 {{ __('speed_reading.actions.new_passage') }}
                             </a>
                         @else
-                            <a href="{{ \App\Support\Localization::path('/login') }}" class="{{ $brandButtonClass }} mt-5">
+                            <a href="{{ route('games.guest-gate.login', ['locale' => $locale, 'path' => route('games.speed-reading.hub', ['locale' => $locale], false)]) }}" class="{{ $brandButtonClass }} mt-5">
                                 <x-menu.icon name="user-profile" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('auth.sign_in') }}
                             </a>

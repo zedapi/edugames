@@ -84,7 +84,8 @@
                     @endphp
 
                     <article
-                        class="pricing-plan-card {{ $plan->isRecommended ? 'pricing-plan-card--recommended ring-1 ring-brand-300 dark:ring-brand-500/40' : '' }} overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs transition hover:-translate-y-0.5 hover:shadow-theme-md dark:border-gray-800 dark:bg-white/[0.03]"
+                        id="plan-{{ $plan->code }}"
+                        class="pricing-plan-card scroll-mt-24 {{ $plan->isRecommended ? 'pricing-plan-card--recommended ring-1 ring-brand-300 dark:ring-brand-500/40' : '' }} overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs transition hover:-translate-y-0.5 hover:shadow-theme-md dark:border-gray-800 dark:bg-white/[0.03]"
                     >
                         <header class="{{ $visual['head'] }} relative px-5 pb-5 pt-5">
                             @if ($plan->isRecommended)
@@ -192,7 +193,7 @@
                                 @else
                                     <a href="{{ auth()->check() ? \App\Support\Localization::path('/dashboard') : ($isFree ? $guestPlanUrl : \App\Support\Localization::path('/checkout').'?plan='.urlencode($plan->code)) }}"
                                         class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border py-2.5 px-4 text-sm font-semibold transition focus:outline-none {{ $plan->isRecommended ? $recommendedButton : $visual['button'] }}">
-                                        <span>{{ $isFree ? __('pricing.free_cta') : __('pricing.select_plan_cta', ['plan' => $plan->name]) }}</span>
+                                        <span>{{ $isFree ? __(auth()->check() ? 'home.hero.dashboard_cta' : 'pricing.free_cta') : __('pricing.select_plan_cta', ['plan' => $plan->name]) }}</span>
                                         <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
                                     </a>
                                 @endif

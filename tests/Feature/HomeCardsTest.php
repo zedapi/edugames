@@ -449,7 +449,7 @@ it('prints the same 12 subjects in the same order under the subjects layout in e
         ->and(array_filter(array_column(array_column($cards, 'image'), 'srcset')))->toHaveCount(12)
         ->and(array_unique(array_column($cards, 'button')))->toBe([$button])
         ->and(homeCardsHubLinks($page))->toBe([$hub])
-        ->and(homeCardsText($page, '//a[not(.//h3)]/@href'))->toEndWith('/'.$locale.'/games/tug-of-war');
+        ->and(homeCardsText($page, '//a[not(.//h3)]/@href'))->toEndWith('/'.$locale.'/games');
 })->with([
     'uz' => ['uz', "O'ynash", "Barcha o'yinlarni ko'rish", [
         ['Matematika', 'Hisoblash va mantiqiy fikrlash'],
@@ -465,7 +465,7 @@ it('prints the same 12 subjects in the same order under the subjects layout in e
         ['Adabiyot', 'Asarlar va mualliflar'],
         ['Turk tili', "Lug'at va grammatika"],
     ]],
-    'en' => ['en', 'Play', 'View all subjects', [
+    'en' => ['en', 'Play', 'View all games', [
         ['Mathematics', 'Calculation and logical thinking'],
         ['English', 'Vocabulary and grammar'],
         ['Russian', 'Spelling and vocabulary'],
@@ -479,7 +479,7 @@ it('prints the same 12 subjects in the same order under the subjects layout in e
         ['Literature', 'Works and authors'],
         ['Turkish', 'Vocabulary and grammar'],
     ]],
-    'ru' => ['ru', 'Играть', 'Посмотреть все предметы', [
+    'ru' => ['ru', 'Играть', 'Посмотреть все игры', [
         ['Математика', 'Счёт и логическое мышление'],
         ['Английский язык', 'Словарь и грамматика'],
         ['Русский язык', 'Орфография и словарь'],
@@ -493,7 +493,7 @@ it('prints the same 12 subjects in the same order under the subjects layout in e
         ['Литература', 'Произведения и авторы'],
         ['Турецкий язык', 'Словарь и грамматика'],
     ]],
-    'de' => ['de', 'Spielen', 'Alle Fächer ansehen', [
+    'de' => ['de', 'Spielen', 'Alle Spiele ansehen', [
         ['Mathematik', 'Rechnen und logisches Denken'],
         ['Englisch', 'Wortschatz und Grammatik'],
         ['Russisch', 'Rechtschreibung und Wortschatz'],
@@ -507,7 +507,7 @@ it('prints the same 12 subjects in the same order under the subjects layout in e
         ['Literatur', 'Werke und Autoren'],
         ['Türkisch', 'Wortschatz und Grammatik'],
     ]],
-    'es' => ['es', 'Jugar', 'Ver todas las asignaturas', [
+    'es' => ['es', 'Jugar', 'Ver todos los juegos', [
         ['Matemáticas', 'Cálculo y pensamiento lógico'],
         ['Inglés', 'Vocabulario y gramática'],
         ['Ruso', 'Ortografía y vocabulario'],

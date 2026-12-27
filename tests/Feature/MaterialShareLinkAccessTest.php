@@ -258,3 +258,23 @@ it('marks every share and public material page noindex in the head when indexing
         ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
         ->assertSee($robotsMeta, false);
 });
+
+it('goes back to the public list from a public material and home from a private share', function (string $type): void {
+    $owner = User::factory()->create();
+    $item = shareableMaterial($owner);
+    $item->forceFill(['item_type' => $type])->save();
+    $back = function (string $url): string {
+        $html = (string) $this->get($url)->assertOk()->getContent();
+        preg_match_all('#<a href="([^"]+)"[^>]*aria-label="'.preg_quote(__('materials.back'), '#').'"#', $html, $matches);
+
+        return implode(' ', $matches[1]);
+    };
+
+    expect($back('/uz/materials/public/'.$item->uuid))->toBe('/uz/materials/public')
+        ->and($back(shareTokenUrl(makeShareLink($item)->token)))->toBe('/uz')
+        ->and($back(URL::temporarySignedRoute('materials.shared', now()->addDay(), ['locale' => 'uz', 'savedItem' => $item])))->toBe('/uz');
+
+    $this->actingAs($owner);
+
+    expect($back(route('materials.'.$type.'.show', ['locale' => 'uz', 'savedItem' => $item])))->toBe('/uz/materials/saved');
+})->with(['crossword', 'math-crossword', 'worksheet', 'topic']);

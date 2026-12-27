@@ -220,6 +220,7 @@ class DashboardController extends Controller
             'dashboardUserName' => $userName,
             'dashboardGreeting' => __("dashboard.{$greetingKey}", ['name' => $userName]),
             'dashboardUpgradePlanName' => $upgradePlan?->name,
+            'dashboardUpgradePlanCode' => $upgradePlan?->code,
             'dashboardOrganizationSeat' => $seat === null ? null : [
                 'id' => (int) $seat->getKey(),
                 'name' => (string) ($seat->organization->name ?? ''),

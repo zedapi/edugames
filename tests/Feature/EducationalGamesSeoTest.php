@@ -74,10 +74,10 @@ it('links the pricing and create answers as separate elements after their text',
 
     expect($links->length)->toBe(2)
         ->and($links->item(0)->getAttribute('href'))->toBe(route('pricing.index', ['locale' => 'uz']))
-        ->and($links->item(1)->getAttribute('href'))->toBe(route('games.create', ['locale' => 'uz']))
+        ->and($links->item(1)->getAttribute('href'))->toBe(route('games.mine', ['locale' => 'uz']))
         ->and($xpath->query('//details/a/preceding-sibling::p')->length)->toBe(2);
 
-    $this->get(route('games.create', ['locale' => 'uz']))->assertRedirect();
+    $this->get(route('games.mine', ['locale' => 'uz']))->assertRedirect();
 });
 
 it('gives each game hub its own snippet, explainer, breadcrumb trail and JSON-LD', function (string $game, string $locale): void {

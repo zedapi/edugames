@@ -34,7 +34,7 @@ function entryPointSet(User $owner, string $gameKey = GameContentService::GAME_T
 }
 
 it('puts My games in the sidebar and the user dropdown for signed-in users only', function (): void {
-    $this->get('/uz/games')->assertOk()->assertDontSee('/uz/my-games', false);
+    $this->get('/uz/games')->assertOk()->assertDontSee('href="/uz/my-games"', false);
 
     $html = $this->actingAs($this->user)->get('/uz/games')->assertOk()->getContent();
 
@@ -94,3 +94,20 @@ it('sends the owner back to My games from every game\'s set page', function (str
         ->assertSee('href="'.$this->myGamesUrl.'"', false)
         ->assertSee(__('games.my_games.back'));
 })->with(['tug_of_war', 'jeopardy', 'grouping', 'match_pairs', 'tickets']);
+
+it('sends the create link of the games FAQ to the page where the game type is chosen', function (bool $ownsASet): void {
+    if ($ownsASet) {
+        entryPointSet($this->user);
+    }
+
+    $hub = (string) $this->actingAs($this->user)->get('/uz/games')->assertOk()->getContent();
+    $page = (string) $this->actingAs($this->user)->get($this->myGamesUrl)->assertOk()->getContent();
+
+    expect($hub)->toMatch('#<a\s+href="'.preg_quote($this->myGamesUrl, '#').'"[^>]*>\s*'.preg_quote(e(__('games.hub_faq.create_link')), '#').'#');
+
+    foreach (['tug-of-war', 'jeopardy', 'grouping', 'match-pairs', 'tickets', 'baraban', 'true-false', 'odd-one-out'] as $game) {
+        expect($page)->toContain('href="'.route('games.create', ['locale' => 'uz', 'game' => $game]).'"');
+    }
+
+    expect($page)->toContain('href="'.route('games.online-quiz.subjects.create', ['locale' => 'uz']).'"');
+})->with(['with a set' => true, 'without a set' => false]);
