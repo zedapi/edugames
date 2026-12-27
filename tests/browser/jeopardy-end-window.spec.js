@@ -331,6 +331,20 @@ test('jeopardy keeps the buttons in sight when the longest texts make the card s
     expect(await backdrop(page)).toBe('0');
 });
 
+test('jeopardy leaves the question of a picture uncovered on a phone held sideways', async ({ page }) => {
+    await askQuestion(page, [740, 360], pictureQuestion(WALK.prompt, WALK.answer));
+
+    const firstLine = await page.locator('#modalCaption').evaluate((caption) => {
+        const { left, right, top } = caption.getBoundingClientRect();
+
+        return [0.3, 0.5, 0.7].every((share) => caption.contains(document.elementFromPoint(left + (right - left) * share, top + 12)));
+    });
+
+    expect(firstLine).toBe(true);
+    await page.locator('#revealAnswerBtn').scrollIntoViewIfNeeded();
+    expect(await free(page.locator('#revealAnswerBtn'))).toBe(true);
+});
+
 test('jeopardy lays a text question out as before', async ({ page }) => {
     for (const { size, box, card, answered } of [
         { size: [1440, 900], box: 300, card: 508, answered: 587 },

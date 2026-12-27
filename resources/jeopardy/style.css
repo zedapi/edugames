@@ -1083,24 +1083,26 @@ body.zk-security-lock .zk-team-list-stage {
   max-height: clamp(160px, calc(94dvh - 380px - 2.8vw), 620px);
 }
 
-.zk-modal-actions-question:where(:has(> .zk-btn:not([hidden]))),
-.zk-answer-wrap:where(:has(> .zk-btn:not([hidden]))) {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-}
+@media (min-height: 481px) {
+  .zk-modal-actions-question:where(:has(> .zk-btn:not([hidden]))),
+  .zk-answer-wrap:where(:has(> .zk-btn:not([hidden]))) {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
 
-.zk-modal-actions-question:where(:has(> .zk-btn:not([hidden])))::before,
-.zk-answer-wrap:where(:has(> .zk-btn:not([hidden])))::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -12px 0 -14px;
-  background: linear-gradient(90deg, #0c2c6c, #0d2f74);
-  mask-image: linear-gradient(transparent, #000 12px);
-  opacity: 0;
-  animation: zkBackdropWhileScrolling 1ms linear both;
-  animation-timeline: scroll(nearest);
+  .zk-modal-actions-question:where(:has(> .zk-btn:not([hidden])))::before,
+  .zk-answer-wrap:where(:has(> .zk-btn:not([hidden])))::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -12px 0 -14px;
+    background: linear-gradient(90deg, #0c2c6c, #0d2f74);
+    mask-image: linear-gradient(transparent, #000 12px);
+    opacity: 0;
+    animation: zkBackdropWhileScrolling 1ms linear both;
+    animation-timeline: scroll(nearest);
+  }
 }
 
 @keyframes zkBackdropWhileScrolling {
