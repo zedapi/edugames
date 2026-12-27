@@ -1,50 +1,86 @@
 {
-  "jadval-va-diagramma-01-v1.webp": {
+  "chart-books-difference-v1.webp": {
     "width": 1200,
-    "height": 760,
-    "scene": "63378f57fadf9191f345507289819905a8ab791bf4ab14aa2fe170a67f9e7131",
-    "file": "fa48850e4f7461a6413dd466c8d0000965a4b2fa8c7be8be8ccb17240c95165b"
+    "height": 960,
+    "scene": "51bd0968b930e05e84d3f8200f52d566e54ad3ca8301022c3ebb4a641508865e",
+    "file": "da23abdafc6ab9b6780411867b41fb47d41292fa6c547c6cddacaf920513d8af"
   },
-  "jadval-va-diagramma-02-v1.webp": {
+  "chart-books-mistake-v1.webp": {
     "width": 1200,
-    "height": 760,
-    "scene": "6c429739ab0aa3b987e788f2e4509bb210d69bd4505838ede76abca0004a9bcd",
-    "file": "cda6f0d5774735cc60e9dd7d4b1b2d7a940fd70bc6974c7d6a0fbd4811819924"
+    "height": 960,
+    "scene": "29e4a5a8d5495630c4c8b6c35b15189421a56b4d6b26558502987517bb5c496d",
+    "file": "2c381372b3aca6867b9420d888c92b51aeb55fd5a640ec6bf2310c1a03e781b7"
   },
-  "jadval-va-diagramma-03-v1.webp": {
+  "chart-books-scale-v1.webp": {
     "width": 1200,
-    "height": 760,
-    "scene": "144b3d4724efa16d469e63e2b335a8c75737abdcaa5ef9df26720d9667d036b2",
-    "file": "0720f7eee149bf34c9b24bbacd825bb63d68611f36472ee135e60ee734fc1938"
+    "height": 960,
+    "scene": "1c39bc1c31db5c6d2722c330d007fbd3de0ff4942df0a925e31253b3e77432ca",
+    "file": "78b50b47790b99f06299882f3d0a6542cc20504d32d825b46c30f23d2ca689b2"
   },
-  "jadval-va-diagramma-04-v1.webp": {
+  "chart-books-v1.webp": {
     "width": 1200,
-    "height": 760,
-    "scene": "c1a31ea2be9ea569234709f1580a9334e018494ed36ba7b0204df6d1a3212dc3",
-    "file": "804f04ab817f26a56f8083451677a16fb368184c50c1bdf0342b55469dc4348b"
+    "height": 960,
+    "scene": "6dcaf336933bc5eb50118b42132098a4a3d4d2ccfe76f60d9bd1310fd17de61a",
+    "file": "bba3098d7c7ccb8ed0adf9fca0086067e2cacf76bd86c68adc63ac9402dbd9ae"
   },
-  "jadval-va-diagramma-05-v1.webp": {
+  "chart-fruit-v1.webp": {
     "width": 1200,
-    "height": 760,
-    "scene": "accb6c44b618bcf82dd3ce7c9cb5fea179ebf8a15d4e08755dd89277b0a1d495",
-    "file": "531aba630715c2acfae3db921ee2cf9ac52415ec9debf3fe0a315ecba40ee38c"
+    "height": 960,
+    "scene": "310ee49171e384446abef4fe6cfcd8eabf49e67491fd5c86e1feded555a11d29",
+    "file": "5456fb0ddfa9e6592ce22d15d05d39ae0d34912d39b1f546f5f1fb30b965585d"
   },
-  "qoldiqli-bolish-01-v1.webp": {
+  "chart-pages-v1.webp": {
     "width": 1200,
-    "height": 480,
-    "scene": "286b9ac5d49ec362af6300477d7893888bf57e7ac2cf6e61aad297be548ce58a",
-    "file": "929b3b7dfb5427be47a13503830756f39fa1d802c9ab4056edd631c25e9dd906"
+    "height": 960,
+    "scene": "8818810309f5e81d0286f6dc0faeda0d839f99c6f8e40a692f4e39acce4e6eb5",
+    "file": "0572720de98b65893d73c90110b57503a7702b6d3bbea71b238fe36f1fe9de95"
   },
-  "qoldiqli-bolish-02-v1.webp": {
+  "remainder-groups-v1.webp": {
     "width": 1200,
-    "height": 460,
-    "scene": "8cbdb79702d2351cf32dd763222aa41a001fc6870d814c02d095dee8347b0dd4",
-    "file": "ac9b24d9d1fb1c32a54a07da7593b9861dc88064415fcf5d13f18b2a0839f941"
+    "height": 800,
+    "scene": "32ad4d9b43f529e718e6d3d3aa6e672fdeffbb92cabc9ac6d0f15bd609b29a08",
+    "file": "8bf9ab4994cb2466e01d7634a333a7a0a6a403a2a4d19f846fadc7225f5a06f1"
   },
-  "qoldiqli-bolish-03-v1.webp": {
+  "remainder-mistake-v1.webp": {
     "width": 1200,
-    "height": 480,
-    "scene": "8a77a9954b681ffbcc0e32b6d9fe85177fe053c0198f4888bb0f4d9556409832",
-    "file": "46a24fc3a33361664475e0341bcab5e84b371ba29a2ca084245a25390d669a38"
+    "height": 800,
+    "scene": "aa36ee5fe9f5d916c9346b6c8c4543705ca630fee5594aa1cde79883ff626c46",
+    "file": "dc526c78e1b5164a60efec8d7581cc44d2cab9c6e95cde35e8f261b4b9477029"
+  },
+  "remainder-number-line-v1.webp": {
+    "width": 1200,
+    "height": 800,
+    "scene": "c76f558c8ba307e06b44edbb347f73517524395a7113ed106b7bda2f89c451cc",
+    "file": "26478fdbf0bd638ea71b148f372c2afbda071606e40175f42bf723839a2e6ddd"
+  },
+  "scene-pair-v1.webp": {
+    "width": 1200,
+    "height": 540,
+    "scene": "309b55564d348ba2bbfa966408ce6175fe19fb0d71c5e668740277fc58086153",
+    "file": "4f72c85c0f0d3d3fa1cc4d444590ff3390570a54aa2dc41a454f83a712414e76"
+  },
+  "scene-quiz-v1.webp": {
+    "width": 1200,
+    "height": 540,
+    "scene": "cdd4ac75e673be35650a21af1e56577cc72422247e378e2328445425fefc34ad",
+    "file": "36938cdfe712170c79ba11c326b47346af40412f735c562ac1f32902b2556d23"
+  },
+  "scene-teacher-v1.webp": {
+    "width": 1200,
+    "height": 540,
+    "scene": "87ea4565cfcd251bd9d2a56d6f78e959979b6446621f5d0046a8c93bbdbb9306",
+    "file": "7e0495e4fc46e8b3306b38426518a1f915196fdc676bfb86c0a0d059d7dee629"
+  },
+  "scene-thinking-v1.webp": {
+    "width": 1200,
+    "height": 540,
+    "scene": "8acdeae27e44f3fa505cd581f76a2cbf01de6ec056c517837e5e87c8301d64c5",
+    "file": "4f03ef38dfdb49d728c32077da6e47221c37369e702bcb2104f22a8b1145d88e"
+  },
+  "scene-tug-v1.webp": {
+    "width": 1200,
+    "height": 540,
+    "scene": "21bf587475484764148a5eadb841a6999c1c3597142040cb9325b6cc7b4429ec",
+    "file": "42b8c141a030149b6f70ee0d11a6df74733c186484c2899bae054beedcaf6d1a"
   }
 }

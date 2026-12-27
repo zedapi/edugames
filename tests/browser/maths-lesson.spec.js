@@ -9,6 +9,8 @@ const ORIGIN = 'https://maths-harness.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const FIXTURE = JSON.parse(readFileSync(new URL('./support/maths-lesson.fixture.json', import.meta.url), 'utf8'));
 const LESSONS = ['remainder', 'charts', 'draft', 'no-picture'];
+const STRIPS = 'img.maths-scene, .maths-scene__img';
+const SIDES = { remainder: ['right', 'left', 'right'], charts: ['right'] };
 const SIZES = [[320, 640], [360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900], [844, 390]];
 
 const html = (lesson) => `<!doctype html><html lang="uz" class="h-full"><head><meta charset="utf-8">
@@ -35,10 +37,11 @@ const serve = (lesson) => (route) => {
         : route.fulfill({ status: 404, body: '' });
 };
 
-async function open(page, lesson, [width, height] = [390, 844]) {
+async function open(page, lesson, [width, height] = [390, 844], waitUntil = 'load') {
     await page.setViewportSize({ width, height });
     await page.context().route('**/*', serve(lesson));
-    await page.goto(`${ORIGIN}/`);
+    await page.goto(`${ORIGIN}/`, { waitUntil });
+    await page.waitForFunction(() => [...document.querySelectorAll('link[rel="stylesheet"]')].every(({ sheet }) => sheet));
     await page.evaluate(() => document.fonts.ready);
 }
 
@@ -121,20 +124,31 @@ for (const lesson of ['remainder', 'charts']) {
         });
         await open(page, lesson);
         await loadPictures(page);
-        const pictures = await page.locator('.maths-img').evaluateAll((images) => images.map((image) => ({
+        await page.locator(STRIPS).evaluateAll((images) => Promise.all(images.map((image) => {
+            image.loading = 'eager';
+
+            return image.decode();
+        })));
+        const pictures = await page.locator(`.maths-img, ${STRIPS}`).evaluateAll((images) => images.map((image) => ({
             src: image.src,
+            strip: !image.classList.contains('maths-img'),
             natural: image.naturalWidth,
             ratio: Math.abs(image.clientWidth / image.clientHeight - image.naturalWidth / image.naturalHeight),
         })));
 
         expect(pictures.length).toBeGreaterThan(2);
-        pictures.forEach(({ natural, ratio }) => {
+        pictures.forEach(({ natural, ratio, strip }) => {
             expect(natural).toBe(1200);
-            expect(ratio).toBeLessThan(0.05);
+            expect(strip || ratio < 0.05).toBe(true);
         });
         await expect.poll(() => bytes.size).toBe(new Set(pictures.map(({ src }) => src)).size);
-        expect(Math.max(...bytes.values())).toBeLessThanOrEqual(40000);
-        expect([...bytes.values()].reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(300000);
+        expect(pictures.filter(({ strip }) => strip)).toHaveLength(lesson === 'remainder' ? 4 : 1);
+
+        for (const { src, strip } of pictures) {
+            expect(bytes.get(src), src).toBeLessThanOrEqual(strip ? 85000 : 125000);
+        }
+
+        expect([...bytes.values()].reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(780000);
     });
 }
 
@@ -167,6 +181,122 @@ test('the equation wears the colours of its picture', async ({ page }) => {
     }
 });
 
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: a picture fills its sheet and fits a low window`, async ({ page }) => {
+        await open(page, lesson, [390, 844]);
+        await loadPictures(page);
+        const measure = () => page.locator('.maths-img').first().evaluate((image) => ({
+            width: image.getBoundingClientRect().width,
+            height: image.getBoundingClientRect().height,
+            sheet: image.closest('.maths-sheet').getBoundingClientRect().width,
+            ratio: image.naturalWidth / image.naturalHeight,
+            fit: getComputedStyle(image).objectFit,
+        }));
+
+        for (const [width, height] of [[390, 844], [1440, 900], [844, 390]]) {
+            await page.setViewportSize({ width, height });
+            const picture = await measure();
+            const header = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-height')) || 0);
+
+            expect(picture.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+            expect(Math.abs(picture.width - picture.sheet), `${width}x${height}`).toBeLessThanOrEqual(1);
+
+            if (height > 640) {
+                expect(Math.abs(picture.width / picture.height - picture.ratio), `${width}x${height}`).toBeLessThan(0.05);
+            } else {
+                expect(picture.fit).toBe('contain');
+                expect(header).toBeGreaterThan(0);
+                expect(picture.height).toBeLessThan(height - 16);
+            }
+        }
+    });
+}
+
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: a late picture finds its place kept`, async ({ page }) => {
+        for (const size of [[390, 844], [320, 640], [844, 390], [1366, 600]]) {
+            let held = 0;
+            let release;
+            const gate = new Promise((done) => {
+                release = done;
+            });
+            await page.route('**/images/maths/**', async (route) => {
+                held += 1;
+                await gate;
+                await route.fallback();
+            });
+            await open(page, lesson, size, 'domcontentloaded');
+            const tall = () => page.locator('.maths-column').evaluate((node) => node.getBoundingClientRect().height);
+            await expect.poll(() => held).toBeGreaterThan(0);
+            const before = await tall();
+            expect(await page.locator('.maths-img').first().evaluate((image) => image.naturalWidth)).toBe(0);
+            release();
+            await loadPictures(page);
+            expect(Math.abs(await tall() - before), size.join('x')).toBeLessThanOrEqual(1);
+            await page.unroute('**/images/maths/**');
+        }
+    });
+}
+
+const cards = (page) => page.locator('div.maths-scene').evaluateAll((strips) => strips.map((strip) => {
+    const box = strip.getBoundingClientRect();
+    const heading = strip.querySelector('h2');
+    const card = heading.getBoundingClientRect();
+
+    return {
+        side: strip.classList.contains('maths-scene--left') ? 'left' : 'right',
+        inside: card.left >= box.left && card.right <= box.right + 0.5 && card.top >= box.top && card.bottom <= box.bottom + 0.5,
+        share: card.width / box.width,
+        edge: strip.classList.contains('maths-scene--left') ? card.left - box.left : box.right - card.right,
+        middle: Math.abs((card.top + card.bottom) - (box.top + box.bottom)) / 2,
+        below: card.top >= strip.querySelector('img').getBoundingClientRect().bottom,
+        broken: [...heading.textContent.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+            const range = document.createRange();
+            range.setStart(heading.firstChild, index);
+            range.setEnd(heading.firstChild, index + word.length);
+
+            return range.getClientRects().length > 1;
+        }).map(([word]) => word),
+        cut: heading.scrollWidth > heading.clientWidth + 1 || heading.scrollHeight > heading.clientHeight + 1,
+    };
+}));
+
+for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: one heading per part, standing inside its strip`, async ({ page }) => {
+        await open(page, lesson);
+        const parts = await page.locator('.maths-column [id]').evaluateAll((nodes) => nodes.map((node) => node.querySelectorAll('h2').length));
+        expect(parts).toEqual(Array(9).fill(1));
+
+        for (const [width, height, most, edge] of [[320, 640, 0.52, 12], [390, 844, 0.52, 12], [768, 1024, 0.44, 32], [1440, 900, 0.44, 32]]) {
+            await page.setViewportSize({ width, height });
+            const found = await cards(page);
+            expect(found.map(({ side }) => side)).toEqual(SIDES[lesson]);
+
+            for (const card of found) {
+                expect(card.inside, `${width}`).toBe(true);
+                expect(card.cut, `${width}`).toBe(false);
+                expect(card.share, `${width}`).toBeLessThanOrEqual(most + 0.005);
+                expect(Math.abs(card.edge - edge), `${width}`).toBeLessThanOrEqual(1);
+                expect(card.middle, `${width}`).toBeLessThanOrEqual(1);
+            }
+        }
+    });
+
+    test(`${lesson}: doubled text moves the heading under its picture and breaks no word`, async ({ page }) => {
+        for (const [width, height, below] of [[320, 640, true], [390, 844, true], [1440, 900, false]]) {
+            await open(page, lesson, [width, height]);
+            await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+
+            for (const card of await cards(page)) {
+                expect(card.inside, `${width}`).toBe(true);
+                expect(card.cut, `${width}`).toBe(false);
+                expect(card.below, `${width}`).toBe(below);
+                expect(card.broken, `${width}`).toEqual([]);
+            }
+        }
+    });
+}
+
 test('doubled text size does not push the lesson sideways', async ({ page }) => {
     for (const lesson of ['remainder', 'charts']) {
         await open(page, lesson);
@@ -187,6 +317,19 @@ for (const lesson of ['remainder', 'charts']) {
         for (const hidden of ['.app-sidebar', '.app-header', '.mobile-bottom-nav', '#cookieConsentBanner', '.maths-toc', '.maths-game', '.maths-neighbours', '.maths-page details >> nth=0']) {
             await expect(page.locator(hidden).first(), hidden).toBeHidden();
         }
+
+        for (const strip of await page.locator(STRIPS).all()) {
+            await expect(strip).toBeHidden();
+        }
+
+        const headings = await page.locator('div.maths-scene:not(.maths-game > *) h2').evaluateAll((nodes) => nodes.map((node) => {
+            const style = getComputedStyle(node);
+
+            const offset = node.getBoundingClientRect().left - node.closest('section').getBoundingClientRect().left;
+
+            return [node.checkVisibility(), style.color, style.backgroundColor, style.boxShadow, style.paddingLeft, Math.round(offset), getComputedStyle(node.parentElement).overflow];
+        }));
+        expect(headings).toEqual(Array(lesson === 'remainder' ? 3 : 0).fill([true, 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)', 'none', '0px', 0, 'visible']));
 
         await expect(page.locator('.maths-answers')).toBeVisible();
         await expect(page.locator('.maths-answers li')).toHaveCount(await page.locator('.maths-page details .maths-answer').count());

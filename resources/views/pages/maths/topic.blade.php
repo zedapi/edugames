@@ -13,6 +13,7 @@
         $mistake = $lesson['mistake'];
         $exercises = $lesson['exercises'];
         $later = $lesson['later'];
+        $strips = $lesson['strips'] ?? [];
 
         $tabled = array_map(
             fn (array $table): string => json_encode($table['rows']),
@@ -88,7 +89,7 @@
             </div>
 
             <section id="namuna" class="maths-part">
-                <h2>{{ $parts['namuna'] }}</h2>
+                <x-maths.scene :strip="$strips['namuna'] ?? null" :pictures="$pictures" :title="$parts['namuna']" />
                 <p class="maths-task"><x-maths.text :value="$example['task']" /></p>
                 <x-maths.steps :steps="$example['steps']" :pictures="$pictures" />
                 <div class="maths-result">
@@ -101,7 +102,7 @@
             </section>
 
             <section id="oxirgi-qadam" class="maths-part">
-                <h2>{{ $parts['oxirgi-qadam'] }}</h2>
+                <x-maths.scene :strip="$strips['oxirgi-qadam'] ?? null" :pictures="$pictures" :title="$parts['oxirgi-qadam']" />
                 <p class="maths-task"><x-maths.text :value="$faded['task']" /></p>
                 @isset($faded['picture'])
                     <x-maths.picture :picture="$faded['picture']" :pictures="$pictures" />
@@ -118,7 +119,7 @@
             </section>
 
             <section id="ozingiz" class="maths-part">
-                <h2>{{ $parts['ozingiz'] }}</h2>
+                <x-maths.scene :strip="$strips['ozingiz'] ?? null" :pictures="$pictures" :title="$parts['ozingiz']" />
                 <p class="maths-task"><x-maths.text :value="$own['task']" /></p>
                 @isset($own['picture'])
                     <x-maths.picture :picture="$own['picture']" :pictures="$pictures" />
@@ -131,7 +132,7 @@
             </section>
 
             <section id="xato" class="maths-part">
-                <h2>{{ $parts['xato'] }}</h2>
+                <x-maths.scene :strip="$strips['xato'] ?? null" :pictures="$pictures" :title="$parts['xato']" />
                 <p class="maths-task"><x-maths.text :value="$mistake['task']" /></p>
                 <div class="maths-compare">
                     <div class="maths-verdict maths-verdict--wrong">
@@ -154,7 +155,7 @@
             </section>
 
             <section id="mashqlar" class="maths-part">
-                <h2>{{ $parts['mashqlar'] }}</h2>
+                <x-maths.scene :strip="$strips['mashqlar'] ?? null" :pictures="$pictures" :title="$parts['mashqlar']" />
                 @isset($exercises['intro'])
                     <p><x-maths.text :value="$exercises['intro']" /></p>
                 @endisset
@@ -169,7 +170,7 @@
             </section>
 
             <section id="oyin" class="maths-part maths-game">
-                <h2>{{ $parts['oyin'] }}</h2>
+                <x-maths.scene :strip="$strips['oyin'] ?? null" :pictures="$pictures" :title="$parts['oyin']" />
                 <p>{{ __('maths.play_text') }}</p>
                 @foreach ($buttons as $button)
                     <a href="{{ $button['url'] }}" @class(['maths-button', 'maths-button--solid' => $loop->first])>
@@ -180,7 +181,7 @@
             </section>
 
             <section id="keyinroq" class="maths-part">
-                <h2>{{ $parts['keyinroq'] }}</h2>
+                <x-maths.scene :strip="$strips['keyinroq'] ?? null" :pictures="$pictures" :title="$parts['keyinroq']" />
                 <p>{{ __('maths.later_text') }}</p>
                 @if (isset($later['table']))
                     <x-maths.table :caption="$later['intro'] ?? $parts['keyinroq']" :hide-caption="! isset($later['intro'])" :head="$later['table']['head']" :rows="$later['table']['rows']" />
@@ -192,7 +193,7 @@
 
             <div class="maths-part maths-adults">
                 <section id="oqituvchi">
-                    <h2>{{ $parts['oqituvchi'] }}</h2>
+                    <x-maths.scene :strip="$strips['oqituvchi'] ?? null" :pictures="$pictures" :title="$parts['oqituvchi']" />
                     <ul>
                         @foreach ($lesson['teacher'] as $line)
                             <li><x-maths.text :value="$line" /></li>
@@ -200,7 +201,7 @@
                     </ul>
                 </section>
                 <section id="ota-ona">
-                    <h2>{{ $parts['ota-ona'] }}</h2>
+                    <x-maths.scene :strip="$strips['ota-ona'] ?? null" :pictures="$pictures" :title="$parts['ota-ona']" />
                     <p>{{ __('maths.parent_text') }}</p>
                     <ul>
                         @foreach ($lesson['parent'] as $line)
