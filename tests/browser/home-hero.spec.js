@@ -46,7 +46,7 @@ async function serve(context, { slow = () => null, sent = [] } = {}) {
             return route.fulfill({ json: RESULTS });
         }
 
-        if (url.pathname === COUNT_URL) {
+        if (route.request().method() === 'POST') {
             sent.push(route.request().postDataJSON());
 
             return route.fulfill({ status: 422, json: {} });
@@ -105,7 +105,7 @@ test.describe('the hero of the home page', () => {
     const FIRST_SCREENS = [
         { width: 390, height: 844, notice: false, whole: ['.home-hero__title', '.home-hero__text', '.home-hero__search form', '.home-hero__button', '[data-turn-row="games"] .home-hero__cover'], tallest: 1040 },
         { width: 390, height: 844, notice: true, whole: ['.home-hero__button--main'], tallest: 1040 },
-        ...[[1366, 641, 560], [1440, 900, 680]].flatMap(([width, height, tallest]) => [
+        ...[[1366, 641, 560], [1440, 720, 560], [1440, 900, 680]].flatMap(([width, height, tallest]) => [
             { width, height, notice: false, whole: ['.home-hero__button', '[data-turn-row="games"]', '[data-turn-row="materials"]'], tallest },
             { width, height, notice: true, whole: ['.home-hero__button', '[data-turn-row="games"]'], tallest },
         ]),
@@ -313,8 +313,13 @@ test.describe('the cards of the hero', () => {
             expect(await barTime(page, name)).toBeLessThan(5000);
             expect(await barTime(page, other)).toBeGreaterThanOrEqual(5000);
 
+            const second = await names(page, name);
+
             await row(page, name).locator('[data-turn-arrow="-1"]').click();
             await expect.poll(() => names(page, name)).toEqual(first);
+            await settled(page);
+            await row(page, name).locator('[data-turn-arrow="1"]').click();
+            await expect.poll(() => names(page, name)).toEqual(second);
             await settled(page);
             await page.mouse.move(2, 2);
         }
@@ -507,8 +512,17 @@ test.describe('the cards of the hero', () => {
 
         const before = await names(page, 'games');
 
+        await page.evaluate(() => {
+            const list = document.querySelector('[data-turn-cards]');
+
+            window.together = 0;
+            new MutationObserver(() => {
+                window.together = Math.max(window.together, list.querySelectorAll('.home-hero__card').length);
+            }).observe(list, { childList: true, subtree: true });
+        });
         await row(page, 'games').locator('[data-turn-arrow="1"]').click();
         await expect.poll(() => names(page, 'games')).not.toEqual(before);
+        expect(await page.evaluate(() => window.together)).toBe(3);
         expect(await running()).toBe(0);
         await context.close();
     });
@@ -568,6 +582,15 @@ test.describe('the count of presses', () => {
         await expect(page).toHaveTitle('elsewhere');
         await expect.poll(() => items(sent)).toEqual([['search']]);
         expect(faults).toEqual([]);
+    });
+
+    test('sends a card at once when it opens beside the page', async ({ page, context }) => {
+        const sent = [];
+
+        await serve(context, { sent });
+        await open(page, { query: '?count' });
+        await page.locator('[data-hero-item="game:baraban"]').click({ modifiers: ['ControlOrMeta'] });
+        await expect.poll(() => items(sent), { timeout: 1200 }).toEqual([['game:baraban']]);
     });
 
     test('sends the presses that stay on the page together', async ({ page, context }) => {
