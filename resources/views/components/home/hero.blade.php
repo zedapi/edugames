@@ -5,9 +5,7 @@
     $firstDay = config('home.hero.season.first_day');
     $lastDay = config('home.hero.season.last_day');
     $inSeason = is_string($firstDay) && is_string($lastDay) && $today >= $firstDay && $today <= $lastDay;
-    $countUntil = config('home.hero.count_until');
-    $isCounted = is_string($countUntil)
-        && now()->toDateString() <= $countUntil
+    $isCounted = \App\Services\Home\HomeCardEvents::countsHero(\App\Services\Home\HomeCardContext::today())
         && app(\App\Services\Home\HomeCardExperiment::class)->enabled();
     $bell = static fn (int $width): string => asset("images/home/hero-bell-{$width}.webp");
 @endphp

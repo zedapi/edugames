@@ -58,7 +58,8 @@ it('offers the five materials in the order of their hub', function (): void {
         ->toBe(['crossword', 'worksheet', 'math-crossword', 'topic', 'presentation']);
 });
 
-it('has both small copies of every cover it names', function (): void {
+it('has both small copies of every cover it names, chess included', function (): void {
+    config()->set('games.catalog.chess', ['guest_playable' => false, 'label' => 'chess.meta.title', 'image' => 'images/games/chess.webp', 'route_name' => 'games.chess.hub']);
     preg_match_all('#https?://[^/"]+(/images/(?:games|materials)/[^ ",]+\.webp)#', homeHero($this), $covers);
     $covers = array_unique($covers[1]);
 
@@ -70,7 +71,8 @@ it('has both small copies of every cover it names', function (): void {
             ->and(round($width / $height, 1))->toBe(1.8);
     }
 
-    expect($covers)->toHaveCount(2 * (count(config('games.catalog')) - 1 + 5));
+    expect(implode(' ', $covers))->toContain('/chess-320.webp')
+        ->and($covers)->toHaveCount(2 * (count(config('games.catalog')) - 1 + 5));
 });
 
 it('gives a waiting card no picture to load', function (): void {
@@ -109,6 +111,8 @@ it('counts presses only while the card experiment runs and the term lasts', func
     'the last day' => ['2027-01-10 23:59:59', true, '2027-01-10', true],
     'the day after' => ['2027-01-11 00:00:00', true, '2027-01-10', false],
     'no term' => ['2027-01-10 12:00:00', true, null, false],
+    'a day that is written badly' => ['2027-01-10 12:00:00', true, '2027-1-31', false],
+    'a day that does not exist' => ['2027-01-10 12:00:00', true, '2027-02-30', false],
     'the experiment is off' => ['2027-01-10 12:00:00', false, '2027-01-10', false],
 ]);
 

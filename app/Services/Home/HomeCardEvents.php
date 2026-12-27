@@ -230,7 +230,7 @@ class HomeCardEvents
         $name = $event['event'];
 
         if ($name === self::HERO_PRESSED) {
-            return $this->verdict($this->countsHero($today) ? [$this->messageStep($today, self::HERO_PRESSED, $event['item'])] : []);
+            return $this->verdict(self::countsHero($today) ? [$this->messageStep($today, self::HERO_PRESSED, $event['item'])] : []);
         }
 
         $window = $cohort !== null && $this->windowOpen($cohort, $today) ? $cohort : null;
@@ -338,7 +338,7 @@ class HomeCardEvents
         ];
     }
 
-    private function countsHero(string $today): bool
+    public static function countsHero(string $today): bool
     {
         $until = config('home.hero.count_until');
 
