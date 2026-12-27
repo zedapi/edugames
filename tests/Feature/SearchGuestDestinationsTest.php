@@ -36,11 +36,16 @@ it('lists no game that asks a guest to sign in', function (): void {
 
     expect($stored)->not->toBeEmpty();
 
+    $checked = [];
+
     foreach ($stored as $title) {
         foreach ($this->getJson('/api/search?type=games&locale=uz&q='.urlencode($title))->assertOk()->json('results') as $result) {
             expect($this->get($result['url'])->getStatusCode())->toBe(200, $result['url'].' does not open for a guest');
+            $checked[$result['url']] = true;
         }
     }
+
+    expect($checked)->toHaveCount($stored->count());
 });
 
 it('suggests the quiz page the visitor can open when nothing is found', function (): void {
@@ -95,3 +100,49 @@ it('has a plan card behind the address of every personal plan document', functio
         }
     }
 })->with(['guest' => false, 'teacher' => true]);
+
+it('gives a guest none of the private rows a member just found with the same words', function (): void {
+    $member = User::factory()->create();
+
+    foreach ([[SearchDocument::VISIBILITY_PUBLIC, null], [SearchDocument::VISIBILITY_OWNER, $member->getKey()]] as [$visibility, $ownerId]) {
+        SearchDocument::query()->create([
+            'document_key' => 'reader:'.$visibility, 'searchable_type' => 'tests', 'category' => 'materials',
+            'visibility' => $visibility, 'owner_id' => $ownerId, 'status' => 'active',
+            'title' => 'Zebrafish '.$visibility, 'url' => '/uz/materials/'.$visibility,
+        ]);
+    }
+
+    $titles = fn (): array => array_column($this->getJson('/api/search?locale=uz&q=zebrafish')->assertOk()->json('results'), 'title');
+
+    $this->actingAs($member);
+    expect($titles())->toEqualCanonicalizing(['Zebrafish public', 'Zebrafish owner'])
+        ->and(quizSearchUrls($this, 'uz'))->toBe(['/uz/games/online-quiz']);
+
+    auth()->logout();
+    expect($titles())->toBe(['Zebrafish public'])
+        ->and(quizSearchUrls($this, 'uz'))->toBe(['/uz/games/online-quiz/live']);
+});
+
+it('opens the team panel from the team plan document', function (string $locale): void {
+    $this->seed(PlansSeeder::class);
+    config()->set('organizations.enabled', true);
+    $team = Plan::query()->where('is_team', true)->firstOrFail();
+    $team->forceFill(['is_public' => true, 'is_active' => true])->save();
+    Cache::flush();
+    app(SearchDocumentIndexer::class)->indexModel($team->refresh());
+
+    $url = fn (): array => array_values(array_filter(
+        array_column($this->getJson('/api/search?type=pricing&locale='.$locale.'&q='.urlencode($team->name))->assertOk()->json('results'), 'url'),
+        fn (string $url): bool => str_contains($url, 'team'),
+    ));
+
+    expect($url())->toBe(["/{$locale}/pricing?for=team"]);
+    expect((string) $this->get($url()[0])->assertOk()->getContent())->toContain("initialTab: 'team'");
+
+    config()->set('organizations.enabled', false);
+    Cache::flush();
+
+    foreach ($url() as $address) {
+        expect((string) $this->get($address)->assertOk()->getContent())->toContain('id="plan-premium"');
+    }
+})->with(['uz', 'ru']);

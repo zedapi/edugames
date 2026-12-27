@@ -447,7 +447,7 @@ class SearchDocumentIndexer
             'title' => (string) $plan->name,
             'description' => (string) $plan->description,
             'keywords' => implode(' ', array_filter([$plan->code, $plan->billing_period, $plan->currency, (string) $plan->price_minor])),
-            'url' => Localization::path('/pricing#plan-'.$plan->code),
+            'url' => Localization::path($plan->is_team ? '/pricing?for=team' : '/pricing#plan-'.$plan->code),
             'icon' => $plan->is_recommended ? 'crown' : 'credit-card',
             'weight' => $plan->is_recommended ? 900 : 720,
             'popularity' => max(0, 1000 - (int) $plan->sort_order),

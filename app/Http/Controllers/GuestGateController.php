@@ -12,12 +12,18 @@ use Illuminate\Http\Request;
 
 class GuestGateController extends Controller
 {
+    private const KEPT_DESTINATIONS = ['organizations.join.show', 'payments.return'];
+
     public function __construct(
         private readonly GuestPlayExperiment $experiment,
     ) {}
 
     public function google(Request $request, string $locale): RedirectResponse
     {
+        if ($signedIn = $this->signedInRedirect($request)) {
+            return $signedIn;
+        }
+
         $this->remember($request, 'google');
 
         $response = redirect()->route('auth.google.redirect');
@@ -31,6 +37,10 @@ class GuestGateController extends Controller
 
     public function register(Request $request, string $locale): RedirectResponse
     {
+        if ($signedIn = $this->signedInRedirect($request)) {
+            return $signedIn;
+        }
+
         $this->remember($request, 'register');
 
         return redirect()->to(Localization::path('/register', $locale));
@@ -38,6 +48,10 @@ class GuestGateController extends Controller
 
     public function login(Request $request, string $locale): RedirectResponse
     {
+        if ($signedIn = $this->signedInRedirect($request)) {
+            return $signedIn;
+        }
+
         $this->remember($request, 'login');
 
         return redirect()->to(Localization::path('/login', $locale));
@@ -51,6 +65,29 @@ class GuestGateController extends Controller
         return ReturnableGamePath::match(QueryParam::string($request, 'path'), ReturnableGamePath::PAGE_ROUTES);
     }
 
+    private function signedInRedirect(Request $request): ?RedirectResponse
+    {
+        $match = $request->user() !== null ? $this->requestedPath($request) : null;
+
+        return $match !== null ? redirect()->to($match['path']) : null;
+    }
+
+    /**
+     * @param  array{path: string, route: string}  $match
+     */
+    private function keepsStoredDestination(Request $request, array $match): bool
+    {
+        $stored = $request->session()->get('url.intended');
+
+        if (! is_string($stored) || ! in_array($match['route'], ReturnableGamePath::PAGE_ROUTES, true)) {
+            return false;
+        }
+
+        $route = ReturnableGamePath::match((string) parse_url($stored, PHP_URL_PATH), self::KEPT_DESTINATIONS)['route'] ?? null;
+
+        return in_array($route, self::KEPT_DESTINATIONS, true);
+    }
+
     private function remember(Request $request, string $destination): void
     {
         if (! $request->hasSession()) {
@@ -62,7 +99,7 @@ class GuestGateController extends Controller
 
         // A `GET` writing the post-authentication destination is reachable cross-site, so
         // only a navigation this site started may set it; the redirect itself still runs.
-        if ($match !== null && $sameOrigin) {
+        if ($match !== null && $sameOrigin && ! $this->keepsStoredDestination($request, $match)) {
             $request->session()->put('url.intended', Localization::appAbsoluteUrl($match['path']));
         }
 
@@ -106,6 +143,12 @@ class GuestGateController extends Controller
 
     private function sameOriginNavigation(Request $request): bool
     {
+        $purpose = strtolower($request->headers->get('Sec-Purpose', '').' '.$request->headers->get('Purpose', ''));
+
+        if (str_contains($purpose, 'prefetch')) {
+            return false;
+        }
+
         $site = strtolower(trim((string) $request->headers->get('Sec-Fetch-Site')));
 
         // A missing header is not evidence that this site initiated the

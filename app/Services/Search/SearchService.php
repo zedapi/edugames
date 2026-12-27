@@ -248,7 +248,7 @@ class SearchService
             'title' => (string) $document->title,
             'description' => (string) ($document->description ?? ''),
             'url' => match (true) {
-                $document->category === SearchDocumentIndexer::CATEGORY_PRICING => (string) preg_replace('~^/[^/]+/pricing(?=#|$)~', '/'.$locale.'/pricing', (string) $document->url),
+                $document->category === SearchDocumentIndexer::CATEGORY_PRICING => (string) preg_replace('~^/[^/]+/pricing(?=[?#]|$)~', '/'.$locale.'/pricing', (string) $document->url),
                 $user === null && $document->category === SearchDocumentIndexer::CATEGORY_GAMES => GameCatalogRoutes::publicPath((string) $document->url, $locale),
                 default => (string) $document->url,
             },
