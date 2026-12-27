@@ -55,7 +55,7 @@ case "$1" in
     show)
         case "$3" in
             ActiveState) cat "$FAKE_STATE/active" ;;
-            WatchdogUSec) echo 10s ;;
+            WatchdogUSec) [ "$(cat "$FAKE_STATE/active")" = active ] && echo "${WATCHDOG:-10s}" || echo infinity ;;
             WatchdogTimestampMonotonic) echo "${BEAT:-100}" ;;
             NeedDaemonReload) echo no ;;
             DropInPaths) echo "${DROPIN:-}" ;;
@@ -325,6 +325,8 @@ check "verify: a healthy running service passes" rc_is 0
 check "verify: and its page process is in the sandbox" says "1 page process(es) run inside the sandbox"
 SICK=1 run verify --site=edugames.uz
 check "verify: a silent health address fails" rc_is 1
+WATCHDOG=infinity run verify --site=edugames.uz
+check "verify: a running service without a watchdog fails" says "FAIL  the loaded unit has no 10 s watchdog"
 BEAT=0 run verify --site=edugames.uz
 check "verify: a watchdog that was never fed fails" rc_is 1
 CONTACT=status_403 run verify --site=edugames.uz
