@@ -1,0 +1,866 @@
+{
+  "math-uz-board-charts-01.webp": {
+    "scene": "01149158dc6c76f58f99d23167a7a21f98349f22ea17448809676bbdbc7dc3c9",
+    "file": "d06fa2caec1b7adceb5b4aefa9e10738270b4ae5d76e2beab81353aa400fcda6"
+  },
+  "math-uz-board-charts-02.webp": {
+    "scene": "40168d9bbea7b682d2def3def8a02ccfe0a98be7f84d7d22e7f8555fb7cba7bd",
+    "file": "14b570d7dd77deadcdf69903eff33ec62a47d4afe17a4fe5ec1c1eb3521fa1e7"
+  },
+  "math-uz-board-charts-03.webp": {
+    "scene": "3d50b4f635ed9e4177d5c009d946ff7c082dcb5d8308c523a1035996c2e49279",
+    "file": "6d3c7fe3616aa6f45583c64f4c1b4ed4624677439a2c54802e14bbb3488cd8a5"
+  },
+  "math-uz-board-charts-04.webp": {
+    "scene": "965e5d0cc2105e7c2846ffdf4f9bebedc45ae27138270aebfc98bd331e8b3835",
+    "file": "37656034af559c9eeac3ac125aab7fc80da016b4f5ae37a73c53c8ff5fd94984"
+  },
+  "math-uz-board-charts-05.webp": {
+    "scene": "d2a5e472acdddb67067d5542be6a7a414f75b1c87d5fa3f0db3aa6bf76045d9d",
+    "file": "f9fb9c0def2214323d098293e1f2767f31909a2992f42ace8cd9a73422bce11d"
+  },
+  "math-uz-board-charts-06.webp": {
+    "scene": "91ade06a224c56c19e02ab7187fbcbf8ad294f0ac826beac4d33ebff6ec60772",
+    "file": "88b400770eb8ea650e7457eb882b23ac5bc037b736a872aebef2cf9d076f2ec7"
+  },
+  "math-uz-board-charts-07.webp": {
+    "scene": "946e0bb45203e0bf6a9af2a8bf0d9c142aa9a2ad814a3d208aa234591b92b287",
+    "file": "5272b169b0a99f8ab1f7b813c5bf874af00710efd8daed6ea67deadcf3535d01"
+  },
+  "math-uz-board-charts-08.webp": {
+    "scene": "dc662e39d50dfd1d6b7824222a9551ce3063886b73567b24cf763e7ec1a8917b",
+    "file": "90dded0f3a899391f7585621a54efe84505ebe6f30af7c53d6b37126619ed015"
+  },
+  "math-uz-board-charts-09.webp": {
+    "scene": "59229fe76662dbe97dde8a41f3a3824b25718fdadebdd3f20f1d8c2365edebdc",
+    "file": "a36d9e4fa7feac8216981d03de3a6785285cd6e3a2e189a96b917c694cfb6ecd"
+  },
+  "math-uz-board-charts-10.webp": {
+    "scene": "712d6284e9868fd07f10067cc9a6d6876fa337237a9766f6526628339e837db2",
+    "file": "78498985722d8b75de9cf9e3b1bb043b7685b1a972399cf40496a216d43b2c81"
+  },
+  "math-uz-board-charts-11.webp": {
+    "scene": "ada656978b23c1cc12607e19fc1b77dbaf9684ce38471fef4dc6a9e5a127a42f",
+    "file": "1cefd5e50b75e6acbf96ef8aa030d180d5c880f5718472164f3b53800f31cfe5"
+  },
+  "math-uz-board-charts-12.webp": {
+    "scene": "c9e748e2ad35525ef4105a3ce343e60225c811463a3e4f54d06327196f81f404",
+    "file": "3a930912be571967412a9ce47dc51c79d533b90bb11993cab89bf9a035a13113"
+  },
+  "math-uz-board-charts-13.webp": {
+    "scene": "e2c832a249f69b5a5d9521fbbff1fb2294c4262aba5538d1067b3e9109c1c1d9",
+    "file": "3aa7a76c3987510495fe378effeaae7431f5006219768f69e60bda8a8e5d965c"
+  },
+  "math-uz-board-charts-14.webp": {
+    "scene": "2a38bf5dfb8c8233968d381a897b1c084c025cea72aa6aa80db474ac9e528828",
+    "file": "08e3ab46afb8bb73cbf5fca158e8937429ccdbc5ed828d77a28ce6601e2be141"
+  },
+  "math-uz-board-charts-15.webp": {
+    "scene": "fe008f160a8af2142b9bd2e01d13f1d68e14108fc2d7056c2402d6e0fba03f41",
+    "file": "a59ecfa90ede9c5dae7b57dfdc211d6352673be2dcfe04fe7960bb1a1acd7749"
+  },
+  "math-uz-board-charts-16.webp": {
+    "scene": "a9a9a75f1c38a6393d2db8f393df8c8b6d3ae49ff0cc3fa995b97b891b5493fb",
+    "file": "c24201b8725ee1488f4185bdeb88c5e1f17be47dd4b8cf3970b836504f805578"
+  },
+  "math-uz-board-charts-17.webp": {
+    "scene": "f03d24bc60f6e461469d188a61e167ed525b558c5710d5f3ae0fba7fffbd1ce7",
+    "file": "10b7ec1d17b53713fe3264c94b1ddefbde562bf7d71a128ee3a3bcff822e3060"
+  },
+  "math-uz-board-charts-18.webp": {
+    "scene": "e3d3beb031261e30850459647e442a8d52987e0bdf8a4bdd3c9f60c2fd02f5e1",
+    "file": "4b76f2c709ecf8d05f9861682935f45226798bb9e027320be6e2b7719bc980da"
+  },
+  "math-uz-board-charts-19.webp": {
+    "scene": "acf6e9ce8eded64452870834c9b643cbf4b9d27d23275ffc750a37897dccb99f",
+    "file": "6a64bdcbd3abb39e7c1ca49d332dd6289af6c4700e948d1c5b953c9f0da740c3"
+  },
+  "math-uz-board-charts-20.webp": {
+    "scene": "dc6ca1715771eeea5bf705074b3d3b71abffb1d76e7df569463a046f463dad49",
+    "file": "e752187bebc7f005e52f60c23aa2842df439b4296f3499b7cf66c3eef3500e81"
+  },
+  "math-uz-board-fractions-01.webp": {
+    "scene": "dbb2359401136e35b6e4d3ce48ca350dc22e7385be92cfbf6986e22584d2bd71",
+    "file": "b8f6c529d214b6a8c72e8deb3eb2dcd12c27b963bd19adcfec25712c3e214196"
+  },
+  "math-uz-board-fractions-02.webp": {
+    "scene": "f2d1c81c44bf2adb80bdc9367f9cc09e2619eb7042c616d6ad7c541323804ec0",
+    "file": "9bf7d8d869d308ee0d91bc947a481f28f7e2a86ce08f15f3e75cdbd935f2c633"
+  },
+  "math-uz-board-fractions-03.webp": {
+    "scene": "350ca3f7780dcd538402afe358a95e1ab6d3f40365a668c07c9d0e591ec7a8e7",
+    "file": "8425b5f54b422eeccd5b7b65e4e147e9f9813ead195e1f9c113569ce1fb79ef2"
+  },
+  "math-uz-board-fractions-04.webp": {
+    "scene": "1571b01bb3d39e666fb78924531611726a95a3471d11ea52cff1363e5aa59985",
+    "file": "e84546bc065bcddeb22a227ed790bf484ecf27e7b1b24393de8c3bb9719cdcce"
+  },
+  "math-uz-board-fractions-05.webp": {
+    "scene": "d525c03c66f418786127bbc6f2a791d4976d4f8e6b6cf6167932f7f49a5f9a01",
+    "file": "7e6cfe3f934ba4cb9d623ee0e80753138b229a39e38e0683fbf54c66139c182c"
+  },
+  "math-uz-board-fractions-06.webp": {
+    "scene": "c349404f2c2301a2d351c701d49112d20a969fadd13148d99cfe9aa92e3bcb1f",
+    "file": "28eb4dca66eae237d1ee129ccd12cdd0d881d35065ed0c6f19411709b9563c77"
+  },
+  "math-uz-board-fractions-07.webp": {
+    "scene": "879c24e5f47fa08d25cfd4bd52d563604021de09b19475299b007e7bc1104155",
+    "file": "5dba986c1213bf4c746577644cc728e8098243456b872615301cdb95463ba847"
+  },
+  "math-uz-board-fractions-08.webp": {
+    "scene": "c6d19de850870c4d274f2602c28a691994e8bb295b437f470a30c36e97e4757e",
+    "file": "a6c97ca91e51c08986da30a745ed93e4cd8e0b5431b2343aeef924c8715b4191"
+  },
+  "math-uz-board-fractions-09.webp": {
+    "scene": "c5b6268c1bc6cc363f152994e985e31fe86bf820ba13b6335423d13cc39af22e",
+    "file": "b506655bc6a87a18b2d1b327f7b6f6c5b4b16ba8affb3965f4686e56503e1168"
+  },
+  "math-uz-board-fractions-10.webp": {
+    "scene": "f8d2ce0641af838352d316e1b8485817c4b04deda77a3cd8d7d05d1d4d6b36a7",
+    "file": "2616249a40a09f7eb584c2745eac3a05f5002e90377efd46a7fc461a8e03c2b0"
+  },
+  "math-uz-board-fractions-11.webp": {
+    "scene": "f86bf22ad2512fb8bd64503c05fc4a29094ae28cbdb4b0d437f12ec5a9c57328",
+    "file": "9479ec0389ac84993176969250b81d0929eaaebf9cc55b5c240d99508da9ef6f"
+  },
+  "math-uz-board-fractions-12.webp": {
+    "scene": "aab9c7795a1bf3051b66d92b85d2cf3d8f018ee093539e1cfc472d5db55ea57b",
+    "file": "497a0244ecb4787e0625a2bed26e1b32861142ec9413549bee0152168a471e93"
+  },
+  "math-uz-board-fractions-13.webp": {
+    "scene": "239cd6be72f7275a69c5f86d6766ce4a82073e3c357218ec6588661375102c4b",
+    "file": "c1d96b9bc3cf134c8b93cc75b15e5657c3c1aca24909650b804cf876728b1553"
+  },
+  "math-uz-board-fractions-14.webp": {
+    "scene": "cf48c65aa378475bef2394b7dde141c54921f96f589b834c6cee16cc85fbbe63",
+    "file": "5475fab3b320e370e022b7a7c1b665e73059e86d66c329a79821b2a1892a163a"
+  },
+  "math-uz-board-fractions-15.webp": {
+    "scene": "80fd2c98475a1bfccf8f0e337e040f554c6d71f90783475dcb07adef537179bd",
+    "file": "302297714f99b7320bff9c5251626b74bd07b8f7628a96a1d81e0885e7416e9c"
+  },
+  "math-uz-board-fractions-16.webp": {
+    "scene": "ff6a3ba5b1773915566669fe1b8568815037d3cd01c8c1438ea1eef23aac1170",
+    "file": "ecb2c68f686a0f7775e53c48cbf67cb622228af7b39434ebd4189f7382a41f93"
+  },
+  "math-uz-board-fractions-17.webp": {
+    "scene": "f3e57a74cd754a9b36b5c9620eb9d6f413716efad02fd6688de8123147a273d0",
+    "file": "b56cc5126e417e5f2ab68061a1cd26792441d4696e7573706df039dd6cf115e9"
+  },
+  "math-uz-board-fractions-18.webp": {
+    "scene": "1f8b70f0149b66d8fcf3a8592a1349625a0120a3bedb58e651640d9d71e0373c",
+    "file": "73d58e8dc5464fcf5b2b9d21e1339b47a888f109f371e5b2220c0042eaeb29fa"
+  },
+  "math-uz-board-fractions-19.webp": {
+    "scene": "62a769c572dc1d59a0eedc665b2cf8276ce39545481fe7cb13db96470cb9a9b1",
+    "file": "351000d425a363fb280a693299b9288247e230089e5c0d34404d741e2c06fda6"
+  },
+  "math-uz-board-fractions-20.webp": {
+    "scene": "18bfa1ecd32694947219ab6e18fc67774088f17128829d50097577088d2b15be",
+    "file": "823804ac43c353e43a9d933bae2d0bedc7e7308928684ffb389ac3b257583cea"
+  },
+  "math-uz-board-scale-01.webp": {
+    "scene": "79ebaea155b2b3d8f891c951f2514d8092431a525872da84168d92a07acbd00e",
+    "file": "4d4aee2c7ea75c4fa5a066a64f85644f5b4bfb14992a8ebdaf316d969063a63c"
+  },
+  "math-uz-board-scale-02.webp": {
+    "scene": "ec2c8ebc65c123e3a84fbd3aace5e0b87b3a6bfc6f8eb89cf7633dc7e208db98",
+    "file": "af6ebd88ce8936885a7f602651ff3034a99004665a7cd9f50fd4b1985bde32b7"
+  },
+  "math-uz-board-scale-03.webp": {
+    "scene": "23d75d6007d662c28b5ee2c6373f3f5851126d5922fbee45c70e5f29affa97e0",
+    "file": "10998e66125b72d302b92f428ab25c06992fd0ebdd7389cff48df1709fb20a3a"
+  },
+  "math-uz-board-scale-04.webp": {
+    "scene": "f68c77575d217f0fe16af965b5d922779831cdc029b7a6b3c4a9b3e1ae97c4a0",
+    "file": "ff159f7fcd2621b225a98f962b7575533d544e9956ff85749f1ab45adae5c6a7"
+  },
+  "math-uz-board-scale-05.webp": {
+    "scene": "f1ac3d0537225574fc7c8ee4fa564d3bb884766f1f82c1fd83d6c3f1bb273e45",
+    "file": "3ceb3154f3e868160522a8697311372cbf1dc7cf409910dcd608b66b30205332"
+  },
+  "math-uz-board-scale-06.webp": {
+    "scene": "82d37f3fca96c9f05a2effbb2ce71458b77848ef12941727d3b7b1e8d1c3fc8e",
+    "file": "22205276387ca8e9a162752d121b5c1af12b9571a33d31fe0fabecb95bae1cab"
+  },
+  "math-uz-board-scale-07.webp": {
+    "scene": "59178dadb58ebae340f408f52d935a9d4b7207aba719b8d72305619629b76169",
+    "file": "d519a9ac599494e1f7534f8cd96cd76901040bc5452f8e5576f6ed8ba09c801d"
+  },
+  "math-uz-board-scale-08.webp": {
+    "scene": "94dd9e8fe7d05e0e1285cd797c8d5002149f816f46404ef7151b0059374ae5e1",
+    "file": "3f991072086bb14d9ffc30de8ba3375a5ba257267ef673900611d3595662d7d0"
+  },
+  "math-uz-board-scale-09.webp": {
+    "scene": "d0b5adde30b84767407828d1f0c9c83d84ef22ccc4efd355249bafd6fe0e1fc6",
+    "file": "52b4e1690b0b3150e7bbf7b149f72379282647c3d398a5c7b27e8dfe0f767b46"
+  },
+  "math-uz-board-scale-10.webp": {
+    "scene": "f70ff822e86cf18d1ab0a550a48ce752aa683aea5bf29bd982e2eb797b31253e",
+    "file": "9744016590ad096f045931e9ebc8babfa0216d44a01cbbb00376cffc775cee06"
+  },
+  "math-uz-board-scale-11.webp": {
+    "scene": "23840e10cd9b8a9da7a0a2db950b55256291fdb4b0d97863edff40e6c9d630b9",
+    "file": "f9ec6f484b0a91b6dddcd1161e2eada61fe416ddd06d2537b7241f50ceaea82b"
+  },
+  "math-uz-board-scale-12.webp": {
+    "scene": "14e50577c4946fee9cf60162c7b35a11df504900528bc0aa4cb335979985217d",
+    "file": "5b8eecf2dc439d524b25421c9c6b78160209750b32f78c2417d13db53a2abab7"
+  },
+  "math-uz-board-scale-14.webp": {
+    "scene": "04422a75ef8b61cb289cb47470257e9f4a92fa03f882c70677864b42d0a989a0",
+    "file": "7c6bdc37cda603ee4967755e0457edcb7c5e58667fe0ea620a4c88b8e5e6481b"
+  },
+  "math-uz-board-scale-15.webp": {
+    "scene": "cd1801dacd76586796969a69ee0584905b26b51d7ba91cbe63fb7ed4f2ae58b6",
+    "file": "c3fb511e60ea69ad6d3a2e88f24f8c7cbcdb9a338064556c336d853811b4d1b1"
+  },
+  "math-uz-board-scale-16.webp": {
+    "scene": "9dc3271a3cc1358bf8a14bd01dbdd813e5fbe23d31a513a5ce28b1fcd3b9ff77",
+    "file": "2cb8238b45f642d6b486cab5c552d404c2ca0fe6e4cd8bb11bee185940bf4bf9"
+  },
+  "math-uz-board-scale-17.webp": {
+    "scene": "f028a76f63a98a3a08fe8dc6e1500bc529ba5f7e9645d173bec6e528b887ee95",
+    "file": "329423c6570ab1bc8f507a3cdc0ce4c39a64cca6dc99ae69924e4844c454894f"
+  },
+  "math-uz-board-scale-18.webp": {
+    "scene": "92333af7dabf5b5c043ddfd78cbe658b3b0ce004e45141bb7faa7eaccb587333",
+    "file": "5414e7fded8772d7f31c25e4ddce3740cee8cc2ab3d8aaea986378c1dd9e015c"
+  },
+  "math-uz-board-scale-19.webp": {
+    "scene": "52dc5e25a769c6755b147b78603cf413fed4d2bb09c241795e1c56042bb1568b",
+    "file": "b3c56695cbd046bb128bee706de9512b2ccc93091086109f961300dd9f562423"
+  },
+  "math-uz-board-scale-20.webp": {
+    "scene": "d5947531a73483fe2aa8a7d71e0199b748db78d59d986a029dd9a3b235e64ee8",
+    "file": "823ef64060d0f7a948792200e9eb80bcd11bad62f9b2246008716c62ad86534c"
+  },
+  "math-uz-board-shapes-01.webp": {
+    "scene": "7e05ec2419d5a412c53da16cbcd079364b172e0ec671f15ce1609886d0fd6237",
+    "file": "bb0581a5ce50556c0370e809f38e65024ee7fd3778b9b166ba14e94118ab7f2d"
+  },
+  "math-uz-board-shapes-02.webp": {
+    "scene": "385ad00ef657f17143cb8510e181651b55fe0b386bc983a88e6e8fc5e5c38ed9",
+    "file": "471500106fb0bbf2c17324efca8fc803b77f08957f274d4e05148e8b3836572e"
+  },
+  "math-uz-board-shapes-03.webp": {
+    "scene": "65b2ba8070c6abc352d05c5974ce489ec451818b8cd2a723a2e2d5e50aec56ab",
+    "file": "a863031fa80af90ba245717b33b2178777b0ebb78f4bae27e56dfb1ccdaee882"
+  },
+  "math-uz-board-shapes-04.webp": {
+    "scene": "06b933148ea66a411d088d57c45e953a3c0818d93c5ef73b8d5e35810e5974c6",
+    "file": "e20e9b4c8fef1f7e6d4aad96975180ece96071ec8e27f7cb3cb17f50c4efacdb"
+  },
+  "math-uz-board-shapes-05.webp": {
+    "scene": "bb2eb3401b84d6a8302ab4b4ff9e2c340479c41a53cd8abe90a35fb677322b98",
+    "file": "279e36c63af588fbe3ab18e7113a2848948455fbc59b8c0e7a71aee8b04e531f"
+  },
+  "math-uz-board-shapes-06.webp": {
+    "scene": "965520495b050eda3edbdb4cff871a5ef27ea9b7c38cf229f7fbb19fe0d372e5",
+    "file": "892559501584faab2f246fc3b2027646b66534a5ebc863a95ff7e19aaf01e22f"
+  },
+  "math-uz-board-shapes-07.webp": {
+    "scene": "1f23b606c1e1f66911cb594513277710feb1fb6079d3de81b9b977e3493bc063",
+    "file": "c0a9fded4e5e5305968febdbb7426fc7a09c1f78958e1e6b34fb0597359da081"
+  },
+  "math-uz-board-shapes-08.webp": {
+    "scene": "1876ff75821c93626116be31f04d9dcf8279bb3905082418a36024fa4b430d7b",
+    "file": "66b924ad2946defc39d110f87c0d5231926605dc6137d44de14bf34556f7985c"
+  },
+  "math-uz-board-shapes-09.webp": {
+    "scene": "ca3be8512f309b6a2750d69db6943a8b5e96e4078b1f864f7c85a4fd7e4d3675",
+    "file": "70911250694e4b1cf2d22b7e6533b5bb3ae293329ac8c87129fc56d801a2fdd0"
+  },
+  "math-uz-board-shapes-10.webp": {
+    "scene": "234a3ad08ab2798e2597a8fae64901dfdc37dc0c79da5019ad5e458d1d0fa5ab",
+    "file": "ff0b32537e721392ddd927abe3a6401d0a13411448285810ccef57c7227823d5"
+  },
+  "math-uz-board-shapes-11.webp": {
+    "scene": "da37383fcd3436c2be79517c9792e5f49efd1533d388e9deeb26e917cf8e08c6",
+    "file": "896ba2ddf230511daaed37a8f7490db5a9ede16b37122adaee92195e0105b77b"
+  },
+  "math-uz-board-shapes-12.webp": {
+    "scene": "5b74ede6f5c63225edc6c7bc4322b4cb0aa253e9d5632d6389cc79444abed854",
+    "file": "588025374b2175fd8b83bb1f06fb86b7a52a910b4b3fd263cb7cddc87b5bc48d"
+  },
+  "math-uz-board-shapes-13.webp": {
+    "scene": "268231e66ddba264a380e657050f4d7b98cc47927789b8fc81aaaa736107767b",
+    "file": "f58b472e8fb5c2fbd45124750e8e95ad751a2709bab64278eb58f47cbb28741e"
+  },
+  "math-uz-board-shapes-14.webp": {
+    "scene": "aeecfdeee0adfc8090e46937c40ad5fccd309566a9bdbef99548cf29a9539cb6",
+    "file": "6f330cdb20d689cacfa516f83d6d80a5823d57506a9658166c47322c13c32307"
+  },
+  "math-uz-board-shapes-15.webp": {
+    "scene": "5cc5b24b0fb8361826a43e9b0fd1ff9998635a9b99ab4dfbb89ba8d49d613475",
+    "file": "f946b7a8275c43e5b90385478fff1cab154065fa79fa25b1e2a12a5c400575cc"
+  },
+  "math-uz-board-shapes-16.webp": {
+    "scene": "1441be9c03bf9a849cb0711869e636b825f63c655753e60ac07ae55e8fc8f957",
+    "file": "886948c35f389195e397675d24fdc529d5f6fa004600bedb16bcdabfb9e4d810"
+  },
+  "math-uz-board-shapes-17.webp": {
+    "scene": "3658cbd739f4664494d53ca82d4e8ea9ad798f3e79d6aa6434cf4063ac08554f",
+    "file": "45bcf9b61ffb45579f689006342720fa1cf2e7f7353d18d0acf18ad6db3d0749"
+  },
+  "math-uz-board-shapes-18.webp": {
+    "scene": "8bd0cc39804f78d4c7cb8166a76baca18009940da2e6b761f4bc50e0f93f8f60",
+    "file": "6c14fd8266e9c1e41fa7514b1a3fb8bae20f04fcd33ebfb9e75b5841e13826ae"
+  },
+  "math-uz-board-shapes-19.webp": {
+    "scene": "5fea7673816a7d04c3b25af5d982b8903b0235cc43f50102cf33e0b6328c48df",
+    "file": "9928ad61f9345baa103315c5129c00cd72473b927c28d2b9aa46a3bdb99f0e66"
+  },
+  "math-uz-board-shapes-20.webp": {
+    "scene": "4d31fbca557a94cc9aa2f615d190b849ff842f0c478460f041bd61a7bbbafa9e",
+    "file": "da92a77c8abc54783674416ee162ccd35b3a78ad9f06f807edca2f3175708ac5"
+  },
+  "math-uz-board-shop-01.webp": {
+    "scene": "d7dc4d22f760a2c82c5b6eccb7aaad10c8ee27fcf1d796368f92e99b3a545ce7",
+    "file": "6b682074ab72d137defd4f6aeb04d2e61b3c4eda03681bd5492866cfede58e09"
+  },
+  "math-uz-board-shop-02.webp": {
+    "scene": "cb4f9b2e43e3a072931c9a4e9fdbb5d5be1d0e2072ad82a2daab80e224091373",
+    "file": "10d41a2b94425026061f798586d4eb9844d0f4778e80d7188eb51bfbfc34fb36"
+  },
+  "math-uz-board-shop-03.webp": {
+    "scene": "2750bb64bc96bcdf1534ff43d6f30164bf330d000a8efb3eb1ef1b7607d98de8",
+    "file": "e21a55b23dba0c4ad27dc9da1d725961c663de215ca9cd7c1971d1c5e76a8cd6"
+  },
+  "math-uz-board-shop-04.webp": {
+    "scene": "e122505dc572aee078e08d609e2ebd5c1d692329a1e5b75fe3b62222c8240147",
+    "file": "386f89bad5e285685bc5e8a5717c6a1ce0e153bf0d8f2cc8846f022a1dd8d3ac"
+  },
+  "math-uz-board-shop-05.webp": {
+    "scene": "f35be3289b53e64179e9862f4172b041a95a069a0b4172fce8322bf6491e8b98",
+    "file": "0e45558ce0ec0fdc80420453c1075ff5b59ba1966807fba71cf26cb0e4ed2881"
+  },
+  "math-uz-board-shop-06.webp": {
+    "scene": "9b5f13435ab1533f59d5ba4d30ae8db8c3f700ce6ea8ba89a4797d735aba0432",
+    "file": "af4948d7bb18637f8ea836a63bd03ec15f58698535f2b8b8159c4182281111a4"
+  },
+  "math-uz-board-shop-07.webp": {
+    "scene": "cb37e88473d4b547b771c5dd1906e2377700d438c844ca1574cac87f49b6c367",
+    "file": "9fe8ff9d2151360c48b3bb58289445aa9b9bafafe4417c87b96779cbfa03e4cd"
+  },
+  "math-uz-board-shop-08.webp": {
+    "scene": "00d3f1a16296ea8f52f3a8429f4c32c7265319b6a1eff7f8955fc6581462a02e",
+    "file": "a0581cd7006d267be6ee7e82bf67b916bab6c2710f64ebccf262d72bca6761e9"
+  },
+  "math-uz-board-shop-09.webp": {
+    "scene": "be8245310d69d1a590434490bfeabefa8cd1a45b3778d00a03ed2d322c27f48e",
+    "file": "e4546c94217ad7c60ea5ffcadc5e564879bea46e10210e5cdd64e03810ac9dff"
+  },
+  "math-uz-board-shop-10.webp": {
+    "scene": "3914f98e63b6d4eca72ef5078a4b05208513f46d3c6d8b60b2c13fb95ff182c7",
+    "file": "364ccb7857f8263d0e00063d44bbbc3979824f4aa60a0cbad86af7271ad424cd"
+  },
+  "math-uz-board-shop-11.webp": {
+    "scene": "79e41b6dec87680cdca77bfb8ef297b2d82780f4abadf9c034fe845c2d26fff8",
+    "file": "2e28273a1f0fdbe5c6fd16444e10911f6cb275e4417bee5586402d8f2a73d58f"
+  },
+  "math-uz-board-shop-12.webp": {
+    "scene": "843817d6493eb0e36f975ed911dfb5726dc2cd75f388092e0bbd1dd597985b24",
+    "file": "4384226702280cdc3a66f7681a3d7c2456ce86b1a80a77c20e1631ba2cd9ab08"
+  },
+  "math-uz-board-shop-13.webp": {
+    "scene": "63bc184dc65e2d5e7bf68d5169c048be51daf305816bdfe7b61629672ca83fca",
+    "file": "7b2d5f3d2f3bcdac77870fa497545731e3fb9a01697e24b145a2281bdbcf2005"
+  },
+  "math-uz-board-shop-14.webp": {
+    "scene": "2fbc4e0bb7263bb31ab9abec9a48fce919766813cb9f7c146119a76e1a98d81a",
+    "file": "b103108ff4e600ce3884cba96bd34486dcf72e16264747578de98540418f69d4"
+  },
+  "math-uz-board-shop-15.webp": {
+    "scene": "a3609a610868e1626a18a719797011993e36d32c8819305778c441f5fd678edb",
+    "file": "0a4ddcade1086bc6c7b5d7b73d8e9fd61b0fcc3ef6b3e48a7adaf95ea9e11a46"
+  },
+  "math-uz-board-shop-16.webp": {
+    "scene": "2b304da0b6b5cd393722df98fca8789e90a38d3d2323de98f5230091a3061314",
+    "file": "048298a013acb2b4d559b23196eda379cca87992e3d23fee4c7216f1bc0c01a3"
+  },
+  "math-uz-board-shop-17.webp": {
+    "scene": "84f47e1ffd893d7992c6eb50ecf90eae493ff04d1748f72a89edb435edbef5e5",
+    "file": "a6fcdeddb38cc94f99089faabc6e3022a0ecd0e77d25b1a9a91ac17e32ed332f"
+  },
+  "math-uz-board-shop-18.webp": {
+    "scene": "e8f7894df75628b92283027d39feb3e1ba1aa76d65721b9dd5ba54d1747416d7",
+    "file": "329376912d862a39350a307748ef1829f29679d7fd4e5bc077a78737b99bb933"
+  },
+  "math-uz-board-shop-19.webp": {
+    "scene": "2b81c4cc4edae833a1378b2aa3259b497039825adf3b82c95516b318c405e115",
+    "file": "a0427200869257f824de8f323a37cdb8ee0a01b4a2a646a6f6829d10d05f55f1"
+  },
+  "math-uz-board-shop-20.webp": {
+    "scene": "ca9fd807ffea3e1bf7257b9a733f9e808b4d509dfa0efcea4a951409c32d90fd",
+    "file": "bd584f20c9cef7d10f1a23e5e30fbc8b4b0b59b37ee2da65b252ce397c0e11e0"
+  },
+  "math-uz-board-time-01.webp": {
+    "scene": "f4e82a23252c82b786f52b2fe12637d20ef6462e9247ce6070903409d5798abc",
+    "file": "71f80fe6a09cefbe491f858b0191a1162b4526ba4714699b98793d5ed0615540"
+  },
+  "math-uz-board-time-02.webp": {
+    "scene": "54db36160ba787b733d3577592566fbfedfb705efc1739d1f00dcac41652b015",
+    "file": "d92640341c1d052039f9231db5a59aae677c366c724e8fe039421bab73cf4592"
+  },
+  "math-uz-board-time-03.webp": {
+    "scene": "579e3c17e81921f2888e9942206d7222fc5cbd5232793c6b6a209b107584513d",
+    "file": "e90ac82da3e635b3dbbea73d618938428f1bb01e11898887a821544fa569f3d5"
+  },
+  "math-uz-board-time-04.webp": {
+    "scene": "5f97c699c271aba04dd745bbaf7fd5ccf88e84d04d01a88d2649f837bd1b836e",
+    "file": "823e2fac7195ed926b132fd257d3adc1b9e586e2b15b923fedafe2367b0b7830"
+  },
+  "math-uz-board-time-05.webp": {
+    "scene": "1a552b64655552ec3637da8a8d8e51787557656645cbeda89c626c6842b19ffe",
+    "file": "2b6fced29f82d55a3500fbaed38b70930aef12af5d183dd0420873db4ae63e90"
+  },
+  "math-uz-board-time-06.webp": {
+    "scene": "8fd78f79e0ddef6810131276cd857b00e9e95e4e19666a45b40a312cb3cd4880",
+    "file": "8809cb3427164bb70acd27c6a03e26e0710847374fccc674f9e07fcdb5cd7e56"
+  },
+  "math-uz-board-time-07.webp": {
+    "scene": "974d5d8d7622c0f38591018f02eb023d0f4611af0140b252dff2c4f975832e8c",
+    "file": "9d9172a0b02a1791a97d83b6ab86cba4d570512dac9c486e7ad049b39855faff"
+  },
+  "math-uz-board-time-08.webp": {
+    "scene": "5f119f820f0a64daa9724085ef10625fc799b13535c850618a27364d6f37b8a5",
+    "file": "b87c4eeeb02a784f925bcba3210696f684d7933eef6e0f30f9a133eb8e6438fa"
+  },
+  "math-uz-board-time-09.webp": {
+    "scene": "8f1bcfe70acbcae346bf92e5e2f41da4c7c0ecee12e399e2cc461225d5148a01",
+    "file": "600e7dca5dcd75956f830cebe583cd395ad297e5f1cdbd12cd5cf3b1907b8437"
+  },
+  "math-uz-board-time-10.webp": {
+    "scene": "aa2ac2cc2204e383a668ccbc6f9c345bf54debfc9d0df3a661e385dd287dca13",
+    "file": "73067ec99f13dfbd425d14a832b9459b40dca2d8681dbb9c6febe858fca0379d"
+  },
+  "math-uz-board-time-11.webp": {
+    "scene": "1432f050cc1db51a1725fc8d8d3e51ba0c4734ba63c52066b964006aa08cdeda",
+    "file": "730d03dcc8113bc49d50dc52e74e83ddd8a9bf85681b38e7316b6e6ab6da4af1"
+  },
+  "math-uz-board-time-12.webp": {
+    "scene": "4b422381e26a4690b5b65eca627a9d418be92ec6c91aa04b541dc9bcd0026082",
+    "file": "d79813af040b59cea503c2a14518365744876ead24307b560cf843060c14d66c"
+  },
+  "math-uz-board-time-13.webp": {
+    "scene": "96fc816c0ee72e8d3b2e09a2484b1356274d3b827099b007c2fa74f8b27e713b",
+    "file": "035020d24b9ceadfdae0dec86f075b00d8c1a34e03930f163d99160d6e4357b3"
+  },
+  "math-uz-board-time-14.webp": {
+    "scene": "9de4d4a0df8cdd40f52e4a09ae33cfc9b41cc47265acb6dad74c789d085b483b",
+    "file": "6ffb287bbd1a83a0b9b5455487579e1dd7e24293cd74f33e301148c06ce6cdb1"
+  },
+  "math-uz-board-time-15.webp": {
+    "scene": "fe2d247ac663a0f4f1077628238b8596be7ad15830d0ee89855b3f80b1c1f51e",
+    "file": "8cd7be77a02d569cc52a3d238b12069a45c0df0419c30560509159c8452d2c75"
+  },
+  "math-uz-board-time-16.webp": {
+    "scene": "ae1d04f7bd5d85603f5c2d04d700f4f79f2a8a5c43bd6417ae94ee4dfc17e70b",
+    "file": "6bade4c6c0cff4638f1f4cfddbde94608d37fc0a22c32bcc076ae034ebd435e1"
+  },
+  "math-uz-board-time-18.webp": {
+    "scene": "9481a4ed87d0fcb1d9a8d6a73596265dcfa27b42434ab32ac0af784b229dd44a",
+    "file": "ca8bb363c959be542f0f2840eb474c89106aaeb709d1c61d19408af6cb2a4092"
+  },
+  "math-uz-count-01.webp": {
+    "scene": "5698ecd74cdeb515d749b13b7d65a02e869d1db0438c6d5f23b61af7c0b875e5",
+    "file": "ebd829eb9ca3385d7b60e12068fa62d8f3e632c8ac06d93945796ce791a87030"
+  },
+  "math-uz-count-02.webp": {
+    "scene": "7a3b19e099e6a7433116cfb0f9c4b6e61b84a0e7e2bc24090b41db6452aa973b",
+    "file": "ddbaedac41cca3f0a0d98f1c7129016fa437b233e2fd4bec605bb4ee3573208d"
+  },
+  "math-uz-count-03.webp": {
+    "scene": "a26bd24116427a545a119f9255f7b623d1ac80a6974fd79e175a7c563f932e32",
+    "file": "4e0bf2abeed36aefa29773909537d90b0d63b5d78412357d765f5a39d41c519d"
+  },
+  "math-uz-count-04.webp": {
+    "scene": "8bfdbdfba2449327ee0577276d14a0f7cf968f297b69040b5196cee7c9441890",
+    "file": "9ade4c24b335a93ad448e800a5ab42ad3454ef727d73a96a90cb66ea73325bdc"
+  },
+  "math-uz-count-05.webp": {
+    "scene": "f7e1f5a36c5bf773366e1b04af2fcd5370400b7b7b3a1e9665e7e91699fa2a12",
+    "file": "7aca938de29552099a860fcd64f118dc840e67de7c5a877b0b724601ef7438e3"
+  },
+  "math-uz-count-06.webp": {
+    "scene": "479dc5d9d60f36a2d106728fe5c54e067d68f1e6e57805f3a2a8560657258d89",
+    "file": "95ff9afa08986c7a132df6fc5802c5c83a23172bdf3b154d61c7a50bb660af2e"
+  },
+  "math-uz-count-07.webp": {
+    "scene": "f55aa51f346d0b1e1ba7a000be6bb7c8a94f36e2dae735c32d06e673f6910925",
+    "file": "08dfffa17efbeba8f88531a4e856276af0e91387b54191966753c0276b6be33c"
+  },
+  "math-uz-count-08.webp": {
+    "scene": "b788d895f035fb977a32295327e06c77cc1cd8aa989bc4f2c09e3033ee40f6ba",
+    "file": "ef48baf08bf5c80e694558c31c9f02988029084377633a3da696ec90a7295c2e"
+  },
+  "math-uz-count-09.webp": {
+    "scene": "f91d65f5f89969d1c6871757650027d56d2030a5851e94e270e112b2b16e1813",
+    "file": "c1290d287c3ae25ecfbecfe263c42808de63bf2f22f882427aacf9cb74721320"
+  },
+  "math-uz-count-10.webp": {
+    "scene": "990adb1dcff8bae0673595747af8ce5f0760b5adbd4ae6c5e3718ff55854aa02",
+    "file": "72638794c3394314a9558b8f7959d7ce51d3ff1a7fb5df3e179af6da82adf6a7"
+  },
+  "math-uz-count-11.webp": {
+    "scene": "4951f560d86cf82192101944372d7b811a8bf34278e60e0110d2f859c84651e0",
+    "file": "f2cd5a7bacfd7249760f1d7a614fe48c8c2b574db5ac02f825cd123c7ec5bba7"
+  },
+  "math-uz-count-12.webp": {
+    "scene": "8a968a5023effbdc7876c13f36e619b2234fe792316706f994b55aa142d8d548",
+    "file": "82ddb963fce52551880d59b4dce92673555fcd9b713b30398a225102211d6849"
+  },
+  "math-uz-count-13.webp": {
+    "scene": "e95822b84df30a27d0d6db81b7bddfaf9c14d85d4a8d22567ea5e38c632ce6e5",
+    "file": "bf42a5524b67ca7e7c077dc36800ed71733f5ec07ecb0ab6512ad7dd4da276ff"
+  },
+  "math-uz-count-14.webp": {
+    "scene": "a768d5a96f6920c0a7cec508386cab00ecfc92a51f22ed6734ead137c98fc9be",
+    "file": "7fda2131e674bc31407b848c87b2baabc7dd846ec53dea5d4e1ff08f4ec09349"
+  },
+  "math-uz-count-15.webp": {
+    "scene": "95e37dabfbdab28d7a2737cbca55ea979053afaa0fa57919b84c3358cee78204",
+    "file": "3ada27e94c73fc8f46ece5c4defb086f79654d1c1cb161102a12d833d1eb7ab9"
+  },
+  "math-uz-count-16.webp": {
+    "scene": "e188c5f8c09e8b496a6d004ee055b526bff020e38ba255a096a0f1b5f9794b7e",
+    "file": "68f068fe3821f8e64f48cbb388be457a94cca69bea7776140167df1cd98ec7f5"
+  },
+  "math-uz-count-17.webp": {
+    "scene": "bfc4e55a3bd264322aeaf0fdcbae263b1248bb24e8dc9db15c21736093c3eca1",
+    "file": "b013320932086a33f80291e0ce0888c2813ab87ac08c9484e3f76a0b4353d23d"
+  },
+  "math-uz-count-18.webp": {
+    "scene": "761bfefcf445a77bf56c0784040ae16333b4db69c6f93c9058bfcd2810a7d7c1",
+    "file": "d3a048c65f6907f99446e74f648a06facfa1d2d87cfe6ca463ebe119221cfa38"
+  },
+  "math-uz-count-19.webp": {
+    "scene": "4ceb1f67d07c1b33dc74381bd8a2c696d8bb4c5a5f24c557a2af7cbb6ca33841",
+    "file": "9ec5706e6d6c012cf7d3582c4bdac3ea350c0d5a4d905a37ace286c454b493d3"
+  },
+  "math-uz-count-20.webp": {
+    "scene": "1a175fb483d13e2970634682569b09175d6dc4435a0ad976f3d714f3939314c5",
+    "file": "e98bf10005a25fbd1c2c8c23b6b74c456b57dde7c2b30f77166f754fff55c192"
+  },
+  "math-uz-pizza-01.webp": {
+    "scene": "487af47d8a20d3f9c28cb9e0cfea0953adc66916b302b428a054f33503406219",
+    "file": "973f0de3dec0d1e0ebe2b6794debd65d204b45f31763dc096957ab48b3206533"
+  },
+  "math-uz-pizza-02.webp": {
+    "scene": "4f41371326b6c1f731232bd1b15415b28ea0ec0fbe8495a9eb5a6926b20272ed",
+    "file": "c4b7cc58d8bf41441068dc87796e47e91ff08c4e3013bec4d4d27beb82275712"
+  },
+  "math-uz-pizza-03.webp": {
+    "scene": "73dbe2144ca050ff8dd9a6b5712f05b7b041c281090a3caa82ee8c6020a2ec19",
+    "file": "448ddb4782d5bd9c5f4ca578538d5523a84a8f243f5428ecba078ce783820a2d"
+  },
+  "math-uz-pizza-04.webp": {
+    "scene": "fd4f101dc444a87f4da04525b3df040b5b2b3778a126f5ee78b439b38a86d026",
+    "file": "eb8b31cf552e00dd424a8c95a7eb4733fe7d73bd8b84dd82eb8e8d718ff4fba1"
+  },
+  "math-uz-pizza-05.webp": {
+    "scene": "d7f5b01b8a33d021923dfe9f16eea1bd8fc51c637eee92a0075e64731cbde68c",
+    "file": "9b4f1a718fc6da40aaa331ad6995fc3bf67a762088cc3a383342c902ec9205f4"
+  },
+  "math-uz-pizza-06.webp": {
+    "scene": "3a3adb1609c8658ce7f6608385bb44d0e88e671c97cfca15efdff961a398a31c",
+    "file": "96a45ae9dd02f4778ff238499bbf10b2e3f0b5a428f188207481bc6c4dcfb000"
+  },
+  "math-uz-pizza-07.webp": {
+    "scene": "0716f4750b435e7cb3cdfc0b9a56209186a7ddc78e0ac265b19d8771fa66c9a9",
+    "file": "fd863a87f3ee3b0c5981e06c36b286bd8affd4735708fb65d8724bf95c80492e"
+  },
+  "math-uz-pizza-08.webp": {
+    "scene": "c036bfbabaa0f053a156ab279522f5f5514570448eb361dfc97dbb5a1c335875",
+    "file": "343404491cbae08df5289a1634b5c39e274fba89eaaeaf24305ec224ac8ba439"
+  },
+  "math-uz-pizza-09.webp": {
+    "scene": "ef0e4300b1aadea0a2fa75d15234e979357cb00ecb08baefe3d239bff245cb26",
+    "file": "d401f0a34353fe55beb8b036b14d540a8f53c81571e4f9637962705d1bbead87"
+  },
+  "math-uz-pizza-10.webp": {
+    "scene": "ef0e4300b1aadea0a2fa75d15234e979357cb00ecb08baefe3d239bff245cb26",
+    "file": "d401f0a34353fe55beb8b036b14d540a8f53c81571e4f9637962705d1bbead87"
+  },
+  "math-uz-pizza-11.webp": {
+    "scene": "e132b0bb9e1b4f657037d0be0a5dc1f80d3b13e059c019c874e0ddcd3f04c5e0",
+    "file": "7140057548c280e6ed23e6e07876c7ca8f15b399c09fea8e3a1d80d2c66d2f58"
+  },
+  "math-uz-pizza-12.webp": {
+    "scene": "a5e9cfa14f5f57a879bf79ef01218af4860e7f9340b14cd2eb2a5e4cff9b0c9e",
+    "file": "a16b58970f6e7cca7f8a5f632efd06e5c24c75c291ec0905892c9c2b42654526"
+  },
+  "math-uz-pizza-13.webp": {
+    "scene": "56fda64aaa8f7e24b65bffdfb9f3ac9ee1dd3f98f3ea8313a368aff81f1ee0dc",
+    "file": "41ca8f9a3b09b898e350854ef2083dbe7d52f7358f8411b35358908b710ea50b"
+  },
+  "math-uz-pizza-14.webp": {
+    "scene": "e132b0bb9e1b4f657037d0be0a5dc1f80d3b13e059c019c874e0ddcd3f04c5e0",
+    "file": "7140057548c280e6ed23e6e07876c7ca8f15b399c09fea8e3a1d80d2c66d2f58"
+  },
+  "math-uz-pizza-15.webp": {
+    "scene": "cbe8723e4269947c47524283fac95df05e528a2e0dd01af16aa2aedd58214d90",
+    "file": "c0e0a6476bd1eeb1e17b4e694b1e4820837e318088702305b02ef8e94f7434f6"
+  },
+  "math-uz-pizza-16.webp": {
+    "scene": "9b57e4765a5b342fa3e8d0a0d9a9f1e7757b4c7d8aaa7c9326ad5632be724345",
+    "file": "10c4b822afa311c69faaf352d8bcb5cbf64d5d54015771a8cd7b2c2e12857b2d"
+  },
+  "math-uz-pizza-17.webp": {
+    "scene": "0716f4750b435e7cb3cdfc0b9a56209186a7ddc78e0ac265b19d8771fa66c9a9",
+    "file": "fd863a87f3ee3b0c5981e06c36b286bd8affd4735708fb65d8724bf95c80492e"
+  },
+  "math-uz-pizza-18.webp": {
+    "scene": "40f53131e843fe21c7ba53b8d9e7cb1745de9f380c8169fdc1ad18662557564a",
+    "file": "16383f3ce79fd17cc7687dc73052773991daa81b64e8dc6428568122285d5077"
+  },
+  "math-uz-pizza-19.webp": {
+    "scene": "aa73eb52754acef6ede77f12986002865d9dbc0b650a1cd553f3b3855c5310df",
+    "file": "a531f503293edfd021f48fcbdcafeb4d8b8b2fc4a9f86624e309ca91d7524527"
+  },
+  "math-uz-pizza-20.webp": {
+    "scene": "cc9a12596883b487d144860c87c2b6df3e2104182442c7513d6228c17370c99e",
+    "file": "1505a357f014df5149f1859597a1d7f2a9ef7998fb07f06c60d5b5da2fa5898e"
+  },
+  "math-uz-scale-01.webp": {
+    "scene": "98e38da86a8827dbfe8e0f10fb0e82c4e6a26c9c1eebe2f0d1fb5bcfadce595a",
+    "file": "b63ffcdf825e0261a024c523c12f6717686b6abb7c7b17e92dc101ba4feb1bb5"
+  },
+  "math-uz-scale-02.webp": {
+    "scene": "74d483197a64e861d848b52db03b07ef131577313d5a3335bc86b8f93ebc985e",
+    "file": "203ab8c1cb7d0949517eb3713ef36d2366d35374d8c9a57a0549372c47b9dca4"
+  },
+  "math-uz-scale-03.webp": {
+    "scene": "27c12ad8f5534883bd51fa1775339f1b7121977e0297d88a503242a44fffbebf",
+    "file": "ac1c691f6f71c6cd8813169796c2bc367202a86b44268477a1cd89d6b75d0fe3"
+  },
+  "math-uz-scale-04.webp": {
+    "scene": "e92f67c215ee98914e7970a06a2cc98f319e3411cd3582db8f0293fe21927a61",
+    "file": "15c8c270c6f26f9ea3a0dea1976fb5cc68f35080dedae28f553fd1d3f7e63507"
+  },
+  "math-uz-scale-05.webp": {
+    "scene": "2f19682b128753e6c8c7075d84168b2342cf1600760c1cfefe90c94b86ea85f9",
+    "file": "b8ef72c7c494391769b92d34db4e9edd71007754d0c5647346736d6f230df82c"
+  },
+  "math-uz-scale-06.webp": {
+    "scene": "ada40567f3fa38276b62b99001792df3efb30c73caa0bdb570271a44fa1f168f",
+    "file": "39d0db66c2904277c639318505df8990713b15d4b33f13456af496811167bfe3"
+  },
+  "math-uz-scale-07.webp": {
+    "scene": "5ad2cedfc28e1c513ead8d90bfdbd82c7c21d181487393c329b8f4d2f136b3b9",
+    "file": "ad35085549e4ec8d7115b8e46e3bd048b97b3dcbc7d8f3a06541517e69b0b506"
+  },
+  "math-uz-scale-08.webp": {
+    "scene": "fa2a543a78b0263a1ce5021b84b2157c3c3bcf9f34eaa3f93a88d1355cfe49f4",
+    "file": "7ed6526fdffb22894b87bb75ba6400eb62b62c4bfa5bebce981289beb863fd59"
+  },
+  "math-uz-scale-09.webp": {
+    "scene": "174cde10b710aee27e8387a75347f19ca5c2080e13131a5bc452a821b11dd996",
+    "file": "a88ebfa7072a6410013fb08223949ced6a9b22af7cc8be0a87453af81cda2e08"
+  },
+  "math-uz-scale-10.webp": {
+    "scene": "93ff12433b57e9b79529a5e983f6a4c8804fdc3a1acf7092e2b370467c1789ab",
+    "file": "c34bd4cffae1279c26240d105390c89fec8a30608def8b00adcd4121c7270e0f"
+  },
+  "math-uz-scale-11.webp": {
+    "scene": "ade92d4504b32e68efa1c7b90fbcede693b63479f377069ba7b3b3cdab991b58",
+    "file": "c763208d703735fa64950b99c101b6143b6e498754860fe85c0254b109130b28"
+  },
+  "math-uz-scale-12.webp": {
+    "scene": "627ba9d232bfc3d03da35844a1ff24a2d0e6ecd4cf55ed925ffb8707cf46ca7b",
+    "file": "47332bd3c5f002d9b27bd8e44dcb323d4d5d0e6ad8012a565c601a8e8450bd70"
+  },
+  "math-uz-scale-13.webp": {
+    "scene": "ffc4835d63ea9ab451e930b02533c48583898bbc4778a95d981757312bf69e5e",
+    "file": "1095cf4fff6a596b7bc2615afe83e936cdbd952d68aace6bce43d77728858a43"
+  },
+  "math-uz-scale-14.webp": {
+    "scene": "f6a489958b2505661003c5b97853c5570fbc933783b93adbd7188ba48a98849b",
+    "file": "470e6af38728481782fbf33ecc616e13789b3765d9e350569ab61983efe86955"
+  },
+  "math-uz-scale-15.webp": {
+    "scene": "dcc1ce7d7f56bf8857eef582ae1160cb65ca63c42a1f9c8fa27fb69fc87eb0e5",
+    "file": "98b9ab7a1958d9458bd2b8336e4abfb65b8a5e6deedd59c15c42e69a51bfd3d9"
+  },
+  "math-uz-scale-16.webp": {
+    "scene": "e72d73a7f87ca465b5b600747dea8a0673cf61e0e8b80662067469accde2ccb8",
+    "file": "13a8c67cb7130cfc4aabcf9f2781fa6fedbb9ffc47e3cbd281dd032a101cf0be"
+  },
+  "math-uz-scale-17.webp": {
+    "scene": "039a65cb58e94f825511956330d479bd0ffc332b125fbe51ab94a6c6dcdb959c",
+    "file": "b377a17c809bf1882ca9e7d7ef5378c6b1da37887ef36431e053e6c4730d6a71"
+  },
+  "math-uz-scale-18.webp": {
+    "scene": "2384d644b3029d17da8e0db4e435fe708b6833f25c91b647ca4ce49d8e96f02b",
+    "file": "81396baac07322d6ba0625845e397c9554ebd7ff6294b0e017c7603dc940cd0e"
+  },
+  "math-uz-scale-19.webp": {
+    "scene": "6f7b338dacb74c1329243f0ea8667b4d3fada8907400138a00fcf8115fae7588",
+    "file": "171d9465689b1985e962ef6d2a92a5c4938aa4b1f37529f523d412a53b2d38cb"
+  },
+  "math-uz-scale-20.webp": {
+    "scene": "4010819ef85ab702735872163ba95524864233644b802433bea789e53b7a4240",
+    "file": "50217e5203897532feff7feac4f019f6c6a4e9bc32f6a85bb4c65576016366be"
+  },
+  "math-uz-shop-01.webp": {
+    "scene": "32730d00facb149c00e3f6798833fc5a23dc3202a008975624d340fee4265b41",
+    "file": "7e092c4f937554a86e7797c86d2eccd08886c2fe36c550fe42c5df902cc0bfba"
+  },
+  "math-uz-shop-02.webp": {
+    "scene": "91bcfc3a5c2305ef9541a235c58fbb9801ee7f175bf2e7c5f32d4788fceab03b",
+    "file": "388c35ede285f39ec4ea3db717ab1a79edb172760bc917a70be76258d935d553"
+  },
+  "math-uz-shop-03.webp": {
+    "scene": "74186599c9b3973edae1a081fec21bd848f6356004e05ebd122974bc8a4858a1",
+    "file": "a6dcf590ce9bfa6053f8c6984256d20d2672205d9121bde36704e660f9a28864"
+  },
+  "math-uz-shop-04.webp": {
+    "scene": "aae05c00dd8711ec6e10b7c0479b2bfc86c99774d68181bf8f9efcbe30bf76ed",
+    "file": "c243a108cb137c570d321b82cc976f9028e78621c5c2d8bc80a18e7219b5794c"
+  },
+  "math-uz-shop-05.webp": {
+    "scene": "cec88bec16e18c5593636521141420200d06f9ef45658c03c3b92f31d8bae683",
+    "file": "5b8c2bf7c7cd5a74dacb0b3483f251b05e47fdbfa36c2ea1e4cbcc404baa537b"
+  },
+  "math-uz-shop-06.webp": {
+    "scene": "9b91ee29bc6a7045e33b287afa273ef7702e7aa8b41ec40a0e5740888e907d86",
+    "file": "df6d39b682379b7c41bb70a279418ae9341c1f8a94c521ff93067642c5caeca3"
+  },
+  "math-uz-shop-07.webp": {
+    "scene": "4548a5a5e33cc7c282425abb4a608aa5e06c3bc05cd9f874e37b0baa90d38d8e",
+    "file": "685becea26d2729c31a79acd1d820c42eaf996e74536365756243693d9d7b25d"
+  },
+  "math-uz-shop-08.webp": {
+    "scene": "b6fba349ff998f6b4b92caf73251b859b012325b9f295e755da965b5a0e29ac8",
+    "file": "508b1aedd6b0f2ba9e8a9812038c98624c19587278246106bd4483cd793b55fe"
+  },
+  "math-uz-shop-09.webp": {
+    "scene": "817f24b62e6f9d150619493d81412fefe89eab1a654e6f3dff02881820a18f80",
+    "file": "b20e9e906f8e2b9bc757bab9931137486b7a7d0f49083ecdf04b7bf41aecc2a1"
+  },
+  "math-uz-shop-10.webp": {
+    "scene": "7bb53394015a4f2f24206e498efa9d5755828adeef69e9ca3dd3529c5621b2db",
+    "file": "f79dc7956e35f166f400cb78666d1df50ec0162e87c63169e00e0db7e2a25a86"
+  },
+  "math-uz-shop-11.webp": {
+    "scene": "6fedcb96df0230df8a7d06b9b8689913227992f2172143ef3db6026bd2d7facc",
+    "file": "afbac1d3d23a5816171b89d6abb5efb5253a7060fbfc4cc98b147128c74da002"
+  },
+  "math-uz-shop-12.webp": {
+    "scene": "2dd76dbee6c74c9ecd85c6329b672c446aa5dbf40c34c507dd576d43bbf8edb6",
+    "file": "795541d3875dd6d12323e542f2f06e2bd61c9ea923f266b9364b228b77762133"
+  },
+  "math-uz-shop-13.webp": {
+    "scene": "529175e7414882fd85b60e984ac229e393c5efda8ebbee684db6621bf9d59bd4",
+    "file": "f880fcaabc5ad6dd5a41925ccf06fa8773b8aa6667ee6727a75ac07e546ba4e5"
+  },
+  "math-uz-shop-14.webp": {
+    "scene": "340d0a39c164ff31d1a52edeb754b0e3ce7f2fd94bbc7749bb869c0cce387dc5",
+    "file": "6ea042ee6880bc0776efb48c3adea83f50cace384a38dfa748c34133aff5a4ed"
+  },
+  "math-uz-shop-15.webp": {
+    "scene": "acddd129341ff7fb91fff5e79ebf4af0bf6632d874434dcf31225fe234c0cb5d",
+    "file": "a7b6d103523852c2c625d9ffdcf0abfd0b02014e86d7e3cb3e806384df1ddcfb"
+  },
+  "math-uz-shop-16.webp": {
+    "scene": "03ece75672c9fd3652af8619a9b6578267d22c8d909913cfa8b4460f02fdc14f",
+    "file": "4473c8b179e35e2ed008c526c26b81bc1e65a29650a69485060eb87740e96d1a"
+  },
+  "math-uz-shop-17.webp": {
+    "scene": "116b40343827d4f0d8f786e3be5b1712dd32eeaa920a74e20e27017abd193d96",
+    "file": "a7b50d6e894177b0222c46e7226c361796ac2c700c7e8bedf9ac6374976e4330"
+  },
+  "math-uz-shop-18.webp": {
+    "scene": "9459cf33d630665ca7c6c6a31b681ae05b23524edb926f0139caffd2fa966677",
+    "file": "75f0f4a57bc3ad4a6fb4671ed247cb81c5249aa8cf083c2b58e05c9c87addf50"
+  },
+  "math-uz-shop-19.webp": {
+    "scene": "8f3bde62beb7650ecc2afb27732a9ba9c6fefc49fab6d9dc5c4193b5ccfd491a",
+    "file": "27d05bfc0ab5859dc018bf77c58f16d404d671fee2e2d34a27c3377d56652f4a"
+  },
+  "math-uz-shop-20.webp": {
+    "scene": "d44275bdfe4153026af13fcf986bdd4052b5d41b7ca025af104803687bfae1bf",
+    "file": "9526eef08345ca5a8109b2fec8293d2309bd3ca3e7afdbc7955a9d4f8234a2ca"
+  },
+  "math-uz-trip-01.webp": {
+    "scene": "7bc16e95dc1cb15e0a8f921d00b3f3b0dc2449d3298cafa099b04e8816cc75a5",
+    "file": "538271834d5d5726db36b6baf268385d72b2455e2af6997e221405bfe6f33c4c"
+  },
+  "math-uz-trip-02.webp": {
+    "scene": "f24cb180891bbd2101b66a994560ab5b7207123ed68296c0a2ad65a89192b770",
+    "file": "347547d676af20392254193063677448f7558fe8aad7159c133f0dca7ca50066"
+  },
+  "math-uz-trip-03.webp": {
+    "scene": "4829dea2413fef341d725293ed635a11afa7a82c578030608dfd9c5aa9158432",
+    "file": "12fedf34e3391c507fb9d2fc46b1cdc3258e58168c0d72408a08c242fbe262f0"
+  },
+  "math-uz-trip-04.webp": {
+    "scene": "6ef5bb8e85a35b363263190031404f51d21d9cf41b4c06c8fc4af69f91b22c1c",
+    "file": "5c7e08b47949b976c4c2b6c6ac7b3ca49d05c17ef83a142368b63f654f58d58e"
+  },
+  "math-uz-trip-05.webp": {
+    "scene": "8de619c0496a3b973add6e3006cc2b1e82ada61bdd7d96113320de46d2cb8a04",
+    "file": "cf7738c7a80bfeac219b71704df241248eb257734e07662f71feea0caf02724f"
+  },
+  "math-uz-trip-06.webp": {
+    "scene": "e0a0456b6b923d2b3d7d78fb87446a4420899fd9739134e8b10c960753cafc7f",
+    "file": "3ee4b4607a6e6d9d5549e75feab3e535c4df6a7d121ea6a8e21fa776b21ff138"
+  },
+  "math-uz-trip-07.webp": {
+    "scene": "eefe9b429a8e41301ec76499de5ef3fc31936cb18671f5c752399d77e3532b90",
+    "file": "efd866097b4325ed4db4001b3609980d96764d7af039c7e24efb935b9cf6c39d"
+  },
+  "math-uz-trip-08.webp": {
+    "scene": "90fef9424e9323f82dbc72cfa7adf295cdad7e53d6c34b00f869442bad5a5223",
+    "file": "e659e2de22d7d592a6928f2949307c0ab2cd5507e79bf01fc991421adf2dc0f1"
+  },
+  "math-uz-trip-09.webp": {
+    "scene": "466415cc312adb186ea4735357d2d6612f71d40420ed996a4d01e8886f2f2773",
+    "file": "54156672a632f76120ff422511d07303d3d80081fa86a60c9790143fe5288c35"
+  },
+  "math-uz-trip-10.webp": {
+    "scene": "2b01c5db989edde90579d616e97f0f2b4382375d51aa0e0c9f108347732c31d1",
+    "file": "e625b025c07740d2b5084c0571ca84b4224812fafb9eaf52e009348fb3df9e3a"
+  },
+  "math-uz-trip-11.webp": {
+    "scene": "d26f193212027a648c961ad1c07be8c328fb9c635d111a8b9101e362fdf27893",
+    "file": "280aeab2503016ec73704f79db0147386591b533620841a64e44bda58e8df8c6"
+  },
+  "math-uz-trip-12.webp": {
+    "scene": "6888d2dcd26fdebfed93e586663942dafbfc21f1c368086f94a6c8d66d0c4469",
+    "file": "a503db6980fbc203b36b8e1fc390205ebb117285408a143e45e9940bffab79f9"
+  },
+  "math-uz-trip-13.webp": {
+    "scene": "d8e81a7c36c757853f19bd18a87b91035639ffc22a34fc5afff72c0162295e9c",
+    "file": "4f01d4aa86dff1713458879c55c6676ecc3a0ea38e7facf6007f9a2d7f5c024b"
+  },
+  "math-uz-trip-14.webp": {
+    "scene": "8f1bcfe70acbcae346bf92e5e2f41da4c7c0ecee12e399e2cc461225d5148a01",
+    "file": "600e7dca5dcd75956f830cebe583cd395ad297e5f1cdbd12cd5cf3b1907b8437"
+  },
+  "math-uz-trip-15.webp": {
+    "scene": "c7469ec4ce594fd45613204a18075b0960e2a279314568cb90d383c072923841",
+    "file": "ac526e1e193abcc807108ebfa7e1f5a720365f0d1d7cba1dbeed82a83d3bd19f"
+  },
+  "math-uz-trip-16.webp": {
+    "scene": "a331b19f5ef57f6a3e454b085098011e4c84fc90b1cfc52ff54eec65cd2c77d6",
+    "file": "7fd08073a4a56d115c3b8a4a6752962d3fdbc4d3ec29513e2f8fbf69c0648c0b"
+  },
+  "math-uz-trip-17.webp": {
+    "scene": "44d42f12f5dae0b3fd56394a4286849cda57b5c88cd1e39dfdb842cf66ad8dde",
+    "file": "8d6b6d2a89e2f15a7a3f39e974c4342224f14cd5a7b49ff010de8bf6c302b290"
+  },
+  "math-uz-trip-18.webp": {
+    "scene": "46bb128bdb00c1324c69af884903f5f01278b1da88b52569db2acdb0b14c3b14",
+    "file": "eb853c8c663045c8af92cc0d358d38344f546b7f73703f5ba2a18634f20abac0"
+  },
+  "math-uz-trip-19.webp": {
+    "scene": "96ad107eba38fd4a2ec09c916d06a944c7d564f3b9a03d5f04b87f70f0b1003e",
+    "file": "d40d2134364b59d8b9e58fabdf988d51c71235884a42ecfedde04886c9c03712"
+  },
+  "math-uz-trip-20.webp": {
+    "scene": "c1e31af30564a33030ca21e9087a0c283e02d1f4d855367306c99892a86aca4c",
+    "file": "d18c69dcc7b741de27c45f5e8490de88604cdf30263e49cefa71a73c2645ad08"
+  }
+}

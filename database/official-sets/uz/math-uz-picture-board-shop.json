@@ -1,0 +1,165 @@
+{
+  "source": "math-uz-picture-board-shop",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Do'kon va pul — Oson",
+  "description": "Narxlarga qarab qaytim, jami narx va farqni toping, pul yetish-yetmasligini aniqlang: 20 savolli doska, 3–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "cover": "covers/math-board-shop.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Qaytim",
+    "Jami narx",
+    "Narxlar farqi",
+    "Bir nechta buyum",
+    "Pul yetadimi"
+  ],
+  "questions": [
+    {
+      "category": "Qaytim",
+      "points": 100,
+      "prompt": "Kamola bitta daftar oldi va rasmdagi pulni berdi. Qaytimi qancha?",
+      "image": "pictures/math-uz-board-shop-01.webp",
+      "answer": "4 000 so'm"
+    },
+    {
+      "category": "Qaytim",
+      "points": 200,
+      "prompt": "Sardor kitob oldi va sotuvchiga rasmdagi pulni berdi. Unga qancha qaytim beriladi?",
+      "image": "pictures/math-uz-board-shop-02.webp",
+      "answer": "16 000 so'm"
+    },
+    {
+      "category": "Qaytim",
+      "points": 300,
+      "prompt": "Nilufar koptok uchun ikkita qog'oz pul berdi. Qaytim necha so'm bo'ladi?",
+      "image": "pictures/math-uz-board-shop-03.webp",
+      "answer": "7 000 so'm"
+    },
+    {
+      "category": "Qaytim",
+      "points": 400,
+      "prompt": "Jasur sumka va kitob oldi, rasmdagi pulni berdi. Qaytimi qancha?",
+      "image": "pictures/math-uz-board-shop-04.webp",
+      "answer": "31 000 so'm"
+    },
+    {
+      "category": "Jami narx",
+      "points": 100,
+      "prompt": "Daftar va qalam birga qancha turadi?",
+      "image": "pictures/math-uz-board-shop-05.webp",
+      "answer": "8 000 so'm"
+    },
+    {
+      "category": "Jami narx",
+      "points": 200,
+      "prompt": "1 kg olma va 1 kg banan uchun jami qancha to'lanadi?",
+      "image": "pictures/math-uz-board-shop-06.webp",
+      "answer": "39 000 so'm"
+    },
+    {
+      "category": "Jami narx",
+      "points": 300,
+      "prompt": "Koptok va kitobni olish uchun jami necha so'm kerak?",
+      "image": "pictures/math-uz-board-shop-07.webp",
+      "answer": "97 000 so'm"
+    },
+    {
+      "category": "Jami narx",
+      "points": 400,
+      "prompt": "Madina sumka, kitob va daftar oldi. U jami qancha to'ladi?",
+      "image": "pictures/math-uz-board-shop-08.webp",
+      "answer": "175 000 so'm"
+    },
+    {
+      "category": "Narxlar farqi",
+      "points": 100,
+      "prompt": "1 kg banan kitobdan necha so'm arzon?",
+      "image": "pictures/math-uz-board-shop-09.webp",
+      "answer": "11 000 so'm"
+    },
+    {
+      "category": "Narxlar farqi",
+      "points": 200,
+      "prompt": "Pitsa koptokdan necha so'm qimmat?",
+      "image": "pictures/math-uz-board-shop-10.webp",
+      "answer": "9 000 so'm"
+    },
+    {
+      "category": "Narxlar farqi",
+      "points": 300,
+      "prompt": "Sumka pitsadan necha so'm qimmat?",
+      "image": "pictures/math-uz-board-shop-11.webp",
+      "answer": "63 000 so'm"
+    },
+    {
+      "category": "Narxlar farqi",
+      "points": 400,
+      "prompt": "Sumka narxi koptok va kitobning jami narxidan necha so'm ko'p?",
+      "image": "pictures/math-uz-board-shop-12.webp",
+      "answer": "38 000 so'm"
+    },
+    {
+      "category": "Bir nechta buyum",
+      "points": 100,
+      "prompt": "Rasmdagi qalamlarning hammasi necha so'm turadi?",
+      "image": "pictures/math-uz-board-shop-13.webp",
+      "answer": "10 000 so'm"
+    },
+    {
+      "category": "Bir nechta buyum",
+      "points": 200,
+      "prompt": "Akmal rasmdagi daftarlarning hammasini oldi. U qancha to'ladi?",
+      "image": "pictures/math-uz-board-shop-14.webp",
+      "answer": "24 000 so'm"
+    },
+    {
+      "category": "Bir nechta buyum",
+      "points": 300,
+      "prompt": "Pitsalar bir xil, rasmda ularning jami narxi yozilgan. Bitta pitsa qancha turadi?",
+      "image": "pictures/math-uz-board-shop-15.webp",
+      "answer": "72 000 so'm"
+    },
+    {
+      "category": "Bir nechta buyum",
+      "points": 400,
+      "prompt": "Laylo rasmdagi daftar va qalamlarning hammasini oldi. U jami qancha to'ladi?",
+      "image": "pictures/math-uz-board-shop-16.webp",
+      "answer": "26 000 so'm"
+    },
+    {
+      "category": "Pul yetadimi",
+      "points": 100,
+      "prompt": "Umid daftar olmoqchi. Puli yetadimi? Qancha ortadi yoki yetmaydi?",
+      "image": "pictures/math-uz-board-shop-17.webp",
+      "answer": "Yo'q, 1 000 so'm yetmaydi"
+    },
+    {
+      "category": "Pul yetadimi",
+      "points": 200,
+      "prompt": "Zuhra kitob olmoqchi. Rasmdagi pul yetadimi? Qancha ortadi yoki yetmaydi?",
+      "image": "pictures/math-uz-board-shop-18.webp",
+      "answer": "Ha, 1 000 so'm ortadi"
+    },
+    {
+      "category": "Pul yetadimi",
+      "points": 300,
+      "prompt": "1 kg olma va 1 kg bananga pul yetadimi? Qancha ortadi yoki yetmaydi?",
+      "image": "pictures/math-uz-board-shop-19.webp",
+      "answer": "Yo'q, 4 000 so'm yetmaydi"
+    },
+    {
+      "category": "Pul yetadimi",
+      "points": 400,
+      "prompt": "Pitsa va koptok olish uchun pul yetadimi? Qancha ortadi yoki yetmaydi?",
+      "image": "pictures/math-uz-board-shop-20.webp",
+      "answer": "Ha, 15 000 so'm ortadi"
+    }
+  ]
+}

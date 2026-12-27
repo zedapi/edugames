@@ -1,0 +1,163 @@
+{
+  "source": "math-uz-picture-board-time",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Soat va vaqt — Oson",
+  "description": "Soatga qarab vaqtni ayting, oldingi va keyingi vaqtni hamda oradan o'tgan vaqtni toping: 20 savolli doska, 2–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cover": "covers/math-board-time.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Soat nechchi",
+    "Birozdan keyin",
+    "Avval nechchi edi",
+    "Qancha vaqt o'tdi",
+    "Vaqt birliklari"
+  ],
+  "questions": [
+    {
+      "category": "Soat nechchi",
+      "points": 100,
+      "prompt": "Soat nechchini ko'rsatyapti?",
+      "image": "pictures/math-uz-board-time-01.webp",
+      "answer": "6:00"
+    },
+    {
+      "category": "Soat nechchi",
+      "points": 200,
+      "prompt": "Rasmdagi vaqtni ayting: soat nechchi bo'ldi?",
+      "image": "pictures/math-uz-board-time-02.webp",
+      "answer": "10:30"
+    },
+    {
+      "category": "Soat nechchi",
+      "points": 300,
+      "prompt": "Kalta va uzun milga qarab, vaqtni soat va daqiqada ayting.",
+      "image": "pictures/math-uz-board-time-03.webp",
+      "answer": "3:40"
+    },
+    {
+      "category": "Soat nechchi",
+      "points": 400,
+      "prompt": "Elektron soat tushdan keyingi vaqtni ko'rsatyapti. Milli soatda bu nechchi bo'ladi?",
+      "image": "pictures/math-uz-board-time-04.webp",
+      "answer": "5:35"
+    },
+    {
+      "category": "Birozdan keyin",
+      "points": 100,
+      "prompt": "Bolalar shu vaqtda sayrga chiqib, 2 soatdan keyin qaytishdi. Ular soat nechchida qaytishdi?",
+      "image": "pictures/math-uz-board-time-05.webp",
+      "answer": "11:00"
+    },
+    {
+      "category": "Birozdan keyin",
+      "points": 200,
+      "prompt": "To'garak boshlanishiga 20 daqiqa qoldi. U soat nechchida boshlanadi?",
+      "image": "pictures/math-uz-board-time-06.webp",
+      "answer": "4:50"
+    },
+    {
+      "category": "Birozdan keyin",
+      "points": 300,
+      "prompt": "Aziza shu vaqtda yo'lga chiqib, 30 daqiqada maktabga yetdi. U soat nechchida yetib keldi?",
+      "image": "pictures/math-uz-board-time-07.webp",
+      "answer": "8:15"
+    },
+    {
+      "category": "Birozdan keyin",
+      "points": 400,
+      "prompt": "Film shu vaqtda boshlanib, 1 soat 25 daqiqa davom etdi. U soat nechchida tugadi?",
+      "image": "pictures/math-uz-board-time-08.webp",
+      "answer": "12:15"
+    },
+    {
+      "category": "Avval nechchi edi",
+      "points": 100,
+      "prompt": "Rasmdagi vaqtdan bir soat oldin soat nechchi edi?",
+      "image": "pictures/math-uz-board-time-09.webp",
+      "answer": "4:00"
+    },
+    {
+      "category": "Avval nechchi edi",
+      "points": 200,
+      "prompt": "Rustam shu vaqtdan yarim soat oldin uyg'ondi. U soat nechchida uyg'ongan?",
+      "image": "pictures/math-uz-board-time-10.webp",
+      "answer": "6:30"
+    },
+    {
+      "category": "Avval nechchi edi",
+      "points": 300,
+      "prompt": "Tushlik 25 daqiqa davom etib, hozir tugadi. U soat nechchida boshlangan?",
+      "image": "pictures/math-uz-board-time-11.webp",
+      "answer": "12:45"
+    },
+    {
+      "category": "Avval nechchi edi",
+      "points": 400,
+      "prompt": "Poyezd 1 soat 45 daqiqa yurib, shu vaqtda yetib keldi. U soat nechchida jo'nagan?",
+      "image": "pictures/math-uz-board-time-12.webp",
+      "answer": "13:35"
+    },
+    {
+      "category": "Qancha vaqt o'tdi",
+      "points": 100,
+      "prompt": "Mehmonlar chapdagi vaqtda keldi, o'ngdagi vaqtda ketdi. Ular necha soat o'tirdi?",
+      "image": "pictures/math-uz-board-time-13.webp",
+      "answer": "3 soat"
+    },
+    {
+      "category": "Qancha vaqt o'tdi",
+      "points": 200,
+      "prompt": "Dars chapdagi vaqtda boshlanib, o'ngdagi vaqtda tugadi. U necha daqiqa davom etdi?",
+      "image": "pictures/math-uz-board-time-14.webp",
+      "answer": "40 daqiqa"
+    },
+    {
+      "category": "Qancha vaqt o'tdi",
+      "points": 300,
+      "prompt": "Oyim palovni chapdagi vaqtdan o'ngdagi vaqtgacha pishirdilar. Bunga necha daqiqa ketdi?",
+      "image": "pictures/math-uz-board-time-15.webp",
+      "answer": "45 daqiqa"
+    },
+    {
+      "category": "Qancha vaqt o'tdi",
+      "points": 400,
+      "prompt": "Avtobus chapdagi vaqtda jo'nab, o'ngdagi vaqtda yetib keldi. U qancha vaqt yurdi?",
+      "image": "pictures/math-uz-board-time-16.webp",
+      "answer": "1 soat 35 daqiqa"
+    },
+    {
+      "category": "Vaqt birliklari",
+      "points": 100,
+      "prompt": "Bir soatda necha daqiqa bor?",
+      "answer": "60 daqiqa"
+    },
+    {
+      "category": "Vaqt birliklari",
+      "points": 200,
+      "prompt": "Uzun mil bo'yalgan qismni bosib o'tdi. Necha daqiqa o'tdi?",
+      "image": "pictures/math-uz-board-time-18.webp",
+      "answer": "20 daqiqa"
+    },
+    {
+      "category": "Vaqt birliklari",
+      "points": 300,
+      "prompt": "2 soat 10 daqiqa jami necha daqiqa bo'ladi?",
+      "answer": "130 daqiqa"
+    },
+    {
+      "category": "Vaqt birliklari",
+      "points": 400,
+      "prompt": "200 daqiqa necha soat va necha daqiqa bo'ladi?",
+      "answer": "3 soat 20 daqiqa"
+    }
+  ]
+}
