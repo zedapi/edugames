@@ -86,6 +86,10 @@ it('keeps the guest and signed-in header fixtures equal to the rendered header',
         }
 
         $headers[$locale] = headerFixtureMarkup($html);
+        $this->assertGuest();
+    }
+
+    foreach (array_keys($headers) as $locale) {
         $signedIn[$locale] = headerFixtureMarkup(
             $this->actingAs($user)->get('/'.$locale)->assertOk()->getContent()
         );

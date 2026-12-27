@@ -23,7 +23,7 @@
                         name="q"
                         type="search"
                         value="{{ $search['query'] ?? '' }}"
-                        class="h-12 rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90"
+                        class="h-12 rounded-2xl border border-gray-200 bg-gray-50 px-4 text-sm max-md:text-base text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90"
                         placeholder="{{ __('search.placeholder') }}"
                         maxlength="100"
                     >
