@@ -4,23 +4,84 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { HEIGHTS, SIZE, WIDTH, collect, svg } from '../../scripts/build-maths-pictures.mjs';
+import { HEIGHTS, SIZE, WIDTH, collect, svg, widthOf } from '../../scripts/build-maths-pictures.mjs';
 
 const script = 'scripts/build-maths-pictures.mjs';
 const topics = 'resources/data/maths/uz/topics';
 const manifest = 'resources/data/maths/pictures.json';
 const images = 'public/images/maths';
+const art = 'resources/data/maths/art';
 const documents = readdirSync(topics).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(readFileSync(join(topics, name), 'utf8')));
 const pictures = collect(documents);
 const ofType = (type) => pictures.filter(({ scene }) => scene.type === type);
+const free = {
+    'apple-table': [0, 400, 1200, 790],
+    'magnifier-table': [0, 400, 1200, 790],
+    'leap-board': [62, 310, 1138, 706],
+    'library-board': [62, 396, 1138, 892],
+    'compare-board': [66, 406, 1138, 892],
+    'fruit-board': [62, 394, 1138, 890],
+    'reading-board': [60, 373, 1138, 884],
+    'search-board': [64, 398, 1140, 890],
+};
+const inks = { '5 ta': 113, '4 ta': 114, '1 ta': 99, '2 ta ortdi': 265, 'yana 4 ta': 272 };
 
-const elements = (markup) => [...markup.matchAll(/<(rect|circle|line|path|text)\b([^>]*?)(?:\/>|>([^<]*)<\/text>)/g)].map(([, name, raw, content]) => ({
+const elements = (markup) => [...markup.matchAll(/<(rect|circle|line|path|text|image)\b([^>]*?)(?:\/>|>([^<]*)<\/text>)/g)].map(([, name, raw, content]) => ({
     name,
     content,
     ...Object.fromEntries([...raw.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value])),
 }));
 const role = (list, name) => list.filter((element) => element['data-role'] === name);
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 0.05, `${message}: ${actual} is not ${expected}`);
+const numbers = (element, ...keys) => keys.map((key) => Number(element[key]));
+const rectOf = (element) => {
+    const [x, y, width, height] = numbers(element, 'x', 'y', 'width', 'height');
+
+    return [x, y, x + width, y + height];
+};
+const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const columnOf = (element) => {
+    const found = element.d.match(/^M([\d.]+) ([\d.]+)V([\d.]+)A([\d.]+) [\d.]+ 0 0 1 ([\d.]+) ([\d.]+)H([\d.]+)A[\d.]+ [\d.]+ 0 0 1 ([\d.]+) ([\d.]+)V([\d.]+)Z$/);
+    assert.ok(found, element.d);
+    const [x, floor, , radius, , y, , right, , end] = found.slice(1).map(Number);
+    assert.ok(radius <= 10);
+    near(end, floor, 'the two feet of a column');
+
+    return { ...element, x, y, width: Number((right - x).toFixed(1)), height: floor - y };
+};
+
+function bounds(element) {
+    if (element.name === 'rect' || element.name === 'image') {
+        return rectOf(element);
+    }
+    if (element.name === 'line') {
+        const [x1, y1, x2, y2] = numbers(element, 'x1', 'y1', 'x2', 'y2');
+
+        return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
+    }
+    if (element.name === 'text') {
+        const [x, y] = numbers(element, 'x', 'y');
+        const wide = widthOf(element.content);
+        const left = x - { start: 0, middle: wide / 2, end: wide }[element['text-anchor']];
+
+        return [left, y - SIZE * 0.73, left + wide, y + (/[gjpqy]/.test(element.content) ? SIZE * 0.22 : 0)];
+    }
+    if (element['data-role'] === 'bar' || element['data-role'] === 'difference') {
+        return rectOf(columnOf(element));
+    }
+    const arc = element.d.match(/^M([\d.]+) ([\d.]+)A[\d.]+ ([\d.]+) 0 0 1 ([\d.]+) [\d.]+$/);
+    if (arc) {
+        const [from, line, rise, to] = arc.slice(1).map(Number);
+
+        return [from, line - rise, to, line];
+    }
+    const axis = element.d.match(/^M([\d.]+) ([\d.]+)V([\d.]+)H([\d.]+)$/);
+    assert.ok(axis, element.d);
+    const [left, top, bottom, right] = axis.slice(1).map(Number);
+
+    return [left, top, right, bottom];
+}
+
 const multiples = (step, max) => Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
 
 function checkGroups(scene, label = '') {
@@ -30,10 +91,16 @@ function checkGroups(scene, label = '') {
     const inGroup = (group) => dots.filter((dot) => dot['data-group'] === String(group));
     const boxes = role(list, 'box');
     const hintBoxes = role(list, 'hint-box');
-    const inside = (dot, box) => Number(dot.cx) - Number(dot.r) > Number(box.x) && Number(dot.cx) + Number(dot.r) < Number(box.x) + Number(box.width)
-        && Number(dot.cy) - Number(dot.r) > Number(box.y) && Number(dot.cy) + Number(dot.r) < Number(box.y) + Number(box.height);
+    const pills = role(list, 'pill');
+    const inside = (dot, box) => {
+        const [left, top, right, bottom] = rectOf(dot);
+        const [x1, y1, x2, y2] = rectOf(box);
 
-    assert.equal(dots.length, scene.total, `${label} draws every dot once`);
+        return left > x1 && right < x2 && top > y1 && bottom < y2;
+    };
+
+    assert.equal(dots.length, scene.total, `${label} draws every apple once`);
+    assert.ok(dots.every((dot) => dot.name === 'image' && dot.href === 'art:apple'));
     assert.equal(boxes.length, scene.made);
     assert.equal(new Set(boxes.map((box) => `${box.width}x${box.height}`)).size, 1);
     boxes.forEach((box, i) => {
@@ -42,11 +109,43 @@ function checkGroups(scene, label = '') {
     });
     assert.equal(hintBoxes.length, scene.hint ? 1 : 0);
     assert.equal(inGroup('hint').length, scene.hint ? scene.size : 0);
-    assert.ok(inGroup('hint').every((dot) => dot.fill === 'none' && inside(dot, hintBoxes[0])));
+    assert.ok(hintBoxes.every((box) => box['stroke-dasharray']));
+    assert.ok(inGroup('hint').every((dot) => inside(dot, hintBoxes[0])));
     assert.equal(inGroup('rest').length, scene.hint ? rest - scene.size : rest);
-    assert.ok(inGroup('rest').every((dot) => !boxes.concat(hintBoxes).some((box) => inside(dot, box))));
-    assert.ok(dots.every((dot) => Number(dot.r) * 2 + Number(dot['stroke-width'] ?? 0) >= 56));
-    assert.deepEqual(role(list, 'count').map((node) => node.content), Array(scene.made).fill(`${scene.size} ta`));
+    assert.ok(inGroup('rest').every((dot) => !boxes.concat(hintBoxes).some((box) => overlap(rectOf(dot), rectOf(box)))));
+    assert.ok(dots.every((dot) => Number(dot.width) >= 66));
+    dots.forEach((dot, i) => {
+        assert.ok(dots.slice(i + 1).every((other) => !overlap(rectOf(dot), rectOf(other))), `${label} apples overlap`);
+        assert.ok(pills.every((pill) => !overlap(rectOf(dot), rectOf(pill))), `${label} an apple under a label`);
+    });
+    pills.forEach((pill, i) => {
+        assert.ok(pills.slice(i + 1).every((other) => !overlap(rectOf(pill), rectOf(other))), `${label} labels overlap`);
+        assert.equal(pill.y, pills[0].y, `${label} labels on one line`);
+    });
+    const words = list.filter((node) => ['count', 'more', 'rest'].includes(node['data-role']) && node.name === 'text');
+    assert.equal(pills.length, words.length);
+    words.forEach((word, i) => {
+        const [left, top, right, bottom] = rectOf(pills[i]);
+        const ink = inks[word.content] ?? widthOf(word.content);
+        assert.ok(widthOf(word.content) >= ink - 4, `${label} ${word.content} is measured too narrow`);
+        assert.ok(right - left >= ink + 24, `${label} ${word.content} spills out of its label`);
+        near(Number(word.x), (left + right) / 2, 'label middle');
+        assert.ok(Number(word.y) > top && Number(word.y) < bottom);
+    });
+    const framed = boxes.concat(hintBoxes);
+    pills.forEach((pill, i) => {
+        const [left, top, right, bottom] = rectOf(pill);
+        framed.forEach((box, own) => {
+            assert.ok(own === i || !overlap([left - 16, top, right + 16, bottom], rectOf(box)), `${label} ${words[i].content} crowds a box that is not its own`);
+        });
+        assert.ok(left >= 24 && right <= WIDTH - 24, `${label} ${words[i].content} is too near the side`);
+    });
+    const yana = words.findIndex((word) => word['data-role'] === 'more');
+    if (yana >= 0 && yana + 1 < pills.length) {
+        assert.ok(rectOf(pills[yana + 1])[0] - rectOf(pills[yana])[2] >= 16, `${label} the two last labels touch`);
+    }
+    boxes.concat(hintBoxes).forEach((box, i) => near(Number(box.x) + Number(box.width) / 2, Number(words[i].x), 'label over its box'));
+    assert.deepEqual(role(list, 'count').filter((node) => node.name === 'text').map((node) => node.content), Array(scene.made).fill(`${scene.size} ta`));
     assert.deepEqual(role(list, 'more').map((node) => node.content), scene.hint ? [`yana ${scene.size} ta`] : []);
     assert.deepEqual(role(list, 'rest').map((node) => node.content), rest === 0 ? [] : [scene.hint ? `${rest - scene.size} ta` : `${rest} ta ortdi`]);
 }
@@ -81,7 +180,7 @@ function checkBars(scene) {
     const level = (value) => Number(grid.find((line) => line['data-value'] === String(value)).y1);
     const floor = level(0);
     const axis = floor - level(scene.max);
-    const rects = role(list, 'bar');
+    const rects = role(list, 'bar').map(columnOf);
     const labels = role(list, 'axis-label');
     const values = scene.bars.map(({ value }) => String(value));
 
@@ -101,6 +200,21 @@ function checkBars(scene) {
     assert.deepEqual(role(list, 'name').map((node) => node.content), scene.bars.map(({ name }) => name));
     assert.deepEqual(role(list, 'unit').map((node) => node.content), [scene.unit.replaceAll('&', '&amp;')]);
 
+    const icons = role(list, 'icon');
+    assert.deepEqual(icons.map((icon) => icon.href), scene.bars.filter((bar) => bar.icon).map((bar) => `art:${bar.icon}`));
+    icons.forEach((icon) => {
+        const i = scene.bars.findIndex((bar) => bar.name === icon['data-name']);
+        const name = role(list, 'name')[i];
+        assert.equal(Number(icon.height), 70);
+        assert.equal(name['text-anchor'], 'start');
+        assert.ok(Number(icon.x) + Number(icon.width) < Number(name.x));
+        near((Number(icon.x) + Number(name.x) + widthOf(name.content)) / 2, rects[i].x + rects[i].width / 2, 'icon and name centred');
+        assert.ok(Number(icon.y) > floor);
+    });
+    for (let i = 1; i < labels.length; i += 1) {
+        assert.ok(Number(labels[i - 1].y) - Number(labels[i].y) >= 62, 'axis numbers apart');
+    }
+
     const value = (name) => scene.bars.find((bar) => bar.name === name).value;
     const marked = labels.filter((node) => node.fill === '#B54708').map((node) => Number(node.content));
     assert.deepEqual(marked, scene.guide ? [value(scene.guide)] : []);
@@ -112,11 +226,12 @@ function checkBars(scene) {
     assert.equal(role(list, 'difference').length, scene.compare ? 1 : 0);
     if (scene.compare) {
         const [low, high] = scene.compare.map(value);
-        const [difference] = role(list, 'difference');
+        const [difference] = role(list, 'difference').map(columnOf);
         near(Number(difference.y), level(high), 'top of the difference');
         near(Number(difference.height), axis * (high - low) / scene.max, 'size of the difference');
         near(Number(role(list, 'across')[0].y1), level(low), 'level of the dashed line');
-        assert.equal(role(list, 'division').length, (high - low) / scene.step - 1);
+        assert.deepEqual(role(list, 'division').map((line) => Number(line['data-value'])), multiples(scene.step, high - low).slice(0, -1).map((extra) => low + extra));
+        role(list, 'division').forEach((line) => near(Number(line.y1), level(line['data-value']), 'place of a line inside the difference'));
     }
 }
 
@@ -128,6 +243,12 @@ describe('maths picture generator', () => {
             const markup = svg(scene);
             const texts = elements(markup).filter((node) => node.name === 'text');
 
+            if (scene.type === 'strip') {
+                assert.equal(texts.length, 0, file);
+                assert.equal(elements(markup).length, 1, file);
+                continue;
+            }
+
             assert.match(markup, new RegExp(`^<svg [^>]*viewBox="0 0 ${WIDTH} ${HEIGHTS[scene.type]}"`), file);
             assert.ok(texts.length > 0, file);
             assert.equal(texts.length, markup.split('<text').length - 1, file);
@@ -135,18 +256,54 @@ describe('maths picture generator', () => {
         }
     });
 
-    it('draws the dots of every group scene', () => {
+    it('draws the apples of every group scene', () => {
+        const table = (scene) => ({ type: 'groups', art: 'apple-table', ...scene });
+
+        assert.equal(ofType('groups').length, 2);
         ofType('groups').forEach(({ file, scene }) => checkGroups(scene, file));
-        checkGroups({ type: 'groups', total: 14, size: 6, made: 2 });
-        checkGroups({ type: 'groups', total: 11, size: 3, made: 3, hint: false });
-        checkGroups({ type: 'groups', total: 12, size: 4, made: 3 });
-        assert.throws(() => svg({ type: 'groups', total: 9, size: 5, made: 2 }), /at most total/);
+        checkGroups(table({ total: 14, size: 6, made: 2 }));
+        checkGroups(table({ total: 11, size: 3, made: 3, hint: false }));
+        checkGroups(table({ total: 12, size: 4, made: 3 }));
+        assert.throws(() => svg(table({ total: 9, size: 5, made: 2 })), /at most total/);
+    });
+
+    it('keeps everything with mathematics inside the free area of its art', () => {
+        for (const { file, scene } of pictures.filter(({ scene: { type } }) => type !== 'strip')) {
+            const [left, top, right, bottom] = free[scene.art];
+            const [ground, ...drawn] = elements(svg(scene));
+
+            assert.equal(ground.href, `art:${scene.art}`, file);
+            assert.ok(drawn.length > 5, file);
+
+            for (const element of drawn) {
+                const box = bounds(element);
+                assert.ok(box[0] >= left && box[1] >= top && box[2] <= right && box[3] <= bottom, `${file}: ${element['data-role'] ?? element.name} ${box.map(Math.round)}`);
+            }
+        }
+    });
+
+    it('refuses an art that its type does not know', () => {
+        const jumps = { type: 'jumps', to: 17, step: 5, max: 20 };
+
+        assert.throws(() => svg(jumps), /unknown art/);
+        assert.throws(() => svg({ ...jumps, art: 'apple-table' }), /unknown art/);
+        assert.throws(() => svg({ type: 'strip', art: 'leap-board' }), /unknown art/);
+        assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', top: 136 }), /leaves the art/);
+    });
+
+    it('keeps the committed pictures within their byte limits', () => {
+        assert.equal(pictures.filter(({ scene }) => scene.type === 'strip').length, 5);
+
+        for (const { file, scene } of pictures) {
+            const bytes = readFileSync(join(images, file)).length;
+            assert.ok(bytes <= (scene.type === 'strip' ? 85000 : 125000), `${file} is ${bytes} bytes`);
+        }
     });
 
     it('draws one arc for each whole step and one for the rest', () => {
         ofType('jumps').forEach(({ scene }) => checkJumps(scene));
-        checkJumps({ type: 'jumps', to: 15, step: 5, max: 20 });
-        checkJumps({ type: 'jumps', to: 11, step: 3, max: 12 });
+        checkJumps({ type: 'jumps', art: 'leap-board', to: 15, step: 5, max: 20 });
+        checkJumps({ type: 'jumps', art: 'leap-board', to: 11, step: 3, max: 12 });
     });
 
     it('draws every bar to scale and writes no value on it', () => {
@@ -155,7 +312,7 @@ describe('maths picture generator', () => {
     });
 
     it('refuses one file name with two different scenes', () => {
-        const picture = (to) => ({ file: 'a-v1.webp', scene: { type: 'jumps', to, step: 5, max: 20 } });
+        const picture = (to) => ({ file: 'a-v1.webp', scene: { type: 'jumps', art: 'leap-board', to, step: 5, max: 20 } });
 
         assert.equal(collect([{ hero: picture(17), own: picture(17) }]).length, 1);
         assert.throws(() => collect([{ hero: picture(17) }, { steps: [picture(18)] }]), /a-v1\.webp has two different scenes/);
@@ -166,12 +323,19 @@ describe('maths picture generator', () => {
         const check = () => spawnSync(process.execPath, [script, '--check'], { cwd: root, encoding: 'utf8' });
 
         try {
-            for (const path of [script, topics, manifest, images, 'public/fonts/app-onest']) {
+            for (const path of [script, topics, manifest, images, art, 'public/fonts/app-onest']) {
                 mkdirSync(dirname(join(root, path)), { recursive: true });
                 cpSync(resolve(path), join(root, path), { recursive: true });
             }
             const untouched = check();
             assert.equal(untouched.status, 0, untouched.stdout + untouched.stderr);
+
+            const redrawn = readFileSync(join(root, art, 'leap-board.webp'));
+            writeFileSync(join(root, art, 'leap-board.webp'), Buffer.concat([redrawn, Buffer.from([0])]));
+            const stale = check();
+            assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+            assert.equal(stale.stdout.trim(), `outdated: ${images}/remainder-number-line-v1.webp`);
+            writeFileSync(join(root, art, 'leap-board.webp'), redrawn);
 
             const [first, second] = pictures.map(({ file }) => file);
             const changed = readFileSync(join(root, images, first));

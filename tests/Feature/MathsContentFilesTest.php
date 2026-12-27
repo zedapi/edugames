@@ -55,28 +55,56 @@ function mathsShape(): array
         'teacher' => ['text'],
         'parent' => ['text'],
         'later' => ['intro?' => 'text', 'table?' => $table, 'items' => $items],
+        'strips?' => 'strips',
     ];
 }
 
 function mathsSceneShapes(): array
 {
     return [
-        'groups' => ['type' => 'text', 'total' => 'int', 'size' => 'int', 'made' => 'int', 'hint?' => 'bool'],
-        'jumps' => ['type' => 'text', 'to' => 'int', 'step' => 'int', 'max' => 'int'],
+        'groups' => ['type' => 'text', 'art' => 'art', 'total' => 'int', 'size' => 'int', 'made' => 'int', 'hint?' => 'bool'],
+        'jumps' => ['type' => 'text', 'art' => 'art', 'to' => 'int', 'step' => 'int', 'max' => 'int'],
         'bars' => [
             'type' => 'text',
+            'art' => 'art',
             'unit' => 'text',
             'step' => 'int',
             'max' => 'int',
-            'bars' => [['name' => 'text', 'value' => 'int']],
+            'bars' => [['name' => 'text', 'value' => 'int', 'icon?' => 'icon']],
             'guide?' => 'text',
             'compare?' => ['text'],
         ],
     ];
 }
 
+function mathsStripProblems(mixed $strips, string $at): array
+{
+    if (! is_array($strips) || $strips === [] || array_is_list($strips)) {
+        return ["{$at} is not a non-empty object"];
+    }
+
+    $problems = [];
+
+    foreach ($strips as $part => $strip) {
+        if (! in_array($part, ['namuna', 'oxirgi-qadam', 'ozingiz', 'xato', 'mashqlar', 'oyin', 'keyinroq', 'oqituvchi', 'ota-ona'], true)) {
+            $problems[] = "{$at}.{$part} names no part of the page";
+
+            continue;
+        }
+
+        $shape = ['file' => 'text', 'scene' => ['type' => 'strip', 'art' => 'art', 'top?' => 'int'], 'side?' => 'side'];
+        array_push($problems, ...mathsShapeProblems($strip, $shape, "{$at}.{$part}"));
+    }
+
+    return $problems;
+}
+
 function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
 {
+    if ($shape === 'strips') {
+        return mathsStripProblems($value, $at);
+    }
+
     if ($shape === 'picture') {
         $problems = mathsShapeProblems($value, ['file' => 'text', 'alt' => 'text', 'scene' => 'scene'], $at);
 
@@ -97,6 +125,10 @@ function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
             'date' => is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $day) === 1
                 && checkdate((int) $day[2], (int) $day[3], (int) $day[1]),
             'tone' => in_array($value, ['main', 'rest'], true),
+            'art' => is_string($value) && is_file(resource_path('data/maths/art/'.$value.'.webp')),
+            'icon' => in_array($value, ['apple', 'grapes', 'pomegranate'], true),
+            'strip' => $value === 'strip',
+            'side' => in_array($value, ['left', 'right'], true),
             'scene' => is_array($value),
         };
 
@@ -698,6 +730,27 @@ it('refuses broken content in a copy', function (string $slug, Closure $break, s
     'board without the grade' => ['jadval-va-diagramma', function (array &$lesson): void {
         $lesson['grades'] = [6];
     }, 'games: math-uz-picture-board-charts has another grades'],
+    'art that is not there' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['hero']['picture']['scene']['art'] = 'absent-table';
+    }, 'lesson.hero.picture.scene.art is not a valid art'],
+    'scene without art' => ['qoldiqli-bolish', function (array &$lesson): void {
+        unset($lesson['hero']['picture']['scene']['art']);
+    }, 'lesson.hero.picture.scene.art is missing'],
+    'unknown icon' => ['jadval-va-diagramma', function (array &$lesson): void {
+        $lesson['faded']['picture']['scene']['bars'][0]['icon'] = 'pear';
+    }, 'lesson.faded.picture.scene.bars.0.icon is not a valid icon'],
+    'strip on no part' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['strips']['boshqa'] = $lesson['strips']['oyin'];
+    }, 'lesson.strips.boshqa names no part of the page'],
+    'strip with an alt' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['strips']['oyin']['alt'] = 'x';
+    }, 'lesson.strips.oyin.alt is unknown'],
+    'strip with a side that is none' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['strips']['ozingiz']['side'] = 'top';
+    }, 'lesson.strips.ozingiz.side is not a valid side'],
+    'strip with another type' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['strips']['oyin']['scene']['type'] = 'bars';
+    }, 'lesson.strips.oyin.scene.type is not a valid strip'],
 ]);
 
 it('refuses a set that repeats a calculation of its lesson', function (): void {
