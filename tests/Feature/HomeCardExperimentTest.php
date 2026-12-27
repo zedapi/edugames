@@ -187,7 +187,7 @@ it('reads the layout from the environment and keeps the subjects without it', fu
     'daily' => ['daily', 'daily'],
 ]);
 
-it('reads the last day of the hero count from the environment and has none without it', function (?string $value): void {
+it('reads the last day of the hero count from the environment and takes the configured one without it', function (?string $value): void {
     $name = 'HOME_HERO_COUNT_UNTIL';
     $previous = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
     putenv($value === null ? $name : $name.'='.$value);
