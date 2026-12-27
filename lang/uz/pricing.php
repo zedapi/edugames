@@ -56,6 +56,7 @@ return [
         'game_free' => "Namunaviy o'yinlar",
         'support' => 'Yordam',
         'library' => 'Kutubxona',
+        'lesson' => 'Tayyor darslar',
     ],
     'features' => [
         'presentation' => ':count ta taqdimot',
@@ -67,6 +68,7 @@ return [
         'game_free' => 'Katalogdagi barcha o\'yinlarni o\'ynash — cheksiz',
         'support' => '24/7 yordam',
         'library' => 'Kutubxonaga kirish',
+        'lesson' => 'Tayyor darslar: hamma slaydlar',
     ],
     'features_scoped' => [
         'game_set' => "O'yin to'plami: har bir o'yindan :count ta, :questions tagacha savol",

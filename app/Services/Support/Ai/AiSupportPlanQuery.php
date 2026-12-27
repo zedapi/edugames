@@ -64,7 +64,7 @@ class AiSupportPlanQuery
      */
     public function allowance(User $user, string $feature, ?string $surface): array
     {
-        if (! in_array($feature, (array) config('plans.feature_keys', []), true)) {
+        if (! in_array($feature, Plan::catalogFeatureKeys(), true)) {
             return ['error' => 'unknown_feature'];
         }
 

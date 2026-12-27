@@ -56,6 +56,7 @@ return [
         'game_free' => 'Beispielspiele',
         'support' => 'Support',
         'library' => 'Bibliothek',
+        'lesson' => 'Fertige Unterrichtsstunden',
     ],
     'features' => [
         'presentation' => ':count Präsentationen',
@@ -67,6 +68,7 @@ return [
         'game_free' => 'Alle Spiele im Katalog spielen – unbegrenzt',
         'support' => '24/7-Support',
         'library' => 'Bibliothekszugang',
+        'lesson' => 'Fertige Stunden auf Usbekisch: alle Folien',
     ],
     'features_scoped' => [
         'game_set' => 'Spiel-Sets: :count pro Spiel, bis zu :questions Fragen',
