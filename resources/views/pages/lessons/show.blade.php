@@ -25,6 +25,9 @@
                 <h1 class="lessons-lead__topic">{{ $card->title }}</h1>
                 <p>{{ $card->summary }}</p>
                 <x-lessons-page.facts class="lessons-soft" :items="$facts" />
+                @if ($rating !== null)
+                    <p class="lessons-soft">{{ __('lessons.rating.average', ['average' => number_format($rating['average'], 1, ',', ' '), 'count' => $rating['votes']]) }}</p>
+                @endif
                 <div class="lessons-actions">
                     <a href="{{ $present() }}" class="lessons-button lessons-button--solid">{{ __('lessons.page.start') }}</a>
                     @unless ($full)

@@ -6,6 +6,7 @@ use App\Models\Lesson;
 use App\Services\Lessons\LessonAccess;
 use App\Services\Lessons\LessonCard;
 use App\Services\Lessons\LessonCatalog;
+use App\Services\Lessons\LessonRatings;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
@@ -59,6 +60,7 @@ class LessonController extends Controller
         LessonAccess $access,
         MathsContent $maths,
         MathsGameButton $button,
+        LessonRatings $ratings,
     ): Response {
         abort_unless($locale === LessonCatalog::LANGUAGE, 404);
 
@@ -89,6 +91,7 @@ class LessonController extends Controller
             'article' => ($article['published'] ?? false) === true ? $article : null,
             'game' => $this->game($lesson, $card, $button),
             'neighbours' => $catalog->neighbours($lesson),
+            'rating' => $ratings->forLesson($lesson),
         ]);
 
         return $full ? $response->header('Cache-Control', 'private, no-store') : $response;

@@ -51,6 +51,7 @@ return [
     ],
 
     'rating' => [
+        'average' => 'Rating: :average (:count votes)',
         'title' => 'Did you like the lesson?',
         'stars' => 'Rating',
         'star' => ':count star|:count stars',

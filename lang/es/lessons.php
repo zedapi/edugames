@@ -51,6 +51,7 @@ return [
     ],
 
     'rating' => [
+        'average' => 'Valoración: :average (:count votos)',
         'title' => '¿Le ha gustado la clase?',
         'stars' => 'Valoración',
         'star' => ':count estrella|:count estrellas',

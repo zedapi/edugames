@@ -51,6 +51,7 @@ return [
     ],
 
     'rating' => [
+        'average' => 'Оценка: :average (голосов: :count)',
         'title' => 'Вам понравился урок?',
         'stars' => 'Оценка',
         'star' => ':count звезда|:count звезды|:count звёзд',

@@ -51,6 +51,7 @@ return [
     ],
 
     'rating' => [
+        'average' => 'Baho: :average (:count ta ovoz)',
         'title' => 'Dars sizga ma\'qul bo\'ldimi?',
         'stars' => 'Baho',
         'star' => ':count yulduz|:count yulduz',

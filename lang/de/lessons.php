@@ -51,6 +51,7 @@ return [
     ],
 
     'rating' => [
+        'average' => 'Bewertung: :average (:count Stimmen)',
         'title' => 'Hat Ihnen die Stunde gefallen?',
         'stars' => 'Bewertung',
         'star' => ':count Stern|:count Sterne',

@@ -220,6 +220,18 @@ it('shows no comment on a public page', function (): void {
     }
 });
 
+it('shows the average on the lesson page from five votes on and never while the switch is off', function (): void {
+    $page = fn (): string => (string) $this->get('/uz/lessons/ochiq')->assertOk()->getContent();
+    votes($this->lesson, [5, 4, 4, 4]);
+    expect($page())->not->toContain('ta ovoz');
+
+    votes($this->lesson, [4]);
+    expect($page())->toContain('Baho: 4,2 (5 ta ovoz)');
+
+    config()->set('edugames.lessons.rating_enabled', false);
+    expect($page())->not->toContain('ta ovoz');
+});
+
 it('names the average only from five votes on, with one query for a list', function (): void {
     $other = StoredLesson::published('boshqa');
     $few = StoredLesson::published('oz');
