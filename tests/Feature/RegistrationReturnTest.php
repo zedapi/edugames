@@ -538,3 +538,56 @@ it('returns to no book while the library is off', function (string $suffix): voi
 
     signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
 })->with(['book page' => '', 'reader' => '/read']);
+
+const RETURN_TOOLS = ['/uz/materials', '/uz/materials/crossword/create', '/uz/materials/worksheet/create', '/uz/materials/topic/create'];
+
+function clickToolOnHome(Tests\TestCase $test, string $tool, string $gate): void
+{
+    $test->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+    $test->get('/uz/games/continue/'.$gate.'?path='.rawurlencode($tool), [
+        'Referer' => 'http://localhost/uz',
+        'Sec-Fetch-Site' => 'same-origin',
+    ])->assertRedirect('http://localhost/uz/'.$gate);
+    openFrom($test, '/uz/'.$gate, 'http://localhost/uz')->assertOk();
+}
+
+it('lands a new account on the material tool it clicked', function (string $tool, string $way): void {
+    clickToolOnHome($this, $tool, 'register');
+    $page = 'http://localhost'.$tool;
+
+    match ($way) {
+        'email' => signUpByEmail($this)->assertRedirect($page),
+        'google' => signUpByGoogle($this, 'http://localhost/uz/register')->assertRedirect($page),
+        'one tap' => expect(signUpByOneTap($this, 'http://localhost/uz/register')->json('redirect'))->toBe($page),
+    };
+
+    $this->assertAuthenticated();
+    $this->get($page)->assertOk();
+    expect(session()->has('url.intended'))->toBeFalse();
+})->with(RETURN_TOOLS)->with(['email', 'google', 'one tap']);
+
+it('lands an existing account on the material tool it clicked', function (string $gate, string $way): void {
+    User::factory()->create([
+        'email' => $this->subject.'@example.com', 'locale' => 'uz', 'password' => 'secret123', 'email_verified_at' => now(),
+    ]);
+    clickToolOnHome($this, RETURN_TOOLS[1], $gate);
+    openFrom($this, '/uz/login', 'http://localhost/uz/'.$gate)->assertOk();
+    $page = 'http://localhost'.RETURN_TOOLS[1];
+
+    match ($way) {
+        'password' => $this->post('/uz/login', ['username' => $this->subject.'@example.com', 'password' => 'secret123'])->assertRedirect($page),
+        'google' => signUpByGoogle($this, 'http://localhost/uz/login')->assertRedirect($page),
+        'one tap' => expect(signUpByOneTap($this, 'http://localhost/uz/login')->json('redirect'))->toBe($page),
+    };
+
+    $this->assertAuthenticated();
+    $this->get($page)->assertOk();
+})->with(['register', 'login'])->with(['password', 'google', 'one tap']);
+
+it('takes a page of the guest gate for no return of its own', function (string $page): void {
+    openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
+    openFrom($this, '/uz/register', 'http://localhost'.$page)->assertOk();
+
+    expect(session()->has('post_register.game_path'))->toBeFalse();
+    signUpByEmail($this)->assertRedirect(RETURN_DASHBOARD);
+})->with(['/uz/materials', '/uz/games/online', '/uz/blog/some-post']);

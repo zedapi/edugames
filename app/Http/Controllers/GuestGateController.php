@@ -43,13 +43,21 @@ class GuestGateController extends Controller
         return redirect()->to(Localization::path('/login', $locale));
     }
 
+    /**
+     * @return array{path: string, route: string, parameters: array<string, mixed>}|null
+     */
+    private function requestedPath(Request $request): ?array
+    {
+        return ReturnableGamePath::match(QueryParam::string($request, 'path'), ReturnableGamePath::PAGE_ROUTES);
+    }
+
     private function remember(Request $request, string $destination): void
     {
         if (! $request->hasSession()) {
             return;
         }
 
-        $match = ReturnableGamePath::match(QueryParam::string($request, 'path'));
+        $match = $this->requestedPath($request);
         $sameOrigin = $this->sameOriginNavigation($request);
 
         // A `GET` writing the post-authentication destination is reachable cross-site, so
@@ -80,7 +88,7 @@ class GuestGateController extends Controller
     private function countsAsQuotaClick(Request $request, ?array $match): bool
     {
         if ($match !== null) {
-            return ! in_array($match['route'], ReturnableGamePath::LIBRARY_ROUTES, true);
+            return ! in_array($match['route'], [...ReturnableGamePath::LIBRARY_ROUTES, ...ReturnableGamePath::PAGE_ROUTES], true);
         }
 
         return ! $request->has('source')
@@ -89,7 +97,7 @@ class GuestGateController extends Controller
 
     private function cameFromAChosenLanguage(Request $request): bool
     {
-        $match = ReturnableGamePath::match(QueryParam::string($request, 'path'));
+        $match = $this->requestedPath($request);
 
         return $match !== null
             && $this->sameOriginNavigation($request)

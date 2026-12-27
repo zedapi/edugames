@@ -262,3 +262,58 @@ it('still records the click for the quota gate with no source and with source=ga
     'source game' => ['source=game&'],
     'source game, upper case with spaces' => ['source=+GAME+&'],
 ]);
+
+dataset('gate pages', [
+    'materials' => ['/uz/materials'],
+    'crossword builder' => ['/uz/materials/crossword/create'],
+    'worksheet builder' => ['/uz/materials/worksheet/create'],
+    'topic builder' => ['/uz/materials/topic/create'],
+    'online game' => ['/uz/games/online'],
+    'quiz' => ['/uz/games/online-quiz/live'],
+    'reading catalogue' => ['/uz/games/speed-reading'],
+    'reading passage' => ['/uz/games/speed-reading/0b0f5a52-3c1e-4f0c-9a55-0d6b7f3c2a11'],
+    'blog post' => ['/uz/blog/some-post'],
+]);
+
+it('remembers a clicked page over an older destination and counts no quota click', function (string $path) {
+    guestQuotaConfig();
+
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+    $this->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+
+    expect(session('url.intended'))->toContain('/uz/checkout');
+
+    $experiment = Mockery::mock(app(App\Services\Games\GuestPlayExperiment::class))->makePartial();
+    $experiment->shouldNotReceive('record');
+    app()->instance(App\Services\Games\GuestPlayExperiment::class, $experiment);
+
+    foreach (['register', 'login', 'google'] as $destination) {
+        session()->put('url.intended', 'http://localhost/uz/checkout?plan=premium');
+        session()->save();
+
+        $this->get('/uz/games/continue/'.$destination.'?path='.urlencode($path.'?invite=secret'))->assertRedirect();
+
+        expect(session('url.intended'))->toBe('http://localhost'.$path);
+    }
+})->with('gate pages');
+
+it('keeps an older destination when another site or no known page asks', function (string $site, string $candidate) {
+    session()->put('url.intended', 'http://localhost/uz/checkout?plan=premium');
+    session()->save();
+
+    $this->withHeader('Sec-Fetch-Site', $site)
+        ->get('/uz/games/continue/register?path='.urlencode($candidate))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/checkout?plan=premium');
+})->with([
+    'another site' => ['cross-site', '/uz/materials'],
+    'a sibling host' => ['same-site', '/uz/materials'],
+    'a foreign address' => ['same-origin', 'https://evil.example/uz/materials'],
+    'a protocol-relative address' => ['same-origin', '//evil.example/uz/materials'],
+    'a saved material' => ['same-origin', '/uz/materials/saved'],
+    'a builder nobody links' => ['same-origin', '/uz/materials/presentation/create'],
+    'the reading history' => ['same-origin', '/uz/games/speed-reading/history'],
+    'a watched room' => ['same-origin', '/uz/games/online/watch'],
+    'the blog index' => ['same-origin', '/uz/blog'],
+]);
