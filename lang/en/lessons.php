@@ -34,7 +34,7 @@ return [
         'open_slides' => 'The first :count slides',
         'all_slides' => 'Lesson slides',
         'more_slides' => ':count more slides open with a subscription.',
-        'pictures' => 'The pictures were drawn with artificial intelligence; the text and the calculations were checked.',
+        'pictures' => 'The pictures were drawn with artificial intelligence.',
         'parts' => 'Parts of the lesson',
         'plan' => 'Lesson plan',
         'plan_text' => 'Notes and answers for the teacher at every stage, on A4.',

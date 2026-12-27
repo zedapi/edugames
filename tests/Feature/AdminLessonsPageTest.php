@@ -221,6 +221,8 @@ it('shows the average with the votes and the counters of the last thirty days', 
 
     lessonPanel();
     $page = Livewire::test(ListLessons::class)
+        ->assertDontSee('Oxirgi 30 kun')
+        ->toggleAllTableColumns()
         ->assertSee('Oxirgi 30 kun')
         ->assertTableColumnFormattedStateSet('ratings_avg_stars', '4.5 (2 ta baho)', $rated)
         ->assertTableColumnStateSet('ratings_avg_stars', null, $silent);

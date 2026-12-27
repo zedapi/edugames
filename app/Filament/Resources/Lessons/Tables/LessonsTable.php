@@ -51,11 +51,13 @@ class LessonsTable
                 TextColumn::make('position')
                     ->label(AdminIcon::label('heroicon-o-numbered-list', __('admin.lessons.fields.position')))
                     ->placeholder('-')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('title')
                     ->label(AdminIcon::label('heroicon-o-presentation-chart-bar', __('admin.lessons.fields.title')))
                     ->searchable()
-                    ->wrap(),
+                    ->wrap()
+                    ->extraCellAttributes(['style' => 'min-width: 14rem']),
                 TextColumn::make('status')
                     ->label(AdminIcon::label('heroicon-o-check-circle', __('admin.lessons.fields.status')))
                     ->badge()
@@ -71,7 +73,8 @@ class LessonsTable
                     ->label(AdminIcon::label('heroicon-o-calendar-days', __('admin.lessons.fields.published_at')))
                     ->dateTime('d.m.Y H:i')
                     ->placeholder('-')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('ratings_avg_stars')
                     ->label(AdminIcon::label('heroicon-o-star', __('admin.lessons.fields.rating')))
                     ->formatStateUsing(fn (mixed $state, Lesson $record): string => __('admin.lessons.rating.average', [
@@ -79,13 +82,14 @@ class LessonsTable
                         'votes' => $record->getAttribute('ratings_count'),
                     ]))
                     ->placeholder('-')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 ColumnGroup::make(__('admin.lessons.recent.title', ['days' => LessonStats::RECENT_DAYS]), array_map(
                     fn (string $metric): TextColumn => TextColumn::make('recent_'.$metric)
                         ->label(__('admin.lessons.recent.'.$metric))
                         ->numeric()
                         ->sortable()
-                        ->toggleable(),
+                        ->toggleable(isToggledHiddenByDefault: true),
                     LessonStats::METRICS,
                 )),
                 TextColumn::make('updated_at')
@@ -126,11 +130,11 @@ class LessonsTable
                     ->options(__('admin.lessons.statuses')),
             ])
             ->recordActions([
+                self::publishAction(),
+                self::withdrawAction(),
                 self::previewAction('page', 'lessons.show', 'heroicon-o-arrow-top-right-on-square'),
                 self::previewAction('present', 'lessons.present', 'heroicon-o-play'),
                 self::commentsAction(),
-                self::publishAction(),
-                self::withdrawAction(),
             ]);
     }
 

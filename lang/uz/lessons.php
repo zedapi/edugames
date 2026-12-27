@@ -34,7 +34,7 @@ return [
         'open_slides' => 'Birinchi :count ta slayd',
         'all_slides' => 'Dars slaydlari',
         'more_slides' => 'Yana :count ta slayd obuna bilan ochiladi.',
-        'pictures' => "Rasmlar sun'iy intellekt yordamida chizilgan, matn va hisoblar tekshirilgan.",
+        'pictures' => "Rasmlar sun'iy intellekt yordamida chizilgan.",
         'parts' => 'Dars tarkibi',
         'plan' => 'Dars rejasi',
         'plan_text' => "Har bosqich uchun o'qituvchiga izohlar va javoblar, A4 varaqda.",

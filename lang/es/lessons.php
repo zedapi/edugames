@@ -34,7 +34,7 @@ return [
         'open_slides' => 'Las primeras :count diapositivas',
         'all_slides' => 'Diapositivas de la clase',
         'more_slides' => 'Con la suscripción se abren :count diapositivas más.',
-        'pictures' => 'Las imágenes se dibujaron con inteligencia artificial; el texto y los cálculos están revisados.',
+        'pictures' => 'Las imágenes se dibujaron con inteligencia artificial.',
         'parts' => 'Partes de la clase',
         'plan' => 'Plan de la clase',
         'plan_text' => 'Notas y respuestas para el docente en cada etapa, en A4.',

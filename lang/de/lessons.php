@@ -34,7 +34,7 @@ return [
         'open_slides' => 'Die ersten :count Folien',
         'all_slides' => 'Folien der Stunde',
         'more_slides' => 'Weitere :count Folien öffnen sich mit einem Abo.',
-        'pictures' => 'Die Bilder wurden mit künstlicher Intelligenz gezeichnet, Text und Rechnungen wurden geprüft.',
+        'pictures' => 'Die Bilder wurden mit künstlicher Intelligenz gezeichnet.',
         'parts' => 'Teile der Stunde',
         'plan' => 'Stundenplanung',
         'plan_text' => 'Hinweise und Lösungen für die Lehrkraft zu jeder Phase, auf A4.',
