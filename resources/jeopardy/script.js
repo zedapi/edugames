@@ -5,6 +5,9 @@ import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 
+const SIDEWAYS_PHONE_QUERY =
+  "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
+
 (function () {
   const boot = window.ZAKOVAT_GAME || {};
   const questionsSeed = Array.isArray(boot.questions) ? boot.questions : [];
@@ -434,7 +437,10 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     updateDockSpace();
     window.setTimeout(updateDockSpace, 120);
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(updateDockSpace).catch(() => {});
+      document.fonts.ready
+        .then(updateDockSpace)
+        .then(showActiveTeam)
+        .catch(() => {});
     }
     // no-op in production: overflow slots are silently ignored
   }
@@ -599,6 +605,8 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     window.addEventListener("resize", updateDockSpace);
     window.addEventListener("orientationchange", updateDockSpace);
     window.addEventListener("load", updateDockSpace);
+    if (refs.teamList && window.ResizeObserver)
+      new ResizeObserver(showActiveTeam).observe(refs.teamList);
   }
 
   function toggleSettingsModal() {
@@ -651,6 +659,35 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
 
   function updateDockSpace() {
     document.documentElement.style.setProperty("--zk-dock-space", "0px");
+  }
+
+  function scrollNearest(frame, target, covered = 0) {
+    const outer = frame.getBoundingClientRect();
+    const inner = target.getBoundingClientRect();
+    const left = outer.left + frame.clientLeft;
+    const top = outer.top + frame.clientTop;
+    const nearest = (start, end, from, to) =>
+      start < from || end - start > to - from
+        ? start - from
+        : Math.max(0, end - to);
+
+    frame.scrollLeft += nearest(inner.left, inner.right, left, left + frame.clientWidth);
+    frame.scrollTop += nearest(inner.top, inner.bottom, top, top + frame.clientHeight - covered);
+  }
+
+  function showActiveTeam() {
+    const card = refs.teamList?.querySelector(".zk-team-card.active");
+    if (card) scrollNearest(refs.teamList, card);
+  }
+
+  function questionCard() {
+    return refs.questionModal?.querySelector('[role="dialog"]');
+  }
+
+  function showAnswer() {
+    const card = questionCard();
+    if (!card || !window.matchMedia?.(SIDEWAYS_PHONE_QUERY).matches) return;
+    scrollNearest(card, refs.answerBlock, refs.markCorrectBtn.parentElement.offsetHeight);
   }
 
   function renderTeams() {
@@ -726,6 +763,8 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
         renderAll();
       });
     });
+
+    showActiveTeam();
 
     if (refs.addTeamBtn) {
       const full = state.teams.length >= LIMITS.maxTeams;
@@ -911,7 +950,11 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
     categories.forEach((category) => {
       const header = document.createElement("div");
       header.className = "zk-category-cell";
-      header.textContent = category;
+      header.title = category;
+      const name = document.createElement("span");
+      name.className = "zk-category-name";
+      name.textContent = category;
+      header.appendChild(name);
       refs.questionGrid.appendChild(header);
     });
 
@@ -931,6 +974,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
         const cell = document.createElement("button");
         cell.type = "button";
         cell.className = "zk-value-cell" + (question.used ? " used" : "");
+        cell.dataset.level = String(level);
 
         if (question.used) {
           cell.textContent = "";
@@ -1024,6 +1068,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
 
     beginModalFocus(refs.questionModal, refs.revealAnswerBtn);
     refs.questionModal.hidden = false;
+    questionCard()?.scrollTo?.(0, 0);
     document.body.style.overflow = "hidden";
     playSoundEffect("join");
 
@@ -1143,6 +1188,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-car
       refs.markWrongBtn.hidden = false;
       refs.markWrongBtn.disabled = false;
     }
+    showAnswer();
   }
 
   function markResult(correct) {

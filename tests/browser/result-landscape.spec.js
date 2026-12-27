@@ -6,11 +6,35 @@ import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
 const CREATE = { uz: 'Yaratish', ru: 'Создать', de: 'Erstellen', es: 'Crear', en: 'Create' };
 const PHONES = [[568, 320], [640, 360], [667, 375], [734, 343], [740, 360], [812, 375], [844, 390], [878, 412], [932, 430]];
+const OFFER_PHONES = [[800, 360], [870, 345], [877, 411], [896, 360], [915, 363], [932, 350]];
+const CARD_PHONES = [[812, 375], [844, 390], [877, 411], [878, 412], [932, 430]];
 
 const box = (page, selector) => page.locator(selector).evaluate((node) => {
     const { left, top, right, bottom } = node.getBoundingClientRect();
 
     return { left, top, right, bottom };
+});
+
+const panels = (page) => page.locator('.calculator-panel').evaluateAll((nodes) => nodes.map((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+
+    return { left, top, right, bottom };
+}));
+
+const expectSameEdges = (one, other, edges, name) => {
+    for (const edge of edges) {
+        expect(Math.abs(one[edge] - other[edge]), `${name} ${edge}`).toBeLessThanOrEqual(1);
+    }
+};
+
+const offerShape = (page) => page.locator('#winnerDisplay [data-result-offer]').evaluate((offer) => {
+    const title = offer.querySelector('strong');
+
+    return {
+        short: 'compact' in offer.dataset,
+        under: offer.querySelector('.game-result__create').getBoundingClientRect().top >= title.getBoundingClientRect().bottom,
+        lines: Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight)),
+    };
 });
 
 const apart = (one, other) => one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top;
@@ -91,7 +115,7 @@ const brokenWords = (page, selector) => page.locator(selector).evaluateAll((node
     return bad;
 }));
 
-for (const [width, height] of PHONES) {
+for (const [width, height] of [...PHONES, ...OFFER_PHONES]) {
     test.describe(`tug of war on a phone held sideways, ${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -99,22 +123,45 @@ for (const [width, height] of PHONES) {
             test(`leaves the winners uncovered between the score and the buttons${notice ? ', with the cookie notice unanswered' : ''}`, async ({ page }) => {
                 await openRound(page, { notice });
                 const inPlay = await box(page, '#homeBtn');
+                const arenaInPlay = await box(page, '.arena-container');
+                const [left, right] = await panels(page);
                 await winRound(page);
                 await page.waitForTimeout(500);
 
                 expect(await box(page, '#homeBtn')).toEqual(inPlay);
                 const arena = await expectLitArena(page);
+                expectSameEdges(arena, arenaInPlay, ['left', 'top', 'right', 'bottom'], 'the picture');
                 await expect(page.locator('#winnerDisplay .game-result__trophy')).toBeVisible({ visible: height >= 350 });
 
                 for (const locale of Object.keys(PLAY_AGAIN)) {
                     await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
                     await expect(page.locator('#playAgainText')).toHaveText(PLAY_AGAIN[locale]);
 
-                    expect((await box(page, '.game-result__summary')).right, locale).toBeLessThanOrEqual(arena.left);
-                    expect((await box(page, '.game-result__choices')).left, locale).toBeGreaterThanOrEqual(arena.right);
+                    for (const [part, panel] of [['.game-result__summary', left], ['.game-result__choices', right]]) {
+                        const card = page.locator(`#winnerDisplay ${part}`);
+
+                        expectSameEdges(await box(page, `#winnerDisplay ${part}`), panel, ['left', 'top', 'right', 'bottom'], `${locale} ${part}`);
+                        await expect(card).toHaveCSS('background-color', 'rgb(26, 34, 51)');
+                        await expect(card).toHaveCSS('border-top-width', '1px');
+                    }
 
                     await expect(page.locator('#winnerDisplay [data-result-offer]'), locale).toBeVisible({ visible: height > 340 });
                     await expect(page.locator('#resultCreateBtn'), locale).toHaveAccessibleName(height > 340 ? CREATE[locale] : '');
+
+                    if (height > 340) {
+                        const offer = await offerShape(page);
+
+                        expect(offer.lines, locale).toBeLessThanOrEqual(2);
+                        expect(offer.under, locale).toBe(! offer.short);
+
+                        if (width < 800 || CARD_PHONES.some((size) => size.join() === [width, height].join())) {
+                            expect(offer.short, locale).toBe(width < 800);
+                        }
+                    }
+
+                    const heights = await page.locator('#winnerDisplay .game-result__action, #winnerDisplay .game-result__link').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+                    expect(heights, locale).toHaveLength(6);
+                    expect(Math.min(...heights), locale).toBeGreaterThanOrEqual(40);
 
                     const controls = await insideTheScreen(page, '.game-result__action, .game-result__link, .game-result__create, .game-result__team, #winnerDisplay [data-result-title], #homeBtn, #viewSettingsBtn, #langToggle');
                     expect(controls.length, locale).toBeGreaterThanOrEqual(12);
@@ -145,7 +192,7 @@ test.describe('tug of war on a phone held sideways', () => {
         await expectLitArena(page);
     });
 
-    for (const [width, height] of [[568, 320], [667, 375], [740, 360], [812, 375]]) {
+    for (const [width, height] of [[568, 320], [667, 375], [740, 360], [800, 360], [812, 375], [844, 390]]) {
         test(`keeps the word for a draw whole at ${width}x${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await page.clock.install();
@@ -158,6 +205,28 @@ test.describe('tug of war on a phone held sideways', () => {
                 await expect(page.locator('#playAgainText')).toHaveText(PLAY_AGAIN[locale]);
                 expect(await brokenWords(page, '#winnerDisplay [data-result-title]'), locale).toEqual([]);
             }
+        });
+    }
+
+    for (const [width, height] of [[740, 360], [870, 345]]) {
+        test(`the short offer opens the builder from its title and its button at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openRound(page);
+            await winRound(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await page.waitForTimeout(500);
+            expect((await offerShape(page)).short).toBe(true);
+
+            const seen = await page.locator('#winnerDisplay [data-result-offer]').evaluate((offer) => {
+                const link = offer.querySelector('#resultCreateBtn');
+                const title = offer.querySelector('strong').getBoundingClientRect();
+
+                return {
+                    width: link.getBoundingClientRect().width,
+                    title: link.contains(document.elementFromPoint((title.left + title.right) / 2, (title.top + title.bottom) / 2)),
+                };
+            });
+            expect(seen).toEqual({ width: 44, title: true });
         });
     }
 
@@ -174,7 +243,7 @@ test.describe('tug of war on a phone held sideways', () => {
         });
     }
 
-    for (const [width, height] of [[568, 320], [640, 360], [667, 375], [740, 360], [800, 360], [878, 412]]) {
+    for (const [width, height] of [[568, 320], [640, 360], [667, 375], [734, 343], [740, 360], [800, 360], [878, 412]]) {
         test(`keeps the notice about saving off the actions, which stand still, at ${width}x${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await openRound(page);
@@ -190,9 +259,15 @@ test.describe('tug of war on a phone held sideways', () => {
             const notice = await box(page, '#winnerSaveNotice');
             expect(await box(page, '#winnerDisplay .game-result__actions')).toEqual(actions);
 
-            for (const part of ['.game-result__summary', '.game-result__actions']) {
+            for (const part of ['.game-result__summary', '.game-result__choices']) {
                 expect(apart(notice, await box(page, `#winnerDisplay ${part}`)), part).toBe(true);
             }
+
+            const bar = await box(page, '.game-play-topbar');
+            expect(notice.top).toBeGreaterThanOrEqual(bar.top);
+            expect(notice.bottom).toBeLessThanOrEqual(bar.bottom);
+            expect(notice.left).toBeGreaterThanOrEqual(0);
+            expect(notice.right).toBeLessThanOrEqual(width);
         });
     }
 });
@@ -214,6 +289,11 @@ test.describe('online tug of war on a phone held sideways', () => {
             const choices = await box(page, '#winnerModal .game-result__choices');
             expect(choices.left - summary.right).toBeGreaterThanOrEqual(size[0] * 0.24);
             expect(Math.abs((choices.left + summary.right - size[0]) / 2)).toBeLessThanOrEqual(1);
+
+            for (const part of ['.game-result__summary', '.game-result__choices']) {
+                await expect(page.locator(`#winnerModal ${part}`)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+                await expect(page.locator(`#winnerModal ${part}`)).toHaveCSS('border-top-width', '0px');
+            }
 
             const controls = await insideTheScreen(page, '#winnerModal .game-result__action, #winnerModal .game-result__team, #viewCollapseBtn, #languageMenuBtn');
             expect(controls).toHaveLength(6);
