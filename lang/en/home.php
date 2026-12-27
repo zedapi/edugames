@@ -274,6 +274,12 @@ return [
         'title' => 'Bring more energy to the lesson today',
         'text' => 'Make your lessons more engaging with educational games and interactive materials. Register for free or start by exploring the games catalog.',
     ],
+    'sound' => [
+        'label' => 'Music',
+        'play' => 'Turn on music',
+        'stop' => 'Turn off music',
+        'failed' => 'The music did not start',
+    ],
     'footer' => [
         'mission' => 'Educational games and lesson materials in one platform.',
         'contact_label' => 'Contact:',

@@ -274,6 +274,12 @@ return [
         'title' => 'Darsni hoziroq jonlantiring',
         'text' => 'Ta\'limiy o\'yinlar va interaktiv materiallar bilan darslaringizni yanada qiziqarli qiling. Bepul ro\'yxatdan o\'ting yoki o\'yinlar katalogini ko\'rib chiqing.',
     ],
+    'sound' => [
+        'label' => 'Musiqa',
+        'play' => 'Musiqani yoqish',
+        'stop' => 'Musiqani o\'chirish',
+        'failed' => 'Musiqa yoqilmadi',
+    ],
     'footer' => [
         'mission' => 'Ta\'limiy o\'yinlar va dars materiallari — bitta platformada.',
         'contact_label' => 'Aloqa:',
