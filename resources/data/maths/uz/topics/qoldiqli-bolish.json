@@ -1,0 +1,105 @@
+{
+  "slug": "qoldiqli-bolish",
+  "published": false,
+  "published_at": "2026-12-27",
+  "updated_at": "2026-12-27",
+  "grades": [3],
+  "quarter": 2,
+  "title": "Qoldiqli bo'lish: rasmli tushuntirish va misollar",
+  "description": "Qoldiqli bo'lish qanday bajariladi va qanday tekshiriladi? 17 : 5 = 3 (qold. 2) rasmda, bosqichlar, ko'p uchraydigan xato va mashqlar. 3-sinf.",
+  "heading": "Qoldiqli bo'lish",
+  "answer": [
+    "Qoldiqli bo'lish — narsalarni teng guruhlarga ajratish va nechta ortib qolganini aytish.",
+    "17 ta olmani 5 tadan ajratsangiz, 3 ta to'liq guruh chiqadi va 2 ta olma ortadi."
+  ],
+  "hero": {
+    "equation": [
+      { "text": "17 : 5 = " },
+      { "text": "3", "tone": "main" },
+      { "text": " (qold. " },
+      { "text": "2", "tone": "rest" },
+      { "text": ")" }
+    ],
+    "picture": {
+      "file": "qoldiqli-bolish-01-v1.webp",
+      "alt": "17 ta nuqta 5 tadan 3 ta guruhga ajratilgan, 2 ta nuqta ortib qolgan",
+      "scene": { "type": "groups", "total": 17, "size": 5, "made": 3 }
+    },
+    "caption": "Ko'k nuqtalar — to'liq guruhlar. To'q sariq nuqtalar — ortib qolgani, ya'ni qoldiq."
+  },
+  "note": "Kitobda bo'lish `:` bilan, ko'paytirish `·` bilan yoziladi. Ekrandagi o'yinda `÷` va `×` ham uchraydi. Ma'nosi bir xil.",
+  "example": {
+    "task": "`17 : 5` ni bosqichma-bosqich yechamiz",
+    "steps": [
+      {
+        "text": "5 tadan sanaymiz: 5, 10, 15. Keyingi son 20, u 17 dan katta. Demak, 15 da to'xtaymiz.",
+        "picture": {
+          "file": "qoldiqli-bolish-02-v1.webp",
+          "alt": "0 dan 20 gacha son o'qi: 5 tadan 3 marta sakrab 15 ga kelamiz, 17 gacha yana 2 qoladi",
+          "scene": { "type": "jumps", "to": 17, "step": 5, "max": 20 }
+        }
+      },
+      { "text": "15 da 3 ta beshlik bor. Bo'linma — 3.", "math": "5 · 3 = 15" },
+      { "text": "17 dan 15 ni ayirsak, ortib qolgani chiqadi. Qoldiq — 2.", "math": "17 − 15 = 2" },
+      { "text": "Tekshiramiz. Qoldiq bo'luvchidan kichik: `2 < 5`. Ko'paytirib, qoldiqni qo'shsak, yana 17 chiqadi.", "math": "5 · 3 + 2 = 17" }
+    ],
+    "result": "17 : 5 = 3 (qold. 2)"
+  },
+  "faded": {
+    "task": "`23 : 4` ni birga yechamiz",
+    "steps": [
+      { "text": "4 tadan sanaymiz: 4, 8, 12, 16, 20. Keyingi son 24, u 23 dan katta." },
+      { "text": "20 da 5 ta to'rtlik bor. Bo'linma — 5.", "math": "4 · 5 = 20" }
+    ],
+    "question": "Nechta ortib qoldi? To'liq javobni yozing va tekshiring.",
+    "answer": "23 : 4 = 5 (qold. 3)",
+    "reason": "`23 − 20 = 3`. Tekshirish: `3 < 4` va `4 · 5 + 3 = 23`."
+  },
+  "own": {
+    "task": "`29 : 6` ni hisoblang",
+    "hint": "6 tadan sanang va 29 dan oshib ketmang.",
+    "answer": "29 : 6 = 4 (qold. 5)",
+    "reason": "`6 · 4 = 24` va `29 − 24 = 5`. Tekshirish: `5 < 6` va `6 · 4 + 5 = 29`."
+  },
+  "mistake": {
+    "task": "17 ni 4 ga bo'lamiz",
+    "wrong": "17 : 4 = 3 (qold. 5)",
+    "right": "17 : 4 = 4 (qold. 1)",
+    "why": "Qoldiq 5, bo'luvchi esa 4. Ortib qolgan 5 tadan yana bitta to'rtlik ajratish mumkin.",
+    "rule": "Qoldiq har doim bo'luvchidan kichik bo'ladi. Katta yoki teng chiqsa, bo'linmani 1 ga oshiring.",
+    "picture": {
+      "file": "qoldiqli-bolish-03-v1.webp",
+      "alt": "17 ta nuqta: 4 tadan 3 ta guruh va ortib qolgan 5 ta nuqta. Shu 5 tadan 4 tasi yana bitta guruh bo'ladi, 1 tasi ortadi",
+      "scene": { "type": "groups", "total": 17, "size": 4, "made": 3, "hint": true }
+    }
+  },
+  "exercises": {
+    "items": [
+      { "task": "`19 : 3 = ?`", "answer": "19 : 3 = 6 (qold. 1)", "reason": "`3 · 6 = 18` va `19 − 18 = 1`." },
+      { "task": "`38 : 7 = ?`", "answer": "38 : 7 = 5 (qold. 3)", "reason": "`7 · 5 = 35` va `38 − 35 = 3`." },
+      { "task": "26 ta o'quvchi 4 tadan bo'lib turdi. Nechta to'liq guruh chiqdi, necha o'quvchi ortib qoldi?", "answer": "26 : 4 = 6 (qold. 2)", "reason": "6 ta to'liq guruh chiqdi, 2 ta o'quvchi ortdi: `4 · 6 + 2 = 26`." },
+      { "task": "`42 : 7 = ?`", "older": true, "answer": "42 : 7 = 6", "reason": "`6 · 7 = 42`. Bu yerda qoldiq yo'q." },
+      { "task": "`6 · 8 = ?`", "older": true, "answer": "6 · 8 = 48", "reason": "`5 · 8 = 40`, yana bitta 8 ni qo'shamiz: `40 + 8 = 48`." }
+    ]
+  },
+  "games": [
+    { "source": "math-uz-g3-remainder", "questions": 30, "label": "Qoldiqli bo'lish: 30 ta savol" }
+  ],
+  "teacher": [
+    "Avval 17 ta tugma yoki loviya bering, bolalar 5 tadan o'zi ajratsin. Yozuvni shundan keyin kiriting.",
+    "So'rang: «Nega bu yerda qoldiq 5 bo'la olmaydi?» Avval juftlikda gaplashsin, keyin sinfga aytsin.",
+    "10 daqiqalik reja: 3 daqiqa namuna, 5 daqiqa ikki jamoali o'yin, 2 daqiqa eng ko'p xato chiqqan bitta misol."
+  ],
+  "parent": [
+    "«Nechta to'liq guruh chiqdi, nechta ortib qoldi?»",
+    "«Qoldiq bo'luvchidan kattami yoki kichikmi?»",
+    "«Javobingni qanday tekshirding?»"
+  ],
+  "later": {
+    "items": [
+      { "task": "`31 : 5 = ?`", "answer": "31 : 5 = 6 (qold. 1)", "reason": "`5 · 6 = 30` va `31 − 30 = 1`." },
+      { "task": "`50 : 9 = ?`", "answer": "50 : 9 = 5 (qold. 5)", "reason": "`9 · 5 = 45` va `50 − 45 = 5`." },
+      { "task": "40 ta bola 6 o'rinli qayiqlarga o'tiradi. Hammasi sig'ishi uchun nechta qayiq kerak?", "answer": "40 : 6 = 6 (qold. 4)", "reason": "6 ta qayiq to'ladi, 4 ta bola qoladi. Ularga yana bitta qayiq kerak: `6 + 1 = 7`. Javob: 7 ta qayiq." }
+    ]
+  }
+}

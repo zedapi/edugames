@@ -26,6 +26,7 @@ it('classifies every non-locale GET route as a current-site page or a locale red
         // The referral short link: it captures the touch and redirects to the visitor's own
         // locale home, so it belongs with the redirects and not with the current-site pages.
         'r',
+        'matematika',
     ];
     $unclassified = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true)

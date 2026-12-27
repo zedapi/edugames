@@ -1,0 +1,669 @@
+<?php
+
+use Illuminate\Support\Facades\File;
+
+function mathsShape(): array
+{
+    $line = ['text' => 'text', 'math?' => 'text'];
+    $table = ['caption?' => 'text', 'head' => ['text'], 'rows' => [['text']]];
+    $items = [['task' => 'text', 'answer' => 'text', 'reason' => 'text', 'older?' => 'bool']];
+
+    return [
+        'slug' => 'text',
+        'published' => 'bool',
+        'published_at' => 'date',
+        'updated_at' => 'date',
+        'grades' => ['int'],
+        'quarter' => 'int',
+        'title' => 'text',
+        'description' => 'text',
+        'heading' => 'text',
+        'answer' => ['text'],
+        'hero' => [
+            'heading?' => 'text',
+            'equation?' => [['text' => 'text', 'tone?' => 'tone']],
+            'picture' => 'picture',
+            'caption' => 'text',
+        ],
+        'note?' => 'text',
+        'example' => [
+            'task' => 'text',
+            'steps' => [$line + ['picture?' => 'picture']],
+            'result' => 'text',
+            'table?' => $table,
+        ],
+        'faded' => [
+            'task' => 'text',
+            'picture?' => 'picture',
+            'steps' => [$line],
+            'question' => 'text',
+            'answer' => 'text',
+            'reason' => 'text',
+        ],
+        'own' => ['task' => 'text', 'picture?' => 'picture', 'hint' => 'text', 'answer' => 'text', 'reason' => 'text'],
+        'mistake' => [
+            'task' => 'text',
+            'wrong' => 'text',
+            'right' => 'text',
+            'why' => 'text',
+            'rule' => 'text',
+            'picture?' => 'picture',
+        ],
+        'exercises' => ['intro?' => 'text', 'picture?' => 'picture', 'items' => $items],
+        'games' => [['source' => 'text', 'questions' => 'int', 'label' => 'text']],
+        'teacher' => ['text'],
+        'parent' => ['text'],
+        'later' => ['intro?' => 'text', 'table?' => $table, 'items' => $items],
+    ];
+}
+
+function mathsSceneShapes(): array
+{
+    return [
+        'groups' => ['type' => 'text', 'total' => 'int', 'size' => 'int', 'made' => 'int', 'hint?' => 'bool'],
+        'jumps' => ['type' => 'text', 'to' => 'int', 'step' => 'int', 'max' => 'int'],
+        'bars' => [
+            'type' => 'text',
+            'unit' => 'text',
+            'step' => 'int',
+            'max' => 'int',
+            'bars' => [['name' => 'text', 'value' => 'int']],
+            'guide?' => 'text',
+            'compare?' => ['text'],
+        ],
+    ];
+}
+
+function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
+{
+    if ($shape === 'picture') {
+        $problems = mathsShapeProblems($value, ['file' => 'text', 'alt' => 'text', 'scene' => 'scene'], $at);
+
+        if ($problems !== []) {
+            return $problems;
+        }
+
+        $scene = mathsSceneShapes()[$value['scene']['type'] ?? ''] ?? null;
+
+        return $scene === null ? ["{$at}.scene has an unknown type"] : mathsShapeProblems($value['scene'], $scene, "{$at}.scene");
+    }
+
+    if (is_string($shape)) {
+        $fits = match ($shape) {
+            'text' => is_string($value) && trim($value) !== '',
+            'int' => is_int($value),
+            'bool' => is_bool($value),
+            'date' => is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1,
+            'tone' => in_array($value, ['main', 'rest'], true),
+            'scene' => is_array($value),
+        };
+
+        return $fits ? [] : ["{$at} is not a valid {$shape}"];
+    }
+
+    if (! is_array($value)) {
+        return ["{$at} is not a list or object"];
+    }
+
+    $problems = [];
+
+    if (array_is_list($shape)) {
+        if (! array_is_list($value) || $value === []) {
+            return ["{$at} is not a non-empty list"];
+        }
+
+        foreach ($value as $index => $entry) {
+            $problems = [...$problems, ...mathsShapeProblems($entry, $shape[0], "{$at}.{$index}")];
+        }
+
+        return $problems;
+    }
+
+    $allowed = [];
+
+    foreach ($shape as $key => $inner) {
+        $name = rtrim($key, '?');
+        $allowed[] = $name;
+
+        if (array_key_exists($name, $value)) {
+            $problems = [...$problems, ...mathsShapeProblems($value[$name], $inner, "{$at}.{$name}")];
+        } elseif (! str_ends_with($key, '?')) {
+            $problems[] = "{$at}.{$name} is missing";
+        }
+    }
+
+    foreach (array_diff(array_keys($value), $allowed) as $unknown) {
+        $problems[] = "{$at}.{$unknown} is unknown";
+    }
+
+    return $problems;
+}
+
+function mathsStrings(array $node, string $at = ''): array
+{
+    $strings = [];
+
+    foreach ($node as $key => $value) {
+        $path = ltrim($at.'.'.$key, '.');
+
+        if (is_array($value)) {
+            $strings += mathsStrings($value, $path);
+        } elseif (is_string($value)) {
+            $strings[$path] = $value;
+        }
+    }
+
+    return $strings;
+}
+
+function mathsFraction(int $numerator, int $denominator): array
+{
+    if ($denominator === 0) {
+        throw new InvalidArgumentException('division by zero');
+    }
+
+    [$a, $b] = [abs($numerator), abs($denominator)];
+
+    while ($b !== 0) {
+        [$a, $b] = [$b, $a % $b];
+    }
+
+    $divisor = ($denominator < 0 ? -1 : 1) * max($a, 1);
+
+    return [intdiv($numerator, $divisor), intdiv($denominator, $divisor)];
+}
+
+function mathsValue(array|string $node): array
+{
+    if (is_string($node)) {
+        [$whole, $part] = array_pad(explode(',', $node), 2, '');
+
+        return mathsFraction((int) ($whole.$part), 10 ** strlen($part));
+    }
+
+    [$operator, $left, $right] = $node;
+    [$a, $b] = mathsValue($left);
+    [$c, $d] = mathsValue($right);
+
+    return match ($operator) {
+        '+' => mathsFraction($a * $d + $c * $b, $b * $d),
+        '−' => mathsFraction($a * $d - $c * $b, $b * $d),
+        '·' => mathsFraction($a * $c, $b * $d),
+        ':' => mathsFraction($a * $d, $b * $c),
+    };
+}
+
+function mathsTree(string $expression): array|string
+{
+    preg_match_all('/\d+(?:,\d+)?|\S/u', $expression, $found);
+    $tokens = $found[0];
+    $at = 0;
+
+    $read = function (int $level) use (&$read, &$at, $tokens): array|string {
+        if ($level === 2) {
+            $token = $tokens[$at++] ?? '';
+
+            if ($token === '(') {
+                $inner = $read(0);
+
+                if (($tokens[$at++] ?? '') !== ')') {
+                    throw new InvalidArgumentException('unclosed bracket');
+                }
+
+                return $inner;
+            }
+
+            if (preg_match('/^\d+(,\d+)?$/', $token) !== 1) {
+                throw new InvalidArgumentException("unexpected '{$token}'");
+            }
+
+            return $token;
+        }
+
+        $node = $read($level + 1);
+
+        while (in_array($tokens[$at] ?? '', [['+', '−'], ['·', ':']][$level], true)) {
+            $operator = $tokens[$at++];
+            $node = [$operator, $node, $read($level + 1)];
+        }
+
+        return $node;
+    };
+
+    $tree = $read(0);
+
+    if ($at !== count($tokens)) {
+        throw new InvalidArgumentException('unread text');
+    }
+
+    return $tree;
+}
+
+function mathsHolds(string $calculation): bool
+{
+    $parts = preg_split('/([=<>])/', $calculation, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    for ($i = 1; $i < count($parts); $i += 2) {
+        [$left, $operator, $right] = [trim($parts[$i - 1]), $parts[$i], trim($parts[$i + 1])];
+
+        if ($right === '?') {
+            continue;
+        }
+
+        if (preg_match('/^(.*?)\s*\(qold\.\s*(\d+)\)$/u', $right, $match) === 1) {
+            $tree = mathsTree($left);
+
+            if ($operator !== '=' || ! is_array($tree) || $tree[0] !== ':') {
+                throw new InvalidArgumentException('a remainder needs a division');
+            }
+
+            [$a, $ad] = mathsValue($tree[1]);
+            [$b, $bd] = mathsValue($tree[2]);
+            [$q, $qd] = mathsValue(mathsTree($match[1]));
+            $r = (int) $match[2];
+
+            if ($ad !== 1 || $bd !== 1 || $qd !== 1 || $r < 0 || $r >= $b || $a !== $b * $q + $r) {
+                return false;
+            }
+
+            continue;
+        }
+
+        [$a, $b] = mathsValue(mathsTree($left));
+        [$c, $d] = mathsValue(mathsTree($right));
+        $difference = $a * $d - $c * $b;
+        $holds = match ($operator) {
+            '=' => $difference === 0,
+            '<' => $difference < 0,
+            '>' => $difference > 0,
+        };
+
+        if (! $holds) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function mathsCalculations(array $lesson): array
+{
+    $pieces = [];
+
+    foreach (mathsStrings($lesson) as $path => $value) {
+        preg_match_all('/`([^`]*)`/u', $value, $ticked);
+
+        foreach ($ticked[1] as $piece) {
+            $pieces[] = [$path, $piece];
+        }
+
+        if (preg_match('/(^|\.)(math|result|right)$|\.answer$/', $path) === 1) {
+            $pieces[] = [$path, $value];
+        }
+    }
+
+    if (isset($lesson['hero']['equation'])) {
+        $pieces[] = ['hero.equation', implode('', array_column($lesson['hero']['equation'], 'text'))];
+    }
+
+    return $pieces;
+}
+
+function mathsExpressions(string $text): array
+{
+    $text = strtr($text, ['×' => '·', '÷' => ':', '-' => '−']);
+    preg_match_all('/\(*\d+(?:,\d+)?\)*(?:\s*[+−·:]\s*\(*\d+(?:,\d+)?\)*)+/u', $text, $found);
+
+    return array_map(fn (string $expression): string => preg_replace('/\s+/u', '', $expression), $found[0]);
+}
+
+function mathsSceneProblems(array $picture, string $at): array
+{
+    $scene = $picture['scene'];
+    $problems = [];
+
+    if ($scene['type'] === 'groups' && ($scene['size'] < 1 || $scene['made'] < 0 || $scene['total'] < $scene['made'] * $scene['size'])) {
+        $problems[] = "{$at}: groups do not fit the total";
+    }
+
+    if ($scene['type'] === 'jumps' && ($scene['step'] < 1 || $scene['to'] < 0 || $scene['to'] > $scene['max'])) {
+        $problems[] = "{$at}: jumps leave the line";
+    }
+
+    if ($scene['type'] !== 'bars') {
+        return $problems;
+    }
+
+    $values = [];
+
+    foreach ($scene['bars'] as $bar) {
+        $values[mb_strtolower($bar['name'])] = $bar['value'];
+    }
+
+    if ($scene['step'] < 1 || $scene['max'] % $scene['step'] !== 0 || count($values) !== count($scene['bars'])
+        || min($values) < 0 || max($values) > $scene['max']) {
+        return ["{$at}: the bar scale is wrong"];
+    }
+
+    $guide = isset($scene['guide']) ? ($values[mb_strtolower($scene['guide'])] ?? null) : null;
+    $compare = array_map(fn (string $name): ?int => $values[mb_strtolower($name)] ?? null, $scene['compare'] ?? []);
+
+    if ((isset($scene['guide']) && $guide === null)
+        || (isset($scene['compare']) && (count($compare) !== 2 || in_array(null, $compare, true) || $compare[0] >= $compare[1]))) {
+        return ["{$at}: guide or compare names a wrong bar"];
+    }
+
+    $alt = mb_strtolower($picture['alt']);
+    $rest = $alt;
+
+    foreach (array_keys($values) as $name) {
+        preg_match_all('/'.preg_quote($name, '/').' ustuni (\d+)/u', $alt, $said);
+
+        foreach ($said[1] as $number) {
+            if ((int) $number !== $values[$name]) {
+                $problems[] = "{$at}: alt gives {$name} the value {$number}";
+            }
+        }
+
+        if ($guide === null && $compare === [] && $said[1] === []) {
+            $problems[] = "{$at}: alt does not give the value of {$name}";
+        }
+
+        $rest = str_replace($name, '', $rest);
+    }
+
+    preg_match_all('/\d+/', $rest, $numbers);
+    $numbers = array_map('intval', $numbers[0]);
+    $allowed = [0, $scene['max'], $scene['step'], ...array_values($values)];
+
+    if ($compare !== []) {
+        $allowed[] = intdiv($compare[1] - $compare[0], $scene['step']);
+    }
+
+    foreach (array_diff($numbers, $allowed) as $number) {
+        $problems[] = "{$at}: alt names {$number}, which the chart does not show";
+    }
+
+    $required = match (true) {
+        $guide !== null => [$guide],
+        $compare !== [] => $compare,
+        default => [$scene['max'], $scene['step']],
+    };
+
+    foreach (array_diff($required, $numbers) as $number) {
+        $problems[] = "{$at}: alt leaves out {$number}";
+    }
+
+    return $problems;
+}
+
+function mathsPictures(array $node, string $at = ''): array
+{
+    $pictures = [];
+
+    foreach ($node as $key => $value) {
+        $path = ltrim($at.'.'.$key, '.');
+
+        if (is_array($value)) {
+            if (isset($value['file'], $value['scene'])) {
+                $pictures[$path] = $value;
+            } else {
+                $pictures += mathsPictures($value, $path);
+            }
+        }
+    }
+
+    return $pictures;
+}
+
+function mathsTextProblems(array $lesson): array
+{
+    $problems = [];
+
+    foreach (mathsStrings($lesson) as $path => $value) {
+        if (preg_match('/(^|\.)(slug|file|source|published_at|updated_at)$/', $path) === 1) {
+            continue;
+        }
+
+        if (preg_match('/[\x{2018}\x{2019}\x{02BB}\x{02BC}\x{00B4}\x{2032}]/u', $value) === 1) {
+            $problems[] = "{$path}: only the plain apostrophe is allowed";
+        }
+
+        if (preg_match('/\d\s*[-–]\s*\d|\s[-]\s|(^|[\s(`=])-\d/u', $value) === 1) {
+            $problems[] = "{$path}: minus is written −";
+        }
+
+        if ($path !== 'note' && preg_match('/[×÷]/u', $value) === 1) {
+            $problems[] = "{$path}: × and ÷ belong to the note only";
+        }
+
+        if (preg_match('/(?<![\p{L}\'])sm(?![\p{L}\'])/u', $value) === 1) {
+            $problems[] = "{$path}: write cm";
+        }
+    }
+
+    if (mb_strlen($lesson['title']) > 60) {
+        $problems[] = 'title is longer than 60';
+    }
+
+    if (mb_strlen($lesson['description']) < 110 || mb_strlen($lesson['description']) > 160) {
+        $problems[] = 'description is not 110 to 160 long';
+    }
+
+    return $problems;
+}
+
+function mathsLessonProblems(array $lesson, string $sets, string $manifest): array
+{
+    $problems = mathsShapeProblems($lesson, mathsShape(), 'lesson');
+
+    if ($problems !== []) {
+        return $problems;
+    }
+
+    $problems = mathsTextProblems($lesson);
+    $expressions = [];
+
+    foreach (mathsCalculations($lesson) as [$path, $piece]) {
+        array_push($expressions, ...mathsExpressions($piece));
+
+        if (preg_match('/[=<>]/', $piece) !== 1) {
+            continue;
+        }
+
+        try {
+            if (! mathsHolds($piece)) {
+                $problems[] = "{$path}: '{$piece}' is not true";
+            }
+        } catch (InvalidArgumentException $exception) {
+            $problems[] = "{$path}: '{$piece}' cannot be read, {$exception->getMessage()}";
+        }
+    }
+
+    try {
+        if (mathsHolds($lesson['mistake']['wrong'])) {
+            $problems[] = 'mistake.wrong is true';
+        }
+    } catch (InvalidArgumentException $exception) {
+        $problems[] = 'mistake.wrong cannot be read, '.$exception->getMessage();
+    }
+
+    $drawn = is_file($manifest) ? (array) json_decode((string) file_get_contents($manifest), true) : [];
+
+    foreach (mathsPictures($lesson) as $path => $picture) {
+        $problems = [...$problems, ...mathsSceneProblems($picture, $path)];
+
+        if ($lesson['published'] && ! array_key_exists($picture['file'], $drawn)) {
+            $problems[] = "{$path}: {$picture['file']} is not in the picture manifest";
+        }
+    }
+
+    foreach ($lesson['games'] as $game) {
+        $file = $sets.'/'.$game['source'].'.json';
+
+        if (! is_file($file)) {
+            if ($lesson['published']) {
+                $problems[] = "games: {$game['source']} has no set file";
+            }
+
+            continue;
+        }
+
+        $questions = json_decode((string) file_get_contents($file), true)['questions'] ?? [];
+
+        foreach ($questions as $question) {
+            foreach (array_intersect(mathsExpressions((string) ($question['prompt'] ?? '')), $expressions) as $shared) {
+                $problems[] = "games: {$game['source']} repeats {$shared} from the lesson";
+            }
+        }
+    }
+
+    return $problems;
+}
+
+function mathsContentProblems(string $content, string $sets, string $manifest): array
+{
+    $index = json_decode((string) file_get_contents($content.'/index.json'), true);
+    $files = array_map(fn (string $file): string => basename($file, '.json'), glob($content.'/topics/*.json'));
+    $problems = [];
+
+    if (! is_array($index) || array_keys($index) !== ['topics']) {
+        return ['index.json must hold only topics'];
+    }
+
+    foreach (array_diff($index['topics'], $files) as $slug) {
+        $problems[] = "{$slug} is in index.json without a file";
+    }
+
+    foreach (array_diff($files, $index['topics']) as $slug) {
+        $problems[] = "{$slug} has a file but is not in index.json";
+    }
+
+    $pictures = [];
+
+    foreach ($files as $slug) {
+        $lesson = json_decode((string) file_get_contents($content.'/topics/'.$slug.'.json'), true);
+
+        if (! is_array($lesson)) {
+            $problems[] = "{$slug}: not valid JSON";
+
+            continue;
+        }
+
+        if (($lesson['slug'] ?? null) !== $slug) {
+            $problems[] = "{$slug}: slug differs from the file name";
+        }
+
+        foreach (mathsLessonProblems($lesson, $sets, $manifest) as $problem) {
+            $problems[] = "{$slug}: {$problem}";
+        }
+
+        foreach (mathsPictures($lesson) as $picture) {
+            $scene = json_encode($picture['scene'] ?? null);
+
+            if (($pictures[$picture['file']] ??= $scene) !== $scene) {
+                $problems[] = "{$slug}: {$picture['file']} has two scenes";
+            }
+        }
+    }
+
+    return $problems;
+}
+
+function mathsRealProblems(string $content): array
+{
+    return mathsContentProblems($content, database_path('official-sets/uz'), resource_path('data/maths/pictures.json'));
+}
+
+function mathsBrokenCopy(string $slug, Closure $break): array
+{
+    $copy = sys_get_temp_dir().'/maths-content-'.bin2hex(random_bytes(6));
+    File::copyDirectory(resource_path('data/maths/uz'), $copy);
+    $file = $copy.'/topics/'.$slug.'.json';
+    $lesson = json_decode((string) file_get_contents($file), true);
+    $break($lesson);
+    file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
+
+    try {
+        return mathsRealProblems($copy);
+    } finally {
+        File::deleteDirectory($copy);
+    }
+}
+
+it('accepts every real lesson file', function (): void {
+    expect(mathsRealProblems(resource_path('data/maths/uz')))->toBe([]);
+});
+
+it('reads the calculations of the real lessons', function (): void {
+    foreach (glob(resource_path('data/maths/uz/topics/*.json')) as $file) {
+        $read = array_filter(
+            mathsCalculations(json_decode((string) file_get_contents($file), true)),
+            fn (array $calculation): bool => preg_match('/[=<>]/', $calculation[1]) === 1,
+        );
+
+        expect(count($read))->toBeGreaterThan(10);
+    }
+});
+
+it('judges a calculation', function (string $calculation, bool $holds): void {
+    expect(mathsHolds($calculation))->toBe($holds);
+})->with([
+    ['17 : 5 = 3 (qold. 2)', true],
+    ['17 : 5 = 3 (qold. 3)', false],
+    ['17 : 4 = 3 (qold. 5)', false],
+    ['5 · 3 + 2 = 17', true],
+    ['2 · (3 + 4) = 14', true],
+    ['1,5 + 2,25 = 3,75', true],
+    ['17 : 5 = 3', false],
+    ['10 − 6 = 2', false],
+    ['2 < 5', true],
+    ['5 > 6', false],
+    ['64 − 38 = ?', true],
+]);
+
+it('refuses broken content in a copy', function (string $slug, Closure $break, string $problem): void {
+    expect(implode("\n", mathsBrokenCopy($slug, $break)))->toContain($problem);
+})->with([
+    'wrong remainder' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['example']['result'] = '17 : 5 = 3 (qold. 3)';
+    }, "'17 : 5 = 3 (qold. 3)' is not true"],
+    'unknown key' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['extra'] = 'x';
+    }, 'lesson.extra is unknown'],
+    'missing key' => ['qoldiqli-bolish', function (array &$lesson): void {
+        unset($lesson['own']['hint']);
+    }, 'lesson.own.hint is missing'],
+    'curly apostrophe' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['heading'] = "Bo\u{2018}lish";
+    }, 'only the plain apostrophe'],
+    'hyphen minus' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['own']['hint'] = '29 - 24';
+    }, 'minus is written'],
+    'wrong that is right' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['mistake']['wrong'] = $lesson['mistake']['right'];
+    }, 'mistake.wrong is true'],
+    'alt off the chart' => ['jadval-va-diagramma', function (array &$lesson): void {
+        $lesson['hero']['picture']['scene']['bars'][0]['value'] = 8;
+    }, 'alt gives 1-guruh the value 6'],
+    'groups over the total' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['hero']['picture']['scene']['made'] = 4;
+    }, 'groups do not fit the total'],
+    'published without its set' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['published'] = true;
+        $lesson['games'][0]['source'] = 'math-uz-g3-absent';
+    }, 'math-uz-g3-absent has no set file'],
+]);
+
+it('refuses a set that repeats a calculation of its lesson', function (): void {
+    $sets = sys_get_temp_dir().'/maths-sets-'.bin2hex(random_bytes(6));
+    File::makeDirectory($sets);
+    file_put_contents($sets.'/math-uz-g3-remainder.json', json_encode(['questions' => [['prompt' => '23 : 4 = ?']]]));
+
+    try {
+        expect(implode("\n", mathsContentProblems(resource_path('data/maths/uz'), $sets, $sets.'/none.json')))
+            ->toContain('math-uz-g3-remainder repeats 23:4');
+    } finally {
+        File::deleteDirectory($sets);
+    }
+});

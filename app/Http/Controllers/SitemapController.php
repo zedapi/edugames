@@ -9,6 +9,7 @@ use App\Models\LibraryBook;
 use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Services\Maths\MathsContent;
 use App\Support\BannedAccounts;
 use App\Support\BlogSupport;
 use App\Support\ContentSetRobots;
@@ -44,18 +45,20 @@ class SitemapController extends Controller
 
     public function __construct(private readonly GameContentService $games) {}
 
-    public function __invoke(): Response
+    public function __invoke(MathsContent $maths): Response
     {
         // Regenerating the full multi-locale sitemap on every crawler hit is
         // expensive; cache the rendered XML for a short window.
-        $xml = Cache::remember('sitemap.xml'.app(BannedAccounts::class)->cacheSuffix(), now()->addMinutes(30), fn (): string => $this->render());
+        $version = $maths->version();
+        $key = 'sitemap.xml'.app(BannedAccounts::class)->cacheSuffix().($version === '' ? '' : ':m'.$version);
+        $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths));
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
             ->header('Cache-Control', 'public, max-age=1800');
     }
 
-    private function render(): string
+    private function render(MathsContent $maths): string
     {
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -114,6 +117,10 @@ class SitemapController extends Controller
             foreach (Localization::enabledLocales() as $locale) {
                 $writeUrl('/games/tug-of-war/'.$demo['slug'], $locale);
             }
+        }
+
+        foreach ($maths->published() as $topic) {
+            $writeUrl('/matematika/'.$topic['slug'], 'uz', CarbonImmutable::parse((string) $topic['updated_at']));
         }
 
         if (BlogSupport::isReady()) {
