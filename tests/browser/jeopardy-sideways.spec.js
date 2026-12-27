@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { gamePages, openGame } from './support/game-pages.mjs';
 
 const SIZES = [[568, 320], [640, 360], [667, 375], [734, 343], [740, 360], [800, 360], [812, 375], [844, 390], [877, 411], [878, 412], [932, 430]];
-const TONES = ['#1f7480', '#8561b3', '#8f6610', '#b0506b', '#35703f', '#3d5f96', '#9c4f2c', '#5d6776'];
+const TONES = ['#14d0d6', '#ad80ff', '#ffc21f', '#ff74a4', '#35d56e', '#66b5ff', '#ff8440', '#b4c3df'];
+const INK = [11, 21, 80];
 const COLUMNS = { '877x411': [184, 669], '667x375': [140, 503], '568x320': [136, 408] };
 const NAMES = ['Geografiya', 'Matematika', 'Ona tili', 'Tabiiy fanlar', 'Jahon tarixi'];
 const LONG_NAME = "Markaziy Osiyo xalqlarining qadimgi hunarmandchilik va savdo-sotiq an'analari hamda buyuk ipak yo'li shaharlari tarixi va".slice(0, 120);
@@ -59,7 +60,7 @@ const topmost = (locator) => locator.evaluateAll((nodes) => nodes.filter((node) 
 const pixels = async (page, clip, points) => {
     const image = (await page.screenshot({ clip })).toString('base64');
 
-    return page.evaluate(async ({ source, at }) => {
+    return page.evaluate(async ({ source, at, ink }) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${source}`)).blob());
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const context = canvas.getContext('2d');
@@ -71,18 +72,13 @@ const pixels = async (page, clip, points) => {
 
             return sum + weight * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
         }, 0);
-        let brightest = 0;
-
-        for (let index = 0; index < data.length; index += 4) {
-            brightest = Math.max(brightest, light([data[index], data[index + 1], data[index + 2]]));
-        }
 
         return at.map(([x, y]) => {
             const color = read(Math.round(x), Math.round(y));
 
-            return { hex: `#${color.map((value) => value.toString(16).padStart(2, '0')).join('')}`, contrast: (brightest + 0.05) / (light(color) + 0.05) };
+            return { hex: `#${color.map((value) => value.toString(16).padStart(2, '0')).join('')}`, contrast: (light(color) + 0.05) / (light(ink) + 0.05) };
         });
-    }, { source: image, at: points });
+    }, { source: image, at: points, ink: INK });
 };
 
 test.beforeAll(() => {
@@ -90,7 +86,7 @@ test.beforeAll(() => {
     gamePages();
 });
 
-test('tones: every row has its own colour and white digits on it, under the pointer too', async ({ page }) => {
+test('tones: every row has its own bright colour and dark digits on it, under the pointer too', async ({ page }) => {
     await open(page, { size: [1024, 900], set: { columns: 2, rows: 8 }, used: [2] });
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
@@ -103,11 +99,14 @@ test('tones: every row has its own colour and white digits on it, under the poin
             await (hover ? cell.hover() : page.mouse.move(2, 2));
             await page.waitForTimeout(220);
             const clip = await cell.boundingBox();
-            const [ground, edge] = await pixels(page, clip, [[20, clip.height / 2], [clip.width / 2, clip.height - 3]]);
+            const [ground, low, edge] = await pixels(page, clip, [[20, clip.height * 0.3], [20, clip.height - 7], [clip.width / 2, clip.height - 3]]);
+            const at = `level ${index + 1}, hover ${hover}`;
 
-            expect(ground.hex, `level ${index + 1}, hover ${hover}`).toBe(tone);
-            expect(ground.contrast, `level ${index + 1}, hover ${hover}`).toBeGreaterThanOrEqual(4.5);
-            expect(edge.hex).not.toBe(tone);
+            await expect(cell).toHaveCSS('color', `rgb(${INK.join(', ')})`);
+            expect(Math.max(...[1, 3, 5].map((from) => Math.abs(parseInt(ground.hex.slice(from, from + 2), 16) - parseInt(tone.slice(from, from + 2), 16)))), `${at}, ${ground.hex}`).toBeLessThanOrEqual(3);
+            expect(ground.contrast, at).toBeGreaterThanOrEqual(5.5);
+            expect(low.contrast, at).toBeGreaterThanOrEqual(4.5);
+            expect(edge.contrast, at).toBeLessThan(low.contrast);
         }
     }
 
@@ -118,7 +117,7 @@ test('tones: every row has its own colour and white digits on it, under the poin
     expect(ground.contrast).toBeGreaterThanOrEqual(4.5);
 });
 
-test('ring: the keyboard sees a whole white ring on the four corner cards', async ({ page }) => {
+test('ring: the keyboard sees a whole white ring with a dark one inside it on the four corner cards', async ({ page }) => {
     await open(page, { size: [568, 320], consent: 'none' });
 
     for (const size of [[568, 320], [390, 844], [1440, 900]]) {
@@ -128,11 +127,18 @@ test('ring: the keyboard sees a whole white ring on the four corner cards', asyn
             await page.keyboard.press('Tab');
             const cell = page.locator('button.zk-value-cell').nth(index);
             await cell.focus();
+            await page.waitForTimeout(220);
             const clip = await cell.boundingBox();
             const { width, height } = clip;
             const ring = await pixels(page, clip, [[width / 2, 1.5], [width / 2, height - 2], [1.5, height / 2], [width - 2, height / 2]]);
+            const inside = [];
+
+            for (const side of [[3, 4, 5], [width - 6, width - 5, width - 4]]) {
+                inside.push(Math.min(...(await pixels(page, clip, side.map((x) => [x, height / 2]))).map(({ contrast }) => contrast)));
+            }
 
             expect(ring.map(({ hex }) => hex).filter((hex) => ! /^#(f.){3}$/.test(hex)), `card ${index} at ${size.join('x')}`).toEqual([]);
+            expect(Math.max(...inside), `card ${index} at ${size.join('x')}`).toBeLessThan(2);
         }
     }
 });
