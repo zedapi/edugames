@@ -59,6 +59,11 @@ class OfficialSetImporter
         GameContentService::GAME_ODD_ONE_OUT,
     ];
 
+    private const QUESTION_PICTURE_GAMES = [
+        GameContentService::GAME_TUG_OF_WAR,
+        GameContentService::GAME_JEOPARDY,
+    ];
+
     private const LEVELS = ['easy', 'medium', 'hard'];
 
     private const PROMPT_MAX = 160;
@@ -416,8 +421,8 @@ class OfficialSetImporter
             }
 
             if (array_key_exists('image', $question)) {
-                if ($gameKey !== GameContentService::GAME_TUG_OF_WAR) {
-                    $errors[] = "{$at}.image is allowed only in a tug_of_war set.";
+                if (! in_array($gameKey, self::QUESTION_PICTURE_GAMES, true)) {
+                    $errors[] = "{$at}.image is allowed only in a tug_of_war or jeopardy set.";
                 } elseif (! is_string($question['image']) || trim($question['image']) === '') {
                     $errors[] = "{$at}.image must be a non-empty relative path.";
                 }
@@ -683,8 +688,9 @@ class OfficialSetImporter
             GameContentService::GAME_JEOPARDY => [
                 'category' => (string) $question['category'],
                 'points' => (int) $question['points'],
-                'content_type' => 'text',
-                'prompt' => trim((string) $question['prompt']),
+                ...(array_key_exists('image', $question)
+                    ? ['content_type' => 'image', 'caption' => trim((string) $question['prompt']), 'remove_image' => true]
+                    : ['content_type' => 'text', 'prompt' => trim((string) $question['prompt'])]),
                 'answer' => trim((string) $question['answer']),
             ],
             default => [
@@ -871,7 +877,7 @@ class OfficialSetImporter
         $declared = [];
 
         foreach ($document['questions'] as $index => $question) {
-            if ($document['game_key'] === GameContentService::GAME_TUG_OF_WAR && array_key_exists('image', $question)) {
+            if (in_array($document['game_key'], self::QUESTION_PICTURE_GAMES, true) && array_key_exists('image', $question)) {
                 $declared[] = [$index, self::QUESTION_SLOT, trim((string) $question['image']), "questions.{$index}.image"];
             }
 
@@ -931,13 +937,15 @@ class OfficialSetImporter
         }
 
         foreach ($data['questions'] as $index => $question) {
-            $positions = $data['game_key'] === GameContentService::GAME_TUG_OF_WAR
+            $positions = in_array($data['game_key'], self::QUESTION_PICTURE_GAMES, true)
                 ? [self::QUESTION_SLOT]
                 : array_keys($question['options']);
 
             foreach ($positions as $position) {
                 $hash = $slots[$index][$position] ?? null;
                 $target = $position === self::QUESTION_SLOT ? "questions.{$index}" : "questions.{$index}.options.{$position}";
+
+                data_forget($data, "{$target}.remove_image");
 
                 if ($hash === null) {
                     data_set($data, "{$target}.remove_image", true);
