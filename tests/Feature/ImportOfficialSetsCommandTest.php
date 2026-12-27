@@ -823,6 +823,11 @@ function mathSetImportCounts(): array
     ];
 }
 
+function officialSetCount(string $source): ?int
+{
+    return $source === 'lesson-uz-g4-order-of-operations' ? 30 : mathSetImportCounts()[$source] ?? null;
+}
+
 function mathSetImport(string $path, array $options = []): array
 {
     $status = Artisan::call('content:import-official-sets', ['path' => $path, ...$options]);
@@ -858,7 +863,7 @@ it('plans every committed official set file without errors', function (string $l
         expect($plan['errors'])->toBe([], basename($file).': '.implode(' | ', $plan['errors']))
             ->and($plan['status'])->toBe(OfficialSetImporter::STATUS_CREATE)
             ->and($plan['data']['language'])->toBe($language)
-            ->and(count($plan['data']['questions']))->toBe(mathSetImportCounts()[basename($file, '.json')] ?? 20);
+            ->and(count($plan['data']['questions']))->toBe(officialSetCount(basename($file, '.json')) ?? 20);
 
         $declared = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null;
 
@@ -873,7 +878,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 54],
+    'uz' => ['uz', 57],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -899,7 +904,7 @@ it('ships exactly one valid shared cover file per declared cover, 55 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(287)
+    expect($declared)->toHaveCount(290)
         ->and($declared->filter())->toHaveCount(164)
         ->and($files)->toHaveCount(55)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -998,7 +1003,7 @@ it('keeps official sources, titles and prompts unique', function (): void {
         if (in_array($set['game_key'], ['tug_of_war', 'odd_one_out'], true)) {
             $positions = array_count_values(array_column($set['questions'], 'correct_option'));
             ksort($positions);
-            $count = mathSetImportCounts()[$set['source']] ?? null;
+            $count = officialSetCount($set['source']);
 
             if ($count === null) {
                 expect($positions)->toBe([0 => 5, 1 => 5, 2 => 5, 3 => 5], basename($file).' correct options are unbalanced');
