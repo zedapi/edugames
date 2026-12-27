@@ -721,6 +721,8 @@
         </section>
     </main>
 
+    <x-home.sound-toggle />
+
     <footer id="footer" class="mt-6 overflow-hidden rounded-[10px] border border-gray-200 bg-white text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
             <div class="grid gap-x-10 gap-y-7 px-6 py-6 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1.25fr_repeat(3,minmax(0,1fr))] lg:gap-x-12 xl:gap-x-14">
                 <div>
@@ -786,7 +788,7 @@
                 </nav>
             </div>
 
-            <div class="border-t border-gray-200 bg-gray-50/[0.7] px-5 py-3.5 dark:border-white/[0.1] dark:bg-white/[0.02] sm:px-8 lg:px-10">
+            <div class="border-t border-gray-200 bg-gray-50/[0.7] px-5 pb-6 pt-3.5 dark:border-white/[0.1] dark:bg-white/[0.02] sm:px-8 lg:pb-3.5 lg:pl-10 lg:pr-24">
                 <div class="flex flex-col items-center gap-3 text-center text-sm text-gray-500 dark:text-gray-400 lg:flex-row lg:items-center lg:justify-between lg:text-left">
                     <p>&copy; {{ now()->year }} {{ __('home.footer.copyright') }}</p>
                     <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 lg:justify-end">

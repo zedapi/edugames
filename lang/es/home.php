@@ -273,6 +273,12 @@ return [
         'title' => 'Dale más energía a tu clase desde hoy',
         'text' => 'Haz tus clases más interesantes con juegos educativos y materiales interactivos. Regístrate gratis o empieza explorando el catálogo de juegos.',
     ],
+    'sound' => [
+        'label' => 'Música',
+        'play' => 'Activar la música',
+        'stop' => 'Desactivar la música',
+        'failed' => 'No se pudo activar la música',
+    ],
     'footer' => [
         'mission' => 'Juegos educativos y materiales de clase en una sola plataforma.',
         'contact_label' => 'Contacto:',
