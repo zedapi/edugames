@@ -65,6 +65,11 @@ return [
         'homework' => 'Uyga vazifa',
         'in_text' => 'Matnda: «:line»',
         'sorted' => 'Hammasi joyida.',
+        'hint' => [
+            'baskets' => 'Avval kartani, keyin savatni bosing.',
+            'pairs' => "Avval chapdagi kartani, keyin o'ngdagi juftini bosing.",
+            'order' => "Kartalarni to'g'ri tartibda bosing.",
+        ],
         'clock_more' => '+1 daqiqa',
         'game' => [
             'start' => "O'yinni boshlash · :count ta savol",
@@ -88,6 +93,7 @@ return [
             'right' => "To'g'ri",
             'wrong' => "Noto'g'ri",
             'clock_start' => 'Boshlash',
+            'clock_go' => 'Davom ettirish',
             'clock_pause' => "To'xtatish",
             'time_up' => 'Vaqt tugadi',
             'sound_on' => "Ovozni o'chirish",

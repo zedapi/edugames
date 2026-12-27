@@ -7,7 +7,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = 'https://lesson-check.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 
-export const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [390, 844], [360, 740]];
+export const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [768, 1024], [390, 844], [360, 740], [667, 331], [740, 360], [844, 340]];
 
 function answer(html, missing) {
     return (route) => {
@@ -33,7 +33,7 @@ function answer(html, missing) {
     };
 }
 
-async function walk({ only, narrow }) {
+async function walk({ only, smallest }) {
     const settle = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     const frames = [...document.querySelectorAll('.lesson-slides > [data-slide]')];
     const forward = document.querySelector('[data-part="forward"]');
@@ -49,7 +49,7 @@ async function walk({ only, narrow }) {
         const words = (node) => node.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
         const seen = (node) => node.getClientRects().length > 0;
 
-        if (!narrow) {
+        if (smallest === null) {
             const box = panel.getBoundingClientRect();
             const parts = [...panel.children].map((node) => node.getBoundingClientRect());
             const over = Math.max(box.top - Math.min(...parts.map((part) => part.top)), Math.max(...parts.map((part) => part.bottom)) - box.bottom) / unit;
@@ -85,11 +85,11 @@ async function walk({ only, narrow }) {
             report('the page scrolls sideways');
         }
 
-        const small = narrow && [...panel.querySelectorAll('*')].find((node) => seen(node) && !node.closest('svg') && !node.closest(labels)
-            && [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '') && parseFloat(getComputedStyle(node).fontSize) < 18);
+        const small = smallest !== null && [...panel.querySelectorAll('*')].find((node) => seen(node) && !node.closest('svg') && !node.closest(labels)
+            && [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '') && parseFloat(getComputedStyle(node).fontSize) < smallest);
 
         if (small) {
-            report(`text is smaller than 18 px: ${words(small)}`);
+            report(`text is smaller than ${smallest} px: ${words(small)}`);
         }
 
         slide.querySelectorAll('[data-scene]:not(.ls-drawn)').forEach(() => report('the scene was not drawn'));
@@ -143,7 +143,7 @@ export async function measureLesson(browser, { full, cut, slides }, sizes = SIZE
         await page.route('**/*', answer(html, missing));
         await page.goto(`${ORIGIN}/lesson`);
         const ready = await page.waitForSelector('.lesson-ready', { state: 'attached', timeout: 10000 }).catch(() => null);
-        const found = ready ? await page.evaluate(walk, { only, narrow: width <= 640 }) : [{ slide: 0, state: 'closed', text: 'the presenter did not start' }];
+        const found = ready ? await page.evaluate(walk, { only, smallest: width <= 640 ? 18 : height <= 480 ? 16 : null }) : [{ slide: 0, state: 'closed', text: 'the presenter did not start' }];
         const name = (number) => (only === null ? slides[number - 1] ?? 'page' : 'the closed part');
         problems.push(...found.map(({ slide, state, text }) => ({ slide: name(slide), size: `${width}x${height}`, state, text })));
         [...missing].filter((file) => file.startsWith('/images/')).forEach((file) => problems.push({ slide: 'page', size: `${width}x${height}`, state: 'open', text: `there is no picture ${file}` }));

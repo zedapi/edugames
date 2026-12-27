@@ -8,10 +8,18 @@ import { lessonSounds } from './sounds.js';
 
 const SWIPE_PX = 60;
 const PICTURE_WAIT_MS = 5000;
+const TAKE_BACK_MS = 5000;
 const HASH = /^#s=(\d{1,3})$/;
-const BUSY = 'button, a, input, textarea, select, [contenteditable], [role="dialog"]';
+const PRESSED = 'button, a';
+const BUSY = 'input, textarea, select, [contenteditable], [role="dialog"]';
 
-const textOf = (nodes) => [...nodes].map((node) => node.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('. ');
+const wordsOf = (node) => {
+    const copy = node.cloneNode(true);
+    copy.querySelectorAll('i').forEach((number) => number.remove());
+
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+};
+const textOf = (nodes) => [...nodes].map(wordsOf).filter(Boolean).join('. ');
 
 function readSlide(frame) {
     const stepped = [...frame.querySelectorAll('[data-step]')];
@@ -29,6 +37,8 @@ function readSlide(frame) {
         whys: [...frame.querySelectorAll('[data-why]')],
         why: frame.querySelector('.ls-why'),
         proof: frame.querySelector('[data-proof]'),
+        panel: frame.querySelector('.ls-panel'),
+        hint: frame.querySelector('.ls-hint'),
         opened: 0,
         picked: [],
         sort: null,
@@ -38,7 +48,7 @@ function readSlide(frame) {
 
 export function startDeck(deck) {
     const page = document.documentElement;
-    const narrow = window.matchMedia('(max-width: 640px)');
+    const narrow = window.matchMedia('(max-width: 640px), (max-height: 480px)');
     const words = JSON.parse(deck.dataset.words);
     const part = (name) => deck.querySelector(`[data-part="${name}"]`);
     const frames = [...deck.querySelectorAll('[data-slide]')];
@@ -49,6 +59,7 @@ export function startDeck(deck) {
     const sounds = lessonSounds(JSON.parse(deck.dataset.sounds), sound, words);
     const time = lessonClock(part('time'));
     let at = -1;
+    let fresh = null;
     let wake = () => {};
 
     const now = () => slides[at];
@@ -61,6 +72,11 @@ export function startDeck(deck) {
         || (slide.kind === 'quiz' && answered(slide))
         || (slide.kind === 'sort' && slide.sort.isDone());
     const holdFocus = () => deck.focus({ preventScroll: true });
+    const reveal = (node) => {
+        if (narrow.matches) {
+            node?.scrollIntoView({ block: 'nearest' });
+        }
+    };
 
     const drawQuiz = (slide) => {
         const right = rightOption(slide);
@@ -121,8 +137,9 @@ export function startDeck(deck) {
         }
 
         const held = !first && now().frame.contains(document.activeElement);
-        now()?.clock?.pause();
+        slides.slice(0, target).forEach((slide) => slide.clock?.pause());
         at = target;
+        fresh = null;
         const slide = now();
 
         if (opened) {
@@ -149,6 +166,7 @@ export function startDeck(deck) {
 
         if (!first) {
             window.scrollTo(0, 0);
+            slide.panel.scrollTop = 0;
             say(words.slide.replace(':number', at + 1).replace(':title', slide.title));
         }
 
@@ -160,25 +178,39 @@ export function startDeck(deck) {
     };
 
     const open = (slide) => {
+        fresh = { until: performance.now() + TAKE_BACK_MS, said: said.textContent };
         slide.opened += 1;
 
         if (slide.kind === 'sort') {
             slide.sort.finish();
             say(textOf([slide.why]));
+            reveal(slide.why);
         }
 
         draw();
-        const fresh = slide.stepped.filter((node) => Number(node.dataset.step) === slide.opened);
+        const steps = slide.stepped.filter((node) => Number(node.dataset.step) === slide.opened);
 
         if (slide.kind === 'quiz') {
             say(`${words.right}. ${textOf([...slide.whys, slide.proof].filter((node) => node && !node.hidden))}`);
-        } else if (fresh.length > 0) {
-            say(textOf(fresh));
-
-            if (narrow.matches) {
-                fresh.at(-1).scrollIntoView({ block: 'nearest' });
-            }
+            reveal(slide.why);
+        } else if (steps.length > 0) {
+            say(textOf(steps));
+            reveal(steps.at(-1));
         }
+    };
+
+    const takeBack = () => {
+        if (fresh === null || performance.now() > fresh.until) {
+            return false;
+        }
+
+        now().opened -= 1;
+        now().sort?.reopen();
+        say(fresh.said);
+        fresh = null;
+        draw();
+
+        return true;
     };
 
     const overview = startOverview(over, {
@@ -217,7 +249,7 @@ export function startDeck(deck) {
     const previous = () => {
         if (overview.isOpen()) {
             overview.close();
-        } else if (at > 0) {
+        } else if (!takeBack() && at > 0) {
             show(at - 1, true);
         }
     };
@@ -235,13 +267,26 @@ export function startDeck(deck) {
             slide.picked.push(index);
         }
 
+        fresh = null;
         draw();
+        reveal(slide.why);
         sounds.play(right ? 'right' : 'wrong');
         say(`${right ? words.right : words.wrong}. ${textOf([slide.whys[index], right ? slide.proof : null].filter(Boolean))}`);
     };
 
     const sortPress = (slide, button) => {
         const { result, text } = slide.sort.press(button);
+
+        slide.hint.classList.toggle('ls-now', result === 'nothing');
+
+        if (result === 'nothing') {
+            say(slide.hint.textContent);
+            reveal(slide.hint);
+        } else if (result === 'picked') {
+            reveal(slide.frame.querySelector('.ls-screen-only .ls-sel') && slide.frame.querySelector('.ls-screen-only .ls-baskets'));
+        } else if (slide.sort.isDone()) {
+            reveal(slide.why);
+        }
 
         if (result === 'right') {
             say(slide.sort.isDone() ? textOf([slide.why]) : `${words.right}: ${text}`);
@@ -281,7 +326,9 @@ export function startDeck(deck) {
         if (sort) {
             slide.why.hidden = false;
             slide.sort = startSort(sort, tick, () => {
-                slide.why.classList.toggle('ls-later', !slide.sort?.isDone());
+                const done = slide.sort?.isDone() === true;
+                slide.why.classList.toggle('ls-later', !done);
+                slide.hint.hidden = done;
 
                 if (slide === now()) {
                     draw();
@@ -303,9 +350,9 @@ export function startDeck(deck) {
             tally(now().kind === 'lock' ? 'unlock' : 'game');
         }
 
-        const button = event.target.closest('button');
+        const button = event.target.closest('button') ?? event.target.closest('.ls-basket')?.querySelector('[data-place]');
 
-        if (!button) {
+        if (!button || button.disabled) {
             return;
         }
 
@@ -350,7 +397,7 @@ export function startDeck(deck) {
             return;
         }
 
-        if (!['PageUp', 'PageDown', 'Escape'].includes(event.key) && event.target.closest?.(BUSY)) {
+        if ((event.key === ' ' && event.target.closest?.(PRESSED)) || (!['PageUp', 'PageDown', 'Escape'].includes(event.key) && event.target.closest?.(BUSY))) {
             return;
         }
 
@@ -363,7 +410,7 @@ export function startDeck(deck) {
 
     let touch = null;
     stage.addEventListener('touchstart', (event) => {
-        touch = event.touches.length === 1 ? [event.touches[0].clientX, event.touches[0].clientY] : null;
+        touch = event.touches.length === 1 && !event.target.closest('[data-sort]') ? [event.touches[0].clientX, event.touches[0].clientY] : null;
     }, { passive: true });
     stage.addEventListener('touchend', (event) => {
         if (touch === null || overview.isOpen()) {

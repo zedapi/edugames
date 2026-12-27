@@ -11,7 +11,7 @@
 <div @class(['ls-options', 'ls-three' => $three && $longest <= 5, 'ls-two' => ! $three && $longest <= 10])>
     @foreach ($options as $option)
         @php($right = ($option['correct'] ?? false) === true)
-        <button type="button" data-option="{{ $loop->index }}" @if ($right) data-right @endif @class(['ls-yes' => $right]) disabled><i>{{ 'ABCD'[$loop->index] }}</i><span><x-lessons.text :value="$option['text']" /></span><em><x-lessons.mark :yes="$right" /></em></button>
+        <button type="button" data-option="{{ $loop->index }}" @if ($right) data-right @endif @class(['ls-yes' => $right]) disabled><i>{{ 'ABCD'[$loop->index] }}</i><span><x-lessons.text :value="$option['text']" /></span><em><x-lessons.mark :yes="$right" /><b class="ls-told">{{ __($right ? 'lessons.present.script.right' : 'lessons.present.script.wrong') }}</b></em></button>
     @endforeach
 </div>
 <p class="ls-why">
