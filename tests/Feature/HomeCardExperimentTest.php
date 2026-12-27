@@ -187,6 +187,30 @@ it('reads the layout from the environment and keeps the subjects without it', fu
     'daily' => ['daily', 'daily'],
 ]);
 
+it('reads the last day of the hero count from the environment and has none without it', function (?string $value): void {
+    $name = 'HOME_HERO_COUNT_UNTIL';
+    $previous = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+    putenv($value === null ? $name : $name.'='.$value);
+    unset($_ENV[$name], $_SERVER[$name]);
+
+    try {
+        $until = (require base_path('config/home.php'))['hero']['count_until'];
+    } finally {
+        [$process, $env, $server] = $previous;
+        putenv($process === false ? $name : $name.'='.$process);
+
+        if ($env !== null) {
+            $_ENV[$name] = $env;
+        }
+
+        if ($server !== null) {
+            $_SERVER[$name] = $server;
+        }
+    }
+
+    expect($until)->toBe($value);
+})->with(['absent' => [null], 'a date' => ['2027-02-16']]);
+
 it('reads the switch, the id and the salt from the environment and is off with an empty salt without them', function (array $environment, array $expected): void {
     $names = ['HOME_CARDS_EXPERIMENT_ENABLED', 'HOME_CARDS_EXPERIMENT_ID', 'HOME_CARDS_EXPERIMENT_SALT'];
     $previous = [];

@@ -27,6 +27,14 @@ class HomeCardEvents
         'flags', 'memory', 'mental-arithmetic', 'speed_reading', 'chess',
     ];
 
+    public const HERO_PRESSED = 'hero_pressed';
+
+    private const HERO_CONTROLS = ['search', 'games', 'materials', 'arrow', 'pause'];
+
+    private const HERO_MATERIALS = ['crossword', 'worksheet', 'math-crossword', 'topic', 'presentation'];
+
+    private const HERO_GAMES_LEFT_OUT = ['online_tug_of_war'];
+
     public const MEMBER = 'member';
 
     public const WINDOW_DAYS = 6;
@@ -57,6 +65,7 @@ class HomeCardEvents
         'card_played_60s' => ['game', 'slot', 'visit'],
         'finished' => ['game', 'round', 'slot', 'visit'],
         'opened' => ['game'],
+        self::HERO_PRESSED => ['item'],
     ];
 
     private const ID_PATTERN = '/\A[0-9a-f]{32}\z/';
@@ -219,6 +228,11 @@ class HomeCardEvents
         }
 
         $name = $event['event'];
+
+        if ($name === self::HERO_PRESSED) {
+            return $this->verdict($this->countsHero($today) ? [$this->messageStep($today, self::HERO_PRESSED, $event['item'])] : []);
+        }
+
         $window = $cohort !== null && $this->windowOpen($cohort, $today) ? $cohort : null;
 
         if ($name === 'played_60s' || $name === 'opened') {
@@ -306,7 +320,32 @@ class HomeCardEvents
             'played_60s' => $counted,
             'card_played_60s' => $counted && $inCard,
             'opened' => in_array($event['game'] ?? null, self::OTHER_GAMES, true),
+            self::HERO_PRESSED => in_array($event['item'] ?? null, $this->heroItems(), true),
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function heroItems(): array
+    {
+        $games = array_diff(array_keys((array) config('games.catalog')), self::HERO_GAMES_LEFT_OUT);
+
+        return [
+            ...self::HERO_CONTROLS,
+            ...array_values(array_map(fn (string $game): string => 'game:'.$game, $games)),
+            ...array_map(fn (string $material): string => 'material:'.$material, self::HERO_MATERIALS),
+        ];
+    }
+
+    private function countsHero(string $today): bool
+    {
+        $until = config('home.hero.count_until');
+
+        return is_string($until)
+            && preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $until, $date) === 1
+            && checkdate((int) $date[2], (int) $date[3], (int) $date[1])
+            && $today <= $date[1].$date[2].$date[3];
     }
 
     /**
@@ -516,8 +555,8 @@ class HomeCardEvents
     /**
      * @return Step
      */
-    private function messageStep(string $day, string $metric): array
+    private function messageStep(string $day, string $metric, string $dimension = ''): array
     {
-        return ['marker' => null, 'field' => '', 'day' => $day, 'counters' => ['|||'.$metric.'|']];
+        return ['marker' => null, 'field' => '', 'day' => $day, 'counters' => ['|||'.$metric.'|'.$dimension]];
     }
 }

@@ -151,6 +151,8 @@ class HomeCardsReportCommand extends Command
             ));
         }
 
+        $this->printHeroPresses($from, $to);
+
         return self::SUCCESS;
     }
 
@@ -960,6 +962,30 @@ class HomeCardsReportCommand extends Command
         }
 
         return array_values(array_unique($cards));
+    }
+
+    private function printHeroPresses(CarbonImmutable $from, CarbonImmutable $to): void
+    {
+        $this->heading(sprintf('Presses in the hero, %s to %s', $from->toDateString(), $to->toDateString()));
+        $rows = DB::table(HomeCardFold::TABLE)
+            ->where('experiment', $this->experimentId)
+            ->whereBetween('stat_date', [$from->toDateString(), $to->toDateString()])
+            ->where('metric', HomeCardEvents::HERO_PRESSED)
+            ->groupBy('dimension')
+            ->orderByDesc('total')
+            ->orderBy('dimension')
+            ->get(['dimension', DB::raw('sum(value) as total')])
+            ->map(fn (object $row): array => [(string) $row->dimension, (int) $row->total])
+            ->all();
+
+        if ($rows === []) {
+            $this->line('No presses.');
+
+            return;
+        }
+
+        $this->line('Plain counts of every folded day, days left out above included. One person can press several times. An item that is not listed was not pressed.');
+        $this->table(['Item', 'Presses'], $rows);
     }
 
     private function heading(string $text): void

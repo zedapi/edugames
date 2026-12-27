@@ -17,4 +17,7 @@ return [
         'pool_min_questions' => 10,
         'pools' => json_decode((string) file_get_contents(database_path('official-sets/home-card-pools.json')), true, 32, JSON_THROW_ON_ERROR)['pools'],
     ],
+    'hero' => [
+        'count_until' => env('HOME_HERO_COUNT_UNTIL'),
+    ],
 ];
