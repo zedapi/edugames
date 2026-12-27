@@ -3204,9 +3204,9 @@ body:has(.guest-gate:not([hidden])) .edugames-cookie-consent {
     --board-gap: 8px;
     --board-max-height: 100%;
     --panel-radius: 16px;
-    --tug-arena-column: clamp(136px, 52vw - 146px, 38vw);
+    --tug-arena-column: clamp(128px, 60vw - 206px, 36vw);
     --arena-media-padding: 4px;
-    --arena-pull-travel: clamp(10px, 10%, 96px);
+    --arena-pull-travel: clamp(19px, 11.5%, 96px);
     --arena-video-shift: 0px;
     --arena-win-video-shift: 0px;
   }

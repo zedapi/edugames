@@ -74,7 +74,7 @@ const rect = (page, selector) => page.locator(selector).evaluate((node) => {
     return { left, top, right, bottom };
 });
 
-for (const [width, height, least, most] of [[568, 320, 0.24, 150], [640, 360, 0.29, 0], [740, 360, 0.32, 0], [844, 390, 0.34, 0], [877, 411, 0.34, 0], [932, 430, 0.34, 0]]) {
+for (const [width, height, least, most] of [[568, 320, 0.23, 136], [640, 360, 0.27, 0], [740, 360, 0.32, 0], [844, 390, 0.35, 0], [877, 411, 0.35, 0], [932, 430, 0.35, 0]]) {
     test.describe(`the picture at ${width}x${height}`, () => {
         test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -115,6 +115,7 @@ const childrenAndCard = (page) => page.evaluate(async () => {
         left: start + coloured.findIndex((count) => count > 3) * scale - card.left,
         right: card.right - start - (coloured.findLastIndex((count) => count > 3) + 1) * scale,
         moved: (film.left + film.right - card.left - card.right) / 2,
+        frame: Math.min(film.left - card.left, card.right - film.right),
     };
 });
 
@@ -139,6 +140,7 @@ for (const [width, height] of [[568, 320], [877, 411]]) {
                 const children = await childrenAndCard(page);
                 expect(children.moved * towards).toBeGreaterThan(15);
                 expect(Math.min(children.left, children.right)).toBeGreaterThanOrEqual(0);
+                expect(children.frame).toBeGreaterThanOrEqual(-0.5);
             });
         }
     });
@@ -151,6 +153,7 @@ const KINDS = [
     ['two answers', { question: ['Kuz faslida barglar to\'kiladimi?', ['Ha, albatta', 'Yo\'q, hech qachon']] }, '.quiz-btn', 4],
     ['three answers', { question: ['Kuz faslida barglar nima bo\'ladi?', ['Sarg\'ayadi', 'Ko\'karadi', 'O\'zgarmaydi']] }, '.quiz-btn', 6],
     ['a question with a picture', { image: PICTURE }, '.quiz-btn', 8],
+    ['a German question with a picture', { image: PICTURE, locale: 'de' }, '.quiz-btn', 8],
 ];
 
 for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
@@ -221,6 +224,12 @@ test.describe('what the smallest sideways phones still show', () => {
 
         expect(before).toHaveLength(4);
         expect(await sizes()).toEqual(before);
+    });
+
+    test('a question with a picture keeps whole words at 520x340', async ({ page }) => {
+        await page.setViewportSize({ width: 520, height: 340 });
+        await openRound(page, { image: PICTURE });
+        expect([...new Set((await measure(page, '.quiz-btn')).flatMap((answer) => answer.broken))]).toEqual([]);
     });
 
     test('one overlong word does not break the shorter ones', async ({ page }) => {
