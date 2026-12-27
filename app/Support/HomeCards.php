@@ -7,6 +7,7 @@ use App\Services\Home\HomeCardContexts;
 use App\Services\Home\HomeCardDeal;
 use App\Services\Home\HomeCardExperiment;
 use App\Services\Home\HomeCardPools;
+use App\Services\Home\HomeCardWeek;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -51,6 +52,7 @@ class HomeCards
         private readonly HomeCardPools $pools,
         private readonly HomeCardContexts $contexts,
         private readonly HomeCardDeal $deal,
+        private readonly HomeCardWeek $week,
     ) {}
 
     public static function gameFor(string $cardKey): ?string
@@ -95,9 +97,11 @@ class HomeCards
     {
         $today = HomeCardContext::today();
         $browserHash = $this->experiment->browserHashFor($request);
-        $seed = $browserHash === null ? HomeCardDeal::PUBLIC_SEED : hash('sha256', 'home-cards|deal|'.$browserHash.'|'.$today);
         $offered = $this->pools->offered($locale);
-        $dealt = $this->deal->deal($this->poolsFor($locale), $offered, self::SUBSTITUTES, $seed);
+        $pools = $this->poolsFor($locale);
+        $dealt = $browserHash === null
+            ? $this->deal->deal($pools, $offered, self::SUBSTITUTES, HomeCardDeal::PUBLIC_SEED)
+            : $this->week->deal($pools, $offered, self::SUBSTITUTES, $browserHash, $today);
         $cards = array_map(
             fn (array $card): array => $card['set'] === null
                 ? $this->labelledDemoCard(substr($card['key'], strlen(self::DEMO_PREFIX)), $locale)
