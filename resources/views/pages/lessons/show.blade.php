@@ -30,9 +30,11 @@
                 @endif
                 <div class="lessons-actions">
                     <a href="{{ $present() }}" class="lessons-button lessons-button--solid">{{ __('lessons.page.start') }}</a>
-                    @unless ($full)
+                    @if ($full)
+                        <a href="{{ $present(['print' => 'plan']) }}" class="lessons-button">{{ __('lessons.page.plan') }}</a>
+                    @else
                         <a href="{{ route('pricing.index', ['locale' => app()->getLocale()]) }}" class="lessons-button">{{ __('lessons.page.unlock') }}</a>
-                    @endunless
+                    @endif
                 </div>
             </div>
         </div>

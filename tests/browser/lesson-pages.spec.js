@@ -208,6 +208,13 @@ test('a slide stands sixteen to nine and the strip of a phone goes sideways', as
     const strip = page.locator('.lessons-slides');
 
     expect(await strip.evaluate((node) => node.scrollWidth > node.clientWidth * 2)).toBe(true);
+    expect(await page.locator('.lessons-slide').evaluateAll((slides) => slides.map((slide) => {
+        const inside = slide.querySelector('.ls-slide');
+        const table = slide.querySelector('.ls-table');
+        const picture = slide.querySelector('.ls-pic').getBoundingClientRect();
+
+        return slide.clientHeight - inside.offsetHeight + (table ? Math.round(picture.height - picture.width * 9 / 16) : 0);
+    }))).toEqual(await page.locator('.lessons-slide').evaluateAll((slides) => slides.map(() => 0)));
     await page.locator('.lessons-slide').last().scrollIntoViewIfNeeded();
     await expect(page.locator('.lessons-slide').last()).toBeInViewport({ ratio: 0.5 });
 });

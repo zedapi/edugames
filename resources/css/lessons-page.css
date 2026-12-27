@@ -422,6 +422,23 @@
     .lessons-slide {
         scroll-snap-align: start;
     }
+
+    .lessons-slide .ls-frame {
+        display: grid;
+    }
+
+    .lessons-slide .ls-slide {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .lessons-slide .ls-pic {
+        flex: none;
+    }
+
+    .lessons-slide .ls-pic:not(:has(.ls-table)) {
+        flex-grow: 1;
+    }
 }
 
 @media (min-width: 640px) {

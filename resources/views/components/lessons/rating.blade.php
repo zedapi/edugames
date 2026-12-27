@@ -27,7 +27,7 @@
                 <textarea class="lesson-rating__comment ym-disable-keys" maxlength="{{ \App\Services\Lessons\LessonRatings::COMMENT_MAX }}" aria-label="{{ __('lessons.rating.comment') }}" placeholder="{{ __('lessons.rating.hint') }}" data-rating-comment></textarea>
                 <div class="lesson-rating__acts">
                     <button type="button" class="lesson-rating__send" data-rating-send disabled>{{ __('lessons.rating.send') }}</button>
-                    <button type="button" class="lesson-rating__later" data-rating-close>{{ __('lessons.rating.later') }}</button>
+                    <button type="button" class="lesson-rating__later" data-rating-close>{{ __('lessons.rating.close') }}</button>
                 </div>
             </div>
             <p class="lesson-rating__said" role="status" data-rating-said></p>

@@ -4,6 +4,7 @@
     $sections = collect($slides)->map(fn (array $slide, int $index): array => [...$slide, 'number' => $index + 1])->groupBy('section');
     $joined = fn (array $texts): string => implode('; ', array_map(fn (string $text): string => rtrim($text, '.'), $texts));
     $sentence = fn (string $text): string => preg_match('/[.!?]\z/', $text) === 1 ? $text : $text.'.';
+    $told = fn (array $texts): string => implode(' ', array_map($sentence, $texts));
     $pieces = fn (array $slide): array => match ($slide['mode']) {
         'baskets' => array_map(
             fn (string $name, int $place): string => $name.': '.$joined(array_column(array_filter($slide['items'], fn (array $item): bool => $item['to'] === $place), 'text')),
@@ -31,6 +32,25 @@
                         <p><x-lessons.text :value="$slide['text']" />@if ($slide['kind'] === 'task') ({{ __('lessons.present.plan.minutes', ['count' => $slide['minutes']]) }})@endif</p>
                     @endisset
                     @switch($slide['kind'])
+                        @case('rule')
+                            <p><b><x-lessons.text :value="$slide['math'] ?? $slide['example']" /></b></p>
+                            <p><x-lessons.text :value="$told($slide['lines'])" /></p>
+                            @break
+                        @case('explain')
+                        @case('passage')
+                            <p><x-lessons.text :value="$told($slide['lines'])" /></p>
+                            @break
+                        @case('goals')
+                        @case('finish')
+                            <p><x-lessons.text :value="$told($slide['items'])" /></p>
+                            @break
+                        @case('steps')
+                            <ol>
+                                @foreach ($slide['steps'] as $step)
+                                    <li><x-lessons.text :value="$step['text']" />@if (isset($step['math']) || isset($step['example'])) <b><x-lessons.text :value="$step['math'] ?? $step['example']" /></b>@endif</li>
+                                @endforeach
+                            </ol>
+                            @break
                         @case('think')
                             <p class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b> <x-lessons.text :value="$slide['answer']" /></p>
                             @break

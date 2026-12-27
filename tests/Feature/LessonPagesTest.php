@@ -183,8 +183,8 @@ it('gives the whole lesson to a person with access and keeps it out of every cac
     $html = (string) $response->getContent();
 
     expect(substr_count($html, 'data-slide='))->toBe(9)
+        ->and(substr_count($html, '/uz/lessons/bir/present?print=plan"'))->toBe(2)
         ->and($html)->toContain(ListedLesson::CLOSED.' sarlavha 9')
-        ->toContain('/uz/lessons/bir/present?print=plan"')
         ->toContain(e(__('lessons.page.all_slides')))
         ->not->toContain(e(__('lessons.page.unlock')))
         ->and((string) $response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private')

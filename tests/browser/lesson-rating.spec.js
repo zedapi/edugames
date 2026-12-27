@@ -139,7 +139,7 @@ test('the keyboard alone chooses, writes and sends, and never leaves the window'
     await settle(page);
 
     await page.keyboard.press('Shift+Tab');
-    await expect(page.getByRole('button', { name: 'Keyinroq' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Yopish' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(star(page, 1)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -226,7 +226,7 @@ test('a session that ended gets a new token and the same vote', async ({ page })
     expect(calls.map((call) => [call.body.stars, call.token])).toEqual([[3, 'old-token'], [3, 'new-token']]);
 });
 
-for (const way of ['Escape', 'Keyinroq']) {
+for (const way of ['Escape', 'Yopish']) {
     test(`${way} closes the window and it does not return in this browser`, async ({ page }) => {
         const calls = await open(page);
         await finish(page);

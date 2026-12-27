@@ -2026,12 +2026,12 @@ button.ls-piece:hover {
 
     .lesson-plan {
         page: lesson-plan;
-        font: 500 11pt/1.4 Onest, system-ui, sans-serif;
+        font: 500 10.5pt/1.35 Onest, system-ui, sans-serif;
         color: #14183a;
     }
 
     .lesson-plan :is(h2, h3, h4, p, ol, ul) {
-        margin: 0 0 1.5mm;
+        margin: 0 0 1.2mm;
     }
 
     .lesson-plan header {
@@ -2057,7 +2057,7 @@ button.ls-piece:hover {
     }
 
     .lesson-plan-slide {
-        margin-bottom: 3.5mm;
+        margin-bottom: 2.8mm;
         break-inside: avoid;
     }
 

@@ -255,6 +255,25 @@ it('writes the answers of the lesson plan as plain sentences', function (): void
         ->not->toMatch('/\.\s*[.,;]/');
 });
 
+it('writes into the lesson plan everything a closed book needs: goals, reading, rules and steps', function (array $document): void {
+    presentedWith(true);
+    MarkedLesson::store($document);
+    $plan = strip_tags(presentedText((string) strstr(presentedPage($document['slug']), '<article class="lesson-plan">')));
+    $missing = [];
+
+    foreach ($document['slides'] as $slide) {
+        $texts = [$slide['math'] ?? '', $slide['example'] ?? '', ...($slide['lines'] ?? []), ...array_filter($slide['items'] ?? [], 'is_string')];
+
+        foreach ($slide['steps'] ?? [] as $step) {
+            array_push($texts, $step['text'], $step['math'] ?? '', $step['example'] ?? '');
+        }
+
+        array_push($missing, ...array_filter($texts, fn (string $text): bool => ! str_contains($plan, str_replace('`', '', $text))));
+    }
+
+    expect($missing)->toBe([]);
+})->with('marked lessons');
+
 it('escapes the text of a lesson', function (): void {
     $document = MarkedLesson::words();
     $document['slides'][0]['text'] = '2 < 5 & "x" `3 < 4`';
