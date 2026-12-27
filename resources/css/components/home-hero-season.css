@@ -1,3 +1,11 @@
+.home-hero--season {
+  --season-light: rgb(255 194 26 / 0.5);
+}
+
+.dark .home-hero--season {
+  --season-light: rgb(255 194 26 / 0.42);
+}
+
 .home-hero__garland {
   --season-swags: 2;
   position: absolute;
@@ -41,7 +49,9 @@
   top: -20px;
   right: -4px;
   width: 84px;
+  isolation: isolate;
   pointer-events: none;
+  transform-origin: 50% 97%;
 }
 
 .home-hero__tree img {
@@ -96,6 +106,207 @@
 
   to {
     opacity: 1;
+  }
+}
+
+.home-hero__halos {
+  position: absolute;
+  z-index: -1;
+  inset: -20% 0;
+  overflow: hidden;
+}
+
+.home-hero__halos > span {
+  position: relative;
+  float: left;
+  width: calc(100% / var(--season-swags));
+  height: 100%;
+  background: radial-gradient(closest-side, var(--season-light), transparent);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.home-hero__tree::before,
+.home-hero__tree::after {
+  position: absolute;
+  background: radial-gradient(closest-side, var(--season-light), transparent);
+  content: '';
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.home-hero__tree::before {
+  z-index: -1;
+  inset: 14% -34% -8%;
+}
+
+.home-hero__tree::after {
+  top: -9%;
+  left: 25%;
+  width: 50%;
+  aspect-ratio: 1;
+}
+
+.home-hero__halos > .is-awake,
+.home-hero__tree.is-awake::before,
+.home-hero__tree.is-awake::after {
+  opacity: 1;
+}
+
+.home-hero__garland i.is-awake::before,
+.home-hero__garland i.is-awake::after,
+.home-hero__tree.is-awake .home-hero__lights {
+  opacity: 1;
+}
+
+.home-hero--season.is-live .home-hero__garland i.is-awake::before,
+.home-hero--season.is-live .home-hero__garland i.is-awake::after,
+.home-hero--season.is-live .home-hero__tree.is-awake > .home-hero__lights {
+  animation: home-hero-glow 2.8s ease-in-out infinite;
+}
+
+.home-hero--season.is-live .home-hero__garland i.is-awake::after,
+.home-hero--season.is-live .home-hero__tree.is-awake > .home-hero__lights:nth-child(3) {
+  animation-delay: -1.4s;
+}
+
+.home-hero__garland i.is-swinging {
+  animation: season-swing 0.95s ease-in-out;
+  transform-origin: 50% 14px;
+}
+
+.home-hero__tree.is-swinging {
+  animation: season-sway 0.95s ease-in-out;
+}
+
+.home-hero--season .is-strong {
+  --season-force: 1.9;
+}
+
+.home-hero__sparks {
+  position: absolute;
+  inset: 0;
+}
+
+.home-hero__sparks > span {
+  position: absolute;
+  top: calc(var(--spark-top) * 1%);
+  left: calc(var(--spark-left) * 1%);
+  width: 16px;
+  height: 16px;
+  margin: -8px;
+  background: #ffc21a;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  animation: season-spark 1.1s ease-out var(--spark-delay);
+}
+
+.home-hero__sparks:not(.is-many) > :nth-child(n + 6) {
+  display: none;
+}
+
+.home-hero__sparks.is-many > span {
+  --season-force: 1.4;
+}
+
+.home-hero__sparks > :nth-child(1) {
+  --spark-top: 42;
+  --spark-left: 24;
+  --spark-drift: -12px;
+  --spark-delay: 0s;
+}
+
+.home-hero__sparks > :nth-child(2) {
+  --spark-top: 30;
+  --spark-left: 70;
+  --spark-drift: 14px;
+  --spark-delay: 0.12s;
+}
+
+.home-hero__sparks > :nth-child(3) {
+  --spark-top: 62;
+  --spark-left: 88;
+  --spark-drift: 10px;
+  --spark-delay: 0.26s;
+}
+
+.home-hero__sparks > :nth-child(4) {
+  --spark-top: 68;
+  --spark-left: 10;
+  --spark-drift: -8px;
+  --spark-delay: 0.38s;
+}
+
+.home-hero__sparks > :nth-child(5) {
+  --spark-top: 24;
+  --spark-left: 40;
+  --spark-drift: -6px;
+  --spark-delay: 0.5s;
+}
+
+.home-hero__sparks > :nth-child(6) {
+  --spark-top: 52;
+  --spark-left: 54;
+  --spark-drift: 8px;
+  --spark-delay: 0.08s;
+}
+
+.home-hero__sparks > :nth-child(7) {
+  --spark-top: 48;
+  --spark-left: 94;
+  --spark-drift: 18px;
+  --spark-delay: 0.2s;
+}
+
+.home-hero__sparks > :nth-child(8) {
+  --spark-top: 50;
+  --spark-left: 4;
+  --spark-drift: -18px;
+  --spark-delay: 0.44s;
+}
+
+@keyframes season-swing {
+  25% {
+    transform: skewX(calc(var(--season-force, 1) * 2.4deg));
+  }
+
+  60% {
+    transform: skewX(calc(var(--season-force, 1) * -1.6deg));
+  }
+
+  85% {
+    transform: skewX(calc(var(--season-force, 1) * 0.6deg));
+  }
+}
+
+@keyframes season-sway {
+  25% {
+    transform: rotate(calc(var(--season-force, 1) * 2deg));
+  }
+
+  60% {
+    transform: rotate(calc(var(--season-force, 1) * -1.4deg));
+  }
+
+  85% {
+    transform: rotate(calc(var(--season-force, 1) * 0.5deg));
+  }
+}
+
+@keyframes season-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  20%,
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--spark-drift), calc(var(--season-force, 1) * -46px)) rotate(90deg);
   }
 }
 

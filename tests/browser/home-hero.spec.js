@@ -862,6 +862,284 @@ test.describe('the cards of the hero', () => {
     });
 });
 
+test.describe('the decoration under the hand', () => {
+    const PIECES = '.home-hero__tree, .home-hero__garland i';
+    const awake = (page) => page.locator(PIECES).evaluateAll((nodes) => nodes.flatMap((node, index) => (node.classList.contains('is-awake') ? [node.matches('.home-hero__tree') ? 'tree' : `swag ${index + 1}`] : [])));
+    const restless = (page) => page.locator(':is(.home-hero__tree, .home-hero__garland i):is(.is-awake, .is-swinging)').count();
+    const middle = (page, selector, down = 0.6) => page.locator(selector).evaluate((node, part) => {
+        const { left, top, width, height } = node.getBoundingClientRect();
+
+        return [left + width / 2, top + height * part];
+    }, down);
+    const TREE = '.home-hero__tree';
+    const SECOND = '.home-hero__garland i:nth-child(2)';
+
+    test('wakes the piece the cursor is on and lets it rest afterwards', async ({ page, context }) => {
+        await serve(context);
+        await open(page, { hero: 'uz-season' });
+        expect(await awake(page)).toEqual([]);
+
+        await page.mouse.move(...await middle(page, TREE));
+        await expect.poll(() => awake(page)).toEqual(['tree']);
+        expect(await page.locator(`${TREE} .home-hero__sparks > span`).count()).toBe(8);
+
+        await page.mouse.move(...await middle(page, SECOND, 0.4), { steps: 8 });
+        await expect.poll(() => awake(page)).toEqual(['swag 2']);
+
+        await page.mouse.move(2, 2);
+        await expect.poll(() => restless(page), { timeout: 2000 }).toBe(0);
+    });
+
+    test('rings the bell and runs the lights of the whole garland once', async ({ page, context }) => {
+        await serve(context);
+        await open(page, { hero: 'uz-season' });
+        await page.mouse.move(...await middle(page, '.home-hero__bell', 0.5));
+        await expect(page.locator('.home-hero__bell')).toHaveClass(/is-ringing/);
+        await expect.poll(async () => (await awake(page)).length).toBe(6);
+        await expect.poll(() => restless(page), { timeout: 4000 }).toBe(0);
+    });
+
+    test('answers while the cards are paused and is calm again after it', async ({ page, context }) => {
+        await serve(context);
+        await open(page, { hero: 'uz-season' });
+        await page.locator('[data-turn-pause]').click();
+        await page.mouse.move(...await middle(page, TREE));
+        await expect.poll(() => awake(page)).toEqual(['tree']);
+        await page.mouse.move(2, 2);
+        await expect.poll(() => restless(page), { timeout: 2000 }).toBe(0);
+        expect(await page.locator(PIECES).evaluateAll((nodes) => nodes.flatMap((node) => node.getAnimations({ subtree: true })).filter(({ playState }) => playState === 'running').length)).toBe(0);
+    });
+
+    const watchLights = (page, selector) => page.evaluate((piece) => {
+        const node = document.querySelector(piece);
+        const lamps = node.matches('.home-hero__tree')
+            ? [[node.children[1]], [node.children[2]], [node, '::before']]
+            : [[node, '::before'], [node, '::after'], [document.querySelector('.home-hero__halos').children[1]]];
+        const seen = lamps.map(() => ({ way: 0, edge: null }));
+        const watch = (now) => {
+            lamps.forEach(([lamp, part], index) => {
+                const lit = Number(getComputedStyle(lamp, part).opacity);
+                const last = seen[index];
+
+                last.edge ??= lit;
+
+                const way = Math.sign(lit - last.edge);
+
+                if (way === last.way) {
+                    last.edge = lit;
+                } else if (Math.abs(lit - last.edge) > 0.1) {
+                    window.turns[index].push(now);
+                    seen[index] = { way, edge: lit };
+                }
+            });
+            requestAnimationFrame(watch);
+        };
+
+        window.turns = lamps.map(() => []);
+        requestAnimationFrame(watch);
+    }, selector);
+    const mostTurns = async (page) => (await page.evaluate(() => window.turns))
+        .map((times) => Math.max(0, ...times.map((from) => times.filter((time) => time >= from && time < from + 1000).length)));
+    const TWO_FLASHES = 4;
+    const calmStart = async (context) => {
+        const page = await context.newPage();
+
+        await open(page, { hero: 'uz-season' });
+        await seek(page, 'games', 0);
+
+        return page;
+    };
+
+    for (const [over, away] of [[300, 450], [300, 600], [500, 600], [700, 700], [300, 900], [300, 1000], [500, 1100]]) {
+        test(`flashes no light more than twice in a second, ${over} ms over a piece and ${away} ms away`, async ({ context }) => {
+            await serve(context);
+
+            const cases = [[TREE, 0.6, false], [TREE, 0.6, true], [SECOND, 0.4, false], [SECOND, 0.4, true]];
+            const most = await Promise.all(cases.map(async ([selector, down, isPressed]) => {
+                const page = await calmStart(context);
+                const at = await middle(page, selector, down);
+
+                await watchLights(page, selector);
+
+                for (let round = 0; round < 5; round += 1) {
+                    await page.mouse.move(...at);
+                    await page.waitForTimeout(over / 2);
+
+                    if (isPressed) {
+                        await page.mouse.click(...at);
+                    }
+
+                    await page.waitForTimeout(over / 2);
+                    await page.mouse.move(2, 2);
+                    await page.waitForTimeout(away);
+                }
+
+                return mostTurns(page);
+            }));
+
+            most.forEach(([first, second, halo]) => {
+                expect(Math.min(first, second)).toBeGreaterThan(0);
+                expect(Math.max(first, second, halo)).toBeLessThanOrEqual(TWO_FLASHES);
+            });
+        });
+    }
+
+    test('flashes no light more than twice in a second when the bell is pressed over a waking swag', async ({ context }) => {
+        await serve(context);
+
+        const most = await Promise.all([[300, 450], [700, 700], [500, 1600]].map(async ([over, away]) => {
+            const page = await calmStart(context);
+            const swag = await middle(page, SECOND, 0.4);
+            const bell = await middle(page, '.home-hero__bell', 0.4);
+
+            await watchLights(page, SECOND);
+
+            for (let round = 0; round < 4; round += 1) {
+                await page.mouse.move(...swag);
+                await page.waitForTimeout(over);
+                await page.mouse.click(...bell);
+                await page.waitForTimeout(away);
+            }
+
+            return mostTurns(page);
+        }));
+
+        expect(Math.min(...most.map(([first, second]) => Math.min(first, second)))).toBeGreaterThan(0);
+        expect(Math.max(...most.flat())).toBeLessThanOrEqual(TWO_FLASHES);
+    });
+
+    test('selects no words when a piece is pressed twice, and still selects the words themselves', async ({ page, context }) => {
+        await serve(context);
+
+        const selected = () => page.evaluate(() => getSelection().toString().trim());
+
+        for (const [width, height] of [[390, 844], [768, 1024], [1100, 800], [1440, 900]]) {
+            await open(page, { hero: 'uz-season', width, height });
+
+            for (const [selector, down] of [[TREE, 0.6], [SECOND, 0.4]]) {
+                for (const clickCount of [2, 3]) {
+                    await page.mouse.click(...await middle(page, selector, down), { clickCount });
+                    expect(await selected(), `${width} ${selector} ${clickCount}`).toBe('');
+                }
+            }
+
+            const [start, end] = await page.locator('.home-hero__title').evaluate((node) => {
+                const words = document.createRange();
+
+                words.selectNodeContents(node);
+
+                const lines = [...words.getClientRects()];
+
+                return [[lines[0].left + 12, lines[0].top + lines[0].height / 2], [lines[1].left + 90, lines[1].top + lines[1].height / 2]];
+            });
+
+            await page.mouse.dblclick(...start);
+            expect(await selected(), `${width}`).toBe('Dars');
+            await page.mouse.click(start[0], end[1] + 200);
+            await page.mouse.move(...start);
+            await page.mouse.down();
+            await page.mouse.move(...end, { steps: 4 });
+            await page.mouse.up();
+            expect((await selected()).length, `${width}`).toBeGreaterThan(8);
+        }
+    });
+
+    test('leaves the links and the search field to themselves', async ({ page, context }) => {
+        await serve(context);
+        await open(page, { hero: 'uz-season' });
+
+        const field = page.locator('#home-hero-search-input');
+        const card = page.locator('.home-hero__card').first();
+
+        await page.mouse.move(...await middle(page, TREE));
+        await field.click();
+        await page.keyboard.type('mathe');
+        await expect(field).toHaveValue('mathe');
+        await expect(page.locator('.home-hero [role="option"]')).toHaveCount(8);
+        await page.keyboard.press('Escape');
+
+        await page.evaluate(() => {
+            const link = document.querySelector('.home-hero__card').getBoundingClientRect();
+
+            Object.assign(document.querySelector('.home-hero__tree').style, { position: 'fixed', top: `${link.top - 40}px`, left: `${link.left}px`, right: 'auto', width: `${link.width}px`, zIndex: '3' });
+        });
+        await page.mouse.move(2, 2);
+        await expect.poll(() => restless(page)).toBe(0);
+        await card.hover();
+        await page.waitForTimeout(150);
+        expect(await awake(page)).toEqual([]);
+        await card.click();
+        await expect(page).toHaveTitle('elsewhere');
+    });
+
+    test('answers a tap on a phone for a moment', async ({ browser }) => {
+        const context = await browser.newContext({ hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+
+        await serve(context);
+        await open(page, { hero: 'uz-season', width: 390, height: 844 });
+
+        for (const [selector, down, name] of [[TREE, 0.6, 'tree'], ['.home-hero__garland i:nth-child(1)', 0.5, 'swag 1']]) {
+            await page.touchscreen.tap(...await middle(page, selector, down));
+            await expect.poll(() => awake(page)).toEqual([name]);
+            await expect(page.locator(`${selector} .home-hero__sparks`)).toHaveClass(/is-many/);
+            await expect.poll(() => restless(page), { timeout: 4000 }).toBe(0);
+        }
+
+        const [x, y] = await middle(page, TREE);
+        const hand = await context.newCDPSession(page);
+
+        await page.evaluate((selector) => {
+            window.woken = 0;
+            new MutationObserver(() => {
+                window.woken += 1;
+            }).observe(document.querySelector(selector), { attributeFilter: ['class'] });
+        }, TREE);
+        await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+
+        for (let moved = 20; moved <= 160; moved += 20) {
+            await hand.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - moved }] });
+        }
+
+        await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        expect(await page.locator('.app-shell-main').evaluate((node) => node.scrollTop)).toBeGreaterThan(50);
+        expect(await page.evaluate(() => window.woken)).toBe(0);
+        await context.close();
+    });
+
+    test('only lights up fully under reduced motion', async ({ browser }) => {
+        const context = await browser.newContext({ reducedMotion: 'reduce' });
+        const page = await context.newPage();
+
+        await serve(context);
+        await open(page, { hero: 'uz-season' });
+        await page.mouse.click(...await middle(page, TREE));
+        await expect.poll(() => awake(page)).toEqual(['tree']);
+        expect(await page.locator('.home-hero').evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+        expect(await page.locator(`${TREE} .home-hero__lights`).evaluateAll((lamps) => lamps.map((lamp) => getComputedStyle(lamp).opacity))).toEqual(['1', '1']);
+        expect(await page.locator('.home-hero__sparks > span').first().evaluate((spark) => getComputedStyle(spark).opacity)).toBe('0');
+        await context.close();
+    });
+
+    test('is not there out of season', async ({ page, context }) => {
+        const faults = [];
+
+        page.on('pageerror', (error) => faults.push(error.message));
+        await serve(context);
+        await open(page, { hero: 'uz' });
+        await page.evaluate(() => {
+            window.ringing = 0;
+            new MutationObserver(() => {
+                window.ringing += 1;
+            }).observe(document.querySelector('.home-hero__bell'), { attributeFilter: ['class'] });
+        });
+        await page.mouse.click(...await middle(page, '.home-hero__bell', 0.5));
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => window.ringing)).toBe(0);
+        expect(faults).toEqual([]);
+    });
+});
+
 test.describe('the count of presses', () => {
     const items = (sent) => sent.map(({ context, events }) => {
         expect(context).toBe(null);

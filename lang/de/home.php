@@ -273,6 +273,12 @@ return [
         'title' => 'Bringen Sie noch heute mehr Energie in den Unterricht',
         'text' => 'Machen Sie Ihren Unterricht mit Lernspielen und interaktiven Materialien interessanter. Registrieren Sie sich kostenlos oder beginnen Sie mit dem Spielekatalog.',
     ],
+    'sound' => [
+        'label' => 'Musik',
+        'play' => 'Musik einschalten',
+        'stop' => 'Musik ausschalten',
+        'failed' => 'Die Musik ließ sich nicht starten',
+    ],
     'footer' => [
         'mission' => 'Lernspiele und Unterrichtsmaterialien auf einer Plattform.',
         'contact_label' => 'Kontakt:',
