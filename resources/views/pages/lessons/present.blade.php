@@ -42,7 +42,7 @@
                 <div class="lesson-tiles" data-tiles></div>
                 <p class="lesson-prints">
                     <button type="button" class="lesson-button" data-print="slides"><x-menu.icon name="printer" aria-hidden="true" /><span>{{ __('lessons.present.print.slides') }}</span></button>
-                    @if ($left === 0)
+                    @if ($full)
                         <button type="button" class="lesson-button" data-print="plan"><x-menu.icon name="printer" aria-hidden="true" /><span>{{ __('lessons.present.print.plan') }}</span></button>
                     @endif
                 </p>
@@ -84,7 +84,7 @@
         <x-lessons.rating :lesson="$lesson" />
     </main>
 
-    @if ($left === 0)
+    @if ($full)
         <x-lessons.plan :lesson="$lesson" :slides="$slides" />
     @endif
 @endsection

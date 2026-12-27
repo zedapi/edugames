@@ -40,6 +40,13 @@ class LessonCatalog
             : $query->published()->first();
     }
 
+    public function published(string $slug): ?Lesson
+    {
+        return $this->enabled()
+            ? Lesson::query()->forLanguage(self::LANGUAGE)->where('slug', $slug)->published()->select(['id', 'status', 'published_at'])->first()
+            : null;
+    }
+
     /**
      * @return list<LessonCard>
      */

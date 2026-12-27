@@ -19,6 +19,7 @@ class LessonPresentController extends Controller
         $lesson = $catalog->find($slug, $user);
         abort_if($lesson === null, 404);
 
+        $full = $access->hasFull($user);
         $slides = $access->slides($user, $lesson);
         $total = count((array) ($lesson->document['slides'] ?? []));
         $left = $total - count($slides);
@@ -39,11 +40,12 @@ class LessonPresentController extends Controller
             'slides' => $slides,
             'total' => $total,
             'left' => $left,
+            'full' => $full,
             'draft' => $draft,
             'guest' => $user === null,
         ]);
 
-        if ($access->hasFull($user)) {
+        if ($full) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }
 

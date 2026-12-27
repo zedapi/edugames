@@ -47,7 +47,6 @@ return [
     ],
 
     'present' => [
-        'title' => 'Darslar',
         'suffix' => 'tayyor slaydlar',
         'deck' => 'Dars slaydlari',
         'grade' => ':number-sinf',

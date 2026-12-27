@@ -14,7 +14,7 @@ class LessonEventController extends Controller
     {
         abort_unless($locale === LessonCatalog::LANGUAGE, 404);
 
-        $lesson = $catalog->find($slug, null);
+        $lesson = $catalog->published($slug);
         abort_if($lesson === null, 404);
 
         $event = $request->validate(['metric' => ['required', Rule::in(LessonStats::METRICS)]]);

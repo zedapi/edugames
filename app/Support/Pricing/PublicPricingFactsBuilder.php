@@ -313,9 +313,11 @@ class PublicPricingFactsBuilder
      */
     private function limits(): array
     {
+        $keys = Plan::catalogFeatureKeys();
+
         return [
-            'feature_keys' => array_values((array) config('plans.feature_keys', [])),
-            'access_features' => array_values((array) config('plans.access_features', [])),
+            'feature_keys' => $keys,
+            'access_features' => array_values(array_intersect((array) config('plans.access_features', []), $keys)),
             'scoped_features' => (array) config('plans.scoped_features', []),
             'free_fallback_limits' => (array) config('plans.free_fallback_limits', []),
             'game_set_monthly_quotas' => (array) config('plans.game_set_monthly_quotas', []),

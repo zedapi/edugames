@@ -1487,19 +1487,19 @@ $lessonRedirect = function (Request $request, string $path) {
 };
 
 Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($lessonRedirect) {
-    abort_if($catalog->listed(null) === [], 404);
+    abort_unless($catalog->enabled() && $catalog->publishedCount() > 0, 404);
 
     return $lessonRedirect($request, '/lessons');
 });
 
 Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
-    abort_if($catalog->find($slug, null) === null, 404);
+    abort_if($catalog->published($slug) === null, 404);
 
     return $lessonRedirect($request, '/lessons/'.$slug);
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
-    abort_if($catalog->find($slug, null) === null, 404);
+    abort_if($catalog->published($slug) === null, 404);
 
     return $lessonRedirect($request, '/lessons/'.$slug.'/present');
 })->where('slug', '[a-z0-9-]+');

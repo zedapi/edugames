@@ -16,8 +16,8 @@ use App\Services\Organizations\OrganizationUsageService;
 use App\Services\Support\Ai\AiSupportKnowledge;
 use App\Services\Support\Ai\AiSupportPlanQuery;
 use App\Services\Support\Ai\AiSupportPrompt;
-use App\Support\PlanFeatureCopy;
 use App\Support\Pricing\PublicPricingFactsBuilder;
+use App\Support\PlanFeatureCopy;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Facades\Filament;
@@ -191,6 +191,19 @@ it('leaves the version of the support assistant as it was while the section is o
     config()->set('plans.feature_keys', array_values(array_diff(config('plans.feature_keys'), [LessonAccess::FEATURE_KEY])));
 
     expect($prompt->agentVersion('claude-sonnet-5-5'))->toBe($closed);
+});
+
+it('leaves the stored knowledge of the support assistant in use while the section is off', function (): void {
+    lessonSwitch(false);
+    $hash = fn (): string => app(PublicPricingFactsBuilder::class)->build('uz')->hash();
+    $withLessons = $hash();
+    $removed = DB::table('plan_features')->where('feature_key', LessonAccess::FEATURE_KEY)->delete();
+
+    foreach (['plans.feature_keys', 'plans.access_features'] as $list) {
+        config()->set($list, array_values(array_diff(config($list), [LessonAccess::FEATURE_KEY])));
+    }
+
+    expect($removed)->toBe(4)->and($hash())->toBe($withLessons);
 });
 
 it('answers the support assistant with the access the plan gives', function (string $plan, bool $access): void {

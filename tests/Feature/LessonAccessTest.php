@@ -94,6 +94,8 @@ it('gives the gift plan the open slides only', fn () => expectOpenPart(lessonRea
 
 it('gives every paid plan the whole lesson', fn (string $plan) => expectWholeLesson(lessonReader($plan)))->with(LESSON_PLANS);
 
+it('gives a trial of a paid plan the whole lesson', fn () => expectWholeLesson(lessonReader('plus', ['status' => 'trialing'])));
+
 it('gives a team seat the whole lesson and takes it back with the seat', function (): void {
     $organization = OrganizationTestSupport::organization();
     OrganizationTestSupport::licence($organization, 3);

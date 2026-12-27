@@ -47,7 +47,6 @@ return [
     ],
 
     'present' => [
-        'title' => 'Lessons',
         'suffix' => 'ready slides',
         'deck' => 'Lesson slides',
         'grade' => 'Grade :number',

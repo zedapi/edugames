@@ -48,6 +48,7 @@ drop the tables a later migration dropped.
 | `free_game_rankings` | `user_id` | close | a public leaderboard; never returned by a restore |
 | `game_builder_drafts` | `user_id` | erasure | an unpublished draft |
 | `legacy_usernames` | `user_id` | erasure | it builds public redirect paths to the old handle |
+| `lesson_ratings` | `user_id` | erasure | the person's own votes and comments |
 | `library_book_events` | `user_id` | close | an activity log with its own retention |
 | `library_book_saves` | `user_id` | erasure | the person's own bookmarks |
 | `library_reading_progress` | `user_id` | erasure | the person's own progress |

@@ -47,7 +47,6 @@ return [
     ],
 
     'present' => [
-        'title' => 'Lektionen',
         'suffix' => 'fertige Folien',
         'deck' => 'Folien der Lektion',
         'grade' => 'Klasse :number',

@@ -47,7 +47,6 @@ return [
     ],
 
     'present' => [
-        'title' => 'Уроки',
         'suffix' => 'готовые слайды',
         'deck' => 'Слайды урока',
         'grade' => ':number класс',

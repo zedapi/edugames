@@ -208,6 +208,12 @@ async function main(parameters) {
         return 2;
     }
 
+    if (folder !== null && !path.relative(ROOT, path.resolve(folder)).startsWith('..')) {
+        console.error('check-lesson: closed slides stay out of this public repository, name a folder outside it');
+
+        return 2;
+    }
+
     if (!existsSync(path.join(ROOT, 'public/build/manifest.json'))) {
         console.error('check-lesson: run `npm run build` first');
 

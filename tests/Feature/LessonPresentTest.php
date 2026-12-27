@@ -114,6 +114,20 @@ it('takes the picture of the closed part from an open slide', function (): void 
         ->and(substr_count($text, 'orchard-cover-v1.webp'))->toBe(2);
 });
 
+it('keeps the notes and the plan from a person without access even when every slide is open', function (bool $full): void {
+    config()->set('edugames.lessons.open_slides', 8);
+    $document = MarkedLesson::sums();
+    $document['slides'] = array_slice($document['slides'], 0, 8);
+    MarkedLesson::store($document);
+    presentedWith($full);
+    $page = presentedPage('belgili-sonlar');
+
+    expect(substr_count($page, 'data-slide='))->toBe(8)
+        ->and(str_contains($page, 'class="lesson-plan"'))->toBe($full)
+        ->and(str_contains($page, 'data-print="plan"'))->toBe($full)
+        ->and(str_contains($page, 'Eslatma'))->toBe($full);
+})->with(['without access' => [false], 'with access' => [true]]);
+
 it('keeps the whole lesson out of every shared cache', function (): void {
     MarkedLesson::store(MarkedLesson::sums());
     presentedWith(true);
