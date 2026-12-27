@@ -333,7 +333,13 @@
         "uz": [
           "math-uz-arithmetic-board-01",
           "math-uz-arithmetic-board-02",
-          "math-uz-arithmetic-board-03"
+          "math-uz-arithmetic-board-03",
+          "math-uz-picture-board-shop",
+          "math-uz-picture-board-time",
+          "math-uz-picture-board-shapes",
+          "math-uz-picture-board-fractions",
+          "math-uz-picture-board-scale",
+          "math-uz-picture-board-charts"
         ],
         "en": [
           "math-en-algebra-basics-hard",

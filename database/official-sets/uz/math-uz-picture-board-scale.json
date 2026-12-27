@@ -1,0 +1,165 @@
+{
+  "source": "math-uz-picture-board-scale",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Tarozi va og'irlik — Oson",
+  "description": "Tarozini tenglang, noma'lum son va og'irlikni toping, gramm va kilogrammda hisoblang: 20 savolli doska, 2–4-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "cover": "covers/math-board-scale.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Tarozi teng",
+    "Noma'lum son",
+    "Og'irlikni toping",
+    "Gramm va kilogramm",
+    "Nechta kerak"
+  ],
+  "questions": [
+    {
+      "category": "Tarozi teng",
+      "points": 100,
+      "prompt": "O'ng tomonda qaysi son tursa, tarozi teng bo'ladi?",
+      "image": "pictures/math-uz-board-scale-01.webp",
+      "answer": "13"
+    },
+    {
+      "category": "Tarozi teng",
+      "points": 200,
+      "prompt": "Ikki tomon teng. So'roq belgisi o'rnida qaysi son turibdi?",
+      "image": "pictures/math-uz-board-scale-02.webp",
+      "answer": "11"
+    },
+    {
+      "category": "Tarozi teng",
+      "points": 300,
+      "prompt": "Avval ko'paytirishni bajaring. Tarozi teng bo'lsa, noma'lum son nechchi?",
+      "image": "pictures/math-uz-board-scale-03.webp",
+      "answer": "6"
+    },
+    {
+      "category": "Tarozi teng",
+      "points": 400,
+      "prompt": "Avval bo'lishni bajaring. Tarozi teng bo'lsa, noma'lum son nechchi?",
+      "image": "pictures/math-uz-board-scale-04.webp",
+      "answer": "37"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 100,
+      "prompt": "Tarozi teng turibdi. Chap tomondagi noma'lum sonni toping.",
+      "image": "pictures/math-uz-board-scale-05.webp",
+      "answer": "18"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 200,
+      "prompt": "Noma'lum sonni 6 ga ko'paytirsak, tarozi teng bo'ladi. U qaysi son?",
+      "image": "pictures/math-uz-board-scale-06.webp",
+      "answer": "7"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 300,
+      "prompt": "Ikkala so'roq o'rnida bir xil son bor. U qaysi son?",
+      "image": "pictures/math-uz-board-scale-07.webp",
+      "answer": "12"
+    },
+    {
+      "category": "Noma'lum son",
+      "points": 400,
+      "prompt": "Noma'lum sonni 3 ga ko'paytirib, 5 ni ayirdik. U qaysi son?",
+      "image": "pictures/math-uz-board-scale-08.webp",
+      "answer": "9"
+    },
+    {
+      "category": "Og'irlikni toping",
+      "points": 100,
+      "prompt": "Olmalarning og'irligi bir xil. Bitta olma necha gramm?",
+      "image": "pictures/math-uz-board-scale-09.webp",
+      "answer": "200 g"
+    },
+    {
+      "category": "Og'irlikni toping",
+      "points": 200,
+      "prompt": "Kitob va kichik tosh o'ng tomonga teng keldi. Kitobning o'zi necha gramm?",
+      "image": "pictures/math-uz-board-scale-10.webp",
+      "answer": "450 g"
+    },
+    {
+      "category": "Og'irlikni toping",
+      "points": 300,
+      "prompt": "Bananlarning og'irligi bir xil. Bitta banan necha gramm?",
+      "image": "pictures/math-uz-board-scale-11.webp",
+      "answer": "150 g"
+    },
+    {
+      "category": "Og'irlikni toping",
+      "points": 400,
+      "prompt": "Ikkita bir xil koptok va tosh birga 1 kg keldi. Bitta koptok necha gramm?",
+      "image": "pictures/math-uz-board-scale-12.webp",
+      "answer": "350 g"
+    },
+    {
+      "category": "Gramm va kilogramm",
+      "points": 100,
+      "prompt": "1 kilogrammda necha gramm bor?",
+      "answer": "1 000 g"
+    },
+    {
+      "category": "Gramm va kilogramm",
+      "points": 200,
+      "prompt": "Tarozi toshlarining hammasi birga necha gramm?",
+      "image": "pictures/math-uz-board-scale-14.webp",
+      "answer": "800 g"
+    },
+    {
+      "category": "Gramm va kilogramm",
+      "points": 300,
+      "prompt": "Tarozi teng. So'roq belgisi o'rnida necha gramm bor?",
+      "image": "pictures/math-uz-board-scale-15.webp",
+      "answer": "650 g"
+    },
+    {
+      "category": "Gramm va kilogramm",
+      "points": 400,
+      "prompt": "Hamma toshlar birga 1 kg bo'lishi kerak. So'roqli tosh necha gramm?",
+      "image": "pictures/math-uz-board-scale-16.webp",
+      "answer": "550 g"
+    },
+    {
+      "category": "Nechta kerak",
+      "points": 100,
+      "prompt": "1 kg bo'lishi uchun shunday olmadan nechta kerak?",
+      "image": "pictures/math-uz-board-scale-17.webp",
+      "answer": "5 ta"
+    },
+    {
+      "category": "Nechta kerak",
+      "points": 200,
+      "prompt": "Bananlar bir xil. 600 g bo'lishi uchun nechta banan kerak?",
+      "image": "pictures/math-uz-board-scale-18.webp",
+      "answer": "4 ta"
+    },
+    {
+      "category": "Nechta kerak",
+      "points": 300,
+      "prompt": "Kitobni tenglash uchun kichik toshdan nechta qo'yish kerak?",
+      "image": "pictures/math-uz-board-scale-19.webp",
+      "answer": "8 ta"
+    },
+    {
+      "category": "Nechta kerak",
+      "points": 400,
+      "prompt": "Ikkita kitobga yana nechta kichik tosh qo'shsak, jami 1 kg bo'ladi?",
+      "image": "pictures/math-uz-board-scale-20.webp",
+      "answer": "3 ta"
+    }
+  ]
+}

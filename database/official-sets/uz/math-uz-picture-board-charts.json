@@ -1,0 +1,166 @@
+{
+  "source": "math-uz-picture-board-charts",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Diagramma va naqshlar — O'rta",
+  "description": "Ustunli diagramma va jadvalni o'qing, sonli va rasmli naqshlarni davom ettiring: 20 savolli doska, 3–5-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3,
+    4,
+    5
+  ],
+  "level": "medium",
+  "cover": "covers/math-board-charts.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Ustunli diagramma",
+    "Diagrammada farq",
+    "Jadval",
+    "Sonli naqsh",
+    "Rasmli naqsh"
+  ],
+  "questions": [
+    {
+      "category": "Ustunli diagramma",
+      "points": 100,
+      "prompt": "Do'konda nechta koptok sotilgan?",
+      "image": "pictures/math-uz-board-charts-01.webp",
+      "answer": "8 ta"
+    },
+    {
+      "category": "Ustunli diagramma",
+      "points": 200,
+      "prompt": "Diagrammaga qarang. Nechta daftar sotilgan?",
+      "image": "pictures/math-uz-board-charts-02.webp",
+      "answer": "25 ta"
+    },
+    {
+      "category": "Ustunli diagramma",
+      "points": 300,
+      "prompt": "Eng ko'p sotilgan buyumdan nechta sotilgan?",
+      "image": "pictures/math-uz-board-charts-03.webp",
+      "answer": "45 ta"
+    },
+    {
+      "category": "Ustunli diagramma",
+      "points": 400,
+      "prompt": "Hamma ustunlarni qo'shing. Jami nechta buyum sotilgan?",
+      "image": "pictures/math-uz-board-charts-04.webp",
+      "answer": "90 ta"
+    },
+    {
+      "category": "Diagrammada farq",
+      "points": 100,
+      "prompt": "Ustunlar o'qilgan kitoblar sonini ko'rsatadi. Lola Anvardan nechta ko'p o'qidi?",
+      "image": "pictures/math-uz-board-charts-05.webp",
+      "answer": "4 ta"
+    },
+    {
+      "category": "Diagrammada farq",
+      "points": 200,
+      "prompt": "Ustunlar terilgan olmalar sonini ko'rsatadi. Eng ko'pi eng kamidan nechta ortiq?",
+      "image": "pictures/math-uz-board-charts-06.webp",
+      "answer": "15 ta"
+    },
+    {
+      "category": "Diagrammada farq",
+      "points": 300,
+      "prompt": "Payshanba kuni dushanbadagidan nechta ko'p kitob o'qildi?",
+      "image": "pictures/math-uz-board-charts-07.webp",
+      "answer": "30 ta"
+    },
+    {
+      "category": "Diagrammada farq",
+      "points": 400,
+      "prompt": "Lola va Zuhra birga Anvardan necha ball ko'p to'pladi?",
+      "image": "pictures/math-uz-board-charts-08.webp",
+      "answer": "25 ball"
+    },
+    {
+      "category": "Jadval",
+      "points": 100,
+      "prompt": "Ali va Umid birga nechta olma terdi?",
+      "image": "pictures/math-uz-board-charts-09.webp",
+      "answer": "13 ta"
+    },
+    {
+      "category": "Jadval",
+      "points": 200,
+      "prompt": "3-A sinfda jami necha nafar o'quvchi bor?",
+      "image": "pictures/math-uz-board-charts-10.webp",
+      "answer": "31 nafar"
+    },
+    {
+      "category": "Jadval",
+      "points": 300,
+      "prompt": "Jadvalda mevalarning jami soni berilgan. Nechta nok bor?",
+      "image": "pictures/math-uz-board-charts-11.webp",
+      "answer": "35 ta"
+    },
+    {
+      "category": "Jadval",
+      "points": 400,
+      "prompt": "Jadvaldagi hamma daftar va qalam uchun jami necha so'm to'lanadi?",
+      "image": "pictures/math-uz-board-charts-12.webp",
+      "answer": "32 000 so'm"
+    },
+    {
+      "category": "Sonli naqsh",
+      "points": 100,
+      "prompt": "Sonlar bir xil qadam bilan ortyapti. So'roq o'rnida qaysi son turadi?",
+      "image": "pictures/math-uz-board-charts-13.webp",
+      "answer": "40"
+    },
+    {
+      "category": "Sonli naqsh",
+      "points": 200,
+      "prompt": "Sonlar bir xil qadam bilan kamayyapti. Tushib qolgan sonni toping.",
+      "image": "pictures/math-uz-board-charts-14.webp",
+      "answer": "66"
+    },
+    {
+      "category": "Sonli naqsh",
+      "points": 300,
+      "prompt": "Har bir son oldingisidan ikki marta katta. Keyingi son nechchi?",
+      "image": "pictures/math-uz-board-charts-15.webp",
+      "answer": "48"
+    },
+    {
+      "category": "Sonli naqsh",
+      "points": 400,
+      "prompt": "Qo'shiladigan son har safar 2 ga ortyapti. Keyingi son nechchi?",
+      "image": "pictures/math-uz-board-charts-16.webp",
+      "answer": "26"
+    },
+    {
+      "category": "Rasmli naqsh",
+      "points": 100,
+      "prompt": "Shakllar bir xil tartibda takrorlanadi. So'roq o'rnida qaysi shakl turadi?",
+      "image": "pictures/math-uz-board-charts-17.webp",
+      "answer": "Uchburchak"
+    },
+    {
+      "category": "Rasmli naqsh",
+      "points": 200,
+      "prompt": "Nuqtalar soni har safar bir xil songa ortadi. 4-rasmda nechta nuqta bo'ladi?",
+      "image": "pictures/math-uz-board-charts-18.webp",
+      "answer": "9 ta"
+    },
+    {
+      "category": "Rasmli naqsh",
+      "points": 300,
+      "prompt": "Kvadrat har safar kattalashyapti. 4-rasmda nechta kichik katak bo'ladi?",
+      "image": "pictures/math-uz-board-charts-19.webp",
+      "answer": "16 ta"
+    },
+    {
+      "category": "Rasmli naqsh",
+      "points": 400,
+      "prompt": "Kvadratlar cho'plardan yonma-yon yasalgan. 6 ta kvadratga nechta cho'p kerak?",
+      "image": "pictures/math-uz-board-charts-20.webp",
+      "answer": "19 ta"
+    }
+  ]
+}

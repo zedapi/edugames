@@ -621,6 +621,7 @@ function cardSetDocument(string $locale, string $game, string $slug, int $number
         'grades' => CARD_SET_GRADES[$level],
         'level' => $level,
         ...($game === 'odd_one_out' ? ['ranked' => false] : []),
+        ...($game === 'jeopardy' ? ['cover' => "covers/math-board-operations-{$number}.webp"] : []),
         'indexed' => false,
     ];
 }

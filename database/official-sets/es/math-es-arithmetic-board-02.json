@@ -11,6 +11,7 @@
     7
   ],
   "level": "medium",
+  "cover": "covers/math-board-operations-2.webp",
   "indexed": false,
   "board_rows": 4,
   "point_step": 100,

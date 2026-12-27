@@ -1,0 +1,166 @@
+{
+  "source": "math-uz-picture-board-fractions",
+  "game_key": "jeopardy",
+  "title": "Rasmli matematika: Kasrlar — O'rta",
+  "description": "Rasmga qarab kasrlarni ayting, taqqoslang, qo'shing, ayiring va sonning qismini toping: 20 savolli doska, 4–6-sinflar uchun.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4,
+    5,
+    6
+  ],
+  "level": "medium",
+  "cover": "covers/math-board-fractions.webp",
+  "board_rows": 4,
+  "point_step": 100,
+  "categories": [
+    "Kasrni ayting",
+    "Taqqoslash",
+    "Qo'shish",
+    "Ayirish",
+    "Sonning qismi"
+  ],
+  "questions": [
+    {
+      "category": "Kasrni ayting",
+      "points": 100,
+      "prompt": "To'rtburchakning qancha qismi bo'yalgan? Kasr bilan ayting.",
+      "image": "pictures/math-uz-board-fractions-01.webp",
+      "answer": "3/5"
+    },
+    {
+      "category": "Kasrni ayting",
+      "points": 200,
+      "prompt": "Doiraning qancha qismi bo'yalmagan? Kasr bilan ayting.",
+      "image": "pictures/math-uz-board-fractions-02.webp",
+      "answer": "3/8"
+    },
+    {
+      "category": "Kasrni ayting",
+      "points": 300,
+      "prompt": "Rasmdagi mevalarning qancha qismi olma? Kasr bilan ayting.",
+      "image": "pictures/math-uz-board-fractions-03.webp",
+      "answer": "3/7"
+    },
+    {
+      "category": "Kasrni ayting",
+      "points": 400,
+      "prompt": "Bo'yalgan qismni kasr bilan ayting va uni oxirigacha qisqartiring.",
+      "image": "pictures/math-uz-board-fractions-04.webp",
+      "answer": "3/4"
+    },
+    {
+      "category": "Taqqoslash",
+      "points": 100,
+      "prompt": "Qaysi to'rtburchakda ko'proq qism bo'yalgan? Shu kasrni ayting.",
+      "image": "pictures/math-uz-board-fractions-05.webp",
+      "answer": "5/7"
+    },
+    {
+      "category": "Taqqoslash",
+      "points": 200,
+      "prompt": "Qaysi to'rtburchakda kamroq qism bo'yalgan? Shu kasrni ayting.",
+      "image": "pictures/math-uz-board-fractions-06.webp",
+      "answer": "2/9"
+    },
+    {
+      "category": "Taqqoslash",
+      "points": 300,
+      "prompt": "Qaysi doirada ko'proq qism bo'yalgan? Shu kasrni ayting.",
+      "image": "pictures/math-uz-board-fractions-07.webp",
+      "answer": "7/10"
+    },
+    {
+      "category": "Taqqoslash",
+      "points": 400,
+      "prompt": "Rasmdagi uchta kasrni kichigidan kattasiga qarab tartib bilan ayting.",
+      "image": "pictures/math-uz-board-fractions-08.webp",
+      "answer": "1/3, 2/5, 1/2"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 100,
+      "prompt": "Ikki to'rtburchakning bo'yalgan qismlarini qo'shing. Qaysi kasr chiqadi?",
+      "image": "pictures/math-uz-board-fractions-09.webp",
+      "answer": "7/9"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 200,
+      "prompt": "Ikki doiraning bo'yalgan qismlarini qo'shing va yig'indini qisqartiring.",
+      "image": "pictures/math-uz-board-fractions-10.webp",
+      "answer": "4/5"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 300,
+      "prompt": "Maxrajlari har xil ikki kasrni qo'shing va yig'indini qisqartiring.",
+      "image": "pictures/math-uz-board-fractions-11.webp",
+      "answer": "1/2"
+    },
+    {
+      "category": "Qo'shish",
+      "points": 400,
+      "prompt": "Rasmdagi ikki kasrni umumiy maxrajga keltirib qo'shing.",
+      "image": "pictures/math-uz-board-fractions-12.webp",
+      "answer": "11/12"
+    },
+    {
+      "category": "Ayirish",
+      "points": 100,
+      "prompt": "Bo'yalgan qismdan X belgili bo'laklar ayirildi. Qaysi kasr qoldi?",
+      "image": "pictures/math-uz-board-fractions-13.webp",
+      "answer": "5/8"
+    },
+    {
+      "category": "Ayirish",
+      "points": 200,
+      "prompt": "Butun lentadan X belgili bo'laklar qirqib olindi. Lentaning qancha qismi qoldi?",
+      "image": "pictures/math-uz-board-fractions-14.webp",
+      "answer": "5/9"
+    },
+    {
+      "category": "Ayirish",
+      "points": 300,
+      "prompt": "Yuqoridagi kasrdan pastdagi kasrni ayiring va ayirmani qisqartiring.",
+      "image": "pictures/math-uz-board-fractions-15.webp",
+      "answer": "1/3"
+    },
+    {
+      "category": "Ayirish",
+      "points": 400,
+      "prompt": "Chapdagi kasrdan o'ngdagi kasrni ayiring. Qaysi kasr chiqadi?",
+      "image": "pictures/math-uz-board-fractions-16.webp",
+      "answer": "7/12"
+    },
+    {
+      "category": "Sonning qismi",
+      "points": 100,
+      "prompt": "Rasmdagi olmalarning 1/3 qismi nechta olma bo'ladi?",
+      "image": "pictures/math-uz-board-fractions-17.webp",
+      "answer": "4 ta"
+    },
+    {
+      "category": "Sonning qismi",
+      "points": 200,
+      "prompt": "Rasmdagi koptoklarning 3/4 qismi nechta koptok bo'ladi?",
+      "image": "pictures/math-uz-board-fractions-18.webp",
+      "answer": "15 ta"
+    },
+    {
+      "category": "Sonning qismi",
+      "points": 300,
+      "prompt": "Butun lentaning uzunligi rasmda yozilgan. Bo'yalgan qismi necha metr?",
+      "image": "pictures/math-uz-board-fractions-19.webp",
+      "answer": "24 m"
+    },
+    {
+      "category": "Sonning qismi",
+      "points": 400,
+      "prompt": "Rasmda faqat bo'yalgan qismning uzunligi yozilgan. Butun lenta necha metr?",
+      "image": "pictures/math-uz-board-fractions-20.webp",
+      "answer": "48 m"
+    }
+  ]
+}

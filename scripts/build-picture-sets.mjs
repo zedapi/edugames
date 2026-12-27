@@ -1,17 +1,22 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { boardScenes, GROUNDS as BOARD_GROUNDS } from './picture-sets/board-scenes.mjs';
+import { BOARDS } from './picture-sets/boards.mjs';
 import { SETS } from './picture-sets/questions.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../database/official-sets');
 const check = process.argv.includes('--check');
-const drawAll = process.argv.includes('--draw');
+const draw = process.argv.find((arg) => /^--draw(=|$)/.test(arg));
+const only = draw?.includes('=') ? draw.slice('--draw='.length).split(',') : null;
+const manifestFile = path.join(here, 'picture-sets/drawn.json');
 
 const OBJECTS = { apple: [248, 300], bag: [480, 622], ball: [420, 408], banana: [420, 326], book: [279, 420], bus: [480, 224], notebook: [336, 420], pencil: [409, 420], pizza: [420, 415], scale: [480, 352] };
 const INK = '#101828';
-const GROUNDS = { count: '#dff1ff', shop: '#ffe0e6', scale: '#e6e9ff', trip: '#d5f3f0', pizza: '#ffe9c9' };
+const GROUNDS = { count: '#dff1ff', shop: '#ffe0e6', scale: '#e6e9ff', trip: '#d5f3f0', pizza: '#ffe9c9', ...BOARD_GROUNDS };
 
 function seeded(seed) {
     let state = seed >>> 0;
@@ -134,13 +139,14 @@ const SCENES = {
     scale: (left, right) => thing('scale', 40, 3, 400, 293.3) + tag(110, 152, left, { size: left.length > 7 ? 38 : 44, pad: 12 }) + tag(370, 152, right, { size: 44, pad: 12 }),
     weigh: (name, n, label, extra) => {
         const [w, h] = OBJECTS[name];
-        const size = Math.min(88, (h * Math.min((extra ? 62 : 150 / n), 92)) / w);
+        const plate = n > 1 ? 98 : 86;
+        const size = Math.min(88, (h * Math.min((extra ? (n > 1 ? 56 : 62) : 150 / n), 92)) / w);
         const each = (size * w) / h;
-        const total = each * n + (extra ? 88 : 0);
+        const total = each * n + (extra ? plate + 2 : 0);
         const from = 112 - total / 2;
         return thing('scale', 40, 3, 400, 293.3)
             + Array.from({ length: n }, (_, i) => thing(name, from + i * each, 158 - size, each - 3, size)).join('')
-            + (extra ? box(from + each + 2, 106, 86, 52, '#475467', 10) + text(from + each + 45, 132, extra, 31, '#fff') : '')
+            + (extra ? box(from + each * n + 2, 106, plate, 52, '#475467', 10) + text(from + each * n + 2 + plate / 2, 132, extra, 31, '#fff') : '')
             + tag(368, 134, label, { size: 42, fill: '#475467', ink: '#fff', pad: 14 });
     },
     bus: (tags) => {
@@ -168,6 +174,7 @@ const SCENES = {
     pizza: (slices, kept) => pizza(240, 150, 140, slices, kept, 'a'),
     pizzas: (n1, a, n2, b, sign) => pizza(118, 150, 104, n1, a, 'a') + pizza(362, 150, 104, n2, b, 'b') + (sign ? text(240, 150, sign, 60, '#9a3412') : ''),
 };
+Object.assign(SCENES, boardScenes({ INK, OBJECTS, box, cross, groups, kilo, polar, spread, tag, text, thing }));
 
 const image = (set, scene, w, h) => {
     const [kind, ...args] = scene;
@@ -175,7 +182,9 @@ const image = (set, scene, w, h) => {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="${w}" height="${h}"><rect width="480" height="300" fill="${ground}"/>${SCENES[kind](...args)}</svg>`;
 };
 
-const built = SETS.map((set, index) => {
+const spaced = (value) => value.replace(/(\d) (?=\d{3})/g, '$1\u00a0');
+
+const sets = SETS.map((set, index) => {
     const random = seeded(20261226 + index);
     const places = positions(random);
     const questions = shuffled(set.questions, random).map((question, i) => {
@@ -187,7 +196,7 @@ const built = SETS.map((set, index) => {
         if (question.q.length > 100) {
             throw new Error(`${set.source}: ${question.q} is ${question.q.length} characters`);
         }
-        return { scene: question.scene, name: `math-uz-${set.slug}-${String(i + 1).padStart(2, '0')}.webp`, prompt: question.q.replace(/(\d) (?=\d{3})/g, '$1\u00a0'), options, correct: places[i] };
+        return { scene: question.scene, name: `math-uz-${set.slug}-${String(i + 1).padStart(2, '0')}.webp`, prompt: spaced(question.q), options, correct: places[i] };
     });
     if (questions.length !== 20 || new Set(questions.map((q) => q.prompt.toLowerCase())).size !== 20) {
         throw new Error(`${set.source}: needs 20 different questions`);
@@ -206,6 +215,54 @@ const built = SETS.map((set, index) => {
     return { set, questions, json, file: path.join(root, 'uz', `${set.source}.json`) };
 });
 
+const boards = BOARDS.map((set) => {
+    const categories = Object.keys(set.categories);
+    const questions = categories.flatMap((category) => set.categories[category].map((question, i) => ({ ...question, category, points: (i + 1) * 100 })))
+        .map(({ scene, category, points, q, a }, i) => ({ scene, name: scene && `math-uz-${set.slug}-${String(i + 1).padStart(2, '0')}.webp`, category, points, prompt: spaced(q), answer: String(a) }));
+    if (categories.length !== 5 || questions.length !== 20 || questions.filter((q) => q.scene).length < 14) {
+        throw new Error(`${set.source}: needs 5 categories of 4 questions, 14 of them with a picture`);
+    }
+    for (const key of ['prompt', 'answer']) {
+        const most = key === 'prompt' ? 110 : 60;
+        const long = questions.find((q) => q[key].length > most);
+        if (long || new Set(questions.map((q) => q[key].toLowerCase())).size !== 20) {
+            throw new Error(`${set.source}: every ${key} must be different and at most ${most} characters${long ? `: ${long[key]}` : ''}`);
+        }
+    }
+    const json = `${JSON.stringify({
+        source: set.source,
+        game_key: 'jeopardy',
+        title: set.title,
+        description: set.description,
+        language: 'uz',
+        subject_code: 'matematika',
+        grades: set.grades,
+        level: set.level,
+        cover: set.cover,
+        board_rows: 4,
+        point_step: 100,
+        categories,
+        questions: questions.map((q) => ({ category: q.category, points: q.points, prompt: q.prompt, ...(q.name ? { image: `pictures/${q.name}` } : {}), answer: q.answer })),
+    }, null, 2)}\n`;
+    return { set, questions, json, file: path.join(root, 'uz', `${set.source}.json`) };
+});
+const built = [...sets, ...boards];
+
+const sha = (contents) => createHash('sha256').update(contents).digest('hex');
+const artHashes = Object.fromEntries(Object.keys(OBJECTS).map((name) => [name, sha(readFileSync(path.join(here, 'picture-sets/objects', `${name}.webp`)))]));
+const fontHash = sha(readFileSync(path.join(here, 'picture-sets/outfit.woff2')));
+const pictures = built.flatMap(({ set, questions }) => questions.filter(({ scene }) => scene).map(({ name, scene }) => {
+    const svg = image(set, scene, 960, 600);
+    return { set, name, svg, file: path.join(root, 'pictures', name), scene: sha(fontHash + svg.replace(/@(\w+)@/g, (_, art) => artHashes[art])) };
+}));
+const drawn = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
+const isDrawn = ({ name, file, scene }) => drawn[name]?.scene === scene && existsSync(file) && drawn[name].file === sha(readFileSync(file));
+const unknown = (only ?? []).filter((source) => !built.some(({ set }) => set.source === source));
+
+if (unknown.length > 0) {
+    throw new Error(`--draw knows no set named ${unknown.join(', ')}`);
+}
+
 if (check) {
     const stale = built.filter(({ file, json }) => {
         try {
@@ -214,14 +271,22 @@ if (check) {
             return true;
         }
     });
-    stale.forEach(({ file }) => console.log(`differs: ${path.relative(process.cwd(), file)}`));
-    process.exit(stale.length === 0 ? 0 : 1);
+    const named = new Set(pictures.map(({ name }) => name));
+    const wrong = [
+        ...stale.map(({ file }) => file),
+        ...pictures.filter((picture) => !isDrawn(picture)).map(({ file }) => file),
+        ...Object.keys(drawn).filter((name) => !named.has(name)).map((name) => path.join(root, 'pictures', name)),
+    ];
+    wrong.forEach((file) => console.log(`differs: ${path.relative(process.cwd(), file)}`));
+    process.exit(wrong.length === 0 ? 0 : 1);
 }
 
 mkdirSync(path.join(root, 'uz'), { recursive: true });
 built.forEach(({ file, json }) => writeFileSync(file, json));
 
-if (drawAll) {
+const due = draw ? pictures.filter((picture) => (only === null || only.includes(picture.set.source)) && !isDrawn(picture)) : [];
+
+if (due.length > 0) {
     const app = process.env.PLAYWRIGHT_ROOT ?? path.resolve(here, '..');
     const { chromium } = createRequire(path.join(app, 'package.json'))('playwright');
     const inline = (file, type) => `data:${type};base64,${readFileSync(path.join(here, 'picture-sets', file)).toString('base64')}`;
@@ -229,14 +294,13 @@ if (drawAll) {
     const font = inline('outfit.woff2', 'font/woff2');
     const browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
-    let bytes = 0;
-    await Promise.all(built.map(async ({ set, questions }) => {
+    await Promise.all(built.map(async ({ set }) => {
         const page = await context.newPage();
         const cdp = await context.newCDPSession(page);
         await page.setContent(`<style>@font-face{font-family:Outfit;src:url(${font});font-weight:100 900}body{margin:0;font:700 20px Outfit}svg{display:block}svg text{font-family:Outfit;font-weight:700}</style><div id="s">0</div>`);
         await page.evaluate(() => document.fonts.load('700 20px Outfit'));
-        for (const question of questions) {
-            const svg = image(set, question.scene, 960, 600).replace(/@(\w+)@/g, (_, name) => art[name]);
+        for (const picture of due.filter((one) => one.set === set)) {
+            const svg = picture.svg.replace(/@(\w+)@/g, (_, name) => art[name]);
             await page.evaluate(async (html) => {
                 document.getElementById('s').innerHTML = html;
                 await Promise.all([...document.querySelectorAll('image')].map((node) => {
@@ -246,14 +310,25 @@ if (drawAll) {
                 }));
                 await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
             }, svg);
-            const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: 82, clip: { x: 0, y: 0, width: 960, height: 600, scale: 1 } });
-            const contents = Buffer.from(data, 'base64');
-            bytes += contents.length;
-            writeFileSync(path.join(root, 'pictures', question.name), contents);
+            let contents;
+            for (const quality of set.cover ? [82, 60, 40] : [82]) {
+                const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: 0, y: 0, width: 960, height: 600, scale: 1 } });
+                contents = Buffer.from(data, 'base64');
+                if (contents.length <= 40000) {
+                    break;
+                }
+            }
+            writeFileSync(picture.file, contents);
+            drawn[picture.name] = { scene: picture.scene, file: sha(contents) };
         }
     }));
     await browser.close();
-    console.log(`${built.length * 20} pictures, ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+}
+
+if (draw) {
+    console.log(`${due.length} pictures drawn`);
+    const kept = pictures.map(({ name }) => name).filter((name) => drawn[name]).sort();
+    writeFileSync(manifestFile, `${JSON.stringify(Object.fromEntries(kept.map((name) => [name, drawn[name]])), null, 2)}\n`);
 }
 
 console.log(built.map(({ set, questions }) => `${set.source}: ${questions.length}`).join('\n'));
