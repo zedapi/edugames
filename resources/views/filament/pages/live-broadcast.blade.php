@@ -12,7 +12,7 @@
         <form
             class="admin-live-form"
             x-data
-            x-on:submit.prevent="$wire.saveChannel($event.target.elements.stream_key.value)"
+            x-on:submit.prevent="$wire.saveChannel($event.target.elements.stream_key.value).catch(() => {})"
         >
             {{ $this->form }}
 
@@ -20,8 +20,12 @@
                 <label class="admin-live-key__label" for="live-stream-key">
                     {{ __('admin.live_broadcast.channel.stream_key') }}
                 </label>
-                <x-filament::input.wrapper prefix-icon="heroicon-o-key" :valid="! $errors->has('stream_key')">
-                    <div wire:ignore>
+                <x-filament::input.wrapper
+                    prefix-icon="heroicon-o-key"
+                    :valid="$this->streamKeyError === null"
+                    :disabled="$this->isChannelLocked()"
+                >
+                    <div wire:ignore wire:key="live-key-{{ $this->isChannelLocked() ? 'locked' : 'open' }}">
                         <x-filament::input
                             type="password"
                             id="live-stream-key"
@@ -29,20 +33,20 @@
                             autocomplete="new-password"
                             spellcheck="false"
                             maxlength="128"
-                            aria-describedby="live-stream-key-status"
+                            aria-describedby="live-stream-key-error live-stream-key-status"
+                            :disabled="$this->isChannelLocked()"
+                            x-bind:aria-invalid="$wire.streamKeyError === null ? null : 'true'"
                             x-on:live-channel-saved.window="$el.value = ''"
                         />
                     </div>
                 </x-filament::input.wrapper>
+                <p id="live-stream-key-error" class="admin-live-key__error" role="alert">{{ $this->streamKeyError === null ? '' : __('admin.live_broadcast.channel.'.$this->streamKeyError) }}</p>
                 <p id="live-stream-key-status" class="admin-live-key__status">{{ $this->streamKeyStatus() }}</p>
-                @error('stream_key')
-                    <p class="fi-fo-field-wrp-error-message" role="alert">{{ $message }}</p>
-                @enderror
             </div>
 
             <div>
                 <x-filament::button type="submit" icon="heroicon-o-check" :disabled="$this->isChannelLocked()">
-                    {{ __('admin.actions.save') }}
+                    {{ __('admin.live_broadcast.actions.save_channel') }}
                 </x-filament::button>
             </div>
         </form>

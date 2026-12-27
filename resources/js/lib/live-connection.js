@@ -1,0 +1,116 @@
+export const COMMAND_LIMIT_MS = 5000;
+export const REFRESH_LIMIT_MS = 8000;
+export const REFRESH_SLACK_MS = 6000;
+
+const HEADER_ACTIONS = ['start', 'hide', 'resume', 'stop'];
+
+export function commandOf(calls, mountedAction = null) {
+    for (const { name, params = [] } of calls) {
+        if (name === 'saveChannel') return 'save_channel';
+        if (name === 'mountAction' && params[0] === 'hide') return 'hide';
+        if (name === 'callMountedAction' && HEADER_ACTIONS.includes(mountedAction)) return mountedAction;
+    }
+
+    return null;
+}
+
+export function isPress(calls) {
+    return calls.some(({ name }) => name !== '$refresh');
+}
+
+function problemOf(status) {
+    if (status === 419) return 'expired';
+
+    return status !== null && status <= 500 ? 'error' : 'lost';
+}
+
+export function isCarriedOut(command, before, after) {
+    switch (command) {
+        case 'start':
+            return after.on;
+        case 'hide':
+            return !after.on || (after.hidden && (after.confirmed || !before.hidden));
+        case 'resume':
+            return !after.on || !after.hidden;
+        case 'stop':
+            return !after.on;
+        case 'save_channel':
+            return after.channel !== before.channel;
+        default:
+            return true;
+    }
+}
+
+export function createLiveConnection({ view, facts, refreshEvery, now = () => Date.now() }) {
+    const pending = new Map();
+    const lost = new Map();
+    let freshAt = now();
+
+    function lose(entry, problem) {
+        if (entry?.command && !lost.has(entry.command)) lost.set(entry.command, entry.before);
+
+        view.problem = problem;
+        view.unsent = [...lost.keys()];
+        view.undone = view.undone.filter((command) => !lost.has(command));
+    }
+
+    function take(request) {
+        const entry = pending.get(request) ?? null;
+        pending.delete(request);
+
+        return entry;
+    }
+
+    return {
+        sent(request, command = null, press = command !== null) {
+            pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: facts() });
+        },
+        failed(request, status = null) {
+            lose(take(request), problemOf(status));
+        },
+        succeeded(request) {
+            take(request);
+        },
+        done(command) {
+            lost.delete(command);
+            view.undone = view.undone.filter((other) => other !== command);
+        },
+        refreshed() {
+            const after = facts();
+
+            freshAt = now();
+
+            view.undone = [
+                ...view.undone.filter((command) => !isCarriedOut(command, after, after)),
+                ...[...lost].filter(([command, before]) => !isCarriedOut(command, before, after)).map(([command]) => command),
+            ];
+            lost.clear();
+            view.problem = null;
+            view.unsent = [];
+        },
+        disconnected() {
+            lose(null, 'lost');
+        },
+        seen() {
+            freshAt = now();
+        },
+        dismiss() {
+            view.undone = [];
+        },
+        tick(visible = true) {
+            for (const [request, entry] of [...pending]) {
+                if (request.isCancelled()) {
+                    pending.delete(request);
+                } else if (now() - entry.at >= entry.limit) {
+                    pending.delete(request);
+                    request.cancel();
+                    lose(entry, 'lost');
+                }
+            }
+
+            if (visible && view.problem === null && now() - freshAt >= refreshEvery() + REFRESH_SLACK_MS) {
+                lose(null, 'lost');
+            }
+        },
+    };
+}

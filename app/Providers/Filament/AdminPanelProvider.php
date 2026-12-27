@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Auth\AdminEmailAuthentication;
 use App\Filament\Pages\Auth\AdminLogin;
 use App\Filament\Pages\Auth\AdminRequestPasswordReset;
+use App\Filament\Pages\LiveBroadcast;
 use App\Http\Controllers\Live\LivePreviewController;
 use App\Http\Middleware\EnforceRememberCookieLifetime;
 use App\Http\Middleware\EnsureAdminSecondFactorPassed;
@@ -26,6 +27,7 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -72,6 +74,11 @@ class AdminPanelProvider extends PanelProvider
                     ($baseTheme?->getHtml()->toHtml() ?? '').$overrideTheme->toHtml()
                 );
             }))
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): HtmlString => app(Vite::class)('resources/js/pages/live-broadcast.js'),
+                scopes: LiveBroadcast::class,
+            )
             ->login(AdminLogin::class)
             ->passwordReset(AdminRequestPasswordReset::class)
             ->multiFactorAuthentication([

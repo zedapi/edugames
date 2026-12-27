@@ -166,6 +166,26 @@ it('confirms a hide only when the supervisor says the card is shown', function (
     'not applied' => [['applied' => false, 'shown' => 'card'], false],
 ]);
 
+it('asks for a new confirmation of each hide and each showing', function (): void {
+    $session = liveSession();
+    $report = function (string $shown) use ($session): bool {
+        liveService()->report(liveReport($session->fresh(), ['shown' => $shown]));
+
+        return $session->fresh()->isConfirmed();
+    };
+    liveSupervisorDown();
+    $admin = liveAdmin();
+    $report('game');
+
+    foreach ([1, 2] as $round) {
+        liveService()->hide($admin);
+        expect($report('game'))->toBeFalse()->and($report('card'))->toBeTrue()->and($report('game'))->toBeFalse()->and($report('card'))->toBeTrue();
+
+        liveService()->resume($admin);
+        expect($report('card'))->toBeFalse()->and($report('game'))->toBeTrue()->and($report('card'))->toBeTrue();
+    }
+});
+
 it('confirms showing the game again only when the supervisor says the game is shown', function (array $answer, int $status, bool $confirmed): void {
     $session = liveSession();
     liveService()->report(liveReport($session));
@@ -178,9 +198,11 @@ it('confirms showing the game again only when the supervisor says the game is sh
         ->and(AdminAuditLog::query()->where('action', 'live.resumed')->sole()->context['result'])->toBe($confirmed ? 'confirmed' : 'not_confirmed');
 
     liveService()->report(liveReport($session->fresh(), ['shown' => 'card']));
-    expect($session->fresh()->isConfirmed())->toBeFalse();
+    expect($session->fresh()->isConfirmed())->toBe($confirmed);
     liveService()->report(liveReport($session->fresh()));
     expect($session->fresh()->isConfirmed())->toBeTrue()->and($session->fresh()->viewersSee())->toBe('game');
+    liveService()->report(liveReport($session->fresh(), ['shown' => 'card']));
+    expect($session->fresh()->isConfirmed())->toBeTrue()->and($session->fresh()->viewersSee())->toBe('card');
 })->with([
     'game' => [['applied' => true, 'shown' => 'game'], 200, true],
     'card' => [['applied' => true, 'shown' => 'card'], 200, false],

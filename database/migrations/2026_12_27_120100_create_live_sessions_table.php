@@ -18,6 +18,7 @@ return new class extends Migration
                 $table->boolean('hidden')->default(false);
                 $table->unsignedInteger('revision')->default(1);
                 $table->unsignedInteger('confirmed_revision')->nullable();
+                $table->unsignedInteger('game_revision')->nullable();
                 $table->string('phase', 16);
                 $table->string('reason', 64)->nullable();
                 $table->string('shown', 8)->nullable();

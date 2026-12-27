@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $desired
  * @property int $revision
  * @property int|null $confirmed_revision
+ * @property int|null $game_revision
  * @property string $phase
  * @property string|null $reason
  * @property string|null $shown
@@ -66,6 +67,8 @@ class LiveSession extends Model
 
     public const REASON_SUPERVISOR_LOST = 'supervisor_lost';
 
+    public const REASON_PICTURE_LOST = 'picture_lost';
+
     public const FRESH_REPORT_SECONDS = 10;
 
     public const SILENT_AFTER_SECONDS = 60;
@@ -80,6 +83,7 @@ class LiveSession extends Model
         'hidden',
         'revision',
         'confirmed_revision',
+        'game_revision',
         'phase',
         'reason',
         'shown',
@@ -103,6 +107,7 @@ class LiveSession extends Model
             'hidden' => 'boolean',
             'revision' => 'integer',
             'confirmed_revision' => 'integer',
+            'game_revision' => 'integer',
             'active_slot' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -152,9 +157,23 @@ class LiveSession extends Model
             && $this->confirmed_revision >= $this->revision
             && match (true) {
                 $this->isHidden() => $this->shown === self::SHOWN_CARD,
-                $this->isResumed() && $this->phase === self::PHASE_LIVE => $this->shown === self::SHOWN_GAME,
+                $this->isResumed() && $this->phase === self::PHASE_LIVE => $this->game_revision === $this->revision,
                 default => true,
             };
+    }
+
+    public function confirm(int $revision, ?string $shown): void
+    {
+        if ($revision < (int) $this->confirmed_revision) {
+            return;
+        }
+
+        $this->confirmed_revision = $revision;
+        $this->shown = $shown;
+
+        if ($shown === self::SHOWN_GAME) {
+            $this->game_revision = $revision;
+        }
     }
 
     private function isResumed(): bool

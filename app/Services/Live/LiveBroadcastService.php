@@ -217,11 +217,7 @@ class LiveBroadcastService
                 return false;
             }
 
-            if ($revision >= (int) $session->confirmed_revision) {
-                $session->confirmed_revision = $revision;
-                $session->shown = $data['shown'] ?? null;
-            }
-
+            $session->confirm($revision, $data['shown'] ?? null);
             $session->fill([
                 'phase' => $data['phase'],
                 'reason' => $data['reason'] ?? null,
@@ -366,11 +362,8 @@ class LiveBroadcastService
                 return $session->refresh();
             }
 
-            if ($session->revision >= (int) $fresh->confirmed_revision) {
-                $fresh->confirmed_revision = $session->revision;
-                $fresh->shown = $applied['shown'];
-                $fresh->save();
-            }
+            $fresh->confirm($session->revision, $applied['shown']);
+            $fresh->save();
 
             return $fresh;
         }, 3);

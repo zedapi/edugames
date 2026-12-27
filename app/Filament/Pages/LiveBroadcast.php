@@ -23,14 +23,23 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\UnorderedList;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\Lang;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\HtmlString;
+use Illuminate\View\ComponentAttributeBag;
 use Livewire\Attributes\Locked;
 use SensitiveParameter;
 
 class LiveBroadcast extends Page
 {
+    public const STUDIO_URL = 'https://studio.youtube.com';
+
+    private const SHOW_LOCK_MS = 2000;
+
+    private const CONFIRM_LOCK_MS = 800;
+
     private const STREAM_KEY_PATTERN = '/\A[A-Za-z0-9_-]{8,128}\z/';
 
     private const STATE_COLORS = [
@@ -48,6 +57,7 @@ class LiveBroadcast extends Page
     private const VIEWER_COLORS = [
         'game' => 'success',
         'card' => 'warning',
+        'farewell' => 'warning',
         'unknown' => 'danger',
         'nothing' => 'gray',
     ];
@@ -67,6 +77,9 @@ class LiveBroadcast extends Page
 
     #[Locked]
     public ?string $pendingNotice = null;
+
+    #[Locked]
+    public ?string $streamKeyError = null;
 
     private bool $sessionLoaded = false;
 
@@ -105,6 +118,40 @@ class LiveBroadcast extends Page
         return __('admin.live_broadcast.subheading');
     }
 
+    #[Unexposed]
+    public function getHeader(): ViewContract
+    {
+        return view('filament.pages.live-broadcast.header', [
+            'heading' => $this->getTitle(),
+            'subheading' => $this->getSubheading(),
+            'actions' => $this->getCachedHeaderActions(),
+            'actionsKey' => implode('-', array_keys(array_filter(
+                $this->getCachedHeaderActions(),
+                fn (Action $action): bool => $action->isVisible(),
+            ))),
+            'facts' => $this->connectionFacts(),
+            'status' => __('admin.live_broadcast.status_line', [
+                'state' => __('admin.live_broadcast.states.'.$this->state()),
+                'viewers' => __('admin.live_broadcast.viewers.'.$this->viewers()),
+            ]),
+        ]);
+    }
+
+    /**
+     * @return array<string>
+     */
+    #[Unexposed]
+    public function getPageClasses(): array
+    {
+        return ['admin-live-page'];
+    }
+
+    #[Unexposed]
+    public function hasErrorNotifications(): bool
+    {
+        return false;
+    }
+
     public function mount(): void
     {
         abort_unless(self::isAvailable(), 404);
@@ -135,6 +182,8 @@ class LiveBroadcast extends Page
                     ->label(__('admin.live_broadcast.channel.label'))
                     ->prefixIcon('heroicon-o-tag')
                     ->required()
+                    ->disabled(fn (): bool => $this->isChannelLocked())
+                    ->dehydrated()
                     ->maxLength(120),
                 Select::make('ingest_url')
                     ->label(__('admin.live_broadcast.channel.ingest_url'))
@@ -144,7 +193,9 @@ class LiveBroadcast extends Page
                         (array) config('live.ingest_urls'),
                     ))
                     ->selectablePlaceholder(false)
-                    ->required(),
+                    ->required()
+                    ->disabled(fn (): bool => $this->isChannelLocked())
+                    ->dehydrated(),
                 TextInput::make('watch_url')
                     ->label(__('admin.live_broadcast.channel.watch_url'))
                     ->helperText(__('admin.live_broadcast.channel.watch_url_help'))
@@ -152,6 +203,12 @@ class LiveBroadcast extends Page
                     ->placeholder('https://www.youtube.com/...')
                     ->url()
                     ->startsWith(['https://'])
+                    ->validationMessages([
+                        'url' => __('admin.live_broadcast.channel.watch_url_invalid'),
+                        'starts_with' => __('admin.live_broadcast.channel.watch_url_invalid'),
+                    ])
+                    ->disabled(fn (): bool => $this->isChannelLocked())
+                    ->dehydrated()
                     ->maxLength(255)
                     ->columnSpanFull(),
             ]);
@@ -164,31 +221,46 @@ class LiveBroadcast extends Page
                 ->description(__('admin.live_broadcast.notices.disabled_body'))
                 ->warning()
                 ->visible(fn (): bool => ! LiveBroadcastService::enabled()),
+            Callout::make(__('admin.live_broadcast.notices.no_key_title'))
+                ->description($this->textWithLink(
+                    __('admin.live_broadcast.notices.no_key_body'),
+                    __('admin.live_broadcast.notices.no_key_link'),
+                    '#live-stream-key',
+                ))
+                ->info()
+                ->visible(fn (): bool => LiveBroadcastService::enabled()
+                    && $this->activeSession() === null
+                    && ! $this->hasStreamKey()),
             Callout::make(__('admin.live_broadcast.notices.supervisor_lost_title'))
-                ->description(__('admin.live_broadcast.notices.supervisor_lost_body'))
+                ->description($this->textWithStudio(__('admin.live_broadcast.notices.supervisor_lost_body')))
                 ->danger()
-                ->visible(fn (): bool => $this->session()?->isActive() === false
-                    && $this->session()?->reason === LiveSession::REASON_SUPERVISOR_LOST),
+                ->extraAttributes(['role' => 'alert'])
+                ->visible(fn (): bool => $this->isSupervisorLost()),
             Callout::make(__('admin.live_broadcast.notices.silent_title'))
-                ->description(__('admin.live_broadcast.notices.silent_body'))
+                ->description($this->textWithStudio(__('admin.live_broadcast.notices.silent_body')))
                 ->danger()
+                ->extraAttributes(['role' => 'alert'])
                 ->visible(fn (): bool => $this->activeSession() !== null
                     && $this->activeSession()->silentForSeconds() >= LiveSession::SILENT_AFTER_SECONDS),
             Callout::make(__('admin.live_broadcast.notices.not_confirmed_title'))
                 ->description(__('admin.live_broadcast.notices.not_confirmed_body'))
                 ->warning()
                 ->visible(fn (): bool => $this->activeSession()?->isConfirmed() === false),
-            Grid::make(['lg' => 2])->schema([
-                Section::make(__('admin.live_broadcast.sections.state'))
+            Grid::make(['lg' => 2])->extraAttributes([
+                'class' => 'admin-live-watch',
+                'x-data' => '{}',
+                'x-bind:data-stale' => '$store.liveConnection?.problem ? \'yes\' : null',
+            ])->schema([
+                Section::make(new HtmlString('<span id="live-state-heading" class="admin-live-heading" tabindex="-1">'
+                    .e(__('admin.live_broadcast.sections.state')).'</span>'))
                     ->icon(Heroicon::OutlinedSignal)
+                    ->afterHeader(View::make('filament.pages.live-broadcast.stale'))
                     ->columns(['default' => 1, 'sm' => 2])
                     ->schema([
                         TextEntry::make('state')
                             ->label(__('admin.live_broadcast.fields.state'))
                             ->state(fn (): string => __('admin.live_broadcast.states.'.$this->state()))
-                            ->helperText(fn (): string => __('admin.live_broadcast.state_help.'.$this->stateHelp(), [
-                                'count' => (int) $this->session()?->silentForSeconds(),
-                            ]))
+                            ->helperText(fn (): string|HtmlString => $this->stateHelpText())
                             ->badge()
                             ->color(fn (): string => self::STATE_COLORS[$this->state()] ?? 'gray'),
                         TextEntry::make('viewers')
@@ -204,6 +276,8 @@ class LiveBroadcast extends Page
                         TextEntry::make('reason')
                             ->label(__('admin.live_broadcast.fields.reason'))
                             ->state(fn (): ?string => $this->reason())
+                            ->icon(fn (): ?Heroicon => $this->isPictureLost() ? Heroicon::OutlinedExclamationTriangle : null)
+                            ->color(fn (): ?string => $this->isPictureLost() ? 'warning' : null)
                             ->visible(fn (): bool => filled($this->session()?->reason)),
                         TextEntry::make('watch_url')
                             ->label(__('admin.live_broadcast.channel.watch_url'))
@@ -216,13 +290,10 @@ class LiveBroadcast extends Page
                 Section::make(__('admin.live_broadcast.sections.preview'))
                     ->icon(Heroicon::OutlinedPhoto)
                     ->description(__('admin.live_broadcast.preview.description'))
+                    ->afterHeader(View::make('filament.pages.live-broadcast.stale'))
                     ->schema([
                         View::make('filament.pages.live-broadcast.preview')
-                            ->viewData(fn (): array => [
-                                'url' => $this->activeSession() === null
-                                    ? null
-                                    : route('filament.'.config('admin.panel.id').'.live-broadcast.preview', ['t' => now()->getTimestampMs()]),
-                            ]),
+                            ->viewData(fn (): array => $this->previewPicture()),
                     ]),
             ]),
             Section::make(__('admin.live_broadcast.sections.health'))
@@ -256,7 +327,8 @@ class LiveBroadcast extends Page
                     UnorderedList::make(array_map(
                         fn (string $step): Text => Text::make(__('admin.live_broadcast.checklist.'.$step)),
                         ['key', 'auto', 'audience', 'test'],
-                    ))->columns(1),
+                    ))->columns(['default' => 1, 'sm' => 1, 'lg' => 1]),
+                    Text::make($this->studioLink()),
                 ]),
         ]);
     }
@@ -270,7 +342,6 @@ class LiveBroadcast extends Page
             Action::make('start')
                 ->label(__('admin.live_broadcast.actions.start'))
                 ->icon(Heroicon::OutlinedPlay)
-                ->color('success')
                 ->visible(fn (): bool => $this->activeSession() === null)
                 ->disabled(fn (): bool => ! LiveBroadcastService::enabled() || ! $this->hasStreamKey())
                 ->tooltip(fn (): ?string => match (true) {
@@ -283,6 +354,10 @@ class LiveBroadcast extends Page
                 ->modalDescription(fn (): string => __('admin.live_broadcast.confirm.start_body', [
                     'channel' => (string) $this->broadcast()->channel()?->label,
                 ]))
+                ->modalSubmitAction($this->lockedAtFirst(self::CONFIRM_LOCK_MS))
+                ->modalSubmitActionLabel(__('admin.live_broadcast.actions.start'))
+                ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
+                ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->schema([
                     Select::make('locale')
                         ->label(__('admin.live_broadcast.fields.locale'))
@@ -310,13 +385,20 @@ class LiveBroadcast extends Page
                 ->label(__('admin.live_broadcast.actions.hide'))
                 ->icon(Heroicon::OutlinedEyeSlash)
                 ->color('danger')
-                ->visible(fn (): bool => $this->activeSession()?->isOn() === true && ! $this->activeSession()->isHidden())
+                ->visible(fn (): bool => $this->activeSession()?->isOn() === true && ! $this->isHideConfirmed())
                 ->action(fn () => $this->perform('hide', fn (User $actor): LiveSession => $this->broadcast()->hide($actor))),
             Action::make('resume')
                 ->label(__('admin.live_broadcast.actions.resume'))
                 ->icon(Heroicon::OutlinedEye)
-                ->visible(fn (): bool => $this->activeSession()?->isOn() === true && $this->activeSession()->isHidden())
+                ->visible(fn (): bool => $this->activeSession()?->isOn() === true && $this->isHideConfirmed())
                 ->disabled(fn (): bool => ! LiveBroadcastService::enabled())
+                ->requiresConfirmation()
+                ->modalHeading(__('admin.live_broadcast.confirm.resume_title'))
+                ->modalDescription(__('admin.live_broadcast.confirm.resume_body'))
+                ->modalSubmitAction($this->lockedAtFirst(self::SHOW_LOCK_MS))
+                ->modalSubmitActionLabel(__('admin.live_broadcast.actions.resume'))
+                ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
+                ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->action(fn () => $this->perform('resume', fn (User $actor): LiveSession => $this->broadcast()->resume($actor))),
             Action::make('stop')
                 ->label(__('admin.live_broadcast.actions.stop'))
@@ -326,6 +408,10 @@ class LiveBroadcast extends Page
                 ->requiresConfirmation()
                 ->modalHeading(__('admin.live_broadcast.confirm.stop_title'))
                 ->modalDescription(__('admin.live_broadcast.confirm.stop_body'))
+                ->modalSubmitAction($this->lockedAtFirst(self::CONFIRM_LOCK_MS))
+                ->modalSubmitActionLabel(__('admin.live_broadcast.actions.stop'))
+                ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
+                ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->action(fn () => $this->perform('stop', fn (User $actor): LiveSession => $this->broadcast()->stop($actor))),
         ];
     }
@@ -335,15 +421,15 @@ class LiveBroadcast extends Page
         $this->authorizeCall('save_channel');
 
         $streamKey = is_string($streamKey) ? trim($streamKey) : '';
+        $this->streamKeyError = match (true) {
+            $streamKey === '' && ! $this->hasStreamKey() => 'key_required',
+            $streamKey !== '' && preg_match(self::STREAM_KEY_PATTERN, $streamKey) !== 1 => 'key_invalid',
+            default => null,
+        };
         $data = $this->form->getState();
-        $this->resetErrorBag('stream_key');
 
-        if ($streamKey === '' && ! $this->hasStreamKey()) {
-            throw ValidationException::withMessages(['stream_key' => __('admin.live_broadcast.channel.key_required')]);
-        }
-
-        if ($streamKey !== '' && preg_match(self::STREAM_KEY_PATTERN, $streamKey) !== 1) {
-            throw ValidationException::withMessages(['stream_key' => __('admin.live_broadcast.channel.key_invalid')]);
+        if ($this->streamKeyError !== null) {
+            return;
         }
 
         $saved = $this->perform('save_channel', fn (User $actor): LiveChannel => $this->broadcast()->saveChannel($actor, [
@@ -406,6 +492,8 @@ class LiveBroadcast extends Page
             $this->sessionLoaded = false;
         }
 
+        $this->dispatch('live-command-done', command: $action);
+
         $confirmed = $action === 'start' || ! $result instanceof LiveSession || $result->isConfirmed();
 
         $this->closePendingNotice();
@@ -413,7 +501,6 @@ class LiveBroadcast extends Page
         $notice = Notification::make()
             ->status($confirmed ? 'success' : 'warning')
             ->title(__(($confirmed || $action === 'stop' ? 'admin.live_broadcast.done.' : 'admin.live_broadcast.pending.').$action))
-            ->body($confirmed ? null : __('admin.live_broadcast.notices.not_confirmed_body'))
             ->send();
 
         $this->pendingNotice = $confirmed ? null : $notice->getId();
@@ -488,15 +575,121 @@ class LiveBroadcast extends Page
         $state = $this->state();
 
         return match (true) {
+            $this->isSupervisorLost() => LiveSession::REASON_SUPERVISOR_LOST,
             $state === 'hidden' && $this->session()?->isConfirmed() === false => 'hidden_pending',
             $state === 'retrying' && blank($this->session()?->reason) => 'reconnecting',
             default => $state,
         };
     }
 
+    private function stateHelpText(): string|HtmlString
+    {
+        $help = __('admin.live_broadcast.state_help.'.$this->stateHelp(), [
+            'count' => (int) $this->session()?->silentForSeconds(),
+        ]);
+
+        return $this->state() === 'unknown' ? $this->textWithStudio($help) : $help;
+    }
+
     private function viewers(): string
     {
-        return $this->session()?->viewersSee() ?? 'nothing';
+        $session = $this->session();
+        $seen = $session?->viewersSee() ?? 'nothing';
+
+        return $seen === 'game' && $this->isFarewellOn() ? 'farewell' : $seen;
+    }
+
+    private function isFarewellOn(): bool
+    {
+        $session = $this->activeSession();
+
+        return $session !== null
+            && ($session->phase === LiveSession::PHASE_STOPPING || (! $session->isOn() && $session->isConfirmed()));
+    }
+
+    private function isHideConfirmed(): bool
+    {
+        return $this->activeSession()?->isHidden() === true && $this->activeSession()->isConfirmed();
+    }
+
+    private function isSupervisorLost(): bool
+    {
+        return $this->session()?->isActive() === false
+            && $this->session()->reason === LiveSession::REASON_SUPERVISOR_LOST;
+    }
+
+    /**
+     * @return array{on: bool, hidden: bool, confirmed: bool, channel: string, every: int}
+     */
+    private function connectionFacts(): array
+    {
+        $session = $this->activeSession();
+
+        return [
+            'on' => $session?->isOn() === true,
+            'hidden' => $session?->isHidden() === true,
+            'confirmed' => $session?->isConfirmed() === true,
+            'channel' => (string) $this->broadcast()->channel()?->updated_at?->getTimestamp(),
+            'every' => (int) $this->pollInterval() * 1000,
+        ];
+    }
+
+    private function lockedAtFirst(int $milliseconds): Closure
+    {
+        return fn (Action $action): Action => $action->extraAttributes([
+            'data-live-lock' => $milliseconds,
+            'x-bind:disabled' => '$store.liveConfirm?.locked',
+        ]);
+    }
+
+    private function connectionAlert(): ViewContract
+    {
+        return view('filament.pages.live-broadcast.connection');
+    }
+
+    /**
+     * @return array{shows: string, url: string|null}
+     */
+    private function previewPicture(): array
+    {
+        $shows = match (true) {
+            $this->activeSession() === null => 'empty',
+            $this->viewers() === LiveSession::SHOWN_CARD => 'card',
+            default => 'picture',
+        };
+
+        return [
+            'shows' => $shows,
+            'url' => $shows === 'empty' ? null : route(
+                'filament.'.config('admin.panel.id').'.live-broadcast.preview',
+                $shows === 'card' ? ['shown' => 'card'] : ['t' => now()->getTimestampMs()],
+            ),
+        ];
+    }
+
+    private function studioLink(): HtmlString
+    {
+        return $this->link(__('admin.live_broadcast.studio.open'), self::STUDIO_URL, ['target' => '_blank', 'rel' => 'noopener noreferrer']);
+    }
+
+    private function textWithStudio(string $text): HtmlString
+    {
+        return new HtmlString(e($text).' '.$this->studioLink());
+    }
+
+    private function textWithLink(string $text, string $label, string $url): HtmlString
+    {
+        return new HtmlString(e($text).' '.$this->link($label, $url));
+    }
+
+    /**
+     * @param  array<string, string>  $attributes
+     */
+    private function link(string $label, string $url, array $attributes = []): HtmlString
+    {
+        $attributes = new ComponentAttributeBag(['class' => 'admin-live-link', 'href' => $url] + $attributes);
+
+        return new HtmlString('<a '.$attributes->toHtml().'>'.e($label).'</a>');
     }
 
     private function timeLeft(): ?string
@@ -506,6 +699,11 @@ class LiveBroadcast extends Page
         return $session === null
             ? null
             : gmdate('H:i:s', max(0, (int) now()->diffInSeconds($session->ends_at, false)));
+    }
+
+    private function isPictureLost(): bool
+    {
+        return $this->session()?->reason === LiveSession::REASON_PICTURE_LOST;
     }
 
     private function reason(): ?string
