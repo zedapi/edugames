@@ -181,6 +181,46 @@ test("the fake Laravel names an output the supervisor refuses, and only a test o
   assert.deepEqual(manual.encoders[0].target, testOutput);
 });
 
+test("a live report names a lost picture while it lasts, and nothing when it was hidden", async () => {
+  const rig = setup();
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  await rig.run(3000, {});
+  const last = () => rig.laravel.reports.at(-1);
+  assert.deepEqual([last().shown, last().reason], ["game", null]);
+  await rig.run(3000);
+  assert.deepEqual([last().phase, last().shown, last().reason], ["live", "card", "picture_lost"]);
+  rig.laravel.session = { ...rig.laravel.session, revision: 2, hidden: true };
+  await rig.run(3000);
+  assert.deepEqual([last().shown, last().reason], ["card", null]);
+  rig.laravel.session = { ...rig.laravel.session, revision: 3, hidden: false };
+  await rig.run(5000, {});
+  assert.deepEqual([last().shown, last().reason], ["game", null]);
+});
+
+test("a lost picture does not replace the reason of a restart that is not over", async () => {
+  const rig = setup();
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  await rig.run(1000, {});
+  rig.encoders[0].onExit("output_closed");
+  await rig.run(3000, {});
+  assert.deepEqual([rig.encoders.length, rig.sent.at(-1)], [2, "game"]);
+  await rig.run(3000);
+  assert.equal(rig.sent.at(-1), "card");
+  assert.deepEqual([rig.laravel.reports.at(-1).phase, rig.laravel.reports.at(-1).reason], ["starting", "output_closed"]);
+});
+
+test("a picture that never came back after a resume is named after fifteen seconds", async () => {
+  const rig = setup();
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  await rig.run(12000);
+  assert.equal(rig.laravel.reports.at(-1).reason, null);
+  await rig.run(6000);
+  assert.deepEqual([rig.laravel.reports.at(-1).phase, rig.laravel.reports.at(-1).reason], ["live", "picture_lost"]);
+});
+
 test("a failing output endpoint spends the restart budget", async () => {
   const rig = setup();
   rig.laravel.output = async () => {

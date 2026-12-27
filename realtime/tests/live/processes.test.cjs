@@ -22,6 +22,7 @@ function setup(t, config = {}) {
   const killed = [];
   const events = [];
   let freshAt = null;
+  let gap = null;
   const rig = createStageRig({
     config: { runtimeDir, display: ":97", chromiumPath: "/opt/chrome", stagePort: 3400, noSandbox: false, ...config },
     fs,
@@ -30,6 +31,7 @@ function setup(t, config = {}) {
     log: createLog({ now: clock.now, write() {} }),
     assembler: { reset() {}, push: () => events.push("push") },
     freshAt: () => freshAt,
+    missing: () => gap,
     onCaptureLost: () => events.push("lost"),
     signal: (child, signal) => {
       killed.push(spawn.calls.find((call) => call.child === child).command + ":" + signal);
@@ -43,7 +45,7 @@ function setup(t, config = {}) {
     await settle();
     rig.step();
   };
-  return { runtimeDir, clock, spawn, killed, events, rig, ready, fresh: () => (freshAt = clock.mono()) };
+  return { runtimeDir, clock, spawn, killed, events, rig, ready, fresh: () => (freshAt = clock.mono()), miss: (value) => (gap = value) };
 }
 
 test("the display is closed to the network and each start has a new cookie", async (t) => {
@@ -103,6 +105,37 @@ test("a page that paints no fresh code for long is relaunched", async (t) => {
   clock.pass(1);
   rig.step();
   assert.deepEqual(killed, ["/opt/chrome:SIGKILL"]);
+});
+
+test("a page whose fresh frames never become the game is relaunched, no faster than a silent one", async (t) => {
+  const { rig, clock, killed, ready, fresh, miss, spawn } = setup(t);
+  await ready();
+  const from = clock.mono();
+  const starts = [];
+  const pass = async (ms, missing) => {
+    for (let left = ms; left > 0; left -= 500) {
+      clock.pass(500);
+      fresh();
+      spawn.named("ffmpeg").at(-1).child.stdout.write("x");
+      await settle();
+      miss(missing ? { since: from, until: clock.mono() } : null);
+      const before = spawn.named("chrome").length;
+      rig.step();
+      if (spawn.named("chrome").length > before) starts.push(clock.mono() - from);
+    }
+  };
+  await pass(60000, false);
+  miss({ since: clock.mono() - PAGE_SILENT_MS + 1, until: clock.mono() });
+  rig.step();
+  assert.deepEqual(killed, []);
+  miss({ since: clock.mono() - PAGE_SILENT_MS, until: clock.mono() });
+  rig.step();
+  assert.deepEqual(killed, ["/opt/chrome:SIGKILL"]);
+  await pass(120000, true);
+  assert.deepEqual(
+    starts.map((at, index) => at - (starts[index - 1] || 60000)),
+    [1000, 17000, 19000, 23000, 30000, 30000],
+  );
 });
 
 test("a capture that stops delivering is dropped and started again", async (t) => {

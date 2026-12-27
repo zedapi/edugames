@@ -14,6 +14,7 @@ const { createDirector } = require("./director.cjs");
 const { createEncoder } = require("./encoder.cjs");
 const { createFrameAssembler, createFramePool } = require("./frame-assembler.cjs");
 const { createFramePump } = require("./frame-pump.cjs");
+const { createHoldLog } = require("./hold-log.cjs");
 const { createLaravelClient } = require("./laravel-client.cjs");
 const { createLog } = require("./log.cjs");
 const { createNotify } = require("./notify.cjs");
@@ -73,6 +74,7 @@ async function startSupervisor(options) {
     now,
     mono,
     view: () => broadcast.view(),
+    onHold: createHoldLog({ log, mono }),
     onWritten: (record) => broadcast.noteWritten(record),
   });
   const assembler = createFrameAssembler({ pool, onFrame: pump.accept });
@@ -86,7 +88,17 @@ async function startSupervisor(options) {
     health: () => broadcast.health(),
     preview: () => (broadcast.encoder() ? fs.promises.readFile(previewFile).catch(() => null) : null),
   });
-  const rig = createStageRig({ config, fs, spawn, mono, log, assembler, freshAt: pump.freshAt, onCaptureLost: pump.drop });
+  const rig = createStageRig({
+    config,
+    fs,
+    spawn,
+    mono,
+    log,
+    assembler,
+    freshAt: pump.freshAt,
+    missing: pump.missing,
+    onCaptureLost: pump.drop,
+  });
   broadcast = createBroadcast({
     client: createLaravelClient({ appUrl: config.appUrl, secret: config.secret }),
     config,

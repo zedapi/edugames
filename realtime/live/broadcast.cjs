@@ -2,6 +2,7 @@
 
 const { readKey, readOutputUrl } = require("./output-target.cjs");
 const { IDLE_STATS } = require("./encoder.cjs");
+const { PAGE_SILENT_MS } = require("./stage-rig.cjs");
 
 const POLL_MS = 1000;
 const REPORT_MS = 2000;
@@ -88,13 +89,20 @@ function createBroadcast(options) {
     polling = false;
   }
 
+  function reasonOf(state) {
+    if (state.phase !== "live" || state.mode !== "game") return state.reason;
+    const gap = pump.missing();
+    const lost = pump.holding() || (gap !== null && gap.until - gap.since >= PAGE_SILENT_MS);
+    return lost ? "picture_lost" : null;
+  }
+
   function reportBody(state) {
     const stats = encoder ? encoder.stats() : IDLE_STATS;
     return {
       session_id: state.sessionId,
       revision: state.revision,
       phase: state.phase,
-      reason: state.reason,
+      reason: reasonOf(state),
       shown: pump.shown(),
       first_frame_at: state.firstFrameAt,
       encoder: { ...stats, dropped: stats.dropped + pump.dropped() },

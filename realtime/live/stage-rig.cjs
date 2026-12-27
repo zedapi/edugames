@@ -12,7 +12,7 @@ const KILL_MS = 2000;
 const MAX_DISPLAY_ANSWER = 16;
 
 function createStageRig(options) {
-  const { config, fs, spawn, mono, log, assembler, freshAt, onCaptureLost } = options;
+  const { config, fs, spawn, mono, log, assembler, freshAt, missing, onCaptureLost } = options;
   const kill = options.signal || signalGroup;
   const units = {};
   let wanted = false;
@@ -138,6 +138,11 @@ function createStageRig(options) {
     return mono() - Math.max(moment === null ? start : moment, start) >= limit;
   }
 
+  function pictureMissing() {
+    const gap = missing();
+    return gap !== null && gap.until - Math.max(gap.since, units.browser.upAt) >= PAGE_SILENT_MS;
+  }
+
   return {
     want(value) {
       if (value && !wanted) Object.values(units).forEach((unit) => unit.forgive());
@@ -154,7 +159,8 @@ function createStageRig(options) {
       if (!displayReady) return;
       units.browser.ensure();
       units.capture.ensure();
-      if (units.browser.child && silentSince(freshAt(), units.browser.upAt, PAGE_SILENT_MS)) units.browser.stop("SIGKILL");
+      const pageSilent = silentSince(freshAt(), units.browser.upAt, PAGE_SILENT_MS);
+      if (units.browser.child && (pageSilent || pictureMissing())) units.browser.stop("SIGKILL");
       if (units.capture.child && silentSince(capturedAt, units.capture.upAt, CAPTURE_SILENT_MS)) units.capture.stop("SIGKILL");
     },
     kill() {

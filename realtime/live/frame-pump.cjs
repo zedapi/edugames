@@ -7,22 +7,27 @@ const MAX_AGE_MS = 750;
 const MAX_OWED = 15;
 const MAX_BURST = 4;
 const BUSY_WAIT_MS = 5;
+const CARD_HOLD_MS = 1000;
 const END_SCENE = 4;
 
 function isFresh(code, now) {
   return (((now % 2 ** 32) - code.tick) >>> 0) < MAX_AGE_MS;
 }
 
+function isAlive(code, view, now) {
+  return code.generation === (view.generation & 0xffff) && isFresh(code, now);
+}
+
 function mayShow(code, view, now) {
   if (view.mode === "end" ? code.scene !== END_SCENE : view.mode !== "game") return false;
-  if (code.generation !== (view.generation & 0xffff)) return false;
   if (code.revision !== (view.revision & 0xffff)) return false;
-  return isFresh(code, now);
+  return isAlive(code, view, now);
 }
 
 function createFramePump(options) {
   const { pool, card, now, mono, view } = options;
   const onWritten = options.onWritten || (() => {});
+  const onHold = options.onHold || (() => {});
   let held = null;
   let output = null;
   let startedAt = 0;
@@ -33,26 +38,79 @@ function createFramePump(options) {
   let shown = "card";
   let freshAt = null;
   let waiters = [];
+  let gameOrder = null;
+  let seenOrder = null;
+  let hold = null;
+  let steady = null;
+  let unreadable = false;
+  let missing = null;
 
   function drop() {
     if (held) pool.release(held.slot);
     held = null;
+    unreadable = false;
   }
 
   function accept(slot) {
     drop();
     const code = decodeFrame(slot.bytes);
     if (!code) {
+      unreadable = true;
       pool.release(slot);
       return;
     }
     eraseStrip(slot.bytes);
     held = { slot, code };
-    if (code.generation === (view().generation & 0xffff) && isFresh(code, now())) freshAt = mono();
+    if (isAlive(code, view(), now())) freshAt = mono();
+  }
+
+  function lossCause() {
+    if (!held) return unreadable ? "invalid" : "no_frame";
+    return isFresh(held.code, now()) ? "invalid" : "stale";
+  }
+
+  function endHold(outcome) {
+    if (!hold) return;
+    const ended = hold;
+    hold = null;
+    steady = null;
+    ended.outcome = outcome;
+    onHold(ended);
+  }
+
+  function keepsCard(state, order, allowed) {
+    if (gameOrder === order && !allowed) {
+      hold = { at: mono(), cause: lossCause(), generation: state.generation, relaunches: 0, restarts: 0, outcome: null };
+      onHold(hold);
+      return true;
+    }
+    if (!hold) return false;
+    hold.relaunches = state.generation - hold.generation;
+    if (!allowed && (seenOrder === order || !held || !isAlive(held.code, state, now()))) {
+      if (steady) hold.restarts += 1;
+      steady = null;
+    } else {
+      steady = steady || { since: mono(), frames: 0 };
+      if (mono() - steady.since >= CARD_HOLD_MS && steady.frames >= FPS) {
+        endHold("recovered");
+        return false;
+      }
+      steady.frames += 1;
+    }
+    onHold(hold);
+    return true;
   }
 
   function choose() {
-    if (held && mayShow(held.code, view(), now())) {
+    const state = view();
+    const order = state.mode + ":" + state.revision;
+    const allowed = held !== null && mayShow(held.code, state, now());
+    const kept = keepsCard(state, order, allowed);
+    if (allowed) seenOrder = order;
+    gameOrder = allowed && !kept ? order : null;
+    if (gameOrder || state.mode !== "game") missing = null;
+    else missing = { since: missing ? missing.since : mono(), until: mono() };
+    if (gameOrder) {
       return { shown: "game", end: held.code.scene === END_SCENE, slot: held.slot, bytes: held.slot.bytes };
     }
     return { shown: "card", end: false, slot: null, bytes: card };
@@ -108,6 +166,9 @@ function createFramePump(options) {
   }
 
   function detach() {
+    endHold("closed");
+    gameOrder = null;
+    missing = null;
     output = null;
     busy = false;
     shown = "card";
@@ -141,7 +202,9 @@ function createFramePump(options) {
     shown: () => shown,
     dropped: () => dropped,
     freshAt: () => freshAt,
+    holding: () => hold !== null,
+    missing: () => missing,
   };
 }
 
-module.exports = { FPS, MAX_AGE_MS, MAX_BURST, MAX_OWED, mayShow, createFramePump };
+module.exports = { CARD_HOLD_MS, FPS, MAX_AGE_MS, MAX_BURST, MAX_OWED, mayShow, createFramePump };
