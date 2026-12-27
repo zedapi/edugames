@@ -194,6 +194,14 @@ for (const lesson of ['remainder', 'charts']) {
         expect(await page.locator('.app-shell-main').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
         const tallest = await page.locator('.maths-img').evaluateAll((images) => Math.max(...images.map((image) => image.getBoundingClientRect().height)));
         expect(tallest).toBeLessThanOrEqual((12 / 2.54) * 96);
+        await loadPictures(page);
+        const mistake = await page.locator('#xato .maths-img').evaluate((image) => ({
+            height: image.getBoundingClientRect().height,
+            stretch: Math.abs(image.clientWidth / image.clientHeight - image.naturalWidth / image.naturalHeight),
+        }));
+        expect(mistake.height).toBeGreaterThan((6 / 2.54) * 96);
+        expect(mistake.height).toBeLessThanOrEqual((6.8 / 2.54) * 96 + 0.5);
+        expect(mistake.stretch).toBeLessThan(0.05);
     });
 }
 
@@ -306,6 +314,20 @@ const tabToArticle = async (page) => {
 };
 
 for (const lesson of ['remainder', 'charts']) {
+    test(`${lesson}: the contents list is open on load on a computer`, async ({ page }) => {
+        await open(page, lesson, [1440, 900]);
+
+        expect((await contents(page)).open).toBe(true);
+        await expect(page.locator('.maths-toc a').first()).toBeVisible();
+    });
+
+    test(`${lesson}: the contents list is closed on load on a phone`, async ({ page }) => {
+        await open(page, lesson, [390, 844]);
+
+        expect((await contents(page)).open).toBe(false);
+        await expect(page.locator('.maths-toc a').first()).toBeHidden();
+    });
+
     test(`${lesson}: the contents stand closed under the lead on a phone and open beside the lesson on a computer`, async ({ page }) => {
         await open(page, lesson);
         const narrow = await contents(page);
@@ -333,7 +355,17 @@ for (const lesson of ['remainder', 'charts']) {
 
     test(`${lesson}: paper leaves room to write`, async ({ page }) => {
         await open(page, lesson, [1440, 900]);
+        const freeHeight = () => page.evaluate(() => {
+            const section = document.querySelector('#ozingiz');
+            const last = [...section.children].filter((node) => node.checkVisibility()).at(-1);
+
+            return document.querySelector('#xato h2').getBoundingClientRect().top - last.getBoundingClientRect().bottom
+                - Number.parseFloat(getComputedStyle(document.querySelector('#xato')).marginTop);
+        });
+        expect(Math.abs(await freeHeight())).toBeLessThanOrEqual(1);
         await page.emulateMedia({ media: 'print' });
+        const exercise = await page.locator('.maths-tasks > li').first().evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingBottom));
+        expect(await freeHeight()).toBeGreaterThanOrEqual(exercise - 1);
         const room = await page.evaluate(() => ['.maths-blank', '.maths-tasks > li'].map((selector) => [...document.querySelectorAll(selector)].map((node) => {
             const style = getComputedStyle(node);
 

@@ -78,7 +78,7 @@
                 @endisset
                 <x-maths.picture :picture="$hero['picture']" :pictures="$pictures" :equation="$hero['equation'] ?? []" :caption="$hero['caption']" :first="true" />
                 @if ($needsNumbers($hero['picture']))
-                    <x-maths.numbers :scene="$hero['picture']['scene']" />
+                    <x-maths.numbers :scene="$hero['picture']['scene']" :name="$hero['heading'] ?? $lesson['heading']" />
                 @endif
                 @isset($lesson['note'])
                     <p class="maths-note"><x-maths.text :value="$lesson['note']" /></p>
@@ -104,7 +104,7 @@
                 @isset($faded['picture'])
                     <x-maths.picture :picture="$faded['picture']" :pictures="$pictures" />
                     @if ($needsNumbers($faded['picture']))
-                        <x-maths.numbers :scene="$faded['picture']['scene']" />
+                        <x-maths.numbers :scene="$faded['picture']['scene']" :name="$parts['oxirgi-qadam']" />
                     @endif
                 @endisset
                 <x-maths.steps :steps="$faded['steps']" :pictures="$pictures">
@@ -121,7 +121,7 @@
                 @isset($own['picture'])
                     <x-maths.picture :picture="$own['picture']" :pictures="$pictures" />
                     @if ($needsNumbers($own['picture']))
-                        <x-maths.numbers :scene="$own['picture']['scene']" />
+                        <x-maths.numbers :scene="$own['picture']['scene']" :name="$parts['ozingiz']" />
                     @endif
                 @endisset
                 <x-maths.reveal :label="__('maths.hint')" :text="$own['hint']" />
@@ -145,7 +145,7 @@
                 @isset($mistake['picture'])
                     <x-maths.picture :picture="$mistake['picture']" :pictures="$pictures" />
                     @if ($needsNumbers($mistake['picture']))
-                        <x-maths.numbers :scene="$mistake['picture']['scene']" />
+                        <x-maths.numbers :scene="$mistake['picture']['scene']" :name="$parts['xato']" />
                     @endif
                 @endisset
                 <p class="maths-rule"><x-maths.text :value="$mistake['rule']" /></p>
@@ -162,7 +162,7 @@
                 <p class="maths-try">{{ __('maths.try_first') }}</p>
                 <x-maths.tasks :items="$exercises['items']" :section="$parts['mashqlar']" />
                 @if (isset($exercises['picture']) && $needsNumbers($exercises['picture']))
-                    <x-maths.numbers :scene="$exercises['picture']['scene']" />
+                    <x-maths.numbers :scene="$exercises['picture']['scene']" :name="$parts['mashqlar']" />
                 @endif
             </section>
 
