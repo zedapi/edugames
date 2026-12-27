@@ -132,7 +132,7 @@
                             <x-menu.icon name="thumb-down" class="h-4 w-4 text-gray-400" aria-hidden="true" />
                             {{ number_format($post->dislikes_count) }}
                         </span>
-                        <a href="{{ route('login', ['locale' => app()->getLocale()]) }}" class="font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-300">
+                        <a href="{{ route('games.guest-gate.login', ['locale' => app()->getLocale(), 'path' => route('blog.show', ['locale' => app()->getLocale(), 'slug' => $post->slug], false)]) }}" class="font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-300">
                             {{ __('blog.reaction.sign_in') }}
                         </a>
                     </div>

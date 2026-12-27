@@ -278,7 +278,8 @@ it('removes public signup entry points while registration is closed', function (
 
     $this->get('/uz')
         ->assertOk()
-        ->assertSee('href="http://localhost/uz/login"', false)
+        ->assertSee('href="http://localhost/uz/games/continue/login?path=%2Fuz%2Fmaterials"', false)
+        ->assertDontSee('/uz/games/continue/register', false)
         ->assertDontSee('href="http://localhost/uz/register"', false);
 
     $this->get('/uz/pricing')

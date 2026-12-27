@@ -57,7 +57,7 @@
         'confirmDelete' => __('materials.confirm_delete'),
         'generated' => __('materials.messages.generated'),
     ];
-    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? '/' : '/materials/saved') : '/materials');
+    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? $sharedBackPath : '/materials/saved') : '/materials');
 @endphp
 
 @section('content')

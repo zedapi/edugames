@@ -234,3 +234,17 @@ it('advertises no international method while that rail is unreachable', function
         ->assertSee('alt="Click"', false)
         ->assertSee('alt="Uzcard / Humo"', false);
 });
+
+it('offers the free plan to a guest and the dashboard to a signed-in person', function (): void {
+    $this->seed(PlansSeeder::class);
+    $link = fn (string $label): string => '#href="([^"]+)"[^>]*>\s*<span>'.preg_quote(e($label), '#').'</span>#';
+
+    $guest = (string) $this->get('/uz/pricing')->assertOk()->getContent();
+    expect(preg_match($link(__('pricing.free_cta')), $guest, $matches))->toBe(1)
+        ->and($matches[1])->toBe('/uz/register');
+
+    $member = (string) $this->actingAs(App\Models\User::factory()->create())->get('/uz/pricing')->assertOk()->getContent();
+    expect(preg_match($link(__('home.hero.dashboard_cta')), $member, $matches))->toBe(1)
+        ->and($matches[1])->toBe('/uz/dashboard')
+        ->and($member)->not->toContain('<span>'.__('pricing.free_cta').'</span>');
+});

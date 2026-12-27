@@ -602,7 +602,7 @@
                         <span>{{ __('speed_reading.actions.history') }}</span>
                     </a>
                     @guest
-                        <a class="game-result__action" href="{{ \App\Support\Localization::path('/login') }}" hidden x-bind:hidden="result?.saved !== false">
+                        <a class="game-result__action" href="{{ route('games.guest-gate.login', ['locale' => app()->getLocale(), 'path' => route('games.speed-reading.play', ['locale' => app()->getLocale(), 'passage' => $passage], false)]) }}" hidden x-bind:hidden="result?.saved !== false">
                             <x-menu.icon name="login" aria-hidden="true" />
                             <span>{{ __('auth.sign_in') }}</span>
                         </a>

@@ -5,6 +5,7 @@ namespace App\Services\Search;
 use App\Models\SearchDocument;
 use App\Models\User;
 use App\Support\DatabaseReadiness;
+use App\Support\GameCatalogRoutes;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\SearchText;
@@ -88,15 +89,15 @@ class SearchService
         $layout = $layout === 'blocks' ? 'blocks' : 'flat';
 
         if ($query === null) {
-            return $this->emptyPayload($query, $type, $locale);
+            return $this->emptyPayload($user, $query, $type, $locale);
         }
 
         if (config('search.blob_reads_enabled') && mb_strlen(SearchText::query($query)) < 2) {
-            return $this->emptyPayload($query, $type, $locale);
+            return $this->emptyPayload($user, $query, $type, $locale);
         }
 
         if (! DatabaseReadiness::table('search_documents', 'search_documents')) {
-            return $this->emptyPayload($query, $type, $locale);
+            return $this->emptyPayload($user, $query, $type, $locale);
         }
 
         $resolver = fn (): array => $this->queryLayout($user, $query, $type, $locale, $limit, $page, $layout);
@@ -246,7 +247,11 @@ class SearchService
             'type_label' => __('search.types.'.$document->category, [], $locale),
             'title' => (string) $document->title,
             'description' => (string) ($document->description ?? ''),
-            'url' => $document->category === SearchDocumentIndexer::CATEGORY_PRICING ? (string) preg_replace('~^/[^/]+/pricing(?=#|$)~', '/'.$locale.'/pricing', (string) $document->url) : (string) $document->url,
+            'url' => match (true) {
+                $document->category === SearchDocumentIndexer::CATEGORY_PRICING => (string) preg_replace('~^/[^/]+/pricing(?=[?#]|$)~', '/'.$locale.'/pricing', (string) $document->url),
+                $user === null && $document->category === SearchDocumentIndexer::CATEGORY_GAMES => GameCatalogRoutes::publicPath((string) $document->url, $locale),
+                default => (string) $document->url,
+            },
             'icon' => (string) ($document->icon ?: 'search'),
             'image' => $document->image_url,
             'image_kind' => $document->image_url ? ($document->category === 'library' ? 'cover' : 'thumbnail') : 'placeholder',
@@ -263,7 +268,7 @@ class SearchService
             Log::info('search.zero_results', ['query_hash' => hash('sha256', $logQuery), 'token_count' => count(preg_split('/\s+/', trim($logQuery), -1, PREG_SPLIT_NO_EMPTY)), 'locale' => $locale, 'type' => $type]);
         }
 
-        return ['query' => $query, 'type' => $type, 'locale' => $locale, 'count' => count($results), 'total' => $total, 'totals' => $totals, 'page' => $page, 'has_more' => $type !== 'all' && $page < $lastPage, 'depth_limited' => $type !== 'all' && $total > self::CATEGORY_DEPTH && $page === $lastPage, 'blocks' => $blocks, 'results' => $results, 'groups' => $groups, 'suggestions' => $total === 0 ? $this->suggestions($locale) : []];
+        return ['query' => $query, 'type' => $type, 'locale' => $locale, 'count' => count($results), 'total' => $total, 'totals' => $totals, 'page' => $page, 'has_more' => $type !== 'all' && $page < $lastPage, 'depth_limited' => $type !== 'all' && $total > self::CATEGORY_DEPTH && $page === $lastPage, 'blocks' => $blocks, 'results' => $results, 'groups' => $groups, 'suggestions' => $total === 0 ? $this->suggestions($user, $locale) : []];
     }
 
     /**
@@ -311,7 +316,7 @@ class SearchService
         return 'search:v2:'.$gates.':'.$reader.':'.$locale.':'.$type.':'.$limit.':'.sha1(mb_strtolower($query));
     }
 
-    private function emptyPayload(?string $query, string $type, string $locale): array
+    private function emptyPayload(?User $user, ?string $query, string $type, string $locale): array
     {
         return [
             'query' => $query,
@@ -326,18 +331,18 @@ class SearchService
             'blocks' => [],
             'results' => [],
             'groups' => [],
-            'suggestions' => $this->suggestions($locale),
+            'suggestions' => $this->suggestions($user, $locale),
         ];
     }
 
     /**
      * @return array<int, array{title:string, url:string}>
      */
-    private function suggestions(string $locale): array
+    private function suggestions(?User $user, string $locale): array
     {
         $suggestions = [
             ['title' => __('navigation.games', [], $locale), 'url' => Localization::path('/games', $locale)],
-            ['title' => __('games.online_quiz_title', [], $locale), 'url' => Localization::path('/games/online-quiz', $locale)],
+            ['title' => __('games.online_quiz_title', [], $locale), 'url' => GameCatalogRoutes::path('online_quiz', $locale, $user !== null)],
             ['title' => __('materials.crossword_title', [], $locale), 'url' => Localization::path('/materials/crossword/create', $locale)],
             ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)],
         ];

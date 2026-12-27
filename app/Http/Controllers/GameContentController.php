@@ -17,6 +17,7 @@ use App\Services\Games\ContentFreeze;
 use App\Services\Games\GameBuilderDraftService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameSetQuota;
+use App\Support\GameCatalogRoutes;
 use App\Support\Localization;
 use App\Support\MediaIdentifier;
 use App\Support\QueryParam;
@@ -531,8 +532,6 @@ class GameContentController extends Controller
     {
         return collect((array) config('games.catalog', []))
             ->map(function (array $game, string $key) use ($user): array {
-                $routeName = (string) ($game['route_name'] ?? 'games.index');
-                $guestRouteName = (string) ($game['guest_route_name'] ?? $routeName);
                 $routeParams = [
                     'locale' => app()->getLocale(),
                     ...((array) ($game['route_params'] ?? [])),
@@ -543,8 +542,8 @@ class GameContentController extends Controller
                     'label' => (string) __((string) ($game['label'] ?? 'games.page_title')),
                     'description' => (string) __((string) ($game['description'] ?? 'games.page_subtitle')),
                     'image' => asset((string) ($game['image'] ?? 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp')),
-                    'url' => route($user ? $routeName : $guestRouteName, $routeParams),
-                    'public_url' => route($guestRouteName, $routeParams),
+                    'url' => route(GameCatalogRoutes::routeName($game, $user !== null), $routeParams),
+                    'public_url' => route(GameCatalogRoutes::routeName($game, false), $routeParams),
                     'guest_playable' => ($game['guest_playable'] ?? false) === true,
                 ];
             })
@@ -592,7 +591,7 @@ class GameContentController extends Controller
         $locale = app()->getLocale();
         $links = [
             'free' => ['url' => route('pricing.index', ['locale' => $locale]), 'label' => (string) __('games.hub_faq.pricing_link')],
-            'own_set' => ['url' => route('games.create', ['locale' => $locale]), 'label' => (string) __('games.hub_faq.create_link')],
+            'own_set' => ['url' => route('games.mine', ['locale' => $locale]), 'label' => (string) __('games.hub_faq.create_link')],
         ];
 
         return array_map(

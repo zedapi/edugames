@@ -262,3 +262,137 @@ it('still records the click for the quota gate with no source and with source=ga
     'source game' => ['source=game&'],
     'source game, upper case with spaces' => ['source=+GAME+&'],
 ]);
+
+dataset('gate pages', [
+    'materials' => ['/uz/materials'],
+    'crossword builder' => ['/uz/materials/crossword/create'],
+    'worksheet builder' => ['/uz/materials/worksheet/create'],
+    'topic builder' => ['/uz/materials/topic/create'],
+    'online game' => ['/uz/games/online'],
+    'quiz' => ['/uz/games/online-quiz/live'],
+    'reading catalogue' => ['/uz/games/speed-reading'],
+    'reading passage' => ['/uz/games/speed-reading/0b0f5a52-3c1e-4f0c-9a55-0d6b7f3c2a11'],
+    'blog post' => ['/uz/blog/some-post'],
+]);
+
+it('remembers a clicked page over an older destination and counts no quota click', function (string $path) {
+    guestQuotaConfig();
+
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+    $this->get('/uz/checkout?plan=premium')->assertRedirect('/uz/login');
+
+    expect(session('url.intended'))->toContain('/uz/checkout');
+
+    $experiment = Mockery::mock(app(App\Services\Games\GuestPlayExperiment::class))->makePartial();
+    $experiment->shouldNotReceive('record');
+    app()->instance(App\Services\Games\GuestPlayExperiment::class, $experiment);
+
+    foreach (['register', 'login', 'google'] as $destination) {
+        session()->put('url.intended', 'http://localhost/uz/checkout?plan=premium');
+        session()->save();
+
+        $this->get('/uz/games/continue/'.$destination.'?path='.urlencode($path.'?invite=secret'))->assertRedirect();
+
+        expect(session('url.intended'))->toBe('http://localhost'.$path);
+    }
+})->with('gate pages');
+
+it('keeps an older destination when another site or no known page asks', function (string $site, string $candidate) {
+    session()->put('url.intended', 'http://localhost/uz/checkout?plan=premium');
+    session()->save();
+
+    $this->withHeader('Sec-Fetch-Site', $site)
+        ->get('/uz/games/continue/register?path='.urlencode($candidate))
+        ->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/checkout?plan=premium');
+})->with([
+    'another site' => ['cross-site', '/uz/materials'],
+    'a sibling host' => ['same-site', '/uz/materials'],
+    'a foreign address' => ['same-origin', 'https://evil.example/uz/materials'],
+    'a protocol-relative address' => ['same-origin', '//evil.example/uz/materials'],
+    'a saved material' => ['same-origin', '/uz/materials/saved'],
+    'a builder nobody links' => ['same-origin', '/uz/materials/presentation/create'],
+    'the reading history' => ['same-origin', '/uz/games/speed-reading/history'],
+    'a watched room' => ['same-origin', '/uz/games/online/watch'],
+    'the blog index' => ['same-origin', '/uz/blog'],
+]);
+
+it('keeps a stored invitation or payment page when a page control opens the gate', function (string $stored) {
+    config()->set('organizations.enabled', true);
+    $this->get($stored)->assertRedirect('/uz/login');
+
+    $this->get('/uz/games/continue/register?path=%2Fuz%2Fmaterials')->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost'.$stored);
+
+    $this->get('/uz/games/continue/register?path=%2Fuz%2Fgames%2Fflags')->assertRedirect('http://localhost/uz/register');
+
+    expect(session('url.intended'))->toBe('http://localhost/uz/games/flags');
+})->with([
+    'an organization invitation' => ['/uz/organizations/join/'.str_repeat('a', 48)],
+    'a payment result' => ['/uz/payments/return/click?intent=01abc'],
+]);
+
+it('sends a signed-in visitor of a stale page straight to the clicked page', function (string $destination, string $target) {
+    guestQuotaConfig();
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+    $this->actingAs(App\Models\User::factory()->create());
+    Illuminate\Support\Facades\Redis::spy();
+
+    foreach (['/uz/materials/crossword/create', '/uz/games/flags'] as $page) {
+        $this->get('/uz/games/continue/'.$destination.'?path='.urlencode($page))
+            ->assertRedirect('http://localhost'.$page)
+            ->assertCookieMissing('locale');
+
+        expect(session()->has('url.intended'))->toBeFalse();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy');
+
+    $this->get('/uz/games/continue/'.$destination.'?path=%2Fuz%2Fdashboard')->assertRedirect($target);
+})->with('gate destinations');
+
+it('writes nothing for a page the browser only prefetches', function (string $header, string $value) {
+    guestQuotaConfig();
+    $this->withHeader('User-Agent', 'Pest Test Browser')->get('/uz/games/flags')->assertOk();
+    Illuminate\Support\Facades\Redis::spy();
+
+    foreach (['%2Fuz%2Fmaterials', '%2Fuz%2Fgames%2Fflags'] as $path) {
+        $this->get('/uz/games/continue/register?path='.$path, [$header => $value])
+            ->assertRedirect('http://localhost/uz/register');
+
+        expect(session()->has('url.intended'))->toBeFalse();
+    }
+
+    Illuminate\Support\Facades\Redis::shouldNotHaveReceived('hIncrBy');
+})->with([
+    'current header' => ['Sec-Purpose', 'prefetch;prerender'],
+    'older header' => ['Purpose', 'Prefetch'],
+]);
+
+it('sends a crowded address on to the plain page instead of a refusal', function (string $destination) {
+    $gate = '/ru/games/continue/'.$destination;
+    $target = 'http://localhost/ru/'.$destination;
+
+    for ($click = 1; $click < 60; $click++) {
+        $this->get($gate)->assertRedirect($target);
+    }
+
+    $this->get($gate.'?path=%2Fru%2Fmaterials')->assertRedirect($target);
+    expect(session()->pull('url.intended'))->toBe('http://localhost/ru/materials');
+    session()->save();
+
+    $this->get($gate.'?path=%2Fru%2Fmaterials')->assertRedirect($target);
+    expect(session()->has('url.intended'))->toBeFalse();
+
+    $this->get($target)->assertOk();
+})->with(['register', 'login']);
+
+it('still refuses a crowded address at the Google gate', function () {
+    for ($click = 1; $click <= 60; $click++) {
+        $this->get('/uz/games/continue/google')->assertRedirect();
+    }
+
+    $this->get('/uz/games/continue/google')->assertStatus(429);
+});

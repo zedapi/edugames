@@ -36,6 +36,18 @@ class ReturnableGamePath
 
     public const LIBRARY_ROUTES = ['library.read', 'library.show'];
 
+    public const PAGE_ROUTES = [
+        'materials.index',
+        'materials.crossword.create',
+        'materials.worksheet.create',
+        'materials.topic.create',
+        'games.online',
+        'games.online-quiz.live',
+        'games.speed-reading.hub',
+        'games.speed-reading.play',
+        'blog.show',
+    ];
+
     /**
      * @param  list<string>  $alsoReturnable
      * @return array{path: string, route: string, parameters: array<string, mixed>}|null

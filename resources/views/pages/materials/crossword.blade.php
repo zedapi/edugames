@@ -30,7 +30,7 @@
         'aiWaitEnded' => __('materials.errors.ai_wait_ended'),
         'savedTitle' => __('materials.saved_title'),
     ];
-    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? '/' : '/materials/saved') : '/materials');
+    $backUrl = Localization::path($mode === 'view' ? ($sharedView ? $sharedBackPath : '/materials/saved') : '/materials');
 @endphp
 
 @section('content')

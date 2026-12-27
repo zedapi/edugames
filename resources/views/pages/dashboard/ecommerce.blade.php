@@ -132,7 +132,7 @@
                             </div>
                         @endif
                     @elseif ($dashboardUpgradePlanName)
-                        <a href="{{ Localization::path('/pricing') }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:w-auto">
+                        <a href="{{ Localization::path('/pricing#plan-'.$dashboardUpgradePlanCode) }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:w-auto">
                             <x-menu.icon name="trending-up" class="h-4 w-4" aria-hidden="true" />
                             {{ __('dashboard.upgrade_to', ['plan' => $dashboardUpgradePlanName]) }}
                         </a>

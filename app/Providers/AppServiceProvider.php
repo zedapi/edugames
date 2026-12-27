@@ -76,6 +76,7 @@ use App\Services\Media\CdnTimeBudget;
 use App\Support\ApiResponse;
 use App\Support\BannedAccounts;
 use App\Support\GuestBinding;
+use App\Support\Localization;
 use App\Support\RequestCountry;
 use App\Support\SchedulerHeartbeat;
 use Illuminate\Auth\Events\Login;
@@ -574,7 +575,19 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('games.play', function (Request $request) {
-            return $this->playSurfaceLimits($request, 'games.play|'.$this->playRouteKey($request));
+            $limits = $this->playSurfaceLimits($request, 'games.play|'.$this->playRouteKey($request));
+            $signInPage = match ($request->route()?->getName()) {
+                'games.guest-gate.register' => '/register',
+                'games.guest-gate.login' => '/login',
+                default => null,
+            };
+
+            return $signInPage === null ? $limits : array_map(
+                fn (Limit $limit): Limit => $limit->response(
+                    fn (Request $request) => redirect()->to(Localization::path($signInPage, (string) $request->route('locale'))),
+                ),
+                $limits,
+            );
         });
 
         RateLimiter::for('games.online.token', function (Request $request) {

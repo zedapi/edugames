@@ -110,3 +110,13 @@ it('names an unlimited allowance on the dashboard with the pricing card wording 
     'de' => ['de', 'Unbegrenzt'],
     'es' => ['es', 'Ilimitado'],
 ]);
+
+it('opens the pricing page at the plan its upgrade button names', function (): void {
+    $user = User::factory()->create(['locale' => 'uz']);
+    app(FreeSubscriptionService::class)->ensure($user);
+
+    $html = (string) $this->actingAs($user)->get('/uz/dashboard')->assertOk()->getContent();
+
+    expect($html)->toMatch('#<a href="/uz/pricing\#plan-plus"[^>]*>(?:(?!</a>).)*'.preg_quote(e(__('dashboard.upgrade_to', ['plan' => 'PLUS'])), '#').'#s');
+    $this->get('/uz/pricing')->assertOk()->assertSee('id="plan-plus"', false);
+});
