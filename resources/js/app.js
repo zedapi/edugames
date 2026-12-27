@@ -2568,6 +2568,8 @@ window.headerSearchLayer = () => ({
     },
 });
 
+const LEAST_PANEL_HEIGHT = 200;
+
 window.headerGlobalSearch = (config = {}) => ({
     idBase: typeof config.id === 'string' && config.id.trim() !== '' ? config.id.trim() : 'global-search',
     query: '',
@@ -2759,8 +2761,33 @@ window.headerGlobalSearch = (config = {}) => ({
             Math.round(Number.isFinite(configuredGap) && configuredGap > 0 ? configuredGap : 16),
         );
     },
+    roomBelowInput() {
+        const viewport = window.visualViewport;
+        const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+        const bars = [...document.querySelectorAll('.mobile-bottom-nav, #cookieConsentBanner')]
+            .map((bar) => bar.getBoundingClientRect())
+            .filter((box) => box.height > 0)
+            .map((box) => box.top);
+
+        return Math.round(Math.min(visibleBottom, ...bars) - this.$refs.input.getBoundingClientRect().bottom - 16);
+    },
+    makeRoom() {
+        if (config.fitsPage && this.roomBelowInput() < LEAST_PANEL_HEIGHT) {
+            this.$root.scrollIntoView({ block: 'start' });
+        }
+    },
     syncPanelPosition() {
         if (typeof window === 'undefined') {
+            return;
+        }
+
+        if (config.fitsPage) {
+            if (this.$refs?.input) {
+                this.panelStyle = {
+                    '--header-search-panel-max-height': `${Math.max(this.roomBelowInput(), LEAST_PANEL_HEIGHT)}px`,
+                };
+            }
+
             return;
         }
 
@@ -3086,6 +3113,7 @@ window.headerGlobalSearch = (config = {}) => ({
         this.activeIndex = -1;
     },
     handleInput() {
+        this.makeRoom();
         this.dismissed = false;
         this.activeIndex = -1;
         this.error = '';
