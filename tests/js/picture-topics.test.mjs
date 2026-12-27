@@ -7,6 +7,8 @@ import { TOPICS } from '../../scripts/picture-sets/topics.mjs';
 
 const WORDS = { daftar: 'notebook', kitob: 'book', koptok: 'ball', qalam: 'pencil', olma: 'apple', banan: 'banana' };
 
+const RUN_ON = /\d\s*\.\s*\d|\d(?::\s*|\s*:(?! ))\d/;
+
 const numbers = (prompt) => prompt.match(/\d+/g).map(Number);
 const pictured = (prompt, thing) => {
     const named = Object.keys(WORDS).filter((word) => prompt.toLowerCase().includes(word)).map((word) => WORDS[word]);
@@ -159,7 +161,7 @@ const SOLVERS = {
         return { scene: [thing, all, each], answer };
     },
     corner(prompt) {
-        const [, all, by, told] = prompt.match(/^(\d+) : (\d+)(?: = \d+ \(qold\. \?\))?\. (.+)$/);
+        const [, all, by, told] = prompt.match(/^(\d+) : (\d+)(?: misolida| = \d+ \(qold\. \?\)\.) (.+)$/);
         const steps = division(Number(all), Number(by));
         const found = (test) => {
             const i = steps.findIndex(test);
@@ -167,8 +169,8 @@ const SOLVERS = {
             return i;
         };
         const slot = (kind, i, done = i + 1) => ({ scene: [Number(all), Number(by), done, `${kind}${i}`], answer: steps[i][kind] });
-        if (/o'rtadagi/.test(told)) {
-            assert.equal(steps.length, 3, prompt);
+        if (/ikkinchi raqamini toping/.test(told)) {
+            assert.equal(steps.length, 2, prompt);
             return slot('q', 1, steps.length);
         }
         if (/yozdik\./.test(told)) {
@@ -215,6 +217,20 @@ const hiddenSlot = ([kind, ...args]) => {
 };
 
 describe('picture topic sets', () => {
+    it('never lets punctuation run two numbers of a prompt together', () => {
+        for (const merged of ['26 : 7. 21 dan', '9 + 6: 10 ni', '8 :2', '735 : 5.23']) {
+            assert.match(merged, RUN_ON);
+        }
+        for (const clear of ['26 : 7 misolida 21 dan', '21 : 5 = 4 (qold. ?). 20 dan', '6 ni 10 ga']) {
+            assert.doesNotMatch(clear, RUN_ON);
+        }
+
+        const prompts = TOPICS.flatMap(({ source }) => JSON.parse(readFileSync(resolve(`database/official-sets/uz/${source}.json`), 'utf8')).questions.map(({ prompt }) => prompt.replaceAll('\u00a0', ' ')));
+
+        assert.equal(prompts.length, 80);
+        assert.deepEqual(prompts.filter((prompt) => RUN_ON.test(prompt)), []);
+    });
+
     it('answers every question as its text says and draws the same numbers', () => {
         let computed = 0;
         let hidden = 0;

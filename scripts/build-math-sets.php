@@ -320,7 +320,7 @@ function mathSetWithinTenQuestion(string $prompt, int $value, int $otherOperatio
     ]), 10));
 }
 
-function mathSetSum(Randomizer $random, int $left, string $operator, int $right, ?int $highest = null): ?array
+function mathSetSum(int $left, string $operator, int $right, ?int $highest = null): ?array
 {
     $plus = $operator === MATH_SET_PLUS;
     $value = $plus ? $left + $right : $left - $right;
@@ -439,13 +439,13 @@ function mathSetCrossTen(Randomizer $random, string $operator): ?array
         $left = $random->getInt(2, 9);
         $right = $random->getInt(2, 9);
 
-        return $left + $right >= 11 ? mathSetSum($random, $left, $operator, $right, 20) : null;
+        return $left + $right >= 11 ? mathSetSum($left, $operator, $right, 20) : null;
     }
 
     $left = $random->getInt(11, 18);
     $right = $random->getInt(2, 9);
 
-    return $left % 10 < $right ? mathSetSum($random, $left, $operator, $right, 20) : null;
+    return $left % 10 < $right ? mathSetSum($left, $operator, $right, 20) : null;
 }
 
 function mathSetTwoDigit(Randomizer $random, string $operator, bool $crossing): ?array
@@ -459,7 +459,7 @@ function mathSetTwoDigit(Randomizer $random, string $operator, bool $crossing): 
         $fits = $left > $right && ($left % 10 < $right % 10) === $crossing;
     }
 
-    return $fits ? mathSetSum($random, $left, $operator, $right) : null;
+    return $fits ? mathSetSum($left, $operator, $right) : null;
 }
 
 function mathSetThreeDigit(Randomizer $random, string $operator): ?array
@@ -468,7 +468,7 @@ function mathSetThreeDigit(Randomizer $random, string $operator): ?array
     $right = $random->getInt(100, 999);
     $fits = $operator === MATH_SET_PLUS ? $left + $right <= 999 : $left - $right >= 10;
 
-    return $fits ? mathSetSum($random, $left, $operator, $right) : null;
+    return $fits ? mathSetSum($left, $operator, $right) : null;
 }
 
 function mathSetManyDigit(Randomizer $random, string $operator): ?array
@@ -478,7 +478,7 @@ function mathSetManyDigit(Randomizer $random, string $operator): ?array
     $right = $size();
     $fits = $operator === MATH_SET_PLUS ? $left + $right <= 99999 : $left - $right >= 100;
 
-    return $fits ? mathSetSum($random, $left, $operator, $right) : null;
+    return $fits ? mathSetSum($left, $operator, $right) : null;
 }
 
 function mathSetPickOne(Randomizer $random, array $values): mixed

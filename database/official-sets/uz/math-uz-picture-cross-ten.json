@@ -22,7 +22,7 @@
       "correct_option": 3
     },
     {
-      "prompt": "14 − 6: avval 4 ni ayirib, 10 ga keldik. Yana nechta ayiramiz?",
+      "prompt": "14 − 6 misolida avval 4 ni ayirib, 10 ga keldik. Yana nechta ayiramiz?",
       "image": "pictures/math-uz-cross-ten-02.webp",
       "options": [
         "4",
@@ -110,7 +110,7 @@
       "correct_option": 3
     },
     {
-      "prompt": "8 + 7: 7 dan 2 tasi 10 ni to'ldirdi. 7 dan nechtasi qoldi?",
+      "prompt": "8 + 7 misolida 7 dan 2 tasi 10 ni to'ldirdi. 7 dan nechtasi qoldi?",
       "image": "pictures/math-uz-cross-ten-10.webp",
       "options": [
         "5",
@@ -143,7 +143,7 @@
       "correct_option": 2
     },
     {
-      "prompt": "9 + 6: 10 ni to'ldirish uchun 6 dan nechtasini olamiz?",
+      "prompt": "9 + 6 misolida 10 ni to'ldirish uchun 6 dan nechtasini olamiz?",
       "image": "pictures/math-uz-cross-ten-13.webp",
       "options": [
         "5",

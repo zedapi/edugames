@@ -165,20 +165,26 @@ export const topicScenes = ({ INK, OBJECTS, box, cross, text, thing }) => {
 
         jumps: (step, count, rest, hide) => {
             const max = step * (count + 1);
-            const at = (value) => 34 + (value * 412) / max;
-            const pitch = at(step) - at(0);
-            const size = Math.max(34, Math.min(44, Math.floor((pitch - 10) / 1.22)));
+            const right = (size) => 468 - wide(max, size) / 2;
+            const spacing = (size) => ((right(size) - 30) * step) / max;
+            let size = 58;
+            while (size > 34 && spacing(size) < wide(max, size) + (rest ? 18 : 10)) {
+                size -= 1;
+            }
+            const at = (value) => 30 + (value * (right(size) - 30)) / max;
+            const pitch = spacing(size);
+            const over = pitch >= 72 ? Math.min(54, Math.floor((pitch - (rest ? 24 : 8)) / wide(`+${step}`, 1))) : 54;
             const y = rest ? 182 : 196;
             const last = step * count;
             const secret = hide === 'end' || hide === 'last';
             const labels = Array.from({ length: count + 2 }, (_, i) => i * step).map((value) => slot(value === last ? 'end' : `at${value}`, value === last && secret
-                ? hidden(at(value), y + 42, size * 1.1, size * 1.1, size)
+                ? hidden(at(value), y + 42, size * 1.1, Math.min(size * 1.1, 50), size)
                 : text(at(value), y + 42, value, size))).join('');
             const h = rest ? 56 : 80;
             const arcs = Array.from({ length: count }, (_, i) => {
                 const [a, b] = [at(i * step), at((i + 1) * step)];
                 const labelled = pitch >= 72 || i === 0 || i === count - 1;
-                return arc(a, b, y - 10, h, BLUE) + (labelled ? text((a + b) / 2, y - 10 - h - 30, `+${step}`, 44, BLUE) : '');
+                return arc(a, b, y - 10, h, BLUE) + (labelled ? text((a + b) / 2, y - 10 - h - 30, `+${step}`, over, BLUE) : '');
             }).join('');
             let extra = '';
             if (rest) {
@@ -188,11 +194,11 @@ export const topicScenes = ({ INK, OBJECTS, box, cross, text, thing }) => {
                 const x = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, at(end)));
                 const middle = (at(last) + at(end)) / 2;
                 extra = arc(at(last), at(end), y - 10, 102, ORANGE)
-                    + slot('rest', hide === 'rest' ? hidden(middle, y - 142, 50, 52, 44) : text(middle, y - 142, `+${rest}`, 44, ORANGE))
+                    + slot('rest', hide === 'rest' ? hidden(middle, y - 142, 56, 54, 50) : text(middle, y - 142, `+${rest}`, 54, ORANGE))
                     + line(`M${at(end)} ${y - 15}V${y + 16}L${x} ${y + 32}V${y + 64}`, ORANGE, 5)
-                    + text(x, y + 90, end, 44, ORANGE);
+                    + text(x, y + 86, end, 52, ORANGE);
             }
-            return box(10, 10, 460, 280, '#ffffffd9') + ruler(at, 0, max, y, (value) => value % step === 0, max > 30 ? 2 : 3) + arcs + extra + labels;
+            return box(4, 10, 472, 280, '#ffffffd9') + ruler(at, 0, max, y, (value) => value % step === 0, max > 30 ? 2 : 3) + arcs + extra + labels;
         },
 
         packs: (name, made, each, rest) => {
@@ -233,8 +239,8 @@ export const topicScenes = ({ INK, OBJECTS, box, cross, text, thing }) => {
                 quotient[Number(hide.slice(1))] = '?';
             }
             const lines = Math.max(2, rows.length);
-            const pitch = Math.min(64, 280 / lines);
-            const size = Math.max(38, Math.min(50, Math.round(pitch * 0.98)));
+            const pitch = Math.min(96, 290 / lines);
+            const size = Math.min(74, Math.round(pitch * 1.14));
             const cw = size * 0.72;
             const tall = Math.min(size * 1.12, pitch - 4);
             const digits = String(all).length;

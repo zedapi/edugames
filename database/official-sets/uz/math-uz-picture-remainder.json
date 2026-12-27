@@ -11,7 +11,7 @@
   "level": "medium",
   "questions": [
     {
-      "prompt": "26 : 7. 21 dan 26 gacha nechta qoldi?",
+      "prompt": "26 : 7 misolida 21 dan 26 gacha nechta qoldi?",
       "image": "pictures/math-uz-remainder-01.webp",
       "options": [
         "5",
@@ -55,7 +55,7 @@
       "correct_option": 0
     },
     {
-      "prompt": "17 : 5. 5 tadan sanaymiz. 17 dan oshmay qaysi songacha yetamiz?",
+      "prompt": "17 : 5 misolida 5 tadan sanaymiz. 17 dan oshmay qaysi songacha yetamiz?",
       "image": "pictures/math-uz-remainder-05.webp",
       "options": [
         "10",
@@ -176,7 +176,7 @@
       "correct_option": 1
     },
     {
-      "prompt": "17 : 5. 15 dan 17 gacha nechta qoldi?",
+      "prompt": "17 : 5 misolida 15 dan 17 gacha nechta qoldi?",
       "image": "pictures/math-uz-remainder-16.webp",
       "options": [
         "5",
@@ -187,7 +187,7 @@
       "correct_option": 3
     },
     {
-      "prompt": "23 : 4. 4 tadan sanaymiz. 23 dan oshmay qaysi songacha yetamiz?",
+      "prompt": "23 : 4 misolida 4 tadan sanaymiz. 23 dan oshmay qaysi songacha yetamiz?",
       "image": "pictures/math-uz-remainder-17.webp",
       "options": [
         "24",
@@ -209,7 +209,7 @@
       "correct_option": 0
     },
     {
-      "prompt": "26 : 7. 7 tadan sanaymiz. 26 dan oshmay qaysi songacha yetamiz?",
+      "prompt": "26 : 7 misolida 7 tadan sanaymiz. 26 dan oshmay qaysi songacha yetamiz?",
       "image": "pictures/math-uz-remainder-19.webp",
       "options": [
         "28",
