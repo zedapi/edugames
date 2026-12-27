@@ -1,11 +1,29 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { gamePages, openGame } from './support/game-pages.mjs';
+import { ROOT } from './support/play-page.mjs';
 
 const WINDOW = '#finishModal';
 const PANEL = '#viewControlsPanel';
 const CELL = 'button.zk-value-cell:not(.used)';
 const SIZES = [[320, 480], [320, 568], [375, 667], [390, 844], [740, 360], [1366, 641], [1366, 768]];
 const SIX = [10000, 700, 400, 100, 0, -500].map((score, index) => ({ name: `${index + 1}-jamoa Buyuk ipak yo'lining bilimdonlari`.slice(0, 40), score }));
+
+const SETS = path.join(ROOT, 'database/official-sets');
+const WALK = JSON.parse(readFileSync(path.join(SETS, 'uz/math-uz-picture-board-time.json'), 'utf8')).questions[4];
+const PICTURE = `data:image/webp;base64,${readFileSync(path.join(SETS, WALK.image)).toString('base64')}`;
+const LETTERS = "Bolalar soat o'n birda sayrdan qaytib kelishdi. ".repeat(6);
+const QUESTION_SIZES = [
+    { size: [1920, 1080], caption: 255, answer: 239 },
+    { size: [1440, 900], caption: 170, answer: 175 },
+    { size: [1366, 641], caption: 160, answer: 165 },
+    { size: [1280, 720], caption: 150, answer: 150 },
+    { size: [1024, 768], caption: 93, answer: 130 },
+    { size: [768, 1024], caption: 80, answer: 85 },
+    { size: [390, 844], caption: 45, answer: 45 },
+    { size: [360, 640], caption: 45, answer: 42 },
+];
 
 const open = (page, options = {}) => openGame(page, { game: 'jeopardy', answer: { '/plays': { ok: true } }, ...options });
 
@@ -216,4 +234,120 @@ test('jeopardy moves the pressed tile and the pressed verdict', async ({ page })
     await answer(page, false);
 
     expect(await page.evaluate(() => window.pressed)).toEqual(['zk-value-cell', 'markCorrectBtn', 'zk-value-cell', 'markWrongBtn']);
+});
+
+const askQuestion = async (page, size, question, theme = 'light') => {
+    await open(page, {
+        size,
+        theme,
+        edit: (html) => {
+            const at = html.indexOf('</script>', html.search(/window\.ZAKOVAT_GAME\s*=/)) + '</script>'.length;
+
+            return `${html.slice(0, at)}<script nonce="">Object.assign(window.ZAKOVAT_GAME.questions[0], ${JSON.stringify(question).replace(/</g, '\\u003c')})</script>${html.slice(at)}`;
+        },
+    });
+    await page.locator(CELL).first().click();
+    await expect(page.locator('#revealAnswerBtn')).toBeVisible();
+    await page.waitForTimeout(300);
+};
+
+const pictureQuestion = (caption, answer) => ({ type: 'image', content: '', imageUrl: PICTURE, caption, answer });
+
+const showAnswer = async (page) => {
+    await page.locator('#revealAnswerBtn').click();
+    await expect(page.locator('#answerBlock')).toBeVisible();
+    await page.waitForTimeout(100);
+};
+
+const questionCard = (page) => page.locator('#questionModal .zk-modal-card').evaluate((card) => {
+    const height = (selector) => card.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+
+    return { hidden: card.scrollHeight - card.clientHeight, card: card.getBoundingClientRect().height, box: height('.zk-question-content'), picture: height('.zk-question-content img') };
+});
+
+const backdrop = (page) => page.locator('.zk-modal-actions-question').evaluate((row) => getComputedStyle(row, '::before').opacity);
+
+const lineCount = (locator) => locator.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const tops = [...range.getClientRects()].map(({ top }) => top).sort((a, b) => a - b);
+
+    return tops.filter((top, index) => index === 0 || top - tops[index - 1] > 8).length;
+});
+
+for (const { size, caption, answer: letters } of QUESTION_SIZES) {
+    test(`jeopardy shows a picture question and its verdict whole at ${size.join('x')}`, async ({ page }) => {
+        const twoLines = pictureQuestion(LETTERS.slice(0, caption).trim(), LETTERS.slice(0, letters).trim());
+
+        for (const [question, lines] of [[pictureQuestion(WALK.prompt, WALK.answer), 0], [twoLines, 2]]) {
+            await askQuestion(page, size, question);
+            const before = await questionCard(page);
+
+            expect(before.hidden).toBeLessThanOrEqual(0);
+            expect(before.picture).toBeGreaterThanOrEqual(160);
+
+            for (const target of ['#modalQuestionContent img', '#modalCaption', '#revealAnswerBtn']) {
+                expect(await free(page.locator(target)), target).toBe(true);
+            }
+
+            await showAnswer(page);
+            const after = await questionCard(page);
+
+            expect(after.hidden).toBeLessThanOrEqual(0);
+            expect(Math.abs(after.picture - before.picture)).toBeLessThan(1);
+
+            for (const target of ['#modalQuestionContent img', '#modalCaption', '#answerBlock', '#markCorrectBtn', '#markWrongBtn']) {
+                expect(await free(page.locator(target)), target).toBe(true);
+            }
+
+            if (lines > 0) {
+                expect(await lineCount(page.locator('#modalCaption'))).toBe(lines);
+                expect(await lineCount(page.locator('#modalAnswerText'))).toBe(lines);
+            }
+
+            await page.unrouteAll();
+        }
+    });
+}
+
+test('jeopardy keeps the buttons in sight when the longest texts make the card scroll', async ({ page }) => {
+    const long = LETTERS.slice(0, 255);
+
+    for (const question of [pictureQuestion(long, long), { type: 'text', content: LETTERS.repeat(2).slice(0, 400), caption: '', answer: long }]) {
+        await askQuestion(page, [360, 640], question);
+        expect((await questionCard(page)).hidden).toBeGreaterThan(0);
+        expect(await free(page.locator('#revealAnswerBtn'))).toBe(true);
+        await showAnswer(page);
+        expect(await free(page.locator('#markCorrectBtn'))).toBe(true);
+        expect(await free(page.locator('#markWrongBtn'))).toBe(true);
+        expect(await backdrop(page)).toBe('1');
+        await page.locator('#questionModal .zk-modal-card').evaluate((card) => card.scrollTo(0, card.scrollHeight));
+        expect(await page.evaluate(() => document.querySelector('#answerBlock').getBoundingClientRect().bottom <= document.querySelector('#markCorrectBtn').getBoundingClientRect().top)).toBe(true);
+        await page.unrouteAll();
+    }
+
+    await askQuestion(page, [360, 640], pictureQuestion(WALK.prompt, WALK.answer));
+    await showAnswer(page);
+    expect(await backdrop(page)).toBe('0');
+});
+
+test('jeopardy lays a text question out as before', async ({ page }) => {
+    for (const { size, box, card, answered } of [
+        { size: [1440, 900], box: 300, card: 508, answered: 587 },
+        { size: [1366, 641], box: 218, card: 423, answered: 502 },
+        { size: [390, 844], box: 287, card: 513, answered: 582 },
+    ]) {
+        await askQuestion(page, size, { type: 'text', content: WALK.prompt, caption: '', answer: WALK.answer });
+        const before = await questionCard(page);
+
+        await showAnswer(page);
+        const after = await questionCard(page);
+
+        for (const [measured, expected] of [[before.box, box], [before.card, card], [after.box, box], [after.card, answered]]) {
+            expect(Math.abs(measured - expected), size.join('x')).toBeLessThanOrEqual(2);
+        }
+
+        expect(await page.evaluate(() => Math.round(document.querySelector('#markCorrectBtn').getBoundingClientRect().top - document.querySelector('#answerBlock').getBoundingClientRect().bottom))).toBe(14);
+        await page.unrouteAll();
+    }
 });

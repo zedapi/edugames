@@ -1060,6 +1060,56 @@ body.zk-security-lock .zk-team-list-stage {
   justify-content: center;
 }
 
+.zk-modal-card:where(:has(> .zk-question-content > img)) {
+  display: flex;
+  flex-direction: column;
+}
+
+.zk-modal-card:where(:has(> .zk-question-content > img)) > * {
+  flex-shrink: 0;
+}
+
+.zk-question-content:where(:has(> img)) {
+  flex-shrink: 1;
+  min-height: clamp(188px, 34dvh, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.zk-question-content > img {
+  min-height: 0;
+  max-height: clamp(160px, calc(94dvh - 380px - 2.8vw), 620px);
+}
+
+.zk-modal-actions-question:where(:has(> .zk-btn:not([hidden]))),
+.zk-answer-wrap:where(:has(> .zk-btn:not([hidden]))) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.zk-modal-actions-question:where(:has(> .zk-btn:not([hidden])))::before,
+.zk-answer-wrap:where(:has(> .zk-btn:not([hidden])))::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px 0 -14px;
+  background: linear-gradient(90deg, #0c2c6c, #0d2f74);
+  mask-image: linear-gradient(transparent, #000 12px);
+  opacity: 0;
+  animation: zkBackdropWhileScrolling 1ms linear both;
+  animation-timeline: scroll(nearest);
+}
+
+@keyframes zkBackdropWhileScrolling {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
 .zk-modal-card-confirm {
   width: min(100%, 420px);
   text-align: left;
