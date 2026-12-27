@@ -3,9 +3,10 @@
 namespace App\Services\Live;
 
 use App\Models\LiveSession;
-use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
@@ -13,13 +14,11 @@ class LiveSupervisorClient
 {
     public const SECRET_HEADER = 'X-Live-Secret';
 
-    private const CONTROL_HEADER = 'X-Live-Control';
-
-    private const CONTROL_MESSAGE = 'live-control:v1';
-
-    private const SECRET_MIN_LENGTH = 32;
+    private const VERSION = 2;
 
     private const TIMEOUT_SECONDS = 0.7;
+
+    private const STATE_TIMEOUT_SECONDS = 1.5;
 
     private const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -49,70 +48,84 @@ class LiveSupervisorClient
      */
     public function control(LiveSession $session): ?array
     {
-        $request = $this->request();
+        $reply = $this->call('POST', '/control', self::TIMEOUT_SECONDS, ['session' => $session->order()]);
 
-        if ($request === null) {
+        if ($reply === null || ! $reply->ok() || $reply->json('applied') !== true || $reply->json('revision') !== $session->revision) {
             return null;
         }
 
-        try {
-            $response = $request->asJson()->acceptJson()->post('/control', [
-                'session_id' => $session->id,
-                'revision' => $session->revision,
-                'desired' => $session->desired,
-                'hidden' => $session->isHidden(),
-            ]);
-        } catch (Throwable) {
-            return null;
-        }
+        $shown = $reply->json('shown');
 
-        if (! $response->ok() || $response->json('applied') !== true) {
-            return null;
-        }
-
-        $shown = $response->json('shown');
-
-        return ['shown' => in_array($shown, [LiveSession::SHOWN_GAME, LiveSession::SHOWN_CARD], true) ? $shown : null];
+        return ['shown' => in_array($shown, LiveSession::SHOWN, true) ? $shown : null];
     }
 
     public function preview(): ?string
     {
-        $request = $this->request();
+        $reply = $this->call('GET', '/preview.jpg', self::TIMEOUT_SECONDS);
 
-        if ($request === null) {
+        if ($reply === null || ! $reply->ok()) {
             return null;
         }
 
-        try {
-            $response = $request->get('/preview.jpg');
-        } catch (Throwable) {
-            return null;
-        }
-
-        if (! $response->ok()) {
-            return null;
-        }
-
-        $binary = $response->body();
+        $binary = $reply->body();
 
         return str_starts_with($binary, "\xFF\xD8\xFF") && strlen($binary) <= self::PREVIEW_MAX_BYTES ? $binary : null;
     }
 
-    private function request(): ?PendingRequest
+    public function roomRefusal(): ?string
     {
-        $secret = $this->secret();
-        $base = rtrim(trim((string) config('live.control_url', '')), '/');
-        $host = strtolower((string) (parse_url($base, PHP_URL_HOST) ?: ''));
+        $reply = $this->call('GET', '/state', self::STATE_TIMEOUT_SECONDS);
 
-        if ($secret === '' || ! in_array($host, self::LOOPBACK_HOSTS, true)) {
+        return match (true) {
+            $reply === null || ! $reply->ok() => $this->isOldService() ? 'service_old' : 'service_unreachable',
+            $reply->json('version') !== self::VERSION => 'service_old',
+            $reply->json('sound') !== true => 'sound_missing',
+            $reply->json('game') !== true => 'game_unreachable',
+            default => null,
+        };
+    }
+
+    private function isOldService(): bool
+    {
+        $base = $this->base();
+
+        if ($base === null) {
+            return false;
+        }
+
+        try {
+            $reply = Http::withoutRedirecting()->withOptions(['proxy' => ''])->connectTimeout(self::TIMEOUT_SECONDS)->timeout(self::TIMEOUT_SECONDS)->get($base.'/healthz');
+        } catch (Throwable) {
+            return false;
+        }
+
+        return $reply->ok() && $reply->json('version') !== self::VERSION;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $payload
+     */
+    private function call(string $method, string $path, float $seconds, #[SensitiveParameter] ?array $payload = null): ?Response
+    {
+        $base = $this->base();
+        $call = $base === null ? null : LiveSignedCall::make(LiveSignedCall::CONTROL_LABEL, $method, $path, $payload);
+
+        if ($call === null) {
             return null;
         }
 
-        return Http::baseUrl($base)
-            ->withHeaders([self::CONTROL_HEADER => hash_hmac('sha256', self::CONTROL_MESSAGE, $secret)])
-            ->withoutRedirecting()
-            ->connectTimeout(self::TIMEOUT_SECONDS)
-            ->timeout(self::TIMEOUT_SECONDS);
+        try {
+            return $call->accept($call->send(Http::createPendingRequest(), $base, $seconds));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function base(): ?string
+    {
+        $base = rtrim(trim((string) config('live.control_url', '')), '/');
+
+        return in_array(strtolower((string) (parse_url($base, PHP_URL_HOST) ?: '')), self::LOOPBACK_HOSTS, true) ? $base : null;
     }
 
     public function hasUsableSecret(): bool
@@ -122,9 +135,7 @@ class LiveSupervisorClient
 
     private function secret(): string
     {
-        $secret = trim((string) config('live.secret', ''));
-
-        return strlen($secret) >= self::SECRET_MIN_LENGTH ? $secret : '';
+        return LiveSignedCall::secret();
     }
 
     /**

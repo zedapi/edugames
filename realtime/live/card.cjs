@@ -1,6 +1,7 @@
 "use strict";
 
-const { FRAME_BYTES, eraseStrip } = require("./frame-code.cjs");
+const path = require("node:path");
+const { FRAME_BYTES, coverStrip, eraseStrip } = require("./frame-code.cjs");
 const { cardArgs, childEnv } = require("./processes.cjs");
 
 function buildCard(options) {
@@ -23,10 +24,25 @@ function buildCard(options) {
         return;
       }
       const card = Buffer.concat(chunks);
-      eraseStrip(card);
+      options.whole ? coverStrip(card) : eraseStrip(card);
       resolve(card);
     });
   });
 }
 
-module.exports = { buildCard };
+async function buildWaiting(options) {
+  const { fs, directory, locales, log, spawn } = options;
+  const pictures = {};
+  await Promise.all(
+    locales.map(async (locale) => {
+      const source = path.join(directory, locale + ".png");
+      if (!fs.existsSync(source)) return;
+      pictures[locale] = await buildCard({ spawn, source, whole: true }).catch(() => undefined);
+    }),
+  );
+  const missing = locales.filter((locale) => !pictures[locale]);
+  if (missing.length) log.event("waiting_missing", { locales: missing });
+  return pictures;
+}
+
+module.exports = { buildCard, buildWaiting };

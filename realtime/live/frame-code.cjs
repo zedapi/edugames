@@ -86,6 +86,16 @@ function eraseStrip(frame) {
   frame.fill(GROUND.v, LUMA_BYTES + CHROMA_BYTES + CHROMA_STRIP, FRAME_BYTES);
 }
 
+function coverStrip(frame) {
+  const luma = frame.subarray((STRIP_TOP - 1) * WIDTH, STRIP_TOP * WIDTH);
+  for (let row = STRIP_TOP; row < HEIGHT; row += 1) luma.copy(frame, row * WIDTH);
+  const width = WIDTH / 2;
+  for (let plane = LUMA_BYTES; plane < FRAME_BYTES; plane += CHROMA_BYTES) {
+    const above = frame.subarray(plane + CHROMA_STRIP - width, plane + CHROMA_STRIP);
+    for (let at = plane + CHROMA_STRIP; at < plane + CHROMA_BYTES; at += width) above.copy(frame, at);
+  }
+}
+
 function decodeFrame(frame) {
   return decodeCode(readStrip(frame));
 }
@@ -103,5 +113,6 @@ module.exports = {
   readStrip,
   paintStrip,
   eraseStrip,
+  coverStrip,
   decodeFrame,
 };

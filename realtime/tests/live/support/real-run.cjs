@@ -3,12 +3,11 @@
 const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { controlToken } = require("../../../live/control-server.cjs");
 const { startSupervisor } = require("../../../live/supervisor.cjs");
 const { createFakeLaravel } = require("./fake-laravel.cjs");
+const { signedCall } = require("./signed-call.cjs");
 
 const SECRET = "fixture-secret-not-real-0123456789";
-const TOKEN = controlToken(SECRET);
 const KEY = "fixture-key-0000-1111";
 const USAGE =
   "Manual tool, not a test: LIVE_CHROMIUM_PATH=/path/to/chrome node real-run.cjs <empty scratch directory> [short]\n";
@@ -97,14 +96,10 @@ async function main() {
   const health = async () => (await fetch(control + "/healthz")).json();
   const shows = (value) => until(async () => (await health()).shown === value, 20000);
   const command = async (fields) => {
-    const { id, revision, desired, hidden } = laravel.change(fields);
+    const session = laravel.change(fields);
     const sentAt = Date.now();
-    const answer = await fetch(control + "/control", {
-      method: "POST",
-      headers: { "X-Live-Control": TOKEN, "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: id, revision, desired, hidden }),
-    });
-    return { sentAt, status: answer.status, body: await answer.json(), answeredAt: Date.now() };
+    const answer = await signedCall(control, { secret: SECRET, method: "POST", path: "/control", body: JSON.stringify({ session }) });
+    return { sentAt, status: answer.status, signed: answer.signed, body: answer.json(), answeredAt: Date.now() };
   };
 
   laravel.set({
@@ -132,8 +127,8 @@ async function main() {
       cores: Number(((row.cpu - (before[pid] ? before[pid].cpu : 0)) / seconds).toFixed(3)),
       mb: Math.round(row.mb),
     }));
-    const picture = await fetch(control + "/preview.jpg", { headers: { "X-Live-Control": TOKEN } });
-    fs.writeFileSync(path.join(scratch, "preview.jpg"), Buffer.from(await picture.arrayBuffer()));
+    const picture = await signedCall(control, { secret: SECRET, path: "/preview.jpg" });
+    fs.writeFileSync(path.join(scratch, "preview.jpg"), picture.bytes);
     marks.hide = await command({ hidden: true });
     await wait(3000);
     marks.show = await command({ hidden: false });
@@ -168,7 +163,7 @@ async function main() {
   marks.leftPids = supervisor.pids();
   await supervisor.stop();
   laravel.close();
-  marks.leaks = [KEY, SECRET, TOKEN].map((value) => lines.concat(commands).some((text) => text.includes(value)));
+  marks.leaks = [KEY, SECRET].map((value) => lines.concat(commands).some((text) => text.includes(value)));
   marks.runtime = fs.readdirSync(env.LIVE_RUNTIME_DIR);
   fs.writeFileSync(path.join(scratch, "marks.json"), JSON.stringify({ marks, writes }, null, 1));
   process.stdout.write(lines.join("") + JSON.stringify(marks, null, 1) + "\n");

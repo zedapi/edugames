@@ -4,6 +4,8 @@ const path = require("node:path");
 const { readTestOutput } = require("./output-target.cjs");
 
 const MIN_SECRET = 32;
+const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+const LOCAL_HOST = /(^|\.)(localhost|local|internal|localdomain)$|\.\d+$/;
 const LOOPBACK = ["127.0.0.1", "localhost", "[::1]"];
 
 function fail(message) {
@@ -22,6 +24,15 @@ function readAppUrl(value) {
   const loopback = url.protocol === "http:" && LOOPBACK.includes(url.hostname);
   if (url.protocol !== "https:" && !loopback) fail("LIVE_APP_URL must be https or a loopback address");
   return url.origin + url.pathname.replace(/\/+$/, "");
+}
+
+function readHosts(value) {
+  const hosts = String(value || "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+  if (!hosts.every((name) => HOST.test(name) && !LOCAL_HOST.test(name))) fail("LIVE_PAGE_HOSTS must list host names");
+  return hosts;
 }
 
 function readPath(value, name) {
@@ -44,6 +55,8 @@ function loadConfig(env) {
     appUrl: readAppUrl(env.LIVE_APP_URL || env.APP_URL),
     stagePort: readPort(env.LIVE_STAGE_PORT, 3400, "LIVE_STAGE_PORT"),
     controlPort: readPort(env.LIVE_CONTROL_PORT, 3401, "LIVE_CONTROL_PORT"),
+    gamePort: readPort(env.LIVE_GAME_PORT, 0, "LIVE_GAME_PORT"),
+    pageHosts: readHosts(env.LIVE_PAGE_HOSTS),
     display,
     chromiumPath: readPath(env.LIVE_CHROMIUM_PATH, "LIVE_CHROMIUM_PATH"),
     runtimeDir,

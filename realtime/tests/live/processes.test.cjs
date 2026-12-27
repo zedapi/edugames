@@ -10,7 +10,7 @@ const { buildCard } = require("../../live/card.cjs");
 const { FRAME_BYTES, GROUND, LUMA_BYTES } = require("../../live/frame-code.cjs");
 const { createLog } = require("../../live/log.cjs");
 const { createNotify } = require("../../live/notify.cjs");
-const { chromiumArgs, signalGroup } = require("../../live/processes.cjs");
+const { chromiumArgs, encoderArgs, signalGroup } = require("../../live/processes.cjs");
 const { CAPTURE_SILENT_MS, PAGE_SILENT_MS, createStageRig } = require("../../live/stage-rig.cjs");
 const { createChild, createClock, createSpawn, settle } = require("./support/fakes.cjs");
 
@@ -52,7 +52,7 @@ test("the display is closed to the network and each start has a new cookie", asy
   const { rig, spawn, runtimeDir, clock, ready } = setup(t);
   await ready();
   const { args } = spawn.named("Xvfb")[0];
-  assert.deepEqual(args.slice(0, 8), [":97", "-screen", "0", "1920x1080x24", "-nolisten", "tcp", "-nolisten", "local"]);
+  assert.deepEqual(args.slice(0, 8), [":97", "-screen", "0", "1921x1081x24", "-nolisten", "tcp", "-nolisten", "local"]);
   const file = path.join(runtimeDir, "xauthority");
   assert.equal(args[args.indexOf("-auth") + 1], file);
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -267,4 +267,11 @@ test("a signal reaches the leader and its child, and a group that has left gets 
   const kill = t.mock.method(process, "kill", () => true);
   signalGroup(leader, "SIGKILL");
   assert.equal(kill.mock.callCount(), 0);
+});
+
+test("the encoder takes its sound from the second pipe for every kind of broadcast", () => {
+  const args = encoderArgs({ file: "/tmp/out.flv" }).join(" ");
+  assert.ok(args.includes("-i pipe:0 -probesize 32 -analyzeduration 0 -f s16le -ar 44100 -ac 2 -i pipe:4"));
+  assert.equal(args.includes("lavfi"), false);
+  assert.match(args, /-preset veryfast -threads 1 -tune zerolatency/);
 });

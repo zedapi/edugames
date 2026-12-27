@@ -1,8 +1,10 @@
-import { commandOf, createLiveConnection, isPress } from '../lib/live-connection.js';
+import { cleanCaption, commandOf, createLiveConnection, isPress } from '../lib/live-connection.js';
 
 const TICK_MS = 500;
 const DONE_EVENT = 'live-command-done';
-const REMOVES_ITS_BUTTON = ['hide', 'stop'];
+const FOCUS_EVENT = 'live-focus';
+const SITUATION = ['live-match-state', 'live-state-heading'];
+const FOCUS_AFTER = { hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
 const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 4;
 
 const page = () => document.querySelector('.admin-live-page');
@@ -30,18 +32,34 @@ function afterFrames(count, callback) {
     else window.requestAnimationFrame(() => afterFrames(count - 1, callback));
 }
 
-function focusState() {
-    afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => {
-        const heading = document.getElementById('live-state-heading');
+function openDialogsAtTheirTop() {
+    document.addEventListener('x-modal-opened', ({ detail }) => {
+        const dialog = document.getElementById(detail.id);
 
-        heading?.focus({ preventScroll: true });
-        heading?.scrollIntoView({ block: 'nearest' });
+        dialog?.addEventListener('focusin', () => afterFrames(1, () => {
+            dialog.querySelector('.fi-modal-window-ctn').scrollTop = 0;
+        }), { once: true });
+    });
+}
+
+function focusFirstOf(ids) {
+    afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => {
+        const target = ids.map((id) => document.getElementById(id)).find((element) => element?.offsetParent);
+
+        target?.focus({ preventScroll: true });
+        if (! target || target.matches('input')) return;
+
+        const { top } = target.getBoundingClientRect();
+        const { scrollMarginTop } = window.getComputedStyle(target);
+
+        if (top < parseFloat(scrollMarginTop) || top > window.innerHeight / 2) target.scrollIntoView({ block: 'start' });
     });
 }
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.store('liveConfirm', { locked: false });
     lockConfirmationsAtFirst(window.Alpine.store('liveConfirm'));
+    openDialogsAtTheirTop();
 
     window.Alpine.store('liveConnection', {
         problem: null,
@@ -71,7 +89,7 @@ document.addEventListener('livewire:init', () => {
 
                 const calls = [...(message?.actions ?? [])];
 
-                connection.sent(request, commandOf(calls, mounted), isPress(calls));
+                connection.sent(request, commandOf(calls, mounted), isPress(calls), cleanCaption(message?.component.ephemeral?.caption));
             });
             onError(({ response, preventDefault }) => {
                 preventDefault();
@@ -84,7 +102,14 @@ document.addEventListener('livewire:init', () => {
         window.Livewire.interceptMessage(({ message, onSuccess, onSkipped }) => {
             if (! isPage(message)) return;
 
-            onSuccess(({ onRender }) => onRender(() => connection.refreshed()));
+            onSuccess(({ onRender }) => {
+                const wasInMatch = document.activeElement?.closest('.admin-live-found');
+
+                onRender(() => {
+                    connection.refreshed();
+                    if (wasInMatch && document.activeElement === document.body) focusFirstOf(['live-match-notice', 'live-found-heading', 'live-match-state']);
+                });
+            });
             onSkipped(() => connection.refreshed());
         });
 
@@ -100,6 +125,8 @@ document.addEventListener('livewire:init', () => {
     window.Livewire.on(DONE_EVENT, ({ command }) => {
         finish(command);
 
-        if (REMOVES_ITS_BUTTON.includes(command)) focusState();
+        if (FOCUS_AFTER[command]) focusFirstOf(FOCUS_AFTER[command]);
     });
+
+    window.Livewire.on(FOCUS_EVENT, ({ ids }) => focusFirstOf(ids));
 });

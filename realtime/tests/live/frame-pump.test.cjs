@@ -10,14 +10,14 @@ const { createClock, gameFrame } = require("./support/fakes.cjs");
 
 const CARD = Buffer.alloc(FRAME_BYTES, 1);
 
-function setup() {
+function setup(options = {}) {
   const clock = createClock();
   const view = { mode: "game", revision: 1, generation: 1 };
   const pool = createFramePool(5);
   const lines = [];
   const log = { event: (name, fields) => lines.push([name, fields]) };
   const onHold = createHoldLog({ log, mono: clock.mono });
-  const pump = createFramePump({ pool, card: CARD, now: clock.now, mono: clock.mono, view: () => view, onHold });
+  const pump = createFramePump({ pool, card: CARD, now: clock.now, mono: clock.mono, view: () => view, onHold, ...options });
   const assembler = createFrameAssembler({ pool, onFrame: pump.accept });
   const sent = [];
   const times = [];
@@ -209,6 +209,24 @@ test("a caller learns of the first frame chosen after its command, not of one al
   await null;
   await null;
   assert.equal(answer.shown, "card");
+});
+
+test("a written frame is passed on with its bytes and the revision it was chosen for", () => {
+  const records = [];
+  const rig = setup({ onWritten: (record) => records.push([record.bytes, record.shown]) });
+  assert.equal(rig.pump.writtenRevision(), null);
+  rig.next();
+  assert.deepEqual([records.at(-1)[0] === CARD, records.at(-1)[1], rig.pump.writtenRevision()], [true, "card", 1]);
+  rig.view.revision = 2;
+  rig.paint({ revision: 2 });
+  rig.stick(true);
+  rig.next();
+  rig.view.revision = 3;
+  assert.equal(rig.pump.writtenRevision(), 1);
+  rig.stick(false);
+  assert.deepEqual([records.at(-1)[0] === rig.last(), records.at(-1)[1], rig.pump.writtenRevision()], [true, "game", 2]);
+  rig.pump.detach();
+  assert.equal(rig.pump.writtenRevision(), null);
 });
 
 test("a clock that jumps an hour costs a few frames, and the rest are counted as dropped", () => {

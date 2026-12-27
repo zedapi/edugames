@@ -50,6 +50,24 @@ async function setup(t, target = readOutputUrl("rtmps://a.rtmps.youtube.com:443/
   return { runtimeDir, clock, call, lines, events, signals, relay, encoder, progress, presets: () => fs.readdirSync(runtimeDir) };
 }
 
+test("the log forgets a ticket when it is dead and keeps the key", () => {
+  const clock = createClock();
+  const lines = [];
+  const log = createLog({ now: clock.now, write: (line) => lines.push(line) });
+  log.hide(KEY);
+  log.hide("ticket-one", 30000);
+  const say = () => {
+    log.event("said", { text: KEY + " ticket-one" });
+    return JSON.parse(lines.at(-1)).text;
+  };
+  clock.pass(29999);
+  assert.equal(say(), "[hidden] [hidden]");
+  clock.pass(1);
+  assert.equal(say(), "[hidden] ticket-one");
+  clock.pass(86400000);
+  assert.equal(say(), "[hidden] ticket-one");
+});
+
 test("the key travels in a private file only and leaves with the first connection", async (t) => {
   const rig = await setup(t);
   const [name] = rig.presets();
@@ -88,9 +106,18 @@ test("the encoder talks to the loopback relay and names the real server", async 
   assert.ok(args.includes("rtmp://127.0.0.1:45678/live2"));
   assert.equal(args[args.indexOf("-rtmp_tcurl") + 1], "rtmps://a.rtmps.youtube.com:443/live2");
   assert.deepEqual(
-    ["-g", "-sc_threshold", "-bf", "-b:v", "-maxrate", "-nal-hrd", "-colorspace"].map((name) => args[args.lastIndexOf(name) + 1]),
-    ["60", "0", "2", "8M", "8M", "cbr", "bt709"],
+    ["-g", "-sc_threshold", "-bf", "-tune", "-profile:v", "-b:v", "-maxrate", "-nal-hrd", "-colorspace"].map((name) => args[args.lastIndexOf(name) + 1]),
+    ["60", "0", "0", "zerolatency", "high", "8M", "8M", "cbr", "bt709"],
   );
+});
+
+test("the encoder has one output, because a second one holds the picture back", async (t) => {
+  for (const target of [undefined, { kind: "file", path: "/tmp/out.flv" }]) {
+    const { args } = (await setup(t, target)).call;
+    assert.deepEqual(args.filter((value, index) => args[index - 1] === "-map"), ["0:v", "1:a"]);
+    assert.equal(args.at(-2), "flv");
+    assert.equal(args.join(" ").includes("preview"), false);
+  }
 });
 
 test("progress is read into numbers and the first frame is announced once", async (t) => {

@@ -2,16 +2,15 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const net = require("node:net");
 const path = require("node:path");
-const { MAX_CONNECTIONS: CONTROL_LIMIT, controlToken, createControlServer } = require("../../live/control-server.cjs");
+const { MAX_CONNECTIONS: CONTROL_LIMIT, createControlServer } = require("../../live/control-server.cjs");
 const { MAX_CONNECTIONS: STAGE_LIMIT, createStateServer } = require("../../live/state-server.cjs");
+const { signedCall, signedHeaders } = require("./support/signed-call.cjs");
 
 const SECRET = "fixture-secret";
-const TOKEN = controlToken(SECRET);
 
 async function open(t, server) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -27,89 +26,123 @@ async function openControl(t, options = {}) {
   const base = await open(
     t,
     createControlServer({
+      now: () => Date.now(),
       secret: SECRET,
       control: async (command) => {
         commands.push(command);
-        return { status: 200, body: { applied: true, shown: "card", applied_at: 1 } };
+        return { status: 200, body: { version: 2, applied: true, shown: "card", revision: 6, applied_at: 1 } };
       },
       preview: async () => null,
+      state: async () => ({ sound: true, game: false }),
       health: () => ({ ok: true }),
       ...options,
     }),
   );
-  const send = (body, token, target = "/control") =>
-    fetch(base + target, {
-      method: body === undefined ? "GET" : "POST",
-      headers: token === undefined ? {} : { "X-Live-Control": token },
-      body,
-    });
-  return { base, commands, send };
+  const send = (body, changes) =>
+    signedCall(base, { secret: SECRET, method: body === undefined ? "GET" : "POST", path: "/control", body, ...changes });
+  const raw = (headers, body = COMMAND) => fetch(base + "/control", { method: "POST", headers, body }).then((answer) => answer.status);
+  return { base, commands, send, raw };
 }
 
-const COMMAND = JSON.stringify({ session_id: 12, revision: 6, desired: "on", hidden: true, extra: 1 });
+const ORDER = { id: 12, revision: 6, desired: "on", hidden: true, source: "demo", locale: "uz" };
+const COMMAND = JSON.stringify({ session: { ...ORDER, ends_at: 5, extra: 1 } });
+const good = (changes) => signedHeaders({ secret: SECRET, method: "POST", path: "/control", body: COMMAND, ...changes });
 
-test("control without a secret or with a wrong one is refused", async (t) => {
+test("a call without a signature or with a wrong one is refused without a signed answer", async (t) => {
   const rig = await openControl(t);
-  assert.equal((await rig.send(COMMAND)).status, 403);
-  assert.equal((await rig.send(COMMAND, TOKEN.toUpperCase())).status, 403);
-  assert.equal((await rig.send(COMMAND, "")).status, 403);
-  assert.equal((await rig.send(undefined, undefined, "/preview.jpg")).status, 403);
-  assert.deepEqual(rig.commands, []);
-});
-
-test("the control value is the one of the contract", () => {
-  assert.equal(controlToken("a".repeat(32)), "f1ebed030f5336bebeb62026031833654547dd336192a46899777b718605fff7");
-});
-
-test("the raw secret opens nothing on the control port, under either name", async (t) => {
-  const rig = await openControl(t);
-  assert.equal((await rig.send(COMMAND, SECRET)).status, 403);
-  for (const value of [SECRET, TOKEN]) {
-    const answer = await fetch(rig.base + "/control", { method: "POST", headers: { "X-Live-Secret": value }, body: COMMAND });
-    assert.equal(answer.status, 403);
+  const answers = [
+    {},
+    good({ secret: "another-secret" }),
+    good({ label: "live-game:v2" }),
+    good({ path: "/preview.jpg" }),
+    good({ method: "GET" }),
+    good({ body: COMMAND + " " }),
+    { ...good(), "X-Live-Nonce": "0".repeat(32) },
+    { ...good(), "X-Live-Signature": good()["X-Live-Signature"].toUpperCase() },
+    { "X-Live-Secret": SECRET, "X-Live-Control": SECRET },
+  ];
+  for (const headers of answers) {
+    const answer = await fetch(rig.base + "/control", { method: "POST", headers, body: COMMAND });
+    assert.deepEqual([answer.status, answer.headers.get("x-live-signature")], [403, null]);
   }
+  for (const target of ["/preview.jpg", "/state", "/other"]) assert.equal((await fetch(rig.base + target)).status, 403);
   assert.deepEqual(rig.commands, []);
+});
+
+test("a call is good once and only close to its time", async (t) => {
+  const rig = await openControl(t);
+  const headers = good();
+  assert.deepEqual([await rig.raw(headers), await rig.raw(headers)], [200, 403]);
+  assert.equal(await rig.raw(good({ time: Date.now() - 11000 })), 403);
+  assert.equal(await rig.raw(good({ time: Date.now() + 11000 })), 403);
+  assert.equal(await rig.raw(good({ time: Date.now() - 8000 })), 200);
+  assert.equal(rig.commands.length, 2);
+});
+
+test("a raw byte in the signature is refused and the server lives on", async (t) => {
+  const rig = await openControl(t);
+  const answer = await new Promise((resolve) => {
+    const socket = net.connect(Number(new URL(rig.base).port), "127.0.0.1");
+    let text = "";
+    socket.on("data", (chunk) => (text += chunk.toString("latin1"))).on("close", () => resolve(text));
+    const { "X-Live-Time": time, "X-Live-Nonce": nonce } = good({ body: "", method: "GET", path: "/state" });
+    const head = "GET /state HTTP/1.1\r\nHost: x\r\nX-Live-Time: " + time + "\r\nX-Live-Nonce: " + nonce;
+    socket.write(Buffer.from(head + "\r\nX-Live-Signature: " + "\u00e9".repeat(64) + "\r\n\r\n", "latin1"));
+  });
+  assert.match(answer, /^HTTP\/1\.1 403 /);
+  assert.equal((await rig.send(COMMAND)).status, 200);
 });
 
 test("an empty configured secret refuses everything", async (t) => {
   const rig = await openControl(t, { secret: "" });
-  const guess = crypto.createHmac("sha256", "").update("live-control:v1").digest("hex");
-  for (const value of ["", guess]) assert.equal((await rig.send(COMMAND, value)).status, 403);
+  assert.equal((await rig.send(COMMAND, { secret: "" })).status, 403);
   assert.deepEqual(rig.commands, []);
 });
 
-test("a correct command is passed on with its known fields only", async (t) => {
+test("a correct command is passed on with its known fields only and answered with a signature", async (t) => {
   const rig = await openControl(t);
-  const answer = await rig.send(COMMAND, TOKEN);
-  assert.deepEqual([answer.status, await answer.json()], [200, { applied: true, shown: "card", applied_at: 1 }]);
-  assert.deepEqual(rig.commands, [{ session_id: 12, revision: 6, desired: "on", hidden: true }]);
+  const answer = await rig.send(COMMAND);
+  assert.deepEqual([answer.status, answer.signed], [200, true]);
+  assert.deepEqual(answer.json(), { version: 2, applied: true, shown: "card", revision: 6, applied_at: 1 });
+  const room = { choice: 3, mark: "a".repeat(32), people: "b".repeat(32), caption: "7-A \u2014 7-B" };
+  await rig.send(JSON.stringify({ session: { ...ORDER, source: "room", room: { ...room, pin: 1 } } }));
+  assert.deepEqual(rig.commands, [ORDER, { ...ORDER, source: "room", room }]);
 });
 
 test("malformed and oversized commands are refused", async (t) => {
   const rig = await openControl(t);
-  const bodies = [
-    "",
-    "null",
-    "{",
-    JSON.stringify({ session_id: "12", revision: 6, desired: "on", hidden: true }),
-    JSON.stringify({ session_id: 12, revision: -1, desired: "on", hidden: true }),
-    JSON.stringify({ session_id: 12, revision: 6, desired: "maybe", hidden: true }),
-    JSON.stringify({ session_id: 12, revision: 6, desired: "on", hidden: "false" }),
-  ];
-  for (const body of bodies) assert.equal((await rig.send(body, TOKEN)).status, 422);
-  const large = JSON.stringify({ ...JSON.parse(COMMAND), pad: "x".repeat(4096) });
-  assert.equal((await rig.send(large, TOKEN)).status, 413);
+  const room = { choice: 1, mark: "a".repeat(32), people: "b".repeat(32), caption: null };
+  const wrong = [
+    { id: "12" },
+    { revision: -1 },
+    { desired: "maybe" },
+    { hidden: "false" },
+    { locale: "fr" },
+    { source: "room" },
+    { source: "room", room: null },
+    { source: "room", room: { ...room, choice: "1" } },
+    { source: "room", room: { ...room, mark: null } },
+    { source: "room", room: { ...room, people: "B".repeat(32) } },
+    { source: "room", room: { ...room, mark: ["a".repeat(32)] } },
+    { source: "room", room: { ...room, caption: "x".repeat(61) } },
+    { source: "room", room: { ...room, caption: 5 } },
+  ].map((fields) => JSON.stringify({ session: { ...ORDER, ...fields } }));
+  for (const body of ["", "null", "{", "{}", JSON.stringify(ORDER), ...wrong]) assert.equal((await rig.send(body)).status, 422, body);
+  assert.equal((await rig.send(JSON.stringify({ session: ORDER, pad: "x".repeat(4096) }))).status, 413);
   assert.deepEqual(rig.commands, []);
 });
 
-test("the preview is a picture or 404, and health needs no secret", async (t) => {
+test("the preview is a picture or 404, the state names the tools, and health needs no signature", async (t) => {
   let picture = null;
   const rig = await openControl(t, { preview: async () => picture });
-  assert.equal((await rig.send(undefined, TOKEN, "/preview.jpg")).status, 404);
+  const preview = () => rig.send(undefined, { path: "/preview.jpg" });
+  assert.equal((await preview()).status, 404);
   picture = Buffer.from([0xff, 0xd8, 0xff]);
-  const answer = await rig.send(undefined, TOKEN, "/preview.jpg");
-  assert.deepEqual([answer.status, answer.headers.get("content-type")], [200, "image/jpeg"]);
-  const health = await rig.send(undefined, undefined, "/healthz");
+  const answer = await preview();
+  assert.deepEqual([answer.status, answer.type, answer.signed, answer.bytes.length], [200, "image/jpeg", true, 3]);
+  const state = await rig.send(undefined, { path: "/state" });
+  assert.deepEqual([state.signed, state.json()], [true, { version: 2, sound: true, game: false }]);
+  const health = await fetch(rig.base + "/healthz");
   assert.deepEqual([health.status, (await health.text()).includes(SECRET)], [200, false]);
 });
 

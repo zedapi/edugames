@@ -1,5 +1,6 @@
 {
   "idle": {
+    "version": 2,
     "session_id": null,
     "revision": 0,
     "phase": "idle",
@@ -13,9 +14,11 @@
       "kbps": 0
     },
     "restarts": 0,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "starting": {
+    "version": 2,
     "session_id": 12,
     "revision": 1,
     "phase": "starting",
@@ -29,9 +32,11 @@
       "kbps": 0
     },
     "restarts": 0,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "live": {
+    "version": 2,
     "session_id": 12,
     "revision": 1,
     "phase": "live",
@@ -45,9 +50,11 @@
       "kbps": 8104
     },
     "restarts": 0,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "starting_again": {
+    "version": 2,
     "session_id": 12,
     "revision": 1,
     "phase": "starting",
@@ -61,9 +68,11 @@
       "kbps": 0
     },
     "restarts": 1,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "stopping": {
+    "version": 2,
     "session_id": 12,
     "revision": 2,
     "phase": "stopping",
@@ -77,9 +86,11 @@
       "kbps": 8104
     },
     "restarts": 1,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "ended": {
+    "version": 2,
     "session_id": 12,
     "revision": 2,
     "phase": "ended",
@@ -93,9 +104,11 @@
       "kbps": 0
     },
     "restarts": 1,
+    "room": null,
     "supervisor_started_at": 1798350000000
   },
   "failed": {
+    "version": 2,
     "session_id": 13,
     "revision": 1,
     "phase": "failed",
@@ -109,6 +122,49 @@
       "kbps": 0
     },
     "restarts": 5,
+    "room": null,
+    "supervisor_started_at": 1798350000000
+  },
+  "on_air": {
+    "version": 2,
+    "session_id": 12,
+    "revision": 1,
+    "phase": "live",
+    "reason": null,
+    "shown": "game",
+    "first_frame_at": 1798350000200,
+    "encoder": {
+      "fps": 30,
+      "speed": 0.98,
+      "dropped": 2,
+      "kbps": 8104
+    },
+    "restarts": 0,
+    "room": {
+      "choice": 1,
+      "state": "on_air"
+    },
+    "supervisor_started_at": 1798350000000
+  },
+  "waiting": {
+    "version": 2,
+    "session_id": 12,
+    "revision": 1,
+    "phase": "live",
+    "reason": null,
+    "shown": "waiting",
+    "first_frame_at": 1798350000200,
+    "encoder": {
+      "fps": 30,
+      "speed": 0.98,
+      "dropped": 2,
+      "kbps": 8104
+    },
+    "restarts": 0,
+    "room": {
+      "choice": 1,
+      "state": "page_lost"
+    },
     "supervisor_started_at": 1798350000000
   }
 }

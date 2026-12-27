@@ -2,6 +2,7 @@
 
 const { readKey, readOutputUrl } = require("./output-target.cjs");
 const { IDLE_STATS } = require("./encoder.cjs");
+const { VERSION } = require("./control-server.cjs");
 const { PAGE_SILENT_MS } = require("./stage-rig.cjs");
 
 const POLL_MS = 1000;
@@ -9,7 +10,7 @@ const REPORT_MS = 2000;
 const CONTROL_WAIT_MS = 500;
 
 function createBroadcast(options) {
-  const { client, config, control, director, log, mono, now, pump, rig, startEncoder, forgetPreview, wait } = options;
+  const { client, config, control, director, log, mono, now, pump, rig, room, startEncoder, forgetPreview, wait } = options;
   const startedAt = now();
   let encoder = null;
   let session = null;
@@ -22,7 +23,9 @@ function createBroadcast(options) {
   let closing = false;
 
   function view() {
-    return { ...control.view(), generation: rig.generation() };
+    const state = control.view();
+    if (state.source !== "room") return { ...state, generation: rig.generation() };
+    return { ...state, generation: room.generation(), launches: options.launches() };
   }
 
   function targetFrom(output) {
@@ -89,6 +92,22 @@ function createBroadcast(options) {
     polling = false;
   }
 
+  function stepRigs(state) {
+    const open = !state.final && state.sessionId !== null;
+    const inRoom = state.source === "room";
+    const order = open && inRoom && state.phase !== "stopping" && rig.idle();
+    rig.want(open && !inRoom && room.idle());
+    room.want(order ? { ...state.room, sessionId: state.sessionId, locale: state.locale } : null);
+    rig.step();
+    room.step();
+  }
+
+  function answer(status, applied, record) {
+    const known = record || { shown: pump.shown(), revision: pump.writtenRevision() ?? view().revision, at: null };
+    const { shown, revision, at } = known;
+    return { status, body: { version: VERSION, applied, shown, revision, applied_at: at } };
+  }
+
   function reasonOf(state) {
     if (state.phase !== "live" || state.mode !== "game") return state.reason;
     const gap = pump.missing();
@@ -99,14 +118,16 @@ function createBroadcast(options) {
   function reportBody(state) {
     const stats = encoder ? encoder.stats() : IDLE_STATS;
     return {
+      version: VERSION,
       session_id: state.sessionId,
-      revision: state.revision,
+      revision: pump.writtenRevision() ?? state.revision,
       phase: state.phase,
       reason: reasonOf(state),
       shown: pump.shown(),
       first_frame_at: state.firstFrameAt,
       encoder: { ...stats, dropped: stats.dropped + pump.dropped() },
       restarts: state.restarts,
+      room: state.source === "room" ? room.report() || { choice: state.room.choice, state: "empty" } : null,
       supervisor_started_at: startedAt,
     };
   }
@@ -142,8 +163,7 @@ function createBroadcast(options) {
         reportedAt = null;
         log.event("phase", { session: state.sessionId, phase, reason: state.reason });
       }
-      rig.want(!state.final && state.sessionId !== null);
-      rig.step();
+      stepRigs(state);
       if (encoder) {
         encoder.step();
         if (state.close && encoder) closeEncoder();
@@ -154,15 +174,14 @@ function createBroadcast(options) {
     },
     async control(command) {
       const applied = control.applyControl(command);
-      if (!applied) return { status: 409, body: { applied: false, shown: pump.shown(), applied_at: null } };
-      const showing = command.desired === "on" && !command.hidden;
+      if (!applied) return answer(409, false);
+      const showing = command.source !== "room" && command.desired === "on" && !command.hidden;
       const record = await Promise.race([pump.settled(showing ? "game" : null), wait(CONTROL_WAIT_MS)]);
-      if (record) return { status: 200, body: { applied: true, shown: record.shown, applied_at: record.at } };
-      return { status: 504, body: { applied: true, shown: pump.shown(), applied_at: null } };
+      return record ? answer(200, true, record) : answer(504, true);
     },
     health() {
       const state = view();
-      return { ok: true, phase: state.phase, shown: pump.shown(), started_at: startedAt };
+      return { ok: true, version: VERSION, phase: state.phase, shown: pump.shown(), started_at: startedAt };
     },
     encoder: () => encoder,
     shutdown() {
@@ -170,9 +189,11 @@ function createBroadcast(options) {
       if (encoder) closeEncoder();
       if (encoder) encoder.step();
       rig.want(false);
+      room.want(null);
       rig.step();
+      room.step();
     },
-    idle: () => !encoder && rig.idle(),
+    idle: () => !encoder && rig.idle() && room.idle(),
   };
 }
 

@@ -58,6 +58,8 @@ elif live_render_unit "$REPO_DIR/$LIVE_COMMITTED_UNIT" | cmp -s - "$LIVE_UNIT_FI
 else
     fail "$LIVE_UNIT_FILE differs from the committed unit"
 fi
+MISSING="$(live_missing_cpu_lines "$LIVE_UNIT_FILE")"
+expect "its processor limit is counted over one second" "it lacks ${MISSING//$'\n'/ }, so the sound of a broadcast has holes" [ -z "$MISSING" ]
 DROPINS="$(property DropInPaths)"
 expect "no drop-in changes the unit" "drop-ins change the unit: $DROPINS" [ -z "$DROPINS" ]
 expect "systemd has the current definition loaded" "systemctl daemon-reload is owed" [ "$(property NeedDaemonReload)" != yes ]
@@ -82,7 +84,7 @@ else
     FOREIGN="$(live_foreign_lines "$LIVE_ENV_FILE")"
     expect "it holds only the keys of this service" "it holds foreign entries: ${FOREIGN//$'\n'/, }" [ -z "$FOREIGN" ]
     STALE="$(live_stale_lines "$LIVE_ENV_FILE")"
-    expect "its ports, display, address and browser are the ones of $SITE" "these keys differ from the ones of $SITE: ${STALE//$'\n'/, }" [ -z "$STALE" ]
+    expect "its ports, display, addresses and browser are the ones of $SITE" "these keys differ from the ones of $SITE: ${STALE//$'\n'/, }" [ -z "$STALE" ]
     expect "the shared secret is set" "the shared secret is missing, repeated or shorter than 32 characters" live_secret_ready "$LIVE_ENV_FILE"
     if [ ! -f "$LIVE_OTHER_ENV_FILE" ]; then
         skip "no $LIVE_OTHER_ENV_FILE to compare the secret with"
@@ -103,7 +105,7 @@ for file in shared/.env current/bootstrap/cache/config.php; do
         pass "$LIVE_USER cannot read $LIVE_APP_BASE/$file"
     fi
 done
-for file in realtime/live-supervisor.cjs realtime/live/supervisor.cjs node_modules/dotenv/package.json; do
+for file in "${LIVE_RELEASE_FILES[@]}"; do
     expect "the active release carries $file" "the active release has no readable $file" \
         runuser -u "$LIVE_USER" -- test -r "$LIVE_ROOT$LIVE_APP_BASE/current/$file"
 done
@@ -124,6 +126,12 @@ expect "the service user may create the namespaces of the sandbox" "the service 
     runuser -u "$LIVE_USER" -- unshare --user --pid --net --fork true
 
 echo
+echo "sound"
+MISSING="$(live_missing_tools pulseaudio pactl parec)"
+expect "PulseAudio and its tools are installed" "missing on this host: ${MISSING//$'\n'/ }" [ -z "$MISSING" ]
+expect "PulseAudio is masked for ordinary users" "PulseAudio is not masked for ordinary users: ${LIVE_USER_SOUND_UNITS[*]}" live_user_sound_off
+
+echo
 echo "nginx"
 NGINX_DIRS=()
 for dir in ${NGINX_CONF_DIRS:-/www/server/panel/vhost/nginx /www/server/nginx/conf /etc/nginx}; do
@@ -136,7 +144,35 @@ else
     expect "no configuration names port $LIVE_STAGE_PORT or $LIVE_CONTROL_PORT" "these files name a port of the supervisor: ${EXPOSED//$'\n'/ }" [ -z "$EXPOSED" ]
 fi
 
+expect "the site answers on this host's own address with a trusted certificate" \
+    "$LIVE_APP_URL does not answer on 127.0.0.1:443 with a trusted certificate, so a match page cannot open" \
+    runuser -u "$LIVE_USER" -- curl -fsS -o /dev/null --max-time 10 --resolve "${LIVE_APP_URL#https://}:443:127.0.0.1" "$LIVE_APP_URL/up"
+
 listeners() { ss -Hltnp 2>/dev/null | awk -v end=":$1" 'substr($4, length($4) - length(end) + 1) == end'; }
+of_service() {
+    awk -v pids=" ${PROCESSES//$'\n'/ } " '
+        {
+            rest = $0
+            while (match(rest, /pid=[0-9]+/)) {
+                if (index(pids, " " substr(rest, RSTART + 4, RLENGTH - 4) " ")) { print; next }
+                rest = substr(rest, RSTART + RLENGTH)
+            }
+        }
+    '
+}
+strange_sockets() {
+    ss -Hltnp 2>/dev/null | of_service | awk -v main="pid=$PID," -v stage="127.0.0.1:$LIVE_STAGE_PORT" -v control="127.0.0.1:$LIVE_CONTROL_PORT" '
+        index($0, main) && ($4 == stage || $4 == control) { next }
+        index($0, main) && $4 ~ /^127\.0\.0\.1:/ && !relay++ { next }
+        { print "tcp " $4 }
+    '
+    ss -Hlunp 2>/dev/null | of_service | awk '{ print "udp " $4 }'
+    ss -Hxlp 2>/dev/null | of_service | awk '$5 ~ /^@/ { print "unix " $5 }'
+}
+sound_names() {
+    runuser -u "$LIVE_USER" -- env -i PATH=/usr/bin:/bin HOME=/nonexistent LANG=C "PULSE_SERVER=unix:$SOUND_SOCKET" \
+        timeout 5 pactl list short "$1" 2>/dev/null | awk '{ print $2 }'
+}
 
 echo
 echo "running service"
@@ -167,6 +203,19 @@ else
     done
     HEALTH="$(curl -fsS --max-time 5 "http://127.0.0.1:$LIVE_CONTROL_PORT/healthz" 2>/dev/null)"
     expect "/healthz answers" "/healthz does not answer" grep -q '"ok":true' <<< "$HEALTH"
+    expect "it runs the code for real matches" "it runs older code than this checkout; restart $LIVE_UNIT when no broadcast is on" \
+        grep -qE '"version":2[,}]' <<< "$HEALTH"
+    UNSEEN=""
+    for file in "${LIVE_RELEASE_FILES[@]}"; do
+        [ -r "$PROC/$PID/root$LIVE_APP_BASE/current/$file" ] || UNSEEN="$UNSEEN $file"
+    done
+    expect "it sees every file it needs of its release" "it does not see:$UNSEEN" [ -z "$UNSEEN" ]
+    expect "the game server listens on 127.0.0.1:$LIVE_GAME_PORT" "no game server listens on 127.0.0.1:$LIVE_GAME_PORT alone" \
+        [ "$(listeners "$LIVE_GAME_PORT" | awk '{ print $4 }')" = "127.0.0.1:$LIVE_GAME_PORT" ]
+    CPU_MAX="$(cat "$LIVE_ROOT/sys/fs/cgroup$(property ControlGroup)/cpu.max" 2>/dev/null)"
+    expect "the kernel counts its processor limit over one second" \
+        "the kernel limits its processor time by '$CPU_MAX', expected '$LIVE_CPU_MAX'; restart $LIVE_UNIT when no broadcast is on" \
+        [ "$CPU_MAX" = "$LIVE_CPU_MAX" ]
     BEAT="$(property WatchdogTimestampMonotonic)"
     expect "the loaded unit has a 10 s watchdog" "the loaded unit has no 10 s watchdog" [ "$(property WatchdogUSec)" = 10s ]
     expect "the watchdog is being fed" "the watchdog was never fed" [ "${BEAT:-0}" -gt 0 ]
@@ -191,14 +240,53 @@ else
     fi
     RENDERERS=0
     OPEN=0
-    for process in $(cat "$LIVE_ROOT/sys/fs/cgroup$(property ControlGroup)/cgroup.procs" 2>/dev/null); do
+    DEBUG=0
+    RECORDING=0
+    SERVERS=0
+    LISTENERS_OF_SOUND=0
+    STRAY=0
+    SOUND_SOCKET="/run/$LIVE_USER/pulse/native"
+    PROCESSES="$(cat "$LIVE_ROOT/sys/fs/cgroup$(property ControlGroup)/cgroup.procs" 2>/dev/null)"
+    for process in $PROCESSES; do
         COMMAND="$(tr '\0' ' ' < "$PROC/$process/cmdline" 2>/dev/null)"
+        PROGRAM="${COMMAND%% *}"
+        [ "${PROGRAM##*/}" != pulseaudio ] || SERVERS=$((SERVERS + 1))
+        SOUND_ADDRESS="$(tr '\0' '\n' < "$PROC/$process/environ" 2>/dev/null | sed -n 's/^PULSE_SERVER=//p')"
+        case "$SOUND_ADDRESS" in
+            "") ;;
+            "unix:$SOUND_SOCKET") LISTENERS_OF_SOUND=$((LISTENERS_OF_SOUND + 1)) ;;
+            *) STRAY=$((STRAY + 1)) ;;
+        esac
+        [[ "$COMMAND" != *--remote-debugging-port* && "$COMMAND" != *--remote-debugging-address* ]] || DEBUG=$((DEBUG + 1))
+        [[ "$COMMAND" != *--use-fake-ui-for-media-stream* && "$COMMAND" != *--auto-accept-camera-and-microphone-capture* &&
+            "$COMMAND" != *--use-fake-device-for-media-stream* ]] || RECORDING=$((RECORDING + 1))
         [[ "$COMMAND" != *--no-sandbox* ]] || OPEN=$((OPEN + 1))
         [[ "$COMMAND" == *--type=renderer* ]] || continue
         RENDERERS=$((RENDERERS + 1))
         awk '/^NSpid:/ { spaces = NF } /^Seccomp:/ { mode = $2 } END { exit !(spaces > 2 && mode == 2) }' "$PROC/$process/status" 2>/dev/null ||
             OPEN=$((OPEN + 1))
     done
+    expect "no process has a debugging port" "$DEBUG process(es) have a debugging port" [ "$DEBUG" -eq 0 ]
+    STRANGE="$(strange_sockets)"
+    expect "it listens on no other address" "it also listens on: ${STRANGE//$'\n'/, }" [ -z "$STRANGE" ]
+    if [ -e "$PROC/$PID/root/dev/snd" ] || [ "$RECORDING" -gt 0 ]; then
+        fail "a sound device or a permitted microphone is within reach of the service"
+    else
+        pass "no sound device is visible and no process permits a microphone"
+    fi
+    expect "no process uses another sound server" "$STRAY process(es) use another sound server" [ "$STRAY" -eq 0 ]
+    if [ "$SERVERS" -eq 0 ] && [ "$LISTENERS_OF_SOUND" -eq 0 ]; then
+        skip "no sound server is running, so the private sink was not looked at; run this again during a broadcast"
+    elif [ "$SERVERS" -ne 1 ]; then
+        fail "$SERVERS sound servers run in the service; expected one"
+    else
+        SINKS="$(sound_names sinks)"
+        expect "the only sink is the private one" "the sinks are: ${SINKS//$'\n'/, }; expected live alone" [ "$SINKS" = live ]
+        SOURCES="$(sound_names sources)"
+        expect "the only source is that sink, so there is no microphone" "the sources are: ${SOURCES//$'\n'/, }; expected live.monitor alone" [ "$SOURCES" = live.monitor ]
+        MODULES="$(sound_names modules | grep -vxF "$(printf '%s\n' "${LIVE_SOUND_MODULES[@]}")")"
+        expect "the sound server has no other module" "the sound server has other modules: ${MODULES//$'\n'/, }" [ -z "$MODULES" ]
+    fi
     if [ "$RENDERERS" -eq 0 ]; then
         skip "no browser is running, so its sandbox was not looked at"
     else
