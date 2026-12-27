@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use App\Services\Home\HomeCardExperiment;
 use Carbon\CarbonImmutable;
 use Database\Seeders\PlansSeeder;
@@ -82,17 +81,6 @@ it('gives a waiting card no picture to load', function (): void {
         ->and($waiting)->not->toMatch('/\ssrc(set)?="/');
 });
 
-it('says which game asks for an account to a guest only', function (): void {
-    $note = 'aria-label="'.e(__('games.hub_badges.sign_in_to_host', [], 'uz')).'"';
-    $locked = collect(config('games.catalog'))->except('online_tug_of_war')->where('guest_playable', false)->count();
-
-    expect($locked)->toBeGreaterThan(0)
-        ->and(substr_count(homeHero($this), $note))->toBe($locked);
-
-    $this->actingAs(User::factory()->create());
-    expect(homeHero($this))->not->toContain($note);
-});
-
 it('counts presses only while the card experiment runs and the term lasts', function (string $day, bool $enabled, ?string $until, bool $isCounted): void {
     $this->travelTo(CarbonImmutable::parse($day));
     config()->set('home.hero.count_until', $until);
@@ -127,18 +115,19 @@ it('keeps the words, the field and the buttons when the catalogue is empty', fun
         ->and($hero)->not->toContain('data-turn-row');
 });
 
-it('names the page and its search field in the language of the page', function (string $locale, string $title, string $sentence, string $placeholder): void {
+it('names the page and its search field in the language of the page', function (string $locale, string $title, string $sentence, string $placeholder, string $label): void {
     $hero = html_entity_decode(homeHero($this, $locale), ENT_QUOTES);
 
     expect(substr_count($hero, '<h1'))->toBe(1)
         ->and($hero)->toContain('class="home-hero__title">'.$title.'</h1>')
         ->and($hero)->toContain($sentence)
         ->and($hero)->toContain('placeholder="'.$placeholder.'"')
+        ->and($hero)->toContain('<label for="home-hero-search-input" class="sr-only">'.$label.'</label>')
         ->and($hero)->not->toMatch('/home\.hero\.|materials\.[a-z_]+title/');
 })->with([
-    ['uz', "Dars uchun o'yinlar va materiallar", "O'qituvchilar uchun: tayyor o'yinni oching yoki o'z savollaringizdan yangisini tuzing.", 'Qidiring: matematika, bayroq'],
-    ['ru', 'Игры и материалы для урока', 'Для учителей: откройте готовую игру или соберите новую из своих вопросов.', 'Найдите: математика, флаги'],
-    ['de', 'Spiele und Materialien für den Unterricht', 'Kreuzworträtsel und Aufgaben erstellt die KI.', 'Suchen: Mathe, Flaggen'],
+    ['uz', "Dars uchun o'yinlar va materiallar", "O'qituvchilar uchun: tayyor o'yinni oching yoki o'z savollaringizdan yangisini tuzing.", 'Qidiring: matematika, bayroq', "O'yin va material qidirish"],
+    ['ru', 'Игры и материалы для урока', 'Для учителей: откройте готовую игру или соберите новую из своих вопросов.', 'Найдите: математика, флаги', 'Поиск игр и материалов'],
+    ['de', 'Spiele und Materialien für den Unterricht', 'Kreuzworträtsel und Aufgaben erstellt die KI.', 'Suchen: Mathe, Flaggen', 'Spiele und Materialien suchen'],
 ]);
 
 it('leaves the counters of the twelve cards alone', function (): void {

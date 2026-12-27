@@ -2765,6 +2765,7 @@ window.headerGlobalSearch = (config = {}) => ({
         const viewport = window.visualViewport;
         const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
         const bars = [...document.querySelectorAll('.mobile-bottom-nav, #cookieConsentBanner')]
+            .filter((bar) => getComputedStyle(bar).visibility !== 'hidden')
             .map((bar) => bar.getBoundingClientRect())
             .filter((box) => box.height > 0)
             .map((box) => box.top);
@@ -2772,10 +2773,15 @@ window.headerGlobalSearch = (config = {}) => ({
         return Math.round(Math.min(visibleBottom, ...bars) - this.$refs.input.getBoundingClientRect().bottom - 16);
     },
     makeRoom() {
-        if (config.fitsPage && this.roomBelowInput() < LEAST_PANEL_HEIGHT) {
-            this.$root.scrollIntoView({ block: 'start' });
-            this.syncPanelPosition();
+        if (!config.fitsPage) {
+            return;
         }
+
+        if (this.roomBelowInput() < LEAST_PANEL_HEIGHT) {
+            this.$root.scrollIntoView({ block: 'start' });
+        }
+
+        this.syncPanelPosition();
     },
     syncPanelPosition() {
         if (typeof window === 'undefined') {

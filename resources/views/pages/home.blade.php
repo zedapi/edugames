@@ -43,7 +43,6 @@
         ->except(['online_tug_of_war'])
         ->map(fn (array $game, string $key): array => [
             'key' => $key,
-            'locked' => ($game['guest_playable'] ?? false) !== true && ! auth()->check(),
             'title' => __((string) ($game['label'] ?? 'games.page_title')),
             'description' => __((string) ($game['description'] ?? 'games.page_subtitle')),
             'image' => $homepageImage((string) ($game['image'] ?? 'images/games/b12d909c-863c-54ce-8bbb-5a06231abc40.webp')),
@@ -63,7 +62,6 @@
             'title' => $game['title'],
             'url' => $game['url'],
             'image' => $game['image']['src'],
-            'locked' => $game['locked'],
             'tone' => $heroTones[$index % 5],
         ])
         ->all();
@@ -79,7 +77,6 @@
             'title' => __($tool[1]),
             'url' => $materialUrl("materials.{$tool[0]}.create"),
             'image' => asset("images/materials/{$tool[2]}.webp"),
-            'locked' => false,
             'tone' => $heroTones[($index + 2) % 5],
         ])
         ->all();

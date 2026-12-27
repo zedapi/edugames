@@ -49,7 +49,7 @@
     @click.outside="closeFromOutside($event)"
 >
     <form class="header-global-search__form relative" role="search"@if ($isLarge) action="{{ route('search.index', ['locale' => $locale]) }}" aria-label="{{ $label }}"@endif @submit.prevent="submit()">
-        <label for="{{ $id }}-input" class="sr-only">{{ __('search.label') }}</label>
+        <label for="{{ $id }}-input" class="sr-only">{{ $label ?? __('search.label') }}</label>
         <x-menu.icon name="search" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
         <input
             id="{{ $id }}-input"

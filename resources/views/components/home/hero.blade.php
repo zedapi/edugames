@@ -31,7 +31,7 @@
             @endif
             <h1 id="home-hero-title" class="home-hero__title">{{ __('home.hero.title') }}</h1>
             <p class="home-hero__text">{{ __('home.hero.description') }}</p>
-            <div class="home-hero__search">
+            <div class="home-hero__search" data-consent-yield>
                 <x-header.global-search
                     id="home-hero-search"
                     size="large"

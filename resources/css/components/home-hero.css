@@ -187,8 +187,11 @@
 .home-hero .header-global-search > p {
   position: absolute;
   inset: 100% 0 auto;
+  display: flex;
+  min-height: 76px;
+  align-items: center;
   margin-top: 8px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid var(--hero-line);
   border-radius: var(--radius-action);
   background: var(--hero-field);
@@ -210,6 +213,10 @@
 .home-hero .header-global-search__panel :is(a, a .truncate, p) {
   font-size: 16px;
   line-height: 24px;
+}
+
+.home-hero .header-global-search__panel [role='listbox'] p {
+  color: var(--hero-soft);
 }
 
 .home-hero .header-global-search__panel a .line-clamp-2 {
@@ -539,24 +546,6 @@
   object-fit: cover;
 }
 
-.home-hero__lock {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 99px;
-  background: var(--color-white);
-  color: var(--color-gray-700);
-}
-
-.home-hero__lock svg {
-  width: 16px;
-  height: 16px;
-}
-
 .home-hero__name {
   display: flex;
   min-height: 40px;
@@ -565,10 +554,9 @@
   font-size: 16px;
   font-weight: 700;
   hyphens: auto;
-  hyphenate-limit-chars: 10 4 4;
+  hyphenate-limit-chars: 11 4 4;
   line-height: 20px;
-  overflow-wrap: break-word;
-  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .home-hero__bell {
@@ -613,15 +601,9 @@
   }
 }
 
-@container home-hero (max-width: 345px) {
+@container home-hero (max-width: 345px) or ((min-width: 480px) and (max-width: 567px)) {
   .home-hero__row--games .home-hero__name:lang(es),
   .home-hero__row--materials .home-hero__name:is(:lang(de), :lang(ru)) {
-    min-height: 60px;
-  }
-}
-
-@container home-hero (min-width: 480px) and (max-width: 531px) {
-  .home-hero__row--materials .home-hero__name:lang(ru) {
     min-height: 60px;
   }
 }
@@ -654,7 +636,9 @@
   }
 
   .home-hero .header-global-search__submit {
-    width: 104px;
+    width: auto;
+    min-width: 104px;
+    padding: 0 16px;
   }
 
   .home-hero .header-global-search__submit svg {
@@ -701,16 +685,6 @@
 
   .home-hero__name {
     padding: 0 6px;
-  }
-}
-
-@container home-hero (min-width: 900px) and (max-width: 989px) {
-  .home-hero__card {
-    padding: 5px 5px 10px;
-  }
-
-  .home-hero__name {
-    letter-spacing: -0.02em;
   }
 }
 
@@ -761,6 +735,21 @@
 
   .home-hero--words .home-hero__inner {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container home-hero (min-width: 900px) and (max-width: 989px) {
+  .home-hero__card {
+    padding: 5px 5px 10px;
+  }
+
+  .home-hero__name {
+    padding: 0;
+    letter-spacing: -0.02em;
+  }
+
+  .home-hero__button {
+    padding: 0 14px;
   }
 }
 

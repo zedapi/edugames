@@ -76,7 +76,7 @@ async function serve(context, { slow = () => null, sent = [], loaded = [] } = {}
     });
 }
 
-async function open(page, { hero = 'de', width = 1440, height = 900, notice = false, query = '', isLive = true } = {}) {
+async function open(page, { hero = 'de', width = 1440, height = 900, notice = false, query = '', isLive = true, isUncovered = true } = {}) {
     await page.setViewportSize({ width, height });
 
     if (!notice) {
@@ -90,6 +90,9 @@ async function open(page, { hero = 'de', width = 1440, height = 900, notice = fa
     if (isLive) {
         await expect(page.locator('.home-hero')).toHaveClass(/is-live/);
         await page.evaluate(() => document.fonts.ready.then(() => null));
+    }
+
+    if (isLive && isUncovered) {
         await expect(page.locator('body > .fixed.h-screen.w-screen')).toBeHidden();
     }
 }
@@ -162,20 +165,20 @@ test.describe('the hero of the home page', () => {
     }
 
     const WINDOWS = [
-        ...[320, 340, 360, 375, 390, 414, 430, 480, 511, 540, 600, 640, 700, 768, 820, 900, 960, 1023, 1024, 1100, 1200, 1279, 1280, 1366, 1440, 1535, 1536, 1680, 1727, 1728, 1920]
+        ...[320, 340, 360, 375, 390, 414, 430, 480, 511, 540, 600, 640, 700, 768, 820, 900, 932, 942, 952, 960, 1023, 1024, 1100, 1200, 1279, 1280, 1366, 1440, 1535, 1536, 1680, 1727, 1728, 1920]
             .map((width) => [width, 900]),
         [568, 320], [667, 375], [740, 360], [844, 390],
     ];
 
-    for (const hero of ['de', 'de-season']) {
-        test(`fits every window in German, ${hero}`, async ({ page, context }) => {
+    for (const hero of ['de', 'de-season', 'uz-season', 'ru']) {
+        test(`fits every window, ${hero}`, async ({ page, context }) => {
             test.setTimeout(90000);
             await serve(context);
 
             const offenders = [];
 
             for (const [width, height] of WINDOWS) {
-                await open(page, { hero, width, height });
+                await open(page, { hero, width, height, isUncovered: false });
                 offenders.push(...await page.evaluate((size) => {
                     const root = document.querySelector('.home-hero');
                     const shown = (selector) => [...root.querySelectorAll(selector)].filter((node) => node.getClientRects().length > 0);
@@ -205,6 +208,12 @@ test.describe('the hero of the home page', () => {
                             faults.push(`${size}: ${node.className} is ${node.offsetWidth}x${node.offsetHeight}`);
                         }
                     });
+
+                    const [first, second] = shown('.home-hero__button').map((node) => node.getBoundingClientRect());
+
+                    if (root.offsetWidth >= 480 && first.top !== second.top) {
+                        faults.push(`${size}: the buttons stand one under the other`);
+                    }
 
                     const words = shown('.home-hero__title, .home-hero__text').flatMap(lines);
 
@@ -304,6 +313,38 @@ test.describe('the hero of the home page', () => {
         });
     }
 
+    for (const [width, height, keyboard] of [[412, 780, 490], [360, 660, 380]]) {
+        test(`gives the answers to a phone at ${width}x${keyboard} over the keyboard and an open notice`, async ({ browser }) => {
+            const context = await browser.newContext({ hasTouch: true, isMobile: true });
+            const page = await context.newPage();
+
+            await serve(context);
+            await open(page, { width, height, notice: true });
+            await page.locator('#home-hero-search-input').tap();
+            await page.setViewportSize({ width, height: keyboard });
+            await page.locator('#home-hero-search-input').pressSequentially('mathe');
+            await expect(page.locator('.home-hero [role="option"]')).toHaveCount(8);
+
+            const reach = await page.locator('.home-hero .header-global-search__panel').evaluate((panel) => {
+                const answers = [...panel.querySelectorAll('a')];
+                const isPressable = (node) => {
+                    const { left, width: wide, top, bottom } = node.getBoundingClientRect();
+
+                    return [top + 4, bottom - 4].every((y) => node.contains(document.elementFromPoint(left + wide / 2, y)));
+                };
+                const atOnce = answers.filter(isPressable).length;
+
+                panel.firstElementChild.scrollTop = panel.firstElementChild.scrollHeight;
+
+                return { atOnce, last: isPressable(answers.at(-1)) };
+            });
+
+            expect(reach.atOnce).toBeGreaterThanOrEqual(2);
+            expect(reach.last).toBe(true);
+            await context.close();
+        });
+    }
+
     test('gives the answers the room it made for a keyboard', async ({ page, context }) => {
         await serve(context);
         await open(page, { width: 320, height: 640 });
@@ -312,6 +353,108 @@ test.describe('the hero of the home page', () => {
         await expect(page.locator('.home-hero [role="option"]')).toHaveCount(8);
         expect((await page.locator('.home-hero .header-global-search__panel').boundingBox()).height).toBeGreaterThan(300);
     });
+
+    test('breaks no word of a card name that has room for it and keeps every name in its reserved height', async ({ page, context }) => {
+        test.setTimeout(90000);
+        await serve(context);
+
+        const split = [];
+
+        for (const hero of ['ru', 'de', 'uz']) {
+            const markup = fixture.heroes[hero];
+            const all = [...markup.slice(markup.indexOf('data-turn-row="materials"')).matchAll(/home-hero__name">([^<]+)</g)].map(([, name]) => name.replaceAll('&#039;', "'"));
+
+            for (const width of [320, 360, 390, 430, 520, 540, 575, 580, 588, 600, 768, 932, 940, 952, 1024, 1280, 1366, 1440, 1920]) {
+                await open(page, { hero, width, isUncovered: false });
+                split.push(...await page.locator('[data-turn-row="materials"] .home-hero__name').first().evaluate((node, texts) => {
+                    const { paddingLeft, paddingRight } = getComputedStyle(node);
+                    const room = node.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+                    const probe = document.createElement('span');
+
+                    probe.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden';
+                    node.after(probe);
+
+                    const tall = texts.filter((text) => {
+                        node.textContent = text;
+
+                        return node.offsetHeight > Number.parseFloat(getComputedStyle(node).minHeight);
+                    }).map((text) => `${document.documentElement.lang} ${innerWidth}: ${text} is too tall`);
+
+                    return tall.concat(texts.flatMap((text) => text.split(' ').filter((word) => {
+                        const first = text.indexOf(word);
+                        const range = document.createRange();
+
+                        node.textContent = text;
+                        probe.style.font = getComputedStyle(node).font;
+                        probe.style.letterSpacing = getComputedStyle(node).letterSpacing;
+                        probe.textContent = word;
+                        range.setStart(node.firstChild, first);
+                        range.setEnd(node.firstChild, first + word.length);
+
+                        return !word.includes('-') && probe.offsetWidth < room && range.getBoundingClientRect().height > 30;
+                    }).map((word) => `${document.documentElement.lang} ${innerWidth}: ${word}`)));
+                }, all));
+            }
+        }
+
+        expect(split).toEqual([]);
+    });
+
+    test('keeps its words in their boxes when only the text is doubled', async ({ page, context }) => {
+        await serve(context);
+
+        for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+            await open(page, { hero: 'ru', width, height });
+            await page.addStyleTag({ content: '.home-hero .home-hero__name, .home-hero .header-global-search__submit { font-size: 32px; line-height: 40px; }' });
+            expect(await page.locator('.home-hero__name, .home-hero .header-global-search__submit').evaluateAll((nodes) => nodes
+                .filter((node) => node.scrollWidth > node.clientWidth + 1)
+                .map((node) => node.textContent.trim())), `${width}`).toEqual([]);
+        }
+    });
+
+    test('covers the solid button with the hint of a short query or leaves it alone', async ({ page, context }) => {
+        await serve(context);
+
+        for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+            await open(page, { hero: 'uz', width, height });
+            await page.locator('#home-hero-search-input').click();
+            await page.keyboard.type('m');
+
+            await expect(page.locator('.home-hero .header-global-search > p')).toBeVisible();
+
+            const hint = await page.locator('.home-hero .header-global-search > p').boundingBox();
+            const button = await page.locator('.home-hero__button--main').boundingBox();
+
+            expect(hint.y + hint.height, `${width}`).toBeGreaterThanOrEqual(button.y + button.height);
+        }
+    });
+
+    for (const scheme of ['light', 'dark']) {
+        test(`names the suggestions in a readable colour in ${scheme}`, async ({ page, context }) => {
+            await page.addInitScript((value) => localStorage.setItem('edugames:theme', value), scheme);
+            await serve(context);
+            await open(page);
+            await page.locator('#home-hero-search-input').click();
+
+            const heading = page.locator('.home-hero .header-global-search__panel [role="listbox"] p');
+
+            await expect(heading).toBeVisible();
+            expect(await heading.evaluate((node) => {
+                const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+                const light = (colour) => {
+                    pen.fillStyle = colour;
+                    pen.fillRect(0, 0, 1, 1);
+
+                    const [red, green, blue] = [...pen.getImageData(0, 0, 1, 1).data].map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+
+                    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+                };
+                const pair = [getComputedStyle(node).color, getComputedStyle(node.closest('.header-global-search__panel')).backgroundColor].map(light).sort((a, b) => b - a);
+
+                return (pair[0] + 0.05) / (pair[1] + 0.05);
+            })).toBeGreaterThanOrEqual(4.5);
+        });
+    }
 
     test('sends a search where Enter goes when the button is pressed', async ({ page, context }) => {
         await serve(context);

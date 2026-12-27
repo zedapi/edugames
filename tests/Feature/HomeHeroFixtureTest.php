@@ -45,11 +45,11 @@ it('keeps the hero fixture of the browser spec equal to the rendered page', func
     $hero = fn (string $html): string => heroFixtureMarkup((string) Str::match('#<section\s[^>]*\sdata-home-hero.*?</section>#s', $html));
 
     $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00', 'Asia/Tashkent'));
-    $heroes = ['de-season' => $hero($page('de'))];
+    $heroes = ['de-season' => $hero($page('de')), 'uz-season' => $hero($page('uz'))];
 
     $this->travelTo(CarbonImmutable::parse('2027-01-20 12:00', 'Asia/Tashkent'));
     $german = $page('de');
-    $heroes += ['de' => $hero($german), 'uz' => $hero($page('uz'))];
+    $heroes += ['de' => $hero($german), 'uz' => $hero($page('uz')), 'ru' => $hero($page('ru'))];
     $heroes['de-teacher'] = $hero((string) $this->actingAs(User::factory()->create())->get('/de')->assertOk()->getContent());
 
     preg_match_all('/<!--vite:([^>]*)-->/', $german, $markers);
