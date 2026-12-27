@@ -745,10 +745,10 @@ body.zk-security-lock .zk-team-list-stage {
   appearance: none;
   min-height: 0;
   border-radius: 12px;
-  border: 1px solid transparent;
-  background: var(--zk-level, var(--zk-level-6)) padding-box;
-  box-shadow: inset 0 -3px 0 var(--zk-cell-edge);
-  color: #ffffff;
+  border: 0;
+  background: var(--zk-cell-shine), var(--zk-level, var(--zk-level-6));
+  box-shadow: var(--zk-cell-relief), 0 6px 14px -6px var(--zk-level, transparent);
+  color: var(--zk-cell-ink);
   font-family: Onest, sans-serif;
   font-size: clamp(18px, min(3.3vw, 7.5vh), 56px);
   font-weight: 900;
@@ -793,12 +793,13 @@ body.zk-security-lock .zk-team-list-stage {
 
 .zk-value-cell:hover:not(.used):not(.empty) {
   transform: translateY(-2px);
-  box-shadow: inset 0 -3px 0 var(--zk-cell-edge), 0 12px 26px rgba(0, 0, 0, 0.36);
+  box-shadow: var(--zk-cell-relief), 0 10px 22px -6px var(--zk-level, transparent);
 }
 
 .zk-value-cell:focus-visible {
   outline: 3px solid #ffffff;
   outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--zk-cell-ink);
 }
 
 /* Answered: the slot is held so the board never reflows, but nothing of the
@@ -811,7 +812,7 @@ body.zk-security-lock .zk-team-list-stage {
 .zk-value-cell.empty {
   cursor: default;
   background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(159, 192, 255, 0.16);
+  border: 1px solid rgba(159, 192, 255, 0.16);
   box-shadow: none;
 }
 
@@ -1524,15 +1525,17 @@ body.zk-security-lock .zk-team-list-stage {
    exactly one set of values here. */
 :root {
   --zk-board-bg: linear-gradient(180deg, #091778 0%, #081367 100%);
-  --zk-level-1: #1f7480;
-  --zk-level-2: #8561b3;
-  --zk-level-3: #8f6610;
-  --zk-level-4: #b0506b;
-  --zk-level-5: #35703f;
-  --zk-level-6: #3d5f96;
-  --zk-level-7: #9c4f2c;
-  --zk-level-8: #5d6776;
-  --zk-cell-edge: rgba(0, 0, 0, 0.18);
+  --zk-level-1: #14d0d6;
+  --zk-level-2: #ad80ff;
+  --zk-level-3: #ffc21f;
+  --zk-level-4: #ff74a4;
+  --zk-level-5: #35d56e;
+  --zk-level-6: #66b5ff;
+  --zk-level-7: #ff8440;
+  --zk-level-8: #b4c3df;
+  --zk-cell-ink: #0b1550;
+  --zk-cell-shine: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.12) 100%);
+  --zk-cell-relief: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -4px 0 rgba(0, 0, 0, 0.28);
   --zk-dialog-title: #e7efff;
   --zk-dialog-accent: var(--zk-warning);
   --zk-dialog-divider: rgba(159, 192, 255, 0.2);
