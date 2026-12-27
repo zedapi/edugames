@@ -1,0 +1,314 @@
+{
+  "source": "math-uz-g2-times-6-9",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: 6 dan 9 gacha karra jadvali, 30 ta savol",
+  "description": "6, 7, 8 va 9 ga ko'paytirish hamda bo'lishga oid 30 ta misol. 2-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "42 : 6 = ?",
+      "options": [
+        "10",
+        "9",
+        "8",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "64 : 8 = ?",
+      "options": [
+        "8",
+        "10",
+        "7",
+        "11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "3 · 7 = ?",
+      "options": [
+        "10",
+        "21",
+        "14",
+        "18"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "48 : 6 = ?",
+      "options": [
+        "6",
+        "7",
+        "8",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 · 8 = ?",
+      "options": [
+        "63",
+        "49",
+        "48",
+        "56"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 · 7 = ?",
+      "options": [
+        "32",
+        "28",
+        "35",
+        "36"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "18 : 6 = ?",
+      "options": [
+        "3",
+        "2",
+        "1",
+        "0"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 · 5 = ?",
+      "options": [
+        "13",
+        "40",
+        "35",
+        "32"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 · 9 = ?",
+      "options": [
+        "80",
+        "72",
+        "88",
+        "81"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "32 : 8 = ?",
+      "options": [
+        "5",
+        "3",
+        "4",
+        "2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "36 : 9 = ?",
+      "options": [
+        "6",
+        "4",
+        "5",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 · 9 = ?",
+      "options": [
+        "72",
+        "90",
+        "81",
+        "99"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "45 : 9 = ?",
+      "options": [
+        "5",
+        "7",
+        "8",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 · 4 = ?",
+      "options": [
+        "28",
+        "40",
+        "32",
+        "24"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 · 8 = ?",
+      "options": [
+        "21",
+        "27",
+        "32",
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "72 : 8 = ?",
+      "options": [
+        "9",
+        "7",
+        "10",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 · 9 = ?",
+      "options": [
+        "48",
+        "45",
+        "60",
+        "54"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 · 9 = ?",
+      "options": [
+        "40",
+        "45",
+        "32",
+        "36"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "27 : 9 = ?",
+      "options": [
+        "6",
+        "3",
+        "4",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 · 8 = ?",
+      "options": [
+        "48",
+        "64",
+        "56",
+        "16"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 · 7 = ?",
+      "options": [
+        "16",
+        "54",
+        "56",
+        "63"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "30 : 6 = ?",
+      "options": [
+        "2",
+        "4",
+        "5",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 · 7 = ?",
+      "options": [
+        "56",
+        "63",
+        "49",
+        "42"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 · 5 = ?",
+      "options": [
+        "45",
+        "50",
+        "54",
+        "63"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "81 : 9 = ?",
+      "options": [
+        "11",
+        "8",
+        "10",
+        "9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 · 2 = ?",
+      "options": [
+        "10",
+        "18",
+        "12",
+        "6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 · 8 = ?",
+      "options": [
+        "16",
+        "14",
+        "10",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "54 : 9 = ?",
+      "options": [
+        "5",
+        "8",
+        "9",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 · 6 = ?",
+      "options": [
+        "24",
+        "20",
+        "10",
+        "18"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 · 9 = ?",
+      "options": [
+        "18",
+        "27",
+        "20",
+        "22"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

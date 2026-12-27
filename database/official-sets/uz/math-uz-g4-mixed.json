@@ -1,0 +1,415 @@
+{
+  "source": "math-uz-g4-mixed",
+  "game_key": "tug_of_war",
+  "title": "4-sinf matematika: aralash mashq, 40 ta savol",
+  "description": "Bo'linish alomatlari, yaxlitlash, kasrlar, o'nli kasr va foiz: 40 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4
+  ],
+  "level": "medium",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "126, 411, 289, 831: qaysi biri 2 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "411",
+        "126",
+        "831",
+        "289"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8/9 − 4/9 = ?",
+      "options": [
+        "5/9",
+        "6/9",
+        "7/9",
+        "4/9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "1/9, 1/12, 1/6, 1/10: qaysi kasr eng katta?",
+      "options": [
+        "1/6",
+        "1/9",
+        "1/12",
+        "1/10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 616 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "9 700",
+        "9 630",
+        "9 640",
+        "9 620"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "856, 532, 751, 650: qaysi biri 5 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "751",
+        "856",
+        "532",
+        "650"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3/11, 9/11, 10/11, 8/11: qaysi kasr eng katta?",
+      "options": [
+        "8/11",
+        "10/11",
+        "3/11",
+        "9/11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "50 ning 10 foizi necha?",
+      "options": [
+        "50",
+        "4",
+        "10",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 742 sonini mingliklargacha yaxlitlang.",
+      "options": [
+        "8 000",
+        "7 700",
+        "10 000",
+        "7 000"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "1 488 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "1 400",
+        "1 500",
+        "1 490",
+        "1 000"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "140 ning 25 foizi necha?",
+      "options": [
+        "25",
+        "34",
+        "35",
+        "33"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 907 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "2 930",
+        "2 920",
+        "3 000",
+        "2 910"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4/6, 4/10, 4/9, 4/11: qaysi kasr eng katta?",
+      "options": [
+        "4/11",
+        "4/6",
+        "4/9",
+        "4/10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "168, 199, 386, 926: qaysi biri 3 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "386",
+        "199",
+        "168",
+        "926"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7/9 − 3/9 = ?",
+      "options": [
+        "4/9",
+        "3/9",
+        "5/9",
+        "4/18"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "53/100 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "0,053",
+        "5,3",
+        "53,100",
+        "0,53"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "900 ning 10 foizi necha?",
+      "options": [
+        "180",
+        "10",
+        "90",
+        "900"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "31/100 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "0,031",
+        "0,31",
+        "0,0031",
+        "31,100"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "58/100 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "0,58",
+        "0,058",
+        "0,00058",
+        "0,0058"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "802, 250, 810, 836: qaysi biri 4 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "802",
+        "250",
+        "810",
+        "836"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3/11, 3/4, 3/12, 3/8: qaysi kasr eng katta?",
+      "options": [
+        "3/8",
+        "3/12",
+        "3/4",
+        "3/11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2/10 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "0,2",
+        "0,02",
+        "2,10",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 656 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "8 660",
+        "8 700",
+        "8 670",
+        "8 650"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "7/10 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "7,10",
+        "0,7",
+        "0,07",
+        "0,007"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8/10 o'nli kasrda qanday yoziladi?",
+      "options": [
+        "0,008",
+        "0,8",
+        "8,10",
+        "0,08"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "310 ning 50 foizi necha?",
+      "options": [
+        "155",
+        "145",
+        "50",
+        "154"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "400 ning 1 foizi necha?",
+      "options": [
+        "40",
+        "8",
+        "4",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4/11 + 1/11 = ?",
+      "options": [
+        "3/11",
+        "5/11",
+        "4/11",
+        "5/22"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8/12, 2/12, 3/12, 1/12: qaysi kasr eng katta?",
+      "options": [
+        "8/12",
+        "3/12",
+        "1/12",
+        "2/12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "840 ning 25 foizi necha?",
+      "options": [
+        "420",
+        "25",
+        "210",
+        "2 100"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11/12, 10/12, 8/12, 6/12: qaysi kasr eng katta?",
+      "options": [
+        "10/12",
+        "8/12",
+        "6/12",
+        "11/12"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 999 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "3 100",
+        "2 990",
+        "3 000",
+        "2 900"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7/9 − 2/9 = ?",
+      "options": [
+        "4/9",
+        "5/9",
+        "6/9",
+        "5/18"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "7 970 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "8 000",
+        "7 000",
+        "7 900",
+        "7 970"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6/9 − 1/9 = ?",
+      "options": [
+        "7/9",
+        "6/9",
+        "8/9",
+        "5/9"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2/7 + 3/7 = ?",
+      "options": [
+        "5/14",
+        "3/7",
+        "4/7",
+        "5/7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3 763 sonini mingliklargacha yaxlitlang.",
+      "options": [
+        "10 000",
+        "5 000",
+        "4 000",
+        "3 000"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2/11 + 5/11 = ?",
+      "options": [
+        "7/11",
+        "10/11",
+        "9/11",
+        "8/11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "1/8 + 6/8 = ?",
+      "options": [
+        "8/8",
+        "9/8",
+        "7/8",
+        "10/8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "550, 108, 225, 795: qaysi biri 10 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "225",
+        "550",
+        "795",
+        "108"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "201, 642, 462, 360: qaysi biri 9 ga qoldiqsiz bo'linadi?",
+      "options": [
+        "642",
+        "462",
+        "360",
+        "201"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

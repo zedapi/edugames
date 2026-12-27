@@ -1,0 +1,234 @@
+{
+  "source": "math-uz-picture-remainder",
+  "game_key": "tug_of_war",
+  "title": "3-sinf matematika: qoldiqli bo'lish rasmlarda, 20 ta savol",
+  "description": "Son o'qida sanash va narsalarni guruhlash orqali qoldiqni topish: 20 ta rasmli savol. 3-sinf uchun, ikki jamoa o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "26 : 7. 21 dan 26 gacha nechta qoldi?",
+      "image": "pictures/math-uz-remainder-01.webp",
+      "options": [
+        "5",
+        "3",
+        "4",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "14 ta koptok 4 tadan solindi. Nechta to'liq quti chiqdi?",
+      "image": "pictures/math-uz-remainder-02.webp",
+      "options": [
+        "2",
+        "3",
+        "5",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 ta qutida 4 tadan banan bor, 3 tasi ortib qoldi. Jami nechta?",
+      "image": "pictures/math-uz-remainder-03.webp",
+      "options": [
+        "23",
+        "12",
+        "22",
+        "20"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "20 ta qalamni 6 tadan solamiz. Nechta qalam ortib qoladi?",
+      "image": "pictures/math-uz-remainder-04.webp",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "0"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "17 : 5. 5 tadan sanaymiz. 17 dan oshmay qaysi songacha yetamiz?",
+      "image": "pictures/math-uz-remainder-05.webp",
+      "options": [
+        "10",
+        "25",
+        "20",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qutiga 4 ta kitob sig'adi. 11 ta kitobning hammasiga nechta quti kerak?",
+      "image": "pictures/math-uz-remainder-06.webp",
+      "options": [
+        "7",
+        "3",
+        "2",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "16 ta koptokni 5 tadan solamiz. Nechta to'liq quti chiqadi?",
+      "image": "pictures/math-uz-remainder-07.webp",
+      "options": [
+        "6",
+        "4",
+        "5",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "23 : 4 = 5 (qold. ?). 20 dan 23 gacha nechta qoldi?",
+      "image": "pictures/math-uz-remainder-08.webp",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "0"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "25 : 6 ning qoldig'i nechaga teng?",
+      "image": "pictures/math-uz-remainder-09.webp",
+      "options": [
+        "2",
+        "1",
+        "0",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "21 : 5 = 4 (qold. ?). Rasmga qarab qoldiqni toping.",
+      "image": "pictures/math-uz-remainder-10.webp",
+      "options": [
+        "1",
+        "3",
+        "2",
+        "4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "25 ichida nechta to'liq 6 bor?",
+      "image": "pictures/math-uz-remainder-11.webp",
+      "options": [
+        "1",
+        "3",
+        "5",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Koptoklar 4 tadan solindi, 5 tasi ortdi. Yana nechta to'liq quti chiqadi?",
+      "image": "pictures/math-uz-remainder-12.webp",
+      "options": [
+        "4",
+        "3",
+        "1",
+        "2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "15 ta olma 6 tadan ajratildi. Nechta olma ortdi?",
+      "image": "pictures/math-uz-remainder-13.webp",
+      "options": [
+        "4",
+        "3",
+        "1",
+        "2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "19 : 8 = 2 (qold. ?). Qoldiqni toping.",
+      "image": "pictures/math-uz-remainder-14.webp",
+      "options": [
+        "0",
+        "1",
+        "3",
+        "2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "13 ta olmani 4 tadan ajratamiz. Nechta olma ortadi?",
+      "image": "pictures/math-uz-remainder-15.webp",
+      "options": [
+        "3",
+        "1",
+        "2",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "17 : 5. 15 dan 17 gacha nechta qoldi?",
+      "image": "pictures/math-uz-remainder-16.webp",
+      "options": [
+        "5",
+        "3",
+        "12",
+        "2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "23 : 4. 4 tadan sanaymiz. 23 dan oshmay qaysi songacha yetamiz?",
+      "image": "pictures/math-uz-remainder-17.webp",
+      "options": [
+        "24",
+        "12",
+        "20",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "17 ichida nechta to'liq 5 bor?",
+      "image": "pictures/math-uz-remainder-18.webp",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "26 : 7. 7 tadan sanaymiz. 26 dan oshmay qaysi songacha yetamiz?",
+      "image": "pictures/math-uz-remainder-19.webp",
+      "options": [
+        "28",
+        "7",
+        "14",
+        "21"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3 ta qutida 3 tadan daftar bor, 2 tasi ortib qoldi. Jami nechta?",
+      "image": "pictures/math-uz-remainder-20.webp",
+      "options": [
+        "8",
+        "9",
+        "11",
+        "5"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "source": "math-uz-picture-times",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: karra jadvali rasmlarda, 20 ta savol",
+  "description": "Qatorlar, qutilar va son o'qi yordamida ko'paytirish hamda bo'lish: 20 ta rasmli savol. 2-sinf uchun, ikki jamoa o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "5 · 8 = 40. Yana bitta 8 qo'shsak, 6 · 8 nechaga teng?",
+      "image": "pictures/math-uz-times-01.webp",
+      "options": [
+        "64",
+        "48",
+        "54",
+        "56"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 qatorda 6 tadan doira bor. Jami nechta?",
+      "image": "pictures/math-uz-times-02.webp",
+      "options": [
+        "24",
+        "9",
+        "12",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 ta daftar 2 tadan qutiga solindi. Nechta quti bo'ldi?",
+      "image": "pictures/math-uz-times-03.webp",
+      "options": [
+        "3",
+        "4",
+        "6",
+        "2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 8 + 8 + 8 = ? Son o'qiga qarang.",
+      "image": "pictures/math-uz-times-04.webp",
+      "options": [
+        "40",
+        "48",
+        "36",
+        "32"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Qatorlar 6 ta, har qatorda 5 ta doira. Jami nechta?",
+      "image": "pictures/math-uz-times-05.webp",
+      "options": [
+        "25",
+        "20",
+        "30",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 tadan sanaymiz. Uchinchi sakrashda qaysi songa kelamiz?",
+      "image": "pictures/math-uz-times-06.webp",
+      "options": [
+        "28",
+        "24",
+        "21",
+        "27"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 ta qutida 6 tadan qalam bor. Jami nechta qalam?",
+      "image": "pictures/math-uz-times-07.webp",
+      "options": [
+        "18",
+        "21",
+        "24",
+        "12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 ta qutida 3 tadan olma bor. Jami nechta olma?",
+      "image": "pictures/math-uz-times-08.webp",
+      "options": [
+        "7",
+        "12",
+        "10",
+        "9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 · 6 = 30 va 2 · 6 = 12. Demak, 7 · 6 nechaga teng?",
+      "image": "pictures/math-uz-times-09.webp",
+      "options": [
+        "48",
+        "36",
+        "32",
+        "42"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "15 ta olmani 5 tadan qutiga solamiz. Nechta quti kerak?",
+      "image": "pictures/math-uz-times-10.webp",
+      "options": [
+        "2",
+        "1",
+        "5",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 tadan 6 marta sakradik. Natija qaysi son?",
+      "image": "pictures/math-uz-times-11.webp",
+      "options": [
+        "28",
+        "24",
+        "20",
+        "30"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 · 4 = 20 va 4 · 4 = 16. Demak, 9 · 4 nechaga teng?",
+      "image": "pictures/math-uz-times-12.webp",
+      "options": [
+        "32",
+        "36",
+        "40",
+        "45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 · 7 = 35 va 3 · 7 = 21. Demak, 8 · 7 nechaga teng?",
+      "image": "pictures/math-uz-times-13.webp",
+      "options": [
+        "56",
+        "49",
+        "48",
+        "54"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 · 7 = ? Rasmdagi qatorlarga qarang.",
+      "image": "pictures/math-uz-times-14.webp",
+      "options": [
+        "24",
+        "32",
+        "28",
+        "35"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "0 dan boshlab 3 tadan 5 marta sakradik. Qaysi songa keldik?",
+      "image": "pictures/math-uz-times-15.webp",
+      "options": [
+        "15",
+        "12",
+        "8",
+        "10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "27 ichida nechta 9 bor?",
+      "image": "pictures/math-uz-times-16.webp",
+      "options": [
+        "9",
+        "18",
+        "3",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 · 8 va 8 · 3 teng. Ular qaysi songa teng?",
+      "image": "pictures/math-uz-times-17.webp",
+      "options": [
+        "16",
+        "11",
+        "24",
+        "21"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "20 ta koptok 5 ta qutiga teng bo'lindi. Har qutida nechta?",
+      "image": "pictures/math-uz-times-18.webp",
+      "options": [
+        "4",
+        "6",
+        "15",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 tadan sakrab 35 ga keldik. Necha marta sakradik?",
+      "image": "pictures/math-uz-times-19.webp",
+      "options": [
+        "7",
+        "5",
+        "6",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "12 ta koptokni 3 tadan qutiga solamiz. Nechta quti kerak?",
+      "image": "pictures/math-uz-times-20.webp",
+      "options": [
+        "5",
+        "3",
+        "9",
+        "4"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "source": "math-uz-picture-long-division",
+  "game_key": "tug_of_war",
+  "title": "3-sinf matematika: burchakli bo'lish rasmlarda, 20 ta savol",
+  "description": "Burchakli bo'lishning har bir bosqichi rasmda: keyingi raqam yoki sonni toping. 20 ta savol. 3-sinf uchun, ikki jamoa o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "735 : 5. 23 ichida nechta to'liq 5 bor?",
+      "image": "pictures/math-uz-corner-01.webp",
+      "options": [
+        "6",
+        "4",
+        "5",
+        "20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "96 : 4. 16 ni 4 ga bo'lamiz. Bo'linmaning ikkinchi raqami qaysi?",
+      "image": "pictures/math-uz-corner-02.webp",
+      "options": [
+        "4",
+        "3",
+        "2",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "75 : 5. Bo'linmaga 1 yozdik. 7 dan qaysi sonni ayiramiz?",
+      "image": "pictures/math-uz-corner-03.webp",
+      "options": [
+        "12",
+        "1",
+        "5",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "97 : 4 = 24 (qold. ?). 17 dan 16 ni ayirdik. Qoldiq nechaga teng?",
+      "image": "pictures/math-uz-corner-04.webp",
+      "options": [
+        "1",
+        "2",
+        "0",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "536 : 8. 53 dan 48 ni ayirib, 6 ni tushirdik. Qaysi son hosil bo'ldi?",
+      "image": "pictures/math-uz-corner-05.webp",
+      "options": [
+        "46",
+        "56",
+        "50",
+        "53"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "312 : 4. 3 soni 4 dan kichik, shuning uchun 31 ni olamiz. Birinchi raqam qaysi?",
+      "image": "pictures/math-uz-corner-06.webp",
+      "options": [
+        "6",
+        "7",
+        "8",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "84 : 3. Endi 24 ni 3 ga bo'lamiz. Keyingi raqam qaysi?",
+      "image": "pictures/math-uz-corner-07.webp",
+      "options": [
+        "8",
+        "6",
+        "4",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "735 : 5. 23 dan 20 ni ayirib, 5 ni tushirdik. Endi qaysi sonni bo'lamiz?",
+      "image": "pictures/math-uz-corner-08.webp",
+      "options": [
+        "30",
+        "25",
+        "15",
+        "35"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "84 : 3. Avval 8 ni 3 ga bo'lamiz. Bo'linmaning birinchi raqami qaysi?",
+      "image": "pictures/math-uz-corner-09.webp",
+      "options": [
+        "3",
+        "6",
+        "2",
+        "1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "735 : 5. 35 ni 5 ga bo'lamiz. Bo'linmaning oxirgi raqami qaysi?",
+      "image": "pictures/math-uz-corner-10.webp",
+      "options": [
+        "8",
+        "6",
+        "5",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "536 : 8. 53 ichida nechta to'liq 8 bor?",
+      "image": "pictures/math-uz-corner-11.webp",
+      "options": [
+        "6",
+        "4",
+        "7",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "416 : 4. 1 soni 4 dan kichik. Bo'linmaga qaysi raqamni yozamiz?",
+      "image": "pictures/math-uz-corner-12.webp",
+      "options": [
+        "6",
+        "4",
+        "0",
+        "1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "618 : 3. 18 ni 3 ga bo'lamiz. Bo'linmaning oxirgi raqami qaysi?",
+      "image": "pictures/math-uz-corner-13.webp",
+      "options": [
+        "3",
+        "5",
+        "8",
+        "6"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "75 : 5. Bo'linmaga 5 yozdik. 25 dan qaysi sonni ayiramiz?",
+      "image": "pictures/math-uz-corner-14.webp",
+      "options": [
+        "25",
+        "15",
+        "20",
+        "10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "852 : 6. 8 ichida nechta to'liq 6 bor?",
+      "image": "pictures/math-uz-corner-15.webp",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "312 : 4. Bo'linmaga 7 yozdik. 31 dan qaysi sonni ayiramiz?",
+      "image": "pictures/math-uz-corner-16.webp",
+      "options": [
+        "30",
+        "24",
+        "28",
+        "32"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "945 : 7. Bo'linmaning o'rtadagi raqamini toping.",
+      "image": "pictures/math-uz-corner-17.webp",
+      "options": [
+        "5",
+        "3",
+        "4",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "84 : 3. 8 dan 6 ni ayirib, 4 ni tushirdik. Qaysi son hosil bo'ldi?",
+      "image": "pictures/math-uz-corner-18.webp",
+      "options": [
+        "14",
+        "20",
+        "22",
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "852 : 6. Oxirida 12 dan 12 ni ayirdik. Qoldiq nechaga teng?",
+      "image": "pictures/math-uz-corner-19.webp",
+      "options": [
+        "6",
+        "1",
+        "0",
+        "2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "735 : 5. 7 dan 5 ni ayirib, 3 ni tushirdik. Qaysi son hosil bo'ldi?",
+      "image": "pictures/math-uz-corner-20.webp",
+      "options": [
+        "25",
+        "33",
+        "13",
+        "23"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

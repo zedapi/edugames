@@ -1,0 +1,415 @@
+{
+  "source": "math-uz-g1-mixed",
+  "game_key": "tug_of_war",
+  "title": "1-sinf matematika: aralash mashq, 40 ta savol",
+  "description": "Qo'shish, ayirish, taqqoslash va noma'lum sonni topish: 40 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "indexed": false,
+  "questions": [
+    {
+      "prompt": "8 + 2 = ?",
+      "options": [
+        "9",
+        "10",
+        "8",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "94 − 60 = ?",
+      "options": [
+        "36",
+        "44",
+        "33",
+        "34"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "36 + 23 = ?",
+      "options": [
+        "61",
+        "59",
+        "60",
+        "69"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "15, 11, 51, 55: eng katta son qaysi?",
+      "options": [
+        "15",
+        "55",
+        "11",
+        "51"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "1 + 9 = ?",
+      "options": [
+        "8",
+        "9",
+        "7",
+        "10"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "10 − 1 = ?",
+      "options": [
+        "6",
+        "9",
+        "7",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "15 − 6 = ?",
+      "options": [
+        "10",
+        "11",
+        "9",
+        "19"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "□ + 1 = 8. □ = ?",
+      "options": [
+        "4",
+        "7",
+        "5",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 7 = ?",
+      "options": [
+        "13",
+        "10",
+        "11",
+        "1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "6 − □ = 2. □ = ?",
+      "options": [
+        "2",
+        "5",
+        "4",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "□ − 6 = 1. □ = ?",
+      "options": [
+        "7",
+        "5",
+        "6",
+        "4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "16 − 8 = ?",
+      "options": [
+        "8",
+        "7",
+        "5",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "30 + 55 = ?",
+      "options": [
+        "95",
+        "85",
+        "75",
+        "84"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "88, 58, 55, 85: eng katta son qaysi?",
+      "options": [
+        "58",
+        "85",
+        "88",
+        "55"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "15 − 8 = ?",
+      "options": [
+        "17",
+        "8",
+        "13",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 − 2 = ?",
+      "options": [
+        "8",
+        "10",
+        "7",
+        "9"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11 − 4 = ?",
+      "options": [
+        "6",
+        "17",
+        "13",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "23, 22, 32, 33: eng kichik son qaysi?",
+      "options": [
+        "23",
+        "32",
+        "33",
+        "22"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "57 − 31 = ?",
+      "options": [
+        "25",
+        "27",
+        "26",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "8 − 3 = ?",
+      "options": [
+        "5",
+        "7",
+        "3",
+        "4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "16 − 9 = ?",
+      "options": [
+        "17",
+        "7",
+        "13",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "42 − 30 = ?",
+      "options": [
+        "12",
+        "11",
+        "2",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 + 6 = ?",
+      "options": [
+        "2",
+        "0",
+        "12",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 7 = ?",
+      "options": [
+        "17",
+        "13",
+        "16",
+        "14"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "10 + 22 = ?",
+      "options": [
+        "32",
+        "33",
+        "42",
+        "34"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 + 7 = ?",
+      "options": [
+        "7",
+        "9",
+        "6",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "10 − 4 = ?",
+      "options": [
+        "5",
+        "6",
+        "8",
+        "9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "□ + 4 = 6. □ = ?",
+      "options": [
+        "2",
+        "4",
+        "10",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "84 − 30 = ?",
+      "options": [
+        "54",
+        "53",
+        "64",
+        "55"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 + 9 = ?",
+      "options": [
+        "19",
+        "18",
+        "17",
+        "20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "15 − 9 = ?",
+      "options": [
+        "6",
+        "7",
+        "16",
+        "14"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "17, 77, 71, 11: eng kichik son qaysi?",
+      "options": [
+        "17",
+        "77",
+        "11",
+        "71"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "78 + 11 = ?",
+      "options": [
+        "99",
+        "79",
+        "90",
+        "89"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 + 2 = ?",
+      "options": [
+        "5",
+        "7",
+        "6",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "35 + 41 = ?",
+      "options": [
+        "66",
+        "86",
+        "76",
+        "75"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "13 − 7 = ?",
+      "options": [
+        "6",
+        "14",
+        "16",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "12 − 5 = ?",
+      "options": [
+        "4",
+        "6",
+        "7",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "89 − 37 = ?",
+      "options": [
+        "51",
+        "53",
+        "62",
+        "52"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3 + 7 = ?",
+      "options": [
+        "10",
+        "9",
+        "7",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 − 1 = ?",
+      "options": [
+        "1",
+        "2",
+        "5",
+        "3"
+      ],
+      "correct_option": 3
+    }
+  ]
+}
