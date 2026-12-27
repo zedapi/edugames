@@ -96,6 +96,7 @@ return [
             'published_at' => 'First published',
             'updated_at' => 'Updated',
             'source' => 'Source',
+            'rating' => 'Rating',
             'digest' => 'File digest',
         ],
         'statuses' => [
@@ -106,6 +107,7 @@ return [
         'actions' => [
             'page' => 'Lesson page',
             'present' => 'Presentation',
+            'comments' => 'Comments',
             'publish' => 'Publish',
             'withdraw' => 'Withdraw',
         ],
@@ -118,6 +120,23 @@ return [
         'notifications' => [
             'published' => 'The lesson is published',
             'withdrawn' => 'The lesson is withdrawn',
+        ],
+        'rating' => [
+            'average' => ':average (:votes ratings)',
+            'comments_title' => 'Comments on ":title"',
+            'comments_body' => 'Up to :count newest comments. The site does not show them.',
+            'comment' => 'Comment',
+            'date' => 'Date',
+            'close' => 'Close',
+        ],
+        'recent' => [
+            'title' => 'Last :days days',
+            'present' => 'Presentation',
+            'lock' => 'Lock',
+            'unlock' => 'Subscribe button',
+            'finish' => 'Finished',
+            'game' => 'Game',
+            'print' => 'Print',
         ],
         'refusals' => [
             'already_published' => 'This lesson is already published.',

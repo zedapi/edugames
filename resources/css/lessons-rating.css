@@ -1,0 +1,159 @@
+.lesson-rating {
+    position: fixed;
+    inset: 0;
+    z-index: 100120;
+    display: flex;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    overflow-y: auto;
+    outline: 0;
+    background: rgb(10 13 20 / 88%);
+    font-family: Onest, system-ui, sans-serif;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: default;
+}
+
+.lesson-rating[hidden],
+.lesson-rating [hidden] {
+    display: none;
+}
+
+.lesson-rating * {
+    box-sizing: border-box;
+}
+
+.lesson-rating__panel {
+    display: grid;
+    gap: 14px;
+    width: min(440px, 100%);
+    margin: auto;
+    padding: 22px 24px;
+    border-radius: 20px;
+    background: #fff;
+    color: #14183a;
+    color-scheme: light;
+}
+
+.lesson-rating__form {
+    display: grid;
+    gap: 14px;
+}
+
+.lesson-rating__title {
+    margin: 0;
+    color: inherit;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+
+.lesson-rating__stars {
+    display: flex;
+    gap: 4px;
+}
+
+.lesson-rating__stars button {
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: #cfd6ee;
+    cursor: pointer;
+}
+
+.lesson-rating__stars svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: #6b7596;
+    stroke-linejoin: round;
+}
+
+.lesson-rating__stars .is-on {
+    color: #ffb91a;
+}
+
+.lesson-rating__stars .is-on svg {
+    stroke: #9a6200;
+}
+
+.lesson-rating__comment {
+    display: block;
+    width: 100%;
+    min-height: 72px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 2px solid #7c86a8;
+    border-radius: 12px;
+    background: #fff;
+    color: #14183a;
+    font: inherit;
+    font-size: 16px;
+    resize: vertical;
+}
+
+.lesson-rating__comment::placeholder {
+    color: #5a6480;
+    opacity: 1;
+}
+
+.lesson-rating__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.lesson-rating__send,
+.lesson-rating__later {
+    min-height: 44px;
+    margin: 0;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 12px;
+    background: #2340e6;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.lesson-rating__send {
+    justify-self: start;
+}
+
+.lesson-rating__send:disabled {
+    background: #dfe3f0;
+    color: #5a6480;
+    cursor: default;
+}
+
+.lesson-rating__later {
+    background: #e8ecff;
+    color: #2340e6;
+}
+
+.lesson-rating button:focus-visible,
+.lesson-rating__comment:focus-visible {
+    outline: 3px solid #2340e6;
+    outline-offset: 2px;
+}
+
+.lesson-rating__said {
+    margin: 0;
+    color: #475069;
+    font-size: 16px;
+}
+
+@media print {
+    .lesson-rating {
+        display: none;
+    }
+}

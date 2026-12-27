@@ -790,6 +790,7 @@ return [
     'lessons' => [
         'enabled' => (bool) env('LESSONS_ENABLED', false),
         'open_slides' => min(8, $envInt('LESSONS_OPEN_SLIDES', 4)),
+        'rating_enabled' => (bool) env('LESSONS_RATING_ENABLED', false),
     ],
 
     'official_sets' => [

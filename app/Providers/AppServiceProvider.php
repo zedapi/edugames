@@ -902,6 +902,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('home-cards.events', fn (Request $request) => $this->identityAndIpLimits($request, 'home-cards.events', 60, 3000, GuestBinding::existingHash($request->hasSession() ? $request->session() : null)));
 
+        RateLimiter::for('lessons.rate', fn (Request $request) => $this->apiLimit('lessons.rate|'.$this->accountOrAddressKey($request), 1, 10));
+
+        RateLimiter::for('lessons.event', fn (Request $request) => $this->apiLimit('lessons.event|'.$this->accountOrAddressKey($request), 1, 60));
+
         // Generous ceilings: pages legitimately load many images, and one shared address
         // is a whole classroom, but a public GET must not become an unbounded
         // CDN-fetch / DB-write amplifier.
@@ -1018,6 +1022,13 @@ class AppServiceProvider extends ServiceProvider
         }
 
         return $limits;
+    }
+
+    private function accountOrAddressKey(Request $request): string
+    {
+        $userId = $request->user()?->getAuthIdentifier();
+
+        return $userId !== null ? 'u'.$userId : 'ip'.($request->ip() ?: 'unknown');
     }
 
     private function requestIdentityKey(Request $request): ?string

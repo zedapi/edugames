@@ -892,6 +892,12 @@
         </svg>
         @break
 
+    @case('star-solid')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z" fill="currentColor"></path>
+        </svg>
+        @break
+
     @case('ranking-star')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M12 2.75L12.94 5.31L15.66 5.41L13.52 7.09L14.26 9.71L12 8.2L9.74 9.71L10.48 7.09L8.34 5.41L11.06 5.31L12 2.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
