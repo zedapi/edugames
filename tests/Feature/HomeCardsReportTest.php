@@ -668,6 +668,34 @@ it('prints the one-look run without groups to compare, with clicks by game and b
         ->and(array_slice(homeCardRowsOf(homeCardTable($report, $term, 'The same by the language'), '2027-02-03', 'de', 'five_games_daily', 'baraban_other', 'all')[0], 10))->toBe(['–', '–']);
 });
 
+it('prints the presses in the hero by item below everything else, and changes nothing above', function (): void {
+    homeCardStore($this, '2027-02-02', []);
+    homeCardStore($this, '2027-02-03', homeCardDaily());
+    homeCardStore($this, '2027-02-04', [], ['incomplete|' => 1]);
+    config(['home.hero.count_until' => '2027-02-16']);
+    $options = ['--from' => '2027-02-03', '--to' => '2027-02-04'];
+    $heading = 'Presses in the hero, 2027-02-03 to 2027-02-04';
+    $before = homeCardReport($options)['text'];
+    $press = fn (string $date, string $item, int $value, ?string $experiment = null) => DB::table('daily_home_card_stats')->insert([
+        'stat_date' => $date, 'experiment' => $experiment ?? $this->cards->id, 'metric' => 'hero_pressed', 'dimension' => $item, 'value' => $value,
+    ]);
+    $press('2027-02-02', 'search', 100);
+    $press('2027-02-03', 'search', 4);
+    $press('2027-02-04', 'search', 5);
+    $press('2027-02-05', 'search', 1000);
+    $press('2027-02-03', 'game:tug_of_war', 12);
+    $press('2027-02-03', 'pause', 1);
+    $press('2027-02-03', 'pause', 30, 'five-games-other');
+    $report = homeCardReport($options);
+
+    expect($before)->toEndWith($heading."\nLast day counted: 2027-02-16.\nNo presses.\n")
+        ->and(strstr($report['text'], $heading, true))->toBe(strstr($before, $heading, true))
+        ->and(array_key_last($report['tables']))->toBe($heading)
+        ->and(homeCardTable($report, $heading, 'Plain counts of every folded day'))->toBe([
+            ['Item', 'Presses', 'Largest day'], ['game:tug_of_war', '12', '12'], ['search', '9', '5'], ['pause', '1', '1'],
+        ]);
+});
+
 it('takes a run with one old group for the four-group run', function (): void {
     homeCardStore($this, '2027-02-03', ['subjects_fixed|soft|uz' => ['exposed|' => 10]]);
     homeCardStore($this, '2027-02-04', ['five_games_daily|soft|uz' => ['exposed|' => 10]]);

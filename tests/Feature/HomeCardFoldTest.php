@@ -67,6 +67,20 @@ it('writes the counters and the state of a day, and the same again without a cha
         ->and(DB::table('daily_home_card_stats')->count())->toBe(8);
 });
 
+it('keeps the item of a press in the hero', function (): void {
+    config()->set('home.hero.count_until', '2027-02-16');
+    $press = fn (string $item): array => ['event' => 'hero_pressed', 'item' => $item];
+    $this->cards->send('one', null, [$press('game:mental-arithmetic'), $press('arrow')])->assertOk();
+    $this->cards->send('two', null, [$press('game:mental-arithmetic')])->assertOk();
+    homeCardFoldAt($this, '2027-02-04 00:05:00');
+
+    $stored = $this->cards->stored('2027-02-03');
+
+    expect(array_keys($stored))->toBe(['||'])
+        ->and(array_filter($stored['||'], fn (string $name): bool => str_starts_with($name, 'hero_pressed|'), ARRAY_FILTER_USE_KEY))
+        ->toBe(['hero_pressed|arrow' => 1, 'hero_pressed|game:mental-arithmetic' => 2]);
+});
+
 it('is finished once the last day of the window is folded', function (): void {
     homeCardVisitOn($this, '2027-02-03 10:00:00');
     $run = 'run|run:'.homeCardRunNumber($this);

@@ -14,7 +14,6 @@ it('renders the localized home main section and footer', function () {
     $this->get('/uz')
         ->assertOk()
         ->assertSee(__('home.hero.title'))
-        ->assertSee(__('home.hero.badge'))
         ->assertSee(__('home.hero.material_cta'))
         ->assertSee(__('home.hero.games_cta'))
         ->assertSee(__('home.hero.description'))
@@ -24,14 +23,12 @@ it('renders the localized home main section and footer', function () {
         ->assertSee(__('legal.contact_email'))
         ->assertSee(__('home.footer.columns.platform.title'))
         ->assertSee(__('home.footer.columns.support.title'))
-        ->assertSee(__('home.hero.reassurance'))
         ->assertSee(__('home.products.cards.quiz.title'))
         ->assertSee(__('home.how.steps.share.title'))
         ->assertSee(__('home.proof.items.reinforce.title'))
         ->assertSee(__('home.faq.items.audience.question'))
         ->assertSee(__('pricing.eyebrow'))
         ->assertSee('data-home-hero', false)
-        ->assertSee('mx-auto flex max-w-3xl flex-col items-center text-center', false)
         ->assertSee('flex min-w-0 items-center gap-3.5', false)
         ->assertSee('home-testimonial-track', false)
         ->assertSee(__('home.testimonials.items.ozodaxon.name'))
@@ -102,10 +99,10 @@ it('renders localized hero copy for every public locale', function (string $path
         ->assertOk()
         ->assertSee($text);
 })->with([
-    ['/en', 'Educational games and lesson materials platform for teachers'],
-    ['/ru', 'Платформа обучающих игр и учебных материалов для учителей'],
-    ['/de', 'Plattform für Lernspiele und Unterrichtsmaterialien für Lehrkräfte'],
-    ['/es', 'Plataforma de juegos educativos y materiales de clase para docentes'],
+    ['/en', 'Games and materials for your lesson'],
+    ['/ru', 'Игры и материалы для урока'],
+    ['/de', 'Spiele und Materialien für den Unterricht'],
+    ['/es', 'Juegos y materiales para tu clase'],
 ]);
 
 it('renders legal pages on standard English paths', function () {

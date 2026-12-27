@@ -3,6 +3,7 @@
 use App\Models\User;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -50,12 +51,13 @@ it('gives every landing image its intrinsic width and height', function (): void
         ->and($undimensioned)->toBe([]);
 });
 
-it('offers three material tools on the landing page, the math crossword among them no longer', function (): void {
+it('offers three material tools in the lower materials section, the math crossword among them no longer', function (): void {
     $this->seed(PlansSeeder::class);
 
     // Signed in: a guest's material cards all link to the register page, so an assertion
     // over the builder routes could not fail for one.
     $html = $this->actingAs(User::factory()->create())->get('/uz')->assertOk()->getContent();
+    $html = Str::betweenFirst($html, '>'.__('home.materials.section_title').'</h2>', '</section>');
 
     expect($html)->not->toContain('/materials/math-crossword/create')
         ->and($html)->toContain('/uz/materials/crossword/create')

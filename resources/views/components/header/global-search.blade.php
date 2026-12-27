@@ -1,9 +1,14 @@
 @props([
     'id' => 'global-search',
+    'size' => null,
+    'label' => null,
+    'placeholder' => null,
+    'debounce' => 300,
 ])
 
 @php
     $locale = app()->getLocale();
+    $isLarge = $size === 'large';
     $suggestions = [
         ['title' => __('navigation.games'), 'url' => \App\Support\Localization::path('/games')],
         ['title' => __('games.online_quiz_title'), 'url' => \App\Support\GameCatalogRoutes::path('online_quiz', $locale, auth()->check())],
@@ -23,7 +28,8 @@
         searchUrl: @js(route('search.index', ['locale' => $locale])),
         locale: @js($locale),
         limit: 8,
-        debounceMs: 300,
+        debounceMs: {{ (int) $debounce }},@if ($isLarge) fitsPage: true,@endif
+
         minQueryLength: 2,
         cacheTtlMs: 30000,
         recentSearchLimit: 5,
@@ -42,19 +48,21 @@
     @focusout="handleFocusOut($event)"
     @click.outside="closeFromOutside($event)"
 >
-    <form class="header-global-search__form relative" role="search" @submit.prevent="submit()">
-        <label for="{{ $id }}-input" class="sr-only">{{ __('search.label') }}</label>
+    <form class="header-global-search__form relative" role="search"@if ($isLarge) action="{{ route('search.index', ['locale' => $locale]) }}" aria-label="{{ $label }}"@endif @submit.prevent="submit()">
+        <label for="{{ $id }}-input" class="sr-only">{{ $label ?? __('search.label') }}</label>
         <x-menu.icon name="search" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
         <input
             id="{{ $id }}-input"
             type="text"
             x-ref="input"
             x-model="query"
-            @click="handleFocusIn()"
+            @click="handleFocusIn(){{ $isLarge ? '; makeRoom()' : '' }}"@if ($isLarge) name="q"@endif
+
             @input="handleInput()"
             @keydown="handleKeydown($event)"
             class="header-global-search__input h-11 min-w-0 w-full rounded-2xl border border-gray-200 bg-gray-50/80 py-2.5 pl-11 pr-11 text-sm text-gray-800 max-md:text-base max-md:placeholder-shown:pr-3 max-md:placeholder:text-sm max-md:text-ellipsis outline-none transition placeholder:text-gray-400 focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90 dark:placeholder:text-gray-500 dark:focus:border-brand-500/40 dark:focus:bg-gray-900"
-            placeholder="{{ __('search.placeholder') }}"
+            placeholder="{{ $placeholder ?? __('search.placeholder') }}"@if ($isLarge) data-short-placeholder="{{ __('search.submit') }}..."@endif
+
             autocomplete="off"
             inputmode="search"
             enterkeyhint="search"
@@ -76,7 +84,13 @@
             aria-label="{{ __('search.clear') }}"
         >
             <x-menu.icon name="x" class="h-4 w-4" />
-        </button>
+        </button>@if ($isLarge)
+
+        <button type="submit" class="header-global-search__submit" aria-label="{{ __('search.submit') }}">
+            <x-menu.icon name="search" aria-hidden="true" />
+            <span>{{ __('search.submit') }}</span>
+        </button>@endif
+
     </form>
 
     <p

@@ -1,0 +1,292 @@
+.home-hero__garland {
+  --season-swags: 2;
+  position: absolute;
+  z-index: -1;
+  inset: -14px -6px auto;
+  display: grid;
+  grid-template-columns: repeat(var(--season-swags), minmax(0, 1fr));
+  pointer-events: none;
+}
+
+.home-hero__garland i {
+  position: relative;
+  aspect-ratio: 2;
+  background: url('../../../public/images/home/season-garland.webp') 0 0 / 100% 100%;
+}
+
+.home-hero__garland i::before,
+.home-hero__garland i::after,
+.home-hero__lights {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+}
+
+.home-hero__garland i::before {
+  background: url('../../../public/images/home/season-garland-lights-1.webp') 0 0 / 100% 100%;
+  content: '';
+}
+
+.home-hero__garland i::after {
+  background: url('../../../public/images/home/season-garland-lights-2.webp') 0 0 / 100% 100%;
+  content: '';
+}
+
+.home-hero__garland i:nth-child(n + 3) {
+  display: none;
+}
+
+.home-hero__tree {
+  position: absolute;
+  top: -20px;
+  right: -4px;
+  width: 84px;
+  pointer-events: none;
+}
+
+.home-hero__tree img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.home-hero.is-live .home-hero__garland i::before,
+.home-hero.is-live .home-hero__garland i::after,
+.home-hero.is-live .home-hero__lights {
+  animation: home-hero-glow 2.8s ease-in-out infinite;
+}
+
+.home-hero.is-live .home-hero__garland i::after,
+.home-hero.is-live .home-hero__tree > :nth-child(3) {
+  animation-delay: -1.4s;
+}
+
+.home-hero.is-bright .home-hero__garland i::before,
+.home-hero.is-bright .home-hero__garland i::after,
+.home-hero.is-bright .home-hero__lights {
+  animation: home-hero-run 0.44s steps(2, jump-none) 3;
+}
+
+.home-hero.is-bright .home-hero__garland i::after,
+.home-hero.is-bright .home-hero__tree > :nth-child(3) {
+  animation-delay: -0.22s;
+}
+
+.home-hero.is-stopped .home-hero__garland i::before,
+.home-hero.is-stopped .home-hero__garland i::after,
+.home-hero.is-stopped .home-hero__lights {
+  animation-play-state: paused;
+}
+
+@keyframes home-hero-glow {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes home-hero-run {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.home-hero--season .home-hero__inner {
+  gap: 20px;
+  padding-top: 76px;
+}
+
+.home-hero--season .home-hero__title {
+  min-height: 106px;
+  padding-right: 84px;
+}
+
+.home-hero--season .home-hero__bell {
+  display: none;
+}
+
+@container home-hero (min-width: 480px) {
+  .home-hero__garland {
+    --season-swags: 3;
+  }
+
+  .home-hero__garland i:nth-child(-n + 3) {
+    display: block;
+  }
+
+  .home-hero__tree {
+    top: -58px;
+    right: 0;
+    width: 112px;
+  }
+
+  .home-hero--season .home-hero__inner {
+    padding-top: 118px;
+  }
+
+  .home-hero--season .home-hero__title {
+    padding-right: 124px;
+  }
+}
+
+@container home-hero (min-width: 480px) and (max-width: 899px) {
+  .home-hero--season .home-hero__text {
+    padding-right: 112px;
+  }
+}
+
+@container home-hero (min-width: 900px) {
+  .home-hero__garland {
+    --season-swags: 5;
+  }
+
+  .home-hero__garland i:nth-child(-n + 5) {
+    display: block;
+  }
+
+  .home-hero__tree {
+    top: -32px;
+    width: 116px;
+  }
+
+  .home-hero--season .home-hero__inner {
+    gap: 36px;
+    padding-top: 74px;
+  }
+
+  .home-hero--season .home-hero__title {
+    min-height: 172px;
+    padding-right: 128px;
+  }
+
+  .home-hero--season .home-hero__stage {
+    padding-top: 50px;
+  }
+
+  .home-hero--season .home-hero__bell {
+    top: -84px;
+    display: block;
+    width: 150px;
+    margin-left: -75px;
+  }
+}
+
+@container home-hero (min-width: 1100px) {
+  .home-hero__tree {
+    top: -54px;
+    width: 140px;
+  }
+
+  .home-hero--season .home-hero__inner {
+    gap: 44px;
+  }
+
+  .home-hero--season .home-hero__title {
+    padding-right: 140px;
+  }
+}
+
+@container home-hero (min-width: 900px) and (max-width: 1037px) {
+  .home-hero--season .home-hero__title:lang(de) {
+    --hero-title-size: 40px;
+  }
+}
+
+@container home-hero (min-width: 1100px) and (max-width: 1399px) {
+  .home-hero--season .home-hero__title:lang(de) {
+    --hero-title-size: 44px;
+  }
+}
+
+@container home-hero (min-width: 1400px) {
+  .home-hero__garland {
+    --season-swags: 6;
+  }
+
+  .home-hero__garland i:nth-child(-n + 6) {
+    display: block;
+  }
+
+  .home-hero__tree {
+    top: -76px;
+    width: 178px;
+  }
+
+  .home-hero--season .home-hero__inner {
+    gap: 64px;
+    padding-top: 92px;
+  }
+
+  .home-hero--season .home-hero__title {
+    min-height: 214px;
+    padding-right: 190px;
+  }
+
+  .home-hero--season .home-hero__title:lang(de) {
+    --hero-title-size: 56px;
+  }
+
+  .home-hero--season .home-hero__stage {
+    padding-top: 76px;
+  }
+
+  .home-hero--season .home-hero__bell {
+    top: -104px;
+    width: 200px;
+    margin-left: -100px;
+  }
+}
+
+@media (max-height: 739px) and (min-width: 1024px) {
+  .home-hero__garland {
+    top: -26px;
+  }
+
+  .home-hero__tree {
+    top: -24px;
+    width: 98px;
+  }
+
+  .home-hero--season .home-hero__inner {
+    padding-top: 58px;
+  }
+
+  .home-hero--season .home-hero__title {
+    min-height: 146px;
+    padding-right: 112px;
+  }
+
+  .home-hero--season .home-hero__stage {
+    padding-top: 10px;
+  }
+
+  .home-hero--season .home-hero__bell {
+    top: -62px;
+    width: 96px;
+    margin-left: -48px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+  .home-hero__garland,
+  .home-hero__tree,
+  .home-hero--season .home-hero__bell {
+    display: none;
+  }
+
+  .home-hero--season .home-hero__inner {
+    padding-top: 20px;
+  }
+
+  .home-hero--season .home-hero__stage {
+    padding-top: 0;
+  }
+}
