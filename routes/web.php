@@ -36,6 +36,8 @@ use App\Http\Controllers\Legal\ConsentController;
 use App\Http\Controllers\Legal\LegalArchiveController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LibraryCoverThumbnailController;
+use App\Http\Controllers\LessonController;
+use App\Http\Controllers\LessonPresentController;
 use App\Http\Controllers\MathsController;
 use App\Http\Controllers\Manage\BlogCategoryManagementController;
 use App\Http\Controllers\Manage\BlogManagementController;
@@ -374,6 +376,16 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/blog/{slug}', [BlogController::class, 'show'])
         ->middleware('blog.ready')
         ->name('blog.show');
+
+    Route::get('/lessons', [LessonController::class, 'index'])->name('lessons.index');
+
+    Route::get('/lessons/{slug}', [LessonController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.show');
+
+    Route::get('/lessons/{slug}/present', LessonPresentController::class)
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.present');
 
     Route::get('/matematika/{slug}', [MathsController::class, 'topic'])
         ->where('slug', '[a-z0-9-]+')

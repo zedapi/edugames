@@ -203,6 +203,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('manage-blog', static fn (User $user): bool => $user->hasAdminPermission(config('admin.permissions.content_manage')));
+        Gate::define('manage-lessons', static fn (User $user): bool => $user->hasAdminPermission(config('admin.permissions.content_manage')));
         Gate::define('manage-videos', static fn (User $user): bool => $user->hasAdminPermission(config('admin.permissions.content_manage')));
         Gate::define('manage-games', static fn (User $user): bool => $user->hasAdminPermission(config('admin.permissions.games_manage'))
             || $user->hasAdminPermission(config('admin.permissions.content_manage')));
