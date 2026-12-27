@@ -1,0 +1,51 @@
+{
+  "idleTitle": "Tira y afloja de matemáticas",
+  "idleText": "Empezamos en breve",
+  "nextMatch": "Próxima partida",
+  "endTitle": "Gracias por ver la transmisión",
+  "winner": "Ganador",
+  "draw": "Empate",
+  "correct": "Correcto",
+  "incorrect": "Incorrecto",
+  "nextQuestion": "Siguiente pregunta",
+  "bot": "Bot",
+  "nickname": ":animal :number",
+  "operations": {
+    "+": "Suma",
+    "-": "Resta",
+    "*": "Multiplicación",
+    "/": "División",
+    "compare": "Comparación"
+  },
+  "levels": {
+    "1": "Números de 1 cifra",
+    "2": "Números de 2 cifras",
+    "3": "Números de 3 cifras"
+  },
+  "animals": {
+    "fox": "Zorro",
+    "owl": "Búho",
+    "bear": "Oso",
+    "wolf": "Lobo",
+    "hare": "Liebre",
+    "lynx": "Lince",
+    "deer": "Ciervo",
+    "hawk": "Gavilán",
+    "crane": "Grulla",
+    "otter": "Nutria",
+    "panda": "Panda",
+    "tiger": "Tigre",
+    "lion": "León",
+    "eagle": "Águila",
+    "falcon": "Halcón",
+    "dolphin": "Delfín",
+    "turtle": "Tortuga",
+    "penguin": "Pingüino",
+    "koala": "Koala",
+    "camel": "Camello",
+    "horse": "Caballo",
+    "swan": "Cisne",
+    "beaver": "Castor",
+    "squirrel": "Ardilla"
+  }
+}

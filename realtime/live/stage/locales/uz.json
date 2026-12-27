@@ -1,0 +1,51 @@
+{
+  "idleTitle": "Matematika bo'yicha arqon tortish",
+  "idleText": "Tez orada boshlaymiz",
+  "nextMatch": "Keyingi o'yin",
+  "endTitle": "Tomosha qilganingiz uchun rahmat",
+  "winner": "G'olib",
+  "draw": "Durang",
+  "correct": "To'g'ri",
+  "incorrect": "Noto'g'ri",
+  "nextQuestion": "Keyingi savol",
+  "bot": "Bot",
+  "nickname": ":animal :number",
+  "operations": {
+    "+": "Qo'shish",
+    "-": "Ayirish",
+    "*": "Ko'paytirish",
+    "/": "Bo'lish",
+    "compare": "Taqqoslash"
+  },
+  "levels": {
+    "1": "1 xonali sonlar",
+    "2": "2 xonali sonlar",
+    "3": "3 xonali sonlar"
+  },
+  "animals": {
+    "fox": "Tulki",
+    "owl": "Boyqush",
+    "bear": "Ayiq",
+    "wolf": "Bo'ri",
+    "hare": "Quyon",
+    "lynx": "Silovsin",
+    "deer": "Bug'u",
+    "hawk": "Qirg'iy",
+    "crane": "Turna",
+    "otter": "Qunduz",
+    "panda": "Panda",
+    "tiger": "Yo'lbars",
+    "lion": "Sher",
+    "eagle": "Burgut",
+    "falcon": "Lochin",
+    "dolphin": "Delfin",
+    "turtle": "Toshbaqa",
+    "penguin": "Pingvin",
+    "koala": "Koala",
+    "camel": "Tuya",
+    "horse": "Ot",
+    "swan": "Oqqush",
+    "beaver": "Bobr",
+    "squirrel": "Olmaxon"
+  }
+}

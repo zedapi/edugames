@@ -1,0 +1,51 @@
+{
+  "idleTitle": "Math tug of war",
+  "idleText": "We are starting soon",
+  "nextMatch": "Next game",
+  "endTitle": "Thank you for watching",
+  "winner": "Winner",
+  "draw": "Draw",
+  "correct": "Correct",
+  "incorrect": "Incorrect",
+  "nextQuestion": "Next question",
+  "bot": "Bot",
+  "nickname": ":animal :number",
+  "operations": {
+    "+": "Addition",
+    "-": "Subtraction",
+    "*": "Multiplication",
+    "/": "Division",
+    "compare": "Comparison"
+  },
+  "levels": {
+    "1": "1-digit numbers",
+    "2": "2-digit numbers",
+    "3": "3-digit numbers"
+  },
+  "animals": {
+    "fox": "Fox",
+    "owl": "Owl",
+    "bear": "Bear",
+    "wolf": "Wolf",
+    "hare": "Hare",
+    "lynx": "Lynx",
+    "deer": "Deer",
+    "hawk": "Hawk",
+    "crane": "Crane",
+    "otter": "Otter",
+    "panda": "Panda",
+    "tiger": "Tiger",
+    "lion": "Lion",
+    "eagle": "Eagle",
+    "falcon": "Falcon",
+    "dolphin": "Dolphin",
+    "turtle": "Turtle",
+    "penguin": "Penguin",
+    "koala": "Koala",
+    "camel": "Camel",
+    "horse": "Horse",
+    "swan": "Swan",
+    "beaver": "Beaver",
+    "squirrel": "Squirrel"
+  }
+}

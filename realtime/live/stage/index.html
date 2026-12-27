@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EduGames</title>
+<link rel="icon" href="art/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stage.css">
+<script type="module" src="stage.js"></script>
+</head>
+<body>
+<main id="stage" class="stage" data-scene="none">
+  <div class="field" aria-hidden="true">
+    <div class="field-half field-half--left"></div>
+    <div class="field-half field-half--right"></div>
+    <div class="field-floor field-floor--left"></div>
+    <div class="field-floor field-floor--right"></div>
+    <div class="field-centre"></div>
+  </div>
+
+  <img class="logo" src="art/logo.svg" width="397" height="64" alt="edugames.uz" decoding="sync">
+  <p class="topic" data-text="topic"></p>
+
+  <section class="scene scene--match" data-show="match">
+    <div class="board board--left">
+      <p class="board-name" data-text="left.name"></p>
+      <p class="bot" data-bot="left"><svg class="bot-icon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 3v8M8 25H3v10h5M40 25h5v10h-5"/><rect x="8" y="12" width="32" height="30" rx="8"/><path d="M17 23v4M31 23v4M18 34h12"/></svg><span data-text="left.bot"></span></p>
+      <p class="board-score"><span data-text="left.score"></span></p>
+    </div>
+    <div class="clock">
+      <p class="clock-digits"><span data-text="clock"></span></p>
+      <div class="clock-track"><div class="clock-fill" data-part="clock-fill"></div></div>
+    </div>
+    <div class="board board--right">
+      <p class="board-score"><span data-text="right.score"></span></p>
+      <p class="board-name" data-text="right.name"></p>
+      <p class="bot" data-bot="right"><svg class="bot-icon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 3v8M8 25H3v10h5M40 25h5v10h-5"/><rect x="8" y="12" width="32" height="30" rx="8"/><path d="M17 23v4M31 23v4M18 34h12"/></svg><span data-text="right.bot"></span></p>
+    </div>
+
+    <div class="goal goal--left" aria-hidden="true"></div>
+    <div class="goal goal--right" aria-hidden="true"></div>
+    <div class="trail trail--left" data-trail="left" aria-hidden="true"></div>
+    <div class="trail trail--right" data-trail="right" aria-hidden="true"></div>
+
+    <article class="panel panel--left" data-panel="left">
+      <p class="question"><span data-text="left.question"></span></p>
+      <div class="verdict verdict--right"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><circle cx="48" cy="48" r="48"/><path d="M26 50l15 15 30-32"/></svg><span data-text="left.correct"></span></div>
+      <div class="verdict verdict--wrong"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><rect width="96" height="96" rx="20"/><path d="M30 30l36 36M66 30L30 66"/></svg><span data-text="left.incorrect"></span></div>
+      <ul class="options" data-options="left">
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+      </ul>
+      <p class="waiting" data-text="left.waiting"></p>
+    </article>
+    <article class="panel panel--right" data-panel="right">
+      <p class="question"><span data-text="right.question"></span></p>
+      <div class="verdict verdict--right"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><circle cx="48" cy="48" r="48"/><path d="M26 50l15 15 30-32"/></svg><span data-text="right.correct"></span></div>
+      <div class="verdict verdict--wrong"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><rect width="96" height="96" rx="20"/><path d="M30 30l36 36M66 30L30 66"/></svg><span data-text="right.incorrect"></span></div>
+      <ul class="options" data-options="right">
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+        <li><span></span><svg class="pick" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true"><g class="pick-right"><circle cx="26" cy="26" r="26"/><path d="M14 27l8 8 16-17"/></g><g class="pick-wrong"><rect width="52" height="52" rx="12"/><path d="M16 16l20 20M36 16L16 36"/></g></svg></li>
+      </ul>
+      <p class="waiting" data-text="right.waiting"></p>
+    </article>
+  </section>
+
+  <div class="tug" data-part="tug" data-lead="none" aria-hidden="true">
+    <div class="tug-sway">
+      <div class="tug-rope"></div>
+      <img class="tug-team tug-team--left" src="art/left-pull.webp" width="776" height="500" alt="" decoding="sync">
+      <img class="tug-team tug-team--right" src="art/right-pull.webp" width="797" height="500" alt="" decoding="sync">
+      <svg class="tug-flag tug-flag--left" viewBox="0 0 170 150" width="170" height="150"><path d="M165 6L20 46l145 40z"/><path class="tug-pole" d="M165 0v146"/></svg>
+      <svg class="tug-flag tug-flag--right" viewBox="0 0 170 150" width="170" height="150"><path d="M5 6l145 40L5 86z"/><path class="tug-pole" d="M5 0v146"/></svg>
+      <svg class="tug-knot" viewBox="0 0 60 120" width="60" height="120"><path d="M22 28L8 104l18-12 6 22 8-86z"/><rect x="12" y="4" width="36" height="34" rx="10"/></svg>
+    </div>
+  </div>
+
+  <section class="scene scene--result" data-show="result">
+    <img class="group group--left" data-pose="left-cheer" src="art/left-cheer.webp" width="517" height="520" alt="" decoding="sync">
+    <img class="group group--left" data-pose="left-clap" src="art/left-clap.webp" width="378" height="520" alt="" decoding="sync">
+    <img class="group group--right" data-pose="right-cheer" src="art/right-cheer.webp" width="513" height="520" alt="" decoding="sync">
+    <img class="group group--right" data-pose="right-clap" src="art/right-clap.webp" width="401" height="520" alt="" decoding="sync">
+    <div class="headline">
+      <svg class="cup" viewBox="0 0 160 150" width="160" height="150" aria-hidden="true"><path class="cup-line" d="M42 26H14c0 34 12 50 36 52M118 26h28c0 34-12 50-36 52"/><path d="M38 8h84v42c0 34-16 52-42 52S38 84 38 50z"/><path d="M72 98h16v22H72z"/><rect x="46" y="118" width="68" height="24" rx="8"/><path class="cup-star" d="M80 24l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/></svg>
+      <p class="headline-label" data-text="result.label"></p>
+      <p class="headline-name" data-text="result.name"></p>
+      <p class="headline-score"><span class="headline-left" data-text="result.left"></span><span class="headline-right" data-text="result.right"></span></p>
+    </div>
+    <div class="plate plate--left"><p class="plate-name" data-text="result.leftName"></p><p class="bot" data-bot="left"><svg class="bot-icon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 3v8M8 25H3v10h5M40 25h5v10h-5"/><rect x="8" y="12" width="32" height="30" rx="8"/><path d="M17 23v4M31 23v4M18 34h12"/></svg><span data-text="result.leftBot"></span></p></div>
+    <div class="plate plate--right"><p class="plate-name" data-text="result.rightName"></p><p class="bot" data-bot="right"><svg class="bot-icon" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><path d="M24 3v8M8 25H3v10h5M40 25h5v10h-5"/><rect x="8" y="12" width="32" height="30" rx="8"/><path d="M17 23v4M31 23v4M18 34h12"/></svg><span data-text="result.rightBot"></span></p></div>
+    <p class="next"><span data-text="result.next"></span><b data-text="result.countdown"></b></p>
+  </section>
+
+  <section class="scene scene--break" data-show="break">
+    <p class="break-label" data-text="break.label"></p>
+    <p class="break-clock" data-text="break.countdown"></p>
+  </section>
+
+  <section class="scene scene--idle" data-show="idle">
+    <img class="hero-logo" src="art/logo.svg" width="993" height="160" alt="edugames.uz" decoding="sync">
+    <h1 class="hero-title" data-text="idle.title"></h1>
+    <p class="hero-text" data-text="idle.text"></p>
+  </section>
+
+  <section class="scene scene--end" data-show="end">
+    <img class="hero-logo" src="art/logo.svg" width="993" height="160" alt="edugames.uz" decoding="sync">
+    <h1 class="hero-title" data-text="end.title"></h1>
+    <img class="farewell farewell--left" src="art/left-cheer.webp" width="517" height="520" alt="" decoding="sync">
+    <img class="farewell farewell--right" src="art/right-cheer.webp" width="513" height="520" alt="" decoding="sync">
+  </section>
+</main>
+<canvas id="frame-code" class="frame-code" width="1920" height="16" aria-hidden="true"></canvas>
+</body>
+</html>
