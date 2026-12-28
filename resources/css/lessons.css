@@ -1966,7 +1966,7 @@ button.ls-piece:hover {
         box-sizing: border-box;
         overflow-y: auto;
         overscroll-behavior: contain;
-        scroll-padding-block: 12px;
+        scroll-padding-block: calc(var(--lesson-strip) + 8px) 12px;
         background: var(--paper);
     }
 
@@ -1991,6 +1991,9 @@ button.ls-piece:hover {
     }
 
     .lesson-live .ls-card > .ls-strip {
+        position: sticky;
+        top: 0;
+        z-index: 1;
         display: flex;
         align-items: center;
         min-height: var(--lesson-strip);

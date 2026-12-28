@@ -587,6 +587,33 @@ test.describe('with a finger', () => {
         await expect(page).toHaveTitle('lesson page');
     });
 
+    for (const still of [false, true]) {
+        test(`a finger that arrives as a mouse only wakes the controls too${still ? ', without the fade' : ''}`, async ({ page }) => {
+            await page.route('**/uz/lessons/belgili-sonlar', (route) => route.fulfill({ contentType: 'text/html', body: '<title>lesson page</title>' }));
+            await page.clock.install();
+            await open(page, 'sums', { hash: '#s=12' });
+            await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+            const top = page.locator('[data-part="top"]');
+            const { x, y, width, height } = await page.locator('[data-part="exit"]').boundingBox();
+            const pressExit = () => page.mouse.click(x + width / 2, y + height / 2);
+            await page.mouse.move(400, 300);
+            await page.clock.runFor(3100);
+            await expect(top).toHaveCSS('opacity', '0');
+
+            await pressExit();
+            await expect(top).toHaveCSS('opacity', '1');
+            expect(await at(page)).toBe('12 / 16');
+
+            await page.mouse.move(400, 300);
+            await page.clock.runFor(3100);
+            await expect(top).toHaveCSS('opacity', '0');
+            await page.mouse.move(500, 300);
+            await page.clock.runFor(500);
+            await pressExit();
+            await expect(page).toHaveTitle('lesson page');
+        });
+    }
+
     test('on a phone nothing is hidden, so the first press acts', async ({ page }) => {
         await page.clock.install();
         await open(page, 'sums', { size: [390, 844] });
@@ -628,6 +655,19 @@ test('a phone on its side shows the whole slide and the whole bar', async ({ pag
             }
         }
     }
+});
+
+test('the head of a slide stays in sight while its card scrolls on a phone held sideways', async ({ page }) => {
+    await open(page, 'sums', { size: [667, 331], hash: '#s=6' });
+    await press(page, 'PageDown', 'PageDown', 'PageDown');
+    const seen = await current(page, '.ls-panel').evaluate((panel) => ({
+        scrolled: panel.scrollTop,
+        head: panel.querySelector('.ls-strip').getBoundingClientRect().top,
+        step: panel.querySelector('[data-step="3"]').getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom,
+    }));
+
+    expect(seen.scrolled).toBeGreaterThan(0);
+    expect(seen).toMatchObject({ head: 0, step: true });
 });
 
 test('a press anywhere in a basket counts, and without a card it says what to do', async ({ page }) => {

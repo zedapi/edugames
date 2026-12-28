@@ -27,6 +27,7 @@ it('classifies every non-locale GET route as a current-site page or a locale red
         // locale home, so it belongs with the redirects and not with the current-site pages.
         'r',
         'matematika',
+        'lessons',
     ];
     $unclassified = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true)

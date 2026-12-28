@@ -10,6 +10,7 @@ use App\Services\Lessons\LessonRatings;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
+use App\Support\QueryParam;
 use App\Support\StructuredData;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -102,9 +103,9 @@ class LessonController extends Controller
      */
     private function choice(Request $request, string $key, array $known): string
     {
-        $value = $request->query($key);
+        $value = QueryParam::string($request, $key);
 
-        return is_string($value) && in_array($value, $known, true) ? $value : '';
+        return in_array($value, $known, true) ? $value : '';
     }
 
     /**

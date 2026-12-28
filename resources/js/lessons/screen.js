@@ -1,4 +1,5 @@
 const IDLE_MS = 3000;
+const WAKING_MS = 400;
 
 export function keepAwake() {
     const ask = () => {
@@ -30,9 +31,15 @@ export function fullScreen(deck, button) {
 }
 
 export function hideWhenIdle(deck, controls, mustStay) {
+    const hidden = (part) => deck.classList.contains('is-idle') && getComputedStyle(part).opacity !== '1';
     let timer = 0;
+    let wokeAt = -Infinity;
 
     const wake = () => {
+        if (controls.some(hidden)) {
+            wokeAt = performance.now();
+        }
+
         window.clearTimeout(timer);
         deck.classList.remove('is-idle');
         timer = window.setTimeout(() => {
@@ -42,17 +49,17 @@ export function hideWhenIdle(deck, controls, mustStay) {
         }, IDLE_MS);
     };
 
-    const hidden = (part) => deck.classList.contains('is-idle') && getComputedStyle(part).opacity !== '1';
     let asleep = false;
 
     document.addEventListener('pointerdown', (event) => {
-        asleep = controls.some((part) => part.contains(event.target) && hidden(part));
+        asleep = controls.some((part) => part.contains(event.target) && (hidden(part) || performance.now() - wokeAt < WAKING_MS));
     }, { capture: true, passive: true });
     document.addEventListener('click', (event) => {
         if (asleep && event.detail > 0 && controls.some((part) => part.contains(event.target))) {
             event.preventDefault();
             event.stopPropagation();
             deck.focus({ preventScroll: true });
+            wokeAt = -Infinity;
         }
 
         asleep = false;
