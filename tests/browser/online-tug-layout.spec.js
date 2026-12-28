@@ -18,7 +18,7 @@ const TABLE = {
     '1440x900': { arena: [564, 474, 475], question: [56, 32, 32], answers: [108, 88, 88], columns: [4, 2, 2] },
     '1908x898': { arena: [562, 472, 473], question: [56, 32, 32], answers: [108, 88, 88], columns: [4, 2, 2] },
 };
-const SCROLLS = { '320x568': ['long', 'longPicture', 'uzbekPicture'], '360x640': ['longPicture'] };
+const SCROLLS = { '320x568': ['long', 'longPicture', 'uzbekPicture'] };
 
 const ONE_LINE = ['plain', 'sum', 'chain', 'compare'];
 
