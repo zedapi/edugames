@@ -1,7 +1,14 @@
 <?php
 
 return [
-    'draft' => 'Entwurf: Diese Seite sieht nur ein Administrator',
+    'title' => 'Mathematik',
+    'subtitle' => 'Bilderklärungen, Übungen und Spiel: Klasse wählen.',
+    'seo_title' => 'Mathematik: Themen, Beispiele und Spiele',
+    'description' => 'Mathethemen für die Klassen 1–5 mit bebilderten Erklärungen, gelösten Beispielen, Übungen und einem Spiel. Klasse wählen und Thema öffnen.',
+    'all' => 'Alle Themen',
+    'open' => 'Thema öffnen',
+    'empty' => 'Für diese Klasse gibt es noch keine Themen',
+    'draft' => 'Entwurf',
     'grade' => ':number. Klasse',
     'quarter' => ':number. Quartal',
     'example' => 'Beispiel',

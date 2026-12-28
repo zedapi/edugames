@@ -27,6 +27,7 @@ function mathsShape(): array
             'picture' => 'picture',
             'caption' => 'text',
         ],
+        'cover' => 'covers',
         'note?' => 'text',
         'example' => [
             'task' => 'text',
@@ -93,7 +94,7 @@ function mathsStripProblems(mixed $strips, string $at): array
             continue;
         }
 
-        $shape = ['file' => 'text', 'scene' => ['type' => 'strip', 'art' => 'art', 'top?' => 'int'], 'side?' => 'side'];
+        $shape = ['file' => 'text', 'scene' => ['type' => 'strip', 'art' => 'art', 'top?' => 'int', 'height?' => 'int'], 'side?' => 'side'];
         array_push($problems, ...mathsShapeProblems($strip, $shape, "{$at}.{$part}"));
     }
 
@@ -104,6 +105,14 @@ function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
 {
     if ($shape === 'strips') {
         return mathsStripProblems($value, $at);
+    }
+
+    if ($shape === 'covers') {
+        $drawn = isset($value['scene']['chart'])
+            ? ['chart' => ['step' => 'int', 'max' => 'int', 'values' => ['int']]]
+            : ['text' => 'text'];
+
+        return mathsShapeProblems($value, ['file' => 'text', 'scene' => ['type' => 'cover', 'art' => 'art'] + $drawn], $at);
     }
 
     if ($shape === 'picture') {
@@ -128,7 +137,7 @@ function mathsShapeProblems(mixed $value, mixed $shape, string $at): array
             'tone' => in_array($value, ['main', 'rest'], true),
             'art' => is_string($value) && is_file(resource_path('data/maths/art/'.$value.'.webp')),
             'icon' => in_array($value, ['apple', 'grapes', 'pomegranate'], true),
-            'strip' => $value === 'strip',
+            'strip', 'cover' => $value === $shape,
             'side' => in_array($value, ['left', 'right'], true),
             'scene' => is_array($value),
         };
@@ -373,6 +382,10 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
         $problems[] = 'updated_at is before published_at';
     }
 
+    if (count($lesson['grades']) !== 1) {
+        $problems[] = 'grades must hold one grade';
+    }
+
     foreach (mathsCalculations($lesson) as [$path, $piece]) {
         array_push($expressions, ...mathsExpressions($piece));
 
@@ -401,6 +414,14 @@ function mathsLessonProblems(array $lesson, string $sets, string $manifest): arr
 
     foreach (mathsPictures($lesson) as $path => $picture) {
         $problems = [...$problems, ...mathsSceneProblems($picture, $path)];
+
+        if ($path === 'cover') {
+            if (! array_key_exists($picture['file'], $drawn) || ! is_file(public_path('images/maths/'.$picture['file']))) {
+                $problems[] = "cover: {$picture['file']} is not drawn";
+            }
+
+            continue;
+        }
 
         if ($lesson['published'] && ! array_key_exists($picture['file'], $drawn)) {
             $problems[] = "{$path}: {$picture['file']} is not in the picture manifest";
@@ -469,8 +490,20 @@ function mathsContentProblems(string $content, string $sets, string $manifest): 
     $files = array_map(fn (string $file): string => basename($file, '.json'), glob($content.'/topics/*.json'));
     $problems = [];
 
-    if (! is_array($index) || array_keys($index) !== ['topics']) {
-        return ['index.json must hold only topics'];
+    if (! is_array($index) || array_keys($index) !== ['published', 'topics'] || ! is_array($index['topics'])) {
+        return ['index.json must hold published and topics only'];
+    }
+
+    if (! is_bool($index['published'])) {
+        $problems[] = 'index.json: published is not a boolean';
+    }
+
+    foreach (array_unique(array_diff_assoc($index['topics'], array_unique($index['topics']))) as $slug) {
+        $problems[] = "{$slug} is in index.json twice";
+    }
+
+    foreach (preg_grep('/^\d+-sinf$/', $index['topics']) as $slug) {
+        $problems[] = "{$slug} is the address of a grade";
     }
 
     foreach (array_diff($index['topics'], $files) as $slug) {
@@ -482,6 +515,7 @@ function mathsContentProblems(string $content, string $sets, string $manifest): 
     }
 
     $pictures = [];
+    $public = [];
 
     foreach ($files as $slug) {
         $lesson = json_decode((string) file_get_contents($content.'/topics/'.$slug.'.json'), true);
@@ -494,6 +528,10 @@ function mathsContentProblems(string $content, string $sets, string $manifest): 
 
         if (($lesson['slug'] ?? null) !== $slug) {
             $problems[] = "{$slug}: slug differs from the file name";
+        }
+
+        if (($lesson['published'] ?? null) === true) {
+            $public[] = $slug;
         }
 
         foreach (mathsLessonProblems($lesson, $sets, $manifest) as $problem) {
@@ -509,12 +547,35 @@ function mathsContentProblems(string $content, string $sets, string $manifest): 
         }
     }
 
+    if ($index['published'] === true && $public === []) {
+        $problems[] = 'index.json is public without a public topic';
+    }
+
+    if ($index['published'] !== true && $public !== []) {
+        $problems[] = implode(', ', $public).' is public in a closed list';
+    }
+
     return $problems;
 }
 
 function mathsRealProblems(string $content): array
 {
     return mathsContentProblems($content, database_path('official-sets/uz'), resource_path('data/maths/pictures.json'));
+}
+
+function mathsBrokenIndex(Closure $break): array
+{
+    $copy = sys_get_temp_dir().'/maths-content-'.bin2hex(random_bytes(6));
+    File::copyDirectory(resource_path('data/maths/uz'), $copy);
+    $index = json_decode((string) file_get_contents($copy.'/index.json'), true);
+    $break($index, $copy);
+    file_put_contents($copy.'/index.json', json_encode($index, JSON_UNESCAPED_UNICODE));
+
+    try {
+        return mathsRealProblems($copy);
+    } finally {
+        File::deleteDirectory($copy);
+    }
 }
 
 function mathsBrokenCopy(string $slug, Closure $break): array
@@ -610,6 +671,15 @@ it('refuses broken content in a copy', function (string $slug, Closure $break, s
     'unknown icon' => ['jadval-va-diagramma', function (array &$lesson): void {
         $lesson['faded']['picture']['scene']['bars'][0]['icon'] = 'pear';
     }, 'lesson.faded.picture.scene.bars.0.icon is not a valid icon'],
+    'two grades in one topic' => ['jadval-va-diagramma', function (array &$lesson): void {
+        $lesson['grades'] = [3, 4];
+    }, 'grades must hold one grade'],
+    'no cover' => ['qoldiqli-bolish', function (array &$lesson): void {
+        unset($lesson['cover']);
+    }, 'lesson.cover is missing'],
+    'cover nobody drew' => ['qoldiqli-bolish', function (array &$lesson): void {
+        $lesson['cover']['file'] = 'absent-cover-v1.webp';
+    }, 'cover: absent-cover-v1.webp is not drawn'],
     'strip on no part' => ['qoldiqli-bolish', function (array &$lesson): void {
         $lesson['strips']['boshqa'] = $lesson['strips']['oyin'];
     }, 'lesson.strips.boshqa names no part of the page'],
@@ -622,6 +692,35 @@ it('refuses broken content in a copy', function (string $slug, Closure $break, s
     'strip with another type' => ['qoldiqli-bolish', function (array &$lesson): void {
         $lesson['strips']['oyin']['scene']['type'] = 'bars';
     }, 'lesson.strips.oyin.scene.type is not a valid strip'],
+]);
+
+it('refuses a broken list in a copy', function (Closure $break, string $problem): void {
+    expect(implode("\n", mathsBrokenIndex($break)))->toContain($problem);
+})->with([
+    'another key' => [function (array &$index): void {
+        $index['title'] = 'Matematika';
+    }, 'index.json must hold published and topics only'],
+    'no flag' => [function (array &$index): void {
+        unset($index['published']);
+    }, 'index.json must hold published and topics only'],
+    'flag that is a word' => [function (array &$index): void {
+        $index['published'] = 'false';
+    }, 'index.json: published is not a boolean'],
+    'repeated slug' => [function (array &$index): void {
+        $index['topics'][] = 'qoldiqli-bolish';
+    }, 'qoldiqli-bolish is in index.json twice'],
+    'slug of a grade' => [function (array &$index, string $copy): void {
+        $index['topics'][] = '3-sinf';
+        $topic = json_decode((string) file_get_contents($copy.'/topics/qoldiqli-bolish.json'), true);
+        file_put_contents($copy.'/topics/3-sinf.json', json_encode(array_replace($topic, ['slug' => '3-sinf']), JSON_UNESCAPED_UNICODE));
+    }, '3-sinf is the address of a grade'],
+    'public topic in a closed list' => [function (array &$index, string $copy): void {
+        $topic = json_decode((string) file_get_contents($copy.'/topics/qoldiqli-bolish.json'), true);
+        file_put_contents($copy.'/topics/qoldiqli-bolish.json', json_encode(array_replace($topic, ['published' => true]), JSON_UNESCAPED_UNICODE));
+    }, 'qoldiqli-bolish is public in a closed list'],
+    'public list without a public topic' => [function (array &$index): void {
+        $index['published'] = true;
+    }, 'index.json is public without a public topic'],
 ]);
 
 it('refuses a set that repeats a calculation of its lesson', function (): void {

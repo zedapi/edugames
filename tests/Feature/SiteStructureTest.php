@@ -43,7 +43,6 @@ const SITE_STRUCTURE_FROZEN = [
     'materials/presentation-create',
     'materials/topic',
     'materials/worksheet',
-    'maths/topic',
     'organizations/enquiry',
     'organizations/invite',
     'pricing/index',
@@ -132,7 +131,9 @@ it('keeps in the frozen list only the pages that still miss the surface', functi
     expect($spare)->toBe([], implode("\n", array_map(
         fn (string $page): string => 'resources/views/pages/'.$page.'.blade.php no longer needs its place: take it out of SITE_STRUCTURE_FROZEN, which can only become shorter (docs/ai/design-system.md, "A new section").',
         $spare,
-    )))->and(SITE_STRUCTURE_FROZEN)->not->toContain('lessons/index')->not->toContain('lessons/show');
+    )))->and(SITE_STRUCTURE_FROZEN)->not->toContain('lessons/index')->not->toContain('lessons/show')
+        ->and($pages['maths/index'] ?? null)->toBeTrue()
+        ->and($pages['maths/topic'] ?? null)->toBeTrue();
 });
 
 it('follows a shared part into the next one and counts what cannot be resolved as missing', function (string $page, bool $stands): void {

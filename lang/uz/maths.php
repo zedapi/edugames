@@ -1,7 +1,14 @@
 <?php
 
 return [
-    'draft' => "Qoralama: bu sahifani faqat ma'mur ko'radi",
+    'title' => 'Matematika',
+    'subtitle' => "Rasmli tushuntirish, mashq va o'yin: sinfni tanlang.",
+    'seo_title' => "Matematika: mavzular, misollar va o'yinlar",
+    'description' => "1–5-sinf matematika mavzulari rasmli tushuntirish, yechilgan misollar, mashqlar va o'yin bilan. Sinfni tanlang va mavzuni oching.",
+    'all' => 'Hamma mavzular',
+    'open' => 'Mavzuni ochish',
+    'empty' => "Bu sinf uchun hozircha mavzu yo'q",
+    'draft' => 'Qoralama',
     'grade' => ':number-sinf',
     'quarter' => ':number-chorak',
     'example' => 'Namuna',
