@@ -1,0 +1,107 @@
+.og-arena {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    container: og-arena / size;
+}
+
+.og-arena__scene {
+    --og-head: var(--arena-head, 72px);
+    --og-widest: 82cqw;
+
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-brand-500) 12%, transparent);
+}
+
+.og-arena__ground,
+.og-arena__travel,
+.og-arena__lean {
+    position: absolute;
+    inset: 0;
+}
+
+.og-arena__ground img {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 86%;
+}
+
+.og-arena__travel {
+    transform: translateX(calc(var(--og-rope, 0) * 9cqw));
+    transition: transform 450ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.og-arena__lean {
+    transform-origin: 50% 96%;
+}
+
+.og-arena__frame {
+    position: absolute;
+    bottom: 1.5cqh;
+    left: 50%;
+    display: block;
+    width: min(var(--og-widest), calc((100cqh - var(--og-head) - 1.5cqh) * var(--og-fit, 1.96)));
+    max-width: none;
+    height: auto;
+    opacity: 0;
+    transform: translateX(-50%);
+}
+
+.og-arena__frame[data-frame$='-win'] {
+    --og-fit: 1.79;
+}
+
+.og-arena[data-moment='scene'] [data-frame='scene'],
+.og-arena[data-moment='blue-pull'] [data-frame='blue-pull'],
+.og-arena[data-moment='red-pull'] [data-frame='red-pull'],
+.og-arena[data-moment='blue-win'] [data-frame='blue-win'],
+.og-arena[data-moment='red-win'] [data-frame='red-win'] {
+    opacity: 1;
+}
+
+@container og-arena (min-width: 640px) {
+    .og-arena__scene {
+        --og-head: var(--arena-head, 96px);
+    }
+}
+
+.og-arena[data-live='0'] .og-arena__scene {
+    --og-head: var(--arena-head, 12px);
+    --og-widest: 92cqw;
+}
+
+@container og-arena (max-height: 119.98px) {
+    .og-arena[data-live='1'] .og-arena__scene {
+        visibility: hidden;
+    }
+}
+
+.og-arena[data-still] .og-arena__travel {
+    transition: none;
+}
+
+.dark .og-arena__ground::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0b1230d9, #0b1230a6 60%, #07140fb0);
+}
+
+.dark .og-arena__frame {
+    filter: brightness(0.88);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .og-arena .og-arena__travel {
+        transition: none !important;
+    }
+}
