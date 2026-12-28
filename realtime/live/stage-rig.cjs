@@ -9,6 +9,7 @@ function createStageRig(options) {
   const { config, spawn, freshAt, missing } = options;
   const counter = options.counter || { generation: 0 };
   let wanted = false;
+  let page = "/";
   const rig = createRigUnits({
     ...options,
     isWanted: () => wanted,
@@ -24,7 +25,7 @@ function createStageRig(options) {
     const profile = rig.profile(counter.generation);
     const child = spawn(
       config.chromiumPath,
-      chromiumArgs({ stagePort: config.stagePort, profileDir: profile.directory, noSandbox: config.noSandbox }),
+      chromiumArgs({ stagePort: config.stagePort, page, profileDir: profile.directory, noSandbox: config.noSandbox }),
       { env: rig.xEnv(), stdio: "ignore", detached: true },
     );
     child.on("exit", profile.forget);
@@ -37,9 +38,14 @@ function createStageRig(options) {
   }
 
   return {
-    want(value) {
+    want(value, wantedPage = "/") {
       if (value && !wanted) rig.forgive();
       wanted = value;
+      if (!value || page === wantedPage) return;
+      page = wantedPage;
+      if (!units.browser.child) return;
+      counter.generation += 1;
+      units.browser.stop("SIGTERM");
     },
     step() {
       if (!wanted) {
