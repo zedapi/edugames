@@ -40,6 +40,7 @@ const OTHER = {
 };
 const GAPS_MS = [200, 500, 1000];
 const TAP_EVERY_MS = 500;
+const LATE_MS = 150;
 
 let home;
 let application;
@@ -161,6 +162,14 @@ function watchPresses(page) {
     page.on('requestfailed', (request) => open.delete(request));
 
     return () => open.size;
+}
+
+async function delayTimers(page) {
+    await page.evaluate((late) => {
+        const { setTimeout } = window;
+
+        window.setTimeout = (callback, wait = 0, ...rest) => setTimeout(callback, Math.max(wait, late), ...rest);
+    }, LATE_MS);
 }
 
 async function middleOf(button) {
@@ -315,8 +324,8 @@ for (const { width, height, hasTouch } of [{ width: 360, height: 740, hasTouch: 
     });
 }
 
-test.describe('at 360x440', () => {
-    test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });
+test.describe('at 360x370', () => {
+    test.use({ viewport: { width: 360, height: 370 }, hasTouch: true, isMobile: true });
 
     test('Show cannot be confirmed in the first two seconds of its dialog, however often the place is tapped', async ({ page }) => {
         await openPage(page, HIDE);
@@ -493,6 +502,48 @@ test.describe('in a real match broadcast', () => {
         await press[TAKE_OFF_AIR](page);
         await expect(situation(page)).toContainText("O'yin tanlanmagan");
         await expect(page.locator('#live-match-state')).toBeFocused();
+    });
+
+    test('the page has moved to the found match before its button can be pressed', async ({ page }) => {
+        changeSession('room_mark=null, room_people=null, room_state=null');
+        await openPage(page, HIDE);
+        await page.evaluate(() => {
+            window.shownAt = new Promise((resolve) => {
+                new MutationObserver((changes, observer) => {
+                    if (! document.getElementById('live-found-heading')) return;
+                    observer.disconnect();
+                    window.requestAnimationFrame(() => resolve(window.scrollY));
+                }).observe(document.body, { childList: true, subtree: true });
+            });
+        });
+
+        await page.locator('#live-room-pin').fill('123456');
+        await page.locator('#live-room-pin').press('Enter');
+        await expect(page.locator('#live-found-heading')).toBeFocused();
+        await page.waitForTimeout(500);
+
+        const scrolled = await page.evaluate(() => window.scrollY);
+        expect(scrolled).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.shownAt)).toBe(scrolled);
+    });
+
+    test('the focus goes to the notice of a refused match, however late the dialog gives it back', async ({ page }) => {
+        const confirm = page.locator('.fi-modal').getByRole('button', { name: PUT_ON_AIR });
+        const { people } = OTHER;
+
+        changeSession('room_mark=null, room_people=null, room_state=null');
+        await openPage(page, HIDE);
+        await ownRoom(page).press('Enter');
+        await expect(page.locator('#live-found-heading')).toBeFocused();
+        await page.getByRole('button', { name: PUT_ON_AIR }).press('Enter');
+        await expect(confirm).toBeEnabled();
+        await delayTimers(page);
+        OTHER.people = 'e'.repeat(32);
+        await confirm.press('Enter');
+        await expect(page.locator('#live-match-notice')).toContainText("O'yinchi yoki ism o'zgargan");
+        OTHER.people = people;
+        await page.waitForTimeout(LATE_MS * 5);
+        await expect(page.locator('#live-match-notice')).toBeFocused();
     });
 
     test('a room that is being opened keeps the focus of its button', async ({ page }) => {
@@ -967,11 +1018,12 @@ for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
     });
 }
 
-test.describe('at 360x440, as the last case because it ends the broadcast', () => {
-    test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });
+test.describe('at 360x370, as the last case because it ends the broadcast', () => {
+    test.use({ viewport: { width: 360, height: 370 }, hasTouch: true, isMobile: true });
 
     test('taps every half second at the place of End are refused for a moment only', async ({ page }) => {
         await openPage(page, END);
+        await delayTimers(page);
 
         const waited = await tapUntilCarriedOut(page, { name: END, command: 'stop', answersAfter: 1700 });
 
@@ -981,7 +1033,7 @@ test.describe('at 360x440, as the last case because it ends the broadcast', () =
         expect((await stored()).desired).toBe('off');
 
         await expect(page.locator('.fi-modal').getByRole('button', { name: END })).toBeHidden();
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(LATE_MS * 5);
         await expect(page.locator('#live-state-heading')).toBeFocused();
     });
 });
