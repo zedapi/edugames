@@ -1,0 +1,93 @@
+{
+  "bot": "BOT",
+  "letters": "ABCD",
+  "characters": {
+    "sage": {
+      "name": "Schlaukopf",
+      "temper": "Irrt sich fast nie, lässt sich aber Zeit"
+    },
+    "counter": {
+      "name": "Rechner",
+      "temper": "Liebt Malnehmen und Teilen"
+    },
+    "steady": {
+      "name": "Ruhepol",
+      "temper": "Spielt von Anfang bis Ende gleichmäßig"
+    },
+    "watcher": {
+      "name": "Beobachter",
+      "temper": "Liest zweimal und findet, was nicht passt"
+    },
+    "stubborn": {
+      "name": "Dickkopf",
+      "temper": "Gibt auch bei Rückstand nicht auf"
+    },
+    "lucky": {
+      "name": "Glückspilz",
+      "temper": "Überrascht alle, jedes Mal aufs Neue"
+    },
+    "swift": {
+      "name": "Flitzer",
+      "temper": "Bei leichten Fragen besonders schnell"
+    },
+    "hasty": {
+      "name": "Hektiker",
+      "temper": "Antwortet zuerst und denkt danach"
+    }
+  },
+  "stages": {
+    "a": "Gruppe A",
+    "b": "Gruppe B",
+    "q": "Viertelfinale",
+    "s": "Halbfinale",
+    "f": "Finale"
+  },
+  "title": "Bot-Turnier",
+  "lead": "Acht Roboter beantworten Fragen und ziehen am Tau",
+  "teachers": "Liebe Lehrkräfte, lösen Sie die Fragen mit Ihrer Klasse!",
+  "robots": "Hier spielen Roboter, keine Menschen",
+  "startsIn": "Beginn in",
+  "meet": "Die Teilnehmer",
+  "firstPair": "Das erste Paar",
+  "ruleRight": "Für eine richtige Antwort",
+  "ruleFaster": "Sind beide richtig, für den Schnelleren",
+  "match": "Spiel :number",
+  "matchOf": "Spiel :number von :of",
+  "question": "Frage",
+  "extraQuestion": "Zusatzfrage",
+  "lastQuestion": "Letzte Frage",
+  "reading": "Denken Sie mit",
+  "stillThinks": ":name überlegt noch",
+  "isReading": "Liest",
+  "thinking": "Überlegt",
+  "answered": "Geantwortet",
+  "right": "Richtig",
+  "wrong": "Falsch",
+  "faster": "Schneller",
+  "bothRight": "Beide haben richtig geantwortet",
+  "bothRightFaster": "Beide richtig. :name war schneller: +1 Punkt",
+  "oneRight": ":name hat richtig geantwortet",
+  "noneRight": "Diesmal lag niemand richtig",
+  "winner": "Sieger",
+  "draw": "Unentschieden",
+  "drawNote": "Je 1 Punkt in der Gruppe",
+  "groupNote": "Bekommt 3 Punkte in der Gruppe",
+  "halfNote": "Steht im Halbfinale",
+  "finalNote": "Steht im Finale",
+  "championNote": "Sieger des Turniers!",
+  "tieNote": "Gleichstand, die bessere Zeit gewinnt",
+  "earlyNote": ":points Punkte Vorsprung: Das Spiel endet vorzeitig",
+  "table": "Turniertabelle",
+  "next": "Nächstes Spiel",
+  "difference": "Diff.",
+  "points": "Punkte",
+  "levelNote": "Punkte und Differenz gleich: Es zählt die Summe aller Spielpunkte, dann das Los",
+  "invite": "Schlägt Ihre Klasse die Bots?",
+  "scan": "Mit der Handykamera scannen",
+  "finished": "Das Turnier ist beendet",
+  "thanks": "Vielen Dank fürs Zuschauen!",
+  "champion": "Turniersieger",
+  "second": "2. Platz",
+  "third": "3. Platz",
+  "month": "Punkte seit Monatsbeginn"
+}

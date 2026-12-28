@@ -2345,6 +2345,10 @@ body:has(.admin-live-page) .fi-no.fi-vertical-align-start {
     justify-content: flex-end;
 }
 
+.admin-live-page .fi-modal-has-sticky-footer .fi-modal-window {
+    scroll-padding-bottom: 10rem;
+}
+
 .admin-live-page .fi-modal-content:has(> .admin-live-alert:only-child):not(:has(.admin-live-alert__box)) {
     display: none;
 }
@@ -2521,6 +2525,25 @@ body:has(.admin-live-page) .fi-no.fi-vertical-align-start {
     flex: 0 1 18rem;
     flex-wrap: wrap;
     gap: var(--admin-space-1);
+}
+
+.admin-live-page .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description {
+    color: var(--gray-600);
+}
+
+.dark .admin-live-page .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description {
+    color: var(--gray-300);
+}
+
+.admin-live-clock {
+    display: grid;
+    gap: 0.125rem;
+}
+
+.admin-live-clock strong {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
 }
 
 .admin-live-situation--good {

@@ -1,0 +1,10 @@
+[
+  { "key": "sage", "rating": 130, "special": null, "pace": 1.2, "spread": 0.2, "seeded": true },
+  { "key": "counter", "rating": 20, "special": { "when": "table", "bonus": 170 }, "pace": 1, "spread": 0.25, "seeded": true },
+  { "key": "steady", "rating": 70, "special": null, "pace": 1, "spread": 0.15, "seeded": false },
+  { "key": "watcher", "rating": 10, "special": { "when": "ready", "bonus": 170 }, "pace": 1.15, "spread": 0.2, "seeded": false },
+  { "key": "stubborn", "rating": 35, "special": { "when": "behind", "bonus": 60 }, "pace": 1, "spread": 0.25, "seeded": false },
+  { "key": "lucky", "rating": 35, "special": { "when": "form", "bonus": 90 }, "pace": 1, "spread": 0.4, "seeded": false },
+  { "key": "swift", "rating": 0, "special": { "when": "easy", "bonus": 110 }, "pace": 0.88, "spread": 0.25, "seeded": false },
+  { "key": "hasty", "rating": -20, "special": { "when": "easy", "bonus": 60 }, "pace": 0.78, "spread": 0.3, "seeded": false }
+]

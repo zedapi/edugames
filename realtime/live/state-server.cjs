@@ -32,7 +32,9 @@ function listStageFiles(root) {
     });
   };
   visit(root, "/");
-  files.set("/", files.get("/index.html"));
+  Array.from(files.keys())
+    .filter((name) => name.endsWith("/index.html"))
+    .forEach((name) => files.set(name.slice(0, -"index.html".length), files.get(name)));
   return files;
 }
 

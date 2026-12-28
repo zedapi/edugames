@@ -1,0 +1,93 @@
+{
+  "bot": "BOT",
+  "letters": "ABCD",
+  "characters": {
+    "sage": {
+      "name": "Sage",
+      "temper": "Hardly ever wrong, but never in a hurry"
+    },
+    "counter": {
+      "name": "Counter",
+      "temper": "Loves multiplication and division"
+    },
+    "steady": {
+      "name": "Steady",
+      "temper": "Plays evenly from first to last"
+    },
+    "watcher": {
+      "name": "Watcher",
+      "temper": "Reads twice and spots the odd one out"
+    },
+    "stubborn": {
+      "name": "Stubborn",
+      "temper": "Never gives up when behind"
+    },
+    "lucky": {
+      "name": "Lucky",
+      "temper": "Surprises everyone every time"
+    },
+    "swift": {
+      "name": "Swift",
+      "temper": "Very quick with easy questions"
+    },
+    "hasty": {
+      "name": "Hasty",
+      "temper": "Answers first, thinks later"
+    }
+  },
+  "stages": {
+    "a": "Group A",
+    "b": "Group B",
+    "q": "Quarter-final",
+    "s": "Semi-final",
+    "f": "Final"
+  },
+  "title": "Bot Tournament",
+  "lead": "Eight robots answer questions and play tug of war",
+  "teachers": "Teachers, solve the questions together with your class!",
+  "robots": "Robots are playing here, not people",
+  "startsIn": "Starts in",
+  "meet": "Meet the players",
+  "firstPair": "The first pair",
+  "ruleRight": "For a right answer",
+  "ruleFaster": "If both are right, the faster one gets",
+  "match": "Match :number",
+  "matchOf": "Match :number of :of",
+  "question": "Question",
+  "extraQuestion": "Extra question",
+  "lastQuestion": "Last question",
+  "reading": "Think along with us",
+  "stillThinks": ":name is still thinking",
+  "isReading": "Reading",
+  "thinking": "Thinking",
+  "answered": "Answered",
+  "right": "Correct",
+  "wrong": "Wrong",
+  "faster": "Faster",
+  "bothRight": "Both got it right",
+  "bothRightFaster": "Both got it right. :name was faster: +1 point",
+  "oneRight": ":name got it right",
+  "noneRight": "Nobody got it this time",
+  "winner": "Winner",
+  "draw": "Draw",
+  "drawNote": "1 group point for each",
+  "groupNote": "Earns 3 points in the group",
+  "halfNote": "Through to the semi-finals",
+  "finalNote": "Through to the final",
+  "championNote": "Tournament champion!",
+  "tieNote": "Level score, the better time wins",
+  "earlyNote": ":points points ahead: the match ended early",
+  "table": "Tournament table",
+  "next": "Next match",
+  "difference": "Diff.",
+  "points": "Points",
+  "levelNote": "Level on points and difference: the total score decides, then lots are drawn",
+  "invite": "Can your class beat the bots?",
+  "scan": "Scan with your phone camera",
+  "finished": "The tournament is over",
+  "thanks": "Thank you for watching!",
+  "champion": "Champion",
+  "second": "2nd place",
+  "third": "3rd place",
+  "month": "Points so far this month"
+}
