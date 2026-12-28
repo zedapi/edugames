@@ -528,6 +528,10 @@
         min-height: 5rem;
     }
 
+    .og-result .game-result__summary:has(+ .game-result__detail[hidden]) .game-result__facts {
+        margin-bottom: 8px;
+    }
+
     #online-game .og-result .game-result__choices {
         padding-block: 8px;
     }
