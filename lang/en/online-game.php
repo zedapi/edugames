@@ -463,6 +463,16 @@ return [
             'offline' => 'The game server is not answering. Try again.',
             'bot_name' => 'Bot (:level)',
         ],
+        'settings' => [
+            'voice' => 'Voice chat',
+            'voice_off' => 'Off',
+            'voice_busy' => 'Turning on...',
+            'voice_waiting' => 'Waiting for the opponent',
+            'voice_on' => 'On',
+            'voice_denied' => 'No access to the microphone',
+            'voice_unsupported' => 'Not available in this browser',
+            'voice_failed' => 'Could not turn on',
+        ],
     ],
 
     'view' => [

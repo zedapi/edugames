@@ -453,6 +453,16 @@ return [
             'offline' => 'O\'yin serveri javob bermayapti. Qayta urinib ko\'ring.',
             'bot_name' => 'Bot (:level)',
         ],
+        'settings' => [
+            'voice' => 'Ovozli aloqa',
+            'voice_off' => 'O\'chiq',
+            'voice_busy' => 'Yoqilmoqda...',
+            'voice_waiting' => 'Raqibni kutyapmiz',
+            'voice_on' => 'Yoniq',
+            'voice_denied' => 'Mikrofonga ruxsat berilmadi',
+            'voice_unsupported' => 'Bu brauzerda ishlamaydi',
+            'voice_failed' => 'Yoqilmadi',
+        ],
     ],
     'view' => [
         'controls' => 'Ko\'rinish boshqaruvlari',

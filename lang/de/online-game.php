@@ -453,6 +453,16 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'offline' => 'Der Spielserver antwortet nicht. Versuche es noch einmal.',
             'bot_name' => 'Bot (:level)',
         ],
+        'settings' => [
+            'voice' => 'Sprachchat',
+            'voice_off' => 'Aus',
+            'voice_busy' => 'Wird eingeschaltet...',
+            'voice_waiting' => 'Warten auf den Gegner',
+            'voice_on' => 'An',
+            'voice_denied' => 'Kein Zugriff auf das Mikrofon',
+            'voice_unsupported' => 'In diesem Browser nicht möglich',
+            'voice_failed' => 'Nicht eingeschaltet',
+        ],
     ],
     'view' => [
         'controls' => 'Ansichtssteuerung',
