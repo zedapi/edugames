@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @push('head')
+    <link rel="preload" href="{{ Vite::asset('public/fonts/app-onest/Onest-Medium.woff2') }}" as="font" type="font/woff2" crossorigin>
     @vite('resources/css/maths.css')
 @endpush
 
@@ -41,217 +42,204 @@
             __('maths.later') => $later['items'],
         ];
 
+        $heading = 'text-lg font-semibold text-gray-900 dark:text-white/90';
+
         $updated = \App\Support\DateLocale::format(\Carbon\CarbonImmutable::parse($lesson['updated_at']), 'j-F, Y');
     @endphp
 
-    <div class="maths-page">
-        <div class="maths-intro maths-head">
-            @if ($preview)
-                <p class="maths-draft"><x-menu.icon name="warning" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.draft') }}</span></p>
-            @endif
-            <p class="maths-kicker">
-                <span class="maths-nowrap">{{ __('maths.grade', ['number' => $lesson['grades'][0]]) }}</span>
-                @isset($lesson['quarter'])
-                    · <span class="maths-nowrap">{{ __('maths.quarter', ['number' => $lesson['quarter']]) }}</span>
-                @endisset
-            </p>
-            <h1>{{ $lesson['heading'] }}</h1>
-            <div class="maths-lead">
-                @foreach ($lesson['answer'] as $paragraph)
-                    <p><x-maths.text :value="$paragraph" /></p>
-                @endforeach
+    <div class="dashboard-page maths-page">
+        <section class="dashboard-surface dashboard-surface--viewport">
+            <div class="dashboard-surface-header block">
+                <x-section-page.head
+                    kind="maths"
+                    :title="$card->title"
+                    :description="$card->summary"
+                    :back-url="route('maths.index', ['locale' => app()->getLocale()])"
+                    :back-label="__('maths.all')"
+                    :chips="$card->chips()"
+                    :draft="$card->draft ? __('maths.draft') : null"
+                    :author="__('maths.team')"
+                    :start="['url' => $card->button['url'], 'icon' => 'play-circle', 'label' => $card->playLabel()]"
+                    :second="$deck !== null ? ['url' => $deck->url(), 'icon' => 'presentation', 'label' => __('lessons.page.view')] : null"
+                />
             </div>
-        </div>
 
-        <nav class="maths-toc" aria-labelledby="maths-toc-title">
-            <details class="maths-reveal" x-data x-init="const wide = window.matchMedia('(min-width: 1200px)'); $el.open = wide.matches; wide.addEventListener('change', () => $el.open = wide.matches)">
-                <summary><span id="maths-toc-title">{{ __('maths.on_page') }}</span><x-menu.icon name="chevron-down" class="h-5 w-5" aria-hidden="true" /></summary>
-                <ul>
-                    @foreach ($parts as $id => $name)
-                        <li><a href="#{{ $id }}">{{ $name }}</a></li>
+            <div class="dashboard-surface-body maths-body">
+                <x-maths.part
+                    :pictures="$pictures"
+                    :title="$hero['heading'] ?? null"
+                    :picture="$hero['picture']"
+                    :equation="$hero['equation'] ?? []"
+                    :caption="$hero['caption']"
+                    :first="true"
+                    :numbers="$needsNumbers($hero['picture'])"
+                    :name="$hero['heading'] ?? $lesson['heading']"
+                >
+                    <x-slot:lead>
+                        @foreach (array_slice($lesson['answer'], 1) as $paragraph)
+                            <p><x-maths.text :value="$paragraph" /></p>
+                        @endforeach
+                    </x-slot:lead>
+                    @isset($lesson['note'])
+                        <p class="maths-note"><x-maths.text :value="$lesson['note']" /></p>
+                    @endisset
+                </x-maths.part>
+
+                <nav class="maths-part maths-contents" aria-label="{{ __('maths.on_page') }}">
+                    <details class="maths-reveal" x-data x-init="const wide = window.matchMedia('(min-width: 1200px)'); $el.open = wide.matches; wide.addEventListener('change', () => $el.open = wide.matches)">
+                        <x-section-page.outlined tag="summary"><span>{{ __('maths.on_page') }}</span><x-menu.icon name="chevron-down" class="h-4 w-4 shrink-0" aria-hidden="true" /></x-section-page.outlined>
+                        <ol class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($parts as $id => $name)
+                                <li><x-section-page.link-tile :url="'#'.$id" :number="$loop->iteration" :name="$name" /></li>
+                            @endforeach
+                        </ol>
+                    </details>
+                </nav>
+
+                <x-maths.part id="namuna" :pictures="$pictures" :title="$parts['namuna']" :strip="$strips['namuna'] ?? null">
+                    <x-slot:lead>
+                        <p class="maths-task"><x-maths.text :value="$example['task']" /></p>
+                    </x-slot:lead>
+                    <x-slot:below>
+                        <x-maths.steps :steps="$example['steps']" :pictures="$pictures" />
+                        <div class="maths-result">
+                            <p>{{ __('maths.result') }}</p>
+                            <p class="maths-result__value"><x-maths.calc :value="$example['result']" /></p>
+                        </div>
+                        @isset($example['table'])
+                            <x-maths.table :caption="$example['table']['caption'] ?? $parts['namuna']" :head="$example['table']['head']" :rows="$example['table']['rows']" />
+                        @endisset
+                    </x-slot:below>
+                </x-maths.part>
+
+                <x-maths.part id="oxirgi-qadam" :pictures="$pictures" :title="$parts['oxirgi-qadam']" :picture="$faded['picture'] ?? null" :strip="$strips['oxirgi-qadam'] ?? null" :numbers="$needsNumbers($faded['picture'] ?? null)">
+                    <x-slot:lead>
+                        <p class="maths-task"><x-maths.text :value="$faded['task']" /></p>
+                    </x-slot:lead>
+                    <x-maths.steps :steps="$faded['steps']" :pictures="$pictures">
+                        <li>
+                            <p class="maths-blank"><x-maths.text :value="$faded['question']" /></p>
+                            <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['oxirgi-qadam']" :answer="$faded['answer']" :text="$faded['reason']" />
+                        </li>
+                    </x-maths.steps>
+                </x-maths.part>
+
+                <x-maths.part id="ozingiz" :pictures="$pictures" :title="$parts['ozingiz']" :picture="$own['picture'] ?? null" :strip="$strips['ozingiz'] ?? null" :numbers="$needsNumbers($own['picture'] ?? null)">
+                    <x-slot:lead>
+                        <p class="maths-task"><x-maths.text :value="$own['task']" /></p>
+                    </x-slot:lead>
+                    <x-maths.reveal :label="__('maths.hint')" :text="$own['hint']" />
+                    <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['ozingiz']" :answer="$own['answer']" :text="$own['reason']" />
+                </x-maths.part>
+
+                <x-maths.part id="xato" :pictures="$pictures" :title="$parts['xato']" :picture="$mistake['picture'] ?? null" :strip="$strips['xato'] ?? null" :numbers="$needsNumbers($mistake['picture'] ?? null)">
+                    <x-slot:lead>
+                        <p class="maths-task"><x-maths.text :value="$mistake['task']" /></p>
+                        <div class="maths-compare">
+                            <div class="maths-verdict maths-verdict--wrong">
+                                <p class="maths-verdict__word"><x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.wrong') }}</span></p>
+                                <p class="maths-math"><x-maths.calc :value="$mistake['wrong']" /></p>
+                            </div>
+                            <div class="maths-verdict maths-verdict--right">
+                                <p class="maths-verdict__word"><x-menu.icon name="check" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.right') }}</span></p>
+                                <p class="maths-math"><x-maths.calc :value="$mistake['right']" /></p>
+                            </div>
+                        </div>
+                        <p><x-maths.text :value="$mistake['why']" /></p>
+                    </x-slot:lead>
+                    <p class="maths-strong"><x-maths.text :value="$mistake['rule']" /></p>
+                </x-maths.part>
+
+                <x-maths.part id="mashqlar" :pictures="$pictures" :title="$parts['mashqlar']" :picture="$exercises['picture'] ?? null" :strip="$strips['mashqlar'] ?? null">
+                    @isset($exercises['intro'])
+                        <x-slot:lead>
+                            <p><x-maths.text :value="$exercises['intro']" /></p>
+                        </x-slot:lead>
+                    @endisset
+                    <p class="maths-strong">{{ __('maths.try_first') }}</p>
+                    <x-slot:below>
+                        <x-maths.tasks :items="$exercises['items']" :section="$parts['mashqlar']" />
+                        @if (isset($exercises['picture']) && $needsNumbers($exercises['picture']))
+                            <x-maths.numbers :scene="$exercises['picture']['scene']" :name="$parts['mashqlar']" />
+                        @endif
+                    </x-slot:below>
+                </x-maths.part>
+
+                <x-maths.part id="oyin" class="maths-game" :pictures="$pictures" :title="$parts['oyin']" :strip="$strips['oyin'] ?? null">
+                    <p>{{ __('maths.play_text') }}</p>
+                    @foreach ($buttons as $button)
+                        <x-section-page.outlined :href="$button['url']"><x-menu.icon name="play-circle" class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ $button['label'] }}</span></x-section-page.outlined>
                     @endforeach
-                </ul>
-            </details>
-        </nav>
+                </x-maths.part>
 
-        <article class="maths-column">
-            <div class="maths-intro maths-hero">
-                @isset($hero['heading'])
-                    <h2>{{ $hero['heading'] }}</h2>
-                @endisset
-                <x-maths.picture :picture="$hero['picture']" :pictures="$pictures" :equation="$hero['equation'] ?? []" :caption="$hero['caption']" :first="true" />
-                @if ($needsNumbers($hero['picture']))
-                    <x-maths.numbers :scene="$hero['picture']['scene']" :name="$hero['heading'] ?? $lesson['heading']" />
-                @endif
-                @isset($lesson['note'])
-                    <p class="maths-note"><x-maths.text :value="$lesson['note']" /></p>
-                @endisset
-            </div>
+                <x-maths.part id="keyinroq" :pictures="$pictures" :title="$parts['keyinroq']" :strip="$strips['keyinroq'] ?? null">
+                    <p>{{ __('maths.later_text') }}</p>
+                    <x-slot:below>
+                        @if (isset($later['table']))
+                            <x-maths.table :caption="$later['intro'] ?? $parts['keyinroq']" :hide-caption="! isset($later['intro'])" :head="$later['table']['head']" :rows="$later['table']['rows']" />
+                        @elseif (isset($later['intro']))
+                            <p><x-maths.text :value="$later['intro']" /></p>
+                        @endif
+                        <x-maths.tasks :items="$later['items']" :section="$parts['keyinroq']" />
+                    </x-slot:below>
+                </x-maths.part>
 
-            <section id="namuna" class="maths-part">
-                <x-maths.scene :strip="$strips['namuna'] ?? null" :pictures="$pictures" :title="$parts['namuna']" />
-                <p class="maths-task"><x-maths.text :value="$example['task']" /></p>
-                <x-maths.steps :steps="$example['steps']" :pictures="$pictures" />
-                <div class="maths-result">
-                    <p class="maths-result__label">{{ __('maths.result') }}</p>
-                    <p class="maths-result__value"><x-maths.calc :value="$example['result']" /></p>
+                <div class="maths-part maths-adults">
+                    <x-maths.part id="oqituvchi" :pictures="$pictures" :title="$parts['oqituvchi']" :strip="$strips['oqituvchi'] ?? null">
+                        <ul>
+                            @foreach ($lesson['teacher'] as $line)
+                                <li><x-maths.text :value="$line" /></li>
+                            @endforeach
+                        </ul>
+                    </x-maths.part>
+                    <x-maths.part id="ota-ona" :pictures="$pictures" :title="$parts['ota-ona']" :strip="$strips['ota-ona'] ?? null">
+                        <p>{{ __('maths.parent_text') }}</p>
+                        <ul>
+                            @foreach ($lesson['parent'] as $line)
+                                <li><x-maths.text :value="$line" /></li>
+                            @endforeach
+                        </ul>
+                    </x-maths.part>
                 </div>
-                @isset($example['table'])
-                    <x-maths.table :caption="$example['table']['caption'] ?? $parts['namuna']" :head="$example['table']['head']" :rows="$example['table']['rows']" />
-                @endisset
-            </section>
 
-            <section id="oxirgi-qadam" class="maths-part">
-                <x-maths.scene :strip="$strips['oxirgi-qadam'] ?? null" :pictures="$pictures" :title="$parts['oxirgi-qadam']" />
-                <p class="maths-task"><x-maths.text :value="$faded['task']" /></p>
-                @isset($faded['picture'])
-                    <x-maths.picture :picture="$faded['picture']" :pictures="$pictures" />
-                    @if ($needsNumbers($faded['picture']))
-                        <x-maths.numbers :scene="$faded['picture']['scene']" :name="$parts['oxirgi-qadam']" />
-                    @endif
-                @endisset
-                <x-maths.steps :steps="$faded['steps']" :pictures="$pictures">
-                    <li>
-                        <p class="maths-blank"><x-maths.text :value="$faded['question']" /></p>
-                        <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['oxirgi-qadam']" :answer="$faded['answer']" :text="$faded['reason']" />
-                    </li>
-                </x-maths.steps>
-            </section>
-
-            <section id="ozingiz" class="maths-part">
-                <x-maths.scene :strip="$strips['ozingiz'] ?? null" :pictures="$pictures" :title="$parts['ozingiz']" />
-                <p class="maths-task"><x-maths.text :value="$own['task']" /></p>
-                @isset($own['picture'])
-                    <x-maths.picture :picture="$own['picture']" :pictures="$pictures" />
-                    @if ($needsNumbers($own['picture']))
-                        <x-maths.numbers :scene="$own['picture']['scene']" :name="$parts['ozingiz']" />
-                    @endif
-                @endisset
-                <x-maths.reveal :label="__('maths.hint')" :text="$own['hint']" />
-                <x-maths.reveal :label="__('maths.show_answer')" :name="$parts['ozingiz']" :answer="$own['answer']" :text="$own['reason']" />
-            </section>
-
-            <section id="xato" class="maths-part">
-                <x-maths.scene :strip="$strips['xato'] ?? null" :pictures="$pictures" :title="$parts['xato']" />
-                <p class="maths-task"><x-maths.text :value="$mistake['task']" /></p>
-                <div class="maths-compare">
-                    <div class="maths-verdict maths-verdict--wrong">
-                        <p class="maths-verdict__word"><x-menu.icon name="x" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.wrong') }}</span></p>
-                        <p class="maths-math"><x-maths.calc :value="$mistake['wrong']" /></p>
-                    </div>
-                    <div class="maths-verdict maths-verdict--right">
-                        <p class="maths-verdict__word"><x-menu.icon name="check" class="h-5 w-5" aria-hidden="true" /><span>{{ __('maths.right') }}</span></p>
-                        <p class="maths-math"><x-maths.calc :value="$mistake['right']" /></p>
-                    </div>
-                </div>
-                <p><x-maths.text :value="$mistake['why']" /></p>
-                @isset($mistake['picture'])
-                    <x-maths.picture :picture="$mistake['picture']" :pictures="$pictures" />
-                    @if ($needsNumbers($mistake['picture']))
-                        <x-maths.numbers :scene="$mistake['picture']['scene']" :name="$parts['xato']" />
-                    @endif
-                @endisset
-                <p class="maths-rule"><x-maths.text :value="$mistake['rule']" /></p>
-            </section>
-
-            <section id="mashqlar" class="maths-part">
-                <x-maths.scene :strip="$strips['mashqlar'] ?? null" :pictures="$pictures" :title="$parts['mashqlar']" />
-                @isset($exercises['intro'])
-                    <p><x-maths.text :value="$exercises['intro']" /></p>
-                @endisset
-                @isset($exercises['picture'])
-                    <x-maths.picture :picture="$exercises['picture']" :pictures="$pictures" />
-                @endisset
-                <p class="maths-try">{{ __('maths.try_first') }}</p>
-                <x-maths.tasks :items="$exercises['items']" :section="$parts['mashqlar']" />
-                @if (isset($exercises['picture']) && $needsNumbers($exercises['picture']))
-                    <x-maths.numbers :scene="$exercises['picture']['scene']" :name="$parts['mashqlar']" />
+                @if ($deck !== null || $neighbours !== [])
+                    <section class="maths-part maths-more" aria-labelledby="maths-more">
+                        <h2 id="maths-more" class="{{ $heading }}">{{ __('lessons.page.more') }}</h2>
+                        @if ($deck !== null)
+                            <ul class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <li><x-section-page.link-tile :url="$deck->url()" icon="presentation" :name="__('lessons.page.all_slides')" :text="__('lessons.page.slides', ['count' => $deck->slides])" /></li>
+                            </ul>
+                        @endif
+                        @if ($neighbours !== [])
+                            <div class="mt-3 grid w-full grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                                @foreach ($neighbours as $side => $neighbour)
+                                    <div class="flex flex-col gap-2">
+                                        <p class="text-sm font-medium text-gray-600 dark:text-gray-300">{{ __('maths.'.$side) }}</p>
+                                        <x-maths.card :card="$neighbour" heading="h3" />
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </section>
                 @endif
-            </section>
 
-            <section id="oyin" class="maths-part maths-game">
-                <x-maths.scene :strip="$strips['oyin'] ?? null" :pictures="$pictures" :title="$parts['oyin']" />
-                <p>{{ __('maths.play_text') }}</p>
-                @foreach ($buttons as $button)
-                    <a href="{{ $button['url'] }}" @class(['maths-button', 'maths-button--solid' => $loop->first])>
-                        <x-menu.icon name="play" class="h-5 w-5" aria-hidden="true" />
-                        <span>{{ $button['label'] }}</span>
-                    </a>
-                @endforeach
-            </section>
+                <p class="maths-part maths-signature">{{ __('maths.team') }} · {!! str_replace(e($updated), '<span class="maths-nowrap">'.e($updated).'</span>', e(__('maths.updated', ['date' => $updated]))) !!}</p>
 
-            <section id="keyinroq" class="maths-part">
-                <x-maths.scene :strip="$strips['keyinroq'] ?? null" :pictures="$pictures" :title="$parts['keyinroq']" />
-                <p>{{ __('maths.later_text') }}</p>
-                @if (isset($later['table']))
-                    <x-maths.table :caption="$later['intro'] ?? $parts['keyinroq']" :hide-caption="! isset($later['intro'])" :head="$later['table']['head']" :rows="$later['table']['rows']" />
-                @elseif (isset($later['intro']))
-                    <p><x-maths.text :value="$later['intro']" /></p>
-                @endif
-                <x-maths.tasks :items="$later['items']" :section="$parts['keyinroq']" />
-            </section>
-
-            <div class="maths-part maths-adults">
-                <section id="oqituvchi">
-                    <x-maths.scene :strip="$strips['oqituvchi'] ?? null" :pictures="$pictures" :title="$parts['oqituvchi']" />
-                    <ul>
-                        @foreach ($lesson['teacher'] as $line)
-                            <li><x-maths.text :value="$line" /></li>
-                        @endforeach
-                    </ul>@if ($deck !== null)
-
-                    <p><a href="{{ $deck->url() }}">{{ __('lessons.page.for_article', ['count' => $deck->slides]) }}</a></p>@endif
-
-                </section>
-                <section id="ota-ona">
-                    <x-maths.scene :strip="$strips['ota-ona'] ?? null" :pictures="$pictures" :title="$parts['ota-ona']" />
-                    <p>{{ __('maths.parent_text') }}</p>
-                    <ul>
-                        @foreach ($lesson['parent'] as $line)
-                            <li><x-maths.text :value="$line" /></li>
-                        @endforeach
-                    </ul>
+                <section class="maths-answers">
+                    <h2 class="{{ $heading }}">{{ __('maths.answers') }}</h2>
+                    @foreach ($answers as $part => $items)
+                        <h3>{{ $part }}</h3>
+                        <ol>
+                            @foreach ($items as $item)
+                                <li>
+                                    <p class="maths-answer"><x-maths.calc :value="$item['answer']" /></p>
+                                    <p><x-maths.text :value="$item['reason']" /></p>
+                                </li>
+                            @endforeach
+                        </ol>
+                    @endforeach
                 </section>
             </div>
-
-            <footer class="maths-part maths-end">
-                @if ($neighbours['previous'] !== null || $neighbours['next'] !== null)
-                    <nav class="maths-neighbours">
-                        @foreach (['previous' => 'arrow-left', 'next' => 'arrow-right'] as $side => $icon)
-                            @if ($neighbours[$side] !== null)
-                                <a href="{{ route('maths.topic', ['locale' => 'uz', 'slug' => $neighbours[$side]['slug']]) }}" class="maths-neighbour maths-neighbour--{{ $side }}">
-                                    <span class="maths-neighbour__side">
-                                        @if ($side === 'previous')
-                                            <x-menu.icon :name="$icon" class="h-4 w-4" aria-hidden="true" />
-                                        @endif
-                                        <span>{{ __('maths.'.$side) }}</span>
-                                        @if ($side === 'next')
-                                            <x-menu.icon :name="$icon" class="h-4 w-4" aria-hidden="true" />
-                                        @endif
-                                    </span>
-                                    <span class="maths-neighbour__name">{{ $neighbours[$side]['heading'] }}</span>
-                                </a>
-                            @endif
-                        @endforeach
-                    </nav>
-                @endif
-                <p class="maths-signature">{{ __('maths.team') }} · {!! str_replace(e($updated), '<span class="maths-nowrap">'.e($updated).'</span>', e(__('maths.updated', ['date' => $updated]))) !!}</p>
-            </footer>
-
-            <section class="maths-answers">
-                <h2>{{ __('maths.answers') }}</h2>
-                @foreach ($answers as $heading => $items)
-                    <h3>{{ $heading }}</h3>
-                    <ol>
-                        @foreach ($items as $item)
-                            <li>
-                                <p class="maths-answer"><x-maths.calc :value="$item['answer']" /></p>
-                                <p><x-maths.text :value="$item['reason']" /></p>
-                            </li>
-                        @endforeach
-                    </ol>
-                @endforeach
-            </section>
-        </article>
+        </section>
     </div>
 @endsection

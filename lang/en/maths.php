@@ -1,7 +1,14 @@
 <?php
 
 return [
-    'draft' => 'Draft: only an administrator can see this page',
+    'title' => 'Mathematics',
+    'subtitle' => 'Picture explanations, practice and a game: choose a grade and open a topic.',
+    'seo_title' => 'Mathematics: topics, examples and games',
+    'description' => 'Maths topics for grades 1–5 with picture explanations, worked examples, exercises and a game. Choose a grade and open a topic.',
+    'all' => 'All topics',
+    'open' => 'Open the topic',
+    'empty' => 'There are no topics for this grade yet',
+    'draft' => 'Draft',
     'grade' => 'Grade :number',
     'quarter' => 'Term :number',
     'example' => 'Worked example',

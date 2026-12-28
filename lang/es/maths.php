@@ -1,7 +1,14 @@
 <?php
 
 return [
-    'draft' => 'Borrador: solo un administrador ve esta página',
+    'title' => 'Matemáticas',
+    'subtitle' => 'Explicaciones ilustradas, práctica y un juego: elija el grado y abra un tema.',
+    'seo_title' => 'Matemáticas: temas, ejemplos y juegos',
+    'description' => 'Temas de matemáticas para los grados 1–5 con explicaciones ilustradas, ejemplos resueltos, ejercicios y un juego. Elija el grado y abra un tema.',
+    'all' => 'Todos los temas',
+    'open' => 'Abrir el tema',
+    'empty' => 'Todavía no hay temas para este grado',
+    'draft' => 'Borrador',
     'grade' => ':number.º grado',
     'quarter' => ':number.º trimestre',
     'example' => 'Ejemplo',

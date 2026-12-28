@@ -3,17 +3,22 @@
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
+use App\Models\Lesson;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
+use App\Support\PlayCount;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Tests\Support\ListedLesson;
 
 uses(RefreshDatabase::class);
 
@@ -30,7 +35,7 @@ afterEach(function (): void {
     File::deleteDirectory($this->root);
 });
 
-function mathsLessons(string $root, array $topics): void
+function mathsLessons(string $root, array $topics, mixed $open = true): void
 {
     $template = json_decode((string) file_get_contents(resource_path('data/maths/uz/topics/qoldiqli-bolish.json')), true);
 
@@ -43,7 +48,17 @@ function mathsLessons(string $root, array $topics): void
         ]), JSON_UNESCAPED_UNICODE));
     }
 
-    file_put_contents($root.'/uz/index.json', json_encode(['topics' => array_keys($topics)]));
+    file_put_contents($root.'/uz/index.json', json_encode(['published' => $open, 'topics' => array_keys($topics)]));
+    app()->forgetScopedInstances();
+}
+
+/**
+ * @param  array<string, mixed>  $values
+ */
+function mathsChange(string $root, string $slug, array $values): void
+{
+    $file = $root.'/uz/topics/'.$slug.'.json';
+    file_put_contents($file, json_encode(array_replace(json_decode((string) file_get_contents($file), true), $values), JSON_UNESCAPED_UNICODE));
     app()->forgetScopedInstances();
 }
 
@@ -54,6 +69,58 @@ function mathsAdmin(): User
     $user->givePermissionTo(config('admin.permissions.content_manage'));
 
     return $user;
+}
+
+function mathsViewer(string $who): ?User
+{
+    if ($who === 'editor') {
+        return mathsAdmin();
+    }
+
+    if ($who === 'guest') {
+        return null;
+    }
+
+    test()->seed(RolesAndPermissionsSeeder::class);
+    $user = User::factory()->create(['email_verified_at' => now()]);
+
+    if ($who === 'lesson editor') {
+        Gate::define('manage-lessons', fn (User $candidate): bool => $candidate->is($user));
+    }
+
+    return $user;
+}
+
+/**
+ * @return array<string, int|string|bool>
+ */
+function mathsReaders(?User $viewer): array
+{
+    $page = function (string $path) use ($viewer) {
+        app()->forgetScopedInstances();
+
+        return ($viewer === null ? test() : test()->actingAs($viewer))->get('https://edugames.uz'.$path);
+    };
+    $links = fn (string $path): string => (string) $page($path)->getContent();
+    $public = 'https://edugames.uz/uz/matematika/birinchi"';
+    $closed = 'https://edugames.uz/uz/matematika/qoralama"';
+    $sitemap = $links('/sitemap.xml');
+
+    return [
+        'list' => $page('/uz/matematika')->status(),
+        'topic' => $page('/uz/matematika/birinchi')->status(),
+        'closed topic' => $page('/uz/matematika/qoralama')->status(),
+        'closed neighbour on the topic' => str_contains($links('/uz/matematika/birinchi'), $closed),
+        'bare list' => $page('/matematika')->status(),
+        'bare topic' => $page('/matematika/birinchi')->status(),
+        'bare closed topic' => $page('/matematika/qoralama')->status(),
+        'lesson page' => str_contains($links('/uz/lessons/dars'), $public),
+        'lesson page of the closed topic' => str_contains($links('/uz/lessons/yopiq-dars'), $closed),
+        'game page' => str_contains($links('/uz/games/tug-of-war/math'), $public),
+        'game page, closed topic' => str_contains($links('/uz/games/tug-of-war/math'), $closed),
+        'sitemap list' => substr_count($sitemap, '<loc>https://edugames.uz/uz/matematika</loc>'),
+        'sitemap topics' => substr_count($sitemap, '/uz/matematika/'),
+    ];
 }
 
 function mathsOfficialSet(array $overrides = [], array $grades = [3], string $subject = 'matematika'): ContentSet
@@ -135,6 +202,82 @@ it('keeps a draft from everyone but a content administrator', function (): void 
         ->assertOk()
         ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
         ->assertSee(__('maths.draft'));
+});
+
+it('shows the section to each viewer as the two flags say', function (string $who, bool $open): void {
+    config()->set('edugames.lessons.enabled', true);
+    ListedLesson::create('dars', ['article' => 'birinchi']);
+    ListedLesson::create('yopiq-dars', ['article' => 'qoralama']);
+    mathsLessons($this->root, ['birinchi' => true, 'qoralama' => false], $open);
+    $public = $open ? 200 : 404;
+    $editor = $who === 'editor';
+
+    expect(mathsReaders(mathsViewer($who)))->toBe([
+        'list' => $editor ? 200 : $public,
+        'topic' => $editor ? 200 : $public,
+        'closed topic' => $editor ? 200 : 404,
+        'closed neighbour on the topic' => $editor && ! $open,
+        'bare list' => $open ? 301 : 404,
+        'bare topic' => $open ? 301 : 404,
+        'bare closed topic' => 404,
+        'lesson page' => $open,
+        'lesson page of the closed topic' => false,
+        'game page' => $open,
+        'game page, closed topic' => false,
+        'sitemap list' => $open ? 1 : 0,
+        'sitemap topics' => $open ? 1 : 0,
+    ]);
+})->with(['guest', 'user', 'lesson editor', 'editor'])->with(['closed list' => [false], 'open list' => [true]]);
+
+it('counts every value of the list flag but true as closed', function (mixed $flag): void {
+    mathsLessons($this->root, ['birinchi' => true], $flag);
+
+    $this->get('/uz/matematika/birinchi')->assertNotFound();
+    $this->get('/uz/matematika')->assertNotFound();
+    expect(app(MathsContent::class)->published())->toBe([])
+        ->and(app(MathsContent::class)->version())->toBe('');
+})->with(['text' => 'true', 'number' => 1, 'null' => null, 'list' => [[true]]]);
+
+it('is closed while the index misses the flag, cannot be read or names no public topic', function (string $index): void {
+    file_put_contents($this->root.'/uz/index.json', $index);
+    app()->forgetScopedInstances();
+
+    $this->get('/uz/matematika/birinchi')->assertNotFound();
+    $this->get('/uz/matematika')->assertNotFound();
+    $this->get('/matematika')->assertNotFound();
+})->with([
+    'no flag' => '{"topics":["birinchi"]}',
+    'broken' => '{"published":true,"topics":["birinchi"',
+    'only a closed topic' => '{"published":true,"topics":["qoralama"]}',
+]);
+
+it('takes the rows out of a cached sitemap at once after the list is closed', function (): void {
+    expect(substr_count((string) $this->get('/sitemap.xml')->getContent(), '/uz/matematika'))->toBe(2);
+
+    mathsLessons($this->root, ['birinchi' => true, 'qoralama' => false], false);
+
+    expect((string) $this->get('/sitemap.xml')->getContent())->not->toContain('/uz/matematika');
+});
+
+it('dates the list in the sitemap by its latest public topic', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'ikkinchi' => true, 'qoralama' => false]);
+    mathsChange($this->root, 'ikkinchi', ['updated_at' => '2027-01-05']);
+    mathsChange($this->root, 'qoralama', ['updated_at' => '2027-02-05']);
+
+    expect((string) $this->get('/sitemap.xml')->getContent())
+        ->toContain('<url><loc>https://edugames.uz/uz/matematika</loc><lastmod>2027-01-05T00:00:00');
+});
+
+it('answers the address of the list in one language only', function (): void {
+    $this->get('/matematika?grade=3', ['Accept-Language' => 'en'])
+        ->assertStatus(301)
+        ->assertRedirect('/uz/matematika?grade=3');
+
+    foreach (['en', 'ru', 'de', 'es'] as $locale) {
+        $this->get('/'.$locale.'/matematika')->assertNotFound();
+    }
+
+    $this->get('/uz/matematika/3-sinf')->assertNotFound();
 });
 
 it('sends the address without a language to the Uzbek page', function (): void {
@@ -288,9 +431,9 @@ it('keeps the other sitemap entries when a lesson date is impossible', function 
 it('tells which exercise every answer button opens', function (): void {
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<summary><span>'.preg_quote(e(__('maths.show_answer')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
+    preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.show_answer')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
 
-    expect($names[1])->toHaveCount(substr_count($html, '<summary><span>'.e(__('maths.show_answer'))))
+    expect($names[1])->toHaveCount(preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.show_answer')), '#').'#', $html))
         ->toHaveCount(10)
         ->and(array_unique($names[1]))->toHaveCount(10)
         ->and($names[1])->toContain(e(__('maths.own')), e(__('maths.answer_of', ['section' => __('maths.exercises'), 'number' => 1])));
@@ -302,7 +445,7 @@ it('gives every summary of a lesson its own name', function (string $slug): void
     app()->forgetScopedInstances();
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<summary>(.*?)</summary>#s', Str::before(Str::after($html, '<div class="maths-page">'), '</article>'), $summaries);
+    preg_match_all('#<summary[^>]*>(.*?)</summary>#s', Str::after($html, '<div class="dashboard-page maths-page">'), $summaries);
     $names = array_map(fn (string $summary): string => trim(strip_tags($summary)), $summaries[1]);
 
     expect(count($names))->toBeGreaterThan(8)
@@ -316,7 +459,7 @@ it('names all five table buttons when the example has no table', function (): vo
     app()->forgetScopedInstances();
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<summary><span>'.preg_quote(e(__('maths.table_numbers')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
+    preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.table_numbers')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
 
     expect($names[1])->toHaveCount(5)
         ->and(array_unique($names[1]))->toHaveCount(5);
@@ -336,17 +479,26 @@ it('puts a decorative strip first in its part and none in a lesson without strip
     app()->forgetScopedInstances();
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<section id="([a-z-]+)"[^>]*>\s*(?:<div class="maths-scene maths-scene--(left|right)">\s*)?<img class="(?:maths-scene|maths-scene__img)" src="[^"]+/(scene-[a-z-]+-v1\.webp)" width="1200" height="540" alt="" loading="lazy" decoding="async">\s*<h2>([^<]+)</h2>#', $html, $found, PREG_SET_ORDER);
+    $parts = ['namuna', 'oxirgi-qadam', 'ozingiz', 'xato', 'mashqlar', 'oyin', 'keyinroq', 'oqituvchi', 'ota-ona'];
+    $part = fn (string $id): string => Str::before(Str::after($html, 'id="'.$id.'"'), '</section>');
+    $strips = [];
 
-    expect(array_map(fn (array $strip): array => [$strip[1], $strip[2], $strip[3], $strip[4]], $found))->toBe([
-        ['oxirgi-qadam', 'right', 'scene-teacher-v1.webp', e(__('maths.faded'))],
-        ['ozingiz', 'left', 'scene-pair-v1.webp', e(__('maths.own'))],
-        ['mashqlar', 'right', 'scene-thinking-v1.webp', e(__('maths.exercises'))],
-        ['oyin', '', 'scene-tug-v1.webp', e(__('maths.play'))],
+    foreach ($parts as $id) {
+        if (preg_match('#<img class="maths-strip( maths-strip--(left|right))?" src="[^"]+/(scene-[a-z-]+-v1\.webp)" width="1200" height="540" alt="" loading="lazy" decoding="async">#', $part($id), $strip) === 1) {
+            $strips[$id] = [$strip[2], $strip[3]];
+            expect(strpos($part($id), '</h2>'))->toBeLessThan(strpos($part($id), '<img'));
+        }
+    }
+
+    expect($strips)->toBe([
+        'oxirgi-qadam' => ['right', 'scene-teacher-v1.webp'],
+        'ozingiz' => ['left', 'scene-pair-v1.webp'],
+        'mashqlar' => ['right', 'scene-thinking-v1.webp'],
+        'oyin' => ['', 'scene-tug-v1.webp'],
     ])->and(substr_count($html, 'images/maths/scene-'))->toBe(4);
 
-    foreach (['namuna', 'oxirgi-qadam', 'ozingiz', 'xato', 'mashqlar', 'oyin', 'keyinroq', 'oqituvchi', 'ota-ona'] as $part) {
-        expect(substr_count(Str::before(Str::after($html, '<section id="'.$part.'"'), '</section>'), '<h2'))->toBe(1);
+    foreach ($parts as $id) {
+        expect(substr_count($part($id), '<h2'))->toBe(1);
     }
 
     $file = $this->root.'/uz/topics/birinchi.json';
@@ -355,7 +507,7 @@ it('puts a decorative strip first in its part and none in a lesson without strip
     file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
     app()->forgetScopedInstances();
 
-    $this->get('/uz/matematika/birinchi')->assertOk()->assertDontSee('maths-scene', false);
+    $this->get('/uz/matematika/birinchi')->assertOk()->assertDontSee('maths-strip', false);
 });
 
 it('leaves out a strip whose file is not in the manifest', function (): void {
@@ -365,8 +517,8 @@ it('leaves out a strip whose file is not in the manifest', function (): void {
 
     expect(substr_count($html, 'images/maths/scene-'))->toBe(1)
         ->and($html)->toContain('scene-pair-v1.webp')
-        ->and(substr_count($html, 'class="maths-scene '))->toBe(1)
-        ->and($html)->toContain('<h2>'.e(__('maths.faded')).'</h2>');
+        ->and(substr_count($html, 'class="maths-strip'))->toBe(1)
+        ->and($html)->toContain('>'.e(__('maths.faded')).'</h2>');
 });
 
 it('keeps a dash before a number with its neighbours', function (): void {
@@ -383,7 +535,7 @@ it('puts the numbers of the exercise chart after the exercises', function (): vo
     file_put_contents($this->root.'/uz/topics/birinchi.json', json_encode(array_replace($template, ['slug' => 'birinchi', 'published' => true]), JSON_UNESCAPED_UNICODE));
     app()->forgetScopedInstances();
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
-    $exercises = Str::before(Str::after($html, '<section id="mashqlar"'), '</section>');
+    $exercises = Str::before(Str::after($html, 'id="mashqlar"'), '</section>');
 
     expect(substr_count($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(0)
         ->and(strpos($exercises, e(__('maths.table_numbers'))))->toBeGreaterThan(strrpos($exercises, '</ol>'));
@@ -438,19 +590,199 @@ it('falls back to the general game when the board does not match', function (Clo
     'unknown game' => [fn () => mathsBoardSet(), 'baraban'],
 ]);
 
+/**
+ * @return list<string>
+ */
+function mathsChips(string $markup): array
+{
+    preg_match_all('#<span data-chip[^>]*>(.*?)</span>#s', $markup, $chips);
+
+    return array_map(fn (string $chip): string => trim(html_entity_decode(strip_tags($chip), ENT_QUOTES)), $chips[1]);
+}
+
+/**
+ * @return list<string>
+ */
+function mathsListed(string $html): array
+{
+    preg_match_all('/data-maths-card="([^"]+)"/', $html, $cards);
+
+    return $cards[1];
+}
+
 it('shows the grade and no quarter for a lesson without one', function (): void {
-    $file = $this->root.'/uz/topics/birinchi.json';
-    $lesson = json_decode((string) file_get_contents($file), true);
-    unset($lesson['quarter']);
-    file_put_contents($file, json_encode($lesson, JSON_UNESCAPED_UNICODE));
-    app()->forgetScopedInstances();
+    mathsChange($this->root, 'birinchi', ['quarter' => null]);
 
-    $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
-    $kicker = Str::before(Str::after($html, '<p class="maths-kicker">'), '</p>');
+    expect(mathsChips((string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent()))->toBe(['3-sinf', 'Matematika']);
+});
 
-    expect($kicker)->toContain(e(__('maths.grade', ['number' => 3], 'uz')))
-        ->not->toContain('chorak')
-        ->not->toContain('·');
+it('shows the questions and all plays of the first game, those of earlier days too', function (): void {
+    mathsOfficialSet(['plays_count' => 1235]);
+    $chips = ['30 ta savol', PlayCount::label(1235), '3-sinf', 'Matematika', '2-chorak'];
+
+    foreach (['/uz/matematika/birinchi', '/uz/matematika'] as $path) {
+        $html = (string) $this->get($path)->assertOk()->getContent();
+
+        expect(mathsChips($html))->toBe($chips)
+            ->and($html)->toContain(e(__('games.play')));
+    }
+});
+
+it('names the general game on every button and shows no number when the set is missing', function (): void {
+    $general = route('games.tug-of-war.demo.play', ['locale' => 'uz', 'slug' => 'math']);
+
+    foreach (['/uz/matematika/birinchi' => 2, '/uz/matematika' => 1] as $path => $buttons) {
+        $page = Str::after((string) $this->get($path)->assertOk()->getContent(), '<section class="dashboard-surface');
+
+        expect(mathsChips($page))->toBe(['3-sinf', 'Matematika', '2-chorak'])
+            ->and(preg_match_all('#<a\s+href="'.preg_quote($general, '#').'"[^>]*>(.*?)</a>#s', $page, $links))->toBe($buttons)
+            ->and(array_unique(array_map(fn (string $link): string => trim(html_entity_decode(strip_tags($link), ENT_QUOTES)), $links[1])))->toBe([__('maths.game.general')]);
+    }
+});
+
+it('orders the list by plays, then by date, then as the file, and puts a topic without its set last', function (): void {
+    $game = fn (string $source): array => ['games' => [['source' => $source, 'questions' => 30, 'label' => 'Sinov']]];
+    $topics = ['toplamsiz', 'kam', 'teng-eski', 'teng-yangi', 'teng-yangi-ikki', 'kop'];
+    mathsLessons($this->root, array_fill_keys($topics, true));
+
+    foreach (['kam' => 1, 'teng-eski' => 5, 'teng-yangi' => 5, 'teng-yangi-ikki' => 5, 'kop' => 9] as $slug => $plays) {
+        $set = mathsOfficialSet(['plays_count' => $plays]);
+        $set->forceFill(['config' => array_replace($set->config, ['official_source' => $slug])])->save();
+        mathsChange($this->root, $slug, $game($slug));
+    }
+
+    mathsChange($this->root, 'toplamsiz', [...$game('yoq'), 'updated_at' => '2027-03-01']);
+    mathsChange($this->root, 'teng-yangi', ['updated_at' => '2027-01-02']);
+    mathsChange($this->root, 'teng-yangi-ikki', ['updated_at' => '2027-01-02']);
+
+    expect(mathsListed((string) $this->get('/uz/matematika')->assertOk()->getContent()))
+        ->toBe(['kop', 'teng-yangi', 'teng-yangi-ikki', 'teng-eski', 'kam', 'toplamsiz']);
+});
+
+it('asks the database the same number of times for two topics and for fourteen', function (): void {
+    $count = function (int $number): int {
+        $slugs = array_map(fn (int $place): string => 'mavzu-'.$number.'-'.$place, range(1, $number));
+        mathsLessons($this->root, array_fill_keys($slugs, true));
+
+        foreach ($slugs as $place => $slug) {
+            $set = $place % 2 === 0 ? mathsOfficialSet() : mathsBoardSet(['items_count' => 30]);
+            $set->forceFill(['config' => array_replace($set->config, ['official_source' => $slug])])->save();
+            mathsChange($this->root, $slug, ['games' => [['game' => $set->config['game_key'], 'source' => $slug, 'questions' => 30, 'label' => 'Sinov']]]);
+        }
+
+        $this->get('/uz/matematika')->assertOk();
+        app()->forgetScopedInstances();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $html = (string) $this->get('/uz/matematika')->assertOk()->getContent();
+        DB::disableQueryLog();
+
+        expect(mathsListed($html))->toHaveCount($number)
+            ->and($html)->not->toContain(e(__('maths.game.general')));
+
+        return count(DB::getQueryLog());
+    };
+
+    expect($count(2))->toBeGreaterThan(3)->toBe($count(14));
+});
+
+it('describes the list to a search engine and keeps a chosen grade out of it', function (): void {
+    $view = fn (string $query = ''): array => $this->get('https://edugames.uz/uz/matematika'.$query)->assertOk()->viewData('seo');
+
+    expect($view())->toBe([
+        'title' => __('maths.seo_title').' - EduGames.uz',
+        'description' => __('maths.description'),
+        'canonical' => 'https://edugames.uz/uz/matematika',
+    ])->and($view('?grade=3'))->toMatchArray(['canonical' => 'https://edugames.uz/uz/matematika', 'robots' => 'noindex, follow']);
+
+    $this->get('https://edugames.uz/uz/matematika?grade=3')
+        ->assertSee('<link rel="canonical" href="https://edugames.uz/uz/matematika">', false)
+        ->assertSee('noindex, follow', false);
+    $this->get('https://edugames.uz/uz/matematika')->assertDontSee('noindex', false)->assertDontSee('application/ld+json', false);
+});
+
+it('takes a whole grade from 1 to 5 as a filter and nothing else', function (string $query, array $shown, string $chosen): void {
+    mathsLessons($this->root, ['birinchi' => true, 'ikkinchi' => true]);
+    mathsChange($this->root, 'ikkinchi', ['grades' => [4]]);
+
+    $response = $this->get('/uz/matematika?'.$query)->assertOk();
+
+    expect(mathsListed((string) $response->getContent()))->toBe($shown)
+        ->and($response->viewData('selectedGradeId'))->toBe($chosen);
+})->with([
+    'a grade' => ['grade=3', ['birinchi'], '3'],
+    'a grade without topics' => ['grade=5', [], '5'],
+    'a list' => ['grade[]=3', ['birinchi', 'ikkinchi'], ''],
+    'a leading zero' => ['grade=03', ['birinchi', 'ikkinchi'], ''],
+    'too high' => ['grade=6', ['birinchi', 'ikkinchi'], ''],
+    'zero' => ['grade=0', ['birinchi', 'ikkinchi'], ''],
+    'a word' => ['grade=3a', ['birinchi', 'ikkinchi'], ''],
+    'nothing' => ['grade=', ['birinchi', 'ikkinchi'], ''],
+]);
+
+it('offers the grades this viewer sees and the chosen one', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'qoralama' => false]);
+    mathsChange($this->root, 'qoralama', ['grades' => [4]]);
+    $grades = fn (string $query = ''): array => array_column($this->get('/uz/matematika'.$query)->assertOk()->viewData('gradeOptions'), 'id');
+
+    expect($grades())->toBe([3])
+        ->and($grades('?grade=5'))->toBe([3, 5]);
+
+    $this->get('/uz/matematika?grade=5')->assertSee(e(__('maths.empty')), false);
+    $this->actingAs(mathsAdmin());
+    expect($grades())->toBe([3, 4]);
+});
+
+it('filters the list by the grade alone', function (): void {
+    $html = (string) $this->get('/uz/matematika')->assertOk()->getContent();
+
+    expect($html)->toContain('name="grade"')->not->toContain('name="subject"')->not->toContain('name="grade_other"');
+});
+
+it('leads the languages of the list to pages that answer', function (): void {
+    $html = (string) $this->get('/uz/matematika')->assertOk()->getContent();
+    preg_match_all('/href="([^"]+)"\s+x-bind:href="localeHref/', $html, $links);
+    $paths = array_unique(array_map(fn (string $link): string => (string) parse_url($link, PHP_URL_PATH), $links[1]));
+
+    expect($paths)->toHaveCount(count(Localization::enabledLocales()))->toContain('/uz/matematika', '/ru/games/tug-of-war/math')
+        ->and($html)->not->toContain('hreflang="ru"');
+});
+
+it('shows the way to the slides only while a published lesson belongs to the topic', function (): void {
+    config()->set('edugames.lessons.enabled', true);
+    $button = '/uz/lessons/sinov-darsi';
+    $page = fn (): string => (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
+    $lesson = ListedLesson::create('sinov-darsi', ['article' => 'birinchi', 'status' => Lesson::STATUS_DRAFT]);
+
+    expect($page())->not->toContain($button)
+        ->not->toContain(e(__('lessons.page.view')))
+        ->not->toContain('id="maths-more"');
+
+    $lesson->update(['status' => Lesson::STATUS_PUBLISHED]);
+    $html = $page();
+
+    expect(substr_count($html, $button.'"'))->toBe(2)
+        ->and($html)->toContain(e(__('lessons.page.view')))
+        ->and(Str::after($html, 'id="maths-more"'))->toContain($button)->toContain(e(__('lessons.page.all_slides')));
+});
+
+it('shows the neighbours as the cards of the list, each under its word', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'ikkinchi' => true, 'qoralama' => false, 'uchinchi' => true]);
+    $more = Str::after((string) $this->get('/uz/matematika/ikkinchi')->assertOk()->getContent(), 'id="maths-more"');
+
+    expect(mathsListed($more))->toBe(['birinchi', 'uchinchi'])
+        ->and(strpos($more, __('maths.previous')))->toBeLessThan(strpos($more, 'data-maths-card="birinchi"'))
+        ->and(strpos($more, 'data-maths-card="birinchi"'))->toBeLessThan(strpos($more, __('maths.next')))
+        ->and(strpos($more, __('maths.next')))->toBeLessThan(strpos($more, 'data-maths-card="uchinchi"'));
+});
+
+it('says the first paragraph once, in the head and without the backticks', function (): void {
+    mathsChange($this->root, 'birinchi', ['answer' => ['Javob `17 : 5` misolida.', 'Ikkinchi gap.']]);
+    $page = Str::after((string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent(), '<h1');
+
+    expect(substr_count($page, 'Javob 17 : 5 misolida.'))->toBe(1)
+        ->and(substr_count($page, 'Ikkinchi gap.'))->toBe(1)
+        ->and(strpos($page, 'Ikkinchi gap.'))->toBeGreaterThan(strpos($page, 'maths-body'));
 });
 
 it('links the published lessons from the Uzbek maths game page only', function (): void {

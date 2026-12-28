@@ -38,7 +38,6 @@ return [
         'article' => 'Tushuntirish maqolasi',
         'game' => "O'yin",
         'game_text' => 'Arqon tortish, :count ta savol',
-        'for_article' => 'Shu mavzuda tayyor dars: :count ta slayd',
     ],
 
     'present' => [
