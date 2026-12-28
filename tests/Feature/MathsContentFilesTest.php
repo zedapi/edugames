@@ -94,7 +94,7 @@ function mathsStripProblems(mixed $strips, string $at): array
             continue;
         }
 
-        $shape = ['file' => 'text', 'scene' => ['type' => 'strip', 'art' => 'art', 'top?' => 'int'], 'side?' => 'side'];
+        $shape = ['file' => 'text', 'scene' => ['type' => 'strip', 'art' => 'art', 'top?' => 'int', 'height?' => 'int'], 'side?' => 'side'];
         array_push($problems, ...mathsShapeProblems($strip, $shape, "{$at}.{$part}"));
     }
 

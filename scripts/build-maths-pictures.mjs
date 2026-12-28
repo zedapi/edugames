@@ -47,6 +47,7 @@ export const AREAS = {
     strip: { 'orchard-teacher': STRIP, 'orchard-pair': STRIP, 'orchard-thinking': STRIP, 'orchard-tug': STRIP, 'orchard-quiz': STRIP },
     cover: { 'orchard-thinking': area(268, 94, 620, 266), 'orchard-teacher': area(284, 28, 620, 332) },
 };
+export const heightOf = (scene) => (scene.type === 'strip' && scene.height) || HEIGHTS[scene.type];
 const ICONS = { apple: 180 / 216, grapes: 144 / 216, pomegranate: 188 / 216 };
 
 const num = (value) => Number(value.toFixed(2));
@@ -311,11 +312,12 @@ const SCENES = { groups, jumps, bars, strip: () => '', cover };
 export function svg(scene) {
     assert(Object.hasOwn(SCENES, scene?.type), `unknown scene type ${scene?.type}`);
     assert(Object.hasOwn(AREAS[scene.type], scene.art), `${scene.type}: unknown art ${scene.art}`);
-    const [width, height] = [WIDTHS[scene.type], HEIGHTS[scene.type]];
+    const [width, height] = [WIDTHS[scene.type], heightOf(scene)];
     const board = AREAS[scene.type][scene.art];
     let top = 0;
     if (scene.type === 'strip') {
         top = scene.top ?? board.top;
+        assert(whole(height, HEIGHTS.strip), 'strip: height is too small');
         assert(whole(top, 0) && top <= STRIP_SOURCE - height, 'strip: top leaves the art');
     }
     const ground = picture(scene.art, { 'data-role': 'art', x: 0, y: 0 - top, width, height: scene.type === 'strip' ? STRIP_SOURCE : height });
@@ -363,7 +365,7 @@ async function main() {
             name: file,
             target: path.join(imagesDir, file),
             width: WIDTHS[scene.type],
-            height: HEIGHTS[scene.type],
+            height: heightOf(scene),
             most: MOST_BYTES[scene.type],
             markup,
             scene: sha(fontHash + markup + used.map((name) => sha(bytesOf(name))).join('')),

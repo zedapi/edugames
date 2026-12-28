@@ -28,7 +28,7 @@
     "caption": "Ko'k ramkalar — to'liq guruhlar. To'q sariq yorliq ostidagi olmalar — ortib qolgani, ya'ni qoldiq."
   },
   "strips": {
-    "oxirgi-qadam": { "file": "scene-teacher-v1.webp", "scene": { "type": "strip", "art": "orchard-teacher", "top": 14 }, "side": "right" },
+    "oxirgi-qadam": { "file": "scene-teacher-v2.webp", "scene": { "type": "strip", "art": "orchard-teacher", "top": 0, "height": 675 }, "side": "right" },
     "ozingiz": { "file": "scene-pair-v1.webp", "scene": { "type": "strip", "art": "orchard-pair", "top": 110 }, "side": "left" },
     "mashqlar": { "file": "scene-thinking-v1.webp", "scene": { "type": "strip", "art": "orchard-thinking", "top": 100 }, "side": "right" },
     "oyin": { "file": "scene-tug-v1.webp", "scene": { "type": "strip", "art": "orchard-tug", "top": 100 } }

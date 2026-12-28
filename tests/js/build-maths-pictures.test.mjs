@@ -246,6 +246,7 @@ describe('maths picture generator', () => {
             if (scene.type === 'strip') {
                 assert.equal(texts.length, 0, file);
                 assert.equal(elements(markup).length, 1, file);
+                assert.match(markup, new RegExp(`^<svg [^>]*viewBox="0 0 1200 ${scene.height ?? 540}"`), file);
                 continue;
             }
 
@@ -328,6 +329,8 @@ describe('maths picture generator', () => {
         assert.throws(() => svg({ ...jumps, art: 'apple-table' }), /unknown art/);
         assert.throws(() => svg({ type: 'strip', art: 'leap-board' }), /unknown art/);
         assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', top: 136 }), /leaves the art/);
+        assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', height: 675 }), /leaves the art/);
+        assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', height: 300 }), /too small/);
     });
 
     it('keeps the committed pictures within their byte limits', () => {
