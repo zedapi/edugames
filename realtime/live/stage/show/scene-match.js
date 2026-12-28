@@ -35,8 +35,6 @@ export function createMatch(root, parts) {
     });
     part('confetti').append(...confetti);
 
-    let common = 0;
-
     function drawPlayers(state, words) {
         for (const side of SIDES) {
             who(side, state[side].key, words);
@@ -85,7 +83,7 @@ export function createMatch(root, parts) {
         return faster ? [words.bothRightFaster, faster.key] : [words.bothRight];
     }
 
-    function fitAnswer({ label, box }, largest) {
+    function fitText({ label, box }, largest) {
         label.classList.remove('answer-text--broken');
         const size = shrink(label, box, largest, 28);
         if (box.scrollWidth <= box.clientWidth) {
@@ -98,47 +96,43 @@ export function createMatch(root, parts) {
     function isUnderFace({ label, chosen }, size) {
         const range = document.createRange();
         range.selectNodeContents(label);
-        const faces = chosen.filter((face) => !face.hidden).map((face) => face.getBoundingClientRect());
+        const faces = chosen.map((face) => face.getBoundingClientRect());
         return [...range.getClientRects()].some((line) => {
             const middle = (line.top + line.bottom) / 2;
             return faces.some((face) => line.right > face.left - FACE_ROOM && line.left < face.right && middle - size * HALF_INK < face.bottom && middle + size * HALF_INK > face.top);
         });
     }
 
-    function fitBesideFaces(answer) {
-        let size = fitAnswer(answer, common);
+    function fitBesideFaces(answer, largest) {
+        let size = fitText(answer, largest);
         while (size > 28 && isUnderFace(answer, size)) {
             size -= 2;
             answer.label.style.fontSize = `${size}px`;
         }
+        return size;
     }
 
     function fitAnswers(options) {
-        const list = part('answers');
-        const shown = answers.slice(0, options.length);
-        const isNew = flag(list, 'fitted', options.join('\n'));
-        if (isNew) {
-            const largest = options.every((option) => option.length <= 9) ? 84 : 58;
-            common = Math.max(COMMON_LEAST, Math.min(...shown.map((answer) => fitAnswer(answer, largest))));
+        if (!flag(part('answers'), 'fitted', options.join('\n'))) {
+            return;
         }
-        shown.forEach((answer) => {
-            if (flag(answer.node, 'fitted', answer.node.dataset.faces) || isNew) {
-                fitBesideFaces(answer);
-            }
-        });
+        const shown = answers.slice(0, options.length);
+        shown.forEach(({ chosen }) => chosen.forEach((face) => { face.hidden = false; }));
+        const largest = options.every((option) => option.length <= 9) ? 84 : 58;
+        const common = Math.max(COMMON_LEAST, Math.min(...shown.map((answer) => fitBesideFaces(answer, largest))));
+        shown.forEach((answer) => fitBesideFaces(answer, common));
     }
 
     function drawAnswers(state, words) {
         const { question, scene } = state;
-        const list = part('answers');
-        flag(list, 'count', question.options.length);
-        answers.forEach(({ node, letter, label, box, chosen }, index) => {
-            const option = question.options[index];
-            node.hidden = option === undefined;
-            if (node.hidden) {
-                return;
-            }
+        flag(part('answers'), 'count', question.options.length);
+        answers.forEach(({ node, letter, label }, index) => {
+            node.hidden = index >= question.options.length;
             put(letter, words.letters[index]);
+            put(label, question.options[index] ?? '');
+        });
+        fitAnswers(question.options);
+        answers.forEach(({ node, chosen }, index) => {
             const isShown = scene === 'answer';
             const pickers = SIDES.map((side) => isShown && state[side].pick === index);
             flag(node, 'result', !isShown ? 'open' : question.correct === index ? 'right' : pickers.includes(true) ? 'wrong' : 'other');
@@ -146,10 +140,7 @@ export function createMatch(root, parts) {
                 face.hidden = !pickers[side];
                 flag(face, 'key', pickers[side] ? state[SIDES[side]].key : '');
             });
-            flag(node, 'faces', pickers.filter(Boolean).length);
-            put(label, option);
         });
-        fitAnswers(question.options);
     }
 
     function drawDesk(name, state, words, raised) {

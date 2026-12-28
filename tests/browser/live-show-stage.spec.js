@@ -349,11 +349,11 @@ test('a wrong state is refused and the last good picture stays', async ({ page }
 test('the right answer is not in the page before it is shown', async ({ page }) => {
     const source = TEXTS.word;
     const marks = () => page.evaluate(() => ({
-        shown: [...document.querySelectorAll('.answer')].filter((node) => !node.hidden).map((node) => [node.dataset.result, node.dataset.faces, [...node.querySelectorAll('.face')].map((face) => face.hidden)]),
+        shown: [...document.querySelectorAll('.answer')].filter((node) => !node.hidden).map((node) => [node.dataset.result, [...node.querySelectorAll('.face')].map((face) => face.hidden)]),
         gains: [...document.querySelectorAll('.desk-gain, .answer-mark')].filter((node) => node.checkVisibility({ visibilityProperty: true })).length,
         styles: new Set([...document.querySelectorAll('.answer')].map((node) => getComputedStyle(node).backgroundColor)).size,
     }));
-    const open = { shown: source.options.map(() => ['open', '0', [true, true]]), gains: 0, styles: 1 };
+    const open = { shown: source.options.map(() => ['open', [true, true]]), gains: 0, styles: 1 };
     await show(page, states.answer(TEXTS.calculation, 'both'));
     for (const step of ['reading', 'thinking', 'half', 'answered']) {
         await show(page, states.question(source, step));
@@ -362,7 +362,7 @@ test('the right answer is not in the page before it is shown', async ({ page }) 
     await show(page, states.answer(source, 'left'));
     const shown = await marks();
     expect(shown.shown.map(([result]) => result)).toEqual(['other', 'other', 'right', 'wrong']);
-    expect(shown.shown.map(([, faces]) => faces)).toEqual(['0', '0', '1', '1']);
+    expect(shown.shown.map(([, hidden]) => hidden)).toEqual([[true, true], [true, true], [false, true], [true, false]]);
     expect(shown.gains).toBe(3);
 });
 
@@ -638,14 +638,60 @@ test('the viewer is invited to think until the first robot has answered', async 
     }
 });
 
-test('the faces of the robots take no room from the answer', async ({ page }) => {
-    const sizes = () => page.locator('.answer:visible .answer-text').evaluateAll((nodes) => nodes.map((node) => node.style.fontSize));
-    for (const text of [TEXTS.calculation, TEXTS.word, TEXTS.three]) {
+test('an answer keeps its size and place when the faces come', async ({ page }) => {
+    const looks = () => page.locator('.answer:visible').evaluateAll((nodes) => nodes.map((node) => {
+        const { top, height } = node.getBoundingClientRect();
+        return [getComputedStyle(node.querySelector('.answer-text')).fontSize, Math.round(top), Math.round(height)].join(' ');
+    }));
+    const animals = { text: 'Was passt nicht?', options: ['der Vogel', 'der Fisch', 'das Pferd', 'das Schaf'], correct: 1 };
+    const times = { text: 'Wie spät ist es?', options: ['Viertel nach drei', 'zwölf Uhr', 'halb drei', 'drei Uhr'], correct: 0 };
+    for (const text of [animals, times, ...Object.values(TEXTS)]) {
         await show(page, states.question(text, 'thinking'));
-        const before = await sizes();
-        await show(page, states.answer(text, 'both'));
-        await expect(page.locator('.answer .face:visible')).toHaveCount(2);
-        expect(await sizes()).toEqual(before);
+        await settle(page);
+        const before = await looks();
+        expect(new Set(before.map((look) => look.split(' ')[2])).size, text.options.join()).toBe(1);
+        for (const outcome of ['both', 'left', 'right', 'none', 'same']) {
+            await show(page, states.answer(text, outcome));
+            await expect(page.locator('.answer .face:visible')).toHaveCount(2);
+            expect(await looks(), `${text.options.join()} ${outcome}`).toEqual(before);
+        }
+        if (text === animals) {
+            expect(new Set(before.map((look) => look.split(' ')[0])).size).toBe(1);
+        }
+    }
+});
+
+test('the green tick keeps clear of the faces on other answers', async ({ page }) => {
+    const distances = () => page.evaluate(() => {
+        const ticks = [...document.querySelectorAll('.answer-mark')].filter((node) => node.checkVisibility({ visibilityProperty: true }));
+        const faces = [...document.querySelectorAll('.answer .face')].filter((node) => node.checkVisibility({ visibilityProperty: true }));
+        const gap = (one, two) => Math.hypot(Math.max(0, two.left - one.right, one.left - two.right), Math.max(0, two.top - one.bottom, one.top - two.bottom));
+        return {
+            ticks: ticks.map((tick) => tick.closest('.answer').querySelector('.answer-text').textContent),
+            faces: faces.length,
+            gaps: ticks.flatMap((tick) => faces.filter((face) => face.closest('.answer') !== tick.closest('.answer')).map((face) => gap(tick.getBoundingClientRect(), face.getBoundingClientRect()))),
+        };
+    });
+    for (const { text, options } of [TEXTS.calculation, TEXTS.three]) {
+        for (let correct = 0; correct < options.length; correct += 1) {
+            for (let pick = 0; pick < options.length ** 2; pick += 1) {
+                const picks = [pick % options.length, Math.floor(pick / options.length)];
+                const state = states.answer({ text, options, correct }, 'none');
+                ['left', 'right'].forEach((name, index) => {
+                    const right = picks[index] === correct;
+                    const gained = right ? 2 + Number(index === 1 && picks[0] === correct) : 0;
+                    state[name] = { ...state[name], pick: picks[index], right, gained, score: 9 + gained };
+                });
+                expect(isValidState(state)).toBe(true);
+                await show(page, state);
+                const { ticks, faces, gaps } = await distances();
+                const label = `right ${correct}, chosen ${picks}`;
+                expect(ticks, label).toEqual([options[correct]]);
+                expect(faces, label).toBe(2);
+                expect(gaps, label).toHaveLength(picks.filter((own) => own !== correct).length);
+                expect(Math.min(Infinity, ...gaps), label).toBeGreaterThanOrEqual(16);
+            }
+        }
     }
 });
 

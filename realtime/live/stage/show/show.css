@@ -830,14 +830,14 @@ ul {
   top: 480px;
   left: 436px;
   display: grid;
-  grid-template: 1fr 1fr / 1fr 1fr;
+  grid-template: repeat(2, minmax(0, 1fr)) / 1fr 1fr;
   gap: 30px 20px;
   width: 1048px;
   height: 332px;
 }
 
 .answers[data-count="3"] {
-  grid-template: 1fr 1fr 1fr / 1fr;
+  grid-template: repeat(3, minmax(0, 1fr)) / 1fr;
   gap: 16px;
 }
 
@@ -905,11 +905,16 @@ ul {
 
 .answer-mark {
   position: absolute;
-  top: -16px;
-  left: -16px;
+  top: -28px;
+  left: 26px;
   visibility: hidden;
   --mark: var(--ink);
   --sign: var(--good);
+}
+
+[data-count="3"] .answer-mark {
+  top: -16px;
+  left: -16px;
 }
 
 .answer[data-result="right"] {
