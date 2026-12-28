@@ -1,4 +1,6 @@
 const FILTERS_FROM = 6;
+const AWAY = ["offline", "timeout", "server_error"];
+const ENDED = { session_ended: "unauthorized", replaced: "replaced" };
 
 export function createPublicRooms({ section, connection, roomUrl }) {
     const list = section.querySelector("[data-public-list]");
@@ -25,6 +27,11 @@ export function createPublicRooms({ section, connection, roomUrl }) {
         section.querySelectorAll("[data-public-state]").forEach((node) => {
             node.hidden = node.dataset.publicState !== state;
         });
+    }
+
+    function refused(code) {
+        list.replaceChildren();
+        say(AWAY.includes(code) ? "offline" : code);
     }
 
     function card(room) {
@@ -63,8 +70,7 @@ export function createPublicRooms({ section, connection, roomUrl }) {
         if (answer.ok) {
             take(answer);
         } else {
-            list.replaceChildren();
-            say("offline");
+            refused(answer.error_code);
         }
     }
 
@@ -92,7 +98,7 @@ export function createPublicRooms({ section, connection, roomUrl }) {
         if (status === "online") {
             load();
         } else if (status !== "connecting") {
-            say("offline");
+            say(ENDED[status] || "offline");
         }
     });
 
@@ -100,7 +106,7 @@ export function createPublicRooms({ section, connection, roomUrl }) {
         async start() {
             const answer = await connection.connect();
             if (!answer.ok) {
-                say("offline");
+                refused(answer.error_code);
             }
         },
     };
