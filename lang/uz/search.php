@@ -39,6 +39,7 @@ return [
         'materials' => 'Materiallar',
         'blog' => 'Blog',
         'videos' => 'Videolar',
+        'lessons' => 'Darslar',
         'subjects' => 'Fanlar',
         'pricing' => 'Tariflar',
         'quizzes' => 'Quizlar',

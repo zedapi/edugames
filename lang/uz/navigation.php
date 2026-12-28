@@ -12,6 +12,7 @@ return [
     'library' => 'Kutubxona',
     'blog' => 'Blog',
     'games' => "O'yinlar",
+    'lessons' => 'Darslar',
     'install_app' => "Ilovani o'rnatish",
     'materials' => 'Materiallar',
     'saved_materials' => 'Saqlangan materiallar',

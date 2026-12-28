@@ -1,6 +1,6 @@
 @php
     $cover = $result['type'] === 'library';
-    $icons = ['library' => 'library', 'games' => 'game', 'materials' => 'book-open', 'blog' => 'article', 'videos' => 'play-circle', 'pricing' => 'credit-card', 'quizzes' => 'book-open'];
+    $icons = ['library' => 'library', 'games' => 'game', 'materials' => 'book-open', 'blog' => 'article', 'videos' => 'play-circle', 'lessons' => 'presentation', 'pricing' => 'credit-card', 'quizzes' => 'book-open'];
 @endphp
 <a href="{{ $result['url'] }}" class="flex gap-4 rounded-2xl px-2 py-4 transition hover:bg-gray-50 dark:hover:bg-white/[0.03]">
     <span x-data="{ failed: false }" class="relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-300" style="width: 96px; height: {{ $cover ? 136 : 54 }}px">

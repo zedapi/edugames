@@ -56,6 +56,7 @@ return [
         'game_free' => 'Sample games',
         'support' => 'Support',
         'library' => 'Library',
+        'lesson' => 'Ready lessons',
     ],
     'features' => [
         'presentation' => ':count presentations',
@@ -67,6 +68,7 @@ return [
         'game_free' => 'Play every game in the catalog — unlimited',
         'support' => '24/7 support',
         'library' => 'Library access',
+        'lesson' => 'Ready lessons in Uzbek: all slides',
     ],
     'features_scoped' => [
         'game_set' => 'Game sets: :count per game, up to :questions questions',

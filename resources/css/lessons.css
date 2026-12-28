@@ -1,0 +1,2321 @@
+@import '../../public/fonts/app-onest/fonts.css';
+@import './lessons-rating.css';
+
+.ls-frame {
+    position: relative;
+    container-type: inline-size;
+}
+
+.ls-slide {
+    --u: calc(100cqw / 1600);
+    --ink: #14183a;
+    --dim: #475069;
+    --main: #2340e6;
+    --tint: #e8ecff;
+    --rest: #b54708;
+    --sun: #ffc21a;
+    --yes: #0b6b3a;
+    --yes-t: #dff5e7;
+    --no: #b42318;
+    --no-t: #fee9e7;
+    --paper: #fffdf6;
+    position: relative;
+    height: calc(900 * var(--u));
+    overflow: hidden;
+    background: #cfe6ff;
+    color: var(--ink);
+    color-scheme: light;
+    font-family: Onest, system-ui, sans-serif;
+    font-weight: 500;
+    line-height: 1.28;
+    text-align: left;
+}
+
+.ls-slide * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+.ls-slide ol,
+.ls-slide ul {
+    list-style: none;
+}
+
+.ls-pic {
+    position: absolute;
+    inset: 0;
+}
+
+.ls-pic > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ls-panel {
+    position: absolute;
+    left: calc(var(--x) * 1%);
+    top: calc(var(--y) * 1%);
+    width: calc(var(--w) * 1%);
+    height: calc(var(--h) * 1%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(18 * var(--u));
+}
+
+.ls-top .ls-panel {
+    justify-content: flex-start;
+}
+
+.ls-card {
+    flex: none;
+    background: var(--paper);
+    border-radius: calc(34 * var(--u));
+    overflow: hidden;
+    box-shadow: 0 calc(14 * var(--u)) calc(44 * var(--u)) #14183a4d;
+}
+
+.ls-card > .ls-strip {
+    background: var(--main);
+    color: #fff;
+    font-size: calc(48 * var(--u));
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+    padding: calc(17 * var(--u)) calc(38 * var(--u)) calc(19 * var(--u));
+}
+
+.ls-k-think .ls-card > .ls-strip,
+.ls-k-lock .ls-card > .ls-strip {
+    background: var(--sun);
+    color: var(--ink);
+}
+
+.ls-k-mistake .ls-card > .ls-strip {
+    background: var(--no);
+}
+
+.ls-k-finish .ls-card > .ls-strip,
+.ls-k-task .ls-card > .ls-strip,
+.ls-k-game .ls-card > .ls-strip {
+    background: var(--yes);
+}
+
+.ls-in {
+    padding: calc(26 * var(--u)) calc(38 * var(--u)) calc(30 * var(--u));
+    display: grid;
+    gap: calc(18 * var(--u));
+}
+
+.ls-on-board .ls-card,
+.ls-on-paper .ls-card {
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    overflow: visible;
+}
+
+.ls-on-board .ls-card > .ls-strip,
+.ls-on-paper .ls-card > .ls-strip {
+    background: none;
+    color: var(--ink);
+    padding: 0;
+}
+
+.ls-on-board .ls-in {
+    padding: calc(14 * var(--u)) 0 0;
+}
+
+.ls-on-paper .ls-in {
+    padding: calc(26 * var(--u)) 0 0;
+}
+
+.ls-calc {
+    font-weight: 700;
+    color: var(--main);
+    white-space: nowrap;
+}
+
+.ls-nw {
+    white-space: nowrap;
+}
+
+.ls-slide i {
+    font-style: normal;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: calc(54 * var(--u));
+    height: calc(54 * var(--u));
+    border-radius: calc(17 * var(--u));
+    background: var(--tint);
+    color: var(--main);
+    font-size: calc(30 * var(--u));
+}
+
+.ls-k-cover .ls-card {
+    padding: calc(44 * var(--u)) calc(50 * var(--u)) calc(50 * var(--u));
+}
+
+.ls-chip {
+    display: inline-block;
+    font-size: calc(30 * var(--u));
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--sun);
+    border-radius: 99px;
+    padding: calc(9 * var(--u)) calc(24 * var(--u));
+}
+
+.ls-title {
+    font-size: calc(var(--h, 108)*var(--u));
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+    margin: calc(24 * var(--u)) 0 calc(20 * var(--u));
+}
+
+.ls-sub {
+    font-size: calc(40 * var(--u));
+    line-height: 1.3;
+    color: var(--dim);
+}
+
+.ls-big {
+    font-size: calc(44 * var(--u));
+    line-height: 1.28;
+    font-weight: 700;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+}
+
+.ls-answer,
+.ls-why {
+    font-size: calc(36 * var(--u));
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--yes);
+    background: var(--yes-t);
+    border-radius: calc(24 * var(--u));
+    padding: calc(16 * var(--u)) calc(26 * var(--u));
+}
+
+.ls-answer {
+    box-shadow: 0 calc(14 * var(--u)) calc(44 * var(--u)) #14183a4d;
+    font-size: calc(38 * var(--u));
+    padding: calc(20 * var(--u)) calc(38 * var(--u));
+}
+
+.ls-answer .ls-calc,
+.ls-why .ls-calc {
+    color: inherit;
+}
+
+.ls-why.ls-bad {
+    color: var(--no);
+    background: var(--no-t);
+}
+
+.ls-lines,
+.ls-steps {
+    display: grid;
+    gap: calc(15 * var(--u));
+}
+
+.ls-lines li,
+.ls-steps li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: calc(4 * var(--u)) calc(20 * var(--u));
+    font-size: calc(38 * var(--u));
+    line-height: 1.24;
+}
+
+.ls-k-goals .ls-lines li {
+    font-size: calc(42 * var(--u));
+    padding: calc(12 * var(--u)) 0;
+}
+
+.ls-steps li {
+    font-size: calc(36 * var(--u));
+}
+
+.ls-steps .ls-calc {
+    font-size: calc(38 * var(--u));
+}
+
+.ls-k-steps .ls-scene + .ls-steps {
+    gap: calc(9 * var(--u));
+}
+
+.ls-k-steps .ls-scene + .ls-steps li {
+    font-size: calc(34 * var(--u));
+    line-height: 1.18;
+}
+
+.ls-formula {
+    font-size: calc(84 * var(--u));
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--main);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.ls-formula.ls-long {
+    font-size: calc(56 * var(--u));
+}
+
+.ls-card .ls-in > .ls-formula {
+    background: var(--tint);
+    border-radius: calc(26 * var(--u));
+    padding: calc(16 * var(--u));
+}
+
+.ls-on-board .ls-in > .ls-formula {
+    background: none;
+    padding: 0;
+    text-align: left;
+}
+
+.ls-on-board .ls-lines {
+    gap: calc(8 * var(--u));
+}
+
+.ls-on-board .ls-lines li {
+    font-size: calc(36 * var(--u));
+    line-height: 1.2;
+}
+
+.ls-on-board i {
+    width: calc(44 * var(--u));
+    height: calc(44 * var(--u));
+    font-size: calc(26 * var(--u));
+    border-radius: calc(14 * var(--u));
+}
+
+.ls-scene {
+    background: #fff;
+    border: calc(3 * var(--u)) solid #dfe4f5;
+    border-radius: calc(24 * var(--u));
+    padding: calc(4 * var(--u)) calc(10 * var(--u));
+}
+
+.ls-scene svg {
+    display: block;
+    width: 100%;
+    height: calc(258 * var(--u));
+}
+
+.ls-scene text {
+    font-family: Onest, system-ui, sans-serif;
+}
+
+.ls-k-mistake .ls-scene svg {
+    height: calc(236 * var(--u));
+}
+
+.ls-big.ls-ask {
+    font-size: calc(66 * var(--u));
+    line-height: 1.1;
+}
+
+.ls-options {
+    display: grid;
+    gap: calc(13 * var(--u));
+}
+
+.ls-wide .ls-options.ls-two {
+    grid-template-columns: 1fr 1fr;
+    gap: calc(18 * var(--u));
+}
+
+.ls-wide .ls-options.ls-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(16 * var(--u));
+}
+
+.ls-options button {
+    font: inherit;
+    font-weight: 700;
+    font-size: calc(40 * var(--u));
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: calc(20 * var(--u));
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: calc(4 * var(--u)) solid #7b88bf;
+    border-radius: calc(24 * var(--u));
+    padding: calc(10 * var(--u)) calc(20 * var(--u));
+    min-height: calc(82 * var(--u));
+    cursor: pointer;
+}
+
+.ls-options button:not(.ls-yes,.ls-no) {
+    color: inherit;
+}
+
+.ls-options button:not(.ls-yes,.ls-no):hover {
+    border-color: var(--main);
+}
+
+.ls-wide .ls-options.ls-two button {
+    min-height: calc(112 * var(--u));
+}
+
+.ls-options em {
+    margin-left: auto;
+    width: calc(46 * var(--u));
+    flex: none;
+}
+
+.ls-slide em svg,
+.ls-lock svg {
+    width: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    display: block;
+}
+
+.ls-yes {
+    color: var(--yes);
+    background: var(--yes-t) !important;
+    border-color: var(--yes) !important;
+}
+
+.ls-no {
+    color: var(--no);
+    background: var(--no-t) !important;
+    border-color: var(--no) !important;
+}
+
+.ls-yes i {
+    background: var(--yes);
+    color: #fff;
+}
+
+.ls-no i {
+    background: var(--no);
+    color: #fff;
+}
+
+.ls-task {
+    font-size: calc(38 * var(--u));
+    font-weight: 700;
+}
+
+.ls-pair {
+    display: grid;
+    gap: calc(10 * var(--u));
+}
+
+.ls-pair p {
+    display: flex;
+    align-items: center;
+    gap: calc(18 * var(--u));
+    font-size: calc(44 * var(--u));
+    line-height: 1.1;
+    font-weight: 700;
+    border: calc(4 * var(--u)) solid;
+    border-radius: calc(22 * var(--u));
+    padding: calc(9 * var(--u)) calc(24 * var(--u));
+}
+
+.ls-pair em {
+    width: calc(42 * var(--u));
+    flex: none;
+}
+
+.ls-k-mistake .ls-in {
+    gap: calc(12 * var(--u));
+    padding-block: calc(18 * var(--u)) calc(22 * var(--u));
+}
+
+.ls-k-mistake .ls-why {
+    font-size: calc(34 * var(--u));
+    padding: calc(12 * var(--u)) calc(24 * var(--u));
+    line-height: 1.22;
+}
+
+.ls-on-paper .ls-strip {
+    font-size: calc(56 * var(--u));
+}
+
+.ls-practice {
+    gap: calc(30 * var(--u));
+}
+
+.ls-practice li {
+    grid-template-columns: auto minmax(0, 1fr);
+    font-size: calc(42 * var(--u));
+    align-items: start;
+}
+
+.ls-practice li > span {
+    padding-top: calc(3 * var(--u));
+}
+
+.ls-practice .ls-calc.ls-ans {
+    grid-column: 2;
+    color: var(--yes);
+    font-size: calc(46 * var(--u));
+}
+
+.ls-clock {
+    justify-self: start;
+    font-size: calc(100 * var(--u));
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--main);
+    font-variant-numeric: tabular-nums;
+    background: var(--tint);
+    border-radius: calc(28 * var(--u));
+    padding: calc(6 * var(--u)) calc(38 * var(--u));
+}
+
+.ls-clock.ls-end {
+    font-size: calc(56 * var(--u));
+    color: var(--no);
+    background: var(--no-t);
+    padding-block: calc(28 * var(--u));
+}
+
+.ls-cbtn {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(14 * var(--u));
+}
+
+.ls-slide .ls-cbtn button {
+    font: inherit;
+    font-weight: 700;
+    border: 0;
+    border-radius: calc(20 * var(--u));
+    background: var(--main);
+    color: #fff;
+    font-size: max(14px, calc(32 * var(--u)));
+    padding: 0.55em 1.1em;
+    cursor: pointer;
+}
+
+.ls-slide .ls-cbtn button + button {
+    background: var(--tint);
+    color: var(--main);
+}
+
+.ls-slide .ls-go {
+    font: inherit;
+    justify-self: start;
+    border: 0;
+    text-align: left;
+    font-size: calc(42 * var(--u));
+    font-weight: 700;
+    color: #fff;
+    background: var(--main);
+    border-radius: calc(24 * var(--u));
+    padding: calc(20 * var(--u)) calc(40 * var(--u));
+    cursor: pointer;
+}
+
+.ls-slide .ls-go:hover {
+    background: #1a31bd;
+}
+
+.ls-home {
+    background: #fff2cf;
+    border-radius: calc(24 * var(--u));
+    padding: calc(16 * var(--u)) calc(26 * var(--u));
+    font-size: calc(40 * var(--u));
+}
+
+.ls-home h3 {
+    font-size: calc(32 * var(--u));
+    color: #7a4a00;
+}
+
+.ls-home p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(4 * var(--u)) calc(60 * var(--u));
+}
+
+.ls-lock {
+    display: block;
+    width: calc(96 * var(--u));
+    padding: calc(20 * var(--u));
+    border-radius: calc(28 * var(--u));
+    background: #fff2cf;
+    color: var(--ink);
+}
+
+.ls-tray {
+    position: absolute;
+    left: calc(var(--l) * 1%);
+    top: calc(var(--t) * 1%);
+    width: calc(var(--b) * 1%);
+    height: calc(var(--g) * 1%);
+    background: #ffffffd9;
+    border: calc(6 * var(--u)) solid var(--main);
+    border-radius: calc(40 * var(--u));
+    box-shadow: 0 calc(8 * var(--u)) calc(20 * var(--u)) #5b2c0059;
+}
+
+.ls-thing {
+    position: absolute;
+    left: calc(var(--l) * 1%);
+    top: calc(var(--t) * 1%);
+    width: calc(var(--s) * 1%);
+    translate: -50% -54%;
+    filter: drop-shadow(0 calc(7 * var(--u)) calc(4 * var(--u)) #5b2c0066);
+}
+
+.ls-tag {
+    position: absolute;
+    left: calc(var(--l) * 1%);
+    top: calc(var(--t) * 1%);
+    translate: -50% -50%;
+    font-weight: 700;
+    font-size: max(12px, calc(38 * var(--u)));
+    line-height: 1.1;
+    white-space: nowrap;
+    color: #fff;
+    background: var(--main);
+    border-radius: 99px;
+    padding: calc(7 * var(--u)) calc(24 * var(--u));
+}
+
+.ls-tag.ls-rest {
+    background: var(--rest);
+}
+
+.ls-tray.ls-rest {
+    border-color: var(--rest);
+    border-style: dashed;
+}
+
+@media screen {
+    .ls-wait .ls-thing {
+        left: calc(var(--loose-l) * 1%);
+        top: calc(var(--loose-t) * 1%);
+        width: calc(var(--loose-s) * 1%);
+    }
+
+    .ls-table.ls-wait .ls-tray,
+    .ls-table.ls-wait .ls-tag {
+        opacity: 0;
+    }
+}
+
+.ls-mark {
+    position: absolute;
+    left: calc(26 * var(--u));
+    bottom: calc(20 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(9 * var(--u));
+    font-weight: 700;
+    font-size: calc(24 * var(--u));
+    line-height: 1;
+    color: var(--ink);
+    background: #ffffffe0;
+    border-radius: 99px;
+    padding: calc(8 * var(--u)) calc(18 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u));
+}
+
+.ls-mark img {
+    height: calc(30 * var(--u));
+    display: block;
+}
+
+@media screen {
+    .ls-slide .ls-later {
+        visibility: hidden;
+    }
+
+    .ls-slide li.ls-later {
+        visibility: visible;
+    }
+
+    .ls-slide li.ls-later > * {
+        visibility: hidden;
+    }
+
+    .ls-slide li.ls-later > i {
+        visibility: visible;
+        opacity: 0.45;
+    }
+}
+
+.ls-formula.ls-words {
+    color: var(--ink);
+    font-size: calc(60 * var(--u));
+    letter-spacing: -0.015em;
+    white-space: normal;
+    text-wrap: balance;
+}
+
+.ls-formula.ls-words.ls-long {
+    font-size: calc(46 * var(--u));
+    line-height: 1.2;
+}
+
+.ls-ex {
+    font-weight: 700;
+    color: var(--main);
+}
+
+.ls-steps .ls-ex {
+    grid-column: 2;
+    font-size: calc(38 * var(--u));
+}
+
+.ls-practice .ls-ex.ls-ans {
+    grid-column: 2;
+    color: var(--yes);
+    font-size: calc(40 * var(--u));
+    line-height: 1.25;
+}
+
+.ls-pair.ls-words p {
+    font-size: calc(38 * var(--u));
+    line-height: 1.2;
+}
+
+.ls-home.ls-words p {
+    display: grid;
+    gap: calc(4 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: 1.25;
+}
+
+.ls-passage {
+    font-size: calc(37 * var(--u));
+    line-height: 1.36;
+    font-weight: 500;
+}
+
+.ls-passage p {
+    display: inline;
+}
+
+.ls-passage.ls-g1 p,
+.ls-passage.ls-g2 p {
+    display: block;
+}
+
+.ls-passage.ls-g1 {
+    font-size: calc(46 * var(--u));
+}
+
+.ls-passage.ls-g2 {
+    font-size: calc(41 * var(--u));
+    line-height: 1.28;
+}
+
+.ls-passage.ls-g1 p + p {
+    margin-top: calc(16 * var(--u));
+}
+
+.ls-passage.ls-g2 p + p {
+    margin-top: calc(10 * var(--u));
+}
+
+.ls-proof {
+    display: block;
+    font-weight: 500;
+    margin-top: calc(6 * var(--u));
+}
+
+.ls-k-sort .ls-in {
+    gap: calc(16 * var(--u));
+    padding-block: calc(18 * var(--u)) calc(22 * var(--u));
+}
+
+.ls-piece {
+    font: inherit;
+    font-weight: 700;
+    font-size: calc(34 * var(--u));
+    line-height: 1.18;
+    color: var(--ink);
+    text-align: left;
+    background: #fff;
+    border: calc(4 * var(--u)) solid #7b88bf;
+    border-radius: calc(20 * var(--u));
+    padding: calc(9 * var(--u)) calc(20 * var(--u));
+    min-height: calc(66 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+}
+
+button.ls-piece {
+    cursor: pointer;
+}
+
+button.ls-piece:hover {
+    border-color: var(--main);
+}
+
+.ls-piece.ls-sel {
+    border-color: var(--main);
+    background: var(--tint);
+    color: var(--main);
+}
+
+.ls-piece.ls-bad {
+    border-color: var(--no);
+    background: var(--no-t);
+    color: var(--no);
+}
+
+.ls-piece.ls-ok {
+    border-color: var(--yes);
+    background: var(--yes-t);
+    color: var(--yes);
+}
+
+.ls-piece.ls-ok svg {
+    width: calc(34 * var(--u));
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ls-piece > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ls-piece b {
+    font-weight: inherit;
+}
+
+.ls-sort {
+    display: grid;
+    gap: calc(16 * var(--u));
+}
+
+.ls-pool {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(10 * var(--u));
+}
+
+.ls-pool:not(.ls-small) .ls-piece {
+    font-size: calc(34 * var(--u));
+    line-height: 1.12;
+    padding-block: calc(5 * var(--u));
+    min-height: 0;
+}
+
+.ls-pool:empty {
+    display: none;
+}
+
+.ls-pool.ls-small {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(14 * var(--u));
+}
+
+.ls-pool.ls-small .ls-piece {
+    font-size: calc(42 * var(--u));
+    padding-inline: calc(30 * var(--u));
+}
+
+.ls-baskets {
+    display: grid;
+    grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+    gap: calc(14 * var(--u));
+    align-items: stretch;
+}
+
+.ls-basket {
+    background: #f3f5ff;
+    border: calc(4 * var(--u)) dashed #a9b5ea;
+    border-radius: calc(26 * var(--u));
+    padding: calc(10 * var(--u));
+    display: grid;
+    align-content: start;
+    gap: calc(10 * var(--u));
+    min-height: calc(160 * var(--u));
+    cursor: pointer;
+}
+
+.ls-basket:has(> button:disabled) {
+    cursor: default;
+}
+
+.ls-basket > button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ls-basket > button {
+    font: inherit;
+    font-weight: 700;
+    font-size: calc(38 * var(--u));
+    line-height: 1.15;
+    color: #fff;
+    background: var(--main);
+    border: 0;
+    border-radius: calc(18 * var(--u));
+    padding: calc(12 * var(--u));
+    cursor: pointer;
+}
+
+.ls-basket > button:disabled {
+    cursor: default;
+}
+
+.ls-basket > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(6 * var(--u));
+}
+
+.ls-basket .ls-piece {
+    font-size: calc(34 * var(--u));
+    line-height: 1.12;
+    padding: calc(3 * var(--u)) calc(12 * var(--u));
+    min-height: 0;
+}
+
+.ls-baskets.ls-small .ls-basket > div {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.ls-baskets.ls-small .ls-piece {
+    font-size: calc(36 * var(--u));
+}
+
+.ls-baskets.ls-small.ls-trio .ls-piece {
+    font-size: calc(34 * var(--u));
+    gap: calc(8 * var(--u));
+    padding-inline: calc(9 * var(--u));
+}
+
+.ls-pairs {
+    display: grid;
+    gap: calc(10 * var(--u));
+}
+
+.ls-pairs li {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(14 * var(--u));
+}
+
+.ls-order {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: calc(24 * var(--u));
+    align-items: start;
+}
+
+.ls-order ol,
+.ls-order > div {
+    display: grid;
+    gap: calc(10 * var(--u));
+}
+
+.ls-order > div:empty {
+    display: none;
+}
+
+.ls-order:has( > div:empty) {
+    grid-template-columns: 1fr;
+}
+
+.ls-order li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: calc(16 * var(--u));
+    align-items: center;
+}
+
+.ls-k-sort .ls-hint {
+    grid-area: 3 / 1;
+    place-self: start;
+    font-size: calc(34 * var(--u));
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--dim);
+}
+
+.ls-k-sort .ls-why {
+    grid-area: 3 / 1;
+    align-self: start;
+    padding: calc(12 * var(--u)) calc(24 * var(--u));
+    font-size: calc(34 * var(--u));
+    line-height: 1.22;
+}
+
+@media screen {
+    .ls-sort:has(> .ls-pool:not(.ls-small)) ~ .ls-why.ls-later {
+        display: none;
+    }
+}
+
+.ls-hint.ls-now {
+    color: var(--main);
+    background: var(--tint);
+    border-radius: calc(4 * var(--u));
+    box-shadow: 0 0 0 calc(10 * var(--u)) var(--tint);
+}
+
+.ls-hole {
+    min-height: calc(66 * var(--u));
+    border: calc(4 * var(--u)) dashed #a9b5ea;
+    border-radius: calc(20 * var(--u));
+    background: #f3f5ff;
+}
+
+.ls-slide [hidden] {
+    display: none !important;
+}
+
+.ls-pic > img {
+    font-size: 0;
+}
+
+.ls-pic > img.ls-missing {
+    opacity: 0;
+}
+
+.ls-slide button:disabled {
+    cursor: default;
+}
+
+.ls-options em svg {
+    display: none;
+}
+
+.ls-options .ls-yes em svg,
+.ls-options .ls-no em svg {
+    display: block;
+}
+
+.ls-told {
+    display: none;
+}
+
+.ls-yes .ls-told,
+.ls-no .ls-told {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.ls-options button span,
+.ls-pair span {
+    min-width: 0;
+}
+
+.ls-dot {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--main);
+}
+
+.ls-alt {
+    font-size: calc(32 * var(--u));
+    line-height: 1.3;
+    color: var(--dim);
+}
+
+.ls-table > .ls-alt {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 74%;
+    padding: calc(16 * var(--u)) calc(28 * var(--u));
+    border-radius: calc(24 * var(--u));
+    background: var(--paper);
+}
+
+.ls-bench {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1200px;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
+
+.ls-bench text {
+    font-family: Onest, system-ui, sans-serif;
+}
+
+.ls-timer {
+    display: grid;
+    gap: calc(18 * var(--u));
+}
+
+.ls-clock {
+    display: flex;
+    align-items: center;
+    gap: calc(16 * var(--u));
+}
+
+.ls-clock svg {
+    display: none;
+    width: 1em;
+    height: 1em;
+    flex: none;
+}
+
+.ls-clock.ls-end svg {
+    display: block;
+}
+
+.ls-slide .ls-go,
+.ls-slide .ls-login {
+    text-decoration: none;
+}
+
+.ls-k-lock .ls-in {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: calc(28 * var(--u));
+}
+
+.ls-doors {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(16 * var(--u)) calc(34 * var(--u));
+}
+
+.ls-login {
+    font-size: max(18px, calc(36 * var(--u)));
+    font-weight: 700;
+    color: var(--main);
+    padding: calc(20 * var(--u)) 0;
+}
+
+.ls-slide .ls-login:hover {
+    text-decoration: underline;
+}
+
+.ls-slide :focus-visible {
+    outline: max(3px, calc(6 * var(--u))) solid var(--ink);
+    outline-offset: calc(4 * var(--u));
+}
+
+.ls-piece.ls-bad {
+    position: relative;
+}
+
+.ls-piece.ls-bad::after {
+    content: "×";
+    position: absolute;
+    right: calc(-10 * var(--u));
+    top: calc(-14 * var(--u));
+    display: grid;
+    place-items: center;
+    width: max(20px, calc(40 * var(--u)));
+    height: max(20px, calc(40 * var(--u)));
+    border-radius: 50%;
+    font-size: max(16px, calc(34 * var(--u)));
+    line-height: 1;
+    color: #fff;
+    background: var(--no);
+}
+
+@media screen {
+    .ls-paper-only {
+        display: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ls-thing {
+        transition: left 0.8s cubic-bezier(0.3, 0.8, 0.3, 1), top 0.8s cubic-bezier(0.3, 0.8, 0.3, 1), width 0.8s;
+        transition-delay: calc(var(--n) * 28ms);
+    }
+
+    .ls-tray,
+    .ls-tag {
+        transition: opacity 0.4s 0.1s;
+    }
+
+    .ls-fresh .ls-pic > img {
+        animation: ls-show 0.35s;
+    }
+
+    .ls-fresh .ls-panel {
+        animation: ls-rise 0.4s;
+    }
+
+    .ls-piece.ls-bad,
+    .ls-hint.ls-now {
+        animation: ls-shake 0.4s;
+    }
+
+    @keyframes ls-shake {
+        25% {
+            transform: translateX(-6px);
+        }
+
+        50% {
+            transform: translateX(6px);
+        }
+
+        75% {
+            transform: translateX(-3px);
+        }
+    }
+
+    @keyframes ls-show {
+        from {
+            opacity: 0.25;
+        }
+    }
+
+    @keyframes ls-rise {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .ls-slide {
+        --u: 0.46px;
+        height: auto;
+        min-height: 540px;
+        background: #eaf4ff;
+    }
+
+    .ls-pic {
+        position: relative;
+        inset: auto;
+        aspect-ratio: 16/9;
+    }
+
+    .ls-on-board .ls-pic,
+    .ls-on-paper .ls-pic {
+        aspect-ratio: 16/7;
+    }
+
+    .ls-on-paper .ls-pic > img {
+        object-position: 100% 100%;
+    }
+
+    .ls-panel {
+        position: relative;
+        left: 0;
+        top: 0;
+        width: auto;
+        height: auto;
+        margin: -18px 10px 0;
+        padding-bottom: 18px;
+        gap: 12px;
+    }
+
+    .ls-k-explain .ls-panel {
+        margin-top: 10px;
+    }
+
+    .ls-card,
+    .ls-on-board .ls-card,
+    .ls-on-paper .ls-card {
+        background: var(--paper);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 6px 20px #14183a33;
+    }
+
+    .ls-card > .ls-strip,
+    .ls-on-board .ls-card > .ls-strip,
+    .ls-on-paper .ls-card > .ls-strip {
+        background: var(--main);
+        color: #fff;
+        font-size: 22px;
+        padding: 11px 16px 12px;
+    }
+
+    .ls-in,
+    .ls-on-board .ls-in,
+    .ls-on-paper .ls-in,
+    .ls-k-mistake .ls-in {
+        padding: 15px 16px 18px;
+        gap: 14px;
+    }
+
+    .ls-slide i,
+    .ls-on-board i {
+        width: 32px;
+        height: 32px;
+        font-size: 17px;
+        border-radius: 10px;
+    }
+
+    .ls-k-cover .ls-card {
+        padding: 20px 18px 24px;
+    }
+
+    .ls-chip {
+        font-size: 15px;
+        padding: 5px 13px;
+    }
+
+    .ls-title {
+        font-size: 38px;
+        margin: 12px 0 10px;
+    }
+
+    .ls-sub {
+        font-size: 19px;
+    }
+
+    .ls-big {
+        font-size: 21px;
+    }
+
+    .ls-answer,
+    .ls-why,
+    .ls-k-mistake .ls-why {
+        font-size: 18px;
+        padding: 12px 16px;
+        border-radius: 14px;
+    }
+
+    .ls-lines,
+    .ls-steps,
+    .ls-on-board .ls-lines,
+    .ls-k-steps .ls-scene + .ls-steps,
+    .ls-practice {
+        gap: 14px;
+    }
+
+    .ls-lines li,
+    .ls-steps li,
+    .ls-k-goals .ls-lines li,
+    .ls-on-board .ls-lines li,
+    .ls-k-steps .ls-scene + .ls-steps li,
+    .ls-practice li {
+        font-size: 18px;
+        line-height: 1.3;
+        gap: 4px 12px;
+        grid-template-columns: auto minmax(0, 1fr);
+        padding: 0;
+        align-items: start;
+    }
+
+    .ls-lines li > span,
+    .ls-steps li > span,
+    .ls-practice li > span {
+        padding-top: 4px;
+    }
+
+    .ls-steps .ls-calc,
+    .ls-practice .ls-calc.ls-ans {
+        grid-column: 2;
+        font-size: 20px;
+        white-space: normal;
+    }
+
+    .ls-formula,
+    .ls-formula.ls-long {
+        font-size: clamp(23px, 7.6vw, 34px);
+        white-space: normal;
+        padding: 12px 6px;
+        border-radius: 14px;
+        text-align: center;
+    }
+
+    .ls-on-board .ls-in > .ls-formula {
+        background: var(--tint);
+        padding: 12px 6px;
+        text-align: center;
+    }
+
+    .ls-scene {
+        border-radius: 14px;
+        padding: 4px;
+    }
+
+    .ls-scene svg,
+    .ls-k-mistake .ls-scene svg {
+        height: auto;
+    }
+
+    .ls-options,
+    .ls-wide .ls-options.ls-two,
+    .ls-wide .ls-options.ls-three {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .ls-options button,
+    .ls-wide .ls-options.ls-two button {
+        font-size: 20px;
+        min-height: 54px;
+        padding: 9px 13px;
+        border-radius: 14px;
+        border-width: 2px;
+        gap: 12px;
+    }
+
+    .ls-options em,
+    .ls-pair em {
+        width: 26px;
+    }
+
+    .ls-big.ls-ask {
+        font-size: 28px;
+    }
+
+    .ls-task {
+        font-size: 18px;
+    }
+
+    .ls-pair {
+        gap: 9px;
+    }
+
+    .ls-pair p {
+        font-size: 20px;
+        padding: 10px 13px;
+        border-radius: 14px;
+        border-width: 2px;
+        gap: 10px;
+    }
+
+    .ls-clock {
+        font-size: 46px;
+        padding: 4px 20px;
+        border-radius: 14px;
+    }
+
+    .ls-clock.ls-end {
+        font-size: 26px;
+        padding-block: 12px;
+    }
+
+    .ls-slide .ls-go {
+        font-size: 19px;
+        padding: 14px 20px;
+        border-radius: 14px;
+    }
+
+    .ls-home {
+        font-size: 20px;
+        border-radius: 14px;
+        padding: 12px 16px;
+    }
+
+    .ls-home h3 {
+        font-size: 16px;
+    }
+
+    .ls-home p {
+        gap: 2px 26px;
+    }
+
+    .ls-lock {
+        width: 52px;
+        padding: 11px;
+        border-radius: 15px;
+    }
+
+    .ls-mark {
+        left: auto;
+        right: 8px;
+        top: 8px;
+        bottom: auto;
+        font-size: 12px;
+        padding: 4px 9px 4px 5px;
+        gap: 5px;
+    }
+
+    .ls-mark img {
+        height: 16px;
+    }
+
+    .ls-slide .ls-later:not(li) {
+        display: none;
+    }
+
+    .ls-tag span {
+        display: none;
+    }
+
+    .ls-tag {
+        translate: -50% -72%;
+        padding: 2px 9px;
+    }
+
+    .ls-formula.ls-words,
+    .ls-formula.ls-words.ls-long {
+        font-size: 22px;
+    }
+
+    .ls-steps .ls-ex,
+    .ls-practice .ls-ex.ls-ans {
+        font-size: 19px;
+    }
+
+    .ls-pair.ls-words p {
+        font-size: 18px;
+    }
+
+    .ls-home.ls-words p {
+        font-size: 18px;
+    }
+
+    .ls-passage,
+    .ls-passage.ls-g1,
+    .ls-passage.ls-g2 {
+        font-size: 20px;
+        line-height: 1.45;
+    }
+
+    .ls-passage.ls-g1 {
+        font-size: 23px;
+    }
+
+    .ls-passage.ls-g1 p + p,
+    .ls-passage.ls-g2 p + p {
+        margin-top: 8px;
+    }
+
+    .ls-piece,
+    .ls-pool.ls-small .ls-piece,
+    .ls-basket .ls-piece,
+    .ls-baskets.ls-small .ls-piece {
+        font-size: 18px;
+        padding: 8px 11px;
+        min-height: 46px;
+        border-width: 2px;
+        border-radius: 12px;
+        gap: 7px;
+    }
+
+    .ls-pool:not(.ls-small) .ls-piece {
+        font-size: 18px;
+        padding: 9px 12px;
+        min-height: 46px;
+    }
+
+    .ls-basket .ls-piece,
+    .ls-baskets.ls-small.ls-trio .ls-piece {
+        min-height: 0;
+        font-size: 18px;
+        padding: 6px 7px;
+        gap: 5px;
+    }
+
+    .ls-basket {
+        min-width: 0;
+    }
+
+    .ls-baskets.ls-small.ls-trio {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ls-slide .ls-cbtn button {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .ls-piece.ls-ok svg {
+        width: 20px;
+    }
+
+    .ls-sort {
+        gap: 12px;
+    }
+
+    .ls-pool {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .ls-pool.ls-small,
+    .ls-baskets.ls-small .ls-basket > div {
+        gap: 8px;
+    }
+
+    .ls-k-sort .ls-hint {
+        grid-area: auto;
+        font-size: 18px;
+    }
+
+    .ls-k-sort .ls-why {
+        grid-area: auto;
+        font-size: 18px;
+        padding: 12px 16px;
+    }
+
+    .ls-basket > button {
+        min-height: 44px;
+        font-size: 18px;
+        padding: 10px 6px;
+        border-radius: 10px;
+    }
+
+    .ls-basket {
+        border-width: 2px;
+        border-radius: 14px;
+        padding: 8px;
+        gap: 8px;
+        min-height: 120px;
+    }
+
+    .ls-baskets,
+    .ls-pairs li {
+        gap: 8px;
+    }
+
+    .ls-pairs,
+    .ls-order ol,
+    .ls-order > div {
+        gap: 8px;
+    }
+
+    .ls-order {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .ls-hole {
+        min-height: 46px;
+        border-width: 2px;
+        border-radius: 12px;
+    }
+
+    .ls-k-sort .ls-in {
+        gap: 12px;
+        padding: 14px 12px 16px;
+    }
+}
+
+.lesson-page {
+    background: #0a0d14;
+    color-scheme: dark;
+}
+
+.lesson-page body {
+    margin: 0;
+    font-family: Onest, system-ui, sans-serif;
+    color: #fff;
+}
+
+.lesson-page [hidden] {
+    display: none !important;
+}
+
+.lesson-deck {
+    --lesson-bar: 64px;
+    --lesson-reserve: var(--app-cookie-consent-reserve, 0px);
+    display: grid;
+    grid-template: "stage stage" 1fr "top bar" auto / auto minmax(0, 1fr);
+    align-items: center;
+    min-height: 100dvh;
+    padding-bottom: var(--lesson-reserve);
+    box-sizing: border-box;
+    outline: none;
+    background: #0a0d14;
+}
+
+.lesson-stage {
+    grid-area: stage;
+    position: relative;
+    width: min(100%, 1200px);
+    margin: 0 auto;
+}
+
+.lesson-slides {
+    display: grid;
+    gap: 16px;
+}
+
+.lesson-top,
+.lesson-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--lesson-bar);
+    padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left));
+    box-sizing: border-box;
+}
+
+.lesson-top {
+    grid-area: top;
+    padding-right: 0;
+}
+
+.lesson-bar {
+    grid-area: bar;
+}
+
+.lesson-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fff;
+    text-decoration: none;
+    background: #ffffff1f;
+    cursor: pointer;
+}
+
+.lesson-button svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+}
+
+.lesson-button:hover {
+    background: #ffffff33;
+}
+
+.lesson-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.lesson-button:focus-visible,
+.lesson-tiles button:focus-visible {
+    outline: 3px solid #ffc21a;
+    outline-offset: 3px;
+}
+
+.lesson-sound svg:nth-of-type(2),
+.lesson-sound.is-muted svg:nth-of-type(1) {
+    display: none;
+}
+
+.lesson-sound.is-muted svg:nth-of-type(2) {
+    display: block;
+}
+
+.lesson-next {
+    min-width: 124px;
+    padding: 0 26px;
+    color: #14183a;
+    background: #ffc21a;
+}
+
+.lesson-next:hover {
+    background: #ffd04d;
+}
+
+.lesson-next:focus-visible {
+    outline-color: #fff;
+}
+
+.lesson-count,
+.lesson-time {
+    flex: none;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lesson-count {
+    margin-right: auto;
+    padding-left: 8px;
+}
+
+.lesson-time {
+    padding: 0 8px;
+    color: #c9d2f5;
+}
+
+.lesson-draft {
+    padding: 4px 12px;
+    border-radius: 99px;
+    color: #14183a;
+    background: #ffc21a;
+}
+
+.lesson-over {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 16px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    background: #0a0d14;
+}
+
+.lesson-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.lesson-tiles button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 3px solid transparent;
+    border-radius: 14px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+    color: #fff;
+    background: #1c2140;
+    cursor: pointer;
+}
+
+.lesson-tiles img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.lesson-tiles b {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: #0a0d14;
+}
+
+.lesson-tiles span {
+    display: block;
+    padding: 7px 9px 9px;
+}
+
+.lesson-tiles [aria-current] {
+    border-color: #ffc21a;
+}
+
+.lesson-prints {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0 0;
+}
+
+.lesson-said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.lesson-page .lesson-plan {
+    display: none;
+}
+
+@media screen {
+    .lesson-live .lesson-slides {
+        display: block;
+    }
+
+    .lesson-live .lesson-slides > .ls-frame:not(.ls-on) {
+        display: none;
+    }
+
+    .lesson-live:not(.lesson-ready) .ls-in,
+    .lesson-live:not(.lesson-ready) .ls-answer {
+        visibility: hidden;
+    }
+}
+
+@media screen and (min-width: 641px) {
+    .lesson-live .lesson-stage {
+        width: min(100%, max(560px, calc((100dvh - var(--lesson-bar) - var(--lesson-reserve)) * 16 / 9)));
+    }
+
+    .lesson-live .ls-options button {
+        min-height: max(44px, calc(82 * var(--u)));
+    }
+
+    .lesson-live .ls-wide .ls-options.ls-two button {
+        min-height: max(44px, calc(112 * var(--u)));
+    }
+
+    .lesson-live [data-sort] button.ls-piece {
+        min-height: max(44px, calc(66 * var(--u)));
+    }
+
+    .lesson-live .ls-basket > button,
+    .lesson-live .ls-cbtn button {
+        min-height: 44px;
+    }
+
+    .lesson-top,
+    .lesson-bar {
+        transition: opacity 0.25s;
+    }
+
+    .is-idle .lesson-top,
+    .is-idle .lesson-bar {
+        opacity: 0;
+    }
+
+    .lesson-deck:fullscreen {
+        --lesson-reserve: 0px;
+    }
+}
+
+@media screen and (min-width: 641px) and (max-aspect-ratio: 4/3) {
+    .lesson-over {
+        position: fixed;
+        bottom: calc(var(--lesson-bar) + var(--lesson-reserve));
+    }
+
+    .lesson-live .ls-options {
+        gap: calc(8 * var(--u));
+    }
+}
+
+@media screen and (min-width: 641px) and (max-width: 900px) {
+    .lesson-top .lesson-button span,
+    .lesson-bar .lesson-button span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .lesson-top .lesson-button,
+    .lesson-bar .lesson-button:not(.lesson-next) {
+        padding: 0 11px;
+    }
+}
+
+@media screen and (min-width: 641px) and (max-height: 480px) {
+    .lesson-deck {
+        --lesson-bar: calc(52px + env(safe-area-inset-bottom));
+        --lesson-low: calc(100dvh - var(--lesson-bar) - var(--lesson-reserve));
+        --lesson-strip: 44px;
+    }
+
+    .lesson-live .lesson-stage {
+        width: 100%;
+        max-width: none;
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+        box-sizing: border-box;
+    }
+
+    .lesson-live .ls-slide {
+        --u: 0.48px;
+        height: var(--lesson-low);
+    }
+
+    .lesson-live .ls-pic {
+        left: auto;
+        width: calc(var(--lesson-low) * 16 / 9);
+    }
+
+    .lesson-live .ls-right .ls-pic {
+        left: 0;
+        right: auto;
+    }
+
+    .lesson-live .ls-panel {
+        --side: calc(100 - var(--x) - var(--w));
+        left: 0;
+        top: 0;
+        width: max(clamp(56%, calc(100% - var(--side) * var(--lesson-low) * 16 / 900), 70%), calc(100% - var(--lesson-low) * 16 / 9));
+        height: 100%;
+        justify-content: flex-start;
+        gap: 0;
+        padding-bottom: 12px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scroll-padding-block: calc(var(--lesson-strip) + 8px) 12px;
+        background: var(--paper);
+    }
+
+    .lesson-live .ls-right .ls-panel {
+        --side: var(--x);
+        left: auto;
+        right: 0;
+    }
+
+    .lesson-live .ls-k-game .ls-panel {
+        width: 46%;
+    }
+
+    .lesson-live .ls-card {
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .lesson-live .ls-k-cover .ls-card {
+        margin-block: auto;
+    }
+
+    .lesson-live .ls-card > .ls-strip {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        min-height: var(--lesson-strip);
+        box-sizing: border-box;
+        padding: 6px 16px;
+        font-size: 21px;
+    }
+
+    .lesson-live .ls-in {
+        gap: 8px;
+        padding: 10px 16px 0;
+    }
+
+    .lesson-live .ls-answer {
+        margin: 8px 16px 0;
+        padding: 10px 16px;
+        box-shadow: none;
+    }
+
+    .lesson-live .ls-slide .ls-later:not(li) {
+        display: none;
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-pic {
+        z-index: 1;
+        top: var(--lesson-strip);
+        width: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-panel {
+        left: 0;
+        width: 100%;
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-in {
+        margin-right: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-answer {
+        margin-right: calc((var(--lesson-low) - var(--lesson-strip)) * 16 / 9 + 16px);
+    }
+
+    .lesson-live .ls-slide:has(.ls-table) .ls-mark {
+        z-index: 1;
+        top: calc(var(--lesson-strip) + 8px);
+        bottom: auto;
+    }
+
+    .lesson-live .ls-tag {
+        padding: 2px 9px;
+        font-size: 14px;
+    }
+
+    .lesson-live .ls-tag span {
+        display: none;
+    }
+
+    .lesson-live .ls-options:has(> :nth-child(4)) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .lesson-live .ls-mark {
+        left: auto;
+        right: 8px;
+        bottom: 8px;
+    }
+
+    .lesson-live .ls-right .ls-mark {
+        left: 8px;
+        right: auto;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .lesson-page {
+        scroll-padding-bottom: calc(76px + var(--app-cookie-consent-reserve, 0px) + env(safe-area-inset-bottom));
+    }
+
+    .lesson-deck {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        padding-bottom: 0;
+    }
+
+    .lesson-top {
+        order: -1;
+        min-height: 56px;
+        padding: 0 12px;
+    }
+
+    .lesson-top .lesson-time {
+        margin-left: auto;
+    }
+
+    .lesson-sound span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .lesson-stage {
+        display: flex;
+        flex: 1;
+        width: 100%;
+    }
+
+    .lesson-slides {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .lesson-live .lesson-slides {
+        display: flex;
+    }
+
+    .lesson-live .ls-frame {
+        flex: 1;
+        display: flex;
+        min-width: 0;
+    }
+
+    .lesson-live .ls-slide {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .lesson-bar {
+        position: sticky;
+        bottom: 0;
+        z-index: 3;
+        gap: 6px;
+        padding: 0 8px calc(var(--lesson-reserve) + env(safe-area-inset-bottom));
+        background: #0a0d14;
+    }
+
+    .lesson-bar .lesson-button {
+        padding: 0 11px;
+    }
+
+    .lesson-bar .lesson-next {
+        min-width: 104px;
+        padding: 0 12px;
+    }
+
+    .lesson-full,
+    .lesson-bar [data-part="grid"] svg {
+        display: none;
+    }
+
+    .lesson-over {
+        position: fixed;
+        inset: 0 0 calc(64px + var(--lesson-reserve) + env(safe-area-inset-bottom));
+    }
+}
+
+@page lesson-slide {
+    size: A4 landscape;
+    margin: 10mm;
+}
+
+@page lesson-plan {
+    size: A4 portrait;
+    margin: 14mm 14mm 16mm;
+
+    @bottom-left {
+        content: "edugames.uz";
+        font: 700 10pt Onest, system-ui, sans-serif;
+        color: #14183a;
+    }
+
+    @bottom-right {
+        content: counter(page);
+        font: 700 10pt Onest, system-ui, sans-serif;
+        color: #14183a;
+    }
+}
+
+@media print {
+    .lesson-page,
+    .lesson-page body,
+    .lesson-deck {
+        color-scheme: light;
+        background: #fff;
+    }
+
+    .lesson-deck,
+    .lesson-stage,
+    .lesson-slides {
+        display: block;
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    .lesson-top,
+    .lesson-bar,
+    .lesson-over,
+    .lesson-said,
+    .edugames-cookie-consent,
+    .ls-screen-only,
+    .lesson-slides > [data-kind="lock"] {
+        display: none !important;
+    }
+
+    .lesson-slides > .ls-frame {
+        page: lesson-slide;
+        break-after: page;
+        break-inside: avoid;
+    }
+
+    .lesson-slides > .ls-frame:last-child,
+    .lesson-slides > .ls-frame:has(+ [data-kind="lock"]) {
+        break-after: auto;
+    }
+
+    .ls-slide {
+        border-radius: 0;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .ls-slide * {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .ls-answer,
+    .ls-ans,
+    .ls-k-quiz .ls-why,
+    .ls-k-sort .ls-why,
+    .ls-options em,
+    .ls-cbtn {
+        display: none !important;
+    }
+
+    .ls-options .ls-yes,
+    .ls-options .ls-no {
+        color: var(--ink) !important;
+        background: #fff !important;
+        border-color: #7b88bf !important;
+    }
+
+    .ls-options .ls-yes i,
+    .ls-options .ls-no i {
+        color: var(--main);
+        background: var(--tint);
+    }
+
+    [data-print="plan"] .lesson-deck {
+        display: none;
+    }
+
+    .lesson-page[data-print="plan"] .lesson-plan {
+        display: block;
+    }
+
+    .lesson-plan {
+        page: lesson-plan;
+        font: 500 10.5pt/1.35 Onest, system-ui, sans-serif;
+        color: #14183a;
+    }
+
+    .lesson-plan :is(h2, h3, h4, p, ol, ul) {
+        margin: 0 0 1.2mm;
+    }
+
+    .lesson-plan header {
+        margin-bottom: 5mm;
+        padding-bottom: 3mm;
+        border-bottom: 0.6mm solid #2340e6;
+    }
+
+    .lesson-plan h2 {
+        font-size: 22pt;
+        line-height: 1.15;
+    }
+
+    .lesson-plan h3 {
+        margin-top: 5mm;
+        font-size: 14pt;
+        color: #2340e6;
+        break-after: avoid;
+    }
+
+    .lesson-plan h4 {
+        font-size: 11.5pt;
+    }
+
+    .lesson-plan-slide {
+        margin-bottom: 2.8mm;
+        break-inside: avoid;
+    }
+
+    .lesson-plan-mark {
+        float: right;
+        display: flex;
+        align-items: center;
+        gap: 1.5mm;
+        font-weight: 700;
+    }
+
+    .lesson-plan-mark img {
+        height: 6mm;
+    }
+
+    .lesson-plan-answer {
+        color: #0b6b3a;
+    }
+
+    .lesson-plan-note {
+        padding: 1.5mm 3mm;
+        border-left: 1mm solid #ffc21a;
+        background: #fff8e1;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .lesson-plan .ls-calc {
+        color: inherit;
+    }
+}

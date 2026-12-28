@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Lessons\LessonAccess;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -85,13 +86,23 @@ class Plan extends Model
      */
     public function catalogFeatures(): \Illuminate\Support\Collection
     {
-        $keys = (array) config('plans.feature_keys', []);
+        $keys = self::catalogFeatureKeys();
         $order = (array) config('plans.feature_order', []);
 
         return $this->features
             ->filter(fn (PlanFeature $feature): bool => in_array($feature->feature_key, $keys, true))
             ->sortBy(fn (PlanFeature $feature): int => $order[$feature->feature_key] ?? 999)
             ->values();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function catalogFeatureKeys(): array
+    {
+        $hidden = config('edugames.lessons.enabled') ? [] : [LessonAccess::FEATURE_KEY];
+
+        return array_values(array_diff((array) config('plans.feature_keys', []), $hidden));
     }
 
     public function seatPrices(): HasMany

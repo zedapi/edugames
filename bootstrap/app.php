@@ -415,6 +415,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\EnsureChessEnabled::class,
         );
+        $middleware->prependToPriorityList(
+            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            \App\Http\Middleware\EnsureLessonRatingEnabled::class,
+        );
         // Where `auth` sat on the reader route and the open endpoint. Anywhere later —
         // including the controller — runs after `ThrottleRequests`, `SubstituteBindings`
         // and `browser.api`, which turns the flag-off refusal from 401 into 404, 403 or a

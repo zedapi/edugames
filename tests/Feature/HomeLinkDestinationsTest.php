@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\User;
+use App\Models\VideoLesson;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -28,7 +30,7 @@ const HOME_SET_CARD_PATH = '#^/[a-z]{2}/games/(?:tug-of-war|true-false|odd-one-o
 /**
  * @return array<string, string>
  */
-function homeLinkTable(string $locale, bool $teacher): array
+function homeLinkTable(string $locale, bool $teacher, bool $videos): array
 {
     $tool = fn (string $path): string => $teacher
         ? "/{$locale}{$path}"
@@ -41,7 +43,7 @@ function homeLinkTable(string $locale, bool $teacher): array
         ['home.products.cards.games.action', "/{$locale}/games"],
         ['home.products.cards.materials.action', $tool('/materials')],
         ['home.products.cards.quiz.action', $teacher ? "/{$locale}/games/online-quiz" : "/{$locale}/games/online-quiz/live"],
-        ['home.products.cards.videos.action', "/{$locale}/videos"],
+        ...($videos ? [['home.products.cards.videos.action', "/{$locale}/videos"]] : []),
         ['home.products.cards.blog.action', "/{$locale}/blog"],
         ['home.products.cards.pricing.action', "/{$locale}/pricing"],
         ['home.games.section_cta', "/{$locale}/games"],
@@ -70,7 +72,7 @@ function homeLinkTable(string $locale, bool $teacher): array
         ['materials.topic_card_title', $tool('/materials/topic/create')],
         ['materials.presentation_card_title', $tool('/materials/presentation/create')],
         ...($teacher ? [['home.hero.dashboard_cta', "/{$locale}/dashboard"]] : [['pricing.free_cta', "/{$locale}/register"]]),
-        ['home.resources.cards.videos.action', "/{$locale}/videos"],
+        ...($videos ? [['home.resources.cards.videos.action', "/{$locale}/videos"]] : []),
         ['home.resources.cards.blog.action', "/{$locale}/blog"],
         ['home.resources.cards.faq.action', "/{$locale}/faq"],
         ['home.faq.all_link', "/{$locale}/faq"],
@@ -85,7 +87,7 @@ function homeLinkTable(string $locale, bool $teacher): array
         ['home.footer.columns.platform.links.pricing', "/{$locale}/pricing"],
         ['home.footer.columns.support.links.contact', "/{$locale}/contact"],
         ['home.footer.columns.support.links.blog', "/{$locale}/blog"],
-        ['home.footer.columns.support.links.videos', "/{$locale}/videos"],
+        ...($videos ? [['home.footer.columns.support.links.videos', "/{$locale}/videos"]] : []),
         ['home.footer.columns.support.links.helpdesk', $teacher ? "/{$locale}/support" : "/{$locale}/contact"],
         ['home.footer.columns.support.links.faq', "/{$locale}/faq"],
         ['home.footer.legal.offer', "/{$locale}/public-offer"],
@@ -136,15 +138,40 @@ function homeRenderedLinks(string $html): array
     return $links;
 }
 
-it('sends every home link where its label says', function (string $locale, bool $teacher, string $layout): void {
+function homeLinkVideo(string $locale): void
+{
+    VideoLesson::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'creator_id' => User::factory()->create()->getKey(),
+        'locale' => $locale,
+        'title' => 'Home lesson',
+        'slug' => 'home-lesson',
+        'youtube_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        'youtube_id' => 'dQw4w9WgXcQ',
+        'sort_order' => 1,
+        'is_published' => true,
+        'published_at' => now()->subMinute(),
+    ]);
+}
+
+it('sends every home link where its label says', function (string $locale, bool $teacher, string $layout, bool $videos): void {
     config(['home.cards.layout' => $layout]);
+
+    if ($videos) {
+        homeLinkVideo($locale);
+    }
 
     if ($teacher) {
         $this->actingAs(User::factory()->create());
     }
 
-    $links = homeRenderedLinks((string) $this->get('/'.$locale)->assertOk()->getContent());
-    $table = homeLinkTable($locale, $teacher);
+    $html = (string) $this->get('/'.$locale)->assertOk()->getContent();
+    $links = homeRenderedLinks($html);
+    $table = homeLinkTable($locale, $teacher, $videos);
+
+    expect(preg_match('#href="[^"]*/'.$locale.'/videos["/?]#', $html))->toBe($videos ? 1 : 0)
+        ->and(str_contains($html, e(__('home.resources.subtitle', [], $locale))))->toBe($videos)
+        ->and(str_contains($html, e(__('home.resources.subtitle_without_videos', [], $locale))))->toBe(! $videos);
     $subjects = [];
 
     foreach (HOME_SUBJECT_SLUGS as $subject => $slug) {
@@ -177,7 +204,8 @@ it('sends every home link where its label says', function (string $locale, bool 
         ->and(array_filter(array_column($links, 'subject')) !== [])->toBe($layout === 'daily');
 })->with(['uz', 'en', 'ru', 'de', 'es'])
     ->with(['guest' => false, 'teacher' => true])
-    ->with(['subjects', 'daily']);
+    ->with(['subjects', 'daily'])
+    ->with(['without video' => false, 'with video' => true]);
 
 it('opens every home destination for a guest without asking to sign in first', function (): void {
     $links = homeRenderedLinks((string) $this->get('/uz')->assertOk()->getContent());

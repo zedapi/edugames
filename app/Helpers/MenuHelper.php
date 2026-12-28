@@ -3,11 +3,13 @@
 namespace App\Helpers;
 
 use App\Services\Auth\RegistrationAvailability;
+use App\Services\Lessons\LessonCatalog;
 use App\Support\AdminSupport;
 use App\Support\BlogSupport;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
 use App\Support\OrganizationSupport;
+use App\Support\VideoLessonSupport;
 
 class MenuHelper
 {
@@ -41,12 +43,14 @@ class MenuHelper
             ];
         }
 
-        $items[] = [
-            'icon' => 'play-circle',
-            'name' => __('navigation.videos'),
-            'path' => Localization::path('/videos'),
-            'active_paths' => [Localization::path('/videos')],
-        ];
+        if (VideoLessonSupport::hasPublished()) {
+            $items[] = [
+                'icon' => 'play-circle',
+                'name' => __('navigation.videos'),
+                'path' => Localization::path('/videos'),
+                'active_paths' => [Localization::path('/videos')],
+            ];
+        }
 
         $items[] = [
             'icon' => 'credit-card',
@@ -75,6 +79,15 @@ class MenuHelper
                 'name' => __('navigation.my_games'),
                 'path' => Localization::path('/my-games'),
                 'active_paths' => [Localization::path('/my-games')],
+            ];
+        }
+
+        if (app()->getLocale() === LessonCatalog::LANGUAGE && app(LessonCatalog::class)->opensSection()) {
+            $items[] = [
+                'icon' => 'presentation',
+                'name' => __('navigation.lessons'),
+                'path' => Localization::path('/lessons'),
+                'active_paths' => [Localization::path('/lessons')],
             ];
         }
 

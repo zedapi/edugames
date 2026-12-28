@@ -36,6 +36,10 @@ use App\Http\Controllers\Legal\ConsentController;
 use App\Http\Controllers\Legal\LegalArchiveController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\LibraryCoverThumbnailController;
+use App\Http\Controllers\LessonController;
+use App\Http\Controllers\LessonEventController;
+use App\Http\Controllers\LessonPresentController;
+use App\Http\Controllers\LessonRatingController;
 use App\Http\Controllers\MathsController;
 use App\Http\Controllers\Manage\BlogCategoryManagementController;
 use App\Http\Controllers\Manage\BlogManagementController;
@@ -62,6 +66,7 @@ use App\Http\Controllers\SupportController;
 use App\Http\Controllers\SupportRefundRequestController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\VideoLessonController;
+use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
@@ -374,6 +379,26 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/blog/{slug}', [BlogController::class, 'show'])
         ->middleware('blog.ready')
         ->name('blog.show');
+
+    Route::get('/lessons', [LessonController::class, 'index'])->name('lessons.index');
+
+    Route::get('/lessons/{slug}', [LessonController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.show');
+
+    Route::get('/lessons/{slug}/present', LessonPresentController::class)
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.present');
+
+    Route::post('/lessons/{slug}/rating', LessonRatingController::class)
+        ->middleware([\App\Http\Middleware\EnsureLessonRatingEnabled::class, 'auth', 'throttle:lessons.rate', 'impersonation.critical'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.rate');
+
+    Route::post('/lessons/{slug}/event', LessonEventController::class)
+        ->middleware('throttle:lessons.event')
+        ->where('slug', '[a-z0-9-]+')
+        ->name('lessons.event');
 
     Route::get('/matematika/{slug}', [MathsController::class, 'topic'])
         ->where('slug', '[a-z0-9-]+')
@@ -1453,6 +1478,30 @@ Route::get('/matematika/{slug}', function (Request $request, string $slug) {
     $query = (string) $request->getQueryString();
 
     return redirect()->to('/uz/matematika/'.$slug.($query !== '' ? '?'.$query : ''), 301);
+})->where('slug', '[a-z0-9-]+');
+
+$lessonRedirect = function (Request $request, string $path) {
+    $query = (string) $request->getQueryString();
+
+    return redirect()->to('/'.LessonCatalog::LANGUAGE.$path.($query !== '' ? '?'.$query : ''), 301);
+};
+
+Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($lessonRedirect) {
+    abort_unless($catalog->enabled() && $catalog->publishedCount() > 0, 404);
+
+    return $lessonRedirect($request, '/lessons');
+});
+
+Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
+    abort_if($catalog->published($slug) === null, 404);
+
+    return $lessonRedirect($request, '/lessons/'.$slug);
+})->where('slug', '[a-z0-9-]+');
+
+Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
+    abort_if($catalog->published($slug) === null, 404);
+
+    return $lessonRedirect($request, '/lessons/'.$slug.'/present');
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/{path}', function (Request $request, string $path) use ($localeRedirect) {

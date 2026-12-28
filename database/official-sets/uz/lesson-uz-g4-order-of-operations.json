@@ -1,0 +1,314 @@
+{
+  "source": "lesson-uz-g4-order-of-operations",
+  "game_key": "tug_of_war",
+  "title": "4-sinf matematika: amallar tartibi, 30 ta savol",
+  "description": "Qavsli va qavssiz ifodalarda amallar tartibiga oid 30 ta misol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "10 + 40 : 2 = ?",
+      "options": [
+        "31",
+        "30",
+        "25",
+        "28"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(30 + 4) · 2 = ?",
+      "options": [
+        "68",
+        "38",
+        "66",
+        "70"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "55 + 2 · 4 = ?",
+      "options": [
+        "228",
+        "63",
+        "62",
+        "73"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(58 − 31) : 9 = ?",
+      "options": [
+        "13",
+        "3",
+        "4",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(72 − 28) : 2 = ?",
+      "options": [
+        "23",
+        "24",
+        "58",
+        "22"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "(32 − 10) · 3 = ?",
+      "options": [
+        "66",
+        "65",
+        "2",
+        "63"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "(18 + 16) · 2 = ?",
+      "options": [
+        "68",
+        "50",
+        "58",
+        "69"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "55 − 7 + 5 = ?",
+      "options": [
+        "53",
+        "63",
+        "43",
+        "52"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "88 − 7 · 5 = ?",
+      "options": [
+        "52",
+        "53",
+        "43",
+        "405"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "69 − 4 + 9 = ?",
+      "options": [
+        "56",
+        "73",
+        "74",
+        "75"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(46 + 18) : 2 = ?",
+      "options": [
+        "33",
+        "32",
+        "30",
+        "55"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(31 − 30) · 9 = ?",
+      "options": [
+        "19",
+        "8",
+        "9",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "49 − 32 : 2 = ?",
+      "options": [
+        "32",
+        "43",
+        "33",
+        "35"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(56 + 32) : 8 = ?",
+      "options": [
+        "60",
+        "13",
+        "19",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "24 + 6 · 6 = ?",
+      "options": [
+        "66",
+        "70",
+        "180",
+        "60"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "27 − 2 · 4 = ?",
+      "options": [
+        "9",
+        "100",
+        "23",
+        "19"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "38 − 15 : 3 = ?",
+      "options": [
+        "43",
+        "36",
+        "33",
+        "34"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(9 + 6) · 4 = ?",
+      "options": [
+        "60",
+        "50",
+        "62",
+        "33"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "(6 + 11) · 2 = ?",
+      "options": [
+        "36",
+        "28",
+        "44",
+        "34"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "(34 − 21) · 3 = ?",
+      "options": [
+        "39",
+        "36",
+        "49",
+        "42"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "44 + 4 · 9 = ?",
+      "options": [
+        "70",
+        "80",
+        "432",
+        "90"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "67 − 6 · 5 = ?",
+      "options": [
+        "305",
+        "27",
+        "37",
+        "36"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "83 − 6 : 3 = ?",
+      "options": [
+        "78",
+        "91",
+        "81",
+        "71"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "40 − 2 · 4 = ?",
+      "options": [
+        "152",
+        "33",
+        "28",
+        "32"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "87 + 39 : 3 = ?",
+      "options": [
+        "42",
+        "97",
+        "110",
+        "100"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "27 + 6 · 8 = ?",
+      "options": [
+        "264",
+        "76",
+        "75",
+        "83"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "26 + 21 : 7 = ?",
+      "options": [
+        "29",
+        "39",
+        "36",
+        "28"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "23 − 2 · 6 = ?",
+      "options": [
+        "1",
+        "11",
+        "10",
+        "126"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "35 : 5 · 8 = ?",
+      "options": [
+        "56",
+        "48",
+        "57",
+        "66"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "42 + 5 · 4 = ?",
+      "options": [
+        "58",
+        "62",
+        "64",
+        "188"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

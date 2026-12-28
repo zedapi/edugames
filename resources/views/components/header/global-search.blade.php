@@ -13,8 +13,14 @@
         ['title' => __('navigation.games'), 'url' => \App\Support\Localization::path('/games')],
         ['title' => __('games.online_quiz_title'), 'url' => \App\Support\GameCatalogRoutes::path('online_quiz', $locale, auth()->check())],
         ['title' => __('materials.crossword_title'), 'url' => \App\Support\Localization::path('/materials/crossword/create')],
-        ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')],
     ];
+    if (\App\Support\VideoLessonSupport::hasPublished()) {
+        $suggestions[] = ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')];
+    }
+    $lessonsOpen = $locale === \App\Services\Lessons\LessonCatalog::LANGUAGE && app(\App\Services\Lessons\LessonCatalog::class)->opensSection();
+    if ($lessonsOpen) {
+        $suggestions[] = ['title' => __('search.types.lessons'), 'url' => \App\Support\Localization::path('/lessons')];
+    }
     if (\App\Support\LibrarySupport::isEnabled()) {
         $suggestions[] = ['title' => __('search.types.library'), 'url' => \App\Support\Localization::path('/library')];
     }
@@ -161,7 +167,8 @@
                                     <span x-show="result.type === 'games'"><x-menu.icon name="game" class="h-4 w-4" /></span>
                                     <span x-show="['materials', 'quizzes'].includes(result.type)"><x-menu.icon name="book-open" class="h-4 w-4" /></span>
                                     <span x-show="result.type === 'blog'"><x-menu.icon name="article" class="h-4 w-4" /></span>
-                                    <span x-show="result.type === 'videos'"><x-menu.icon name="play-circle" class="h-4 w-4" /></span>
+                                    <span x-show="result.type === 'videos'"><x-menu.icon name="play-circle" class="h-4 w-4" /></span>@if ($lessonsOpen)<span x-show="result.type === 'lessons'"><x-menu.icon name="presentation" class="h-4 w-4" /></span>@endif
+
                                     <span x-show="result.type === 'pricing'"><x-menu.icon name="credit-card" class="h-4 w-4" /></span>
                                 </span>
                             </span>

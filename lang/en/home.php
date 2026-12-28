@@ -230,6 +230,7 @@ return [
         'eyebrow' => 'Resources',
         'title' => 'Continue learning and planning',
         'subtitle' => 'Use video lessons, practical articles, and FAQs to get more value from the platform.',
+        'subtitle_without_videos' => 'Use practical articles and FAQs to get more value from the platform.',
         'cards' => [
             'videos' => ['title' => 'Video lessons', 'text' => 'Open the catalog of platform video lessons.', 'action' => 'Browse videos'],
             'blog' => ['title' => 'Blog', 'text' => 'Read educational articles and product updates.', 'action' => 'Read articles'],

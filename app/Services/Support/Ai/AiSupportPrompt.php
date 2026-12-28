@@ -2,6 +2,7 @@
 
 namespace App\Services\Support\Ai;
 
+use App\Models\Plan;
 use App\Services\Games\GameSetQuota;
 
 class AiSupportPrompt
@@ -105,7 +106,7 @@ TEXT;
                 'input_schema' => [
                     'type' => 'object',
                     'properties' => [
-                        'feature' => ['type' => 'string', 'enum' => array_values((array) config('plans.feature_keys', []))],
+                        'feature' => ['type' => 'string', 'enum' => Plan::catalogFeatureKeys()],
                         'surface' => [
                             'anyOf' => [
                                 ['type' => 'string', 'enum' => app(GameSetQuota::class)->surfaces()],

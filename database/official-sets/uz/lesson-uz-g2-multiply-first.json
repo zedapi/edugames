@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g2-multiply-first",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: ko'paytirish nima, 20 ta savol",
+  "description": "Bir xil qo'shiluvchilar yig'indisini ko'paytirish bilan yozish va dastlabki ko'paytmalar: 20 ta savol. 2-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "5 · 6 = ?",
+      "options": [
+        "31",
+        "29",
+        "30",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 · 3 = ?",
+      "options": [
+        "7",
+        "5",
+        "6",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 · 7 = ?",
+      "options": [
+        "35",
+        "27",
+        "28",
+        "11"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 + 3 = 3 · ?",
+      "options": [
+        "1",
+        "3",
+        "2",
+        "4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 · 8 = ?",
+      "options": [
+        "24",
+        "23",
+        "11",
+        "32"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 + 5 = 5 · ?",
+      "options": [
+        "5",
+        "2",
+        "10",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 4 + 4 + 4 + 4 = 4 · ?",
+      "options": [
+        "4",
+        "20",
+        "6",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 + 9 + 9 + 9 = 9 · ?",
+      "options": [
+        "5",
+        "4",
+        "36",
+        "9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "2 · 6 = ?",
+      "options": [
+        "14",
+        "8",
+        "6",
+        "12"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 · 2 = ?",
+      "options": [
+        "9",
+        "8",
+        "4",
+        "6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 + 5 + 5 + 5 = 5 · ?",
+      "options": [
+        "4",
+        "5",
+        "6",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "3 · 9 = ?",
+      "options": [
+        "28",
+        "12",
+        "30",
+        "27"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 + 2 + 2 = 2 · ?",
+      "options": [
+        "6",
+        "3",
+        "2",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "5 · 5 = ?",
+      "options": [
+        "30",
+        "10",
+        "26",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 · 9 = ?",
+      "options": [
+        "18",
+        "11",
+        "17",
+        "19"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 + 4 + 4 = 4 · ?",
+      "options": [
+        "5",
+        "3",
+        "12",
+        "4"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 + 3 + 3 + 3 + 3 = 3 · ?",
+      "options": [
+        "5",
+        "15",
+        "6",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 + 6 + 6 = 6 · ?",
+      "options": [
+        "3",
+        "2",
+        "4",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 + 8 = 8 · ?",
+      "options": [
+        "1",
+        "8",
+        "3",
+        "2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 · 8 = ?",
+      "options": [
+        "18",
+        "10",
+        "16",
+        "15"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

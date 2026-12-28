@@ -307,6 +307,13 @@
         </svg>
         @break
 
+    @case('presentation')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3.5 4.25H20.5M5.25 4.25V13.75C5.25 14.5784 5.92157 15.25 6.75 15.25H17.25C18.0784 15.25 18.75 14.5784 18.75 13.75V4.25M12 15.25V17.5M8.25 20.25L12 17.5L15.75 20.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M9 11.75V10M12 11.75V7.75M15 11.75V9.25" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+        </svg>
+        @break
+
     @case('library')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M4.75 5.75C4.75 5.19772 5.19772 4.75 5.75 4.75H7.25C7.80228 4.75 8.25 5.19772 8.25 5.75V18.25C8.25 18.8023 7.80228 19.25 7.25 19.25H5.75C5.19772 19.25 4.75 18.8023 4.75 18.25V5.75Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
@@ -882,6 +889,12 @@
             <path d="M4.25 12H8.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
             <path d="M15.25 12H19.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
             <path d="M10.75 12H13.25" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 3"></path>
+        </svg>
+        @break
+
+    @case('star-solid')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z" fill="currentColor"></path>
         </svg>
         @break
 
