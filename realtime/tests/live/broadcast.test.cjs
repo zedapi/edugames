@@ -13,6 +13,7 @@ const { createFramePump } = require("../../live/frame-pump.cjs");
 const { createLog } = require("../../live/log.cjs");
 const { readOutputUrl } = require("../../live/output-target.cjs");
 const { createSessionControl } = require("../../live/session-control.cjs");
+const { createTape } = require("../../live/tape.cjs");
 const { createFakeLaravel } = require("./support/fake-laravel.cjs");
 const { createClock, gameFrame, settle } = require("./support/fakes.cjs");
 
@@ -56,6 +57,7 @@ function setup(options = {}) {
   };
   const encoders = [];
   const sent = [];
+  const voices = [];
   const lines = [];
   const rig = { stuck: false, wanted: null, want: (value) => (rig.wanted = value), step() {}, generation: () => 1, idle: () => true };
   const room = {
@@ -63,7 +65,8 @@ function setup(options = {}) {
     busy: false,
     state: "opening",
     sound: null,
-    rests: () => false,
+    resting: false,
+    rests: () => room.resting,
     heard: () => room.sound,
     want: (order) => (room.order = order),
     step() {},
@@ -79,6 +82,7 @@ function setup(options = {}) {
     pool,
     card: CARD,
     waiting: WAITING,
+    tape: options.tape,
     sound: options.sound && { take: () => Buffer.alloc(5880), skip() {}, fresh: () => true },
     now: clock.now,
     mono: clock.mono,
@@ -105,7 +109,8 @@ function setup(options = {}) {
         ...wiring,
         finished: false,
         start: async () => {},
-        write: (bytes, done) => {
+        write: (bytes, done, voice) => {
+          voices.push(voice.some((byte) => byte !== 0));
           sent.push(bytes === CARD ? "card" : bytes === WAITING.uz ? "waiting" : "game");
           if (rig.stuck) rig.release = () => ((rig.stuck = false), done());
           else done();
@@ -138,7 +143,7 @@ function setup(options = {}) {
       pump.step();
     }
   };
-  return { clock, laravel, encoders, sent, lines, rig, room, broadcast, run };
+  return { clock, laravel, encoders, sent, voices, lines, rig, room, broadcast, run };
 }
 
 test("a session starts on the card, goes live and forwards the game", async () => {
@@ -623,4 +628,28 @@ test("without an encoder no sound is in force, although the command is applied",
   assert.deepEqual([status, body.applied, body.revision, body.sound], [200, true, 2, null]);
   await rig.run(2100);
   assert.deepEqual([rig.laravel.reports.at(-1).revision, rig.laravel.reports.at(-1).sound], [2, null]);
+});
+
+test("the state of the room decides whether the waiting picture has music", async () => {
+  const rig = setup({ sound: true, tape: createTape({ track: Buffer.alloc(44100 * 4, 0x10) }) });
+  const both = { music: true, effects: true };
+  const now = () => [rig.sent.at(-1), rig.voices.at(-1), rig.laravel.reports.at(-1).sound];
+  Object.assign(rig.laravel.session, { source: "room", room: { choice: 0, mark: null, people: null, caption: null } });
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  await rig.run(3000);
+  assert.deepEqual(now(), ["waiting", true, both]);
+
+  rig.laravel.session = { ...rig.laravel.session, revision: 2, room: ROOM };
+  await rig.run(4000);
+  assert.deepEqual(now(), ["waiting", false, null]);
+
+  await rig.run(3000, roomPaint);
+  assert.equal(rig.sent.at(-1), "game");
+  await rig.run(4000);
+  assert.deepEqual(now(), ["waiting", false, null]);
+
+  rig.room.resting = true;
+  await rig.run(4000);
+  assert.deepEqual(now(), ["waiting", true, both]);
 });

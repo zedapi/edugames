@@ -337,6 +337,30 @@ test("an answer of the page before or to an older command is dropped", async (t)
   assert.equal(rig.rig.heard(), null);
 });
 
+test("a late answer of the page before does not speak for the page that was opened again", async (t) => {
+  for (const [name, late] of [
+    ["soundMark", "5:1:1"],
+    ["closedReason", "people_changed"],
+  ]) {
+    const rig = setup(t);
+    await rig.onAir();
+    const real = rig.pages[0][name];
+    let answer = null;
+    rig.pages[0][name] = () => new Promise((resolve) => (answer = resolve));
+    await rig.run(600);
+    rig.pages[0][name] = real;
+    rig.pages[0].fault("left");
+    await rig.run(1100);
+    assert.deepEqual([rig.pages[0].opened.length, rig.pages[0].opened[1].sound], [2, SOUND]);
+    answer(late);
+    await rig.run(100);
+    assert.deepEqual([rig.rig.heard(), rig.rig.report().state], [null, "on_air"], name);
+    rig.pages[0].mark = "5:1:1";
+    await rig.run(600);
+    assert.deepEqual(rig.rig.heard(), { music: true, effects: true });
+  }
+});
+
 test("nothing is expected without a choice, after the end and in a closed room, and at no other time", async (t) => {
   const rig = setup(t);
   assert.equal(rig.rig.rests(0), false);
@@ -349,6 +373,12 @@ test("nothing is expected without a choice, after the end and in a closed room, 
   rig.world.scene = 0;
   await rig.run(100);
   assert.deepEqual([rig.rig.rests(1), rig.rig.rests(2)], [true, false]);
+  rig.world.hears = false;
+  await rig.run(600);
+  assert.equal(rig.rig.rests(1), false);
+  rig.world.hears = true;
+  await rig.run(1000);
+  assert.equal(rig.rig.rests(1), true);
   rig.world.painting = false;
   await rig.run(1500);
   assert.equal(rig.rig.rests(1), false);

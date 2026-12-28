@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const childProcess = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { HEAD_SAMPLES, JOIN_SAMPLES, MUSIC_PERCENT, TAIL_SAMPLES, createTape, joinEnds, loadTrack } = require("../../live/tape.cjs");
+const { DECODE_LIMIT_MS, HEAD_SAMPLES, JOIN_SAMPLES, MUSIC_PERCENT, TAIL_SAMPLES, createTape, joinEnds, loadTrack } = require("../../live/tape.cjs");
 const { createSpawn } = require("./support/fakes.cjs");
 
 const ROOT = path.join(__dirname, "../../..");
@@ -99,6 +99,39 @@ test("the loop leaves out both quiet ends and joins what remains without a step"
   assert.throws(() => joinEnds(stereo(44100, 1)), /track_short/);
 });
 
+test("the join goes on where the loop ends, also in a rising signal", () => {
+  const length = 10 * 44100;
+  const loop = joinEnds(stereo(length, (index) => Math.floor(index / 20)));
+  for (const side of [0, 2]) {
+    const at = (sample) => loop.readInt16LE((sample % (loop.length / 4)) * 4 + side);
+    assert.ok(at(loop.length / 4 - 1) > at(JOIN_SAMPLES));
+    for (let sample = 0; sample < loop.length / 4; sample += 1) assert.ok(Math.abs(at(sample + 1) - at(sample)) <= 2, String(sample));
+  }
+});
+
+test("a decoder that hangs is ended after five seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const killed = [];
+  const spawn = (...given) => Object.assign(createSpawn()(...given), { kill: (signal) => killed.push(signal) });
+  const loading = assert.rejects(loadTrack({ spawn, source: "absent.mp3" }), /track_slow/);
+  t.mock.timers.tick(DECODE_LIMIT_MS - 1);
+  assert.deepEqual([DECODE_LIMIT_MS, killed], [5000, []]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(killed, ["SIGKILL"]);
+  await loading;
+});
+
+test("the music has the level of a match on both sides", () => {
+  const tape = createTape({ track: stereo(44100, 10000) });
+  let sound = null;
+  for (let frame = 0; frame < 12; frame += 1) {
+    sound = Buffer.alloc(FRAME * 4);
+    tape.mix(sound, BOTH);
+  }
+  const wanted = 10000 * 0.16 * 10 ** (6 / 20);
+  for (const at of [0, 2]) assert.ok(Math.abs(sound.readInt16LE(at) - wanted) <= 1, String(sound.readInt16LE(at)));
+});
+
 test("a track that cannot be read is an error, not a silent success", async () => {
   const spawn = (...given) => {
     const fake = createSpawn();
@@ -116,6 +149,7 @@ test("the track of the service is the music of the game at the level of the game
   assert.equal(Number(page.match(/MUSIC_PERCENT = (\d+)/)[1]), MUSIC_PERCENT);
 
   const track = await loadTrack({ spawn: childProcess.spawn, source });
+  assert.ok(Math.abs(track.length / 4 / 44100 - 132.48) < 0.1, String(track.length / 4 / 44100));
   const step = 4410;
   const levels = [];
   for (let from = 0; from + step <= track.length / 4; from += step) {
@@ -124,6 +158,8 @@ test("the track of the service is the music of the game at the level of the game
     levels.push(sum / step);
   }
   const mean = levels.reduce((sum, value) => sum + value) / levels.length;
+  assert.ok(Math.abs(10 * Math.log10(mean / 32768 ** 2) + 9.4) < 0.3, String(mean));
+  for (let at = 0; at < track.length; at += 4) if (track.readInt16LE(at) !== track.readInt16LE(at + 2)) assert.fail("sides differ at " + at);
   const under = 10 * Math.log10(mean / Math.min(...levels));
   assert.ok(under < 20, String(under));
 });

@@ -306,3 +306,12 @@ test("the switch of the music rules the waiting picture, and hidden is silent on
   rig.pump.detach();
   assert.equal(rig.pump.heard(), null);
 });
+
+test("an encoder that is lost takes the sound in force with it", () => {
+  for (const rig of [withTape(true), withTape(false)]) {
+    rig.many(12, rig.view.resting ? null : {});
+    assert.deepEqual(rig.pump.heard(), { music: true, effects: true });
+    rig.pump.detach();
+    assert.equal(rig.pump.heard(), null);
+  }
+});

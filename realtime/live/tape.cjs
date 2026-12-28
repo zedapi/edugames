@@ -9,6 +9,7 @@ const HEAD_SAMPLES = RATE * 0.3;
 const TAIL_SAMPLES = Math.round(RATE * 1.4);
 const JOIN_SAMPLES = RATE;
 const PEAK = 32767;
+const DECODE_LIMIT_MS = 5000;
 const MUSIC_PERCENT = 16;
 const LEVELS = { music: (MUSIC_PERCENT / 100) * GAIN, effects: GAIN };
 
@@ -29,9 +30,17 @@ function loadTrack({ spawn, source }) {
   return new Promise((resolve, reject) => {
     const child = spawn("ffmpeg", trackArgs(source), { env: childEnv(), stdio: ["ignore", "pipe", "ignore"] });
     const chunks = [];
+    const limit = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("track_slow"));
+    }, DECODE_LIMIT_MS);
     child.stdout.on("data", (chunk) => chunks.push(chunk));
-    child.on("error", () => reject(new Error("track_unavailable")));
+    child.on("error", () => {
+      clearTimeout(limit);
+      reject(new Error("track_unavailable"));
+    });
     child.on("close", (code) => {
+      clearTimeout(limit);
       if (code !== 0) {
         reject(new Error("track_unavailable"));
         return;
@@ -99,4 +108,4 @@ function createTape(options = {}) {
   };
 }
 
-module.exports = { HEAD_SAMPLES, JOIN_SAMPLES, MUSIC_PERCENT, RAMP_SAMPLES, TAIL_SAMPLES, createTape, joinEnds, loadTrack };
+module.exports = { DECODE_LIMIT_MS, HEAD_SAMPLES, JOIN_SAMPLES, MUSIC_PERCENT, RAMP_SAMPLES, TAIL_SAMPLES, createTape, joinEnds, loadTrack };

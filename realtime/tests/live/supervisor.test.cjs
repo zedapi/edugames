@@ -106,3 +106,51 @@ test("the preview is made of what the encoder was given, and leaves with it", as
   made(output)[1].leave(null);
   await supervisor.stop();
 });
+
+test("the music of the service reaches the encoder while no match is chosen", async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "live-supervisor-"));
+  const laravel = createFakeLaravel({ secret: SECRET, key: "fixture-key-0000-1111" });
+  const output = path.join(directory, "out.flv");
+  const calls = createSpawn();
+  let loudest = 0;
+  const spawn = (command, args, options) => {
+    const child = calls(command, args, options);
+    child.kill = () => child.leave(null);
+    const answer = (bytes) => {
+      child.stdout.on("end", () => child.leave(0));
+      child.stdout.end(bytes);
+    };
+    if (args.some((value) => value.endsWith("card.png"))) answer(Buffer.alloc(FRAME_BYTES, 1));
+    if (args.some((value) => value.endsWith("audio.mp3"))) answer(Buffer.alloc(6 * 44100 * 4, 0x20));
+    if (args.at(-1).startsWith(output)) {
+      child.stdio[4].on("data", (bytes) => {
+        for (let at = 0; at + 1 < bytes.length; at += 2) loudest = Math.max(loudest, bytes.readInt16LE(at));
+      });
+    }
+    return child;
+  };
+  const supervisor = await startSupervisor({
+    env: {
+      LIVE_BROADCAST_SECRET: SECRET,
+      LIVE_APP_URL: "http://127.0.0.1:" + (await laravel.listen()),
+      LIVE_CHROMIUM_PATH: process.execPath,
+      LIVE_RUNTIME_DIR: directory,
+      LIVE_STAGE_PORT: await freePort(),
+      LIVE_CONTROL_PORT: await freePort(),
+      LIVE_TEST_OUTPUT: output,
+    },
+    waitingDir: path.join(directory, "absent"),
+    spawn,
+    write() {},
+  });
+  t.after(async () => {
+    supervisor.kill();
+    await supervisor.stop();
+    laravel.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const room = { choice: 0, mark: null, people: null, caption: null };
+  laravel.set({ id: 12, revision: 1, desired: "on", hidden: false, source: "room", locale: "uz", ends_at: Date.now() + 60000, room });
+  const wanted = 0x2020 * 0.16 * 10 ** (6 / 20);
+  await until(() => Math.abs(loudest - wanted) <= 1);
+});
