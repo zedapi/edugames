@@ -88,6 +88,29 @@ test("the programme follows the wall clock, scene by scene, and no answer is tol
   assert.deepEqual(kinds(service, -600), new Set(["show"]));
 });
 
+test("the page accepts every state it is given, from the first frame to the end", async () => {
+  const { isValidState } = await import("../../live/stage/show/show-state.js");
+  for (const minutes of [15, 30, 45]) {
+    const site = createSite({ minutes });
+    const service = createService(site);
+    await service.run(300);
+    const states = [service.page.last];
+    service.encoders[0].live();
+    while (site.session) {
+      await service.run(700, 700);
+      const state = service.broadcast.stageState();
+      if (state.v === 2) states.push(state);
+    }
+    assert.ok(states.length > 500);
+    assert.deepEqual(new Set(states.map(({ scene }) => scene)).size, 7);
+    assert.equal(states.find((state) => !isValidState(state)), undefined);
+  }
+  const { service, site } = await onAir();
+  site.change({ desired: "off" });
+  await service.run(1100);
+  assert.deepEqual([service.page.last.ending, isValidState(service.page.last)], [true, true]);
+});
+
 test("an effect starts with the first frame that has reached its moment, each once and in order", async () => {
   const { service, site, programme } = await onAir();
   const start = site.session.show.first_frame_at;

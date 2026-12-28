@@ -52,6 +52,7 @@ function sceneFactory({ scenes, tournament, places }) {
       options: options.slice(),
       correct: shown ? correct : null,
       reading: asked !== null && asked < round.reading,
+      readingMs: round.reading,
     };
   }
 

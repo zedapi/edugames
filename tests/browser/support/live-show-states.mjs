@@ -26,7 +26,8 @@ export const matchOf = (overrides = {}) => ({ stage: 'a', number: 5, of: 15, rou
 
 export const sideOf = (key, score, overrides = {}) => ({ key, score, thinking: false, answered: false, pick: null, right: null, gained: 0, faster: false, ...overrides });
 
-const asked = ({ text, options }) => ({ id: 'q-1', text, options, correct: null });
+export const READING_MS = 4000;
+const asked = ({ text, options }) => ({ id: 'q-1', text, options, correct: null, readingMs: READING_MS });
 
 export const pair = (left = 'sage', right = 'hasty', overrides = {}) => stateOf('pair', { match: matchOf({ round: 0 }), left: sideOf(left, 0), right: sideOf(right, 0), ...overrides });
 

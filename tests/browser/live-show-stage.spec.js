@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { isValidState, LOCALES, readingTime, SCENES } from '../../realtime/live/stage/show/show-state.js';
+import { isValidState, LOCALES, SCENES } from '../../realtime/live/stage/show/show-state.js';
 import * as states from './support/live-show-states.mjs';
 
 const require = createRequire(import.meta.url);
@@ -305,6 +305,13 @@ const REFUSED = {
     'a question of 81 characters': change(states.question(TEXTS.word, 'half'), (state) => { state.question.text = 'a'.repeat(81); }),
     'an answer of 25 characters': change(states.question(TEXTS.word, 'half'), (state) => { state.question.options[1] = 'a'.repeat(25); }),
     'two options': change(states.question(TEXTS.word, 'half'), (state) => { state.question.options.length = 2; }),
+    'no reading time': change(states.question(TEXTS.word, 'reading'), (state) => { delete state.question.readingMs; }),
+    'a reading time as text': change(states.question(TEXTS.word, 'reading'), (state) => { state.question.readingMs = '4000'; }),
+    'a reading time in fractions': change(states.question(TEXTS.word, 'reading'), (state) => { state.question.readingMs = 4000.5; }),
+    'a reading time longer than the question': change(states.question(TEXTS.word, 'reading'), (state) => { state.question.readingMs = state.length + 1; }),
+    'a question still being read after its time': change(states.question(TEXTS.word, 'reading'), (state) => { state.moment = state.question.readingMs; }),
+    'a question read before its time is over': change(states.question(TEXTS.word, 'half'), (state) => { state.moment = state.question.readingMs - 1; }),
+    'an answer without a reading time': change(states.answer(TEXTS.word, 'both'), (state) => { state.question.readingMs = null; }),
     'a result without a winner': change(states.result('left', [9, 7]), (state) => { state.winner = null; }),
     'a table without rows': change(states.table('groups'), (state) => { state.table.groups[0].rows = []; }),
     'a character in both groups': change(states.table('groups'), (state) => { state.table.groups[1].rows[0].key = 'sage'; }),
@@ -394,7 +401,7 @@ test('the rope stands where the score says', async ({ page }) => {
 test('a page opened in the middle of a scene looks right at once', async ({ page, browser }) => {
     const share = (target, name) => target.evaluate((node) => new DOMMatrix(getComputedStyle(document.querySelector(`[data-fill="${node}"]`)).transform).a, name);
     const cases = [
-        ['reading', states.question(TEXTS.word, 'reading', { moment: 1800 }), 1 - 1800 / readingTime(TEXTS.word)],
+        ['reading', states.question(TEXTS.word, 'reading', { moment: 1800 }), 1 - 1800 / states.READING_MS],
         ['pair', states.pair('sage', 'hasty', { moment: 6000 }), 0.25],
         ['table', states.table('final', { moment: 30000, length: 40000 }), 0.25],
     ];

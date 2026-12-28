@@ -1,5 +1,5 @@
 import { flag, put, shrink, element, symbol } from './show-parts.js';
-import { readingTime, ROPE_LIMIT, translate } from './show-state.js';
+import { ROPE_LIMIT, translate } from './show-state.js';
 
 const SIDES = ['left', 'right'];
 const TRAVEL = 560;
@@ -178,7 +178,7 @@ export function createMatch(root, parts) {
         }
         flag(root, 'step', scene === 'answer' ? 'answer' : question.reading ? 'reading' : 'thinking');
         writeFit('note', noteOf(state, words), 46, 32);
-        fill('reading', question.reading ? 1 - moment / readingTime(question) : 0);
+        fill('reading', question.reading ? 1 - moment / question.readingMs : 0);
         drawAnswers(state, words);
         for (const side of SIDES) {
             drawDesk(side, state, words, isSameMatch && state[side].score > previous[side].score);

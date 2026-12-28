@@ -11,8 +11,7 @@ export const MATCH_SCENES = Object.freeze(['pair', 'question', 'answer', 'result
 const KNOCKOUT_STAGES = ['q', 's', 'f'];
 const MOST_POINTS = 99;
 const WINNERS = ['left', 'right', 'draw'];
-const READING = Object.freeze({ base: 2500, character: 45, least: 3000, most: 6000, comparing: 10000 });
-const CALCULATION = /^\d+ [+−×÷] \d+$/;
+const LONGEST_READING = 60000;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isInteger = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
@@ -48,12 +47,14 @@ function validSide(side, scene, question) {
     return side.pick === null && side.right === null && side.gained === 0;
 }
 
-function validQuestion(question, scene) {
+function validQuestion({ question, scene, moment, length }) {
     return isObject(question)
         && isText(question.text, 80)
         && isListOf(question.options, 3, 4, (option) => isText(option, 24))
-        && isBoolean(question.reading)
-        && (scene === 'answer' ? isInteger(question.correct, 0, question.options.length - 1) : question.correct === null);
+        && isInteger(question.readingMs, 1, LONGEST_READING)
+        && (scene === 'answer'
+            ? question.reading === false && isInteger(question.correct, 0, question.options.length - 1)
+            : question.reading === (moment < question.readingMs) && question.readingMs <= length && question.correct === null);
 }
 
 const validRow = (row) => isObject(row)
@@ -122,7 +123,7 @@ export function isValidState(state) {
     }
     const { scene } = state;
     const asks = scene === 'question' || scene === 'answer';
-    if (asks ? !validQuestion(state.question, scene) : state.question !== null) {
+    if (asks ? !validQuestion(state) : state.question !== null) {
         return false;
     }
     if (MATCH_SCENES.includes(scene)
@@ -133,12 +134,4 @@ export function isValidState(state) {
     return (scene === 'result' ? WINNERS.includes(state.winner) : state.winner === null)
         && (scene === 'opening' || scene === 'table' ? validTable(state.table) : state.table === null)
         && (scene === 'closing' ? validClosing(state.closing) : state.closing === null);
-}
-
-export function readingTime({ text, options }) {
-    if (options.every((option) => CALCULATION.test(option))) {
-        return READING.comparing;
-    }
-    const characters = [...text, ...options.join('')].length;
-    return Math.min(READING.most, Math.max(READING.least, READING.base + READING.character * characters));
 }
