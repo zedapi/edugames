@@ -12,7 +12,7 @@ return [
         'plain' => 'Sencillo',
         'classroom' => 'Aula',
         'meadow' => 'Prado verde',
-        'ocean' => 'Fondo del mar',
+        'ocean' => 'Mundo submarino',
         'space' => 'Espacio',
         'forest' => 'Bosque',
         'tulips' => 'Montañas y tulipanes',
