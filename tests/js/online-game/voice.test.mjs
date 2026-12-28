@@ -177,6 +177,13 @@ test("on the result screen voice can be switched on again", async () => {
     assert.equal(view.voice.state().enabled, true);
 });
 
+test("voice stays off when the seat has an account again", async () => {
+    const view = await switchedOn();
+    view.voice.roomChanged(room({ voiceAllowed: false }));
+    view.voice.roomChanged(room());
+    assert.deepEqual([view.voice.state().allowed, view.voice.state().enabled], [true, false]);
+});
+
 test("a server that forgot the voice of this seat is told again", async () => {
     const view = await switchedOn();
     view.log.length = 0;
