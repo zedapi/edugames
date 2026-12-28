@@ -5,11 +5,11 @@ import { ask, LOCALES, LONG_NAMES, openMatch, QUESTIONS, settled, turn } from '.
 const SIZES = ['320x568', '360x640', '390x844', '390x664', '768x1024', '844x390', '667x375', '1024x650', '1280x720', '1366x641', '1440x900', '1908x898'];
 const KINDS = Object.keys(QUESTIONS);
 const TABLE = {
-    '320x568': { arena: [173, 64, 64], question: [32, 18, 18], answers: [64, 56, 56], columns: [2, 2, 1] },
-    '360x640': { arena: [194, 64, 64], question: [32, 18, 18], answers: [64, 56, 56], columns: [2, 2, 1] },
-    '390x844': { arena: [211, 211, 211], question: [42, 20, 20], answers: [92, 64, 56], columns: [2, 2, 1] },
-    '390x664': { arena: [211, 64, 64], question: [32, 18, 18], answers: [64, 56, 56], columns: [2, 2, 1] },
-    '768x1024': { arena: [300, 295, 300], question: [52, 28, 28], answers: [112, 88, 88], columns: [2, 2, 2] },
+    '320x568': { arena: [173, 64, 64], question: [32, 18, 18], answers: [64, 64, 56], columns: [2, 2, 1] },
+    '360x640': { arena: [194, 64, 64], question: [32, 18, 18], answers: [64, 64, 56], columns: [2, 2, 1] },
+    '390x844': { arena: [211, 211, 211], question: [52, 20, 20], answers: [88, 88, 56], columns: [2, 2, 1] },
+    '390x664': { arena: [211, 64, 64], question: [32, 18, 18], answers: [64, 64, 56], columns: [2, 2, 1] },
+    '768x1024': { arena: [300, 295, 300], question: [52, 28, 28], answers: [88, 88, 88], columns: [2, 2, 2] },
     '844x390': { arena: [324, 56, 56], question: [30, 18, 18], answers: [68, 56, 52], columns: [2, 2, 1] },
     '667x375': { arena: [309, 56, 56], question: [30, 18, 18], answers: [68, 56, 52], columns: [2, 2, 1] },
     '1024x650': { arena: [411, 333, 327], question: [32, 22, 22], answers: [68, 60, 60], columns: [4, 2, 2] },
@@ -182,15 +182,10 @@ for (const size of SIZES) {
     });
 }
 
-const fresh = async (browser, size, prepare, options) => {
-    const page = await browser.newPage();
-
-    await open(page, size, options);
+const measured = async (page, size, prepare) => {
     await prepare(page);
-    const { places } = await audit(page, { short: sideways(size) });
-    await page.close();
 
-    return places;
+    return (await audit(page, { short: sideways(size) })).places;
 };
 
 for (const [upright, side] of [['390x844', '844x390'], ['390x664', '750x342'], ['320x568', '568x320'], ['360x640', '640x360'], ['375x667', '667x375'], ['768x1024', '1024x768']]) {
@@ -209,10 +204,18 @@ for (const [upright, side] of [['390x844', '844x390'], ['390x664', '750x342'], [
             }])),
         };
 
-        for (const [name, prepare] of Object.entries(states)) {
-            wanted[name] = { [upright]: await fresh(browser, upright, prepare, options), [side]: await fresh(browser, side, prepare, options) };
+        const still = await browser.newPage();
+
+        for (const size of [upright, side]) {
+            await open(still, size, options);
+
+            for (const [name, prepare] of Object.entries(states)) {
+                await online(still);
+                wanted[name] = { ...wanted[name], [size]: await measured(still, size, prepare) };
+            }
         }
 
+        await still.close();
         await open(page, upright, options);
 
         for (const [name, prepare] of Object.entries(states)) {
@@ -230,14 +233,15 @@ for (const [upright, side] of [['390x844', '844x390'], ['390x664', '750x342'], [
     });
 }
 
-test('looks after a change of question like a page opened with it @turn', async ({ browser, page }) => {
+test('looks after a change of question like a page opened with it @turn', async ({ page }) => {
     const kinds = ['plain', 'picture', 'long', 'longPicture', 'uzbekPicture', 'threeLong', 'words', 'tall'];
 
     for (const size of ['320x568', '390x844', '768x1024', '844x390', '1024x650', '1440x900']) {
         const wanted = {};
 
         for (const kind of kinds) {
-            wanted[kind] = await fresh(browser, size, (target) => ask(target, QUESTIONS[kind]), {});
+            await open(page, size);
+            wanted[kind] = await measured(page, size, (target) => ask(target, QUESTIONS[kind]));
         }
 
         await open(page, size);
@@ -250,6 +254,61 @@ test('looks after a change of question like a page opened with it @turn', async 
 
                 expect.soft(seen.places, `${size} ${kind} after ${before}`).toEqual(wanted[kind]);
             }
+        }
+    }
+});
+
+test('keeps the answers under the thumb from question to question @turn', async ({ page }) => {
+    const askings = ['48 + 27 = ?', '6000 + 8000 = ?', '125 x 8 + 375 : 5 - 100 = ?', QUESTIONS.words.question, QUESTIONS.picture.question, QUESTIONS.uzbekPicture.question, QUESTIONS.long.question];
+    const sets = { numbers: ['75', '65', '74', '85'], large: ['14000', '1400', '68000', '2000'], words: QUESTIONS.words.options, signs: ['<', '=', '>'], three: ['16', '12', '11'], two: QUESTIONS.two.options, long: QUESTIONS.long.options };
+    const tops = async (size, place) => {
+        const found = {};
+        const rows = {};
+
+        for (const [name, options] of Object.entries(sets)) {
+            found[name] = [];
+
+            for (const question of askings) {
+                for (const imageUrl of name === 'long' || size.startsWith('320') ? [''] : ['', '/pictures/scale.webp', '/pictures/tall.svg']) {
+                    await ask(page, { question, options, imageUrl });
+                    const { places, answers, columns, scroll } = await check(page, size, `${place}${name}, ${question}, ${imageUrl}`);
+                    const panel = places.panel[1] + places.panel[3];
+
+                    if (scroll) {
+                        expect.soft([size, name], 'only the smallest window scrolls').toEqual(['320x568', 'long']);
+                        continue;
+                    }
+
+                    found[name].push(places.answers[0][1]);
+
+                    if (name !== 'long') {
+                        const row = Math.ceil(options.length / columns);
+
+                        (rows[row] ??= []).push(places.answers[0][1]);
+                    }
+
+                    expect.soft(panel - places.answers.at(-1)[1] - answers.at(-1), `${size} ${name}: the answers end at the lower edge`).toBeLessThanOrEqual(24);
+                }
+            }
+
+            expect.soft(Math.max(...found[name]) - Math.min(...found[name]), `${size} ${place}${name}: ${found[name]}`).toBeLessThan(8);
+        }
+
+        for (const [row, list] of Object.entries(rows)) {
+            expect.soft(Math.max(...list) - Math.min(...list), `${size}: short options in ${row} rows`).toBeLessThan(8);
+        }
+
+        return found;
+    };
+
+    for (const size of ['320x568', '360x640', '390x664', '390x844', '412x915', '768x1024']) {
+        await open(page, size);
+        const before = await tops(size, '');
+
+        if (size === '390x844') {
+            await turn(page, 844, 390);
+            await turn(page, 390, 844);
+            expect.soft(await tops(size, 'after a turn, '), 'after a turn').toEqual(before);
         }
     }
 });
@@ -276,8 +335,17 @@ test('holds between the measured sizes too', async ({ page }) => {
 });
 
 for (const theme of ['light', 'dark']) {
-    test(`has the same places and enough contrast in the ${theme} theme @turn`, async ({ browser, page }) => {
+    test(`has the same places and enough contrast in the ${theme} theme @turn`, async ({ page }) => {
         for (const size of ['390x844', '844x390', '1366x641', '1440x900']) {
+            const wanted = {};
+
+            await open(page, size);
+            await score(page, 3, 1);
+
+            for (const kind of ['plain', 'longPicture']) {
+                wanted[kind] = await measured(page, size, (target) => ask(target, QUESTIONS[kind]));
+            }
+
             await open(page, size, { theme });
             await score(page, 3, 1);
 
@@ -285,10 +353,7 @@ for (const theme of ['light', 'dark']) {
                 await ask(page, QUESTIONS[kind]);
                 const { places } = await check(page, size, `${theme}, ${kind}`);
 
-                expect.soft(places, `${theme} ${kind} ${size}`).toEqual(await fresh(browser, size, async (target) => {
-                    await score(target, 3, 1);
-                    await ask(target, QUESTIONS[kind]);
-                }, {}));
+                expect.soft(places, `${theme} ${kind} ${size}`).toEqual(wanted[kind]);
                 await wrong(page, 0);
                 await check(page, size, `${theme}, ${kind}, wrong`);
                 expect.soft(await weak(page), `${theme} ${kind} ${size}`).toEqual([]);

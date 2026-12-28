@@ -38,8 +38,9 @@ export function createAnswers({ root, t }) {
             box.toggleAttribute("data-measure", false);
             return broken;
         },
-        showVerdict(room) {
+        showVerdict(room, above = false) {
             verdict.hidden = !verdict.textContent;
+            verdict.toggleAttribute("data-above", above);
             if (!verdict.hidden && verdict.offsetHeight + 10 > room) {
                 verdict.hidden = true;
             }

@@ -6,7 +6,7 @@ const LONGEST_WORD = 10;
 const VERDICT_ROOM = 40;
 
 const SUM_TEXT = 40;
-const TEXT_STEPS = ["mid", "text"];
+const TEXT_STEPS = ["sum", "mid", "text"];
 
 const BLANK = { text: "short", options: "short", count: 4, picture: false, line: true };
 
@@ -130,8 +130,10 @@ export function createQuestion({ root, answers }) {
         measure() {
             answers.showVerdict(0);
             measure();
-            const free = body.getBoundingClientRect().bottom - answers.box.getBoundingClientRect().bottom;
-            answers.showVerdict(free >= VERDICT_ROOM && !scroller() ? free : 0);
+            const [asked, given, frame] = [text, answers.box, body].map((node) => node.getBoundingClientRect());
+            const above = given.right > asked.left && given.left < asked.right && given.top - asked.bottom >= VERDICT_ROOM;
+            const free = above ? given.top - asked.bottom : frame.bottom - given.bottom;
+            answers.showVerdict(free >= VERDICT_ROOM && !scroller() ? free : 0, above);
         },
         reveal: () => answers.reveal(scrollers.find((node) => node.contains(answers.box) && scrolls(node))),
         render(question, language) {

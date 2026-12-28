@@ -93,6 +93,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
     const errors = [];
 
     page.on('pageerror', (error) => errors.push(String(error)));
+    await page.unrouteAll();
     await page.route(`${ORIGIN}/**`, async (route) => {
         const request = route.request();
         const { pathname } = new URL(request.url());

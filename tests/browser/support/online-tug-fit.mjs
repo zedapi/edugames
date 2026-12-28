@@ -272,7 +272,11 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
     answers.filter((node) => node.offsetHeight < (short ? 52 : 56)).forEach((node) => faults.push(`answer of ${node.offsetHeight} px`));
     all('.og-tool').filter((node) => Math.min(node.offsetWidth, node.offsetHeight) < 44).forEach((node) => faults.push(`control of ${node.offsetWidth}x${node.offsetHeight}`));
 
-    if (shown(find('[data-verdict]')) && find('[data-body]').getBoundingClientRect().bottom - find('[data-answers]').getBoundingClientRect().bottom < 40) {
+    const verdict = find('[data-verdict]');
+    const given = find('[data-answers]').getBoundingClientRect();
+    const free = verdict.hasAttribute('data-above') ? given.top - question.getBoundingClientRect().bottom : find('[data-body]').getBoundingClientRect().bottom - given.bottom;
+
+    if (shown(verdict) && free < 40) {
         faults.push('the sentence of the right answer stands where less than 40 px are free');
     }
 
