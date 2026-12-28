@@ -38,6 +38,17 @@ final class LiveShowMoment
         return self::at($plan, max(0, now()->getTimestamp() - $session->first_frame_at->getTimestamp()));
     }
 
+    public static function secondsToTheEnd(LiveSession $session): ?int
+    {
+        if (! $session->isShow() || $session->show_plan === null || $session->first_frame_at === null) {
+            return null;
+        }
+
+        $end = min($session->ends_at->getTimestamp(), $session->first_frame_at->getTimestamp() + (int) $session->show_plan['end_second']);
+
+        return $end - now()->getTimestamp();
+    }
+
     /**
      * @param  array<string, mixed>  $plan
      */

@@ -512,6 +512,21 @@ test.describe('in a real match broadcast', () => {
         await expect(ownRoom(page)).not.toHaveAttribute('aria-busy');
     });
 
+    test('hiding a match in a low window does not move the page', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 1366, height: 650 } });
+        const page = await context.newPage();
+
+        changeSession(`${chosen}, hidden=0, last_report_at=datetime('now', '+1 day')`);
+        await openPage(page, HIDE);
+        await page.getByRole('button', { name: HIDE }).click();
+        await expect(page.locator('#live-match-state')).toBeFocused();
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await expect(page.getByRole('button', { name: SHOW })).toBeInViewport({ ratio: 1 });
+        changeSession("hidden=0, last_report_at=datetime('now')");
+        await context.close();
+    });
+
     for (const [width, height, isPhone] of [[390, 664, true], [390, 844, true], [1280, 900, false]]) {
         test(`the result of a press is on the screen and has the focus at ${width}x${height}`, async ({ browser }) => {
             test.setTimeout(60_000);
@@ -852,9 +867,14 @@ for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
         await openPage(page, 'Efirni boshlash');
         await page.getByRole('button', { name: 'Efirni boshlash' }).click();
         await dialog.locator('select').last().selectOption('60');
+        await expect(dialog).toContainText("Tanlangan vaqt tugagach, efir o'zi tugaydi.");
         await dialog.getByText(TOURNAMENT, { exact: true }).click();
-        await expect(dialog).toContainText('45 daqiqalik efirda taxminan 42, 30 daqiqalikda 24, 15 daqiqalikda 11');
-        await expect(dialog.locator('select').last().locator('option')).toHaveText(['15 daqiqa', '30 daqiqa', '45 daqiqa']);
+        await expect(dialog).toContainText("Turnir tugagach, efir o'zi tugaydi.");
+        await expect(dialog.locator('select').last().locator('option')).toHaveText([[15, 11], [30, 24], [45, 42]].map(([time, length]) => `${time} daqiqa (turnir taxminan ${length} daqiqa)`));
+        await expect(dialog.getByRole('button', { name: 'Efirni boshlash' })).toBeInViewport({ ratio: 1 });
+        await dialog.locator('.fi-modal-window').evaluate((part) => { part.scrollTop = 0; });
+        const lengthField = await dialog.locator('select').last().boundingBox();
+        expect(lengthField.y + lengthField.height / 2).toBeLessThan((await dialog.locator('.fi-modal-footer').boundingBox()).y);
         await expect(dialog.locator('select').last()).toHaveValue('30');
         await expect(dialog.locator('select').first().locator('option')).toHaveCount(1);
         expect(await fits()).toBe(true);
@@ -877,12 +897,29 @@ for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
         await expect(page.getByText('Hali tasdiqlanmagan')).toHaveCount(0);
         expect(await stored()).toMatchObject({ revision: 2, picture_revision: 1, sound: { music: false, effects: true }, show: { plan: PLAN.version } });
 
-        await page.getByRole('button', { name: HIDE }).click();
+        const jumps = async (press) => {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await press();
+            await expect(page.locator('#live-show-state')).toBeFocused();
+            await page.waitForTimeout(500);
+            if (! isPhone) expect(await page.evaluate(() => window.scrollY)).toBe(0);
+            for (const place of [page.locator('#live-show-state'), page.getByRole('button', { name: END })]) await expect(place).toBeInViewport({ ratio: 1 });
+        };
+        const showAgain = page.getByRole('button', { name: "Turnirni ko'rsatish" });
+
+        await jumps(() => page.getByRole('button', { name: 'Turnirni yashirish' }).click());
         await expect(show).toContainText('Yashirilgan paytda ham turnir davom etadi.');
-        await expect(page.getByRole('button', { name: SHOW })).toBeVisible();
+        await expect(showAgain).toBeInViewport({ ratio: 1 });
+        await jumps(async () => {
+            await showAgain.click();
+            await dialog.getByRole('button', { name: "Turnirni ko'rsatish" }).click();
+            await expect(page.getByRole('button', { name: 'Turnirni yashirish' })).toBeVisible();
+        });
 
         await page.context().setOffline(true);
         await expect(show.locator('.admin-live-stale')).toBeVisible();
+        await page.getByRole('button', { name: 'Turnirni yashirish' }).click();
+        await expect(page.locator('.admin-live-bar [role="alert"]')).toContainText('"Turnirni yashirish" bajarilmagan bo\'lishi mumkin.');
         await page.context().setOffline(false);
         await expect(show.locator('.admin-live-stale')).toBeHidden({ timeout: 10_000 });
 

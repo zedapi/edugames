@@ -1227,7 +1227,8 @@ return [
             'encoder_stalled' => 'Tasvirni tayyorlovchi dastur 15 soniya to\'xtab qoldi',
             'encoder_exit' => 'Tasvirni tayyorlovchi dastur kutilmaganda yopildi',
             'picture_lost' => 'O\'yin tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
-            'show_done' => 'Turnir dasturi tugadi, efir o\'zi yopildi',
+            'show_done' => 'Turnir tugadi, efir o\'zi yopildi',
+            'show_cut' => 'Turnir oxirigacha yetmay tugadi, natijasi oy hisobiga qo\'shilmadi',
         ],
         'preview' => [
             'description' => 'Tasvir bir necha soniya kechikib ko\'rinadi.',
@@ -1263,12 +1264,13 @@ return [
         'confirm' => [
             'start_title' => 'Efir boshlansinmi?',
             'start_body' => 'Tasvir YouTube\'ga, ":channel" kanaliga chiqadi. Tanlangan vaqt tugagach, efir o\'zi tugaydi. Efirni kim ko\'rishi YouTube Studio\'da belgilanadi.',
+            'start_show' => 'Tasvir YouTube\'ga, ":channel" kanaliga chiqadi. Turnir tugagach, efir o\'zi tugaydi. Efirni kim ko\'rishi YouTube Studio\'da belgilanadi.',
             'stop_title' => 'Efir tugatilsinmi?',
             'stop_body' => 'Tugatilgan efirni davom ettirib bo\'lmaydi, faqat yangisini boshlash mumkin.',
             'stop_show' => 'Tugatilgan efirni davom ettirib bo\'lmaydi. Final tugamasdan to\'xtatilgan turnir oy hisobiga qo\'shilmaydi.',
             'resume_title' => 'O\'yin yana ko\'rsatilsinmi?',
             'resume_body' => 'Tomoshabinlar tanaffus tasviri o\'rnida yana o\'yinni ko\'radi.',
-            'resume_show' => 'Tomoshabinlar tanaffus tasviri o\'rnida turnirni ko\'radi va eshitadi. Yashirilgan paytda ham turnir davom etgan.',
+            'resume_show' => 'Tomoshabinlar tanaffus tasviri o\'rnida turnirni ko\'radi. Yashirilgan paytda ham turnir davom etgan.',
             'put_on_air_title' => 'Shu o\'yin efirga chiqsinmi?',
             'put_on_air_body' => 'Ismlar va savollar YouTube\'da ochiq ko\'rinadi.',
             'put_on_air_children' => 'Bolaning haqiqiy ismi uchun ota-onasining yozma roziligi kerak. Rozilik bo\'lmasa, o\'yinchi jamoa nomi bilan qayta kirsin, masalan "Ko\'k jamoa".',
@@ -1500,7 +1502,34 @@ return [
         'show' => [
             'title' => 'Turnirda hozir',
             'locale_help' => 'Faqat savollari tasdiqlangan tillar.',
-            'duration_help' => 'Turnir tanlangan vaqtdan biroz oldin tugaydi: 45 daqiqalik efirda taxminan 42, 30 daqiqalikda 24, 15 daqiqalikda 11 daqiqa davom etadi.',
+            'minutes' => ':count daqiqa (turnir taxminan :length daqiqa)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Turnirni yashirish',
+                    'resume' => 'Turnirni ko\'rsatish',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Turnir yana ko\'rsatilsinmi?',
+                ],
+                'done' => [
+                    'hide' => 'Turnir yashirildi',
+                    'resume' => 'Turnir yana ko\'rsatildi',
+                ],
+                'pending' => [
+                    'hide' => 'Turnir yashirilgani hali tasdiqlanmadi',
+                    'resume' => 'Turnir ko\'rsatilgani hali tasdiqlanmadi',
+                ],
+                'state_help' => [
+                    'hidden' => 'Efir davom etmoqda, lekin turnir o\'rnida tanaffus tasviri turibdi.',
+                    'hidden_pending' => 'Turnir yashirilmoqda, hali tasdiqlanmadi. Kerak bo\'lsa, tugmani yana bosing.',
+                ],
+                'viewers' => [
+                    'game' => 'Turnir',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'Turnir tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
+                ],
+            ],
             'goes_on' => 'Yashirilgan paytda ham turnir davom etadi.',
             'counted' => 'Turnir natijasi oy hisobiga qo\'shildi.',
             'stages' => [
@@ -1543,7 +1572,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Final tugadi',
-                    'help' => 'G\'olib va oy natijalari ko\'rsatilmoqda.',
+                    'help' => 'Avval final natijasi, keyin oy natijalari ko\'rsatiladi.',
                 ],
                 'over' => [
                     'title' => 'Turnir tugadi',

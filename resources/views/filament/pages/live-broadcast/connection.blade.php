@@ -2,8 +2,7 @@
     $texts = [
         'actions' => [
             'start' => __('admin.live_broadcast.actions.start'),
-            'hide' => __('admin.live_broadcast.actions.hide'),
-            'resume' => __('admin.live_broadcast.actions.resume'),
+            ...$commandNames,
             'stop' => __('admin.live_broadcast.actions.stop'),
             'save_channel' => __('admin.live_broadcast.actions.save_channel'),
             'put_on_air' => __('admin.live_broadcast.actions.put_on_air'),
@@ -22,6 +21,7 @@
 
 <div
     wire:ignore
+    wire:key="live-alert-{{ md5(implode('|', $commandNames)) }}"
     class="admin-live-alert"
     role="alert"
     x-data="{

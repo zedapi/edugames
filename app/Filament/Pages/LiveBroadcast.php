@@ -217,8 +217,9 @@ class LiveBroadcast extends Page
             'facts' => $this->connectionFacts(),
             'status' => __('admin.live_broadcast.status_line', [
                 'state' => __('admin.live_broadcast.states.'.$this->state()),
-                'viewers' => __('admin.live_broadcast.viewers.'.$this->viewers()),
+                'viewers' => $this->words('viewers.'.$this->viewers()),
             ]),
+            'commandNames' => $this->commandNames(),
         ]);
     }
 
@@ -368,7 +369,7 @@ class LiveBroadcast extends Page
                             ->color(fn (): string => self::STATE_COLORS[$this->state()] ?? 'gray'),
                         TextEntry::make('viewers')
                             ->label(__('admin.live_broadcast.fields.viewers'))
-                            ->state(fn (): string => __('admin.live_broadcast.viewers.'.$this->viewers()))
+                            ->state(fn (): string => $this->words('viewers.'.$this->viewers()))
                             ->badge()
                             ->color(fn (): string => self::VIEWER_COLORS[$this->viewers()] ?? 'gray'),
                         TextEntry::make('time_left')
@@ -458,13 +459,14 @@ class LiveBroadcast extends Page
                 })
                 ->requiresConfirmation()
                 ->modalHeading(__('admin.live_broadcast.confirm.start_title'))
-                ->modalDescription(fn (): string => __('admin.live_broadcast.confirm.start_body', [
+                ->modalDescription(fn (Action $action): string => __('admin.live_broadcast.confirm.'.(($action->getRawData()['source'] ?? null) === LiveSession::SOURCE_SHOW ? 'start_show' : 'start_body'), [
                     'channel' => (string) $this->broadcast()->channel()?->label,
                 ]))
                 ->modalSubmitAction($this->lockedAtFirst(self::CONFIRM_LOCK_MS))
                 ->modalSubmitActionLabel(__('admin.live_broadcast.actions.start'))
                 ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
                 ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
+                ->stickyModalFooter()
                 ->schema([
                     Radio::make('source')
                         ->label(__('admin.live_broadcast.fields.source'))
@@ -491,15 +493,14 @@ class LiveBroadcast extends Page
                     Select::make('locale')
                         ->label(__('admin.live_broadcast.fields.locale'))
                         ->options(fn (Get $get): array => $this->localeOptions($get('source')))
-                        ->helperText(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.locale_help') : null)
+                        ->hint(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.locale_help') : null)
                         ->default('uz')
                         ->selectablePlaceholder(false)
                         ->required(),
                     Select::make('minutes')
                         ->label(__('admin.live_broadcast.fields.duration'))
-                        ->helperText(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.duration_help') : null)
                         ->options(fn (Get $get): array => collect($this->durations($get('source')))
-                            ->mapWithKeys(fn (int $minutes): array => [$minutes => __('admin.live_broadcast.minutes', ['count' => $minutes])])
+                            ->mapWithKeys(fn (int $minutes): array => [$minutes => $this->durationLabel($minutes, $get('source'))])
                             ->all())
                         ->default(fn (): int => (int) config('live.default_duration'))
                         ->selectablePlaceholder(false)
@@ -515,21 +516,21 @@ class LiveBroadcast extends Page
                     ),
                 )),
             Action::make('hide')
-                ->label(__('admin.live_broadcast.actions.hide'))
+                ->label(fn (): string => $this->words('actions.hide'))
                 ->icon(Heroicon::OutlinedEyeSlash)
                 ->color('danger')
                 ->visible(fn (): bool => $this->activeSession()?->isOn() === true && ! $this->isHideConfirmed())
                 ->action(fn () => $this->perform('hide', fn (User $actor): LiveSession => $this->broadcast()->hide($actor))),
             Action::make('resume')
-                ->label(__('admin.live_broadcast.actions.resume'))
+                ->label(fn (): string => $this->words('actions.resume'))
                 ->icon(Heroicon::OutlinedEye)
                 ->visible(fn (): bool => $this->activeSession()?->isOn() === true && $this->isHideConfirmed())
                 ->disabled(fn (): bool => ! LiveBroadcastService::enabled())
                 ->requiresConfirmation()
-                ->modalHeading(__('admin.live_broadcast.confirm.resume_title'))
+                ->modalHeading(fn (): string => $this->words('confirm.resume_title'))
                 ->modalDescription(fn (): string => $this->resumeText())
                 ->modalSubmitAction($this->lockedAtFirst(self::SHOW_LOCK_MS))
-                ->modalSubmitActionLabel(__('admin.live_broadcast.actions.resume'))
+                ->modalSubmitActionLabel(fn (): string => $this->words('actions.resume'))
                 ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
                 ->modalContentFooter(fn (): ViewContract => $this->connectionAlert())
                 ->action(fn () => $this->perform('resume', fn (User $actor): LiveSession => $this->broadcast()->resume($actor))),
@@ -1092,7 +1093,11 @@ class LiveBroadcast extends Page
             'refusal' => $refusal,
             'status' => $status === 'saved' && $now - $this->soundUnheardSince >= self::SOUND_LATE_SECONDS ? 'late' : $status,
             'pause' => self::SOUND_PAUSE_MS,
-            'help' => $session?->isShow() === true ? 'help_show' : 'help',
+            'help' => match (true) {
+                $session?->isShow() !== true => 'help',
+                $refusal === null => 'help_show',
+                default => null,
+            },
         ];
     }
 
@@ -1143,6 +1148,15 @@ class LiveBroadcast extends Page
         $names = array_map(fn (array $locale): string => (string) $locale['native'], (array) config('localization.enabled'));
 
         return $source === LiveSession::SOURCE_SHOW ? array_intersect_key($names, array_flip(LiveShow::locales())) : $names;
+    }
+
+    private function durationLabel(int $minutes, mixed $source): string
+    {
+        $length = $source === LiveSession::SOURCE_SHOW ? LiveShow::LENGTHS[$minutes] ?? null : null;
+
+        return $length === null
+            ? __('admin.live_broadcast.minutes', ['count' => $minutes])
+            : __('admin.live_broadcast.show.minutes', ['count' => $minutes, 'length' => $length]);
     }
 
     /**
@@ -1206,7 +1220,7 @@ class LiveBroadcast extends Page
                 in_array($action, ['put_on_air', 'take_off_air'], true) => 'info',
                 default => 'warning',
             })
-            ->title(__(($confirmed || $action === 'stop' ? 'admin.live_broadcast.done.' : 'admin.live_broadcast.pending.').$this->noticeKey($action, $result)))
+            ->title($this->words(($confirmed || $action === 'stop' ? 'done.' : 'pending.').$this->noticeKey($action, $result)))
             ->send();
 
         $this->pendingNotice = $confirmed ? null : $notice->getId();
@@ -1217,6 +1231,24 @@ class LiveBroadcast extends Page
     private function noticeKey(string $action, LiveSession|LiveChannel $result): string
     {
         return $action === 'put_on_air' && $result instanceof LiveSession && $result->isHidden() ? 'put_on_air_hidden' : $action;
+    }
+
+    /**
+     * @param  array<string, int|string>  $replace
+     */
+    private function words(string $key, array $replace = []): string
+    {
+        $own = 'admin.live_broadcast.show.words.'.$key;
+
+        return (string) __($this->session()?->isShow() === true && Lang::has($own) ? $own : 'admin.live_broadcast.'.$key, $replace);
+    }
+
+    /**
+     * @return array{hide: string, resume: string}
+     */
+    private function commandNames(): array
+    {
+        return ['hide' => $this->words('actions.hide'), 'resume' => $this->words('actions.resume')];
     }
 
     private function closePendingNotice(): void
@@ -1295,7 +1327,7 @@ class LiveBroadcast extends Page
 
     private function stateHelpText(): string|HtmlString
     {
-        $help = __('admin.live_broadcast.state_help.'.$this->stateHelp(), [
+        $help = $this->words('state_help.'.$this->stateHelp(), [
             'count' => (int) $this->session()?->silentForSeconds(),
         ]);
 
@@ -1361,7 +1393,7 @@ class LiveBroadcast extends Page
 
     private function connectionAlert(): ViewContract
     {
-        return view('filament.pages.live-broadcast.connection');
+        return view('filament.pages.live-broadcast.connection', ['commandNames' => $this->commandNames()]);
     }
 
     /**
@@ -1415,7 +1447,7 @@ class LiveBroadcast extends Page
 
         return $session === null
             ? null
-            : gmdate('H:i:s', max(0, (int) now()->diffInSeconds($session->ends_at, false)));
+            : gmdate('H:i:s', max(0, LiveShowMoment::secondsToTheEnd($session) ?? (int) now()->diffInSeconds($session->ends_at, false)));
     }
 
     private function isPictureLost(): bool
@@ -1425,10 +1457,11 @@ class LiveBroadcast extends Page
 
     private function reason(): ?string
     {
-        $reason = (string) $this->session()?->reason;
-        $key = 'admin.live_broadcast.reasons.'.$reason;
+        $session = $this->session();
+        $reason = (string) $session?->reason;
+        $key = 'reasons.'.($session?->isCutShow() === true ? 'show_cut' : $reason);
 
-        return $reason !== '' && Lang::has($key) ? __($key) : $reason;
+        return $reason !== '' && Lang::has('admin.live_broadcast.'.$key) ? $this->words($key) : $reason;
     }
 
     private function lastReport(): string

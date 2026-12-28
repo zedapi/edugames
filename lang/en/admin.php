@@ -1227,7 +1227,8 @@ return [
             'encoder_stalled' => 'The program that prepares the picture stood still for 15 seconds',
             'encoder_exit' => 'The program that prepares the picture closed unexpectedly',
             'picture_lost' => 'The picture of the game keeps breaking off, so viewers see the break picture',
-            'show_done' => 'The programme of the tournament is over, the broadcast closed by itself',
+            'show_done' => 'The tournament is over, the broadcast closed by itself',
+            'show_cut' => 'The tournament ended early, its result was not counted for the month',
         ],
         'preview' => [
             'description' => 'The picture is a few seconds late.',
@@ -1263,12 +1264,13 @@ return [
         'confirm' => [
             'start_title' => 'Start the broadcast?',
             'start_body' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself after the chosen time. Who can watch it is set in YouTube Studio.',
+            'start_show' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself when the tournament is over. Who can watch it is set in YouTube Studio.',
             'stop_title' => 'End the broadcast?',
             'stop_body' => 'An ended broadcast cannot be continued, you can only start a new one.',
             'stop_show' => 'An ended broadcast cannot be continued. A tournament stopped before the end of the final does not count for the month.',
             'resume_title' => 'Show the game again?',
             'resume_body' => 'Viewers will see the game again instead of the break picture.',
-            'resume_show' => 'Viewers will see and hear the tournament instead of the break picture. It went on while it was hidden.',
+            'resume_show' => 'Viewers will see the tournament instead of the break picture. It went on while it was hidden.',
             'put_on_air_title' => 'Put this match on air?',
             'put_on_air_body' => 'The names and the questions will be seen publicly on YouTube.',
             'put_on_air_children' => 'A child\'s real name needs the written consent of a parent. Without it, let the player join again under a team name, for example "Blue team".',
@@ -1500,7 +1502,34 @@ return [
         'show' => [
             'title' => 'In the tournament now',
             'locale_help' => 'Only languages with approved questions.',
-            'duration_help' => 'The tournament ends a little before the chosen time: it fills about 42 of 45 minutes, 24 of 30 and 11 of 15.',
+            'minutes' => ':count minutes (tournament about :length minutes)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Hide the tournament',
+                    'resume' => 'Show the tournament',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Show the tournament again?',
+                ],
+                'done' => [
+                    'hide' => 'The tournament is hidden',
+                    'resume' => 'The tournament is shown again',
+                ],
+                'pending' => [
+                    'hide' => 'It is not confirmed yet that the tournament is hidden',
+                    'resume' => 'It is not confirmed yet that the tournament is shown',
+                ],
+                'state_help' => [
+                    'hidden' => 'The broadcast goes on, but the break picture replaces the tournament.',
+                    'hidden_pending' => 'The tournament is being hidden, not confirmed yet. Press the button again if needed.',
+                ],
+                'viewers' => [
+                    'game' => 'The tournament',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'The picture of the tournament keeps breaking off, so viewers see the break picture',
+                ],
+            ],
             'goes_on' => 'The tournament goes on while it is hidden.',
             'counted' => 'The result of the tournament is added to the month.',
             'stages' => [
@@ -1543,7 +1572,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'The final is over',
-                    'help' => 'The winner and the results of the month are being shown.',
+                    'help' => 'First the result of the final is shown, then the results of the month.',
                 ],
                 'over' => [
                     'title' => 'The tournament is over',
