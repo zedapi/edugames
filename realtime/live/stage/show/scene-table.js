@@ -10,6 +10,9 @@ const face = (key, className = 'face') => {
 
 const signed = (value) => (value > 0 ? `+${value}` : String(value).replace('-', '−'));
 
+const isUndecided = ({ rows }) => rows.every((row) => row.played === rows.length - 1)
+    && rows.some((row, index) => index > 0 && row.points === rows[index - 1].points && row.difference === rows[index - 1].difference);
+
 export function createTable(root, parts) {
     const { part, write, writeFit, who, fill, rise } = parts;
     const holder = part('tables');
@@ -70,7 +73,9 @@ export function createTable(root, parts) {
         const groups = table.groups.map((group) => groupTable(group, words));
         const pieces = [];
         if (groups.length > 0) {
-            pieces.push(element('div', 'groups', ...groups.map((group) => group.node)));
+            const isNoted = table.groups.some(isUndecided);
+            const notes = table.groups.map((group) => element('p', 'group-note', isUndecided(group) ? words.levelNote : ''));
+            pieces.push(element('div', 'groups', ...groups.map((group) => group.node), ...(isNoted ? notes : [])));
         }
         const knockout = hasGames ? tree(table, words) : null;
         if (knockout) {

@@ -77,6 +77,11 @@ const GROUPS = (through) => [
     { name: 'b', rows: [row('counter', 3, 2, 1, 16, through), row('steady', 3, 2, 0, 11, through), row('hasty', 3, 1, 0, -9), row('lucky', 3, 0, 1, -18)] },
 ];
 
+const LEVEL = () => [
+    { name: 'a', rows: [row('sage', 3, 2, 1, 12, true), row('watcher', 3, 1, 1, -4, true), row('swift', 3, 1, 1, -4), row('stubborn', 3, 0, 1, -4)] },
+    { name: 'b', rows: [row('counter', 3, 2, 1, 16, true), row('steady', 3, 2, 0, 11, true), row('hasty', 3, 1, 0, -9), row('lucky', 3, 0, 1, -18)] },
+];
+
 const START = () => [
     { name: 'a', rows: ['stubborn', 'watcher', 'swift', 'sage'].map((key) => row(key, 0, 0, 0, 0)) },
     { name: 'b', rows: ['hasty', 'lucky', 'counter', 'steady'].map((key) => row(key, 0, 0, 0, 0)) },
@@ -96,6 +101,8 @@ export const TABLES = {
     },
     eightStart: { groups: [], games: [game('q', 'sage', 'watcher'), game('q', 'stubborn', 'swift'), game('q', 'counter', 'hasty'), game('q', 'steady', 'lucky')], next: { left: 'sage', right: 'watcher', stage: 'q' } },
     four: { groups: [], games: [game('s', 'watcher', 'stubborn', [24, 21]), game('s', 'counter', 'swift')], next: { left: 'counter', right: 'swift', stage: 's' } },
+    level: { groups: LEVEL(), games: [game('s', 'sage', 'steady'), game('s', 'counter', 'watcher')], next: { left: 'sage', right: 'steady', stage: 's' } },
+    levelFirst: { groups: [LEVEL()[0], GROUPS(false)[1]].map((group, index) => (index ? { ...group, rows: group.rows.map((own) => ({ ...own, played: 2 })) } : group)), games: [], next: { left: 'counter', right: 'steady', stage: 'b' } },
     empty: { groups: [], games: [], next: null },
 };
 

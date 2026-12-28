@@ -185,6 +185,7 @@ ul {
 }
 
 .card .bot,
+.question-note .bot,
 .month .bot,
 .group .bot,
 .game .bot {
@@ -814,6 +815,12 @@ ul {
   white-space: nowrap;
 }
 
+.question-note .bot {
+  height: 40px;
+  margin-left: 12px;
+  vertical-align: middle;
+}
+
 [data-step="answer"] .question-note {
   color: var(--dark);
 }
@@ -1173,6 +1180,21 @@ ul {
   gap: 24px;
 }
 
+.groups:has(.group-note) {
+  grid-template-rows: 1fr 64px;
+  gap: 8px 24px;
+}
+
+.group-note {
+  padding: 0 18px;
+  color: var(--soft);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .group,
 .game {
   overflow: hidden;
@@ -1263,6 +1285,11 @@ ul {
 [data-layout="both"] .group .face {
   width: 68px;
   height: 68px;
+}
+
+[data-layout="both"] > .groups:has(.group-note) .face {
+  width: 60px;
+  height: 60px;
 }
 
 [data-layout="both"] .group-name {

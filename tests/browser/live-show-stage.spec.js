@@ -174,22 +174,28 @@ function textFaults() {
 function markFaults({ names, mark }) {
     const stage = document.getElementById('stage');
     const isSeen = (node) => node.checkVisibility({ visibilityProperty: true });
+    const anyName = new RegExp(`(?<!\\p{L})(${names.join('|')})(?!\\p{L})`, 'u');
     const found = [];
     let seen = 0;
     const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
         const holder = walker.currentNode.parentElement;
-        if (!isSeen(holder) || !names.includes(walker.currentNode.textContent.trim())) {
+        const text = walker.currentNode.textContent.trim();
+        if (!isSeen(holder) || !anyName.test(text)) {
             continue;
         }
         seen += 1;
-        const badge = holder.parentElement.querySelector('.bot');
+        const badge = holder.nextElementSibling;
+        if (!names.includes(text) || !badge?.matches('.bot') || !isSeen(badge) || badge.textContent !== mark) {
+            found.push(`${text}: no mark`);
+            continue;
+        }
         const name = holder.getBoundingClientRect();
-        const box = badge?.getBoundingClientRect();
-        if (!badge || !isSeen(badge) || badge.textContent !== mark || box.height < 28 || parseFloat(getComputedStyle(badge).fontSize) < 28) {
-            found.push(`${holder.textContent}: no mark`);
+        const box = badge.getBoundingClientRect();
+        if (box.height < 28 || parseFloat(getComputedStyle(badge).fontSize) < 28) {
+            found.push(`${text}: mark too small`);
         } else if (Math.max(box.left - name.right, name.left - box.right, box.top - name.bottom, name.top - box.bottom) > 24) {
-            found.push(`${holder.textContent}: mark too far`);
+            found.push(`${text}: mark too far`);
         }
     }
     return { seen, found };
@@ -360,6 +366,217 @@ test('the right answer is not in the page before it is shown', async ({ page }) 
     expect(shown.gains).toBe(3);
 });
 
+function readPage() {
+    const isSeen = (node) => node.checkVisibility({ visibilityProperty: true });
+    const all = (selector, area = document) => [...area.querySelectorAll(selector)].filter(isSeen);
+    const box = (node) => node.getBoundingClientRect();
+    const byPlace = (nodes) => nodes.sort((one, two) => box(one).left - box(two).left);
+    const file = (address) => address.match(/([a-z]+)(-head)?\.webp/)?.[1] ?? null;
+    const face = (node) => file(getComputedStyle(node).backgroundImage);
+    const text = (selector, area) => all(selector, area).map((node) => node.textContent).join('|');
+    const colors = { 'rgb(20, 131, 74)': 'green', 'rgb(255, 241, 196)': 'cream', 'rgb(43, 89, 240)': 'left', 'rgb(217, 54, 29)': 'right' };
+    const color = (node) => colors[getComputedStyle(node).backgroundColor] ?? 'plain';
+    const robots = byPlace(all('[data-robot] img'));
+    const widest = Math.max(...robots.map((image) => box(image).width));
+    const line = (node) => ({ face: face(node.querySelector('.face')), name: text('.who-name', node), color: color(node) });
+    return {
+        robots: robots.map((image) => file(image.src)),
+        large: robots.filter((image) => box(image).width === widest).map((image) => file(image.src)),
+        plates: byPlace(all('.plate')).map((node) => text('.who-name', node)),
+        hero: text('.meet .who-name'),
+        desks: byPlace(all('.desk')).map((node) => ({ name: text('.who-name', node), score: text('.desk-score', node), gains: all('.desk-gain', node).map((gain) => gain.textContent) })),
+        question: text('[data-text="question"]'),
+        note: text('[data-text="note"]'),
+        answers: all('.answer').map((node) => ({ text: text('.answer-text', node), color: color(node), tick: all('.answer-mark', node).length, faces: byPlace(all('.face', node)).map(face) })),
+        chips: byPlace(all('.chip')).map((node) => [node.textContent, color(node)]),
+        winner: text('.who--winner .who-name'),
+        groups: all('.group').map((group) => ({ name: text('.group-name', group), rows: all('.group-row', group).map((node) => ({ ...line(node), place: text('.group-place', node), values: byPlace(all('.group-value', node)).map((value) => value.textContent) })) })),
+        tree: all('.tree-column').map((column) => ({ name: text('.tree-name', column), games: all('.game', column).map((game) => ({ now: getComputedStyle(game).boxShadow !== 'none', rows: all('.game-row', game).map((node) => ({ ...line(node), score: text('.game-score', node) })) })) })),
+        next: all('.next-row').map(line),
+        champion: text('[data-who="champion"] .who-name'),
+        places: byPlace(all('.place')).map((node) => ({ ...line(node), label: text('.place-label', node) })),
+        month: all('.month-row').map((node) => ({ ...line(node), place: text('.month-place', node), points: text('.month-points', node) })),
+    };
+}
+
+function wantedPage(state) {
+    const own = words[state.locale];
+    const { scene, left, right, question, winner, table, closing } = state;
+    const name = (key) => own.characters[key].name;
+    const line = (key, color = 'plain') => ({ face: key, name: name(key), color });
+    const page = { robots: [], large: [], plates: [], hero: '', desks: [], question: '', note: '', answers: [], chips: [], winner: '', groups: [], tree: [], next: [], champion: '', places: [], month: [] };
+    const sides = left ? [left, right] : [];
+    page.robots = sides.map(({ key }) => key);
+    page.large = page.robots;
+    if (scene === 'pair' || scene === 'result') {
+        page.plates = sides.map(({ key }) => name(key));
+    }
+    if (scene === 'result') {
+        page.chips = [[String(left.score), 'left'], [String(right.score), 'right']];
+        if (winner !== 'draw') {
+            page.winner = name(state[winner].key);
+            page.large = [state[winner].key];
+        }
+    }
+    if (question) {
+        const isShown = scene === 'answer';
+        const gains = (side) => (side.right ? [`${own.right}+2`, ...(side.gained === 3 ? [`${own.faster}+1`] : [])] : [`${own.wrong}0`]);
+        page.desks = sides.map((side) => ({ name: name(side.key), score: String(side.score), gains: isShown ? gains(side) : [] }));
+        page.question = question.text;
+        page.answers = question.options.map((text, index) => {
+            const isRight = isShown && question.correct === index;
+            return { text, color: isRight ? 'green' : 'plain', tick: Number(isRight), faces: isShown ? sides.filter((side) => side.pick === index).map(({ key }) => key) : [] };
+        });
+        const about = (sentence, side) => sentence.replace(':name', name(side.key) + own.bot);
+        const waiting = sides.filter((side) => !side.answered);
+        const best = sides.filter((side) => side.right);
+        const faster = best.find((side) => side.gained === 3);
+        page.note = !isShown
+            ? [() => '', () => about(own.stillThinks, waiting[0]), () => own.reading][waiting.length]()
+            : [() => own.noneRight, () => about(own.oneRight, best[0]), () => (faster ? about(own.bothRightFaster, faster) : own.bothRight)][best.length]();
+    }
+    if (scene === 'table') {
+        page.groups = table.groups.map((group) => ({
+            name: own.stages[group.name],
+            rows: group.rows.map((row, index) => ({ ...line(row.key, row.through ? 'cream' : 'plain'), place: String(index + 1), values: [`${row.difference > 0 ? '+' : row.difference < 0 ? '−' : ''}${Math.abs(row.difference)}`, String(row.points)] })),
+        }));
+        const stages = table.games.some((game) => game.stage === 'q') ? { q: 4, s: 2, f: 1 } : { s: 2, f: 1 };
+        page.tree = table.games.length === 0 ? [] : Object.entries(stages).map(([stage, count]) => {
+            const games = table.games.filter((game) => game.stage === stage);
+            return {
+                name: own.stages[stage],
+                games: Array.from({ length: count }, (_, index) => {
+                    const game = games[index];
+                    return {
+                        now: Boolean(game) && game.scores === null && game.left === table.next.left && game.right === table.next.right,
+                        rows: ['left', 'right'].map((side, place) => (game
+                            ? { ...line(game[side], game.winner === side ? 'cream' : 'plain'), score: game.scores ? String(game.scores[place]) : '' }
+                            : { face: null, name: '', color: 'plain', score: '' })),
+                    };
+                }),
+            };
+        });
+        page.next = [line(table.next.left, 'left'), line(table.next.right, 'right')];
+    }
+    if (closing) {
+        page.robots = closing.champion ? [closing.champion] : [];
+        page.large = page.robots;
+        page.champion = closing.champion ? name(closing.champion) : '';
+        page.places = [...(closing.finalist ? [[closing.finalist, own.second]] : []), ...closing.half.map((key) => [key, own.third])].map(([key, label]) => ({ ...line(key), label }));
+        page.month = closing.month.map(({ key, points }) => ({ ...line(key, key === closing.champion ? 'cream' : 'plain'), place: String(1 + closing.month.filter((other) => other.points > points).length), points: String(points) }));
+    }
+    return page;
+}
+
+function tellingScenes(shift, locale) {
+    const o = { locale };
+    const turned = (value) => JSON.parse(JSON.stringify(value), (_, own) => (CHARACTERS.includes(own) ? CHARACTERS[(CHARACTERS.indexOf(own) + shift) % 8] : own));
+    const keys = turned(['sage', 'hasty']);
+    const list = [states.pair(...keys, o)];
+    const calculation = { ...TEXTS.calculation, correct: shift % 4 };
+    for (const step of ['reading', 'half']) {
+        list.push(states.question(calculation, step, o, [12 + shift, 3], keys));
+    }
+    for (const outcome of ['both', 'left', 'right', 'none', 'same']) {
+        list.push(states.answer(calculation, outcome, o, [4, 11 + shift], keys), states.answer(TEXTS.three, outcome, o, [21, 8], keys));
+    }
+    const left = states.answer(calculation, 'both', o, [10, 7], keys);
+    Object.assign(left.left, { gained: 3, score: 13, faster: true });
+    Object.assign(left.right, { gained: 2, score: 9, faster: false });
+    const even = { ...structuredClone(left), tick: left.tick + 50 };
+    Object.assign(even.left, { gained: 2, score: 12, faster: false });
+    list.push(left, even);
+    list.push(states.result('left', [20 + shift, 9], {}, o, keys), states.result('right', [9, 20 + shift], {}, o, keys), states.result('draw', [18, 18], {}, o, keys));
+    for (const winner of ['left', 'right']) {
+        list.push(states.result(winner, [21, 21], { stage: 's', number: 13, round: 20, extra: true }, o, keys));
+    }
+    for (const name of ['start', 'groups', 'halves', 'final', 'eight', 'eightStart', 'four', 'level']) {
+        list.push(states.table(name, { ...o, table: turned(states.TABLES[name]) }));
+    }
+    const odd = turned(states.TABLES.final);
+    odd.groups.forEach(({ rows }) => rows.forEach((row, index) => { row.through = index % 2 === 1; }));
+    Object.assign(odd.games[0], { scores: [18, 18], winner: 'right' });
+    Object.assign(odd.games[1], { scores: [18, 18], winner: 'left' });
+    list.push(states.table('final', { ...o, table: odd }));
+    const { closing } = turned(states.closing());
+    const others = CHARACTERS.filter((key) => key !== closing.champion);
+    list.push(states.closing({ ...o, closing }), states.closing({ ...o, closing: { ...closing, champion: others[shift % 7], finalist: closing.champion, half: [] } }), states.farewell({ ...o, closing: { ...closing, champion: null, finalist: null, half: [] } }));
+    return list;
+}
+
+for (const locale of LOCALES) {
+    test(`the page shows the names, choices, scores and tables of its state in ${locale}`, async ({ page }) => {
+        for (const shift of [...CHARACTERS.keys()].filter((index) => index % LOCALES.length === LOCALES.indexOf(locale))) {
+            for (const [index, state] of tellingScenes(shift, locale).entries()) {
+                expect(isValidState(state)).toBe(true);
+                await show(page, state);
+                await page.evaluate(() => document.getAnimations().forEach((animation) => animation.effect.getTiming().iterations === 1 && animation.finish()));
+                expect(await page.evaluate(readPage), `${shift} ${index} ${state.scene}`).toEqual(wantedPage(state));
+            }
+        }
+    });
+}
+
+test('the first pair and each robot of the opening are those of the state', async ({ page }) => {
+    for (const [index, key] of CHARACTERS.entries()) {
+        await show(page, states.opening(12000 + index * 6000 + 3000));
+        await settle(page);
+        expect(await page.evaluate(readPage)).toMatchObject({ robots: [key], hero: words.uz.characters[key].name });
+        const next = { left: key, right: CHARACTERS[(index + 3) % 8], stage: 'a' };
+        await show(page, states.opening(75000, { table: { ...states.TABLES.start, next } }));
+        await settle(page);
+        expect(await page.evaluate(readPage)).toMatchObject({ robots: [next.left, next.right], plates: [next.left, next.right].map((own) => words.uz.characters[own].name) });
+    }
+});
+
+test('a state that comes late never takes the picture back', async ({ page }) => {
+    await page.addInitScript(() => {
+        const ask = window.requestAnimationFrame.bind(window);
+        const kept = [];
+        window.holdFrames = false;
+        window.requestAnimationFrame = (task) => (window.holdFrames ? kept.push(task) : ask(task));
+        window.releaseFrames = () => {
+            window.holdFrames = false;
+            kept.splice(0).forEach((task) => ask(task));
+        };
+    });
+    const at = (tick, overrides = {}) => states.pair('sage', 'hasty', { tick, ...overrides });
+    const asked = async (state) => {
+        let answers = 0;
+        served = () => {
+            answers += 1;
+            return state;
+        };
+        await expect.poll(() => answers).toBeGreaterThan(3);
+    };
+    const painted = () => page.evaluate(() => window.paintedTick());
+
+    await show(page, at(2000000000));
+    await asked(at(1999999500));
+    expect(await painted()).toBe(2000000000);
+
+    await page.evaluate(() => { window.holdFrames = true; });
+    await asked(at(2000001000));
+    await asked(at(2000000500));
+    await page.evaluate(() => window.releaseFrames());
+    await expect.poll(painted).toBeGreaterThan(2000000000);
+    expect(await painted()).toBe(2000001000);
+
+    let held = null;
+    await page.route('**/state', async (route) => {
+        if (held === null) {
+            held = route;
+            return;
+        }
+        await route.fulfill({ json: at(5000, { generation: 8 }) });
+    });
+    await expect.poll(painted).toBe(5000);
+    await held.fulfill({ json: at(2000009000) });
+    await new Promise((resolve) => { setTimeout(resolve, 60); });
+    expect(await painted()).toBe(5000);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('fields the contract does not name are never shown', async ({ page }) => {
     const state = states.question(TEXTS.word, 'half', { note: 'secret-note' });
     state.left.name = 'secret-name';
@@ -415,7 +632,7 @@ test('the time to think runs over the whole question in a bar that can be seen',
 
 test('the viewer is invited to think until the first robot has answered', async ({ page }) => {
     const note = page.locator('[data-text="note"]');
-    for (const [step, wanted] of [['reading', words.uz.reading], ['thinking', words.uz.reading], ['half', "Donishmand hali o'ylayapti"], ['answered', '']]) {
+    for (const [step, wanted] of [['reading', words.uz.reading], ['thinking', words.uz.reading], ['half', "DonishmandBOT hali o'ylayapti"], ['answered', '']]) {
         await show(page, states.question(TEXTS.word, step));
         await expect(note).toHaveText(wanted);
     }
@@ -493,6 +710,18 @@ test('a match tells why it ended and when its last question comes', async ({ pag
     }
 });
 
+test('a finished group tells how equal places were decided', async ({ page }) => {
+    const notes = page.locator('.group-note');
+    for (const [name, wanted] of [['level', [words.uz.levelNote, '']], ['levelFirst', [words.uz.levelNote, '']], ['start', []], ['groups', []], ['halves', []], ['final', []]]) {
+        await show(page, states.table(name));
+        await expect(notes, name).toHaveText(wanted);
+    }
+    const open = structuredClone(states.TABLES.level);
+    open.groups[0].rows.forEach((row) => { row.played = 2; });
+    await show(page, states.table('level', { table: open }));
+    await expect(notes).toHaveText([]);
+});
+
 test('the closing sets off the row of the champion, whoever leads the month', async ({ page }) => {
     const marked = () => page.locator('.month-row').evaluateAll((rows) => rows.filter((row) => getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)').map((row) => row.querySelector('.who-name').textContent));
     for (const [champion, finalist] of [['swift', 'sage'], ['stubborn', 'swift'], ['lucky', 'sage']]) {
@@ -508,7 +737,7 @@ test('the points of an answer are explained at each desk', async ({ page }) => {
     await show(page, states.answer(TEXTS.word, 'both'));
     await expect(desk('left').locator('.desk-gain:visible')).toHaveText([/To'g'ri\+2/]);
     await expect(desk('right').locator('.desk-gain:visible')).toHaveText([/To'g'ri\+2/, /Tezroq\+1/]);
-    await expect(page.locator('[data-text="note"]')).toHaveText("Ikkalasi ham topdi. Shoshqaloq tezroq edi: +1 ball");
+    await expect(page.locator('[data-text="note"]')).toHaveText("Ikkalasi ham topdi. ShoshqaloqBOT tezroq edi: +1 ball");
     await show(page, states.answer(TEXTS.word, 'left'));
     await expect(desk('right').locator('.desk-gain:visible')).toHaveText([/Xato0/]);
 });

@@ -14,7 +14,7 @@ const NUDGE = [{ transform: 'none' }, { transform: 'translateY(-16px)' }, { tran
 const PULSE = [{ transform: 'none' }, { transform: 'scale(1.16)' }, { transform: 'none' }];
 
 export function createMatch(root, parts) {
-    const { part, text, write, writeFit, who, robot, fill, rise, grow, move } = parts;
+    const { part, text, write, writeFit, writeAbout, who, robot, fill, rise, grow, move } = parts;
     const run = part('run');
     const wheels = SIDES.map((side) => part(`wheel-${side}`));
     const desks = Object.fromEntries(SIDES.map((side) => [side, root.querySelector(`[data-desk="${side}"]`)]));
@@ -36,8 +36,6 @@ export function createMatch(root, parts) {
     part('confetti').append(...confetti);
 
     let common = 0;
-
-    const nameOf = (side, words) => words.characters[side.key].name;
 
     function drawPlayers(state, words) {
         for (const side of SIDES) {
@@ -72,19 +70,19 @@ export function createMatch(root, parts) {
         if (scene === 'question') {
             const waiting = [left, right].filter((side) => !side.answered);
             if (waiting.length === 2) {
-                return words.reading;
+                return [words.reading];
             }
-            return waiting.length === 1 ? translate(words.stillThinks, { name: nameOf(waiting[0], words) }) : '';
+            return waiting.length === 1 ? [words.stillThinks, waiting[0].key] : [''];
         }
         const best = [left, right].filter((side) => side.right);
         if (best.length === 0) {
-            return words.noneRight;
+            return [words.noneRight];
         }
         if (best.length === 1) {
-            return translate(words.oneRight, { name: nameOf(best[0], words) });
+            return [words.oneRight, best[0].key];
         }
         const faster = best.find((side) => side.gained === 3);
-        return faster ? translate(words.bothRightFaster, { name: nameOf(faster, words) }) : words.bothRight;
+        return faster ? [words.bothRightFaster, faster.key] : [words.bothRight];
     }
 
     function fitAnswer({ label, box }, largest) {
@@ -199,7 +197,8 @@ export function createMatch(root, parts) {
             }
         }
         flag(root, 'step', scene === 'answer' ? 'answer' : question.reading ? 'reading' : 'thinking');
-        writeFit('note', noteOf(state, words), 46, 32);
+        const [sentence, about = ''] = noteOf(state, words);
+        writeAbout('note', sentence, about, words, 46, 32);
         fill('question', scene === 'question' ? 1 - moment / length : 0);
         drawAnswers(state, words);
         for (const side of SIDES) {

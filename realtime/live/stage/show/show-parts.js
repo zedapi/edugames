@@ -65,10 +65,11 @@ export function shrink(node, box, largest, smallest) {
     return size;
 }
 
+const nameAndBadge = () => [element('span', 'who-name'), element('b', 'bot', symbol('bot', 'bot-icon', 34), element('span', 'bot-word'))];
+
 export function fillWho(node, key, words) {
     if (!node.firstChild) {
-        const badge = element('b', 'bot', symbol('bot', 'bot-icon', 34), element('span', 'bot-word'));
-        node.append(element('span', 'who-name'), badge);
+        node.append(...nameAndBadge());
     }
     const [name, badge] = node.children;
     put(badge.lastChild, words.bot);
@@ -115,6 +116,21 @@ export function createParts(root) {
                 shrink(node, node, largest, smallest);
             }
             return changed;
+        },
+        writeAbout(name, sentence, key, words, largest, smallest) {
+            const node = text(name);
+            if (!flag(node, 'about', [sentence, key, words.bot].join('/'))) {
+                return;
+            }
+            const [before, after] = sentence.split(':name');
+            node.replaceChildren(before);
+            if (key) {
+                const [own, badge] = nameAndBadge();
+                put(own, words.characters[key].name);
+                put(badge.lastChild, words.bot);
+                node.append(own, badge, after);
+            }
+            shrink(node, node, largest, smallest);
         },
         who(name, key, words) {
             root.querySelectorAll(`[data-who="${name}"]`).forEach((node) => fillWho(node, key, words));

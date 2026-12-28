@@ -81,6 +81,7 @@
   "next": "Nächstes Spiel",
   "difference": "Diff.",
   "points": "Punkte",
+  "levelNote": "Punkte und Differenz gleich: Es zählt die Summe aller Spielpunkte, dann das Los",
   "invite": "Schlägt Ihre Klasse die Bots?",
   "scan": "Mit der Handykamera scannen",
   "finished": "Das Turnier ist beendet",
