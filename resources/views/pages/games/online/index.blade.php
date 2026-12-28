@@ -93,15 +93,18 @@
                                     @if ($notice !== '') aria-invalid="true" @endif
                                 >
                                 <p class="og-code__error" id="onlineCodeNotice" role="alert" data-code-error data-invalid="{{ __('online-game.errors.room_code_invalid') }}" @if ($notice === '') hidden @endif>{{ $notice }}</p>
-                                <button type="submit" class="og-button og-button--outline">
-                                    <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
-                                    <span>{{ $text('join') }}</span>
-                                </button>
+                                <div class="og-code__row">
+                                    <button type="submit" class="og-button og-button--outline">
+                                        <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
+                                        <span>{{ $text('join') }}</span>
+                                    </button>
+                                    <button type="button" class="og-button og-button--quiet" aria-label="{{ $text('scan') }}" data-scan-open hidden>
+                                        <x-menu.icon name="qr-code" class="h-4 w-4" aria-hidden="true" />
+                                        <span class="sm:hidden">{{ $text('scan_short') }}</span>
+                                        <span class="hidden sm:inline">{{ $text('scan') }}</span>
+                                    </button>
+                                </div>
                             </form>
-                            <button type="button" class="og-button og-button--quiet" data-scan-open hidden>
-                                <x-menu.icon name="qr-code" class="h-4 w-4" aria-hidden="true" />
-                                <span>{{ $text('scan') }}</span>
-                            </button>
                         </div>
                     </section>
 

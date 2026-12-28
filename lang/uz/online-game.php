@@ -281,7 +281,7 @@ return [
     'screens' => [
         'entry' => [
             'title' => 'Onlayn arqon tortish',
-            'subtitle' => 'Ikki o\'yinchi ikki qurilmada savollarga javob beradi, to\'g\'ri javob arqonni tortadi.',
+            'subtitle' => 'Ikki o\'yinchi, ikki qurilma. To\'g\'ri javob arqonni tortadi.',
             'new_title' => 'Yangi o\'yin ochish',
             'new_text' => 'Savollarni tanlang, 6 xonali kod oling va raqibingizni chaqiring. Yolg\'iz bo\'lsangiz bot bilan o\'ynang.',
             'create' => 'O\'yin ochish',
@@ -291,6 +291,7 @@ return [
             'code_label' => 'O\'yin kodi',
             'join' => 'O\'yinga kirish',
             'scan' => 'QR kodni skanerlash',
+            'scan_short' => 'QR kod',
             'open_room' => 'Sizda ochiq o\'yin bor: :code',
             'open_return' => 'Qaytish',
             'open_close' => 'Yopish',

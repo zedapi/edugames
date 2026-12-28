@@ -281,7 +281,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
     'screens' => [
         'entry' => [
             'title' => 'Tauziehen online',
-            'subtitle' => 'Zwei Spieler beantworten Fragen auf zwei Geräten, eine richtige Antwort zieht am Seil.',
+            'subtitle' => 'Zwei Spieler, zwei Geräte. Richtige Antworten ziehen am Seil.',
             'new_title' => 'Neues Spiel erstellen',
             'new_text' => 'Wählen Sie die Fragen, erhalten Sie einen 6-stelligen Code und laden Sie Ihren Gegner ein. Allein spielen Sie gegen einen Bot.',
             'create' => 'Spiel erstellen',
@@ -289,8 +289,9 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'code_title' => 'Mit Code beitreten',
             'code_text' => 'Geben Sie den 6-stelligen Code vom Bildschirm Ihres Gegners ein.',
             'code_label' => 'Spielcode',
-            'join' => 'Dem Spiel beitreten',
+            'join' => 'Beitreten',
             'scan' => 'QR-Code scannen',
+            'scan_short' => 'QR-Code',
             'open_room' => 'Sie haben ein offenes Spiel: :code',
             'open_return' => 'Zurückkehren',
             'open_close' => 'Schließen',

@@ -281,7 +281,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
     'screens' => [
         'entry' => [
             'title' => 'Перетягивание каната онлайн',
-            'subtitle' => 'Два игрока отвечают на вопросы на двух устройствах, верный ответ тянет канат.',
+            'subtitle' => 'Два игрока, два устройства. Верный ответ тянет канат.',
             'new_title' => 'Создать новую игру',
             'new_text' => 'Выберите вопросы, получите код из 6 цифр и позовите соперника. Если вы один, сыграйте с ботом.',
             'create' => 'Создать игру',
@@ -291,6 +291,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'code_label' => 'Код игры',
             'join' => 'Войти в игру',
             'scan' => 'Сканировать QR-код',
+            'scan_short' => 'QR-код',
             'open_room' => 'У вас есть открытая игра: :code',
             'open_return' => 'Вернуться',
             'open_close' => 'Закрыть',

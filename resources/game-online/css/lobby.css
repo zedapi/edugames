@@ -13,8 +13,7 @@
 }
 
 .og-panel__art {
-    height: 7.5rem;
-    order: 1;
+    height: 6.5rem;
 }
 
 .og-panel__art .og-arena {
@@ -49,6 +48,22 @@
 .og-code {
     display: grid;
     gap: 0.5rem;
+}
+
+.og-code__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.og-code__row [type="submit"] {
+    flex: 1 1 auto;
+}
+
+.og-code__row [data-scan-open] {
+    flex: 0 0 auto;
+    margin-inline: auto;
+    padding-inline: 0.75rem;
 }
 
 .og-code__field {
@@ -329,6 +344,18 @@
 }
 
 @media (max-width: 639.98px) {
+    .og-entry .dashboard-surface-body {
+        padding-block: 0.5rem;
+    }
+
+    .og-entry__panels {
+        gap: 0.5rem;
+    }
+
+    .og-panel__body {
+        padding-block: 0.5rem 0.75rem;
+    }
+
     .og-panel--new .og-panel__text {
         order: 1;
     }
@@ -358,7 +385,6 @@
     .og-panel__art {
         height: auto;
         aspect-ratio: 9 / 4;
-        order: 0;
     }
 
     .og-panel__body {
@@ -368,6 +394,15 @@
 
     .og-code {
         gap: 0.75rem;
+    }
+
+    .og-code__row {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .og-code__row [data-scan-open] {
+        margin-inline: 0;
     }
 
     .og-code__field {

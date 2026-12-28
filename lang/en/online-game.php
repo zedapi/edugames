@@ -291,7 +291,7 @@ return [
     'screens' => [
         'entry' => [
             'title' => 'Online tug of war',
-            'subtitle' => 'Two players answer questions on two devices, and a right answer pulls the rope.',
+            'subtitle' => 'Two players, two devices. A right answer pulls the rope.',
             'new_title' => 'Create a new game',
             'new_text' => 'Choose the questions, get a 6-digit code and invite your opponent. On your own, play against a bot.',
             'create' => 'Create game',
@@ -301,6 +301,7 @@ return [
             'code_label' => 'Game code',
             'join' => 'Join the game',
             'scan' => 'Scan a QR code',
+            'scan_short' => 'QR code',
             'open_room' => 'You have an open game: :code',
             'open_return' => 'Go back to it',
             'open_close' => 'Close',
