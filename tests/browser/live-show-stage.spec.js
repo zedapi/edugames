@@ -311,6 +311,7 @@ const REFUSED = {
     'a reading time longer than the question': change(states.question(TEXTS.word, 'reading'), (state) => { state.question.readingMs = state.length + 1; }),
     'a question still being read after its time': change(states.question(TEXTS.word, 'reading'), (state) => { state.moment = state.question.readingMs; }),
     'a question read before its time is over': change(states.question(TEXTS.word, 'half'), (state) => { state.moment = state.question.readingMs - 1; }),
+    'an answer that is still being read': change(states.answer(TEXTS.word, 'both'), (state) => { state.question.reading = true; }),
     'an answer without a reading time': change(states.answer(TEXTS.word, 'both'), (state) => { state.question.readingMs = null; }),
     'a result without a winner': change(states.result('left', [9, 7]), (state) => { state.winner = null; }),
     'a table without rows': change(states.table('groups'), (state) => { state.table.groups[0].rows = []; }),

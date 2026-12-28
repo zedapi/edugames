@@ -6,24 +6,49 @@ const path = require("node:path");
 const { loadShow } = require("../../../live/show/index.cjs");
 const { startSupervisor } = require("../../../live/supervisor.cjs");
 const { createFakeLaravel } = require("./fake-laravel.cjs");
+const { loadEffects } = require("../../../live/tape.cjs");
+const { changeNear, codedFrames, flashesAfter, readRecording, soundNear } = require("./show-recording.cjs");
 const { signedCall } = require("./signed-call.cjs");
 
 const SECRET = "fixture-secret-not-real-0123456789";
 const KEY = "fixture-key-0000-1111";
 const USAGE =
-  "Manual tool, not a test: LIVE_CHROMIUM_PATH=/path/to/chrome node show-run.cjs <empty scratch directory> [match | end | cpu ...]\n";
+  "Manual tool, not a test: LIVE_CHROMIUM_PATH=/path/to/chrome node show-run.cjs <empty scratch directory> [match | end | whole | cpu ...]\n";
 const scratch = process.argv[2];
 const parts = process.argv.slice(3);
 const ORDER = JSON.parse(fs.readFileSync(path.join(__dirname, "show/order.json"), "utf8"));
-const GRAYS = { opening: 80, pair: 100, question: 60, answer: 220, result: 160, table: 130, closing: 190 };
-const SCENES_OF_EFFECTS = { start: "question", right: "answer", wrong: "answer", winner: "result" };
-const RATE = 44100;
-const SILENT = 60;
 const QUARTER_HOUR = 900000;
 const lines = [];
+const writes = [];
 const show = loadShow();
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const note = (name, value) => process.stdout.write(name + " " + JSON.stringify(value) + "\n");
+
+function spawn(command, args, options) {
+  const child = childProcess.spawn(command, args, options);
+  if (command === "ffmpeg" && args.includes("pipe:4")) {
+    const write = child.stdin.write.bind(child.stdin);
+    let card = null;
+    writes.length = 0;
+    child.stdin.write = (bytes, done) => {
+      card = card || bytes;
+      writes.push({ at: Date.now(), card: bytes === card });
+      return write(bytes, done);
+    };
+  }
+  return child;
+}
+
+function memory() {
+  const kilobytes = Array.from(usage().keys()).map((pid) => {
+    try {
+      return Number(fs.readFileSync("/proc/" + pid + "/smaps_rollup", "utf8").match(/^Pss:\s+(\d+)/m)[1]);
+    } catch (_) {
+      return 0;
+    }
+  });
+  return Math.round(kilobytes.reduce((sum, value) => sum + value, 0) / 1024);
+}
 
 async function until(check, limit = 30000) {
   const deadline = Date.now() + limit;
@@ -73,44 +98,49 @@ async function measureUsage(ms) {
   return Object.fromEntries(Object.entries(totals).map(([name, cores]) => [name, Number(cores.toFixed(3))]));
 }
 
-function readRecording(file) {
-  const run = (command, args) => childProcess.execFileSync(command, args, { maxBuffer: 2 ** 30 });
-  const probe = (stream) => {
-    const args = ["-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0", file];
-    return run("ffprobe", args).toString().trim().split("\n").map(Number.parseFloat).sort((left, right) => left - right);
-  };
-  const lumas = run("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v", "-vf", "crop=16:16:1672:292,scale=1:1,format=gray", "-vsync", "passthrough", "-f", "rawvideo", "pipe:1"]);
-  const sound = run("ffmpeg", ["-v", "error", "-i", file, "-map", "0:a", "-ac", "2", "-f", "s16le", "pipe:1"]);
-  const [pictures, voices] = [probe("v"), probe("a")];
-  const sceneOf = (luma) => Object.keys(GRAYS).find((name) => Math.abs(GRAYS[name] - luma) < 5) || "card";
-  return { scenes: Array.from(lumas, sceneOf), pictures, sound, voicesFrom: voices[0] };
+function summary(values) {
+  const sorted = values.slice().sort((left, right) => left - right);
+  const at = (share) => Number(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))].toFixed(2));
+  return { least: at(0), middle: at(0.5), p95: at(0.95), most: at(1) };
 }
 
-function onsets({ sound, voicesFrom }) {
-  const found = [];
-  let quiet = 0;
-  for (let at = 0; at + 3 < sound.length; at += 4) {
-    const loud = Math.max(Math.abs(sound.readInt16LE(at)), Math.abs(sound.readInt16LE(at + 2))) > SILENT;
-    if (loud && quiet > RATE / 5) found.push(voicesFrom + at / 4 / RATE);
-    quiet = loud ? 0 : quiet + 1;
+async function judge({ recording, written }, { cues, endsAt, sceneAt }, start, until = start + endsAt) {
+  const clips = await loadEffects({ spawn: childProcess.spawn, directory: path.join(__dirname, "../../../live/sound"), log: { event: note } });
+  const frameAt = (ms) => written.findIndex(({ at }) => at >= start + ms);
+  const heard = cues
+    .filter(({ at }) => start + at < until - 1000)
+    .map((cue) => ({ ...cue, frame: frameAt(cue.at) }))
+    .filter(({ frame }) => frame > 30 && written.slice(frame - 30, frame + 30).length === 60)
+    .filter(({ frame }) => written.slice(frame - 30, frame + 30).every(({ card }) => !card))
+    .map(({ at, frame, name }) => {
+      const change = changeNear(recording, frame);
+      const sound = soundNear(recording, clips[name], recording.pictures[change.frame]);
+      return { name, at, pictureAfterMs: written[change.frame].at - start - at, ...sound };
+    });
+  const effects = {};
+  for (const name of Object.keys(clips)) {
+    const own = heard.filter((effect) => effect.name === name);
+    if (!own.length) continue;
+    effects[name] = { count: own.length, soundAfterPictureMs: summary(own.map(({ afterMs }) => afterMs)), leastMatch: summary(own.map(({ match }) => match)).least };
   }
-  return found;
-}
-
-function changesOf({ scenes, pictures }) {
-  return scenes.flatMap((name, index) => (index && scenes[index - 1] !== name ? [{ name, at: pictures[index] }] : []));
-}
-
-function compare(recording, cues, start, openedAt) {
-  const changes = changesOf(recording).filter(({ name }) => name !== "card");
-  const heard = onsets(recording);
-  return cues.flatMap(({ at, name }) => {
-    const about = (start + at - openedAt) / 1000;
-    const picture = changes.find((change) => change.name === SCENES_OF_EFFECTS[name] && Math.abs(change.at - about) < 1);
-    if (!picture) return [];
-    const sound = heard.find((moment) => Math.abs(moment - picture.at) < 0.4);
-    return [{ name, pictureS: Number(picture.at.toFixed(2)), soundAfterMs: sound === undefined ? null : Math.round((sound - picture.at) * 1000) }];
-  });
+  const scenes = [];
+  for (let at = 0; at < endsAt; at += sceneAt(at).length) scenes.push({ at, name: sceneAt(at).scene });
+  const changes = scenes
+    .filter(({ at }) => start + at < until - 1000)
+    .map(({ at, name }) => ({ name, frame: frameAt(at) }))
+    .filter(({ frame }) => frame > 1 && written[frame - 1].at < written[frame].at && !written.slice(frame - 1, frame + 27).some(({ card }) => card))
+    .map(({ name, frame }) => ({ name, ...changeNear(recording, frame) }));
+  return {
+    effects,
+    pictureAfterMomentMs: heard.length ? summary(heard.map(({ pictureAfterMs }) => pictureAfterMs)) : null,
+    scenes: Array.from(new Set(changes.map(({ name }) => name))),
+    changes: changes.length,
+    smallestChange: Number(Math.min(...changes.map(({ size }) => size)).toFixed(1)),
+    oldSceneAgain: changes.reduce((sum, change) => sum + flashesAfter(recording, change), 0),
+    framesWithCode: codedFrames(recording),
+    frames: [written.length, recording.pictures.length],
+    cards: written.reduce((all, { card }, index) => (card && (!index || !written[index - 1].card) ? all.concat([[index, 1]]) : (card && (all.at(-1)[1] += 1), all)), []),
+  };
 }
 
 async function main() {
@@ -133,6 +163,7 @@ async function main() {
       LIVE_TEST_NO_SANDBOX: "1",
     },
     stageDir,
+    spawn,
     write: (line) => lines.push(line),
   });
   process.on("exit", () => supervisor.kill());
@@ -156,7 +187,7 @@ async function main() {
     const own = reports.filter((row) => row.session_id === session);
     const kept = path.join(scratch, name + ".flv");
     fs.copyFileSync(output, kept);
-    return { reason: own.at(-1).reason, first: own.find((row) => row.first_frame_at).first_frame_at, own, recording: readRecording(kept) };
+    return { reason: own.at(-1).reason, first: own.find((row) => row.first_frame_at).first_frame_at, own, recording: readRecording(kept), written: writes.slice() };
   };
   const stateOf = async () => (await signedCall(control, { secret: SECRET, path: "/state" })).json();
 
@@ -175,32 +206,62 @@ async function main() {
     const quiet = await command({ sound: { music: false, effects: false } });
     await wait(3000);
     const switched = reports.at(-1).sound;
-    await command({ desired: "off", picture_revision: 4 });
-    const { reason, recording, own } = await finish("match");
-    const opened = start + result - 1000 * changesOf(recording).find(({ name }) => name === "result").at;
-    const scenes = changesOf(recording).map(({ name }) => name);
-    note("effects", compare(recording, programme.cues, start, opened));
+    const hidden = await command({ hidden: true, picture_revision: 4 });
+    await wait(4000);
+    const shown = await command({ hidden: false, picture_revision: 5 });
+    await wait(3000);
+    const stoppedAt = Date.now();
+    await command({ desired: "off", picture_revision: 6 });
+    const run = await finish("match");
     note("match", {
-      reason,
-      scenes,
-      cardsBeforeStop: scenes.slice(0, scenes.lastIndexOf("question")).includes("card"),
+      reason: run.reason,
+      ...(await judge(run, programme, start, stoppedAt)),
       music: [music.status, music.shown],
       quiet: [quiet.status, quiet.shown],
       switched,
-      longestPlan: Math.max(...own.map((row) => JSON.stringify(row.show).length)),
+      hidden: [hidden.status, hidden.shown, hidden.sound],
+      shown: [shown.status, shown.shown],
+      stopAtFrame: run.written.findIndex(({ at }) => at >= stoppedAt),
     });
   }
   if (has("end")) {
     const ends = Date.now() + 16000;
     await begin({ ends_at: ends, sound: { music: true, effects: true }, show: { ...ORDER.show, first_frame_at: null, plan: null } });
-    const { reason, first, own, recording } = await finish("end");
-    const { scenes } = recording;
+    const run = await finish("end");
     note("end", {
-      reason,
-      scenes: changesOf(recording).map(({ name }) => name),
-      lastPicture: scenes.at(-1),
-      closedAfterEndMs: Math.round(first - ends + (recording.pictures.at(-1) - recording.pictures[0]) * 1000),
-      plan: own.find((row) => row.show.plan).show.plan,
+      reason: run.reason,
+      frames: [run.written.length, run.recording.pictures.length],
+      cardsAfterStart: run.written.slice(run.written.findIndex(({ card }) => !card)).filter(({ card }) => card).length,
+      framesWithCode: codedFrames(run.recording),
+      closedAfterEndMs: run.written.at(-1).at - ends,
+      plan: run.own.find((row) => row.show.plan).show.plan,
+    });
+  }
+  if (parts.includes("whole")) {
+    const { seed, points, cursor } = ORDER.show;
+    await begin({ ends_at: Date.now() + QUARTER_HOUR, sound: { music: true, effects: true }, show: { seed, points, cursor, first_frame_at: null, plan: null } });
+    const start = Math.floor(reports.find((row) => row.session_id === session && row.first_frame_at).first_frame_at / 1000) * 1000;
+    const { ends_at: ends } = laravel.session();
+    laravel.set({ ...laravel.session(), show: { ...laravel.session().show, first_frame_at: start, plan: show.version("uz") } });
+    const programme = show.programme({ seed, points, cursor, locale: "uz", left: ends - start });
+    note("programme", { start, endsAt: programme.endsAt, plan: programme.plan });
+    const [cores, megabytes] = [[], []];
+    while (laravel.session() !== null) {
+      cores.push((await measureUsage(1000)).total);
+      if (cores.length % 10 === 0) megabytes.push(memory());
+    }
+    const run = await finish("whole");
+    const live = run.own.filter((row) => row.phase === "live").slice(3);
+    note("whole", {
+      reason: run.reason,
+      ...(await judge(run, programme, start)),
+      cores: summary(cores),
+      megabytes: summary(megabytes),
+      dropped: Math.max(...live.map((row) => row.encoder.dropped)),
+      speed: summary(live.map((row) => row.encoder.speed)),
+      fps: summary(live.map((row) => row.encoder.fps)),
+      restarts: run.own.at(-1).restarts,
+      closedAfterEndMs: run.written.at(-1).at - start - programme.endsAt,
     });
   }
   if (has("cpu")) {
