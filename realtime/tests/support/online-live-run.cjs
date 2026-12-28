@@ -153,7 +153,7 @@ async function startGame(t, options = {}) {
 
   function open(namespace, auth) {
     const client = openClient("http://127.0.0.1:" + port + namespace, {
-      auth,
+      auth: { proto: 2, ...auth },
       transports: ["websocket"],
       reconnection: false,
       forceNew: true,
@@ -207,8 +207,9 @@ async function startGame(t, options = {}) {
       return { status: reply.status, signed, text: reply.text, body: signed ? JSON.parse(reply.text) : null };
     },
     raw: (requestOptions, body) => rawRequest(port, requestOptions, body),
-    async player(claims) {
-      const client = open("/", { token: mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims }) });
+    async player(claims, roomCode) {
+      const token = mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims });
+      const client = open("/", roomCode ? { token, roomCode } : { token });
       if ((await client.settled) !== "connected") throw new Error("a player was refused");
       return client;
     },
@@ -249,15 +250,15 @@ async function startGame(t, options = {}) {
 
 function hasNewQuestion(player) {
   const question = player.last("game:question");
-  return Boolean(question) && !question.exhausted && question.seq !== player.answered;
+  return Boolean(question) && !question.exhausted && question.matchId + ":" + question.seq !== player.answered;
 }
 
 async function answer(player, right) {
   await until(() => hasNewQuestion(player), "a question");
-  const { seq, options } = player.last("game:question");
+  const { matchId, seq, options } = player.last("game:question");
   const optionIndex = options.findIndex((option) => option.startsWith("right") === right);
-  player.answered = seq;
-  const reply = await player.ask("game:answer", { seq, optionIndex });
+  player.answered = matchId + ":" + seq;
+  const reply = await player.ask("game:answer", { matchId, seq, optionIndex });
   if (!reply.ok) throw new Error("answer refused: " + reply.error);
 }
 
@@ -270,11 +271,11 @@ async function win(player) {
   }
 }
 
-const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt"];
+const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt", "serverNow", "startsAt", "endsAt", "nextAt", "pausedUntil", "matchId"];
 
 function transcript(client) {
   return client.events
-    .filter(([name]) => name !== "session:ready" && name !== "game:tick")
+    .filter(([name]) => !["session:ready", "game:tick"].includes(name))
     .map((event) => JSON.parse(JSON.stringify(event, (key, value) => (TIMES.includes(key) ? 0 : value))));
 }
 
@@ -291,6 +292,7 @@ async function watchedMatch(game, putOnAir) {
   if (!joined.ok) throw new Error("watching refused: " + joined.error);
   await answer(guest, true);
   await answer(guest, false);
+  await until(() => hasNewQuestion(guest), "the next question of the guest");
   await answer(host, false);
   await win(host);
   await host.ask("room:rematch");

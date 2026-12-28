@@ -5,6 +5,7 @@ const test = require("node:test");
 const { loadGameServer } = require("./support/game-server-harness.cjs");
 
 const GRACE_SEC = 45;
+const COUNTDOWN_SEC = 3;
 const otherSide = { host: "guest", guest: "host" };
 
 const identities = {
@@ -18,7 +19,7 @@ async function startedMatch(harness, opponentType = "human") {
     mode: "math",
     visibility: "private",
     teamName: "Host",
-    timeLimitSec: 0,
+    timeLimitSec: 600,
     math: { operations: ["+"], difficulty: "1" },
     opponentType,
     bot: opponentType === "bot" ? { difficulty: "2" } : undefined,
@@ -28,7 +29,7 @@ async function startedMatch(harness, opponentType = "human") {
     clients.guest = harness.connect(identities.guest);
     assert.equal((await clients.guest.call("room:join", { code: created.code, teamName: "Guest" })).ok, true);
   }
-  assert.equal((await clients.host.call("room:start", {})).ok, true);
+  if (opponentType === "human") assert.equal((await clients.host.call("room:start", {})).ok, true);
   await harness.settle();
 
   const sentToRoom = (event) =>
@@ -87,12 +88,13 @@ function assertUnfinished(match) {
 async function spendPause(match, side, seconds) {
   let left = seconds;
   while (left > 0) {
-    const part = Math.min(left, GRACE_SEC - 5);
+    let part = Math.min(left - COUNTDOWN_SEC, GRACE_SEC - 5);
+    const rest = left - part - COUNTDOWN_SEC;
+    if (rest > 0 && rest <= COUNTDOWN_SEC) part -= COUNTDOWN_SEC + 1;
     match.drop(side);
     match.pass(part);
     match.back(side);
-    assert.equal((await match.call("host", "room:resume")).ok, true);
-    left -= part;
+    left -= part + COUNTDOWN_SEC;
   }
 }
 
@@ -314,7 +316,6 @@ test("a player whose pause budget is gone is shown as absent and loses to an opp
     match.pass(4);
     harness.advance(1000);
     match.back("guest");
-    assert.equal((await match.call("host", "room:resume")).ok, true);
     assert.equal(match.state().status, "active");
     match.drop("host");
     match.pass(10);
@@ -326,28 +327,22 @@ test("a player whose pause budget is gone is shown as absent and loses to an opp
     assertWonBy(match, "host");
   }));
 
-test("a drop during the return countdown does not restart the match first", () =>
+test("a drop during the return countdown pauses again without opening play", () =>
   withMatch(async (match, harness) => {
     await spendPause(match, "host", 100);
     match.drop("host");
     match.pass(10);
     match.back("host");
-    match.pass(24);
-    harness.advance(1000);
+    match.pass(1);
     const from = harness.emitted.length;
     match.drop("guest");
     assertUndecided(match);
-    assert.equal(harness.emitted.slice(from).some((entry) => entry.payload && entry.payload.status === "active"), false);
+    match.pass(5);
+    assert.equal(harness.emitted.slice(from).some((entry) => entry.event === "game:question"), false);
   }));
 
-test("a guest with no countdown left who returns in time wins over a late host without resuming the match", () =>
+test("a guest who returns in time wins over a late host without resuming the match", () =>
   withMatch(async (match, harness) => {
-    for (let countdown = 0; countdown < 3; countdown += 1) {
-      match.drop("guest");
-      match.pass(1);
-      match.back("guest");
-      match.pass(45);
-    }
     match.drop("host");
     match.pass(15);
     match.drop("guest");

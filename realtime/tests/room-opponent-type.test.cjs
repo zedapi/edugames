@@ -50,9 +50,6 @@ async function startedByInvite(harness) {
 async function startedAgainstBot(harness) {
   const { host } = await waitingRoom(harness, { opponentType: "bot" });
   await harness.settle();
-  const started = await host.call("room:start", {});
-  assert.equal(started.ok, true, started.error);
-  await harness.settle();
 
   return harness.lastRoomUpsert();
 }

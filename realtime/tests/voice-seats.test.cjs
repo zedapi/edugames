@@ -2,9 +2,10 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const { refusal: refusalOf } = require("../lib/online-match/codes.cjs");
+const SIGN_IN = refusalOf("voice_sign_in");
 const { loadGameServer, waitingRoom } = require("./support/game-server-harness.cjs");
 
-const SIGN_IN = "Ovozli aloqa uchun ikkala o'yinchi ham hisobiga kirgan bo'lishi kerak.";
 const OFFER = { data: { description: { type: "offer", sdp: "v=0" } } };
 
 async function withServer(run, options) {
@@ -44,9 +45,9 @@ test("a seat without an account keeps voice off for both players", () =>
     assert.equal(state.voiceAllowed, false);
     for (const client of [host, guest]) {
       for (const enabled of [true, false]) {
-        assert.deepEqual(await client.call("voice:toggle", { enabled }), { ok: false, error: SIGN_IN });
+        assert.deepEqual(await client.call("voice:toggle", { enabled }), SIGN_IN);
       }
-      assert.deepEqual(await client.call("voice:signal", OFFER), { ok: false, error: SIGN_IN });
+      assert.deepEqual(await client.call("voice:signal", OFFER), SIGN_IN);
     }
     assert.equal((await stateOf(host)).players.host.voiceEnabled, false);
   }));
@@ -64,7 +65,7 @@ test("voice waits for the second seat", () =>
   withServer(async (harness) => {
     const { host } = await waitingRoom(harness);
     assert.equal((await stateOf(host)).voiceAllowed, false);
-    assert.deepEqual(await host.call("voice:toggle", { enabled: true }), { ok: false, error: SIGN_IN });
+    assert.deepEqual(await host.call("voice:toggle", { enabled: true }), SIGN_IN);
   }));
 
 test("voice follows the guest seat while players come and go", () =>
@@ -114,7 +115,7 @@ test("a public room stays without voice for signed-in players", () =>
     assert.equal(created.visibility, "public");
     await join(harness, created.code, { uid: 9 });
     assert.equal((await stateOf(host)).voiceAllowed, false);
-    const refusal = { ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." };
+    const refusal = require("../lib/online-match/codes.cjs").refusal("voice_disabled_public");
     assert.deepEqual(await host.call("voice:toggle", { enabled: true }), refusal);
     assert.deepEqual(await host.call("voice:signal", OFFER), refusal);
   }, { env: { GAME_ONLINE_PUBLIC_ROOMS_ENABLED: "1" } }));
