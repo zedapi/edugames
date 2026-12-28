@@ -5,8 +5,21 @@ const path = require("path");
 
 const DEFAULT_PATH = path.resolve(__dirname, "../../resources/data/bad_words.json");
 
+const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F]+/gu;
+const VARIATION = /[\uFE00-\uFE0F\u180B-\u180F\u{E0100}-\u{E01EF}]+/gu;
+
+function cleanName(value) {
+  return String(value == null ? "" : value)
+    .replace(/[\t\n\v\f\r]+/g, " ")
+    .split("\u00B4")
+    .map((part) => part.normalize("NFKC"))
+    .join("\u00B4")
+    .replace(INVISIBLE, "");
+}
+
 function normalizeForFilter(value) {
-  const spaced = String(value == null ? "" : value)
+  const spaced = cleanName(value)
+    .replace(VARIATION, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
@@ -60,4 +73,4 @@ function containsBadWord(name, entries) {
   });
 }
 
-module.exports = { DEFAULT_PATH, loadBadWords, cachedBadWords, containsBadWord };
+module.exports = { DEFAULT_PATH, loadBadWords, cachedBadWords, cleanName, containsBadWord };

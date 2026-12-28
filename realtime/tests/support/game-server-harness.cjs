@@ -279,6 +279,7 @@ function loadGameServer(options = {}) {
       if (handler) handler();
     };
     socket.data.identityId = identityId;
+    socket.silent = identity.muted === true;
     sockets.set(id, socket);
     connectionHandler(socket);
 
@@ -295,6 +296,9 @@ function loadGameServer(options = {}) {
         return sent;
       },
       drop: leave,
+      vanish() {
+        sockets.delete(id);
+      },
       mute() {
         socket.silent = true;
       },
