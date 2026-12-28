@@ -33,6 +33,7 @@
     "mashqlar": { "file": "scene-thinking-v1.webp", "scene": { "type": "strip", "art": "orchard-thinking", "top": 100 }, "side": "right" },
     "oyin": { "file": "scene-tug-v1.webp", "scene": { "type": "strip", "art": "orchard-tug", "top": 100 } }
   },
+  "cover": { "file": "remainder-cover-v1.webp", "scene": { "type": "cover", "art": "orchard-thinking", "text": "17 : 5 = ?" } },
   "note": "Kitobda bo'lish `:` bilan, ko'paytirish `·` bilan yoziladi. Ekrandagi o'yinda `÷` va `×` ham uchraydi. Ma'nosi bir xil.",
   "example": {
     "task": "`17 : 5` ni bosqichma-bosqich yechamiz",

@@ -12,11 +12,12 @@ const imagesDir = path.join(root, 'public/images/maths');
 const artDir = path.join(root, 'resources/data/maths/art');
 const fontsDir = path.join(root, 'public/fonts/app-onest');
 const FONTS = { 600: 'Onest-SemiBold.woff2', 700: 'Onest-Bold.woff2' };
-const MOST_BYTES = { math: 125000, strip: 85000 };
+const MOST_BYTES = { groups: 125000, jumps: 125000, bars: 125000, strip: 85000, cover: 40000 };
 const QUALITIES = [82, 78, 74, 70, 68];
 
 export const WIDTH = 1200;
-export const HEIGHTS = { groups: 800, jumps: 800, bars: 960, strip: 540 };
+export const WIDTHS = { groups: WIDTH, jumps: WIDTH, bars: WIDTH, strip: WIDTH, cover: 640 };
+export const HEIGHTS = { groups: 800, jumps: 800, bars: 960, strip: 540, cover: 360 };
 export const SIZE = 60;
 export const COLORS = {
     main: '#2340E6',
@@ -44,6 +45,7 @@ export const AREAS = {
         'search-board': area(64, 398, 1140, 890),
     },
     strip: { 'orchard-teacher': STRIP, 'orchard-pair': STRIP, 'orchard-thinking': STRIP, 'orchard-tug': STRIP, 'orchard-quiz': STRIP },
+    cover: { 'orchard-thinking': area(268, 94, 620, 266), 'orchard-teacher': area(284, 28, 620, 332) },
 };
 const ICONS = { apple: 180 / 216, grapes: 144 / 216, pomegranate: 188 / 216 };
 
@@ -51,7 +53,7 @@ const num = (value) => Number(value.toFixed(2));
 const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const attributes = (map) => Object.entries(map).filter(([, value]) => value !== undefined).map(([key, value]) => ` ${key}="${typeof value === 'number' ? num(value) : value}"`).join('');
 const tag = (name, map) => `<${name}${attributes(map)}/>`;
-const text = (value, x, y, { role, fill = COLORS.text, weight = 600, anchor = 'middle' } = {}) => `<text${attributes({ 'data-role': role, x, y, 'text-anchor': anchor, 'font-size': SIZE, 'font-weight': weight, fill })}>${escape(value)}</text>`;
+const text = (value, x, y, { role, fill = COLORS.text, weight = 600, anchor = 'middle', size = SIZE } = {}) => `<text${attributes({ 'data-role': role, x, y, 'text-anchor': anchor, 'font-size': size, 'font-weight': weight, fill })}>${escape(value)}</text>`;
 const advance = (char) => [[/\s/, 17], [/1/, 24], [/[0-9]/, 38], [/[+]/, 36], [/[-']/, 28], [/[ijl]/, 15], [/[frt]/, 25], [/[mw]/, 52], [/[A-Z]/, 46]]
     .find(([pattern]) => pattern.test(char))?.[1] ?? 37;
 export const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + advance(char), 0) * (SIZE / 60);
@@ -281,20 +283,43 @@ function bars({ unit, step, max, bars: list, guide, compare }, board) {
     return out;
 }
 
-const SCENES = { groups, jumps, bars, strip: () => '' };
+const COVER = { size: 60, label: 32 };
+
+function cover({ text: line, chart }, board) {
+    assert((line === undefined) !== (chart === undefined), 'cover: needs a line of text or a chart');
+    const [width, height] = [board.right - board.left, board.bottom - board.top];
+    const card = tag('rect', { 'data-role': 'card', x: board.left, y: board.top, width, height, rx: 24, fill: COLORS.cream, stroke: COLORS.main, 'stroke-width': 5 });
+    if (line !== undefined) {
+        assert(widthOf(line) * (COVER.size / SIZE) <= width - 32, 'cover: the text is too long');
+        return card + text(line, board.left + width / 2, board.top + height / 2 + COVER.size * 0.36, { role: 'line', weight: 700, size: COVER.size });
+    }
+    const { step, max, values } = chart;
+    assert(whole(step, 1) && whole(max, step) && max % step === 0, 'cover: max must be a multiple of step');
+    assert(Array.isArray(values) && values.length > 0 && values.length < 6 && values.every((value) => whole(value, 0) && value <= max), 'cover: every value must lie between 0 and max');
+    const [left, right, top, bottom] = [board.left + 62, board.right - 22, board.top + 34, board.bottom - 30];
+    const y = (value) => bottom - (value / max) * (bottom - top);
+    const slot = (right - left) / values.length;
+    const lines = Array.from({ length: max / step + 1 }, (_, place) => place * step)
+        .map((value) => tag('line', { 'data-role': 'grid', 'data-value': value, x1: left, y1: y(value), x2: right, y2: y(value), stroke: COLORS.grid, 'stroke-width': 2 })).join('');
+    const labels = [0, max].map((value) => text(value, left - 12, y(value) + COVER.label * 0.36, { role: 'axis-label', anchor: 'end', size: COVER.label })).join('');
+    const columns = values.map((value, place) => column('bar', left + slot * place + slot * 0.16, y(value), slot * 0.68, bottom, { 'data-value': value, fill: COLORS.main })).join('');
+    return card + lines + labels + columns + tag('path', { 'data-role': 'axis', d: `M${left} ${top - 8}V${bottom}H${right}`, fill: 'none', stroke: COLORS.axis, 'stroke-width': 4 });
+}
+
+const SCENES = { groups, jumps, bars, strip: () => '', cover };
 
 export function svg(scene) {
     assert(Object.hasOwn(SCENES, scene?.type), `unknown scene type ${scene?.type}`);
     assert(Object.hasOwn(AREAS[scene.type], scene.art), `${scene.type}: unknown art ${scene.art}`);
-    const height = HEIGHTS[scene.type];
+    const [width, height] = [WIDTHS[scene.type], HEIGHTS[scene.type]];
     const board = AREAS[scene.type][scene.art];
     let top = 0;
     if (scene.type === 'strip') {
         top = scene.top ?? board.top;
         assert(whole(top, 0) && top <= STRIP_SOURCE - height, 'strip: top leaves the art');
     }
-    const ground = picture(scene.art, { 'data-role': 'art', x: 0, y: 0 - top, width: WIDTH, height: scene.type === 'strip' ? STRIP_SOURCE : height });
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${height}" width="${WIDTH}" height="${height}">${ground}${SCENES[scene.type](scene, board)}</svg>`;
+    const ground = picture(scene.art, { 'data-role': 'art', x: 0, y: 0 - top, width, height: scene.type === 'strip' ? STRIP_SOURCE : height });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${ground}${SCENES[scene.type](scene, board)}</svg>`;
 }
 
 export function collect(documents) {
@@ -337,19 +362,20 @@ async function main() {
         return {
             name: file,
             target: path.join(imagesDir, file),
+            width: WIDTHS[scene.type],
             height: HEIGHTS[scene.type],
-            most: MOST_BYTES[scene.type === 'strip' ? 'strip' : 'math'],
+            most: MOST_BYTES[scene.type],
             markup,
             scene: sha(fontHash + markup + used.map((name) => sha(bytesOf(name))).join('')),
         };
     });
     const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : {};
-    const state = ({ name, target, height, scene }) => {
+    const state = ({ name, target, width, height, scene }) => {
         if (!manifest[name] || !existsSync(target)) {
             return 'missing';
         }
         const entry = manifest[name];
-        return entry.scene === scene && entry.width === WIDTH && entry.height === height && entry.file === sha(readFileSync(target)) ? null : 'outdated';
+        return entry.scene === scene && entry.width === width && entry.height === height && entry.file === sha(readFileSync(target)) ? null : 'outdated';
     };
 
     if (draw) {
@@ -381,7 +407,7 @@ async function main() {
                 assert(spilling.length === 0, `${picture.name}: labels spill out of their pill: ${spilling.join(', ')}`);
                 let contents;
                 for (const quality of QUALITIES) {
-                    const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: 0, y: 0, width: WIDTH, height: picture.height, scale: 1 } });
+                    const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: 0, y: 0, width: picture.width, height: picture.height, scale: 1 } });
                     contents = Buffer.from(data, 'base64');
                     if (contents.length <= picture.most) {
                         break;
@@ -389,7 +415,7 @@ async function main() {
                 }
                 assert(contents.length <= picture.most, `${picture.name} is ${contents.length} bytes`);
                 writeFileSync(picture.target, contents);
-                manifest[picture.name] = { width: WIDTH, height: picture.height, scene: picture.scene, file: sha(contents) };
+                manifest[picture.name] = { width: picture.width, height: picture.height, scene: picture.scene, file: sha(contents) };
             }
             await browser.close();
         }
