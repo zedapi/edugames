@@ -1,7 +1,7 @@
 const DEADLINE_MS = 8000;
 const badWordRequests = new Map();
 
-const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F\uFE00-\uFE0F\u180B-\u180F\u{E0100}-\u{E01EF}]+/gu;
+const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F\u17B4\u17B5\uFE00-\uFE0F\u180B-\u180F\u{E0100}-\u{E01EF}]+/gu;
 
 function normalizeForFilter(value) {
     const spaced = String(value ?? '')
