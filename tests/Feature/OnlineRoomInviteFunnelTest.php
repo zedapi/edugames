@@ -89,22 +89,22 @@ it('sends a typed code to the room without the link mark', function (): void {
         ->assertRedirect('http://localhost'.ROOM_PAGE);
 });
 
-it('sends a bad value back to the clean entry page with the message at the code field', function (string $query): void {
+it('sends a bad value back to the clean entry page with the message at the code field', function (string $query, string $code = 'room_code_invalid'): void {
     $this->get('/uz/games/online?'.$query)
         ->assertStatus(302)
         ->assertRedirect('http://localhost/uz/games/online')
-        ->assertSessionHas('online_game_notice', 'room_code_invalid');
+        ->assertSessionHas('online_game_notice', $code);
 
     $this->followingRedirects()->get('/uz/games/online?'.$query)
         ->assertOk()
         ->assertSee('id="onlineCodeNotice" role="alert"', false)
-        ->assertSee(__('online-game.errors.room_code_invalid', [], 'uz'));
+        ->assertSee(__('online-game.errors.'.$code, [], 'uz'));
 })->with([
     'five digits' => ['code=12345'],
     'seven digits' => ['room=1234567'],
     'letters' => ['code=abc123'],
-    'a short token' => ['invite=abc'],
-    'a token with other signs' => ['invite=abcdef%2F123456'],
+    'a short token' => ['invite=abc', 'invite_invalid'],
+    'a token with other signs' => ['invite=abcdef%2F123456', 'invite_invalid'],
     'a typed word' => ['typed_code=salom'],
     'an empty typed code' => ['typed_code='],
 ]);

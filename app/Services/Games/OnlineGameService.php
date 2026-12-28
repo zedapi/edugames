@@ -254,7 +254,6 @@ class OnlineGameService
                         'updatedAt' => optional($set->updated_at)?->toIso8601String(),
                     ];
                 })
-                ->filter(fn (array $set): bool => $set['questionCount'] >= 2)
                 ->values()
                 ->all();
         });
