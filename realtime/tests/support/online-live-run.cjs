@@ -153,7 +153,7 @@ async function startGame(t, options = {}) {
 
   function open(namespace, auth) {
     const client = openClient("http://127.0.0.1:" + port + namespace, {
-      auth,
+      auth: { proto: 2, ...auth },
       transports: ["websocket"],
       reconnection: false,
       forceNew: true,
@@ -207,8 +207,9 @@ async function startGame(t, options = {}) {
       return { status: reply.status, signed, text: reply.text, body: signed ? JSON.parse(reply.text) : null };
     },
     raw: (requestOptions, body) => rawRequest(port, requestOptions, body),
-    async player(claims) {
-      const client = open("/", { token: mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims }) });
+    async player(claims, roomCode) {
+      const token = mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims });
+      const client = open("/", roomCode ? { token, roomCode } : { token });
       if ((await client.settled) !== "connected") throw new Error("a player was refused");
       return client;
     },

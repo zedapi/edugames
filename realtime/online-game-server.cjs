@@ -44,6 +44,7 @@ const {
   DEFAULT_TIME_LIMIT_SEC,
   REPEAT_DISTANCE,
   MISTAKES_SHOWN,
+  PROTOCOL,
 } = require("./lib/online-match/rules.cjs");
 const { refusal } = require("./lib/online-match/codes.cjs");
 const { holdFor } = require("./lib/online-match/wait.cjs");
@@ -483,6 +484,8 @@ function logServerError(scope, err) {
   } catch (_) {}
 }
 
+const APP_REFUSAL_CODES = ["set_not_found", "set_not_public", "set_too_small", "user_not_found"];
+
 async function fetchJsonFromApp(pathname, query) {
   var url = new URL(cfg.appUrl + pathname);
   var params = query || {};
@@ -529,10 +532,7 @@ async function fetchJsonFromApp(pathname, query) {
         ? payload.error.trim()
         : "Laravel endpoint error";
     var appError = new Error(errorText);
-    // Only a refusal Laravel itself worded is safe to show a user; every other
-    // throw below carries internal text and must not reach the client.
-    appError.fromApp =
-      payload && typeof payload.error === "string" && payload.error.trim() !== "";
+    appError.appCode = payload && typeof payload.error_code === "string" ? payload.error_code : "";
     throw appError;
   }
 
@@ -1176,14 +1176,7 @@ function emitToSpectators(room, eventName, payload) {
   live.event(room, eventName, payload);
 }
 
-const PUBLIC_ROOM_SIGN_IN_ERROR =
-  "Ochiq roomga qo'shilish uchun tizimga kiring.";
-const SAME_ACCOUNT_ERROR =
-  "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
-const VOICE_SIGN_IN_ERROR =
-  "Ovozli aloqa uchun ikkala o'yinchi ham hisobiga kirgan bo'lishi kerak.";
 const PAUSE_BUDGET_GRACES = 3;
-const REMATCH_PENDING_ERROR = "Qayta o'ynash boshlanmoqda.";
 
 function isRoomPublic(room) {
   return !!room && String(room.visibility || "") === lobby.VISIBILITY_PUBLIC;
@@ -1293,13 +1286,13 @@ function lobbyAccessError(socket) {
   });
 
   if (reason === lobby.ACCESS_DISABLED) {
-    return "Ochiq roomlar hozircha yoqilmagan.";
+    return "public_disabled";
   }
   if (reason === lobby.ACCESS_UNAUTHENTICATED) {
-    return "Ochiq roomlar ro'yxatini ko'rish uchun tizimga kiring.";
+    return "sign_in_required";
   }
   if (reason === lobby.ACCESS_IN_ROOM) {
-    return "O'yin xonasidan chiqmaguningizcha ro'yxat ochilmaydi.";
+    return "already_in_room";
   }
   return "";
 }
@@ -1424,12 +1417,12 @@ async function fetchNotificationStateForUser(userId) {
 async function verifySupportTicketAccess(publicId, session) {
   var safePublicId = normalizeSupportPublicId(publicId);
   if (!safePublicId) {
-    return { ok: false, code: "invalid_ticket", error: "Ticket topilmadi." };
+    return { ok: false, code: "invalid_ticket" };
   }
 
   var uid = toInt(session && session.uid, 0, 0);
   if (uid <= 0) {
-    return { ok: false, code: "unauthorized", error: "Ruxsat yo'q." };
+    return { ok: false, code: "unauthorized" };
   }
 
   var rows =
@@ -1441,14 +1434,14 @@ async function verifySupportTicketAccess(publicId, session) {
     )[0] || [];
 
   if (!rows.length) {
-    return { ok: false, code: "not_found", error: "Ticket topilmadi." };
+    return { ok: false, code: "invalid_ticket" };
   }
 
   var row = rows[0] || {};
   var ticketUserId = toInt(row.user_id, 0, 0);
   var decision = authorizeSupportTicket(ticketUserId, session);
   if (!decision.ok) {
-    return { ok: false, code: decision.code || "forbidden", error: "Ruxsat yo'q." };
+    return { ok: false, code: decision.code || "forbidden" };
   }
 
   return {
@@ -1470,6 +1463,7 @@ const socketEventRateLimits = {
   "support:unsubscribe": { max: 30, windowMs: 10000 },
   "host:subjects:list": { max: 20, windowMs: 10000 },
   "room:resolve": { max: 30, windowMs: 10000 },
+  "room:return": { max: 10, windowMs: 10000 },
   "lobby:subscribe": { max: 10, windowMs: 10000 },
   "lobby:unsubscribe": { max: 20, windowMs: 10000 },
   "lobby:page": { max: 20, windowMs: 10000 },
@@ -1506,6 +1500,7 @@ var ipEventRateLimits = {
   "invite:resolve": { max: 200, windowMs: 60000 },
   "watch:resolve": { max: 200, windowMs: 60000 },
   "room:join": { max: 120, windowMs: 60000 },
+  "room:return": { max: 120, windowMs: 60000 },
   "room:joinByInvite": { max: 120, windowMs: 60000 },
   "room:watch:join": { max: 150, windowMs: 60000 },
   "room:report": { max: 20, windowMs: 60000 },
@@ -1581,9 +1576,7 @@ function clearSocketEventRate(socketId) {
 }
 
 function rejectRateLimit(ack) {
-  if (typeof ack === "function") {
-    ack({ ok: false, error: "So'rov tezligi yuqori." });
-  }
+  if (typeof ack === "function") ack(refusal("rate_limited"));
 }
 
 function hitRateLimit(socket, eventName, ack) {
@@ -3404,21 +3397,27 @@ function settleSpentAbsence(room, side) {
   }
 }
 
+function releaseReplacedSocket(socketId, room) {
+  socketPresence.delete(socketId);
+  var socket = io.sockets.sockets.get(socketId);
+  if (!socket) return;
+  emitSocketEvent(socketId, "seat:replaced", { code: room.code });
+  socket.data.roomCodeHint = "";
+  socket.leave(room.code);
+}
+
 function attachSocketToRoomSide(socket, room, side, identityId) {
   var player = room.players[side];
   if (!player) return;
 
-  // Claim the seat with the new socket id before dropping the old socket: the
-  // "disconnect" handler can run synchronously, and its stale-socket guard only
-  // skips the pause/forfeit path when player.socketId no longer matches.
   var previousSocketId = player.socketId;
   player.socketId = socket.id;
 
   if (previousSocketId && previousSocketId !== socket.id) {
-    var oldSocket = io.sockets.sockets.get(previousSocketId);
-    if (oldSocket) {
-      oldSocket.disconnect(true);
-    }
+    releaseReplacedSocket(previousSocketId, room);
+  }
+  if (player.identityId && player.identityId !== identityId) {
+    clearIdentityPresenceLink(player.identityId, room.code, side);
   }
 
   player.identityId = identityId;
@@ -3634,7 +3633,7 @@ async function getSubjectWithQuestions(userId, subjectId, publicRoom) {
 
     var questions = normalizeQuestionRows(response.questions || []);
     if (questions.length < 2) {
-      return { ok: false, error: "Online o'yin uchun kamida 2 ta savol kerak." };
+      return refusal("set_too_small");
     }
 
     var subject = response.subject && typeof response.subject === "object"
@@ -3651,16 +3650,13 @@ async function getSubjectWithQuestions(userId, subjectId, publicRoom) {
       questions: questions,
     };
   } catch (err) {
-    if (err && err.fromApp === true && typeof err.message === "string" && err.message.trim()) {
-      return { ok: false, error: err.message.trim() };
+    if (err && APP_REFUSAL_CODES.indexOf(err.appCode) !== -1) {
+      return refusal(err.appCode);
     }
 
     logServerError("subject-fetch", err);
 
-    return {
-      ok: false,
-      error: "Savollar to'plamini olishda xatolik yuz berdi.",
-    };
+    return refusal("set_load_failed");
   }
 }
 
@@ -3700,21 +3696,91 @@ function hasLeftMatch(room, side) {
   return (room.status === "active" || room.status === "paused") && room.players[side].left;
 }
 
-function recoverSocketFromRoomHint(socket, roomCodeHint, session, identityId) {
-  var safeCode = sanitizeRoomCode(roomCodeHint);
-  if (!safeCode) return false;
+function seatOfIdentity(room, identityId) {
+  return ["host", "guest"].find(function (side) {
+    return room.players[side].identityId === identityId;
+  }) || "";
+}
 
-  var room = rooms.get(safeCode);
-  if (!room) return false;
+function ownSeatOf(room, session, identityId) {
+  var side = seatOfIdentity(room, identityId) || resolveReconnectSideBySession(room, session, identityId);
+  return side && !hasLeftMatch(room, side) ? side : "";
+}
 
-  var side = resolveReconnectSideBySession(room, session, identityId);
-  if (side !== "host" && side !== "guest") return false;
-  if (hasLeftMatch(room, side)) return false;
-
+function takeSeat(socket, room, side, identityId) {
   attachSocketToRoomSide(socket, room, side, identityId);
+  updateWaitingStatus(room);
   syncLobbyEntry(room);
   emitRoomSnapshotToSide(room, side);
+}
+
+function recoverSocketFromRoomHint(socket, identityId) {
+  if (socket.data.proto !== PROTOCOL) return false;
+
+  var room = rooms.get(sanitizeRoomCode(socket.data.roomCodeHint));
+  if (!room) return false;
+
+  var side = seatOfIdentity(room, identityId);
+  if (!side || hasLeftMatch(room, side)) return false;
+
+  takeSeat(socket, room, side, identityId);
   return true;
+}
+
+function openRoomOf(identityId) {
+  var linked = identityPresence.get(identityId);
+  if (!linked) return null;
+
+  var room = rooms.get(linked.roomCode);
+  if (!room || room.status === "finished") {
+    identityPresence.delete(identityId);
+    return null;
+  }
+
+  return room;
+}
+
+function alreadyInRoom(room) {
+  return refusal("already_in_room", {
+    code: room.code,
+    status: room.status === "active" || room.status === "paused" ? "match" : "open",
+  });
+}
+
+function refuseSocketInRoom(socket, reply) {
+  var presence = socketPresence.get(socket.id);
+  if (!presence) return false;
+  var room = rooms.get(presence.roomCode);
+  reply(room ? alreadyInRoom(room) : refusal("already_in_room"));
+  return true;
+}
+
+function entryRefusal(room, identityId) {
+  if (room.status === "finished") return "room_finished";
+  if (room.status === "active" || room.status === "paused") return "match_in_progress";
+
+  var guest = room.players.guest;
+  if (guest.identityId && guest.identityId !== identityId && guest.connected) return "room_full";
+
+  return "";
+}
+
+function roomOffer(room, ownSeat) {
+  var math = room.mode === "math" && room.mathConfig ? room.mathConfig : null;
+  return {
+    ok: true,
+    code: room.code,
+    status: room.status,
+    subjectName: room.subject && room.subject.name ? room.subject.name : "Mavzu",
+    hostName: room.players.host.name,
+    mode: room.mode || "subject",
+    operations: math ? math.operations.slice() : [],
+    difficulty: math ? math.difficulty : "",
+    timeLimitSec: room.timeLimitSec,
+    visibility: isRoomPublic(room) ? "public" : "private",
+    hostAway: !room.players.host.connected,
+    ownSeat: ownSeat,
+  };
 }
 
 // Resolves the host-owned room for a socket, re-attaching presence when a
@@ -3727,12 +3793,7 @@ function ensureHostSocketInRoom(socket) {
   if (info) return info;
 
   if (socket && socket.data) {
-    recoverSocketFromRoomHint(
-      socket,
-      socket.data.roomCodeHint,
-      socket.data.session,
-      socket.data.identityId,
-    );
+    recoverSocketFromRoomHint(socket, socket.data.identityId);
   }
 
   return ensureSocketInRoom(socket, "host");
@@ -3746,22 +3807,10 @@ function holdsHostSeat(room, session) {
 function ensureIdentityCanEnterNewRoom(identityId, socketId, ack) {
   if (!identityId) return true;
 
-  var linked = identityPresence.get(identityId);
-  if (!linked) return true;
+  var room = openRoomOf(identityId);
+  if (!room || identityPresence.get(identityId).socketId === socketId) return true;
 
-  var linkedRoom = rooms.get(linked.roomCode);
-  if (!linkedRoom || linkedRoom.status === "finished") {
-    identityPresence.delete(identityId);
-    return true;
-  }
-
-  if (linked.socketId && linked.socketId === socketId) {
-    return true;
-  }
-
-  if (typeof ack === "function") {
-    ack({ ok: false, error: "Avval hozirgi roomdan chiqing." });
-  }
+  if (typeof ack === "function") ack(alreadyInRoom(room));
   return false;
 }
 
@@ -4080,6 +4129,7 @@ io.use(function (socket, next) {
       socket.data.session = verified.session;
       socket.data.identityId = buildIdentity(verified.session);
       socket.data.roomCodeHint = roomCodeHint;
+      socket.data.proto = auth.proto === PROTOCOL ? PROTOCOL : 0;
       next();
     })
     .catch(function () {
@@ -4108,24 +4158,33 @@ const realtimeAuthSweep = setInterval(function () {
 }, 30000);
 realtimeAuthSweep.unref();
 
-const HANDLER_FAILURE_ERROR = "Realtime ulanishda xatolik yuz berdi.";
-
 const on = createSocketHandler({
   log: function (event, message) {
     logServerError("handler:" + event, message);
   },
-  failure: {
-    ok: false,
-    error: HANDLER_FAILURE_ERROR,
-    error_code: "server_error",
-  },
+  failure: refusal("server_error"),
 });
+
+function isVersionFreeEvent(event) {
+  return event === "session:refresh" || event.indexOf("notifications:") === 0 || event.indexOf("support:") === 0;
+}
 
 io.on("connection", function (socket) {
   var session = socket.data.session;
   var identityId = socket.data.identityId;
 
+  socket.use(function (packet, next) {
+    if (socket.data.proto === PROTOCOL || isVersionFreeEvent(String(packet[0]))) {
+      next();
+      return;
+    }
+    var ack = packet[packet.length - 1];
+    if (typeof ack === "function") ack(refusal("client_outdated"));
+    emitSocketEvent(socket.id, "room:closed", { redirectToMain: true, reason: "client_outdated" });
+  });
+
   emitSocketEvent(socket.id, "session:ready", {
+    proto: PROTOCOL,
     authenticated: !!session.authenticated,
     username: session.username || "",
     uid: session.uid,
@@ -4140,11 +4199,7 @@ io.on("connection", function (socket) {
       textOf(payload && payload.token),
     );
     if (!verified.ok || !sameSocketIdentity(session, verified.session)) {
-      reply({
-        ok: false,
-        error: "Session tugadi. Sahifani yangilang.",
-        error_code: "unauthorized",
-      });
+      reply(refusal("unauthorized"));
       return;
     }
 
@@ -4152,11 +4207,7 @@ io.on("connection", function (socket) {
       .then(function (active) {
         if (!active) {
           console.error("[online-game:auth] refresh refused uid=" + (Number(verified.session.uid) || 0));
-          reply({
-            ok: false,
-            error: "Session tugadi. Sahifani yangilang.",
-            error_code: "unauthorized",
-          });
+          reply(refusal("unauthorized"));
           if (socket.connected) socket.disconnect(true);
           return;
         }
@@ -4170,49 +4221,18 @@ io.on("connection", function (socket) {
         reply({ ok: true, expiresAt: session.exp });
       })
       .catch(function () {
-        reply({
-          ok: false,
-          error: "Session tugadi. Sahifani yangilang.",
-          error_code: "unauthorized",
-        });
+        reply(refusal("unauthorized"));
       });
   });
 
-  var recovered = false;
-  var previous = identityPresence.get(identityId);
-  if (previous) {
-    var prevRoom = rooms.get(previous.roomCode);
-    if (!prevRoom) {
-      identityPresence.delete(identityId);
-    } else if (prevRoom.status === "finished") {
-      identityPresence.delete(identityId);
-    } else {
-      var prevPlayer = prevRoom.players[previous.side];
-      if (prevPlayer && prevPlayer.identityId === identityId) {
-        attachSocketToRoomSide(socket, prevRoom, previous.side, identityId);
-        emitRoomSnapshotToSide(prevRoom, previous.side);
-        recovered = true;
-      } else {
-        identityPresence.delete(identityId);
-      }
-    }
-  }
-
-  if (!recovered && !socketPresence.has(socket.id)) {
-    recoverSocketFromRoomHint(
-      socket,
-      socket.data ? socket.data.roomCodeHint : "",
-      session,
-      identityId,
-    );
-  }
+  recoverSocketFromRoomHint(socket, identityId);
 
   on(socket, "notifications:subscribe", async function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "notifications:subscribe", reply)) return;
 
     if (!session.authenticated || toInt(session.uid, 0, 0) <= 0) {
-      reply({ ok: false, error: "Ruxsat yo'q." });
+      reply(refusal("unauthorized"));
       return;
     }
 
@@ -4240,7 +4260,7 @@ io.on("connection", function (socket) {
       });
     } catch (_) {
       removeNotificationSubscription(socket.id);
-      reply({ ok: false, error: "Bildirishnomalarni ulashda xatolik." });
+      reply(refusal("server_error"));
     }
   });
 
@@ -4250,11 +4270,7 @@ io.on("connection", function (socket) {
 
     var sub = notificationSubscriptions.get(socket.id);
     if (!sub) {
-      reply({
-        ok: false,
-        error: "Bildirishnomalar ulanmagan.",
-        error_code: "subscription_missing",
-      });
+      reply(refusal("subscription_missing"));
       return;
     }
 
@@ -4281,11 +4297,7 @@ io.on("connection", function (socket) {
     if (hitRateLimit(socket, "support:subscribe", reply)) return;
 
     if (!session.authenticated || toInt(session.uid, 0, 0) <= 0) {
-      reply({
-        ok: false,
-        error: "Ruxsat yo'q.",
-        error_code: "unauthorized",
-      });
+      reply(refusal("unauthorized"));
       return;
     }
 
@@ -4294,22 +4306,14 @@ io.on("connection", function (socket) {
         (payload.ticket_id != null ? payload.ticket_id : payload.ticketId),
     );
     if (!ticketPublicId) {
-      reply({
-        ok: false,
-        error: "Ticket topilmadi.",
-        error_code: "invalid_ticket",
-      });
+      reply(refusal("invalid_ticket"));
       return;
     }
 
     try {
       var access = await verifySupportTicketAccess(ticketPublicId, session);
       if (!access.ok) {
-        reply({
-          ok: false,
-          error: access.error || "Ruxsat yo'q.",
-          error_code: access.code || "forbidden",
-        });
+        reply(refusal(access.code || "forbidden"));
         return;
       }
 
@@ -4355,11 +4359,7 @@ io.on("connection", function (socket) {
       reply({ ok: true });
     } catch (_) {
       removeSupportSubscription(socket.id);
-      reply({
-        ok: false,
-        error: "Realtime ulanishda xatolik yuz berdi.",
-        error_code: "server_error",
-      });
+      reply(refusal("server_error"));
     }
   });
 
@@ -4375,7 +4375,7 @@ io.on("connection", function (socket) {
     if (hitRateLimit(socket, "host:subjects:list", reply)) return;
 
     if (!session.authenticated) {
-      reply({ ok: false, error: "Owner bo'lish uchun login kerak." });
+      reply(refusal("sign_in_required"));
       return;
     }
 
@@ -4383,7 +4383,7 @@ io.on("connection", function (socket) {
       var subjects = await getSubjectsForHost(session.uid);
       reply({ ok: true, subjects: subjects, mathWidened: MATH_WIDENED });
     } catch (err) {
-      reply({ ok: false, error: "Mavzularni olishda xatolik." });
+      reply(refusal("server_error"));
     }
   });
 
@@ -4393,20 +4393,17 @@ io.on("connection", function (socket) {
 
     var info = ensureSocketInRoom(socket, "host");
     if (!info) {
-      reply({ ok: false, error: "Faqat host havola yaratadi." });
+      reply(refusal("host_only"));
       return;
     }
 
     var room = info.room;
     if (room.status === "finished") {
-      reply({
-        ok: false,
-        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
-      });
+      reply(refusal("room_finished"));
       return;
     }
     if (room.status !== "waiting" && room.status !== "ready") {
-      reply({ ok: false, error: "Hozir taklif havolasi ochiq emas." });
+      reply(refusal("invite_closed"));
       return;
     }
 
@@ -4417,7 +4414,7 @@ io.on("connection", function (socket) {
       guest.identityId &&
       guest.identityId !== identityId
     ) {
-      reply({ ok: false, error: "2-o'yinchi allaqachon ulangan." });
+      reply(refusal("room_full"));
       return;
     }
 
@@ -4443,49 +4440,24 @@ io.on("connection", function (socket) {
       .replace(/[^0-9]/g, "")
       .slice(0, 6);
     if (!code || code.length !== 6) {
-      reply({ ok: false, error: "Room kodi noto'g'ri." });
+      reply(refusal("room_code_invalid"));
       return;
     }
 
     var room = rooms.get(code);
     if (!room) {
-      reply({ ok: false, error: "Room topilmadi." });
-      return;
-    }
-    if (room.status === "finished") {
-      reply({ ok: false, error: "Bu room yakunlangan." });
+      reply(refusal("room_not_found"));
       return;
     }
 
-    var guest = room.players && room.players.guest ? room.players.guest : null;
-    if (!guest) {
-      reply({ ok: false, error: "Room topilmadi." });
-      return;
-    }
-    if (
-      (room.status === "active" || room.status === "paused") &&
-      guest.identityId &&
-      (guest.identityId !== identityId || guest.left)
-    ) {
-      reply({ ok: false, error: "O'yin davom etmoqda." });
-      return;
-    }
-    if (
-      guest.identityId &&
-      guest.identityId !== identityId &&
-      guest.connected
-    ) {
-      reply({ ok: false, error: "Room to'lgan." });
+    var ownSeat = ownSeatOf(room, session, identityId);
+    var reason = ownSeat ? "" : entryRefusal(room, identityId);
+    if (reason) {
+      reply(refusal(reason));
       return;
     }
 
-    reply({
-      ok: true,
-      code: room.code,
-      status: room.status,
-      subjectName:
-        room.subject && room.subject.name ? room.subject.name : "Mavzu",
-    });
+    reply(roomOffer(room, ownSeat));
   });
 
   on(socket, "invite:resolve", function (payload, ack) {
@@ -4495,41 +4467,76 @@ io.on("connection", function (socket) {
     var token = sanitizeInviteToken(payload && payload.token);
     var record = getActiveInviteRecord(token);
     if (!record) {
-      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      reply(refusal("invite_invalid"));
       return;
     }
 
     var room = rooms.get(record.roomCode);
-    if (!room || room.status === "finished") {
+    if (!room) {
       removeInviteToken(token);
-      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
-      return;
-    }
-    if (room.status !== "waiting" && room.status !== "ready") {
-      reply({ ok: false, error: "Taklif havolasi yopilgan." });
+      reply(refusal("invite_invalid"));
       return;
     }
 
-    var guest = room.players.guest;
-    if (
-      guest &&
-      guest.identityId &&
-      guest.identityId !== identityId &&
-      guest.connected
-    ) {
-      reply({ ok: false, error: "Room to'lgan." });
+    var ownSeat = ownSeatOf(room, session, identityId);
+    if (!ownSeat) {
+      if (room.status === "finished") {
+        removeInviteToken(token);
+        reply(refusal("invite_invalid"));
+        return;
+      }
+      var reason = entryRefusal(room, identityId);
+      if (reason) {
+        reply(refusal(reason === "match_in_progress" ? "invite_closed" : reason));
+        return;
+      }
+    }
+
+    reply(
+      Object.assign(roomOffer(room, ownSeat), {
+        token: token,
+        expiresAt: record.expiresAt,
+        oneTime: !!record.oneTime,
+      }),
+    );
+  });
+
+  on(socket, "room:return", function (payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:return", reply)) return;
+
+    var code = sanitizeRoomCode(payload && payload.code);
+    if (!code || code.length !== 6) {
+      reply(refusal("room_code_invalid"));
       return;
     }
 
-    reply({
-      ok: true,
-      token: token,
-      code: room.code,
-      subjectName:
-        room.subject && room.subject.name ? room.subject.name : "Mavzu",
-      expiresAt: record.expiresAt,
-      oneTime: !!record.oneTime,
-    });
+    var room = rooms.get(code);
+    if (!room) {
+      reply(refusal("room_not_found"));
+      return;
+    }
+
+    var side = ownSeatOf(room, session, identityId);
+    if (!side) {
+      reply(refusal(entryRefusal(room, identityId) || "room_full"));
+      return;
+    }
+
+    var presence = socketPresence.get(socket.id);
+    if (presence && (presence.roomCode !== code || presence.side !== side)) {
+      refuseSocketInRoom(socket, reply);
+      return;
+    }
+    var open = openRoomOf(identityId);
+    if (open && open !== room) {
+      reply(alreadyInRoom(open));
+      return;
+    }
+
+    socket.data.roomCodeHint = code;
+    takeSeat(socket, room, side, identityId);
+    reply({ ok: true, code: room.code, youSide: side, state: makeState(room) });
   });
 
   on(socket, "room:watch:create", function (_payload, ack) {
@@ -4538,17 +4545,17 @@ io.on("connection", function (socket) {
 
     var info = ensureSocketInRoom(socket);
     if (!info) {
-      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      reply(refusal("not_in_room"));
       return;
     }
     if (info.side !== "host" && info.side !== "guest") {
-      reply({ ok: false, error: "Faqat o'yinchilar tomosha havolasi yaratadi." });
+      reply(refusal("players_only"));
       return;
     }
 
     var room = info.room;
     if (room.status === "finished") {
-      reply({ ok: false, error: "Room yakunlangan." });
+      reply(refusal("room_finished"));
       return;
     }
 
@@ -4572,22 +4579,19 @@ io.on("connection", function (socket) {
     var token = sanitizeWatchToken(payload && payload.token);
     var record = getActiveWatchRecord(token);
     if (!record) {
-      reply({ ok: false, error: "Tomosha havolasi yaroqsiz yoki eskirgan." });
+      reply(refusal("watch_invalid"));
       return;
     }
 
     var room = rooms.get(record.roomCode);
     if (!room) {
       removeWatchToken(token);
-      reply({ ok: false, error: "Room topilmadi." });
+      reply(refusal("room_not_found"));
       return;
     }
     if (room.status === "finished") {
       removeWatchToken(token);
-      reply({
-        ok: false,
-        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
-      });
+      reply(refusal("watch_ended"));
       return;
     }
 
@@ -4609,22 +4613,19 @@ io.on("connection", function (socket) {
     var token = sanitizeWatchToken(payload && payload.token);
     var record = getActiveWatchRecord(token);
     if (!record) {
-      reply({ ok: false, error: "Tomosha havolasi yaroqsiz yoki eskirgan." });
+      reply(refusal("watch_invalid"));
       return;
     }
 
     var room = rooms.get(record.roomCode);
     if (!room) {
       removeWatchToken(token);
-      reply({ ok: false, error: "Room topilmadi." });
+      reply(refusal("room_not_found"));
       return;
     }
     if (room.status === "finished") {
       removeWatchToken(token);
-      reply({
-        ok: false,
-        error: "O'yin yakunlangan. Tomosha havolasi bekor qilingan.",
-      });
+      reply(refusal("watch_ended"));
       return;
     }
 
@@ -4635,7 +4636,7 @@ io.on("connection", function (socket) {
     // other viewer, which is why the live feed is index-free regardless (second
     // layer: maskLiveSpectatorEntry).
     if (resolveReconnectSideBySession(room, session, identityId)) {
-      reply({ ok: false, error: "O'z o'yiningizni tomosha qila olmaysiz." });
+      reply(refusal("watch_own_match"));
       return;
     }
 
@@ -4645,7 +4646,7 @@ io.on("connection", function (socket) {
         existingPresence.side === "spectator" &&
         existingPresence.roomCode === room.code;
       if (!sameSpectator) {
-        reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+        refuseSocketInRoom(socket, reply);
         return;
       }
       reply({
@@ -4658,7 +4659,7 @@ io.on("connection", function (socket) {
     }
 
     if (!attachSocketAsSpectator(socket, room)) {
-      reply({ ok: false, error: "O'z o'yiningizni tomosha qila olmaysiz." });
+      reply(refusal("watch_own_match"));
       return;
     }
     emitRoomState(room);
@@ -4680,9 +4681,9 @@ io.on("connection", function (socket) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:subscribe", reply)) return;
 
-    var refusal = lobbyAccessError(socket);
-    if (refusal) {
-      reply({ ok: false, error: refusal });
+    var denied = lobbyAccessError(socket);
+    if (denied) {
+      reply(refusal(denied));
       return;
     }
 
@@ -4715,9 +4716,9 @@ io.on("connection", function (socket) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "lobby:page", reply)) return;
 
-    var refusal = lobbyAccessError(socket);
-    if (refusal) {
-      reply({ ok: false, error: refusal });
+    var denied = lobbyAccessError(socket);
+    if (denied) {
+      reply(refusal(denied));
       return;
     }
 
@@ -4735,15 +4736,11 @@ io.on("connection", function (socket) {
     if (hitRateLimit(socket, "room:create", reply)) return;
 
     if (!session.authenticated) {
-      reply({ ok: false, error: "Owner bo'lish uchun login kerak." });
+      reply(refusal("sign_in_required"));
       return;
     }
 
-    var existingPresence = socketPresence.get(socket.id);
-    if (existingPresence) {
-      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
-      return;
-    }
+    if (refuseSocketInRoom(socket, reply)) return;
     if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
       return;
     }
@@ -4761,7 +4758,7 @@ io.on("connection", function (socket) {
       session.username || "Foydalanuvchi",
     );
     if (!isNameAllowed(teamName)) {
-      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      reply(refusal("name_not_allowed"));
       return;
     }
 
@@ -4776,10 +4773,7 @@ io.on("connection", function (socket) {
       } else if (opponentType === "bot") {
         // A bot fills the guest seat at creation, so a bot room can never be
         // waiting for the opponent a public room advertises.
-        reply({
-          ok: false,
-          error: "Ochiq roomda raqib sifatida bot tanlanmaydi.",
-        });
+        reply(refusal("public_bot"));
         return;
       } else if (lobby.isFull(lobbyDirectory)) {
         visibility = "private";
@@ -4831,7 +4825,7 @@ io.on("connection", function (socket) {
         };
       } else {
         if (subjectId <= 0) {
-          reply({ ok: false, error: "Mavzuni tanlang." });
+          reply(refusal("set_required"));
           return;
         }
 
@@ -4841,10 +4835,7 @@ io.on("connection", function (socket) {
           visibility === "public",
         );
         if (!bundle.ok) {
-          reply({
-            ok: false,
-            error: bundle.error || "Mavzu bo'yicha savollar topilmadi.",
-          });
+          reply(bundle);
           return;
         }
 
@@ -4862,15 +4853,12 @@ io.on("connection", function (socket) {
       // independently shuffled order (see lib/question-queue.cjs).
       var queues = splitQuestionQueues(questionBank, shuffleInPlace);
       if (!queues.hostQueue.length || !queues.guestQueue.length) {
-        reply({
-          ok: false,
-          error: "Kamida 2 ta sifatli savol bo'lishi kerak.",
-        });
+        reply(refusal("set_too_small"));
         return;
       }
 
       if (!socket.connected || socketPresence.has(socket.id)) {
-        reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
+        reply(refusal("already_in_room"));
         return;
       }
       if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
@@ -5020,18 +5008,14 @@ io.on("connection", function (socket) {
       });
     } catch (err) {
       logServerError("room:create", err);
-      reply({ ok: false, error: "Room yaratishda xatolik." });
+      reply(refusal("server_error"));
     }
   });
 
   on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
-    var existingPresence = socketPresence.get(socket.id);
-    if (existingPresence) {
-      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
-      return;
-    }
+    if (refuseSocketInRoom(socket, reply)) return;
     if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
       return;
     }
@@ -5042,23 +5026,23 @@ io.on("connection", function (socket) {
       "Foydalanuvchi",
     );
     if (!isNameAllowed(teamName)) {
-      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      reply(refusal("name_not_allowed"));
       return;
     }
 
     if (!code || code.length !== 6) {
-      reply({ ok: false, error: "Room kodi noto'g'ri." });
+      reply(refusal("room_code_invalid"));
       return;
     }
 
     var room = rooms.get(code);
     if (!room) {
-      reply({ ok: false, error: "Room topilmadi." });
+      reply(refusal("room_not_found"));
       return;
     }
 
     if (room.status === "finished") {
-      reply({ ok: false, error: "Bu room yakunlangan." });
+      reply(refusal("room_finished"));
       return;
     }
 
@@ -5070,7 +5054,7 @@ io.on("connection", function (socket) {
       guest.identityId &&
       (guest.identityId !== identityId || guest.left)
     ) {
-      reply({ ok: false, error: "O'yin davom etmoqda." });
+      reply(refusal("match_in_progress"));
       return;
     }
 
@@ -5079,17 +5063,17 @@ io.on("connection", function (socket) {
       guest.identityId !== identityId &&
       guest.connected
     ) {
-      reply({ ok: false, error: "Room to'lgan." });
+      reply(refusal("room_full"));
       return;
     }
 
     if (isRoomPublic(room) && !session.authenticated) {
-      reply({ ok: false, error: PUBLIC_ROOM_SIGN_IN_ERROR });
+      reply(refusal("sign_in_required"));
       return;
     }
 
     if (holdsHostSeat(room, session)) {
-      reply({ ok: false, error: SAME_ACCOUNT_ERROR });
+      reply(refusal("same_account"));
       return;
     }
 
@@ -5137,11 +5121,7 @@ io.on("connection", function (socket) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:joinByInvite", reply)) return;
 
-    var existingPresence = socketPresence.get(socket.id);
-    if (existingPresence) {
-      reply({ ok: false, error: "Avval hozirgi roomdan chiqing." });
-      return;
-    }
+    if (refuseSocketInRoom(socket, reply)) return;
     if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
       return;
     }
@@ -5149,18 +5129,18 @@ io.on("connection", function (socket) {
     var token = sanitizeInviteToken(payload && payload.token);
     var record = getActiveInviteRecord(token);
     if (!record) {
-      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      reply(refusal("invite_invalid"));
       return;
     }
 
     var room = rooms.get(record.roomCode);
     if (!room || room.status === "finished") {
       removeInviteToken(token);
-      reply({ ok: false, error: "Taklif havolasi yaroqsiz." });
+      reply(refusal("invite_invalid"));
       return;
     }
     if (room.status !== "waiting" && room.status !== "ready") {
-      reply({ ok: false, error: "Taklif havolasi yopilgan." });
+      reply(refusal("invite_closed"));
       return;
     }
 
@@ -5172,7 +5152,7 @@ io.on("connection", function (socket) {
       guest.identityId &&
       (guest.identityId !== identityId || guest.left)
     ) {
-      reply({ ok: false, error: "O'yin davom etmoqda." });
+      reply(refusal("match_in_progress"));
       return;
     }
     if (
@@ -5180,7 +5160,7 @@ io.on("connection", function (socket) {
       guest.identityId !== identityId &&
       guest.connected
     ) {
-      reply({ ok: false, error: "Room to'lgan." });
+      reply(refusal("room_full"));
       return;
     }
 
@@ -5189,7 +5169,7 @@ io.on("connection", function (socket) {
       "Foydalanuvchi",
     );
     if (!isNameAllowed(teamName)) {
-      reply({ ok: false, error: "Foydalanuvchi nomi mos emas." });
+      reply(refusal("name_not_allowed"));
       return;
     }
     var readyWanted = true;
@@ -5198,12 +5178,12 @@ io.on("connection", function (socket) {
     }
 
     if (isRoomPublic(room) && !session.authenticated) {
-      reply({ ok: false, error: PUBLIC_ROOM_SIGN_IN_ERROR });
+      reply(refusal("sign_in_required"));
       return;
     }
 
     if (holdsHostSeat(room, session)) {
-      reply({ ok: false, error: SAME_ACCOUNT_ERROR });
+      reply(refusal("same_account"));
       return;
     }
 
@@ -5268,7 +5248,7 @@ io.on("connection", function (socket) {
     var info = ensureSocketInRoom(socket, "guest");
 
     if (!info) {
-      reply({ ok: false, error: "Roomga ulanmagansiz." });
+      reply(refusal("not_in_room"));
       return;
     }
 
@@ -5278,7 +5258,7 @@ io.on("connection", function (socket) {
       room.status === "paused" ||
       room.status === "finished"
     ) {
-      reply({ ok: false, error: "Bu holatda ready o'zgarmaydi." });
+      reply(refusal(room.status === "finished" ? "room_finished" : "match_in_progress"));
       return;
     }
 
@@ -5296,14 +5276,14 @@ io.on("connection", function (socket) {
     var info = ensureHostSocketInRoom(socket);
 
     if (!info) {
-      reply({ ok: false, error: "Faqat host boshlaydi." });
+      reply(refusal("host_only"));
       return;
     }
 
     var room = info.room;
 
     if (room.status === "active") {
-      reply({ ok: false, error: "O'yin allaqachon boshlangan." });
+      reply(refusal("match_in_progress"));
       return;
     }
 
@@ -5313,7 +5293,7 @@ io.on("connection", function (socket) {
     }
 
     if (room.status === "finished") {
-      reply({ ok: false, error: "Room yakunlangan." });
+      reply(refusal("room_finished"));
       return;
     }
 
@@ -5322,7 +5302,7 @@ io.on("connection", function (socket) {
       !room.players.guest.connected ||
       !room.players.guest.ready
     ) {
-      reply({ ok: false, error: "2-o'yinchi tayyor emas." });
+      reply(refusal("guest_not_ready"));
       return;
     }
 
@@ -5339,25 +5319,25 @@ io.on("connection", function (socket) {
     var info = ensureHostSocketInRoom(socket);
 
     if (!info) {
-      reply({ ok: false, error: "Faqat host qayta o'ynashni boshlaydi." });
+      reply(refusal("host_only"));
       return;
     }
 
     var room = info.room;
     if (room.status !== "finished") {
-      reply({ ok: false, error: "Qayta o'ynash faqat yakundan keyin mumkin." });
+      reply(refusal("match_not_finished"));
       return;
     }
 
     var guest = room.players.guest;
     if (!guest || !guest.identityId || !guest.connected) {
       emitRoomState(room);
-      reply({ ok: false, error: "2-o'yinchi roomdan chiqib ketgan." });
+      reply(refusal("guest_left"));
       return;
     }
 
     if (room.rematchPending) {
-      reply({ ok: false, error: REMATCH_PENDING_ERROR });
+      reply(refusal("match_in_progress"));
       return;
     }
 
@@ -5380,7 +5360,7 @@ io.on("connection", function (socket) {
       !room.players.host.connected ||
       !room.players.guest.connected
     ) {
-      reply({ ok: false, error: "2-o'yinchi roomdan chiqib ketgan." });
+      reply(refusal("guest_left"));
       return;
     }
 
@@ -5397,10 +5377,7 @@ io.on("connection", function (socket) {
     var info = ensureSocketInRoom(socket);
 
     if (!info || (info.side !== "host" && info.side !== "guest")) {
-      reply({
-        ok: false,
-        error: "Voice uchun avval o'yinchi sifatida roomga kiring.",
-      });
+      reply(refusal("players_only"));
       return;
     }
 
@@ -5408,19 +5385,19 @@ io.on("connection", function (socket) {
     var side = info.side;
 
     if (isRoomPublic(room)) {
-      reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      reply(refusal("voice_disabled_public"));
       return;
     }
 
     if (!isVoiceAllowed(room)) {
-      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
+      reply(refusal("voice_sign_in"));
       return;
     }
 
     var enabled = !!(payload && payload.enabled);
     var player = room.players[side];
     if (!player) {
-      reply({ ok: false, error: "O'yinchi topilmadi." });
+      reply(refusal("not_in_room"));
       return;
     }
 
@@ -5447,7 +5424,7 @@ io.on("connection", function (socket) {
     var info = ensureSocketInRoom(socket);
 
     if (!info || (info.side !== "host" && info.side !== "guest")) {
-      reply({ ok: false, error: "Voice signaling uchun ruxsat yo'q." });
+      reply(refusal("players_only"));
       return;
     }
 
@@ -5455,18 +5432,18 @@ io.on("connection", function (socket) {
     var side = info.side;
 
     if (isRoomPublic(room)) {
-      reply({ ok: false, error: "Ochiq roomda ovozli aloqa o'chirilgan." });
+      reply(refusal("voice_disabled_public"));
       return;
     }
 
     if (!isVoiceAllowed(room)) {
-      reply({ ok: false, error: VOICE_SIGN_IN_ERROR });
+      reply(refusal("voice_sign_in"));
       return;
     }
 
     var player = room.players[side];
     if (!player || !player.voiceEnabled) {
-      reply({ ok: false, error: "Voice yoqilmagan." });
+      reply(refusal("voice_off"));
       return;
     }
 
@@ -5478,7 +5455,7 @@ io.on("connection", function (socket) {
       !opponent.voiceEnabled ||
       !opponent.socketId
     ) {
-      reply({ ok: false, error: "Sherik voice rejimida emas." });
+      reply(refusal("voice_peer_off"));
       return;
     }
 
@@ -5515,7 +5492,7 @@ io.on("connection", function (socket) {
     }
 
     if (!outbound.description && !outbound.candidate) {
-      reply({ ok: false, error: "Signal formati noto'g'ri." });
+      reply(refusal("voice_invalid"));
       return;
     }
 
@@ -5720,7 +5697,7 @@ io.on("connection", function (socket) {
 
     var room = info.room;
     if (room.status !== "finished") {
-      reply({ ok: false, error: "Room hali yakunlanmagan." });
+      reply(refusal("match_not_finished"));
       return;
     }
 

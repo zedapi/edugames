@@ -96,7 +96,7 @@ test("a second rematch request is refused while the first one waits", () =>
     ]);
     assert.equal(first.ok, true);
     assert.equal(second.ok, false);
-    assert.equal(second.error, "Qayta o'ynash boshlanmoqda.");
+    assert.equal(second.error_code, "match_in_progress");
   }));
 
 test("a rematch does not start when the guest leaves during the wait", () =>
@@ -178,7 +178,6 @@ test("a socket that closes while the set loads gets no room", () =>
     assert.equal(createdRooms(harness), 0);
   }));
 
-const SAME_ACCOUNT = "Bu room sizning hisobingizda ochilgan. Raqib boshqa hisobdan kirsin.";
 
 test("the host account cannot take the guest seat by code", () =>
   withServer(async (harness) => {
@@ -186,7 +185,7 @@ test("the host account cannot take the guest seat by code", () =>
     const second = harness.connect({ uid: 7 });
     const reply = await second.call("room:join", { code, teamName: "Guest" });
     assert.equal(reply.ok, false);
-    assert.equal(reply.error, SAME_ACCOUNT);
+    assert.equal(reply.error_code, "same_account");
   }));
 
 test("the host account cannot take the guest seat by invite", () =>
@@ -197,7 +196,7 @@ test("the host account cannot take the guest seat by invite", () =>
     const second = harness.connect({ uid: 7 });
     const reply = await second.call("room:joinByInvite", { token: invite.token, teamName: "Guest" });
     assert.equal(reply.ok, false);
-    assert.equal(reply.error, SAME_ACCOUNT);
+    assert.equal(reply.error_code, "same_account");
   }));
 
 test("a guest at the same address as the host still takes the seat", () =>

@@ -92,14 +92,16 @@ test("a delayed host disconnect cannot tear the finished room down before its re
     await harness.settle();
     assert.deepEqual(await resolveRoom(harness, code), {
       ok: false,
-      error: "Bu room yakunlangan.",
+      error: "Bu o'yin tugagan.",
+      error_code: "room_finished",
     });
 
     harness.elapse(300000);
     await harness.settle();
     assert.deepEqual(await resolveRoom(harness, code), {
       ok: false,
-      error: "Room topilmadi.",
+      error: "Bu o'yin yopilgan yoki kod noto'g'ri.",
+      error_code: "room_not_found",
     });
 
     const savedRoom = harness.lastRoomUpsert();
