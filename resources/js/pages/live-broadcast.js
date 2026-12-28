@@ -37,10 +37,15 @@ function afterFrames(count, callback) {
 function openDialogsAtTheirTop() {
     document.addEventListener('x-modal-opened', ({ detail }) => {
         const dialog = document.getElementById(detail.id);
+        const opening = new AbortController();
 
-        dialog?.addEventListener('focusin', () => afterFrames(1, () => {
-            dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
-        }), { once: true });
+        dialog?.addEventListener('pointerdown', () => opening.abort(), { capture: true, once: true, signal: opening.signal });
+        dialog?.addEventListener('focusin', () => {
+            opening.abort();
+            window.queueMicrotask(() => {
+                dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
+            });
+        }, { signal: opening.signal });
     });
 }
 
