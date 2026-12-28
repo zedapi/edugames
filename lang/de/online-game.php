@@ -352,7 +352,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'host_away' => 'Der Gastgeber ist gerade nicht verbunden, ihr startet, sobald er zurück ist',
             'send' => 'Einladung senden',
             'start' => 'Starten',
-            'start_blocked' => 'Wir warten, bis dein Gegner wieder verbunden ist.',
+            'opponent_away' => 'Dein Gegner verbindet sich wieder',
             'copy' => 'Link kopieren',
             'copied' => 'Kopiert',
             'qr' => 'QR-Code',

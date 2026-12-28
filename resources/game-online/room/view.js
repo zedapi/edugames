@@ -248,7 +248,7 @@ export function createRoomApp({
         takeInvite: (name, options = {}) =>
             sit("room:joinByInvite", { token: routing.inviteToken, ...seatPayload(name, options) }),
         start: () => send("room:start"),
-        invite: () => send("room:invite:create"),
+        invite: () => connection.request("room:invite:create", {}),
         kick: () => send("room:kick"),
         async leave() {
             if (state.mySide && OPEN_STATUSES.includes(state.status)) {

@@ -352,7 +352,7 @@ return [
             'host_away' => 'Xona egasi hozir ulanmagan, qaytishi bilan boshlaysiz',
             'send' => 'Taklif yuborish',
             'start' => 'Boshlash',
-            'start_blocked' => 'Raqibingiz qayta ulanishini kutyapmiz.',
+            'opponent_away' => 'Raqibingiz qayta ulanyapti',
             'copy' => 'Havolani nusxalash',
             'copied' => 'Nusxalandi',
             'qr' => 'QR kod',

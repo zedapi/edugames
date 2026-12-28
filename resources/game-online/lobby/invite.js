@@ -5,6 +5,7 @@ const COPIED_MS = 2000;
 const WIDE = "(min-width: 1024px)";
 const SECONDS_FROM_MS = 120000;
 const INVITE_MARGIN_MS = 1000;
+const INVITE_RETRY_MS = 60000;
 
 export const groupedCode = (code) => `${String(code).slice(0, 3)} ${String(code).slice(3)}`;
 
@@ -89,12 +90,16 @@ export function createLobbyView({ root, t, actions, clock, config, routing, open
             asking = true;
             const answer = await actions.invite();
             asking = false;
-            if (!answer.ok || !invitable()) {
+            if (!invitable()) {
                 return;
             }
-            invite = { token: answer.token, expiresAt: Number(answer.expiresAt || 0) };
+            invite = answer.ok
+                ? { token: answer.token, expiresAt: Number(answer.expiresAt || 0) }
+                : { token: "", expiresAt: clock.now() + INVITE_RETRY_MS };
         }
-        const url = new URL(withMode(config.inviteUrlTemplate.replace("__TOKEN__", invite.token), state.mode), window.location.href).toString();
+        const url = invite.token
+            ? new URL(withMode(config.inviteUrlTemplate.replace("__TOKEN__", invite.token), state.mode), window.location.href).toString()
+            : link();
         shown.forEach((canvas) => draw(canvas, url));
         inviteTimer = setTimeout(qr, Math.max(INVITE_MARGIN_MS, invite.expiresAt - clock.now()));
     }
@@ -155,9 +160,12 @@ export function createLobbyView({ root, t, actions, clock, config, routing, open
         const hostAway = !host && !!players.host?.away;
         const invitePart = host && !bot;
 
+        const opponentAway = host && present && !!players.guest.away;
         let title = "guest_waiting";
         if (hostAway) {
             title = "host_away";
+        } else if (opponentAway) {
+            title = "opponent_away";
         } else if (host) {
             title = present ? (bot ? "bot_ready" : "ready") : "invite_title";
         }
@@ -174,13 +182,12 @@ export function createLobbyView({ root, t, actions, clock, config, routing, open
         main.dataset.kind = present ? "start" : "send";
         find("[data-lobby-main-label]").textContent = t(`screens.lobby.${present ? "start" : "send"}`);
         main.disabled = busy || (present && (!state.canStart || state.connection !== "online"));
-        const reason = find("[data-lobby-reason]");
-        reason.hidden = !(host && present && players.guest.away);
-        reason.textContent = t("screens.lobby.start_blocked");
 
         share.hidden = !invitePart;
         share.classList.toggle("og-share--used", present);
-        find("[data-lobby-hint]").hidden = !invitePart || present;
+        const hint = find("[data-lobby-hint]");
+        hint.hidden = !invitePart;
+        hint.classList.toggle("og-lobby__hint--used", present);
         find("[data-lobby-rule]").hidden = host;
 
         const url = link();

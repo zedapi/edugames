@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { createRequire } from 'node:module';
 import { script } from './support/online-script.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 
+const refusedName = createRequire(import.meta.url)('../../realtime/lib/bad-words.cjs').cachedBadWords()[0].word;
 let stand;
 
 test.beforeAll(async () => {
@@ -105,29 +107,68 @@ test('starts at the opponent with three minutes and mathematics, and remembers t
 });
 
 test('takes the bot from the address over the stored choice and sends only changed numbers', async ({ browser }) => {
-    const { page, context } = await stand.open(browser, { as: 'host', path: '/games/online' });
-    const control = await script(page, { 'room:create': { ok: false, error_code: 'server_error' } });
+    const create = async (as, tune) => {
+        const { page, context } = await stand.open(browser, { as, path: '/games/online' });
+        const control = await script(page);
 
-    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, opponent: 'human' })), KEY);
-    await page.goto(new URL('/uz/games/online/new?opponent=bot', page.url()).toString());
-    await expect(page.locator('[data-setup-step="time"]')).toBeVisible();
-    await expect(page.locator('[data-create-label]')).toHaveText('Boshlash');
-    await page.locator('[data-create-room]').click();
-    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:create').length).toBe(1);
-    expect(Object.keys(control.sent.find((entry) => entry.event === 'room:create').payload.bot).sort()).toEqual(['difficulty', 'name']);
+        await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ version: 1, opponent: 'human' })), KEY);
+        await page.goto(new URL('/uz/games/online/new?opponent=bot', page.url()).toString());
+        await expect(page.locator('[data-setup-step="time"]')).toBeVisible();
+        await expect(page.locator('[data-create-label]')).toHaveText('Boshlash');
+        await tune(page);
+        await Promise.all([page.waitForURL(/games\/online\/\d{6}$/), page.locator('[data-create-room]').click()]);
+        const sent = control.sent.find((entry) => entry.event === 'room:create').payload.bot;
+        await context.close();
 
-    await page.locator('[data-setup-item="opponent"] button').click();
+        return sent;
+    };
+
+    expect(Object.keys(await create('host', async () => {})).sort()).toEqual(['difficulty', 'name']);
+
+    const tuned = await create('third', async (page) => {
+        await page.locator('[data-setup-item="opponent"] button').click();
+        await page.locator('[data-advanced-toggle]').click();
+        await page.locator('[data-accuracy]').fill('50');
+        await next(page);
+        await next(page);
+    });
+    expect(tuned.accuracy).toBe(0.5);
+    expect(tuned.minDelayMs).toBeUndefined();
+});
+
+test('keeps the name above the details of the bot', async ({ browser }) => {
+    const { page, context } = await open(browser);
+
+    await page.locator('input[name="og-opponent"][value="bot"]').check();
+    const name = await page.locator('#onlineSetupName').boundingBox();
+    const toggle = await page.locator('[data-advanced-toggle]').boundingBox();
+    expect(name.y + name.height).toBeLessThanOrEqual(toggle.y);
     await page.locator('[data-advanced-toggle]').click();
-    await page.locator('[data-accuracy]').fill('50');
-    await next(page);
-    await next(page);
-    await page.locator('[data-create-room]').click();
-    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:create').length).toBe(2);
-    const [, second] = control.sent.filter((entry) => entry.event === 'room:create');
-    expect(second.payload.bot.accuracy).toBe(0.5);
-    expect(second.payload.bot.minDelayMs).toBeUndefined();
+    expect((await page.locator('#onlineSetupName').boundingBox()).y).toBe(name.y);
     await context.close();
 });
+
+for (const [width, height] of [[768, 1024], [1024, 650], [1440, 900]]) {
+    test(`@turn keeps one card height and the button in place at ${width}x${height}`, async ({ browser }) => {
+        const { page, context } = await open(browser, { size: [width, height] });
+        const card = async () => {
+            const box = await page.locator('.setup-steps').boundingBox();
+            const foot = await page.locator('.setup-steps__foot').boundingBox();
+
+            return [Math.round(box.y), Math.round(box.height), Math.round(foot.y)];
+        };
+        const first = await card();
+
+        await next(page);
+        expect(await card()).toEqual(first);
+        await page.locator('input[name="og-mode"][value="subject"]').check();
+        expect(await card()).toEqual(first);
+        await page.locator('input[name="og-set"][value="1"]').check();
+        await next(page);
+        expect(await card()).toEqual(first);
+        await context.close();
+    });
+}
 
 test('shows the sets, holds back the small one and searches by name', async ({ browser }) => {
     const { page, context } = await open(browser);
@@ -168,7 +209,7 @@ test('says when the list is empty or could not be loaded, and tries again', asyn
 
 test('sends a refused name back to its field and a short one never leaves', async ({ browser }) => {
     const { page, context } = await stand.open(browser, { as: 'host', path: '/games/online' });
-    const control = await script(page, { 'room:create': { ok: false, error_code: 'name_not_allowed' } });
+    const control = await script(page);
 
     await page.goto(new URL('/uz/games/online/new', page.url()).toString());
     await page.locator('#onlineSetupName').fill('a');
@@ -178,7 +219,7 @@ test('sends a refused name back to its field and a short one never leaves', asyn
     await expect(page.locator('#onlineSetupName')).toBeFocused();
     expect(control.sent.filter((entry) => entry.event === 'room:create')).toEqual([]);
 
-    await page.locator('#onlineSetupName').fill('Malika');
+    await page.locator('#onlineSetupName').fill(refusedName);
     await next(page);
     await next(page);
     await page.locator('[data-create-room]').click();
@@ -187,25 +228,33 @@ test('sends a refused name back to its field and a short one never leaves', asyn
     await context.close();
 });
 
-test('(scripted server) asks once before an open room with an opponent gives way', async ({ browser }) => {
-    const { page, context } = await stand.open(browser, { as: 'host', path: '/games/online' });
-    const control = await script(page, {
-        'room:create': (payload) => (payload.leaveOpenRoom
-            ? { ok: false, error_code: 'server_error' }
-            : { ok: false, error_code: 'already_in_room', params: { status: 'open', code: '222222' } }),
-    });
+test('asks once before an open room with an opponent gives way', async ({ browser }) => {
+    const first = await open(browser);
+    await next(first.page);
+    await next(first.page);
+    await Promise.all([first.page.waitForURL(/games\/online\/\d{6}$/), first.page.locator('[data-create-room]').click()]);
+    const code = new URL(first.page.url()).pathname.split('/').pop();
+    const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${code}` });
+    await expect(guest.page.locator('[data-join-form]')).toBeVisible();
+    await guest.page.locator('#onlineJoinName').fill('Malika');
+    await guest.page.locator('#onlineJoinName').press('Enter');
+    await expect(guest.page.locator('[data-view="lobby"]')).toBeVisible();
+
+    const { page } = await stand.open(first.context, { as: 'host', path: '/games/online' });
+    const control = await script(page);
+    const creates = () => control.sent.filter((entry) => entry.event === 'room:create');
 
     await page.goto(new URL('/uz/games/online/new', page.url()).toString());
-    await next(page);
-    await next(page);
     await page.locator('[data-create-room]').click();
     await expect(page.locator('[data-dialog]')).toBeVisible();
     await page.locator('[data-dialog-cancel]').click();
     await expect(page.locator('[data-create-room]')).toBeEnabled();
-    expect(control.sent.filter((entry) => entry.event === 'room:create')).toHaveLength(1);
+    expect(creates()).toHaveLength(1);
 
     await page.locator('[data-create-room]').click();
-    await page.locator('[data-dialog-confirm]').click();
-    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:create').at(-1).payload.leaveOpenRoom).toBe(true);
-    await context.close();
+    await Promise.all([page.waitForURL(/games\/online\/\d{6}$/), page.locator('[data-dialog-confirm]').click()]);
+    expect(creates().at(-1).payload.leaveOpenRoom).toBe(true);
+    await expect(guest.page.locator('[data-join-title]')).toContainText('Xona egasi');
+    await first.context.close();
+    await guest.context.close();
 });

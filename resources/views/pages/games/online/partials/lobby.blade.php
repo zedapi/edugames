@@ -23,7 +23,7 @@
         </div>
 
         <div class="og-lobby__card">
-            <h2 class="og-lobby__title" data-lobby-title></h2>
+            <h2 class="og-lobby__title" id="ogLobbyTitle" data-lobby-title></h2>
             <p class="og-lobby__match" data-lobby-match></p>
 
             <div class="og-lobby__codes" data-lobby-codes>
@@ -32,15 +32,15 @@
                 <span class="sr-only" data-lobby-code-spoken></span>
             </div>
 
+            <p class="og-lobby__time" data-lobby-time hidden></p>
             <div class="og-lobby__main" data-lobby-main-box>
-                <button type="button" class="og-button og-button--solid" data-lobby-main>
+                <button type="button" class="og-button og-button--solid" data-lobby-main aria-describedby="ogLobbyTitle">
                     <x-menu.icon name="paper-airplane" class="h-5 w-5" aria-hidden="true" data-main-icon="send" />
                     <x-menu.icon name="play" class="h-5 w-5" aria-hidden="true" data-main-icon="start" />
                     <span data-lobby-main-label></span>
                 </button>
                 <div class="og-lobby__menu" data-share-menu hidden></div>
             </div>
-            <p class="og-lobby__reason" data-lobby-reason role="status" hidden></p>
 
             <div class="og-share" data-lobby-share>
                 <a class="og-button og-button--outline" data-share-telegram data-press target="_blank" rel="noopener" href="#">
@@ -60,7 +60,6 @@
 
             <p class="og-lobby__hint" data-lobby-hint data-t="screens.lobby.leave_app">{{ $lobby('leave_app') }}</p>
             <p class="og-lobby__rule" data-lobby-rule data-t="screens.lobby.rule" hidden>{{ $lobby('rule') }}</p>
-            <p class="og-lobby__time" data-lobby-time hidden></p>
         </div>
 
         <ul class="og-seats">

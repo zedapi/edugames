@@ -227,16 +227,16 @@ test('cuts a browser off at once, refuses it, and lets the page reconnect', asyn
 });
 
 test('keeps a silent browser connected while nothing passes in either direction', async ({ browser }) => {
-    const { host, guest, sockets, away } = await seated(browser);
+    const { host, guest, sockets } = await seated(browser);
 
     guest.connection('silent');
-    await start(host.page);
-    await expect(state(host.page)).not.toHaveAttribute('data-state', 'lobby');
+    await host.page.locator('[data-lobby-leave]').click();
+    await host.page.locator('[data-dialog-confirm]').click();
+    await expect(host.page.locator('[data-online-entry]')).toBeVisible();
     await guest.page.waitForTimeout(1_000);
     await expect(state(guest.page)).toHaveAttribute('data-state', 'lobby');
     expect(await refreshToken(guest.page)).toBe('TimeoutError');
     expect(sockets.at(-1).isClosed()).toBe(false);
-    await expect(away).toBeHidden();
 
     guest.connection('on');
     await expect(state(guest.page)).not.toHaveAttribute('data-state', 'lobby');

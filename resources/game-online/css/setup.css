@@ -244,3 +244,19 @@
         padding: 0 env(safe-area-inset-right) var(--og-consent) env(safe-area-inset-left);
     }
 }
+
+@media (min-width: 640px) and (min-height: 480px) {
+    .og-steps {
+        height: min(42rem, 100%);
+    }
+
+    .og-steps .setup-steps__scroll {
+        flex: 1 1 auto;
+    }
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+    .og-steps {
+        height: min(50rem, 100%);
+    }
+}

@@ -50,6 +50,14 @@
                                     </x-game.setup-option>
                                 @endforeach
                             </x-game.setup-options>
+                        </div>
+
+                        <div class="og-name">
+                            <label class="og-name__label" for="onlineSetupName">{{ $text('name') }}</label>
+                            <input id="onlineSetupName" type="text" class="og-name__field ym-disable-keys" maxlength="32" autocomplete="off" placeholder="{{ $text('name_hint') }}">
+                        </div>
+
+                        <div class="og-steps__bot" data-bot hidden>
                             <button type="button" class="og-more" data-advanced-toggle aria-expanded="false" aria-controls="onlineSetupAdvanced">
                                 <span>{{ $text('advanced') }}</span>
                                 <x-menu.icon name="chevron-down" aria-hidden="true" />
@@ -64,11 +72,6 @@
                                     <input type="range" min="0" max="100" step="5" data-reaction>
                                 </label>
                             </div>
-                        </div>
-
-                        <div class="og-name">
-                            <label class="og-name__label" for="onlineSetupName">{{ $text('name') }}</label>
-                            <input id="onlineSetupName" type="text" class="og-name__field ym-disable-keys" maxlength="32" autocomplete="off" placeholder="{{ $text('name_hint') }}">
                         </div>
 
                         @if ($publicRoomsEnabled)

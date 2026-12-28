@@ -362,7 +362,7 @@ return [
             'host_away' => 'The host is not connected right now, you start when they are back',
             'send' => 'Send invitation',
             'start' => 'Start',
-            'start_blocked' => 'Waiting for your opponent to reconnect.',
+            'opponent_away' => 'Your opponent is reconnecting',
             'copy' => 'Copy link',
             'copied' => 'Copied',
             'qr' => 'QR code',
