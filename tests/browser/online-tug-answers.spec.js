@@ -6,7 +6,7 @@ import { answer, answers, asked, pair, question } from './support/online-tug-pla
 const watchAnswer = (page) => page.evaluate(() => {
     const text = document.querySelector('[data-question-text]').textContent;
     const bar = document.querySelector('[data-wait]');
-    const width = () => (bar.checkVisibility() ? bar.firstElementChild?.getBoundingClientRect().width ?? bar.getBoundingClientRect().width : -1);
+    const width = () => (bar.checkVisibility() ? bar.firstElementChild.getBoundingClientRect().right - bar.getBoundingClientRect().left : -1);
     const buttons = [...document.querySelectorAll('[data-answer]')];
     const seen = { rightAt: 0, nextAt: 0, bar: [], same: true };
 

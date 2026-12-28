@@ -36,6 +36,7 @@ function matchFixture(): array
                 ->mapWithKeys(fn (string $screen): array => [$screen => __("online-game.screens.{$screen}", [], $locale)])
                 ->all(),
             'reasons' => __('online-game.reasons', [], $locale),
+            'errors' => __('online-game.errors', [], $locale),
         ];
     }
 

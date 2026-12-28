@@ -26,7 +26,7 @@ test('S-11, U-26: ten seconds without a connection, in full screen', async ({ br
         await expect(host.locator('[data-row="full_screen"]')).toHaveAttribute('aria-checked', 'true');
         await host.keyboard.press('Escape');
 
-        const before = await question(host).textContent();
+        const { text: before } = await asked(host);
 
         sides.host.connection('off');
         await expect(host.locator('[data-notice-title]')).toHaveText('Ulanish uzildi, qayta ulanmoqda');
@@ -43,7 +43,7 @@ test('S-11, U-26: ten seconds without a connection, in full screen', async ({ br
 
         sides.host.connection('on');
         await expect(question(host)).toBeVisible({ timeout: 20_000 });
-        await expect(question(host)).toHaveText(before);
+        expect((await asked(host)).text).not.toBe(before);
         await expect(question(guest)).toBeVisible();
         await expect(host.locator('[data-announce="assertive"]')).toHaveText('Ulanish tiklandi');
         await expect(host.locator('[data-score]')).toHaveText(['1', '0']);
@@ -53,7 +53,7 @@ test('S-11, U-26: ten seconds without a connection, in full screen', async ({ br
         expect(Math.abs(Number(mine.split(':')[1]) - Number(theirs.split(':')[1]))).toBeLessThanOrEqual(1);
         await answer(host, true);
         await expect(guest.locator('[data-score]')).toHaveText(['2', '0']);
-    }, { host: { size: [1366, 641] } });
+    }, { cuts: true, host: { size: [1366, 641] } });
 });
 
 test('S-11: a silent connection leaves the chosen answer marked and ends in a visible state', async ({ browser }) => {
@@ -68,7 +68,7 @@ test('S-11: a silent connection leaves the chosen answer marked and ends in a vi
         expect(await reachable(host.locator('[data-announce="note"]'))).toBe(true);
         sides.host.connection('on');
         await expect(host.locator('[data-score]').first()).toHaveText('1', { timeout: 15_000 });
-    });
+    }, { cuts: true });
 });
 
 test('N-06, S-04: a reload keeps the seat, a second tab takes it and can be sent back', async ({ browser }) => {

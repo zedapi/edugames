@@ -273,10 +273,11 @@ test('a finger that was answering starts nothing in the window', async ({ page }
 test('the mistakes are folded, keep their state and name the right answer', async ({ page }) => {
     await openMatch(page, { side: 'guest' });
     await end(page, { winner: 'host', mistakes: MISTAKES.slice(0, 3) });
-    await expect(result(page)).toBeVisible();
+    await opened(page);
     await expect(page.locator('[data-mistakes-title]')).toHaveText('Xatolaringiz: 3');
     await expect(page.locator('.og-mistake').first()).toBeHidden();
     await page.locator('.og-mistakes__title').click();
+    await expect(page.locator('[data-mistakes]')).toHaveAttribute('open', '');
     await expect(page.locator('.og-mistake')).toHaveCount(3);
     await expect(page.locator('.og-mistake').nth(1).locator('[data-mistake-chosen]')).toHaveText('Siz: 9');
     await expect(page.locator('.og-mistake').nth(1).locator('[data-mistake-right]')).toHaveText("To'g'ri javob: 8");

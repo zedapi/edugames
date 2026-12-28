@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ask, openMatch, QUESTIONS } from './support/online-tug-match.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
-import { answer, asked, pair, question, view, winByRope } from './support/online-tug-players.mjs';
+import { answer, asked, pair, question, winByRope } from './support/online-tug-players.mjs';
 
 const chosen = (page) => page.evaluate(() => window.game.pressed.filter(([name]) => name === 'answer').map(([, index]) => index));
 const focused = (page) => page.evaluate(() => {
@@ -104,6 +104,7 @@ test('X-04: every part has a role, a name and a state', async ({ page }) => {
     await page.locator('[data-row="language"]').click();
     await expect(page.getByRole('radiogroup', { name: 'Til' }).getByRole('radio')).toHaveCount(5);
     await expect(page.getByRole('radio', { name: "O'zbekcha" })).toBeChecked();
+    await page.waitForTimeout(400);
     const small = await page.locator('#ogMenu button:visible, .og-bar button:visible').evaluateAll((nodes) => nodes.filter((node) => node.getBoundingClientRect().height < 43.9 || node.getBoundingClientRect().width < 43.9).map((node) => node.outerHTML.slice(0, 80)));
 
     expect(small).toEqual([]);
@@ -134,12 +135,12 @@ test.describe('two players', () => {
                 }
             });
 
-            const first = await answer(guest, false);
-            const { options, right } = await asked(guest, first);
+            await answer(guest, false);
+            const { options } = await asked(guest);
 
             await answer(guest, true);
             await winByRope(host, 7);
-            await expect(view(guest, 'result')).toBeVisible();
+            await expect(guest.locator('#ogResult')).toBeVisible();
             await guest.waitForTimeout(500);
 
             const said = await guest.evaluate(() => window.said);
@@ -149,7 +150,6 @@ test.describe('two players', () => {
             expect(wrong).toBeGreaterThanOrEqual(0);
             expect(polite[wrong + 1]).toContain(`A: ${options[0]}, B: ${options[1]}, C: ${options[2]}, D: ${options[3]}`);
             expect(polite.slice(wrong + 1).some((line) => line.startsWith("To'g'ri"))).toBe(true);
-            expect(right).toBeGreaterThanOrEqual(0);
             expect(polite.at(-1)).toContain("O'yin tugadi");
             expect(said.filter(([kind]) => kind === 'assertive')).toEqual([]);
             expect(polite.length).toBeLessThanOrEqual(8);

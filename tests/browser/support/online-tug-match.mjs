@@ -108,6 +108,7 @@ window.game = {
     requests,
     pressed,
     replies: {},
+    text: i18n.t,
     sound,
     state: () => state,
     send(type, payload = {}) {

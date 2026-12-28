@@ -53,12 +53,9 @@ export async function startMatch(stand, browser, { host = {}, guest = {} } = {})
     return { host: blue, guest: red, code: blue.code };
 }
 
-export async function asked(page, before = '') {
+export async function asked(page) {
     await expect(question(page)).toBeVisible();
-
-    if (before) {
-        await expect(question(page)).not.toHaveText(before);
-    }
+    await expect(answers(page).first()).toHaveAttribute('aria-disabled', 'false');
 
     const text = await question(page).textContent();
     const [, a, sign, b] = /(\d+)\s*([^\d\s])\s*(\d+)/.exec(text);
@@ -68,8 +65,8 @@ export async function asked(page, before = '') {
     return { text, options, right: options.indexOf(right), wrong: options.findIndex((option) => option !== right) };
 }
 
-export async function answer(page, correct, before = '') {
-    const given = await asked(page, before);
+export async function answer(page, correct) {
+    const given = await asked(page);
 
     await page.waitForTimeout(280);
     await answers(page).nth(correct ? given.right : given.wrong).click();
@@ -79,14 +76,14 @@ export async function answer(page, correct, before = '') {
 }
 
 export async function winByRope(page, count = 6) {
-    let before = '';
-
     for (let step = 0; step < count; step += 1) {
-        before = await answer(page, true, before);
+        await answer(page, true);
     }
 }
 
-export async function pair(browser, stand, run, options) {
+const CUT = /WebSocket connection to|Failed to load resource: net::/;
+
+export async function pair(browser, stand, run, { cuts = false, ...options } = {}) {
     const { host, guest, code } = await startMatch(stand, browser, options);
 
     try {
@@ -95,5 +92,5 @@ export async function pair(browser, stand, run, options) {
         await Promise.all([host, guest].map(({ context }) => context.close()));
     }
 
-    expect([...host.errors, ...guest.errors]).toEqual([]);
+    expect([...host.errors, ...guest.errors].filter((line) => ! (cuts && CUT.test(line)))).toEqual([]);
 }

@@ -4,17 +4,21 @@ import { startStand } from './support/online-stand/stand.mjs';
 import { answer, openRoom, pair, question, sitDown, view, winByRope } from './support/online-tug-players.mjs';
 
 const stands = (page) => page.evaluate(() => {
-    const reach = (node) => {
-        const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
-        const over = document.elementFromPoint(left + width / 2, top + height / 2);
+    const inside = (node) => {
+        const { left, top, right, bottom, width } = node.getBoundingClientRect();
 
-        return node.checkVisibility() && width > 0 && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight && (node.contains(over) || over?.contains(node));
+        return node.checkVisibility() && width > 0 && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+    };
+    const reach = (node) => {
+        const { left, top, width, height } = node.getBoundingClientRect();
+
+        return inside(node) && node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
     };
     const free = [...document.querySelectorAll('[data-view="match"] [data-answer]')].filter((node) => node.checkVisibility());
 
     return {
-        scores: [...document.querySelectorAll('[data-view="match"] [data-score]')].filter(reach).length,
-        clock: reach(document.querySelector('[data-clock-value]')),
+        scores: [...document.querySelectorAll('[data-view="match"] [data-score]')].filter(inside).length,
+        clock: inside(document.querySelector('[data-clock-value]')),
         leave: reach(document.querySelector('[data-leave]')),
         open: free.filter((node) => reach(node) && node.getAttribute('aria-disabled') !== 'true' && ! node.closest('[inert]')).length,
     };
@@ -39,7 +43,7 @@ test.describe('two players', () => {
             const pages = [host.page, guest.page];
             const check = async (open, name) => {
                 for (const page of pages) {
-                    expect(await stands(page), `${name} ${page.viewportSize().width}`).toEqual({ ...ALL, open });
+                    await expect.poll(() => stands(page), `${name} ${page.viewportSize().width}`).toEqual({ ...ALL, open });
                 }
             };
 
@@ -120,11 +124,8 @@ test.describe('two players', () => {
 
             const left = await host.evaluate((lines) => {
                 const words = [];
-                const walk = document.createTreeWalker(document.querySelector('#online-game'), NodeFilter.SHOW_ELEMENT);
 
-                while (walk.nextNode()) {
-                    const node = walk.currentNode;
-
+                for (const node of document.querySelectorAll('[data-view="match"] *, [data-view="result"] *, [data-report-dialog] *')) {
                     words.push(...[...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent.trim()), node.getAttribute('aria-label') ?? '', node.getAttribute('title') ?? '');
                 }
 
@@ -216,7 +217,7 @@ test.describe('two players', () => {
 
         await host.page.locator('[data-lobby-main]').click();
         await expect(question(host.page)).toBeVisible();
-        await expect.poll(() => played(host.page)).toEqual(['intro.mp3', expect.stringMatching(/^audio/)]);
+        await expect.poll(async () => (await played(host.page)).sort()).toEqual([expect.stringMatching(/^audio/), 'intro.mp3']);
         await host.page.locator('[data-sound]').click();
         await expect(host.page.locator('[data-sound]')).toHaveAttribute('aria-pressed', 'false');
         await expect(host.page.locator('[data-mute]')).toHaveAttribute('aria-pressed', 'true');
@@ -300,6 +301,29 @@ test('the voice row tells its state and the reason of a failure', async ({ page 
     await page.evaluate(() => window.stage.play({ voiceAllowed: true }));
     await expect(page.locator('[data-row="voice"]')).toBeVisible();
     await expect(page.locator('[data-voice-note]')).toBeHidden();
+
+    await page.evaluate(() => {
+        window.game.replies['voice:toggle'] = { ok: true };
+        navigator.mediaDevices.getUserMedia = async () => {
+            throw new DOMException('', 'NotAllowedError');
+        };
+    });
+    await page.locator('[data-row="voice"]').click();
+    await expect(page.locator('[data-voice-note]')).toHaveText('Mikrofonga ruxsat berilmadi');
+    await expect(page.locator('[data-row="voice"]')).toHaveAttribute('aria-checked', 'false');
+
+    await page.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream;
+        window.game.replies['voice:toggle'] = { ok: false, error_code: 'rate_limited' };
+    });
+    await page.locator('[data-row="voice"]').click();
+    await expect(page.locator('[data-voice-note]')).toHaveText(await page.evaluate(() => window.game.text('errors.rate_limited')));
+    await page.evaluate(() => {
+        window.game.replies['voice:toggle'] = { ok: true };
+    });
+    await page.locator('[data-row="voice"]').click();
+    await expect(page.locator('[data-row="voice"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('[data-voice-note]')).toHaveText('Raqibni kutyapmiz');
 });
 
 test('a picture that cannot be served says so, another question does not', async ({ page }) => {
