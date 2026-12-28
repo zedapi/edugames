@@ -272,7 +272,7 @@ async function win(player) {
   }
 }
 
-const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt", "serverNow", "startsAt", "endsAt", "nextAt", "pausedUntil", "matchId", "expiresAt"];
+const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt", "serverNow", "startsAt", "endsAt", "nextAt", "pausedUntil", "matchId", "expiresAt", "rematchUntil"];
 
 function transcript(client) {
   return client.events
