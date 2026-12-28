@@ -180,7 +180,7 @@ function liveGame(array|false|null|Closure $room, array|null|Closure $rooms = []
     $game = fn (array $body, int $status = 200): Closure => liveSigned($body, $status, 'live-game:v2');
     $silent = Http::failedConnection();
     $answers = [
-        '/state' => $state ?? liveSigned(['version' => 2, 'sound' => true, 'game' => true]),
+        '/state' => $state ?? liveSigned(['version' => 2, 'sound' => true, 'game' => true, 'sound_switches' => true]),
         '/healthz' => $health ?? $silent,
         '/control' => $control ?? $silent,
         '/internal/live/v2/rooms' => $rooms instanceof Closure ? $rooms : ($rooms === null ? $silent : $game(['rooms' => $rooms])),

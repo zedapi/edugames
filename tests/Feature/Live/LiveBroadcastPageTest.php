@@ -447,7 +447,7 @@ it('tells screen readers what changed but not how much time is left', function (
 it('hands the browser the facts it needs to judge a lost command', function (): void {
     $facts = fn (): array => json_decode((string) liveDocument()->query('//*[@data-live-facts]')->item(0)?->getAttribute('data-live-facts'), true);
 
-    expect($facts())->toBe(['on' => false, 'hidden' => false, 'confirmed' => false, 'channel' => '', 'choice' => 0, 'match' => false, 'caption' => '', 'every' => 10000]);
+    expect($facts())->toBe(['on' => false, 'hidden' => false, 'confirmed' => false, 'channel' => '', 'choice' => 0, 'match' => false, 'caption' => '', 'music' => false, 'effects' => false, 'every' => 10000]);
 
     liveSupervisorDown();
     $session = liveSession();
@@ -455,7 +455,7 @@ it('hands the browser the facts it needs to judge a lost command', function (): 
     app(LiveBroadcastService::class)->hide($this->admin);
     $channel = (string) LiveChannel::query()->sole()->updated_at->getTimestamp();
 
-    expect($facts())->toBe(['on' => true, 'hidden' => true, 'confirmed' => false, 'channel' => $channel, 'choice' => 0, 'match' => false, 'caption' => '', 'every' => 2000])
+    expect($facts())->toBe(['on' => true, 'hidden' => true, 'confirmed' => false, 'channel' => $channel, 'choice' => 0, 'match' => false, 'caption' => '', 'music' => true, 'effects' => true, 'every' => 2000])
         ->and((new LiveBroadcast)->hasErrorNotifications())->toBeFalse()
         ->and(liveParts('//*[@data-live-facts]//*[@role="alert"]'))->toContain(__('admin.live_broadcast.connection.lost_title'))
         ->toContain(__('admin.live_broadcast.connection.error_title'))

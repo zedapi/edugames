@@ -352,9 +352,12 @@ test("a room is shown as a room and every part of an order counts", () => {
     { room: { ...ROOM, mark: "c".repeat(32) } },
     { room: { ...ROOM, people: "c".repeat(32) } },
     { room: { ...ROOM, caption: "Final" } },
+    { sound: { music: false, effects: true } },
+    { sound: { music: true, effects: false } },
   ];
   others.forEach((changes) => assert.equal(rig.command(changes), false, JSON.stringify(changes)));
   assert.deepEqual([rig.view().mode, rig.view().room, rig.view().locale], ["room", ROOM, "uz"]);
+  assert.equal(rig.command({ sound: { music: true, effects: true } }), true);
   assert.equal(rig.command({ revision: 6, room: { ...ROOM, choice: 2 } }), true);
   assert.equal(rig.view().room.choice, 2);
   rig.answer();

@@ -49,6 +49,8 @@ let gameServer;
 let signedIn;
 let commands = [];
 let commandAt = null;
+let hasSwitches = false;
+let heard = null;
 
 const settings = () => ({
     ...process.env,
@@ -122,13 +124,14 @@ function changeSession(change) {
 
 function startControl() {
     control = createServer(async (request, response) => {
+        if (hasSwitches && request.url === '/state') return signedAnswer(request, response, 'live-control:v2', { version: 2, sound: true, game: true, sound_switches: true });
         if (request.url !== '/control') return response.writeHead(404).end();
 
         const { session: command } = JSON.parse(Buffer.concat(await request.toArray()).toString());
 
         commands.push(command.desired === 'off' ? 'stop' : command.hidden ? 'hide' : 'resume');
         commandAt = Date.now();
-        signedAnswer(request, response, 'live-control:v2', { version: 2, applied: true, shown: command.hidden ? 'card' : 'game', revision: command.revision, applied_at: Date.now() });
+        signedAnswer(request, response, 'live-control:v2', { version: 2, applied: true, shown: command.hidden ? 'card' : 'game', revision: command.revision, applied_at: Date.now(), sound: heard });
     });
 
     return new Promise((resolve, reject) => control.once('error', reject).listen(CONTROL_PORT, '127.0.0.1', resolve));
@@ -596,6 +599,166 @@ test.describe('in a real match broadcast', () => {
         await page.context().setOffline(false);
         await expect(alert(page)).toHaveText('', { timeout: 10_000 });
         changeSession('caption=null');
+    });
+
+    for (const [width, height] of [[360, 740], [768, 1024], [1280, 900]]) {
+        test(`the sound switches say what is stored and what is on air at ${width}x${height}`, async ({ browser }) => {
+            const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
+            const page = await context.newPage();
+            const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+            const effects = page.getByRole('switch', { name: 'Efirda effektlar' });
+            const status = page.locator('#live-sound-status');
+
+            changeSession(`${chosen}, music_on=1, effects_on=1, last_report_at=datetime('now', '+1 day')`);
+            await openPage(page, HIDE);
+            await expect(music).toBeDisabled();
+            await expect(status).toContainText('javob bermayapti');
+
+            hasSwitches = true;
+            await expect(music).toBeEnabled({ timeout: 10_000 });
+            await expect(music).toHaveAttribute('aria-checked', 'true');
+            heard = null;
+            await music.focus();
+            await page.keyboard.press('Space');
+            await expect(music).toHaveAttribute('aria-checked', 'false');
+            await expect(music).toBeFocused();
+            await expect(status).toHaveText('Saqlandi.');
+            expect((await stored()).sound).toEqual({ music: false, effects: true });
+
+            heard = { music: false, effects: false };
+            await effects.click();
+            await expect(effects).toHaveAttribute('aria-checked', 'false');
+            await expect(status).toHaveText('Efirda ham hozir shunday.');
+            await expect(page.locator('.fi-no-notification')).toHaveCount(0);
+            for (const item of [music, effects]) {
+                const { x, width: wide, height: high } = await item.boundingBox();
+                expect(high).toBeGreaterThanOrEqual(44);
+                expect(x + wide).toBeLessThanOrEqual(width);
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+            hasSwitches = false;
+            changeSession("music_on=1, effects_on=1, sound_on_air=null, last_report_at=datetime('now')");
+            await context.close();
+        });
+    }
+
+    test('a sound switch that was lost is judged by its own value', async ({ page }) => {
+        const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+        const status = page.locator('#live-sound-status > span:visible');
+
+        hasSwitches = true;
+        for (const [stored, message] of [['music_on=0', ''], ['effects_on=0', '"Efir ovozi" bajarilmadi.']]) {
+            changeSession(`${chosen}, music_on=1, effects_on=1`);
+            await openPage(page, HIDE);
+            await expect(music).toBeEnabled({ timeout: 10_000 });
+            await page.context().setOffline(true);
+            await music.click();
+            await expect(alert(page)).toContainText('"Efir ovozi" bajarilmagan bo\'lishi mumkin.');
+            await expect(status).toHaveText('"Efir ovozi" bajarilmagan bo\'lishi mumkin.');
+            changeSession(stored);
+            await page.context().setOffline(false);
+            await expect(alert(page)).not.toContainText("bo'lishi mumkin", { timeout: 10_000 });
+            await (message ? expect(alert(page)).toContainText(message) : expect(alert(page)).toHaveText(''));
+            await (message ? expect(status).toContainText(message) : expect(status).toHaveText('Saqlandi.'));
+        }
+
+        await page.evaluate(() => {
+            window.writes = 0;
+            new MutationObserver((changes) => { window.writes += changes.length; }).observe(document.getElementById('live-sound-status'), { childList: true, characterData: true, subtree: true });
+        });
+        for (let poll = 0; poll < 3; poll++) await page.waitForResponse((response) => response.url().endsWith('/update'));
+        await expect(status).toContainText('"Efir ovozi" bajarilmadi.');
+        expect(await page.evaluate(() => window.writes)).toBe(0);
+        hasSwitches = false;
+        await music.click();
+        await expect(status).toContainText('javob bermayapti');
+        hasSwitches = true;
+        await expect(status).toContainText('"Efir ovozi" bajarilmadi.', { timeout: 10_000 });
+        await music.click();
+        await expect(music).toHaveAttribute('aria-checked', 'false');
+        await expect(status).toHaveText('Saqlandi.');
+
+        await page.context().setOffline(true);
+        await expect(status).toHaveText(OUTDATED);
+        await page.context().setOffline(false);
+        await expect(status).toHaveText('Saqlandi.', { timeout: 10_000 });
+        hasSwitches = false;
+        changeSession('music_on=1, effects_on=1');
+    });
+
+    test('a second tap or a held key does not turn a sound switch back', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+        const isOn = async () => (await stored()).sound.music;
+
+        hasSwitches = true;
+        heard = null;
+        changeSession(`${chosen}, music_on=1, effects_on=1, last_report_at=datetime('now', '+1 day')`);
+        await openPage(page, HIDE);
+        await expect(music).toBeEnabled({ timeout: 10_000 });
+
+        for (const afterChange of [0, 300]) {
+            const before = await isOn();
+
+            await music.evaluate((button, wait) => {
+                window.secondTap = new Promise((resolve) => {
+                    new MutationObserver((changes, observer) => {
+                        observer.disconnect();
+                        window.setTimeout(() => resolve(button.click()), wait);
+                    }).observe(button, { attributeFilter: ['aria-checked'] });
+                });
+            }, afterChange);
+            await music.tap();
+            await page.evaluate(() => window.secondTap);
+            await page.waitForTimeout(1000);
+            expect(await isOn()).toBe(! before);
+            await expect(music).toHaveAttribute('aria-checked', String(! before));
+        }
+
+        commands = [];
+        await music.focus();
+        for (let held = 0; held < 40; held++) {
+            await page.keyboard.down('Enter');
+            await page.waitForTimeout(50);
+        }
+        await page.keyboard.up('Enter');
+        await page.waitForTimeout(500);
+        expect(commands).toHaveLength(1);
+        expect(await isOn()).toBe(false);
+
+        hasSwitches = false;
+        changeSession('music_on=1, effects_on=1');
+        await context.close();
+    });
+
+    test('a refused sound switch keeps the focus and works again when it is unlocked', async ({ page }) => {
+        const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+
+        hasSwitches = true;
+        changeSession(`${chosen}, music_on=1, effects_on=1, last_report_at=datetime('now', '+1 day')`);
+        await openPage(page, HIDE);
+        await expect(music).toBeEnabled({ timeout: 10_000 });
+        await music.focus();
+        hasSwitches = false;
+        await page.keyboard.press('Space');
+        await expect(music).toHaveAttribute('aria-disabled', 'true');
+        await expect(music).toBeFocused();
+        await expect(page.locator('.fi-no-notification')).toHaveCount(1);
+
+        commands = [];
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(500);
+        expect(commands).toEqual([]);
+
+        hasSwitches = true;
+        await expect(music).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+        await expect(music).toBeFocused();
+        await page.keyboard.press('Space');
+        await expect(music).toHaveAttribute('aria-checked', 'false');
+        hasSwitches = false;
+        changeSession('music_on=1, effects_on=1');
     });
 
     test('a lost connection marks the match as old', async ({ page }) => {

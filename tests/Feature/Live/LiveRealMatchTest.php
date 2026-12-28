@@ -598,6 +598,7 @@ it('refuses every match action without the permission and while acting for anoth
             'put_on_air' => (new ReflectionMethod($page, 'putAskedOnAir'))->invoke($page),
             'take_off_air' => $page->getAction('takeOffAir')->call(),
             'save_caption' => $page->saveCaption(),
+            'set_sound' => $page->setSound('music', false),
             'find_match' => $page->findMatch('481516'),
             'choose_room' => $page->chooseRoom(LIVE_TEST_ROOM),
         };
@@ -616,7 +617,7 @@ it('refuses every match action without the permission and while acting for anoth
 
     expect($session->fresh()->revision)->toBe(1)->and(liveCallsTo('/internal/live/v2/room'))->toBe(0)
         ->and(AdminAuditLog::query()->where('action', 'user.impersonation_critical_action_blocked')->sole()->context['action'])->toBe('live.'.$call);
-})->with(['put_on_air', 'take_off_air', 'save_caption', 'find_match', 'choose_room']);
+})->with(['put_on_air', 'take_off_air', 'save_caption', 'set_sound', 'find_match', 'choose_room']);
 
 it('cleans and limits the caption', function (string $given, ?string $stored, ?string $error): void {
     $session = liveRoomSession();
@@ -676,7 +677,9 @@ it('has every new text in both languages of the panel', function (string $locale
         ...array_map(fn (string $reason): string => 'refusals.'.$reason, [
             'invalid_source', 'service_unreachable', 'service_old', 'sound_missing', 'game_unreachable', 'not_room',
             'room_gone', 'no_guest', 'people_changed', 'too_long', 'not_active', 'stopping', 'disabled',
+            'sound_old', 'sound_silent', 'invalid_sound',
         ]),
+        ...array_map(fn (string $text): string => 'sound.'.$text, ['title', 'music', 'effects', 'help', 'saved', 'on_air', 'quiet', 'late']),
         'viewers.waiting', 'done.put_on_air_hidden', 'pending.put_on_air_hidden', 'pending.take_off_air',
     ];
     foreach ($keys as $key) {
@@ -684,7 +687,7 @@ it('has every new text in both languages of the panel', function (string $locale
     }
     expect(Lang::hasForLocale('admin.audit.summaries.live_match_looked_up', $locale))->toBeTrue()
         ->and(trans('admin.audit.actions', [], $locale))->toHaveKey('live.match_looked_up');
-    foreach (['on_air', 'off_air', 'caption_saved'] as $action) {
+    foreach (['on_air', 'off_air', 'caption_saved', 'sound_saved'] as $action) {
         expect(trans('admin.audit.actions', [], $locale))->toHaveKey('live.'.$action);
         foreach (['', '_refused', '_not_confirmed'] as $outcome) {
             expect(Lang::hasForLocale('admin.audit.summaries.live_'.$action.$outcome, $locale))->toBeTrue($action.$outcome);
@@ -1152,4 +1155,236 @@ it('sends the focus to the reason when a match is refused', function (): void {
         ->and(substr_count($page->html(), 'id="live-match-notice"'))->toBe(1)
         ->and($page->html())->toMatch('/id="live-search-notice".*id="live-match-notice"[^>]*>[^<]+<\/p>\s*(<!--.*?-->\s*)*<div class="admin-live-found"/s');
     $page->set('caption', str_repeat('a', 61))->call('saveCaption')->assertDispatched('live-focus', ids: ['live-caption']);
+});
+
+function liveSoundStatus(Testable $page): string
+{
+    preg_match('/id="live-sound-status"[^>]*>(.*?)<\/p>/s', $page->html(), $found);
+
+    return html_entity_decode(trim(strip_tags($found[1] ?? '')), ENT_QUOTES);
+}
+
+it('sends both sound switches with every order of a real match and starts with both on', function (): void {
+    $session = liveRoomSession();
+    $orders = [];
+    liveGame(liveMatchData(), control: function (Request $request) use (&$orders) {
+        $orders[] = $request->data()['session'];
+
+        return liveSigned(['applied' => true, 'shown' => 'game', 'sound' => null])($request);
+    });
+    expect($this->live->desired()['session']['sound'])->toBe(['music' => true, 'effects' => true]);
+
+    $picture = $session->picture_revision;
+    $page = Livewire::test(LiveBroadcast::class)
+        ->assertSeeHtml('role="switch"')
+        ->call('setSound', 'music', false)
+        ->assertDispatched('live-command-done', command: 'set_sound')
+        ->assertNotNotified()
+        ->call('setSound', 'effects', false)
+        ->call('setSound', 'volume', false)
+        ->call('setSound', 'music', 'off');
+
+    expect(array_column($orders, 'sound'))->toBe([['music' => false, 'effects' => true], ['music' => false, 'effects' => false]])
+        ->and(array_column($orders, 'revision'))->toBe([2, 3])
+        ->and($session->fresh()->picture_revision)->toBe($picture)
+        ->and($this->live->desired()['session'])->toEqual($orders[1])
+        ->and(substr_count($page->html(), 'aria-checked="false"'))->toBe(2);
+    $logs = AdminAuditLog::query()->where('action', 'live.sound_saved')->orderBy('id')->get();
+    expect($logs)->toHaveCount(2)->and(json_encode($logs->last()->context))->toContain('"music":false')->toContain('"effects":false');
+
+    $session->fresh()->update(['active_slot' => null]);
+    expect(liveRoomSession()->only(['music_on', 'effects_on', 'sound_on_air']))->toBe(['music_on' => true, 'effects_on' => true, 'sound_on_air' => null]);
+});
+
+it('gives the bot show no sound in its order and no switches', function (): void {
+    liveSession();
+    liveGame(null);
+
+    expect($this->live->desired()['session'])->not->toHaveKey('sound')
+        ->and(liveRefusedWith(fn () => $this->live->setSound($this->admin, 'music', false)))->toBe('not_room');
+    Livewire::test(LiveBroadcast::class)->assertDontSeeHtml('role="switch"');
+});
+
+it('locks the switches with a reason unless the service names them', function (?Closure $state, ?string $refusal): void {
+    $session = liveRoomSession();
+    liveGame(null, control: liveSigned(['applied' => true, 'shown' => 'waiting']), state: $state);
+    $page = Livewire::test(LiveBroadcast::class);
+
+    preg_match_all('/<button[^>]*role="switch"[^>]*>/s', $page->html(), $buttons);
+    $having = fn (string $attribute): int => count(array_filter($buttons[0], fn (string $button): bool => str_contains($button, $attribute)));
+
+    expect([$having('aria-disabled="true"'), $having('wire:click='), $having(' disabled')])->toBe($refusal === null ? [0, 2, 0] : [2, 0, 0])
+        ->and(liveSoundStatus($page))->toBe(liveText($refusal === null ? 'sound.quiet' : 'refusals.'.$refusal))
+        ->and(liveRefusedWith(fn () => $this->live->setSound($this->admin, 'music', false)))->toBe($refusal)
+        ->and($session->fresh()->music_on)->toBe($refusal !== null);
+})->with([
+    'ready' => [null, null],
+    'an old service' => [fn (Request $request) => liveSigned(['version' => 2, 'sound' => true, 'game' => true])($request), 'sound_old'],
+    'a silent service' => [fn (Request $request) => Http::failedConnection()($request), 'sound_silent'],
+]);
+
+it('says on air only for the sound that the last frame of this very command carried', function (): void {
+    $session = liveRoomSession();
+    $both = ['music' => true, 'effects' => true];
+    liveGame(liveMatchData(), control: liveSigned(['applied' => true, 'shown' => 'game', 'sound' => null]));
+    $page = Livewire::test(LiveBroadcast::class);
+    $status = fn (): string => liveSoundStatus($page->call('$refresh'));
+    $report = fn (?array $sound, array $more = []) => liveRoomReport($session, 'game', 'on_air', ['sound' => $sound, ...$more]);
+
+    expect($status())->toBe(liveText('sound.quiet'));
+    $report(null);
+    expect($status())->toBe(liveText('sound.saved'));
+    $report($both);
+    expect($status())->toBe(liveText('sound.on_air'));
+
+    $page->call('setSound', 'music', false);
+    expect($session->fresh()->only(['confirmed_revision', 'sound_on_air']))->toBe(['confirmed_revision' => 2, 'sound_on_air' => null])
+        ->and($status())->toBe(liveText('sound.saved'));
+    $report($both, ['revision' => 1]);
+    expect($session->fresh()->sound_on_air)->toBeNull();
+    $report($both);
+    expect($status())->toBe(liveText('sound.saved'));
+
+    $this->travel(10)->seconds();
+    $report(null);
+    expect($status())->toBe(liveText('sound.late'))
+        ->and($page->html())->toMatch('/<span class="admin-live-sound__warning" x-show="missed === null"/');
+    $report(['music' => false, 'effects' => true]);
+    expect($status())->toBe(liveText('sound.on_air'));
+
+    $this->travel(LiveSession::FRESH_REPORT_SECONDS + 1)->seconds();
+    expect($status())->toBe(liveText('sound.saved'));
+});
+
+it('forgets the sound on air with every command, also one that got no answer', function (): void {
+    $session = liveRoomSession();
+    liveGame(liveMatchData());
+    liveRoomReport($session, 'waiting', 'empty', ['sound' => ['music' => true, 'effects' => true]]);
+    $page = Livewire::test(LiveBroadcast::class);
+    expect(liveSoundStatus($page))->toBe(liveText('sound.on_air'));
+
+    $page->call('setSound', 'music', false)->call('setSound', 'music', true);
+    expect($session->fresh()->only(['revision', 'music_on', 'sound_on_air']))->toBe(['revision' => 3, 'music_on' => true, 'sound_on_air' => null])
+        ->and(liveSoundStatus($page))->toBe(liveText('sound.saved'));
+});
+
+it('forgets the sound on air when the broadcast is switched off from outside', function (Closure $end): void {
+    $session = liveRoomSession();
+    liveRoomReport($session, 'waiting', 'empty', ['sound' => ['music' => true, 'effects' => true]]);
+    expect($session->fresh()->isSoundOnAir())->toBeTrue();
+
+    $end();
+    $session->fresh()->update(['last_report_at' => now()]);
+    $this->live->reconcile();
+    expect($session->fresh()->only(['desired', 'revision', 'sound_on_air']))->toBe(['desired' => 'off', 'revision' => 2, 'sound_on_air' => null])
+        ->and($session->fresh()->isSoundOnAir())->toBeFalse();
+})->with([
+    'feature off' => [fn () => config()->set('live.enabled', false)],
+    'time over' => [fn () => test()->travel(31)->minutes()],
+]);
+
+it('counts the time of an unheard sound anew for the next broadcast', function (): void {
+    $session = liveRoomSession();
+    liveRoomReport($session, 'waiting', 'empty');
+    liveGame(null);
+    $page = Livewire::test(LiveBroadcast::class);
+    $this->travel(10)->seconds();
+    expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.late'));
+
+    $session->fresh()->update(['active_slot' => null]);
+    $page->call('$refresh');
+    liveGame(null);
+    liveRoomReport(liveRoomSession(), 'waiting', 'empty');
+    expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.saved'));
+});
+
+it('promises the sound for later only while the site knows that there is none', function (array $stored, string $shown, ?string $state, string $status, ?array $sound = null): void {
+    $session = liveRoomSession();
+    $session->update($stored);
+    liveGame(liveMatchData());
+    $report = fn () => $state === null || liveRoomReport($session, $shown, $state, ['sound' => $sound]);
+    $report();
+    $page = Livewire::test(LiveBroadcast::class);
+    $this->travel(11)->seconds();
+    $report();
+
+    expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.'.$status));
+})->with([
+    'before the first picture' => [[], 'waiting', null, 'quiet'],
+    'hidden' => [['hidden' => true], 'card', 'on_air', 'quiet'],
+    'hidden, but the match may still be seen' => [['hidden' => true], 'game', 'on_air', 'late'],
+    ...array_map(fn (string $state): array => [['room_mark' => str_repeat('a', 32)], 'waiting', $state, 'quiet'], [
+        'opening' => 'opening',
+        'people changed' => 'people_changed',
+        'too long' => 'too_long',
+        'page lost' => 'page_lost',
+        'sound lost' => 'sound_lost',
+        'game unreachable' => 'game_unreachable',
+    ]),
+    'opening, but the sound is in force' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'opening', 'on_air', ['music' => true, 'effects' => true]],
+    'match on air' => [['room_mark' => str_repeat('a', 32)], 'game', 'on_air', 'late'],
+    'match over' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'finished', 'late'],
+    'room closed' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'gone', 'late'],
+    'no match' => [[], 'waiting', 'empty', 'late'],
+]);
+
+it('counts the time of an unheard sound from the moment when it can be heard', function (): void {
+    $session = liveRoomSession();
+    $session->update(['room_mark' => str_repeat('a', 32)]);
+    liveGame(liveMatchData());
+    liveRoomReport($session, 'waiting', 'opening');
+    $page = Livewire::test(LiveBroadcast::class);
+    $status = function (string $shown, string $state, int $seconds) use ($session, $page): string {
+        $this->travel($seconds)->seconds();
+        liveRoomReport($session, $shown, $state);
+
+        return liveSoundStatus($page->call('$refresh'));
+    };
+
+    expect($status('waiting', 'opening', 20))->toBe(liveText('sound.quiet'))
+        ->and($status('game', 'on_air', 1))->toBe(liveText('sound.saved'))
+        ->and($status('game', 'on_air', 10))->toBe(liveText('sound.late'));
+});
+
+it('leaves the notice of a doubtful order in place when only the sound is changed', function (): void {
+    liveRoomReport(liveRoomSession(), 'waiting', 'empty');
+    liveGame(null, control: liveSigned(['applied' => true, 'shown' => 'waiting']));
+
+    $page = Livewire::test(LiveBroadcast::class)->callAction('hide')->assertNotified(liveText('pending.hide'));
+    expect($page->get('pendingNotice'))->not->toBeNull();
+    $page->call('setSound', 'music', false)->assertNotDispatched('close-notification');
+});
+
+it('takes the sound of a reply at once, and an old service without one proves nothing', function (array $reply, ?array $stored): void {
+    $session = liveRoomSession();
+    liveGame(null, control: liveSigned(['applied' => true, 'shown' => 'waiting', ...$reply]));
+    $this->live->setSound($this->admin, 'music', false);
+
+    expect($session->fresh()->sound_on_air)->toBe($stored);
+})->with([
+    'in force' => [['sound' => ['music' => false, 'effects' => true]], ['music' => false, 'effects' => true]],
+    'no sound named' => [[], null],
+    'broken' => [['sound' => ['music' => false]], null],
+]);
+
+it('refuses a report with a broken sound', function (mixed $sound): void {
+    $session = liveRoomSession();
+
+    $this->postJson('/api/live/internal/report', liveReport($session, ['sound' => $sound]), liveHeaders())->assertUnprocessable();
+})->with(['text' => ['on'], 'half' => [['music' => true]], 'not a switch' => [['music' => 'loud', 'effects' => true]]]);
+
+it('adds the sound columns to a half changed table and gives old rows both switches on', function (): void {
+    $migration = require database_path('migrations/2026_12_28_160000_add_sound_to_live_sessions_table.php');
+    $old = collect(liveSession()->fresh()->getAttributes())->except(['id', 'active_slot', 'music_on', 'effects_on', 'sound_on_air'])->all();
+    $migration->down();
+    $ids = [DB::table('live_sessions')->insertGetId($old)];
+    $migration->up();
+    DB::statement('alter table live_sessions drop column effects_on');
+    $migration->up();
+    $ids[] = DB::table('live_sessions')->insertGetId($old);
+
+    foreach ($ids as $id) {
+        expect((array) DB::table('live_sessions')->where('id', $id)->first(['music_on', 'effects_on', 'sound_on_air']))
+            ->toBe(['music_on' => 1, 'effects_on' => 1, 'sound_on_air' => null]);
+    }
 });

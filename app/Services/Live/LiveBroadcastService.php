@@ -130,6 +130,8 @@ class LiveBroadcastService
                         'revision' => 1,
                         'picture_revision' => 1,
                         'room_choice' => 0,
+                        'music_on' => true,
+                        'effects_on' => true,
                         'phase' => LiveSession::PHASE_STARTING,
                         'active_slot' => LiveSession::ACTIVE_SLOT,
                         'starts_at' => $now,
@@ -251,6 +253,25 @@ class LiveBroadcastService
         }, changesPicture: false);
     }
 
+    public function setSound(User $actor, string $part, bool $isOn): LiveSession
+    {
+        return $this->command($actor, 'sound_saved', function (LiveSession $session) use ($part, $isOn): void {
+            $this->guardRoom($session);
+            $session->setAttribute($part.'_on', $isOn);
+        }, before: function () use ($part): ?int {
+            $session = $this->active();
+            $this->guardRoom($session);
+            $this->refuseIf(! in_array($part, LiveSession::SOUND_PARTS, true), 'invalid_sound');
+            $refusal = $this->supervisor->soundRefusal();
+
+            if ($refusal !== null) {
+                throw new LiveBroadcastRefused($refusal);
+            }
+
+            return $session?->id;
+        }, changesPicture: false);
+    }
+
     private function guardRoom(?LiveSession $session): void
     {
         $this->refuseIf(! self::enabled(), 'disabled');
@@ -314,6 +335,7 @@ class LiveBroadcastService
 
             $session->confirm($revision, $data['shown'] ?? null);
             $session->noteRoomState($revision, $data['room'] ?? null);
+            $session->noteSound($revision, $data['sound'] ?? null);
             $session->fill([
                 'phase' => $data['phase'],
                 'reason' => $data['reason'] ?? null,
@@ -355,6 +377,7 @@ class LiveBroadcastService
             if ($session->isOn() && (! self::enabled() || $session->ends_at->isPast())) {
                 $session->desired = LiveSession::DESIRED_OFF;
                 $session->revision++;
+                $session->sound_on_air = null;
                 $session->picture_revision = $session->revision;
                 $counts[self::enabled() ? 'expired' : 'disabled']++;
             }
@@ -418,6 +441,10 @@ class LiveBroadcastService
             $picture = $session->picture_revision;
             $stored = $session->isRoom() ? ['choice' => $session->room_choice] : [];
 
+            if ($action === 'sound_saved') {
+                $stored += ['music' => $session->music_on, 'effects' => $session->effects_on];
+            }
+
             try {
                 return $this->push($session)->answersCommand($picture);
             } catch (Throwable $exception) {
@@ -458,6 +485,7 @@ class LiveBroadcastService
 
             if ($session->isDirty()) {
                 $session->revision++;
+                $session->sound_on_air = null;
 
                 if ($changesPicture) {
                     $session->picture_revision = $session->revision;
@@ -486,6 +514,7 @@ class LiveBroadcastService
             }
 
             $fresh->confirm($session->revision, $applied['shown']);
+            $fresh->noteSound($session->revision, $applied['sound']);
             $fresh->save();
 
             return $fresh;
@@ -517,7 +546,7 @@ class LiveBroadcastService
             $action,
             $result instanceof LiveSession ? $result->id : null,
             match (true) {
-                $result instanceof LiveChannel => 'saved',
+                $result instanceof LiveChannel, $action === 'sound_saved' => 'saved',
                 $action === 'started' => 'started',
                 $result->isCarriedOut() => 'confirmed',
                 default => 'not_confirmed',

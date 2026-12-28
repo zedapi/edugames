@@ -6,6 +6,7 @@
     "phase": "idle",
     "reason": null,
     "shown": "card",
+    "sound": null,
     "first_frame_at": null,
     "encoder": {
       "fps": 0,
@@ -24,6 +25,7 @@
     "phase": "starting",
     "reason": null,
     "shown": "card",
+    "sound": null,
     "first_frame_at": null,
     "encoder": {
       "fps": 0,
@@ -42,6 +44,7 @@
     "phase": "live",
     "reason": null,
     "shown": "game",
+    "sound": null,
     "first_frame_at": 1798350002000,
     "encoder": {
       "fps": 30,
@@ -60,6 +63,7 @@
     "phase": "starting",
     "reason": "output_closed",
     "shown": "card",
+    "sound": null,
     "first_frame_at": 1798350002000,
     "encoder": {
       "fps": 0,
@@ -78,6 +82,7 @@
     "phase": "stopping",
     "reason": "stopped",
     "shown": "game",
+    "sound": null,
     "first_frame_at": 1798350002000,
     "encoder": {
       "fps": 30,
@@ -96,6 +101,7 @@
     "phase": "ended",
     "reason": "stopped",
     "shown": "card",
+    "sound": null,
     "first_frame_at": 1798350002000,
     "encoder": {
       "fps": 0,
@@ -114,6 +120,7 @@
     "phase": "failed",
     "reason": "encoder_unstable",
     "shown": "card",
+    "sound": null,
     "first_frame_at": null,
     "encoder": {
       "fps": 0,
@@ -132,6 +139,10 @@
     "phase": "live",
     "reason": null,
     "shown": "game",
+    "sound": {
+      "music": true,
+      "effects": true
+    },
     "first_frame_at": 1798350000200,
     "encoder": {
       "fps": 30,
@@ -153,6 +164,7 @@
     "phase": "live",
     "reason": null,
     "shown": "waiting",
+    "sound": null,
     "first_frame_at": 1798350000200,
     "encoder": {
       "fps": 30,

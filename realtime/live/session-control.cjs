@@ -8,13 +8,16 @@ const RESTART_DELAYS_MS = [2000, 4000, 8000];
 const RESTART_WINDOW_MS = 600000;
 const MAX_RESTARTS = 5;
 const SOURCES = ["demo", "room"];
+const BOTH_ON = { music: true, effects: true };
 const NO_ROOM = { choice: 0, mark: null, people: null, caption: null };
 
 function sameOrder(left, right) {
   const [one, other] = [left.room || NO_ROOM, right.room || NO_ROOM];
+  const [loud, wanted] = [left.sound || BOTH_ON, right.sound || BOTH_ON];
   return (
     ["desired", "hidden", "source", "locale"].every((name) => left[name] === right[name]) &&
-    Object.keys(NO_ROOM).every((name) => one[name] === other[name])
+    Object.keys(NO_ROOM).every((name) => one[name] === other[name]) &&
+    Object.keys(BOTH_ON).every((name) => loud[name] === wanted[name])
   );
 }
 
@@ -53,6 +56,7 @@ function createSessionControl(options) {
       source: session.source,
       locale: session.locale,
       room: session.room || NO_ROOM,
+      sound: session.sound || BOTH_ON,
       endsAt: session.ends_at,
       deadline: mono() + (session.ends_at - now()),
       leaseAt: mono(),
@@ -79,6 +83,7 @@ function createSessionControl(options) {
       current.order = command;
       current.locale = command.locale;
       current.room = command.room || NO_ROOM;
+      current.sound = command.sound || BOTH_ON;
     }
     if (command.desired === "off") requestStop("stopped");
     return true;
@@ -154,6 +159,7 @@ function createSessionControl(options) {
         locale: current ? current.locale : null,
         source: current ? current.source : null,
         room: current ? current.room : NO_ROOM,
+        sound: current ? current.sound : BOTH_ON,
         hidden: Boolean(current && current.hidden),
         phase: current ? current.phase : "idle",
         reason: current ? current.reason : null,

@@ -25,7 +25,8 @@ function createBroadcast(options) {
   function view() {
     const state = control.view();
     if (state.source !== "room") return { ...state, generation: rig.generation() };
-    return { ...state, generation: room.generation(), launches: options.launches() };
+    const resting = state.room.mark === null || room.rests(state.room.choice);
+    return { ...state, generation: room.generation(), launches: options.launches(), heard: room.heard(), resting };
   }
 
   function targetFrom(output) {
@@ -97,15 +98,16 @@ function createBroadcast(options) {
     const inRoom = state.source === "room";
     const order = open && inRoom && state.phase !== "stopping" && rig.idle();
     rig.want(open && !inRoom && room.idle());
-    room.want(order ? { ...state.room, sessionId: state.sessionId, locale: state.locale } : null);
+    const sound = { revision: state.revision, ...state.sound };
+    room.want(order ? { ...state.room, sound, sessionId: state.sessionId, locale: state.locale } : null);
     rig.step();
     room.step();
   }
 
   function answer(status, applied, record) {
-    const known = record || { shown: pump.shown(), revision: pump.writtenRevision() ?? view().revision, at: null };
-    const { shown, revision, at } = known;
-    return { status, body: { version: VERSION, applied, shown, revision, applied_at: at } };
+    const known = record || { shown: pump.shown(), revision: pump.writtenRevision() ?? view().revision, at: null, sound: pump.heard() };
+    const { shown, revision, at, sound } = known;
+    return { status, body: { version: VERSION, applied, shown, revision, applied_at: at, sound } };
   }
 
   function reasonOf(state) {
@@ -124,6 +126,7 @@ function createBroadcast(options) {
       phase: state.phase,
       reason: reasonOf(state),
       shown: pump.shown(),
+      sound: pump.heard(),
       first_frame_at: state.firstFrameAt,
       encoder: { ...stats, dropped: stats.dropped + pump.dropped() },
       restarts: state.restarts,

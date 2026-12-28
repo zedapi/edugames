@@ -135,4 +135,4 @@ function createSoundQueue(options) {
   };
 }
 
-module.exports = { FRAME_BYTES, FADE_SAMPLES, FRESH_MS, createSoundQueue };
+module.exports = { RATE, BLOCK, FRAME_SAMPLES, FRAME_BYTES, FADE_SAMPLES, FRESH_MS, createSoundQueue };

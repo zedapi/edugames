@@ -26,6 +26,7 @@ const { createSessionControl } = require("./session-control.cjs");
 const { createSoundQueue } = require("./sound-queue.cjs");
 const { createStageRig } = require("./stage-rig.cjs");
 const { createStateServer } = require("./state-server.cjs");
+const { createTape, loadTrack } = require("./tape.cjs");
 
 const LOOPBACK = "127.0.0.1";
 const POOL_FRAMES = 6;
@@ -93,6 +94,10 @@ async function startSupervisor(options) {
     log,
     spawn,
   });
+  const track = await loadTrack({ spawn, source: options.soundFile || path.join(__dirname, "sound", "audio.mp3") }).catch((error) => {
+    log.event("tape_failed", { reason: error.message });
+    return null;
+  });
   const stageDir = options.stageDir || path.join(__dirname, "stage");
   const sound = createSoundQueue({ mono });
   const counter = { generation: 0 };
@@ -106,6 +111,7 @@ async function startSupervisor(options) {
     card,
     waiting,
     sound,
+    tape: createTape({ track }),
     now,
     mono,
     view: () => broadcast.view(),
@@ -123,7 +129,7 @@ async function startSupervisor(options) {
   const commands = createControlServer({
     now,
     secret: config.secret,
-    state: async () => ({ sound: SOUND_TOOLS.every(hasTool), game: await game.answers() }),
+    state: async () => ({ sound: SOUND_TOOLS.every(hasTool), game: await game.answers(), sound_switches: true }),
     control: (command) => broadcast.control(command),
     health: () => broadcast.health(),
     preview: () => (broadcast.encoder() ? fs.promises.readFile(previewFile).catch(() => null) : null),

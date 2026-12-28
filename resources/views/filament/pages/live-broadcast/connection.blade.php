@@ -9,6 +9,7 @@
             'put_on_air' => __('admin.live_broadcast.actions.put_on_air'),
             'take_off_air' => __('admin.live_broadcast.actions.take_off_air'),
             'save_caption' => __('admin.live_broadcast.actions.save_caption'),
+            'set_sound' => __('admin.live_broadcast.sound.title'),
         ],
         'about_match' => ['put_on_air', 'take_off_air'],
         'outdated' => __('admin.live_broadcast.connection.outdated'),

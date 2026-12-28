@@ -19,6 +19,13 @@ function readRoom(room) {
   return { choice, mark, people, caption };
 }
 
+function readSound(sound) {
+  if (sound === undefined) return { music: true, effects: true };
+  const { music, effects } = sound || {};
+  if (typeof music !== "boolean" || typeof effects !== "boolean") throw new Error("malformed");
+  return { music, effects };
+}
+
 function readOrder(session) {
   const valid =
     session &&
@@ -32,7 +39,7 @@ function readOrder(session) {
   if (!valid) throw new Error("malformed");
   const { id, revision, desired, hidden, source, locale } = session;
   const order = { id, revision, desired, hidden, source, locale };
-  return source === "room" ? { ...order, room: readRoom(session.room) } : order;
+  return source === "room" ? { ...order, room: readRoom(session.room), sound: readSound(session.sound) } : order;
 }
 
 function readSession(session) {

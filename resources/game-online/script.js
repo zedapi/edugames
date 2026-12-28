@@ -2,7 +2,6 @@ import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 import { createBroadcast, takeBroadcastOrder } from "./broadcast.js";
-import { MUSIC_PERCENT } from "./broadcast-sound.js";
 import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
 (function () {
@@ -8329,10 +8328,14 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       caption: broadcastOrder.caption,
       topbar: els.roomTopbar,
       soundBaseUrl: normalizeSoundBaseUrl(cfg.soundBaseUrl),
+      soundOrder: broadcastOrder.sound,
+      setMusic: function (percent) {
+        state.volumePercent = percent;
+        syncBackgroundMusicSettings();
+      },
     });
     els.subjectName.after(els.spectatorFeedbackRow);
     state.pendingWatchToken = "";
-    state.volumePercent = MUSIC_PERCENT;
     soundFx.userActivated = true;
     winnerWindow = createResultWindow(els.winnerModal, {
       confetti: true,

@@ -10,12 +10,17 @@ const PAGE_LOST_MS = 3000;
 const ASK_AGAIN_MS = 2000;
 const PAGE_AGE_MS = 1000;
 const CLOSED_CHECK_MS = 500;
+const SOUND_AGAIN_MS = 1000;
 const TICKET_MS = 30000;
 const PREFERENCES = { translate: { enabled: false } };
 const REFUSED = { people_changed: "people_changed", room_gone: "gone", too_long: "too_long" };
 
 function sameChoice(left, right) {
   return ["sessionId", "choice", "mark", "people"].every((name) => left[name] === right[name]);
+}
+
+function sameSound(left, right) {
+  return left.music === right.music && left.effects === right.effects;
 }
 
 function createRoomRig(options) {
@@ -155,8 +160,8 @@ function createRoomRig(options) {
   );
 
   async function open() {
-    const { sessionId, choice, mark, people, locale, caption } = order;
-    const mine = { choice, caption, generation: null, startedAt: null, freshAt: null, checkedAt: mono(), checking: false };
+    const { sessionId, choice, mark, people, locale, caption, sound: told } = order;
+    const mine = { choice, caption, told, toldAt: null, heard: null, generation: null, startedAt: null, freshAt: null, checkedAt: mono(), checking: false };
     const browser = page;
     visit = mine;
     claimed = sessionId;
@@ -184,6 +189,7 @@ function createRoomRig(options) {
         address: config.appUrl + "/" + locale + "/games/online/watch",
         ticket: answer.ticket,
         caption,
+        sound: told,
         generation: mine.generation & 0xffff,
         choice,
       });
@@ -197,11 +203,29 @@ function createRoomRig(options) {
   async function checkClosed(mine) {
     mine.checking = true;
     mine.checkedAt = mono();
-    const reason = await page.closedReason().catch(() => "");
+    const browser = page;
+    const reason = await browser.closedReason().catch(() => "");
+    const mark = reason || mine.heard ? "" : await browser.soundMark().catch(() => "");
     mine.checking = false;
-    if (visit !== mine || !reason) return;
-    leave();
-    refuse(reason);
+    if (visit !== mine) return;
+    if (reason) {
+      leave();
+      refuse(reason);
+      return;
+    }
+    const { revision, music, effects } = mine.told;
+    if (mark === [revision, Number(music), Number(effects)].join(":")) mine.heard = { music, effects };
+  }
+
+  function tellSound() {
+    const isNew = !sameSound(visit.told, order.sound);
+    if (!isNew && (visit.heard || visit.toldAt === null || mono() - visit.toldAt < SOUND_AGAIN_MS)) return;
+    if (isNew) {
+      visit.told = order.sound;
+      visit.heard = null;
+    }
+    visit.toldAt = mono();
+    page.sound(visit.told).catch(() => {});
   }
 
   function watch() {
@@ -217,6 +241,7 @@ function createRoomRig(options) {
       visit.caption = order.caption;
       page.caption(order.caption).catch(() => {});
     }
+    if (visit.freshAt !== null) tellSound();
     if (!visit.checking && mono() - visit.checkedAt >= CLOSED_CHECK_MS) checkClosed(visit);
   }
 
@@ -252,16 +277,19 @@ function createRoomRig(options) {
     if (units.recorder.child && rig.silentSince(heardAt, units.recorder.upAt, CAPTURE_SILENT_MS)) units.sound.stop("SIGKILL");
   }
 
+  function isHere() {
+    return visit !== null && visit.freshAt !== null && mono() - strip().freshAt < PAGE_AGE_MS;
+  }
+
   function state() {
     if (!chosen()) return "empty";
     if (refusal) return refusal;
-    const { freshAt, scene } = strip();
     const seen = visit !== null && visit.freshAt !== null;
-    const here = seen && mono() - freshAt < PAGE_AGE_MS;
+    const here = isHere();
     const heard = heardAt !== null || units.sound.failures > 0 || units.recorder.failures > 0;
     if (heard && !sound.fresh()) lost = "sound_lost";
     else if (seen && !here) lost = "page_lost";
-    else if (here && scene === 0) return "finished";
+    else if (here && strip().scene === 0) return "finished";
     else if (here && !holding()) {
       lost = null;
       return "on_air";
@@ -298,6 +326,13 @@ function createRoomRig(options) {
       if (!chosen() || !page || !page.ready) return;
       if (visit && visit.startedAt !== null) watch();
       else if (!visit && mono() >= retryAt) open();
+    },
+    heard: () => (visit && order && sameSound(visit.told, order.sound) ? visit.heard : null),
+    rests(choice) {
+      if (!order || order.choice !== choice) return false;
+      if (!chosen()) return true;
+      if (refusal) return refusal === "gone";
+      return isHere() && strip().scene === 0 && sound.fresh();
     },
     report: () => (order ? { choice: order.choice, state: state() } : null),
     kill() {

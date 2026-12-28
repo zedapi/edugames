@@ -6,6 +6,7 @@ const { createFramePool } = require("../../live/frame-assembler.cjs");
 const { FRAME_BYTES, STRIP_TOP, WIDTH, coverStrip } = require("../../live/frame-code.cjs");
 const { createFramePump } = require("../../live/frame-pump.cjs");
 const { createSoundQueue } = require("../../live/sound-queue.cjs");
+const { createTape } = require("../../live/tape.cjs");
 const { createClock, gameFrame } = require("./support/fakes.cjs");
 
 const CARD = Buffer.alloc(FRAME_BYTES, 1);
@@ -39,6 +40,7 @@ function setup(given = {}) {
     sound,
     card: CARD,
     waiting: { uz: WAITING },
+    tape: given.tape,
     now: clock.now,
     mono: clock.mono,
     view: () => view,
@@ -262,4 +264,54 @@ test("a skipped second of pictures throws its sound away and no slot is lost", (
   assert.equal(rig.sent.at(-1).kind, "page");
   rig.pump.drop();
   assert.equal(rig.pool.available(), 6);
+});
+
+function withTape(resting) {
+  const rig = setup({ tape: createTape({ track: Buffer.alloc(44100 * 4, 0x10) }) });
+  Object.assign(rig.view, { sound: { music: true, effects: true }, resting, heard: { music: true, effects: true } });
+  return rig;
+}
+
+test("the waiting picture has music only while nothing is expected", () => {
+  const rig = withTape(true);
+  rig.many(12, null);
+  assert.deepEqual([rig.sent.at(-1).kind, rig.sent.at(-1).loud, rig.pump.heard()], ["waiting", true, { music: true, effects: true }]);
+
+  rig.view.resting = false;
+  rig.many(10, null);
+  assert.deepEqual([rig.sent.at(-1).kind, rig.sent.at(-1).loud, rig.pump.heard()], ["waiting", false, null]);
+
+  const lost = withTape(false);
+  lost.many(5);
+  assert.deepEqual([lost.sent.at(-1).kind, lost.pump.heard()], ["page", { music: true, effects: true }]);
+  lost.pump.drop();
+  assert.ok(lost.many(40, null).every((kind) => kind === "waiting"));
+  assert.deepEqual([lost.sent.slice(-38).some(({ loud }) => loud), lost.pump.heard()], [false, null]);
+});
+
+test("the switch of the music rules the waiting picture, and hidden is silent on the next frame but one", () => {
+  const rig = withTape(true);
+  rig.many(12, null);
+  rig.view.sound = { music: false, effects: true };
+  rig.next(null);
+  assert.equal(rig.pump.heard(), null);
+  rig.many(9, null);
+  assert.deepEqual([rig.sent.at(-1).loud, rig.pump.heard()], [false, { music: false, effects: true }]);
+
+  rig.view.sound = { music: true, effects: true };
+  rig.many(12, null);
+  rig.view.mode = "card";
+  rig.many(2, null);
+  assert.deepEqual([rig.sent.at(-1).kind, rig.sent.at(-1).loud, rig.pump.heard()], ["card", false, null]);
+  rig.pump.detach();
+  assert.equal(rig.pump.heard(), null);
+});
+
+test("an encoder that is lost takes the sound in force with it", () => {
+  for (const rig of [withTape(true), withTape(false)]) {
+    rig.many(12, rig.view.resting ? null : {});
+    assert.deepEqual(rig.pump.heard(), { music: true, effects: true });
+    rig.pump.detach();
+    assert.equal(rig.pump.heard(), null);
+  }
 });

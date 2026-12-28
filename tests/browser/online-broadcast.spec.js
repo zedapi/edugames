@@ -164,6 +164,7 @@ const recordSound = (page) => page.addInitScript(() => {
     const { play } = HTMLMediaElement.prototype;
     const note = (player, what) => window.sounds.push({ what, name: wired.get(player), url: player.currentSrc || player.src, volume: player.volume, at: performance.now() });
 
+    window.players = [];
     window.sounds = [];
     window.levels = [];
     meter.onaudioprocess = ({ inputBuffer }) => {
@@ -175,6 +176,7 @@ const recordSound = (page) => page.addInitScript(() => {
         if (this instanceof HTMLAudioElement) {
             if (! wired.has(this)) {
                 const count = window.sounds.filter(({ what }) => what === 'play').length;
+                window.players.push(this);
                 wired.set(this, `${new URL(this.src).pathname.split('/').pop().split(/[.]|-[\w-]{8}[.]/)[0]}#${count}`);
                 context.createMediaElementSource(this).connect(meter);
                 ['pause', 'ended', 'volumechange'].forEach((what) => this.addEventListener(what, () => note(this, what)));
@@ -521,6 +523,111 @@ for (const [winner, title] of [['guest', 'Malika'], ['draw', 'Durang']]) {
         expect(fade.every((volume, index) => index === 0 || volume <= fade[index - 1])).toBe(true);
     });
 }
+
+const tell = (page, detail) => page.evaluate((order) => document.dispatchEvent(new CustomEvent('live:sound', { detail: order })), detail);
+const told = async (page) => (await marks(page)).liveSound;
+const withSound = (sound) => ({ version: 2, ticket: TICKET, caption: '', sound });
+const place = (page) => page.evaluate(() => window.players[0].currentTime);
+const silentSince = (page, from) => page.evaluate((at) => {
+    const after = window.levels.filter((level) => level.at > at);
+
+    return after.length > 10 && after.every(({ peak }) => peak === 0);
+}, from);
+const clock = (page) => page.evaluate(() => performance.now());
+
+test('starts with the sound of the hand-over and names its number', async ({ page }) => {
+    await recordSound(page);
+    await openBroadcast(page, { order: withSound({ revision: 7, music: false, effects: true }) });
+    await expect.poll(() => told(page)).toBe('7:0:1');
+    await settle(page, 600);
+    expect(await started(page)).toEqual(['audio']);
+    expect(await silentSince(page, 0)).toBe(true);
+    emit('game:answer:spectator', entry('host', 8, SUM, { answered: true, isCorrect: true }));
+    await expect.poll(() => page.evaluate(() => window.levels.slice(-20).some(({ peak }) => peak > 0.05))).toBe(true);
+    expect(await started(page)).toEqual(['audio', 'puntos']);
+});
+
+test('plays everything for a service that names no sound', async ({ page }) => {
+    await recordSound(page);
+    await openBroadcast(page);
+    await expect.poll(() => told(page)).toBe('0:1:1');
+    await expect.poll(() => page.evaluate(() => window.levels.slice(-20).some(({ peak }) => peak > 0.05))).toBe(true);
+});
+
+test('fades the music in 300 ms, lets it run on unheard and answers once it is so', async ({ page }) => {
+    await recordSound(page);
+    await openBroadcast(page, { order: withSound({ revision: 7, music: true, effects: true }) });
+    await expect.poll(() => told(page)).toBe('7:1:1');
+    await settle(page, 600);
+    await hush(page);
+    const at = await clock(page);
+    const before = await place(page);
+    await tell(page, { revision: 8, music: false, effects: true });
+    expect(await told(page)).toBe('7:1:1');
+    await expect.poll(() => told(page)).toBe('8:0:1');
+
+    const fade = await page.evaluate(() => window.sounds);
+    expect(fade.every(({ what }) => what === 'volumechange')).toBe(true);
+    expect(fade.length).toBeGreaterThan(3);
+    expect(fade.every(({ volume }, index) => index === 0 || volume <= fade[index - 1].volume)).toBe(true);
+    expect(fade.at(-1).volume).toBe(0);
+    expect(fade.at(-1).at - at).toBeLessThan(500);
+
+    await tell(page, { revision: 7, music: true, effects: true });
+    await tell(page, { revision: 8, music: true, effects: true });
+    await settle(page, 700);
+    expect(await told(page)).toBe('8:0:1');
+    expect(await silentSince(page, at + 600)).toBe(true);
+    emit('game:answer:spectator', entry('host', 8, SUM, { answered: true, isCorrect: true }));
+    await expect.poll(() => page.evaluate(() => window.levels.slice(-20).some(({ peak }) => peak > 0.05))).toBe(true);
+
+    await tell(page, { revision: 9, music: true, effects: true });
+    await expect.poll(() => told(page)).toBe('9:1:1');
+    const passed = (await clock(page)) - at;
+    expect(Math.abs((await place(page)) - before - passed / 1000)).toBeLessThan(0.3);
+    const sounds = await page.evaluate(() => window.sounds.filter(({ name }) => name.startsWith('audio')));
+    expect(sounds.every(({ what }) => what === 'volumechange')).toBe(true);
+    expect(sounds.at(-1).volume).toBeCloseTo(0.16);
+});
+
+test('fades a running effect although it sets its own level, and starts no new one while off', async ({ page }) => {
+    await recordSound(page);
+    await openBroadcast(page, { order: withSound({ revision: 7, music: false, effects: true }) });
+    end('host');
+    await settle(page, 1500);
+    expect(await started(page)).toEqual(['audio', 'winner']);
+    const at = await clock(page);
+    await tell(page, { revision: 8, music: false, effects: false });
+    await expect.poll(() => told(page)).toBe('8:0:0');
+    const win = await page.evaluate((from) => window.sounds.filter((sound) => sound.name.startsWith('winner') && sound.at > from), at);
+    const levels = win.filter(({ what }) => what === 'volumechange').map(({ volume }) => volume);
+    expect(levels.length).toBeGreaterThan(3);
+    expect(levels.every((volume, index) => index === 0 || volume <= levels[index - 1])).toBe(true);
+    expect(win.at(-1).what).toBe('pause');
+
+    emit('room:state', playing());
+    emit('game:answer:spectator', entry('host', 8, SUM, { answered: true, isCorrect: true }));
+    await settle(page, 1000);
+    expect(await started(page)).toEqual(['audio', 'winner', 'audio']);
+    expect(await silentSince(page, at + 500)).toBe(true);
+
+    await tell(page, { revision: 9, music: false, effects: true });
+    emit('game:answer:spectator', entry('host', 9, SUM, { answered: true, isCorrect: true }));
+    await expect.poll(() => page.evaluate(() => window.levels.slice(-20).some(({ peak }) => peak > 0.05))).toBe(true);
+});
+
+test('names the owner of the room in Uzbek and shows the name beside it whole', async ({ page }) => {
+    const name = 'Abdurahmon Abdullayev';
+    await openBroadcast(page, { first: roomState({ status: 'ready', names: [name, name], scores: [0, 0] }) });
+    const shown = await page.evaluate(() => document.getElementById('roomShell').innerText);
+    expect(shown).toMatch(/xona egasi/i);
+    expect(shown).not.toMatch(/owner/i);
+    expect(shown.split(name).length).toBeGreaterThan(2);
+    expect(await layout(page)).toEqual(CLEAN);
+    emit('room:state', playing(SUM, { names: [name, name] }));
+    await settle(page);
+    expect(await layout(page)).toEqual(CLEAN);
+});
 
 test('keeps music and three effects at once below -1 dBFS', async ({ page }) => {
     await recordSound(page);

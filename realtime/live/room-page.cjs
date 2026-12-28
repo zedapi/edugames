@@ -21,8 +21,8 @@ function stripScript({ origin, frameCode, roomStrip, generation, choice }) {
   ].join("\n");
 }
 
-function handOver({ origin, ticket, caption }) {
-  const value = JSON.stringify({ version: 2, ticket, caption: caption || "" });
+function handOver({ origin, ticket, caption, sound }) {
+  const value = JSON.stringify({ version: 2, ticket, caption: caption || "", sound });
   return "if (window.top === window && location.origin === " + JSON.stringify(origin) + ") window.__LIVE_BROADCAST__ = " + value + ";";
 }
 
@@ -100,6 +100,20 @@ function createRoomPage(options) {
     scripts.push(identifier);
   }
 
+  const announce = (name, detail) =>
+    call("Runtime.evaluate", {
+      expression: "document.dispatchEvent(new CustomEvent(" + JSON.stringify(name) + ", { detail: " + JSON.stringify(detail) + " }))",
+    });
+
+  async function readMark(name) {
+    if (!opened || opened !== landed) return "";
+    const { result } = await call("Runtime.evaluate", {
+      expression: "document.documentElement.getAttribute(" + JSON.stringify(name) + ') || ""',
+      returnByValue: true,
+    });
+    return typeof result.value === "string" ? result.value : "";
+  }
+
   prepare().then(onReady, () => onFault("crashed"));
 
   return {
@@ -130,18 +144,10 @@ function createRoomPage(options) {
       await clear();
       if (mine === turn) await call("Page.navigate", { url: BLANK });
     },
-    caption: (text) =>
-      call("Runtime.evaluate", {
-        expression: 'document.dispatchEvent(new CustomEvent("live:caption", { detail: ' + JSON.stringify(text || "") + " }))",
-      }),
-    async closedReason() {
-      if (!opened || opened !== landed) return "";
-      const { result } = await call("Runtime.evaluate", {
-        expression: 'document.documentElement.getAttribute("data-live-closed") || ""',
-        returnByValue: true,
-      });
-      return typeof result.value === "string" ? result.value : "";
-    },
+    caption: (text) => announce("live:caption", text || ""),
+    sound: (order) => announce("live:sound", order),
+    closedReason: () => readMark("data-live-closed"),
+    soundMark: () => readMark("data-live-sound"),
     dispose: pipe.close,
   };
 }

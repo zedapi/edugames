@@ -307,7 +307,8 @@ it('takes every report body the supervisor really sends', function (): void {
         expect($fresh->room_state)->toBe($bodies[$name]['room']['state'], $name)
             ->and($fresh->shown)->toBe($bodies[$name]['shown'], $name)
             ->and($fresh->viewersSee())->toBe($viewers, $name)
-            ->and($fresh->state())->toBe('on_air', $name);
+            ->and($fresh->state())->toBe('on_air', $name)
+            ->and($fresh->sound_on_air)->toBe($bodies[$name]['sound'], $name);
     }
 });
 

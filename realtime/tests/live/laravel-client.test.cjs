@@ -73,6 +73,13 @@ test("a room is read with its known fields and a broken one is no good answer", 
   assert.deepEqual((await read({ ...room, pin: "123456" })).session.room, room);
   assert.deepEqual((await read({ choice: 0 })).session.room, { choice: 0, mark: null, people: null, caption: null });
   assert.equal("room" in (await read(room, "demo")).session, false);
+  const hear = (sound, source = "room") => answering(200, { ...DESIRED, session: { ...SESSION, source, room, sound } }).client.desired();
+  assert.deepEqual((await hear(undefined)).session.sound, { music: true, effects: true });
+  assert.deepEqual((await hear({ music: false, effects: true, more: 1 })).session.sound, { music: false, effects: true });
+  assert.equal("sound" in (await hear({ music: false, effects: true }, "demo")).session, false);
+  for (const sound of [null, true, "on", {}, [], { music: true }, { music: 1, effects: 0 }]) {
+    await assert.rejects(hear(sound), /malformed/, JSON.stringify(sound));
+  }
   const wrong = [null, undefined, {}, { ...room, choice: -1 }, { ...room, mark: null }, { ...room, people: "x" }, { ...room, caption: "x".repeat(61) }];
   for (const value of wrong) await assert.rejects(read(value), /malformed/, JSON.stringify(value));
 });

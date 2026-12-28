@@ -21,6 +21,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $room_people
  * @property string|null $room_state
  * @property string|null $caption
+ * @property bool $music_on
+ * @property bool $effects_on
+ * @property array{music: bool, effects: bool}|null $sound_on_air
  * @property string $phase
  * @property string|null $reason
  * @property string|null $shown
@@ -84,6 +87,10 @@ class LiveSession extends Model
         'gone', 'too_long', 'page_lost', 'sound_lost', 'game_unreachable',
     ];
 
+    public const SILENT_ROOM_STATES = ['opening', 'people_changed', 'too_long', 'page_lost', 'sound_lost', 'game_unreachable'];
+
+    public const SOUND_PARTS = ['music', 'effects'];
+
     public const REASON_SUPERVISOR_LOST = 'supervisor_lost';
 
     public const REASON_PICTURE_LOST = 'picture_lost';
@@ -111,6 +118,9 @@ class LiveSession extends Model
         'room_people',
         'room_state',
         'caption',
+        'music_on',
+        'effects_on',
+        'sound_on_air',
         'phase',
         'reason',
         'shown',
@@ -137,6 +147,9 @@ class LiveSession extends Model
             'game_revision' => 'integer',
             'picture_revision' => 'integer',
             'room_choice' => 'integer',
+            'music_on' => 'boolean',
+            'effects_on' => 'boolean',
+            'sound_on_air' => 'array',
             'active_slot' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -209,7 +222,42 @@ class LiveSession extends Model
                 'people' => $this->room_people,
                 'caption' => $this->caption,
             ] : null,
+            ...($this->isRoom() ? ['sound' => $this->wantedSound()] : []),
         ];
+    }
+
+    /**
+     * @return array{music: bool, effects: bool}
+     */
+    private function wantedSound(): array
+    {
+        return ['music' => $this->music_on, 'effects' => $this->effects_on];
+    }
+
+    public function noteSound(int $revision, mixed $sound): void
+    {
+        if ($revision !== $this->revision) {
+            return;
+        }
+
+        $this->sound_on_air = $this->isRoom() && is_array($sound) && isset($sound['music'], $sound['effects'])
+            ? ['music' => (bool) $sound['music'], 'effects' => (bool) $sound['effects']]
+            : null;
+    }
+
+    public function isSoundOnAir(): bool
+    {
+        return $this->last_report_at !== null && ! $this->hasStaleReport() && $this->sound_on_air == $this->wantedSound();
+    }
+
+    public function isSilent(): bool
+    {
+        return match ($this->state()) {
+            'starting' => true,
+            'hidden' => $this->isConfirmed(),
+            'on_air' => $this->hasMatch() && in_array($this->room_state, self::SILENT_ROOM_STATES, true),
+            default => false,
+        };
     }
 
     public function isAcknowledged(): bool

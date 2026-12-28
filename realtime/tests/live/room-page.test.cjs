@@ -14,7 +14,7 @@ const { settle } = require("./support/fakes.cjs");
 
 const ORIGIN = "https://example.test";
 const ADDRESS = ORIGIN + "/uz/games/online/watch";
-const WISH = { origin: ORIGIN, address: ADDRESS, ticket: "ticket-1", caption: null, frameCode: "", roomStrip: "", generation: 4, choice: 2 };
+const WISH = { origin: ORIGIN, address: ADDRESS, ticket: "ticket-1", caption: null, sound: { revision: 5, music: true, effects: false }, frameCode: "", roomStrip: "", generation: 4, choice: 2 };
 const rest = async () => {
   for (let index = 0; index < 120; index += 1) await settle();
 };
@@ -142,11 +142,11 @@ test("the mark of a closed page counts only in the document that was opened last
   await rig.page.open(WISH);
   rig.moved(ADDRESS, { loaderId: "A" });
   await rest();
-  assert.equal(await rig.page.closedReason(), "replaced");
+  assert.deepEqual([await rig.page.closedReason(), await rig.page.soundMark()], ["replaced", "replaced"]);
 
   answer = "B";
   const opening = rig.page.open({ ...WISH, generation: 5 });
-  assert.equal(await rig.page.closedReason(), "");
+  assert.deepEqual([await rig.page.closedReason(), await rig.page.soundMark()], ["", ""]);
   await opening;
   assert.equal(await rig.page.closedReason(), "");
   rig.moved(ADDRESS, { loaderId: "A" });
@@ -186,6 +186,9 @@ test("a caption is sent as text, whatever it holds", async () => {
     }
   }
   vm.runInNewContext(rig.sent.at(-1).params.expression, { document, CustomEvent });
+  await rig.page.sound(WISH.sound);
+  vm.runInNewContext(rig.sent.at(-1).params.expression, { document, CustomEvent });
+  assert.deepEqual([heard[1].type, JSON.parse(JSON.stringify(heard[1].detail))], ["live:sound", WISH.sound]);
   assert.deepEqual([heard[0].type, heard[0].detail, document.title], ["live:caption", '"}); document.title = `x`; </script>\u2028', ""]);
 });
 
@@ -203,7 +206,7 @@ test("ticket and strip exist only in the top frame of the site", () => {
   const strip = stripScript({ ...WISH, frameCode, roomStrip });
   const hand = handOver({ ...WISH, caption: "7-A" });
   assert.deepEqual(Array.from(runIn(strip).made), [4, 2, 15]);
-  assert.deepEqual({ ...runIn(hand).window.__LIVE_BROADCAST__ }, { version: 2, ticket: "ticket-1", caption: "7-A" });
+  assert.deepEqual(JSON.parse(JSON.stringify(runIn(hand).window.__LIVE_BROADCAST__)), { version: 2, ticket: "ticket-1", caption: "7-A", sound: WISH.sound });
   for (const place of [{ top: false }, { origin: "https://other.test" }, { origin: "null" }]) {
     assert.deepEqual([runIn(strip, place).made.length, runIn(hand, place).window.__LIVE_BROADCAST__], [0, undefined]);
   }

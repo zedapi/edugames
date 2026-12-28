@@ -162,6 +162,26 @@ function cardArgs(source) {
   ];
 }
 
+function trackArgs(source) {
+  return [
+    "-nostdin",
+    "-hide_banner",
+    "-filter_threads",
+    "1",
+    "-loglevel",
+    "error",
+    "-i",
+    source,
+    "-af",
+    "pan=stereo|c0=c0|c1=c0",
+    "-ar",
+    "44100",
+    "-f",
+    "s16le",
+    "pipe:1",
+  ];
+}
+
 function encoderArgs(options) {
   const input = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", SIZE, "-r", FPS, ...COLOR, "-i", "pipe:0"];
   const sound = ["-probesize", "32", "-analyzeduration", "0", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "pipe:4"];
@@ -300,6 +320,7 @@ module.exports = {
   recorderArgs,
   captureArgs,
   cardArgs,
+  trackArgs,
   encoderArgs,
   previewArgs,
   xauthority,
