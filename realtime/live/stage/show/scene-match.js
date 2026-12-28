@@ -201,7 +201,7 @@ export function createMatch(root, parts) {
         if (winner === 'draw') {
             return words.drawNote;
         }
-        return { a: words.groupNote, b: words.groupNote, q: words.halfNote, s: words.finalNote, f: words.championNote }[match.stage];
+        return { a: words.groupNote, b: words.groupNote, q: words.halfNote, s: words.finalNote, f: '' }[match.stage];
     }
 
     function drawResult(state, words, isFresh) {
@@ -212,7 +212,8 @@ export function createMatch(root, parts) {
         if (winner !== 'draw') {
             who('winner', state[winner].key, words);
         }
-        writeFit('result.label', winner === 'draw' ? words.draw : words.winner, winner === 'draw' ? 120 : 60, 40);
+        const label = winner === 'draw' ? words.draw : match.stage === 'f' ? words.championNote : words.winner;
+        writeFit('result.label', label, winner === 'draw' ? 120 : 60, 40);
         writeFit('result.note', resultNote(match, winner, words), 46, 32);
         write('result.tie', winner !== 'draw' && left.score === right.score ? words.tieNote : '');
         for (const side of SIDES) {

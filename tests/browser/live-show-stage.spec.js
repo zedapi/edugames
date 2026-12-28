@@ -128,7 +128,8 @@ function textFaults() {
         const lines = [...range.getClientRects()].filter((box) => box.width > 0);
         const inks = lines.map((box) => {
             const middle = (box.top + box.bottom) / 2;
-            return { text, left: box.left, right: box.right, top: middle - size * 0.36, bottom: middle + size * 0.36 };
+            const tail = /[gjpqyQруфцщДЦЩ,;]/.test(text) ? 0.5 : 0.36;
+            return { text, left: box.left, right: box.right, top: middle - size * 0.36, bottom: middle + size * 0.36, tail: middle + size * tail };
         });
         if (size < 28) {
             found.push(`${text}: ${size}px is under 28px`);
@@ -138,7 +139,11 @@ function textFaults() {
         for (let frame = holder; frame !== stage; frame = frame.parentElement) {
             const style = getComputedStyle(frame);
             if (style.overflowX !== 'visible' || style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
-                clips.push(frame.getBoundingClientRect());
+                const box = frame.getBoundingClientRect();
+                clips.push(box);
+                if (style.overflowY !== 'visible' && inks.some((ink) => ink.tail > box.bottom + 1)) {
+                    found.push(`${text}: its foot is cut`);
+                }
             }
         }
         for (const ink of inks) {
