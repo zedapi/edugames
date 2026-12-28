@@ -7,9 +7,7 @@ export const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 
 const FIXTURE = JSON.parse(read('tests/browser/support/online-tug-match.fixture.json'));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
-const STYLES = ['arena/arena.css', 'css/panel.css', 'css/score.css'];
-const FRAME = `#online-game{display:flex;flex-direction:column;min-width:0;min-height:100svh}
-#online-game>[data-view]{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0}`;
+const STYLES = ['css/room.css', 'arena/arena.css', 'css/panel.css', 'css/score.css'];
 
 const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#ffe7ae"/><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 3}" fill="#465fff"/></svg>`;
 
@@ -37,6 +35,8 @@ export const QUESTIONS = {
     long: GERMAN,
     longPicture: { ...GERMAN, ...PICTURE },
     uzbekPicture: { ...UZBEK, ...PICTURE },
+    sum: { question: '6000 + 8000 = ?', options: ['14000', '1400', '68000', '2000'] },
+    chain: { question: '125 x 8 + 375 : 5 - 100 = ?', options: ['975', '1/8', '100', '875'] },
     compare: { question: '7 + 5 ... 13', options: ['<', '=', '>'] },
     two: { question: "Yer Quyosh atrofida bir yilda bir marta to'liq aylanib chiqadimi?", options: ["Ha, to'g'ri", "Yo'q"] },
     twoLongPicture: { question: UZBEK.question, options: UZBEK.options.slice(0, 2), ...PICTURE },
@@ -59,11 +59,11 @@ const document = ({ locale, theme, scale, notice }) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 ${viteTags(['resources/css/app.css'], { scripts: false })}
 ${STYLES.map((file) => `<link rel="stylesheet" href="/resources/game-online/${file}">`).join('\n')}
-<style>${FRAME}${scale === 1 ? '' : `html{font-size:${scale * 100}%!important}`}</style>
+${scale === 1 ? '' : `<style>html{font-size:${scale * 100}%!important}</style>`}
 </head>
 <body>
 ${notice ? FIXTURE.cookie : ''}
-<main id="online-game">${FIXTURE.match[locale]}</main>
+<main id="online-game">${FIXTURE.match[locale]}${FIXTURE.notes}</main>
 <script type="application/json" id="messages">${JSON.stringify(FIXTURE.messages[locale]).replaceAll('<', '\\u003c')}</script>
 <script type="module">
 import { createI18n } from '/resources/game-online/i18n.js';
@@ -148,10 +148,16 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
             answer: (selectedIndex, correctIndex, waitMs = 60_000) => send('game:answer:self', {
                 seq, selectedIndex, correctIndex, isCorrect: selectedIndex === correctIndex, nextAt: Date.now() + waitMs, waitMs, matchId: 'm1',
             }),
-            pause(left = 38_000) {
-                const away = seat === 'host' ? 'guest' : 'host';
+            pause(left = 38_000, both = false) {
                 const state = room('paused', null, { pausedUntil: Date.now() + left });
-                state.players[away].away = true;
+                state.players[seat === 'host' ? 'guest' : 'host'].away = true;
+                state.players[seat].away = both;
+                return send('room:state', state);
+            },
+            unanswered(waitMs = 60_000) {
+                window.stage.pause();
+                const state = room('active', 'play');
+                state.players[seat].nextAt = Date.now() + waitMs;
                 return send('room:state', state);
             },
             connection: (status) => send('connection', { status }),
@@ -178,23 +184,28 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
     return errors;
 }
 
-export const settled = (page) => page.evaluate(async () => {
+const pictured = (page) => page.evaluate(async () => {
     const image = document.querySelector('[data-picture-image]');
 
     if (image.getAttribute('src') && !image.hidden && !image.complete) {
         await new Promise((resolve) => ['load', 'error'].forEach((name) => image.addEventListener(name, resolve, { once: true })));
     }
-
-    await Promise.all([...document.querySelectorAll('[data-frame][src], .og-arena__ground img')].map((frame) => frame.decode().catch(() => {})));
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 });
+
+export const settled = async (page) => {
+    await pictured(page);
+    await page.evaluate(async () => {
+        await Promise.all([...document.querySelectorAll('[data-frame][src], .og-arena__ground img')].map((frame) => frame.decode().catch(() => {})));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+};
 
 export const ask = async (page, question) => {
     await page.evaluate((value) => {
         window.stage.play();
         window.stage.ask(value);
     }, question);
-    await settled(page);
+    await pictured(page);
 };
 
 export const turn = async (page, width, height) => {

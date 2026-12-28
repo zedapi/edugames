@@ -21,7 +21,10 @@ function matchNodes(string $html, string $query): DOMNodeList
 
 function matchFixture(): array
 {
-    $fixture = ['cookie' => view('partials.cookie-consent', ['cspNonce' => ''])->render()];
+    $fixture = [
+        'cookie' => view('partials.cookie-consent', ['cspNonce' => ''])->render(),
+        'notes' => view('pages.games.online.partials.messages')->render(),
+    ];
 
     foreach (MATCH_LOCALES as $locale) {
         $fixture['match'][$locale] = matchMarkup($locale);

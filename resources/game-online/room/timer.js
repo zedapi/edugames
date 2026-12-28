@@ -46,7 +46,7 @@ export function createTimer({ root, clock }) {
     return {
         render(state) {
             const unlimited = !state.timeLimitSec && !state.endsAt;
-            const runs = !!state.endsAt && ["active"].includes(state.status) && state.connection === "online";
+            const runs = !!state.endsAt && state.status === "active" && state.connection === "online";
             const draw = () => {
                 const seconds = matchSeconds(state, clock.now());
                 value.textContent = clockText(seconds);
@@ -63,6 +63,6 @@ export function createTimer({ root, clock }) {
                 draw();
             }
         },
-        destroy: ticker.stop,
+        stop: ticker.stop,
     };
 }

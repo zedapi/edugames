@@ -7,12 +7,14 @@ import { createQuestion } from "./question.js";
 import { createScore, ropeText } from "./score.js";
 import { canAnswer, otherPlayer } from "./state.js";
 import { clockText, createTicker, createTimer } from "./timer.js";
+import { inMatch } from "./view.js";
 
 const PLAYING = ["countdown", "question", "hold", "paused", "finished_waiting", "tiebreak", "result"];
 const TAKEN_OVER = ["replaced", "updating"];
-const MATCH_STATUSES = ["active", "paused", "finished"];
 const WITH_QUESTION = ["question", "hold", "tiebreak", "result"];
 const TEAMS = { host: "blue", guest: "red" };
+const NOTE_WIDTH = 790;
+const NOTE_FRAME = 56;
 
 export function noticeOf(state) {
     if (state.screen === "replaced") {
@@ -72,6 +74,8 @@ export function createMatchView({ root, t, clock, i18n }) {
     const wait = part("wait");
     const waitLine = part("wait-line");
     const setName = part("set-name");
+    const frame = root.parentElement;
+    const plates = [...root.querySelectorAll(".og-plate")];
     const arena = createArena(root.querySelector('[data-part="arena"]'));
     const score = createScore({ root, t, locale });
     const timer = createTimer({ root, clock });
@@ -146,11 +150,24 @@ export function createMatchView({ root, t, clock, i18n }) {
     }
 
     const shows = (state) =>
-        PLAYING.includes(state.screen) || (TAKEN_OVER.includes(state.screen) && MATCH_STATUSES.includes(state.status));
+        PLAYING.includes(state.screen) || (TAKEN_OVER.includes(state.screen) && inMatch(state));
 
-    const observer = new ResizeObserver(() => question.measure());
+    function fit() {
+        question.measure();
+        if (!match.clientHeight) {
+            frame.style.removeProperty("--og-bar");
+            return;
+        }
+        const [left, right] = plates.map((plate) => plate.getBoundingClientRect());
+        const between = right.left - left.right >= NOTE_WIDTH;
+        const lines = Math.ceil((NOTE_WIDTH - NOTE_FRAME) / (match.clientWidth - NOTE_FRAME));
+        const above = between ? part("stage").getBoundingClientRect().top : left.bottom;
+        frame.style.setProperty("--og-bar", `${Math.round(above + 14 + lines * 12)}px`);
+    }
+
+    const observer = new ResizeObserver(fit);
     observer.observe(match);
-    root.ownerDocument.fonts?.ready.then(() => question.measure());
+    root.ownerDocument.fonts?.ready.then(fit);
 
     return {
         screens: [...PLAYING, ...TAKEN_OVER],
@@ -158,6 +175,7 @@ export function createMatchView({ root, t, clock, i18n }) {
         render(state, previous) {
             if (!shows(state)) {
                 noticeTicker.stop();
+                timer.stop();
                 return;
             }
             const next = noticeOf(state);
@@ -171,7 +189,7 @@ export function createMatchView({ root, t, clock, i18n }) {
             question.render(asked, state.language || locale());
             showNotice(next);
             showWait(state, !!next && next.title !== "next");
-            question.measure();
+            fit();
             if (state.answer && state.answer !== shown) {
                 question.reveal();
             }
@@ -180,7 +198,7 @@ export function createMatchView({ root, t, clock, i18n }) {
         destroy() {
             observer.disconnect();
             noticeTicker.stop();
-            timer.destroy();
+            timer.stop();
             arena.destroy();
         },
     };

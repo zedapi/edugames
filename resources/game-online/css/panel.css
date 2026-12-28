@@ -101,6 +101,10 @@
     --columns: 3;
 }
 
+.og-match[data-stack] {
+    --stack: 1;
+}
+
 .og-match[data-tight] {
     --q: 1.125rem;
     --a: var(--a-least);
@@ -140,6 +144,16 @@
     border-radius: var(--radius-control);
     background: var(--og-card);
     color: var(--og-ink);
+}
+
+.og-tool svg,
+.og-notice__icon svg {
+    max-width: 58%;
+    max-height: 58%;
+}
+
+.og-tool[data-leave] svg {
+    scale: -1 1;
 }
 
 .og-tool__off,
@@ -332,7 +346,7 @@
     position: relative;
     display: grid;
     flex: none;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--stack, var(--columns)), minmax(0, 1fr));
     gap: var(--og-answer-gap);
     min-width: 0;
 }
@@ -440,6 +454,11 @@
     color: var(--color-error-300);
 }
 
+.dark .og-answer[data-mark='right'] .og-answer__right,
+.dark .og-answer[data-mark='wrong'] .og-answer__wrong {
+    color: var(--color-gray-950);
+}
+
 .og-verdict {
     position: absolute;
     inset: calc(100% + 10px) 0 auto;
@@ -478,9 +497,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
     gap: 6px;
-    overflow: hidden;
+    overflow: auto;
     border-radius: var(--radius-control);
     background: var(--og-soft);
     color: var(--og-muted);
@@ -586,21 +605,21 @@
 
 @media (min-width: 640px) {
     .og-match[data-picture] .og-panel__body {
-        flex-direction: row;
+        display: grid;
+        grid-template: auto / 34% minmax(0, 1fr);
         gap: 24px;
     }
 
     .og-match[data-picture] .og-picture {
         position: sticky;
         top: 0;
-        flex: 0 0 34%;
         align-self: center;
         height: var(--og-picture);
         max-height: 100%;
     }
 
-    .og-match[data-picture] .og-side {
-        flex: 1 1 0;
+    .og-match[data-picture][data-tight] .og-picture {
+        align-self: start;
     }
 
     .og-match[data-picture] .og-question {
@@ -696,13 +715,12 @@
     }
 
     .og-match[data-picture] .og-panel__body {
-        flex-direction: column;
+        display: flex;
         gap: var(--og-panel-gap);
     }
 
     .og-match[data-picture] .og-picture {
         position: relative;
-        flex: 0 1 var(--og-picture);
         align-self: auto;
         height: auto;
         max-height: none;
@@ -904,6 +922,11 @@
 
     .og-match:is([data-picture], [data-split]):not([data-notice]) .og-wait {
         inset: 0 0 auto calc(42% + var(--og-gap));
+    }
+
+    .og-match[data-split]:not([data-notice]) .og-wait {
+        height: 6px;
+        border-radius: 3px;
     }
 
     .og-match:is([data-picture], [data-split]):not([data-notice]) .og-panel__body {

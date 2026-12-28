@@ -5,7 +5,10 @@ const WORDS_OPTION = 18;
 const LONGEST_WORD = 10;
 const VERDICT_ROOM = 40;
 
-const BLANK = { text: "short", options: "short", count: 4, picture: false };
+const SUM_TEXT = 40;
+const TEXT_STEPS = ["mid", "text"];
+
+const BLANK = { text: "short", options: "short", count: 4, picture: false, line: true };
 
 const longest = (texts) => Math.max(0, ...texts.map((text) => [...text].length));
 
@@ -22,10 +25,9 @@ export function shapeOf(question) {
         options: option <= SHORT_OPTION ? "short" : option <= WORDS_OPTION && word <= LONGEST_WORD ? "words" : "long",
         count: options.length,
         picture: !!question.imageUrl || question.imageUnavailable,
+        line: text <= SHORT_TEXT || (text <= SUM_TEXT && !/\p{L}{2}/u.test(question.text)),
     };
 }
-
-const spills = (node) => node.scrollHeight > node.clientHeight + 1;
 
 export function createQuestion({ root, answers }) {
     const match = root.querySelector("[data-match]");
@@ -42,7 +44,24 @@ export function createQuestion({ root, answers }) {
     let shown = "";
     let source = "";
 
-    const scroller = () => scrollers.find((node) => ["auto", "scroll"].includes(getComputedStyle(node).overflowY) && spills(node));
+    function spills(node) {
+        if (node.scrollHeight > node.clientHeight + 1) {
+            return true;
+        }
+        const end = node.getBoundingClientRect().bottom - parseFloat(getComputedStyle(node).paddingBottom);
+        return (node === body || node === side) && answers.box.getBoundingClientRect().bottom > end + 1;
+    }
+
+    const scrolls = (node) => ["auto", "scroll"].includes(getComputedStyle(node).overflowY) && spills(node);
+    const scroller = () => scrollers.find(scrolls);
+
+    function keepOneLine() {
+        TEXT_STEPS.forEach((step) => {
+            if (shape.line && text.offsetHeight > parseFloat(getComputedStyle(text).fontSize) * 1.8) {
+                match.dataset.text = step;
+            }
+        });
+    }
 
     function showPicture(question) {
         const url = question?.imageUnavailable ? "" : question?.imageUrl || "";
@@ -72,6 +91,7 @@ export function createQuestion({ root, answers }) {
         match.dataset.options = shape.options;
         match.dataset.count = String(shape.count);
         match.toggleAttribute("data-picture", shape.picture);
+        match.removeAttribute("data-stack");
         match.removeAttribute("data-split");
         match.removeAttribute("data-tight");
         stage.removeAttribute("data-strip");
@@ -81,6 +101,10 @@ export function createQuestion({ root, answers }) {
         if (shape.options !== "long" && answers.brokenWords()) {
             match.dataset.options = "long";
         }
+        if (answers.brokenWords()) {
+            match.toggleAttribute("data-stack", true);
+        }
+        keepOneLine();
         if (scroller()) {
             match.toggleAttribute("data-split", true);
         }
@@ -109,7 +133,7 @@ export function createQuestion({ root, answers }) {
             const free = body.getBoundingClientRect().bottom - answers.box.getBoundingClientRect().bottom;
             answers.showVerdict(free >= VERDICT_ROOM && !scroller() ? free : 0);
         },
-        reveal: () => answers.reveal(scroller()),
+        reveal: () => answers.reveal(scrollers.find((node) => node.contains(answers.box) && scrolls(node))),
         render(question, language) {
             shape = shapeOf(question);
             text.lang = language;
