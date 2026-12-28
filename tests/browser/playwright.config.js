@@ -18,9 +18,12 @@ export default defineConfig({
     workers: 1,
     reporter: [['list']],
     use: {
-        ...devices['Desktop Chrome'],
         trace: 'off',
         screenshot: 'off',
         video: 'off',
     },
+    projects: [
+        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+        { name: 'webkit', testMatch: 'online-question-fit.spec.js', grep: /@turn/, use: { ...devices['Desktop Safari'] } },
+    ],
 });

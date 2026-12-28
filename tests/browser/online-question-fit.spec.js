@@ -22,6 +22,7 @@ const GERMAN_MATCH = [['plain', GERMAN_PLAIN], ['picture', GERMAN_DRAWN], ['pict
 const WINDOWS = [[1908, 898], [1366, 768], [1366, 650], [1280, 720], [1024, 768], [820, 1180], [390, 844], [360, 640], [844, 390], [667, 375]];
 const FULL_WINDOWS = [[1366, 641], [1024, 650], [1920, 1080], [768, 1024], [390, 844], [360, 640], [844, 390], [667, 375]];
 const SIDES = ['host', 'guest', 'spectator'];
+const TURN = { tag: '@turn' };
 
 const isSideways = (size) => size[1] < 500;
 
@@ -29,7 +30,7 @@ const settled = (page) => page.evaluate(async () => {
     const image = document.querySelector('#questionImage');
 
     if (! image.classList.contains('hidden')) {
-        await image.decode();
+        await image.decode().catch(() => image.decode());
     }
 
     await new Promise((resolve) => setTimeout(resolve, 120));
@@ -470,8 +471,20 @@ test('leaves the bar as it is until the match starts', async ({ page }) => {
 });
 
 const resize = async (page, [width, height]) => {
-    page.cdp ??= await page.context().newCDPSession(page);
-    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await page.evaluate((size) => {
+        window.resized = size === `${window.innerWidth}x${window.innerHeight}`
+            ? Promise.resolve()
+            : new Promise((resolve) => window.addEventListener('resize', () => resolve(), { once: true }));
+    }, `${width}x${height}`);
+
+    if (page.context().browser().browserType().name() === 'chromium') {
+        page.cdp ??= await page.context().newCDPSession(page);
+        await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    } else {
+        await page.setViewportSize({ width, height });
+    }
+
+    await page.evaluate(() => window.resized);
     await expect.poll(() => page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe(`${width}x${height}`);
     await settled(page);
 };
@@ -499,7 +512,7 @@ const scrollRoom = (page, top) => page.evaluate((value) => {
 
 for (const side of SIDES) {
     for (const full of [false, true]) {
-        test(`shows the question or the clock when the phone is turned during a match: ${side}${full ? ', full screen' : ''}`, async ({ page }) => {
+        test(`shows the question or the clock when the phone is turned during a match: ${side}${full ? ', full screen' : ''}`, TURN, async ({ page }) => {
             await enter(page, { side, size: [390, 844], full });
             await ask(page, PLAIN);
 
@@ -544,7 +557,7 @@ test('leaves the page where the player scrolled it when only the address bar mov
 });
 
 for (const [size, steps] of [[[844, 390], [[844, 600], [390, 600]]], [[667, 375], [[667, 667], [375, 600]]]]) {
-    test(`shows the question or the clock when width and height arrive one after the other: ${size.join('x')}`, async ({ page }) => {
+    test(`shows the question or the clock when width and height arrive one after the other: ${size.join('x')}`, TURN, async ({ page }) => {
         const upright = [size[1], size[0]];
         await enter(page, { side: 'spectator', size: upright });
         await ask(page, PLAIN);
@@ -891,7 +904,7 @@ test('fits the waiting screen when a guest comes and when a question goes', asyn
 });
 
 for (const [size, side] of [[[390, 844], 'host'], [[375, 667], 'guest'], [[820, 1180], 'spectator']]) {
-    test(`keeps the cards within the stage after a turn, even when the board keeps its former height: ${size.join('x')}`, async ({ page }) => {
+    test(`keeps the cards within the stage after a turn, even when the board keeps its former height: ${size.join('x')}`, TURN, async ({ page }) => {
         const columns = () => page.evaluate(() => {
             const board = document.querySelector('#arenaBoard');
             const spill = () => {
@@ -924,6 +937,48 @@ for (const [size, side] of [[[390, 844], 'host'], [[375, 667], 'guest'], [[820, 
         }
     });
 }
+
+for (const size of [[360, 640], [375, 667]]) {
+    test(`lets a waiting viewer choose whom to follow after a turn: ${size.join('x')}`, TURN, async ({ page }) => {
+        await enter(page, { side: 'spectator', size, status: 'ready' });
+        await settled(page);
+        await resize(page, [size[1], size[0]]);
+        const touched = await page.evaluate(() => {
+            const follow = document.querySelector('#followHostBtn');
+            follow.scrollIntoView({ block: 'center' });
+            const { left, top, width, height } = follow.getBoundingClientRect();
+            const target = document.elementFromPoint(left + width / 2, top + height / 2);
+
+            return (target.closest('button') ?? target).id;
+        });
+        expect(touched).toBe('followHostBtn');
+    });
+}
+
+test('shows a viewer the first question of a second match after one that nobody answered', TURN, async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [667, 375] });
+    await ask(page, PLAIN);
+    await ask(page, LONG);
+    await page.evaluate(() => window.relay.finish('host'));
+    await expect(page.locator('#winnerModal')).toBeVisible();
+    await page.evaluate(() => window.relay.send({ status: 'active' }));
+    await ask(page, DRAWN);
+    expectQuestion(await view(page), 375);
+});
+
+test('leaves the answers where a viewer scrolled them when the first answer comes', TURN, async ({ page }) => {
+    const answers = () => page.evaluate(() => document.querySelector('.answer-btn').getBoundingClientRect().top);
+    await enter(page, { side: 'spectator', size: [667, 375] });
+    await ask(page, PLAIN);
+    await ask(page, LONG);
+    await scrollRoom(page, await scrolled(page) + 60);
+    await settled(page);
+    const before = await answers();
+    await page.evaluate(() => window.relay.answer(1));
+    await expect(page.locator('#spectatorFeedbackTag')).not.toBeEmpty();
+    await settled(page);
+    expect(Math.abs(await answers() - before)).toBeLessThanOrEqual(2);
+});
 
 const PILLS = '#resultText, #spectatorFeedbackTag, #arenaIdleLabel, .room-status';
 

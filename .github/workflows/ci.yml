@@ -486,7 +486,17 @@ jobs:
 
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser -- --shard=${{ matrix.shard }}/15
+        run: npm run test:browser -- --project=chromium --shard=${{ matrix.shard }}/15
+
+      - name: Install WebKit for the turning cases
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard == 12
+        timeout-minutes: 5
+        run: npx playwright install --with-deps webkit
+
+      - name: Run the turning cases in WebKit
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard == 12
+        timeout-minutes: 5
+        run: npm run test:browser -- --project=webkit --fully-parallel --workers=2
 
   browser:
     needs: [scope, browser-shard]
