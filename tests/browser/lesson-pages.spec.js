@@ -488,8 +488,8 @@ test('the chips begin under the title from 640 and at the edge below it', async 
 
     for (const width of [390, 639, 640, 767, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        const [title, tile, chip, author] = await Promise.all(['h1', '.dashboard-page-tile', '[data-chip]', '.dashboard-surface-header div:has(> span.truncate)']
-            .map((part) => page.locator(part).first().evaluate((node) => node.getBoundingClientRect().left)));
+        const [title, tile, chip, author] = await page.evaluate(() => ['h1', '.dashboard-page-tile', '[data-chip]', '.dashboard-surface-header div:has(> span.truncate)']
+            .map((part) => document.querySelector(part).getBoundingClientRect().left));
 
         expect([chip, author].map(Math.round), `${width}`).toEqual(Array(2).fill(Math.round(width < 640 ? tile : title)));
     }
