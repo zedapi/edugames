@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Lesson;
+use App\Models\LessonRating;
 use App\Models\User;
 use App\Services\Lessons\LessonCatalog;
 use Carbon\CarbonImmutable;
@@ -65,21 +66,32 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
 
     $this->travelTo(CarbonImmutable::parse('2026-12-27 12:00:00'));
     config()->set('edugames.lessons.enabled', true);
+    config()->set('edugames.lessons.rating_enabled', true);
 
     $render = fn (string $path): string => (string) $this->get('/uz/lessons'.$path)->assertOk()->getContent();
-    $page = '<div class="lessons-page">';
+    $page = '<div class="dashboard-page">';
     $pages = [];
 
-    ListedLesson::twelve();
+    foreach (ListedLesson::twelve() as $place => $lesson) {
+        DB::table('lesson_daily_stats')->insert(['stat_date' => '2026-12-26', 'lesson_id' => $lesson->getKey(), 'metric' => 'present', 'total' => [40, 18, 1235][$place] ?? 0]);
+    }
     $shell = $render('');
     $pages['twelve'] = $shell;
     $pages['grade'] = $render('?grade=2');
+    $pages['subject'] = $render('?subject=ona_tili');
     $pages['pair'] = $render('?grade=2&subject=ona_tili');
     $pages['last-grade'] = $render('?grade=4&subject=oqish_savodxonligi');
     $pages['empty'] = $render('?grade=9');
     $pages['lesson'] = $render('/sinov-3');
 
-    Lesson::query()->where('slug', 'sinov-2')->update(['title' => 'Bolalarnieruvchanlikkaundaymizmi']);
+    $long = Lesson::query()->where('slug', 'sinov-2')->sole();
+    $long->update([
+        'title' => 'Bolalarnieruvchanlikkaundaymizmi',
+        'summary' => "Bolalar kutubxonadagi kichik sirni o'qiydi, dalilni taxmindan ajratadi va xulosani matndagi gap bilan isbotlaydi.",
+    ]);
+    foreach (range(1, 5) as $stars) {
+        LessonRating::query()->create(['lesson_id' => $long->getKey(), 'user_id' => User::factory()->create()->getKey(), 'stars' => $stars]);
+    }
     Lesson::query()->where('slug', 'sinov-1')->update(['title' => "O'nlikdan o'tib katta son topamiz"]);
     ListedLesson::create('rasmsiz', ['title' => 'Rasmi yo\'q sinov darsi', 'published_at' => now()->subYear()], 1, 'oqish_savodxonligi', null);
     $pages['hard'] = $render('');

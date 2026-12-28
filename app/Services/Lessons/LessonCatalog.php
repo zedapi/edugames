@@ -154,7 +154,7 @@ class LessonCatalog
     {
         return $query
             ->forLanguage(self::LANGUAGE)
-            ->select(['id', 'slug', 'title', 'summary', 'grade_id', 'subject_id', 'quarter', 'position', 'minutes', 'slides_count', 'status', 'published_at'])
+            ->select(['id', 'slug', 'title', 'summary', 'grade_id', 'subject_id', 'quarter', 'position', 'minutes', 'slides_count', 'status', 'updated_at'])
             ->selectRaw("JSON_EXTRACT(document, '$.art') AS art, JSON_EXTRACT(document, '$.slides[0].art') AS cover")
             ->with(['grade:id,number', 'subject:id,code,name'])
             ->get()

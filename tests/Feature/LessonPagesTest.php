@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Lessons\LessonAccess;
 use App\Services\Lessons\LessonCatalog;
+use App\Services\Lessons\LessonStats;
 use App\Services\Search\SearchDocumentIndexer;
 use App\Services\Search\SearchService;
 use App\Support\Localization;
@@ -77,7 +78,7 @@ function lessonPagesHtml(string $path): string
  */
 function lessonPagesCards(string $html): array
 {
-    preg_match_all('#href="https://edugames\.uz/uz/lessons/([a-z0-9-]+)" class="lessons-card"#', $html, $cards);
+    preg_match_all('#data-lesson-card="([a-z0-9-]+)"#', $html, $cards);
 
     return $cards[1];
 }
@@ -85,18 +86,48 @@ function lessonPagesCards(string $html): array
 /**
  * @return array<string, string>
  */
-function lessonPagesChoices(string $html, string $name): array
+function lessonPagesApplied(string $html): array
 {
-    if (preg_match('#<nav class="lessons-choices" aria-label="'.$name.'".*?</nav>#s', $html, $row) !== 1) {
-        return [];
-    }
-
-    preg_match_all('#<a href="([^"]+)"[^>]*>([^<]+)</a>#', $row[0], $links);
+    preg_match_all('#<li>\s*<a\s+href="([^"]+)"[^>]*aria-label="([^"]+) filtrini olib tashlash"#', $html, $links);
 
     return array_combine(
         array_map(html_entity_decode(...), $links[2]),
         array_map(fn (string $link): string => Str::after(html_entity_decode($link), 'https://edugames.uz'), $links[1]),
     );
+}
+
+/**
+ * @return array{grades: list<string>, subjects: array<string, list<int>>}
+ */
+function lessonPagesOffered(string $path): array
+{
+    $page = test()->get('https://edugames.uz'.$path)->assertOk();
+
+    return [
+        'grades' => array_column($page->viewData('gradeOptions'), 'name', 'id'),
+        'subjects' => array_column($page->viewData('subjectCatalog'), 'grade_ids', 'id'),
+    ];
+}
+
+function lessonPagesOpened(string $slug, int $total, string $metric = 'present', int $daysAgo = 0): void
+{
+    DB::table('lesson_daily_stats')->insert([
+        'stat_date' => now()->subDays($daysAgo)->toDateString(),
+        'lesson_id' => Lesson::query()->where('slug', $slug)->sole()->getKey(),
+        'metric' => $metric,
+        'total' => $total,
+    ]);
+}
+
+/**
+ * @return list<string>
+ */
+function lessonPagesChips(string $html, string $slug): array
+{
+    $card = Str::before(Str::after($html, 'data-lesson-card="'.$slug.'"'), '</article>');
+    preg_match_all('#<span class="min-w-0 truncate">([^<]+)</span>#', $card, $chips);
+
+    return array_map(html_entity_decode(...), $chips[1]);
 }
 
 function lessonPagesStatus(string $slug, string $status): void
@@ -162,7 +193,6 @@ it('keeps every closed text from a person without full access', function (string
         ->and($html)->toContain(ListedLesson::OPEN)
         ->toContain(e(__('lessons.page.open_slides', ['count' => 4])))
         ->toContain(e(__('lessons.page.more_slides', ['count' => 5])))
-        ->toContain('1 ta savol')
         ->toContain(e(__('lessons.page.unlock')))
         ->not->toContain('print=plan')
         ->and((string) $lesson->headers->get('Cache-Control'))->not->toContain('no-store')
@@ -188,7 +218,7 @@ it('gives the whole lesson to a person with access and keeps it out of every cac
         ->toContain(e(__('lessons.page.all_slides')))
         ->not->toContain(e(__('lessons.page.unlock')))
         ->and((string) $response->headers->get('Cache-Control'))->toContain('no-store')->toContain('private')
-        ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('lessons-foot');
+        ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('dashboard-surface-footer');
 });
 
 it('says how many slides are open from the configuration', function (): void {
@@ -286,62 +316,118 @@ it('exists in Uzbek only and leads the other languages to the games', function (
         ]);
 })->with(['/lessons', '/lessons/bir']);
 
-it('lists lessons in the order of the school year', function (): void {
-    ListedLesson::create('g3', grade: 3);
-    ListedLesson::create('g2-q2-p1', ['quarter' => 2, 'position' => 1], 2);
-    ListedLesson::create('g2-q1-none-b', ['position' => null], 2, 'ona_tili');
-    ListedLesson::create('g2-q1-p5-reading', ['position' => 5], 2, 'oqish_savodxonligi');
-    ListedLesson::create('g2-q1-none-a', ['position' => null], 2);
-    ListedLesson::create('g2-q1-p5-maths', ['position' => 5], 2);
-    ListedLesson::create('g2-q1-p5-maths-later', ['position' => 5], 2);
-    ListedLesson::create('g2-q1-p2', ['position' => 2], 2, 'ona_tili');
-    ListedLesson::create('newest', ['published_at' => now()->addMinute()], 4);
+it('lists the most opened lesson first and then the one changed last', function (): void {
+    $this->travelTo('2026-12-27 12:00:00');
+    foreach (['eski' => 5, 'yangi' => 1, 'orta' => 3, 'kop' => 9] as $slug => $days) {
+        $lesson = ListedLesson::create($slug, grade: $slug === 'orta' ? 2 : 3);
+        DB::table('lessons')->where('id', $lesson->getKey())->update(['updated_at' => now()->subDays($days)]);
+    }
+    $twin = ListedLesson::create('egizak');
+    DB::table('lessons')->where('id', $twin->getKey())->update(['updated_at' => now()->subDay()]);
 
-    $second = ['g2-q1-p2', 'g2-q1-p5-maths', 'g2-q1-p5-maths-later', 'g2-q1-p5-reading', 'g2-q1-none-a', 'g2-q1-none-b', 'g2-q2-p1'];
+    expect(lessonPagesCards(lessonPagesHtml('/uz/lessons')))->toBe(['egizak', 'yangi', 'orta', 'eski', 'kop']);
 
-    expect(lessonPagesCards(lessonPagesHtml('/uz/lessons')))->toBe([...$second, 'g3'])
-        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons?grade=2')))->toBe($second)
-        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons?grade=2&subject=ona_tili')))->toBe(['g2-q1-p2', 'g2-q1-none-b']);
+    lessonPagesOpened('kop', 7);
+    lessonPagesOpened('kop', 8, daysAgo: 400);
+    lessonPagesOpened('eski', 14);
+    lessonPagesOpened('yangi', 900, 'finish');
+
+    expect(lessonPagesCards(lessonPagesHtml('/uz/lessons')))->toBe(['kop', 'eski', 'egizak', 'yangi', 'orta'])
+        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons?grade=3')))->toBe(['kop', 'eski', 'egizak', 'yangi']);
 });
 
-it('offers a button only for what is published and drops a subject the grade does not have', function (): void {
+it('shows on every card and on the lesson page how often the lesson was opened', function (): void {
+    ListedLesson::create('bir', ['quarter' => 2, 'slides_count' => 16]);
+    ListedLesson::create('ikki', subject: 'ona_tili');
+    lessonPagesOpened('bir', 1234, daysAgo: 60);
+    lessonPagesOpened('bir', 1);
+    lessonPagesOpened('bir', 50, 'print');
+    $chips = ['16 ta slayd', '40 daqiqa', "1\u{00A0}235 marta ochilgan", '3-sinf', 'Matematika', '2-chorak', 'Muallif: EduGames.uz'];
+    $html = lessonPagesHtml('/uz/lessons');
+    $lesson = lessonPagesHtml('/uz/lessons/bir');
+    preg_match_all('#<span data-chip[^>]*>(.*?)</span>#s', Str::before(Str::after($lesson, '<h1'), 'Muallif:'), $shown);
+
+    expect(lessonPagesChips($html, 'bir'))->toBe($chips)
+        ->and(lessonPagesChips($html, 'ikki')[2])->toBe('0 marta ochilgan')
+        ->and(lessonPagesChips(lessonPagesHtml('/uz/lessons/ikki'), 'bir'))->toBe($chips)
+        ->and(array_map(fn (string $chip): string => trim(strip_tags($chip)), $shown[1]))->toBe(array_slice($chips, 0, 6))
+        ->and($html)->toContain('href="https://edugames.uz/uz/lessons/bir/present"')
+        ->and(substr_count($html, 'href="https://edugames.uz/uz/lessons/bir"'))->toBe(2);
+});
+
+it('counts the opens with one grouped query on each page', function (string $path): void {
+    foreach (range(1, 5) as $number) {
+        ListedLesson::create('dars-'.$number);
+        lessonPagesOpened('dars-'.$number, $number);
+    }
+    DB::enableQueryLog();
+    lessonPagesHtml($path);
+    $counts = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => str_contains($query, 'lesson_daily_stats'));
+
+    expect($counts)->toHaveCount(1)
+        ->and(implode('', $counts))->toContain('group by');
+})->with(['/uz/lessons', '/uz/lessons/dars-3']);
+
+it('adds up the days of the opens only', function (): void {
+    ListedLesson::create('bir');
+    ListedLesson::create('ikki');
+    lessonPagesOpened('bir', 2);
+    lessonPagesOpened('bir', 3, daysAgo: 90);
+    lessonPagesOpened('bir', 40, 'lock');
+    $catalog = app(LessonCatalog::class);
+    $cards = array_column($catalog->listed(null), null, 'slug');
+
+    expect(app(LessonStats::class)->opens(array_values($cards)))->toBe([$cards['bir']->id => 5]);
+});
+
+it('filters by the grade, by the subject alone and by both and offers only what is published', function (): void {
     ListedLesson::create('bir', grade: 1);
     ListedLesson::create('ikki', grade: 2);
     ListedLesson::create('uch', grade: 2, subject: 'ona_tili');
     ListedLesson::create('tort', ['status' => Lesson::STATUS_WITHDRAWN], 4);
+    $offered = ['grades' => [1 => '1-sinf', 2 => '2-sinf'], 'subjects' => ['matematika' => [1, 2], 'ona_tili' => [2]]];
+    $grade = lessonPagesHtml('/uz/lessons?grade=2');
+    $subject = lessonPagesHtml('/uz/lessons?subject=matematika');
+    $both = lessonPagesHtml('/uz/lessons?grade=2&subject=ona_tili');
 
-    $all = lessonPagesHtml('/uz/lessons');
-    $chosen = lessonPagesHtml('/uz/lessons?grade=2&subject=ona_tili');
-
-    expect(lessonPagesChoices($all, 'Sinf'))->toBe(['Hammasi' => '/uz/lessons', '1-sinf' => '/uz/lessons?grade=1', '2-sinf' => '/uz/lessons?grade=2'])
-        ->and(lessonPagesChoices($all, 'Fan'))->toBe(['Hamma fanlar' => '/uz/lessons', 'Matematika' => '/uz/lessons?subject=matematika', 'Ona tili' => '/uz/lessons?subject=ona_tili'])
-        ->and(lessonPagesChoices($chosen, 'Sinf'))->toBe(['Hammasi' => '/uz/lessons?subject=ona_tili', '1-sinf' => '/uz/lessons?grade=1', '2-sinf' => '/uz/lessons?grade=2&subject=ona_tili'])
-        ->and(lessonPagesChoices($chosen, 'Fan'))->toBe(['Hamma fanlar' => '/uz/lessons?grade=2', 'Matematika' => '/uz/lessons?grade=2&subject=matematika', 'Ona tili' => '/uz/lessons?grade=2&subject=ona_tili'])
-        ->and(substr_count($chosen, 'aria-current="true"'))->toBe(2)
-        ->and(lessonPagesChoices(lessonPagesHtml('/uz/lessons?grade=1'), 'Fan'))->toBe([]);
-
-    lessonPagesStatus('bir', Lesson::STATUS_WITHDRAWN);
-
-    expect(lessonPagesChoices(lessonPagesHtml('/uz/lessons'), 'Sinf'))->toBe([]);
+    expect(lessonPagesOffered('/uz/lessons'))->toEqual($offered)
+        ->and(lessonPagesOffered('/uz/lessons?grade=2&subject=ona_tili'))->toEqual($offered)
+        ->and(lessonPagesApplied(lessonPagesHtml('/uz/lessons')))->toBe([])
+        ->and(lessonPagesCards($grade))->toBe(['uch', 'ikki'])
+        ->and(lessonPagesApplied($grade))->toBe(['2-sinf' => '/uz/lessons'])
+        ->and(lessonPagesCards($subject))->toBe(['ikki', 'bir'])
+        ->and(lessonPagesApplied($subject))->toBe(['Matematika' => '/uz/lessons'])
+        ->and(lessonPagesCards($both))->toBe(['uch'])
+        ->and(lessonPagesApplied($both))->toBe(['2-sinf' => '/uz/lessons', 'Ona tili' => '/uz/lessons?grade=2'])
+        ->and($both)->toContain('allowGradeOther: false')
+        ->not->toContain('name="language"')
+        ->not->toContain('name="tab"')
+        ->not->toContain('name="grade_other"')
+        ->not->toContain('tabUrl(');
 });
 
 it('ignores an unknown choice', function (string $query): void {
     ListedLesson::create('bir');
-    ListedLesson::create('ikki', ['published_at' => now()->subDay()]);
-
-    expect(lessonPagesHtml('/uz/lessons?'.$query))->toContain('id="lessons-newest"')
-        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons?'.$query)))->toBe(['ikki']);
-})->with(['grade=99', 'grade=0', 'grade=-3', 'grade=02', 'grade[]=3', 'subject=xyz', 'subject[]=ona_tili', 'grade=&subject=']);
-
-it('answers a choice without lessons with the empty state', function (string $query, string $text): void {
-    ListedLesson::create('bir');
+    ListedLesson::create('ikki');
     $html = lessonPagesHtml('/uz/lessons?'.$query);
 
-    expect($html)->toContain(e(__('lessons.page.'.$text)))
-        ->toContain('orchard-think-v1.webp')
-        ->not->toContain('id="lessons-newest"')
-        ->and(lessonPagesCards($html))->toBe([]);
-})->with([['grade=9', 'empty_grade'], ['subject=ona_tili', 'empty_subject'], ['grade=3&subject=ona_tili', 'empty_subject']]);
+    expect(lessonPagesCards($html))->toBe(['ikki', 'bir'])
+        ->and(lessonPagesApplied($html))->toBe([]);
+})->with(['grade=99', 'grade=0', 'grade=-3', 'grade=02', 'grade[]=3', 'subject=xyz', 'subject[]=ona_tili', 'grade=&subject=']);
+
+it('answers a choice without lessons with the empty state', function (string $query, array $applied): void {
+    ListedLesson::create('bir');
+    $html = lessonPagesHtml('/uz/lessons?'.$query);
+    $empty = Str::before(Str::after($html, 'dashboard-empty-state'), '</section>');
+
+    expect($html)->toContain('dashboard-empty-state')
+        ->and($empty)->toContain('Dars topilmadi')
+        ->toContain('href="https://edugames.uz/uz/lessons"')
+        ->toContain('Tozalash')
+        ->and(array_keys(lessonPagesApplied($html)))->toBe($applied)
+        ->and(lessonPagesCards($html))->toBe([])
+        ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('dashboard-empty-state');
+})->with([['grade=9', ['9-sinf']], ['subject=ona_tili', ['Ona tili']], ['grade=3&subject=ona_tili', ['3-sinf', 'Ona tili']]]);
 
 it('keeps every address with a choice out of the index', function (string $query): void {
     foreach (['bir', 'ikki', 'uch'] as $slug) {
@@ -362,7 +448,7 @@ it('shows a draft to a content administrator only', function (): void {
 
     $guest = lessonPagesHtml('/uz/lessons');
 
-    expect($guest)->not->toContain('qoralama')->not->toContain('olingan')->not->toContain('4-sinf')
+    expect($guest)->not->toContain('data-lesson-draft')->not->toContain('qoralama')->not->toContain('olingan')->not->toContain('4-sinf')
         ->and(app(LessonCatalog::class)->publishedCount())->toBe(1)
         ->and(SearchDocument::query()->where('category', 'lessons')->pluck('url')->all())->toBe(['/uz/lessons/bir']);
 
@@ -376,11 +462,11 @@ it('shows a draft to a content administrator only', function (): void {
     $this->actingAs(lessonPagesEditor());
     $html = lessonPagesHtml('/uz/lessons');
 
-    expect(lessonPagesCards($html))->toBe(['qoralama'])
-        ->and(substr_count($html, 'class="lessons-draft"'))->toBe(1)
-        ->and(lessonPagesChoices($html, 'Sinf'))->toBe([])
+    expect(lessonPagesCards($html))->toEqualCanonicalizing(['qoralama', 'bir'])
+        ->and(substr_count($html, 'data-lesson-draft'))->toBe(1)
+        ->and(lessonPagesOffered('/uz/lessons')['grades'])->toBe([3 => '3-sinf'])
         ->and(lessonPagesHtml('/uz/lessons/qoralama'))->toContain('<meta name="robots" content="noindex, nofollow">')
-        ->toContain('class="lessons-draft"')
+        ->toContain('data-lesson-draft')
         ->not->toContain('datePublished');
     $this->get('/uz/lessons/olingan')->assertNotFound();
 });
@@ -391,23 +477,20 @@ it('has no list for a visitor while nothing is published', function (): void {
 
     $this->get('/uz/lessons')->assertNotFound();
     $this->get('/lessons')->assertNotFound();
-    $this->actingAs(lessonPagesEditor())->get('/uz/lessons')->assertOk()->assertSee('lessons-draft', false);
+    $this->actingAs(lessonPagesEditor())->get('/uz/lessons')->assertOk()->assertSee('data-lesson-draft', false);
 });
 
-it('leads with the lesson published last and shows it once', function (): void {
-    ListedLesson::create('eski', ['published_at' => now()->subDays(2)]);
-    $alone = lessonPagesHtml('/uz/lessons');
-    ListedLesson::create('yangi', ['published_at' => now()->subDay()]);
-
-    expect($alone)->toContain('Sinov eski')->not->toContain('class="lessons-grid"');
-
-    lessonPagesStatus('eski', Lesson::STATUS_WITHDRAWN);
-    lessonPagesStatus('eski', Lesson::STATUS_PUBLISHED);
+it('gives every lesson the same card and starts it from there', function (): void {
+    foreach (['bir', 'ikki', 'uch', 'tort', 'besh'] as $slug) {
+        ListedLesson::create($slug);
+    }
     $html = lessonPagesHtml('/uz/lessons');
 
-    expect($html)->toContain('<h2 id="lessons-newest" class="lessons-lead__topic">Sinov yangi</h2>')
-        ->and(lessonPagesCards($html))->toBe(['eski'])
-        ->and(substr_count($html, 'lessons-button--solid'))->toBe(1);
+    expect(substr_count($html, 'data-lesson-card='))->toBe(5)
+        ->and(substr_count($html, e(__('lessons.page.start'))))->toBe(5)
+        ->and(substr_count($html, e(__('lessons.page.view'))))->toBe(5)
+        ->and(substr_count(Str::between($html, 'dashboard-surface-body', 'dashboard-surface-footer'), 'loading="lazy"'))->toBe(1)
+        ->and(substr_count($html, '<h1'))->toBe(1);
 });
 
 it('asks the database the same number of times for three and for twenty-four lessons', function (): void {
@@ -431,7 +514,7 @@ it('asks the database the same number of times for three and for twenty-four les
     }
 
     expect($count())->toBe($three)
-        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons')))->toHaveCount(23);
+        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons')))->toHaveCount(24);
 });
 
 it('never reads the closed document for the list', function (): void {
@@ -444,33 +527,15 @@ it('never reads the closed document for the list', function (): void {
         ->and(substr_count($lessons, 'document'))->toBe(2);
 });
 
-it('crops a cover from its empty side only', function (array|string|null $free, ?string $side): void {
-    $lesson = ListedLesson::create('bir', cover: 'orchard-cover-v1.webp');
-    $document = $lesson->document;
-    $document['art']['muqova']['free'] = $free;
-    $lesson->forceFill(['document' => $document])->saveQuietly();
-
-    foreach ($side === null ? ['/uz/lessons'] : ['/uz/lessons', '/uz/lessons/bir'] as $path) {
-        $html = lessonPagesHtml($path);
-        $side === null
-            ? expect($html)->not->toContain('lessons-cover--heroes-')
-            : expect($html)->toContain('lessons-cover--heroes-'.$side);
-    }
-})->with([
-    'empty on the left' => [[3, 8, 44, 80], 'right'],
-    'empty on the right' => [[56, 8, 42, 80], 'left'],
-    'no zone' => [null, null],
-    'broken zone' => ['left', null],
-]);
-
-it('shows the topic on the subject tone when the picture is missing', function (): void {
+it('keeps the card whole when the picture is missing', function (): void {
     ListedLesson::create('bir', cover: null);
-    ListedLesson::create('ikki', ['published_at' => now()->subDay()], subject: 'ona_tili', cover: '../../favicon.svg');
+    ListedLesson::create('ikki', subject: 'ona_tili', cover: '../../favicon.svg');
+    ListedLesson::create('uch');
     $html = lessonPagesHtml('/uz/lessons');
 
-    expect(substr_count($html, 'class="lessons-cover__topic"'))->toBe(2)
-        ->and($html)->toContain('lessons-cover--ona_tili')->not->toContain('../favicon')->not->toContain('yoq-rasm')
-        ->and(lessonPagesHtml('/uz/lessons/bir'))->toContain('class="lessons-cover__topic"');
+    expect(substr_count($html, 'data-lesson-card='))->toBe(3)
+        ->and(substr_count($html, '/images/lessons/cards/'))->toBe(1)
+        ->and($html)->not->toContain('../favicon')->not->toContain('yoq-rasm');
 });
 
 it('sends an address without a language to the Uzbek page', function (): void {

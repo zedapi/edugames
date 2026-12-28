@@ -24,6 +24,22 @@ class LessonStats
     }
 
     /**
+     * @param  list<LessonCard>  $lessons
+     * @return array<int, int>
+     */
+    public function opens(array $lessons): array
+    {
+        return DB::table(self::TABLE)
+            ->whereIn('lesson_id', array_column($lessons, 'id'))
+            ->where('metric', 'present')
+            ->groupBy('lesson_id')
+            ->selectRaw('lesson_id, SUM(total) AS opens')
+            ->pluck('opens', 'lesson_id')
+            ->map(fn (mixed $opens): int => (int) $opens)
+            ->all();
+    }
+
+    /**
      * @param  Builder<Lesson>  $lessons
      * @return Builder<Lesson>
      */
