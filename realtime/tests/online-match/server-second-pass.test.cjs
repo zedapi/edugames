@@ -80,6 +80,84 @@ test("SEC-R1: a new room closed in the second tab leaves the first tab its remat
   assert.equal(await codeOf(newTab(harness, HOST), "room:create", MATH), "already_in_room");
 }));
 
+const dealt = (match, side) => {
+  const { question, options, seq } = match.question(side);
+  return { question, options, seq };
+};
+
+test("SEC-R2: a pause takes the question of the side that dropped only", withServer(async (harness) => {
+  const match = await started(harness, { set: true });
+  const host = dealt(match, "host");
+  const guest = dealt(match, "guest");
+  match.drop("guest");
+  assert.equal(match.state().spectatorQuestion, null);
+  match.back("guest");
+  harness.elapse(3000);
+  assert.deepEqual(dealt(match, "host"), { ...host, seq: host.seq + 1 });
+  assert.notEqual(dealt(match, "guest").question, guest.question);
+}));
+
+test("SEC-R2: when both drop both get another question", withServer(async (harness) => {
+  const match = await started(harness, { set: true });
+  const before = [dealt(match, "host").question, dealt(match, "guest").question];
+  match.drop("guest");
+  match.drop("host");
+  match.back("guest");
+  match.back("host");
+  harness.elapse(3000);
+  assert.notEqual(dealt(match, "host").question, before[0]);
+  assert.notEqual(dealt(match, "guest").question, before[1]);
+}));
+
+test("SEC-R2: a drop during the countdown takes the question that was kept", withServer(async (harness) => {
+  const match = await started(harness, { set: true });
+  const host = dealt(match, "host");
+  match.drop("guest");
+  match.back("guest");
+  match.drop("host");
+  match.back("host");
+  harness.elapse(3000);
+  assert.notEqual(dealt(match, "host").question, host.question);
+}));
+
+async function deciding(harness) {
+  const match = await started(harness);
+  await match.answer("host", true);
+  await match.answer("guest", true);
+  harness.elapse(match.state().endsAt - harness.clock.now + 250);
+  harness.elapse(2000);
+  assert.equal(match.state().phase, "tiebreak");
+  return match;
+}
+
+test("SEC-R2: the second drop of one side in the deciding question spends its attempt", withServer(async (harness) => {
+  const match = await deciding(harness);
+  const first = dealt(match, "guest");
+  match.drop("guest");
+  match.back("guest");
+  harness.elapse(2000);
+  assert.ok(dealt(match, "guest").seq > first.seq);
+  match.drop("guest");
+  assert.equal(match.state().status, "active");
+  match.back("guest");
+  harness.elapse(2000);
+  assert.equal(match.sent("guest", "game:question").length, 0);
+  await match.answer("host", false);
+  assert.deepEqual([match.state().finishReason, match.state().winner], ["tiebreak", "draw"]);
+}));
+
+test("SEC-R2: when both have spent the attempt the match is a draw", withServer(async (harness) => {
+  const match = await deciding(harness);
+  await match.answer("host", false);
+  for (let drop = 0; drop < 2; drop += 1) {
+    match.drop("guest");
+    if (match.state().status === "finished") break;
+    match.back("guest");
+    harness.elapse(2000);
+  }
+  assert.deepEqual([match.state().finishReason, match.state().winner], ["tiebreak", "draw"]);
+}));
+
 test("SEC-R3: a watch link is made only while the match runs or pauses", withServer(async (harness) => {
   const match = await openMatch(harness);
   assert.equal(await codeOf(match.clients.host, "room:watch:create"), "match_not_active");

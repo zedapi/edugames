@@ -2983,6 +2983,7 @@ function freshMatchSeat() {
     queueIndex: 0,
     exhausted: false,
     currentQuestion: null,
+    held: null,
     seq: 0,
     lastActionId: "",
     answered: 0,
@@ -2991,6 +2992,7 @@ function freshMatchSeat() {
     waitLeftMs: 0,
     mistakes: [],
     tiebreakUsed: false,
+    tiebreakDrops: 0,
     asked: [],
     left: false,
     causedPause: false,
@@ -3348,9 +3350,15 @@ function issueNextQuestion(room, side) {
     return;
   }
 
+  var held = player.held;
+  player.held = null;
   var sourceQuestion = player.questionQueue[player.queueIndex];
   player.queueIndex += 1;
   player.seq += 1;
+  if (held) {
+    deliverQuestion(room, side, Object.assign({}, held, { seq: player.seq }));
+    return;
+  }
   player.asked.push(sourceQuestion);
   deliverQuestion(room, side, buildQuestionPayload(sourceQuestion, player.seq, shuffleInPlace));
 }
@@ -3612,6 +3620,12 @@ function sidesOutOfPauseTime(room, atMs) {
   });
 }
 
+function dropHeldQuestion(player) {
+  if (!player.held) return;
+  player.held = null;
+  player.questionQueue.push(player.questionQueue.splice(player.queueIndex, 1)[0]);
+}
+
 function pauseMatch(room) {
   var now = Date.now();
   if (room.phase === "play") {
@@ -3628,7 +3642,8 @@ function pauseMatch(room) {
     var open = player.currentQuestion && !player.currentQuestion.answered;
     if (open && room.phase === "play") {
       player.queueIndex -= 1;
-      player.questionQueue.push(player.questionQueue.splice(player.queueIndex, 1)[0]);
+      player.held = player.currentQuestion;
+      if (!player.connected) dropHeldQuestion(player);
     }
     player.currentQuestion = null;
   });
@@ -3800,6 +3815,23 @@ function settleSpentAbsence(room, side) {
   }
 }
 
+function spendTiebreakDrop(room, side) {
+  var player = room.players[side];
+  player.tiebreakDrops += 1;
+  if (player.tiebreakDrops < 2) return false;
+
+  player.tiebreakUsed = true;
+  player.currentQuestion = null;
+  var result = tiebreak.tiebreakResult({
+    rightSide: "",
+    host: { tiebreakUsed: room.players.host.tiebreakUsed, gone: isOut(room, "host") },
+    guest: { tiebreakUsed: room.players.guest.tiebreakUsed, gone: isOut(room, "guest") },
+  });
+  if (!result) return false;
+  finalizeGame(room, "tiebreak");
+  return true;
+}
+
 function loseSeatSocket(room, side, identityId) {
   var player = room.players[side];
   if (!room.players[side === "host" ? "guest" : "host"].connected) {
@@ -3818,6 +3850,8 @@ function loseSeatSocket(room, side, identityId) {
       room.status === "active" &&
       room.endsAt !== null &&
       player.disconnectedAt >= room.endsAt - LATE_ANSWER_MS;
+    dropHeldQuestion(player);
+    if (!closing && room.deciding && isNeeded(room, side) && spendTiebreakDrop(room, side)) return;
     if (closing || (room.status === "active" && !isNeeded(room, side))) {
       emitRoomState(room);
       return;
