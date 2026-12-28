@@ -44,6 +44,7 @@ export function createFakeServer({ proto = 2 } = {}) {
         refuse: null,
         io(url, options) {
             const handlers = new Map();
+            const managerHandlers = new Map();
             let any = null;
             const socket = {
                 url,
@@ -51,6 +52,10 @@ export function createFakeServer({ proto = 2 } = {}) {
                 connected: false,
                 active: false,
                 sendBuffer: [],
+                io: {
+                    on: (type, handler) => managerHandlers.set(type, handler),
+                    reconnectAttempt: () => managerHandlers.get("reconnect_attempt")?.(),
+                },
                 on(type, handler) {
                     handlers.set(type, handler);
                 },
