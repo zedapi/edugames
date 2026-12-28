@@ -3255,8 +3255,6 @@ function applyAnswer(room, side, optionIndex, actionId) {
   return isCorrect;
 }
 
-// Post-answer progression: the deciding question ends on the first right answer,
-// a normal one on the rules, otherwise the next question follows after the hold.
 function advanceAfterAnswer(room, side) {
   if (room.phase === "tiebreak") {
     var host = room.players.host;
@@ -5309,8 +5307,6 @@ io.on("connection", function (socket) {
       return;
     }
 
-    // A paused match goes on by itself; starting it here would run
-    // resetMatchState and wipe the current score.
     if (room.status === "paused") {
       reply(refusal("match_paused"));
       return;
