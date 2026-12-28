@@ -76,16 +76,18 @@ test("the stored choice of the present release is read and written in the same f
     const view = setup({ stored: { volumePercent: 30, isMuted: true, selectedMusicTrackId: "dynamic", zoomPercent: 90 } });
     assert.deepEqual(view.sound.state(), { music: 30, effects: 100, muted: true, track: "dynamic", level: 0, tracks, blocked: false });
     view.sound.set({ music: 40 });
-    assert.deepEqual(view.settings(), { volumePercent: 40, isMuted: false, selectedMusicTrackId: "dynamic", zoomPercent: 90 });
-    view.sound.set({ music: 0 });
-    assert.equal(view.settings().isMuted, true);
-    view.sound.set({ muted: false });
-    assert.deepEqual([view.settings().isMuted, view.settings().volumePercent], [false, 50]);
+    assert.deepEqual(view.settings(), {
+        volumePercent: 40,
+        isMuted: false,
+        selectedMusicTrackId: "dynamic",
+        zoomPercent: 90,
+        effectsPercent: 100,
+    });
     view.sound.set({ effects: 50, track: "unknown" });
     assert.deepEqual([view.settings().effectsPercent, view.settings().selectedMusicTrackId], [50, "classic"]);
     view.sound.play("right");
     assert.equal(view.made.at(-1).volume, 0.325);
-    assert.equal(view.told.length, 4);
+    assert.equal(view.told.length, 2);
 });
 
 test("unreadable and blocked storage give the defaults", () => {
@@ -126,17 +128,42 @@ test("music is loaded only after a press, in a match, when it is on, and pauses 
     assert.equal(view.made.length, 1);
 });
 
-test("as today, mute and the music volume never touch the effects", () => {
-    const view = setup({ stored: { isMuted: true } });
+test("mute silences effects and music", () => {
+    const view = setup();
     view.sound.unlock();
     view.sound.match(true);
-    assert.equal(view.made.length, 0);
+    view.sound.play("win");
+    view.sound.set({ muted: true });
+    assert.deepEqual(view.made.map((clip) => clip.paused), [true, true]);
     view.sound.play("right");
-    assert.deepEqual([view.made.length, view.made[0].volume], [1, 0.65]);
-    view.sound.set({ effects: 0 });
-    assert.equal(view.made[0].paused, true);
+    view.sound.play("win");
+    assert.deepEqual(view.made.map((clip) => clip.plays), [1, 1]);
+    assert.deepEqual([view.sound.state().muted, view.sound.state().level], [true, 0]);
+    view.sound.set({ muted: false });
     view.sound.play("right");
-    assert.equal(view.made[0].plays, 1);
+    assert.equal(view.made.at(-1).src, "/s/puntos.mp3");
+});
+
+test("music at 0 leaves the effects, and does not mute", () => {
+    const view = setup();
+    view.sound.unlock();
+    view.sound.match(true);
+    view.sound.set({ music: 0 });
+    view.sound.play("right");
+    assert.deepEqual([view.sound.state().muted, view.settings().isMuted, view.made.at(-1).plays], [false, false, 1]);
+    view.sound.set({ muted: true });
+    view.sound.set({ music: 0 });
+    assert.equal(view.sound.state().muted, true);
+    const again = setup({ stored: view.settings() });
+    assert.deepEqual([again.sound.state().muted, again.sound.state().music], [true, 0]);
+});
+
+test("an old stored object muted at 0 % is music 0, not muted", () => {
+    const view = setup({ stored: { volumePercent: 0, isMuted: true } });
+    assert.deepEqual([view.sound.state().muted, view.sound.state().music], [false, 0]);
+    view.sound.play("right");
+    assert.equal(view.made.length, 1);
+    assert.equal(setup({ stored: { volumePercent: 30, isMuted: true } }).sound.state().muted, true);
 });
 
 test("U-26: a refused sound after a press is told once", async () => {
