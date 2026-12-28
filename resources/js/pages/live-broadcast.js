@@ -5,7 +5,9 @@ const DONE_EVENT = 'live-command-done';
 const FOCUS_EVENT = 'live-focus';
 const SITUATION = ['live-match-state', 'live-show-state', 'live-state-heading'];
 const FOCUS_AFTER = { hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
-const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 4;
+const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 2;
+
+let isDialogChanging = false;
 
 const page = () => document.querySelector('.admin-live-page');
 const bar = () => document.querySelector('[data-live-facts]');
@@ -42,8 +44,27 @@ function openDialogsAtTheirTop() {
     });
 }
 
+function watchDialogs() {
+    window.addEventListener('sync-action-modals', () => {
+        isDialogChanging = true;
+        window.setTimeout(() => {
+            isDialogChanging = false;
+        });
+    });
+}
+
+function afterDialogReturnsFocus(callback) {
+    const { nextTick } = window.Alpine;
+
+    nextTick(() => nextTick(() => afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => nextTick(callback))));
+}
+
+function whenFocusIsFree(callback) {
+    window.queueMicrotask(() => (isDialogChanging ? afterDialogReturnsFocus(callback) : callback()));
+}
+
 function focusFirstOf(ids) {
-    afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => {
+    whenFocusIsFree(() => {
         const target = ids.map((id) => document.getElementById(id)).find((element) => element?.offsetParent);
 
         target?.focus({ preventScroll: true });
@@ -61,6 +82,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.store('liveConfirm', { locked: false });
     lockConfirmationsAtFirst(window.Alpine.store('liveConfirm'));
     openDialogsAtTheirTop();
+    watchDialogs();
 
     window.Alpine.store('liveConnection', {
         problem: null,

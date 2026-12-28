@@ -1144,7 +1144,7 @@ return [
         ],
     ],
     'live_broadcast' => [
-        'subheading' => 'Start and end the YouTube broadcast. When needed, hide the game from it at once.',
+        'subheading' => 'Start and end the YouTube broadcast. When needed, hide the picture at once.',
         'telegram_alert' => "Live broadcast #:id: no report from the program that sends the broadcast for a minute. Check in YouTube Studio whether the broadcast is still running.\n:url",
         'minutes' => ':count minutes',
         'seconds_ago' => ':count seconds ago',
