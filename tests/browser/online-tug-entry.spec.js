@@ -87,7 +87,7 @@ test('@turn keeps the code field and both main buttons above the cookie notice o
     }
 });
 
-test('turning the phone moves the panels beside each other and back', async ({ browser }) => {
+test('@turn turning the phone moves the panels beside each other and back', async ({ browser }) => {
     const { page, context } = await open(browser, { size: [390, 844] });
     await page.setViewportSize({ width: 844, height: 390 });
     let at = await boxes(page);
