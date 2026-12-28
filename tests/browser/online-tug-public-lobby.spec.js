@@ -23,6 +23,18 @@ test('public rooms are absent when the feature is off', async ({ browser }) => {
     await visitor.context.close();
 });
 
+test('a guest is asked to sign in and brought back here', async ({ browser }) => {
+    const guest = await on.open(browser);
+    const notice = guest.page.locator('[data-public-state="sign_in_required"]');
+    await expect(notice).toBeVisible();
+    await expect(notice.locator('p')).toHaveText("Ommaviy o'yinga faqat tizimga kirgan o'yinchi qo'shiladi.");
+    await expect(guest.page.locator('[data-public-state="offline"]')).toBeHidden();
+    const href = new URL(await notice.getByRole('link', { name: 'Kirish' }).getAttribute('href'), on.url);
+    expect(href.searchParams.get('path')).toBe('/uz/games/online');
+    expect(guest.errors).toEqual([]);
+    await guest.context.close();
+});
+
 test('a signed in visitor sees a public room while its seat is free', async ({ browser }) => {
     const visitor = await on.open(browser, { as: 'third' });
     const state = visitor.page.locator('[data-public-state="empty"]');
