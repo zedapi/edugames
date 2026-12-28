@@ -165,7 +165,12 @@ export function createMatchView({ root, t, clock, i18n }) {
         frame.style.setProperty("--og-bar", `${Math.round(above + 14 + lines * 12)}px`);
     }
 
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+        fit();
+        if (shown) {
+            question.reveal();
+        }
+    });
     observer.observe(match);
     root.ownerDocument.fonts?.ready.then(fit);
 

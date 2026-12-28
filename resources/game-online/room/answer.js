@@ -49,12 +49,10 @@ export function createAnswers({ root, t }) {
             if (!right || !scroller) {
                 return;
             }
-            const outer = scroller.getBoundingClientRect();
-            const inner = right.getBoundingClientRect();
-            if (inner.bottom > outer.bottom) {
-                scroller.scrollTop += inner.bottom - outer.bottom + 8;
-            } else if (inner.top < outer.top) {
-                scroller.scrollTop -= outer.top - inner.top + 8;
+            scroller.scrollTop = 0;
+            const below = right.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+            if (below > 0) {
+                scroller.scrollTop = below + 8;
             }
         },
     };

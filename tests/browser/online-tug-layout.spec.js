@@ -224,6 +224,7 @@ for (const [upright, side] of [['390x844', '844x390'], ['390x664', '750x342'], [
                 const seen = await check(page, size, `${name} after a turn`);
 
                 expect.soft(seen.places, `${name} at ${size} after a turn`).toEqual(wanted[name][size]);
+                expect.soft(seen.inSight, `${name} at ${size} after a turn: the right answer is in sight`).toBe(true);
             }
         }
     });
