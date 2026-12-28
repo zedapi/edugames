@@ -453,6 +453,16 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'offline' => 'Игровой сервер не отвечает. Попробуйте ещё раз.',
             'bot_name' => 'Бот (:level)',
         ],
+        'settings' => [
+            'voice' => 'Голосовая связь',
+            'voice_off' => 'Выключена',
+            'voice_busy' => 'Включаем...',
+            'voice_waiting' => 'Ждём соперника',
+            'voice_on' => 'Включена',
+            'voice_denied' => 'Нет доступа к микрофону',
+            'voice_unsupported' => 'В этом браузере не работает',
+            'voice_failed' => 'Не включилась',
+        ],
     ],
     'view' => [
         'controls' => 'Управление видом',

@@ -14,6 +14,7 @@ const ROTATION_RETRY_MS = 20000;
 const ROTATION_RETRIES = 5;
 const RECONNECT_PAUSE_MS = 350;
 const SYNC_RETRY_MS = 1000;
+const FORCED_GAP_MS = 1000;
 
 function defaultSchedule(callback, ms) {
     const id = setTimeout(callback, ms);
@@ -51,6 +52,8 @@ export function createConnection({
     let status = "idle";
     let socket = null;
     let opening = false;
+    let attempting = false;
+    let forcedAt = -Infinity;
     let wanted = false;
     let standing = false;
     let stood = false;
@@ -123,6 +126,11 @@ export function createConnection({
         cancelRotation = null;
     }
 
+    function close() {
+        attempting = false;
+        socket?.disconnect();
+    }
+
     function halt(nextStatus, answer) {
         wanted = false;
         epoch += 1;
@@ -130,7 +138,7 @@ export function createConnection({
         renewal = null;
         clearTimers();
         lose();
-        socket?.disconnect();
+        close();
         setStatus(nextStatus);
         settleWaiters(answer);
     }
@@ -204,8 +212,32 @@ export function createConnection({
 
     function connectNow() {
         if (wanted && socket && !socket.connected) {
+            attempting = true;
             socket.connect();
         }
+    }
+
+    function hurry() {
+        if (!wanted || updating || attempting || socket?.connected || now() - forcedAt < FORCED_GAP_MS) {
+            return;
+        }
+        if (wakeRenewal) {
+            forcedAt = now();
+            wakeRenewal();
+            return;
+        }
+        if (renewal || opening) {
+            return;
+        }
+        forcedAt = now();
+        cancelRetry?.();
+        cancelRetry = null;
+        if (!socket) {
+            open();
+            return;
+        }
+        close();
+        connectNow();
     }
 
     async function renewAndConnect(delay) {
@@ -269,7 +301,7 @@ export function createConnection({
     function meetOldServer() {
         updating = true;
         lose();
-        socket.disconnect();
+        close();
         setStatus("updating");
         updateMisses += 1;
         if (updateMisses > UPDATE_RETRIES && leaveForEntryOnce()) {
@@ -302,7 +334,11 @@ export function createConnection({
     }
 
     function attach() {
+        socket.io?.on("reconnect_attempt", () => {
+            attempting = true;
+        });
         socket.on("connect", () => {
+            attempting = false;
             link += 1;
             sync(link);
         });
@@ -334,6 +370,7 @@ export function createConnection({
             }
         });
         socket.on("disconnect", (reason) => {
+            attempting = false;
             lose();
             if (!wanted || updating) {
                 return;
@@ -346,6 +383,7 @@ export function createConnection({
             }
         });
         socket.on("connect_error", (error) => {
+            attempting = false;
             lose();
             if (!wanted) {
                 return;
@@ -411,7 +449,7 @@ export function createConnection({
             auth: (send) => send({ token: currentToken, roomCode: String(roomCode() || ""), proto: PROTOCOL }),
         });
         attach();
-        socket.connect();
+        connectNow();
     }
 
     function connect() {
@@ -443,6 +481,8 @@ export function createConnection({
                 setStatus("connecting");
             }
             open();
+        } else {
+            hurry();
         }
         return answer;
     }
@@ -476,21 +516,7 @@ export function createConnection({
         return answer;
     }
 
-    onlineTarget?.addEventListener("online", () => {
-        if (!wanted || updating) {
-            return;
-        }
-        if (wakeRenewal) {
-            wakeRenewal();
-            return;
-        }
-        if (socket && !socket.connected) {
-            cancelRetry?.();
-            cancelRetry = null;
-            socket.disconnect();
-            socket.connect();
-        }
-    });
+    onlineTarget?.addEventListener("online", hurry);
 
     const subscribe = (set, listener) => {
         set.add(listener);

@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createSound, SETTINGS_KEY } from "../../../resources/game-online/room/sound.js";
+import { createStorage } from "./fakes.mjs";
+
+const tracks = [
+    { id: "classic", src: "/m/audio.mp3" },
+    { id: "dynamic", src: "/m/audio-1.mp3" },
+];
+
+function setup({ stored, refuse = false, storage = createStorage() } = {}) {
+    if (stored) {
+        storage.setItem(SETTINGS_KEY, JSON.stringify(stored));
+    }
+    const made = [];
+    const page = {
+        hidden: false,
+        addEventListener: (type, listener) => (page.listener = listener),
+        removeEventListener: () => (page.listener = null),
+    };
+    const box = { refuse };
+    const createAudio = (src) => {
+        const clip = {
+            src,
+            paused: true,
+            plays: 0,
+            play() {
+                clip.plays += 1;
+                if (box.refuse) {
+                    return Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" }));
+                }
+                clip.paused = false;
+                return Promise.resolve();
+            },
+            pause() {
+                clip.paused = true;
+            },
+        };
+        made.push(clip);
+        return clip;
+    };
+    const sound = createSound({ baseUrl: "/s/", tracks, storage, createAudio, page });
+    const told = [];
+    sound.onChange((state) => told.push(state));
+    const settings = () => JSON.parse(storage.getItem(SETTINGS_KEY));
+    return { sound, made, page, told, box, settings };
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test("C-06: nothing is made before a sound is due, one element per effect with today's files and levels", () => {
+    const view = setup();
+    view.sound.unlock();
+    assert.equal(view.made.length, 0);
+    for (const kind of ["join", "right", "wrong", "win", "lose", "start", "right", "nothing"]) {
+        view.sound.play(kind);
+    }
+    assert.deepEqual(view.made.map((clip) => [clip.src, clip.volume, clip.preload]), [
+        ["/s/join.mp3", 0.7, "none"],
+        ["/s/puntos.mp3", 0.65, "none"],
+        ["/s/fallo.mp3", 0.65, "none"],
+        ["/s/winner.mp3", 0.72, "none"],
+        ["/s/game_over.mp3", 0.72, "none"],
+        ["/s/intro.mp3", 0.6, "none"],
+    ]);
+    assert.equal(view.made[1].plays, 2);
+});
+
+test("the opening sound waits for the first press", () => {
+    const view = setup();
+    view.sound.play("start");
+    assert.equal(view.made.length, 0);
+});
+
+test("the stored choice of the present release is read and written in the same form", () => {
+    const view = setup({ stored: { volumePercent: 30, isMuted: true, selectedMusicTrackId: "dynamic", zoomPercent: 90 } });
+    assert.deepEqual(view.sound.state(), { music: 30, effects: 100, muted: true, track: "dynamic", level: 0, tracks, blocked: false });
+    view.sound.set({ music: 40 });
+    assert.deepEqual(view.settings(), { volumePercent: 40, isMuted: false, selectedMusicTrackId: "dynamic", zoomPercent: 90 });
+    view.sound.set({ music: 0 });
+    assert.equal(view.settings().isMuted, true);
+    view.sound.set({ muted: false });
+    assert.deepEqual([view.settings().isMuted, view.settings().volumePercent], [false, 50]);
+    view.sound.set({ effects: 50, track: "unknown" });
+    assert.deepEqual([view.settings().effectsPercent, view.settings().selectedMusicTrackId], [50, "classic"]);
+    view.sound.play("right");
+    assert.equal(view.made.at(-1).volume, 0.325);
+    assert.equal(view.told.length, 4);
+});
+
+test("unreadable and blocked storage give the defaults", () => {
+    const broken = createStorage();
+    broken.setItem(SETTINGS_KEY, "{");
+    const fail = () => {
+        throw new Error("blocked");
+    };
+    for (const storage of [broken, { getItem: fail, setItem: fail }, null]) {
+        const sound = createSound({ baseUrl: "/s", tracks, storage, createAudio: () => ({}), page: null });
+        const { music, effects, muted, track } = sound.state();
+        assert.deepEqual([music, effects, muted, track], [50, 100, false, "classic"]);
+        sound.set({ music: 20 });
+        assert.equal(sound.state().music, 20);
+    }
+});
+
+test("music is loaded only after a press, in a match, when it is on, and pauses while the page is hidden", () => {
+    const view = setup();
+    view.sound.match(true);
+    assert.equal(view.made.length, 0);
+    view.sound.unlock();
+    const [music] = view.made;
+    assert.deepEqual([music.src, music.loop, music.preload, music.volume, music.paused], ["/m/audio.mp3", true, "none", 0.5, false]);
+    view.page.hidden = true;
+    view.page.listener();
+    assert.equal(music.paused, true);
+    view.page.hidden = false;
+    view.page.listener();
+    assert.equal(music.paused, false);
+    view.sound.set({ track: "dynamic" });
+    assert.equal(music.src, "/m/audio-1.mp3");
+    view.sound.set({ muted: true });
+    assert.equal(music.paused, true);
+    view.sound.set({ muted: false });
+    view.sound.match(false);
+    assert.equal(music.paused, true);
+    assert.equal(view.made.length, 1);
+});
+
+test("as today, mute and the music volume never touch the effects", () => {
+    const view = setup({ stored: { isMuted: true } });
+    view.sound.unlock();
+    view.sound.match(true);
+    assert.equal(view.made.length, 0);
+    view.sound.play("right");
+    assert.deepEqual([view.made.length, view.made[0].volume], [1, 0.65]);
+    view.sound.set({ effects: 0 });
+    assert.equal(view.made[0].paused, true);
+    view.sound.play("right");
+    assert.equal(view.made[0].plays, 1);
+});
+
+test("U-26: a refused sound after a press is told once", async () => {
+    const view = setup({ refuse: true });
+    view.sound.play("join");
+    await flush();
+    assert.equal(view.told.length, 0);
+    view.sound.unlock();
+    view.sound.play("join");
+    view.sound.play("right");
+    await flush();
+    assert.deepEqual(view.told.map((state) => state.blocked), [true]);
+    view.box.refuse = false;
+    view.sound.play("right");
+    await flush();
+    assert.deepEqual(view.told.map((state) => state.blocked), [true, false]);
+});
+
+test("destroy stops everything", () => {
+    const view = setup();
+    view.sound.unlock();
+    view.sound.match(true);
+    view.sound.play("win");
+    view.sound.destroy();
+    assert.deepEqual(view.made.map((clip) => clip.paused), [true, true]);
+    assert.equal(view.page.listener, null);
+});

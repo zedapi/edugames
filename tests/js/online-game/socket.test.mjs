@@ -263,6 +263,60 @@ test("S-12: the browser's online event reconnects at once", async () => {
     assert.equal(view.timers.now(), 0);
 });
 
+test("S-12: connect() on a connection that is down tries at once, once a second at most", async () => {
+    const view = page();
+    view.server.refuse = { message: "down", active: false };
+    view.connection.connect();
+    await view.timers.advance(0);
+    assert.equal(view.server.auths.length, 1);
+
+    view.connection.connect();
+    await view.timers.advance(0);
+    assert.equal(view.server.auths.length, 2);
+    view.connection.connect();
+    await view.timers.advance(999);
+    view.connection.connect();
+    await view.timers.advance(0);
+    assert.equal(view.server.auths.length, 2);
+
+    await view.timers.advance(1);
+    view.server.refuse = null;
+    const answer = view.connection.connect();
+    await view.timers.advance(0);
+    assert.equal((await answer).ok, true);
+    assert.equal(view.server.auths.length, 3);
+});
+
+test("S-12: connect() leaves an attempt that is running and drops the planned one", async () => {
+    const view = page();
+    view.connection.connect();
+    await view.timers.advance(0);
+    view.server.socket().drop();
+    view.server.socket().io.reconnectAttempt();
+    view.connection.connect();
+    await view.timers.advance(0);
+    assert.equal(view.server.auths.length, 1);
+
+    const refusedView = page();
+    refusedView.server.refuse = { message: "down", active: false };
+    refusedView.connection.connect();
+    await refusedView.timers.advance(0);
+    refusedView.server.refuse = null;
+    refusedView.connection.connect();
+    await refusedView.timers.advance(600000);
+    assert.equal(refusedView.server.auths.length, 2);
+});
+
+test("S-12: connect() wakes a waiting token renewal", async () => {
+    const view = page({ tokens: ["network", "back"] });
+    await online(view);
+    view.server.socket().drop("io server disconnect");
+    await view.timers.advance(0);
+    view.connection.connect();
+    await view.timers.advance(350);
+    assert.equal(view.connection.status(), "online");
+});
+
 test("S-12: the online event cuts a token wait short", async () => {
     const target = { addEventListener: (type, listener) => (target.listener = listener) };
     const view = page({ onlineTarget: target, tokens: ["network", "back"] });
