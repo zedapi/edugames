@@ -59,6 +59,24 @@
     display: none;
 }
 
+.og-lobby,
+.og-join {
+    --team-host: #1f56e0;
+    --team-guest: #d0251f;
+    --team-host-line: var(--team-host);
+    --team-guest-line: var(--team-guest);
+    --og-surface: var(--color-white);
+    --og-edge: var(--color-gray-200);
+}
+
+.dark .og-lobby,
+.dark .og-join {
+    --team-host-line: color-mix(in srgb, var(--team-host) 72%, var(--color-white));
+    --team-guest-line: color-mix(in srgb, var(--team-guest) 78%, var(--color-white));
+    --og-surface: var(--color-gray-900);
+    --og-edge: var(--color-gray-700);
+}
+
 .og-lobby__stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -128,7 +146,6 @@
 .og-lobby__match,
 .og-lobby__label,
 .og-lobby__hint,
-.og-lobby__reason,
 .og-lobby__time,
 .og-lobby__rule {
     color: var(--text-muted);
@@ -195,7 +212,8 @@
     flex-basis: 100%;
 }
 
-.og-share--used {
+.og-share--used,
+.og-lobby__hint--used {
     display: none;
 }
 
@@ -234,8 +252,20 @@
     gap: 0.5rem 0.75rem;
     min-height: 4rem;
     padding: 0.5rem 0.75rem;
-    border: 2px solid var(--surface-border);
+    border: 2px solid var(--og-edge);
+    border-inline-start: 4px solid var(--team-line);
     border-radius: var(--radius-card);
+    background: var(--og-surface);
+}
+
+.og-seat--host {
+    --team: var(--team-host);
+    --team-line: var(--team-host-line);
+}
+
+.og-seat--guest {
+    --team: var(--team-guest);
+    --team-line: var(--team-guest-line);
 }
 
 .og-seat--empty {
@@ -249,8 +279,13 @@
     width: 2.5rem;
     height: 2.5rem;
     border-radius: var(--radius-control);
-    background: color-mix(in srgb, var(--color-brand-500) 14%, transparent);
-    color: var(--color-brand-600);
+    background: var(--team);
+    color: var(--color-white);
+}
+
+.og-seat--empty .og-seat__mark {
+    background: color-mix(in srgb, var(--team) 14%, transparent);
+    color: var(--team-line);
 }
 
 .og-seat__body {
@@ -320,10 +355,6 @@
     color: var(--text-muted);
 }
 
-.dark .og-seat__mark {
-    color: var(--color-brand-300);
-}
-
 .dark .og-seat__away {
     color: var(--color-warning-300);
 }
@@ -333,23 +364,70 @@
 }
 
 @media (min-width: 1024px) {
-    .og-lobby__stage {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
-        grid-template-areas: "card media" "card seats";
-        align-content: start;
-        flex: 1 1 auto;
-        column-gap: 2rem;
-        max-width: 60rem;
-        padding-block: clamp(1rem, 8vh, 6rem) calc(1rem + var(--og-consent, 0px));
-    }
-
     .og-share__qr {
         display: none;
     }
+}
+
+@media (min-width: 1024px) and (min-height: 501px) {
+    .og-lobby {
+        padding-bottom: var(--og-consent, 0px);
+    }
+
+    .og-lobby__stage {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-areas: "card media" "card seats";
+        align-content: stretch;
+        gap: 0.75rem 2rem;
+        width: calc(100% - 2rem);
+        max-width: 64rem;
+        min-height: min(38rem, calc(100dvh - var(--game-play-topbar-block) - 2rem - var(--og-consent, 0px)));
+        margin: auto;
+        padding: 2rem;
+        border: 1px solid var(--og-edge);
+        border-radius: var(--radius-panel);
+        background: var(--og-surface);
+        box-shadow: var(--shadow-float);
+    }
+
+    .og-lobby__card {
+        justify-content: center;
+    }
+
+    .og-lobby__code {
+        font-size: clamp(3.5rem, 6.4vw, 5.5rem);
+    }
+
+    .og-share--used {
+        display: flex;
+        visibility: hidden;
+    }
+
+    .og-lobby__hint--used {
+        display: block;
+        visibility: hidden;
+    }
+
+    .og-lobby__media {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .og-lobby__qr:not([hidden]) {
+        flex: 1 1 auto;
+        align-content: center;
+    }
 
     .og-lobby__art {
-        height: 16rem;
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 10rem;
+    }
+
+    .og-lobby__art .og-arena {
+        height: 100%;
     }
 
     .og-lobby__qr:not([hidden]) + .og-lobby__art {
@@ -424,8 +502,10 @@
     width: 100%;
     max-width: 28rem;
     overflow: hidden;
-    border: 1px solid var(--surface-border);
-    border-radius: var(--radius-card);
+    border: 1px solid var(--og-edge);
+    border-radius: var(--radius-panel);
+    background: var(--og-surface);
+    box-shadow: var(--shadow-float);
 }
 
 .og-join__art {

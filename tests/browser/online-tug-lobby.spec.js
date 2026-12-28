@@ -119,8 +119,14 @@ test('brings the opponent in: code, links, QR, then start at the same place', as
     await expect(page.locator('[data-lobby-kick]')).toHaveAttribute('aria-label', /Malika/);
     await expect(guest.page.locator('[data-lobby-title]')).toHaveText('Xona egasi boshlashini kutyapmiz');
     await expect(guest.page.locator('[data-lobby-rule]')).toBeVisible();
+    await guest.page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });
+        Object.defineProperty(document, 'hidden', { get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
     await main(page).click();
     await expect(page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby');
+    await expect(guest.page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby');
     expect(host.errors).toEqual([]);
     await host.context.close();
     await guest.context.close();
@@ -135,7 +141,7 @@ test('draws the QR code in the lobby of a wide screen', async ({ browser }) => {
     await host.context.close();
 });
 
-test('blocks the start while the opponent is gone and says why', async ({ browser }) => {
+test('blocks the start while the opponent is gone and the title says why', async ({ browser }) => {
     const host = await openRoom(browser);
     const guest = await sitDown(browser, host.code);
 
@@ -143,7 +149,8 @@ test('blocks the start while the opponent is gone and says why', async ({ browse
     await guest.context.close();
     await expect(host.page.locator('[data-seat="guest"] [data-seat-away]')).toBeVisible();
     await expect(main(host.page)).toBeDisabled();
-    await expect(host.page.locator('[data-lobby-reason]')).toBeVisible();
+    await expect(host.page.locator('[data-lobby-title]')).toHaveText('Raqibingiz qayta ulanyapti');
+    await expect(main(host.page)).toHaveAttribute('aria-describedby', 'ogLobbyTitle');
     await host.context.close();
 });
 
@@ -198,71 +205,200 @@ test('an invitation opens the form and takes no seat by itself', async ({ browse
     await guest.context.close();
 });
 
-const offer = { ok: true, code: '111111', status: 'waiting', hostName: 'Anvar', mode: 'math', operations: ['+'], difficulty: '1', timeLimitSec: 180, visibility: 'private', hostAway: false, ownSeat: '' };
-const no = (error_code, params = {}) => ({ ok: false, error_code, params });
-const ROWS = [
-    ['not found', { resolve: no('room_not_found') }, "Bu o'yin yopilgan yoki kod noto'g'ri.", []],
-    ['full', { resolve: no('room_full') }, "Bu o'yinda ikki o'yinchi bor.", ["Yangi o'yin ochish"]],
-    ['same account', { resolve: { ...offer, ownSeat: 'host' } }, "Bu o'yinni o'zingiz ochgansiz.", ["O'yinga qaytish"]],
-    ['finished', { resolve: no('room_finished') }, "Bu o'yin tugagan.", ["Yangi o'yin ochish"]],
-    ['another open room', { resolve: offer, join: no('already_in_room', { status: 'open', code: '222222' }) }, "Ochiq o'yiningiz yopiladi. Davom etasizmi?", ["Ha, qo'shilish", "Ochiq o'yinimga qaytish"]],
-    ['in a match elsewhere', { resolve: offer, join: no('already_in_room', { status: 'match', code: '222222' }) }, "Siz hozir boshqa o'yindasiz.", ["O'yinga qaytish"]],
-    ['public, not signed in', { as: 'visitor', resolve: { ...offer, visibility: 'public' } }, "Ommaviy o'yinga faqat tizimga kirgan o'yinchi qo'shiladi.", ['Kirish']],
-    ['server away', { resolve: no('server_error') }, "O'yin serveri javob bermayapti.", ['Qayta urinish']],
-    ['closed', { resolve: offer, push: ['room:closed', { code: 'kicked' }] }, "Xona egasi sizni o'yindan chiqardi. Yangi o'yin ochishingiz mumkin.", ["Yangi o'yin ochish"]],
-];
+for (const [width, height] of [[1024, 650], [1366, 641], [1440, 900]]) {
+    test(`@turn keeps the wide lobby in one panel of two equal columns at ${width}x${height}`, async ({ browser }) => {
+        const host = await openRoom(browser, { size: [width, height] });
+        await expect(host.page.locator('[data-qr-inline]')).toBeVisible();
+        const measure = () => host.page.evaluate(() => {
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+            const stage = document.querySelector('.og-lobby__stage');
 
-for (const [name, row, title, buttons] of ROWS) {
-    test(`(scripted server) join: ${name}`, async ({ browser }) => {
-        const { page, context } = await stand.open(browser, { as: row.as ?? 'guest', path: '/games/online' });
-        const control = await script(page, { 'room:resolve': row.resolve, ...(row.join ? { 'room:join': row.join } : {}) });
+            return {
+                surface: getComputedStyle(stage).backgroundColor,
+                width: stage.getBoundingClientRect().width,
+                under: stage.getBoundingClientRect().bottom - innerHeight,
+                tops: box('.og-lobby__card').top - box('.og-lobby__media').top,
+                bottoms: box('.og-seats').bottom - box('.og-lobby__media').bottom - box('.og-seats').height,
+                right: box('.og-seats').left - box('.og-lobby__media').left,
+                code: parseFloat(getComputedStyle(document.querySelector('[data-lobby-code]')).fontSize),
+                start: box('[data-lobby-main]').top,
+            };
+        });
+        const alone = await measure();
 
-        await page.goto(new URL('/uz/games/online/111111', page.url()).toString());
+        expect(alone.surface).toBe('rgb(255, 255, 255)');
+        expect(alone.width).toBeLessThanOrEqual(1024);
+        expect(alone.under).toBeLessThanOrEqual(0);
+        expect(Math.abs(alone.tops)).toBeLessThanOrEqual(1);
+        expect(Math.abs(alone.right)).toBeLessThanOrEqual(1);
+        expect(alone.code).toBeGreaterThanOrEqual(width >= 1366 ? 80 : 64);
 
-        if (row.join) {
-            await expect(page.locator('[data-join-form]')).toBeVisible();
-            await page.locator('#onlineJoinName').press('Enter');
-        }
+        const guest = await sitDown(browser, host.code);
+        await expect(main(host.page)).toBeEnabled();
+        const seated = await measure();
 
-        if (row.push) {
-            await expect(page.locator('[data-join-form]')).toBeVisible();
-            control.emit(...row.push);
-        }
-
-        await expect(page.locator('[data-join-title]')).toHaveText(title);
-        await expect(page.locator('[data-view="join"] button.og-button[data-run]:visible')).toHaveText(buttons);
-        await expect(page.locator('[data-join-code]')).toBeVisible({ visible: name === 'not found' });
-        await context.close();
+        await expect(host.page.locator('[data-qr-inline]')).toBeHidden();
+        await expect(host.page.locator('.og-lobby__art')).toBeVisible();
+        expect(Math.abs(seated.start - alone.start)).toBeLessThanOrEqual(1);
+        await host.context.close();
+        await guest.context.close();
     });
 }
 
-test('(scripted server) joining over an own open room sends the agreement', async ({ browser }) => {
-    const { page, context } = await stand.open(browser, { as: 'guest', path: '/games/online' });
-    const control = await script(page, {
-        'room:resolve': offer,
-        'room:join': (payload) => (payload.leaveOpenRoom ? no('server_error') : no('already_in_room', { status: 'open', code: '222222' })),
-    });
+test('gives each seat the colour of its team', async ({ browser }) => {
+    const host = await openRoom(browser);
+    const guest = await sitDown(browser, host.code);
+    const colours = (side) => host.page.locator(`[data-seat="${side}"]`).evaluate((seat) => [
+        getComputedStyle(seat).borderInlineStartColor,
+        getComputedStyle(seat.querySelector('.og-seat__mark')).backgroundColor,
+        getComputedStyle(seat).backgroundColor,
+    ]);
 
-    await page.goto(new URL('/uz/games/online/111111', page.url()).toString());
-    await expect(page.locator('[data-join-form]')).toBeVisible();
-    await page.locator('#onlineJoinName').press('Enter');
-    await page.locator('[data-join-primary]').click();
-    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:join').map((entry) => !! entry.payload.leaveOpenRoom)).toEqual([false, true]);
-    await context.close();
+    await expect.poll(() => colours('host')).toEqual(['rgb(31, 86, 224)', 'rgb(31, 86, 224)', 'rgb(255, 255, 255)']);
+    await expect.poll(() => colours('guest')).toEqual(['rgb(208, 37, 31)', 'rgb(208, 37, 31)', 'rgb(255, 255, 255)']);
+    await host.context.close();
+    await guest.context.close();
 });
 
-test('(scripted server) removing the opponent asks nothing and names him', async ({ browser }) => {
+test('(scripted server) draws the room address when the invitation is refused', async ({ browser }) => {
     const host = await openRoom(browser);
-    const second = await stand.open(browser, { as: 'host', path: '/games/online' });
-    const guest = await sitDown(browser, host.code);
-    const control = await script(second.page, { 'room:kick': { ok: true } });
+    const second = await stand.open(browser, { as: 'host', path: '/games/online', size: [1440, 900] });
+    const control = await script(second.page, { 'room:invite:create': { ok: false, error_code: 'rate_limited' } });
 
     await second.page.goto(new URL(`/uz/games/online/${host.code}`, second.page.url()).toString());
     await second.page.locator('[data-join-primary]').click();
-    await second.page.locator('[data-lobby-kick]').click();
-    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:kick').length).toBe(1);
-    await expect(second.page.locator('[data-dialog]')).toBeHidden();
+    await expect.poll(() => control.sent.filter((entry) => entry.event === 'room:invite:create').length).toBeGreaterThan(0);
+    await expect.poll(() => second.page.locator('[data-qr-inline] canvas').evaluate((canvas) => canvas.height)).toBeGreaterThan(200);
+    await expect(second.page.locator('.og-note')).toBeHidden();
     await host.context.close();
     await second.context.close();
+});
+
+const BOT_TIME = { timeout: 20_000 };
+
+async function playBot(browser, as) {
+    const player = await stand.open(browser, { as, path: '/games/online/new?opponent=bot' });
+    await player.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+    await player.page.locator('[data-setup-next]').click();
+    await player.page.locator('[data-setup-next]').click();
+    await Promise.all([player.page.waitForURL(/games\/online\/\d{6}$/), player.page.locator('[data-create-room]').click()]);
+    await expect(player.page.locator('#online-game')).toHaveAttribute('data-state', /countdown|question|match|active/, BOT_TIME);
+
+    return player;
+}
+
+async function refused(page, title, buttons) {
+    await expect(page.locator('[data-join-title]')).toHaveText(title);
+    await expect(page.locator('[data-view="join"] button.og-button[data-run]:visible')).toHaveText(buttons);
+}
+
+const visit = (browser, as, code) => stand.open(browser, { as, path: `/games/online/${code}` });
+
+async function pressJoin(page) {
+    await expect(page.locator('[data-join-form]')).toBeVisible();
+    await page.locator('#onlineJoinName').fill('Sardor');
+    await page.locator('#onlineJoinName').press('Enter');
+}
+
+test('join: a code nobody has asks for another one', async ({ browser }) => {
+    const guest = await visit(browser, 'guest', '111111');
+
+    await refused(guest.page, "Bu o'yin yopilgan yoki kod noto'g'ri.", []);
+    await expect(guest.page.locator('[data-join-code]')).toBeVisible();
+    await guest.context.close();
+});
+
+test('join: two players already, the same account, and a match that is over', async ({ browser }) => {
+    const host = await openRoom(browser);
+    const same = await visit(browser, 'host', host.code);
+    await refused(same.page, "Bu o'yinni o'zingiz ochgansiz.", ["O'yinga qaytish"]);
+    await expect(same.page.locator('[data-join-code]')).toBeHidden();
+    await same.context.close();
+
+    const guest = await sitDown(browser, host.code);
+    const third = await visit(browser, 'third', host.code);
+    await refused(third.page, "Bu o'yinda ikki o'yinchi bor.", ["Yangi o'yin ochish"]);
+
+    await main(host.page).click();
+    await expect(guest.page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby', BOT_TIME);
+    await guest.page.goBack();
+    await guest.page.locator('[data-dialog-confirm]').click();
+    await expect(guest.page.locator('[data-online-entry]')).toBeVisible();
+    await third.page.reload();
+    await refused(third.page, "Bu o'yin tugagan.", ["Yangi o'yin ochish"]);
+    await host.context.close();
+    await guest.context.close();
+    await third.context.close();
+});
+
+test('join: an own open room gives way only after a yes', async ({ browser }) => {
+    const own = await openRoom(browser, { as: 'third' });
+    const host = await openRoom(browser);
+    const second = await stand.open(own.context, { as: 'third', path: `/games/online/${host.code}` });
+
+    await pressJoin(second.page);
+    await refused(second.page, "Ochiq o'yiningiz yopiladi. Davom etasizmi?", ["Ha, qo'shilish", "Ochiq o'yinimga qaytish"]);
+    await expect(host.page.locator('[data-seat="guest"]')).toHaveClass(/og-seat--empty/);
+    await second.page.locator('[data-join-primary]').click();
+    await expect(second.page.locator('[data-view="lobby"]')).toBeVisible();
+    await expect(host.page.locator('[data-seat="guest"]')).not.toHaveClass(/og-seat--empty/);
+
+    const look = await visit(browser, 'guest', own.code);
+    await refused(look.page, "Bu o'yin yopilgan yoki kod noto'g'ri.", []);
+    await own.context.close();
+    await host.context.close();
+    await look.context.close();
+});
+
+test('join: a match in another room is offered back', async ({ browser }) => {
+    const busy = await playBot(browser, 'third');
+    const host = await openRoom(browser);
+    const second = await stand.open(busy.context, { as: 'third', path: `/games/online/${host.code}` });
+
+    await pressJoin(second.page);
+    await refused(second.page, "Siz hozir boshqa o'yindasiz.", ["O'yinga qaytish"]);
+    await busy.context.close();
+    await host.context.close();
+});
+
+test('join: a server that cannot be reached', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const guest = await stand.open(browser, { as: 'guest', path: '/games/online' });
+
+    guest.connection('off');
+    await guest.page.goto(new URL('/uz/games/online/111111', guest.page.url()).toString());
+    await expect(guest.page.locator('[data-join-title]')).toHaveText("O'yin serveri javob bermayapti.", { timeout: 15_000 });
+    await refused(guest.page, "O'yin serveri javob bermayapti.", ['Qayta urinish']);
+    guest.connection('on');
+    await guest.page.locator('[data-join-primary]').click();
+    await expect(guest.page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.", { timeout: 45_000 });
+    await guest.context.close();
+});
+
+test('join: a public room asks a visitor to sign in', async ({ browser }) => {
+    test.setTimeout(150_000);
+    const open = await startStand({ publicRooms: true });
+    const host = await open.open(browser, { as: 'host', path: '/games/online/new' });
+    await host.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+    await host.page.locator('input[name="og-visibility"][value="public"]').check();
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-setup-next]').click();
+    await Promise.all([host.page.waitForURL(/games\/online\/\d{6}$/), host.page.locator('[data-create-room]').click()]);
+    const code = new URL(host.page.url()).pathname.split('/').pop();
+    const visitor = await open.open(browser, { as: 'visitor', path: `/games/online/${code}` });
+
+    await refused(visitor.page, "Ommaviy o'yinga faqat tizimga kirgan o'yinchi qo'shiladi.", ['Kirish']);
+    await open.stop();
+});
+
+test('removing the opponent asks nothing, frees the seat and tells him', async ({ browser }) => {
+    const host = await openRoom(browser);
+    const guest = await sitDown(browser, host.code);
+
+    await host.page.locator('[data-lobby-kick]').click();
+    await expect(host.page.locator('[data-dialog]')).toBeHidden();
+    await expect(host.page.locator('[data-seat="guest"]')).toHaveClass(/og-seat--empty/);
+    await refused(guest.page, "Xona egasi sizni o'yindan chiqardi. Yangi o'yin ochishingiz mumkin.", ["Yangi o'yin ochish"]);
+    await host.context.close();
     await guest.context.close();
 });

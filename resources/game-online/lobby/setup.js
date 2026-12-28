@@ -225,7 +225,9 @@ export function mountSetup({
         check("og-time", choice.time);
         check("og-set", choice.setId);
         check("og-visibility", visibility);
-        find("[data-bot]").hidden = !bot;
+        root.querySelectorAll("[data-bot]").forEach((node) => {
+            node.hidden = !bot;
+        });
         renderBot();
         find("[data-math]").hidden = choice.mode !== "math";
         find("[data-widened]").hidden = !widensNumbers(choice, widened);
