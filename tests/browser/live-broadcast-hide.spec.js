@@ -663,8 +663,13 @@ test.describe('in a real match broadcast', () => {
             await (message ? expect(status).toContainText(message) : expect(status).toHaveText('Saqlandi.'));
         }
 
-        await page.waitForResponse((response) => response.url().endsWith('/update'));
+        await page.evaluate(() => {
+            window.writes = 0;
+            new MutationObserver((changes) => { window.writes += changes.length; }).observe(document.getElementById('live-sound-status'), { childList: true, characterData: true, subtree: true });
+        });
+        for (let poll = 0; poll < 3; poll++) await page.waitForResponse((response) => response.url().endsWith('/update'));
         await expect(status).toContainText('"Efir ovozi" bajarilmadi.');
+        expect(await page.evaluate(() => window.writes)).toBe(0);
         hasSwitches = false;
         await music.click();
         await expect(status).toContainText('javob bermayapti');
@@ -697,10 +702,16 @@ test.describe('in a real match broadcast', () => {
         for (const afterChange of [0, 300]) {
             const before = await isOn();
 
+            await music.evaluate((button, wait) => {
+                window.secondTap = new Promise((resolve) => {
+                    new MutationObserver((changes, observer) => {
+                        observer.disconnect();
+                        window.setTimeout(() => resolve(button.click()), wait);
+                    }).observe(button, { attributeFilter: ['aria-checked'] });
+                });
+            }, afterChange);
             await music.tap();
-            await expect(music).toHaveAttribute('aria-checked', String(! before));
-            await page.waitForTimeout(afterChange);
-            await music.tap();
+            await page.evaluate(() => window.secondTap);
             await page.waitForTimeout(1000);
             expect(await isOn()).toBe(! before);
             await expect(music).toHaveAttribute('aria-checked', String(! before));

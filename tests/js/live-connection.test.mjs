@@ -224,10 +224,10 @@ test('knows from the page whether a command was carried out', () => {
         ['save_caption', { ...ON_AIR, caption: 'Final', sentCaption: 'Final' }, { ...ON_AIR, caption: 'Final' }, true],
         ['save_caption', { ...ON_AIR, sentCaption: 'Final' }, { ...ON_AIR, caption: 'Yarim final' }, false],
         ['save_caption', ON_AIR, off, true],
-        ['set_sound', ON_AIR, ON_AIR, false],
-        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, ON_AIR, false],
-        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, { ...ON_AIR, music: false }, true],
-        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, { ...ON_AIR, effects: false }, false],
+        ['set_sound', { ...ON_AIR, sentSound: { music: false } }, ON_AIR, false],
+        ['set_sound', { ...ON_AIR, sentSound: { music: false } }, { ...ON_AIR, music: false }, true],
+        ['set_sound', { ...ON_AIR, sentSound: { music: false } }, { ...ON_AIR, effects: false }, false],
+        ['set_sound', { ...ON_AIR, sentSound: { music: false, effects: false } }, { ...ON_AIR, music: false }, false],
         ['set_sound', ON_AIR, off, true],
         ['save_channel', off, off, false],
         ['save_channel', off, { ...off, channel: '11' }, true],
@@ -258,7 +258,7 @@ test('reads the command out of the Livewire calls', () => {
 });
 
 test('judges a lost sound switch by the switch and the value that were sent', () => {
-    assert.equal(sentSoundOf([{ name: '$refresh' }]), null);
+    assert.deepEqual(sentSoundOf([{ name: '$refresh' }]), {});
 
     for (const [stored, after, undone] of [
         [{ music: true }, { music: false }, []],
@@ -274,6 +274,59 @@ test('judges a lost sound switch by the switch and the value that were sent', ()
         connection.refreshed();
         assert.deepEqual(view.undone, undone, JSON.stringify([stored, after]));
     }
+});
+
+function loseSound({ connection, request }, part, isOn) {
+    const press = request();
+    connection.sent(press, 'set_sound', true, '', sentSoundOf([{ name: 'setSound', params: [part, isOn] }]));
+    connection.failed(press);
+}
+
+test('takes the report of a lost sound switch away as soon as the switch has the value that was sent', () => {
+    const setup = setUp();
+    loseSound(setup, 'music', false);
+    setup.connection.refreshed();
+    assert.deepEqual(setup.view.undone, ['set_sound']);
+
+    setup.world.facts = { ...ON_AIR, music: false };
+    setup.connection.refreshed();
+    assert.deepEqual(setup.view.undone, []);
+});
+
+test('judges every sound switch that was lost, also after a good press on the other one', () => {
+    for (const between of [() => {}, ({ connection }) => connection.refreshed()]) {
+        const setup = setUp();
+        const { world, view, connection } = setup;
+        loseSound(setup, 'music', false);
+        between(setup);
+        loseSound(setup, 'effects', false);
+        assert.deepEqual([view.unsent, view.undone], [['set_sound'], []]);
+
+        for (const [after, undone] of [[{ effects: false }, ['set_sound']], [{ music: false }, ['set_sound']], [{ music: false, effects: false }, []]]) {
+            world.facts = { ...ON_AIR, ...after };
+            connection.done('set_sound');
+            connection.refreshed();
+            assert.deepEqual(view.undone, undone, JSON.stringify(after));
+        }
+    }
+
+    const setup = setUp();
+    loseSound(setup, 'music', false);
+    loseSound(setup, 'music', true);
+    setup.connection.refreshed();
+    assert.deepEqual(setup.view.undone, []);
+    assert.deepEqual(sentSoundOf([{ name: 'setSound', params: ['music', false] }, { name: 'setSound', params: ['effects', true] }]), { music: false, effects: true });
+});
+
+test('does not write a standing report anew at every refresh', () => {
+    const setup = setUp();
+    loseSound(setup, 'music', false);
+    setup.connection.refreshed();
+    const { unsent, undone } = setup.view;
+
+    setup.connection.refreshed();
+    assert.equal(setup.view.undone, undone);
+    assert.equal(setup.view.unsent, unsent);
 });
 
 test('judges a lost caption by the text that was sent', () => {

@@ -22,9 +22,7 @@ export function commandOf(calls, mountedAction = null) {
 export const cleanCaption = (text) => (text ?? '').replace(/[\p{C}\s]+/gu, ' ').trim();
 
 export function sentSoundOf(calls) {
-    const [part, isOn] = calls.find(({ name }) => name === 'setSound')?.params ?? [];
-
-    return part ? { part, isOn } : null;
+    return Object.fromEntries(calls.filter(({ name }) => name === 'setSound').map(({ params }) => params));
 }
 
 export function isPress(calls) {
@@ -54,7 +52,7 @@ export function isCarriedOut(command, before, after) {
         case 'save_caption':
             return !after.on || after.caption === before.sentCaption;
         case 'set_sound':
-            return !after.on || (Boolean(before.sentSound) && after[before.sentSound.part] === before.sentSound.isOn);
+            return !after.on || Object.entries(before.sentSound).every(([part, isOn]) => after[part] === isOn);
         case 'save_channel':
             return after.channel !== before.channel;
         default:
@@ -65,14 +63,29 @@ export function isCarriedOut(command, before, after) {
 export function createLiveConnection({ view, facts, refreshEvery, now = () => Date.now() }) {
     const pending = new Map();
     const lost = new Map();
+    const undone = new Map();
     let freshAt = now();
 
-    function lose(entry, problem) {
-        if (entry?.command && !lost.has(entry.command)) lost.set(entry.command, entry.before);
+    function show(list, commands) {
+        if (commands.join() !== view[list].join()) view[list] = commands;
+    }
 
+    function tell(problem) {
         view.problem = problem;
-        view.unsent = [...lost.keys()];
-        view.undone = view.undone.filter((command) => !lost.has(command));
+        show('unsent', [...lost.keys()]);
+        show('undone', [...undone.keys()]);
+    }
+
+    function lose(entry, problem) {
+        if (entry?.command) {
+            const { command, before } = entry;
+            const sentSound = { ...(lost.get(command) ?? undone.get(command))?.sentSound, ...before.sentSound };
+
+            lost.set(command, { ...(lost.get(command) ?? before), sentSound });
+            undone.delete(command);
+        }
+
+        tell(problem);
     }
 
     function take(request) {
@@ -83,7 +96,7 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
     }
 
     return {
-        sent(request, command = null, press = command !== null, sentCaption = '', sentSound = null) {
+        sent(request, command = null, press = command !== null, sentCaption = '', sentSound = {}) {
             pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: { ...facts(), sentCaption, sentSound } });
         },
         failed(request, status = null) {
@@ -93,21 +106,23 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
             take(request);
         },
         done(command) {
+            if (command === 'set_sound') return;
+
             lost.delete(command);
-            view.undone = view.undone.filter((other) => other !== command);
+            undone.delete(command);
+            show('undone', [...undone.keys()]);
         },
         refreshed() {
             const after = facts();
 
             freshAt = now();
 
-            view.undone = [
-                ...view.undone.filter((command) => !isCarriedOut(command, after, after)),
-                ...[...lost].filter(([command, before]) => !isCarriedOut(command, before, after)).map(([command]) => command),
-            ];
+            lost.forEach((before, command) => undone.set(command, before));
             lost.clear();
-            view.problem = null;
-            view.unsent = [];
+            undone.forEach((before, command) => {
+                if (isCarriedOut(command, before, after)) undone.delete(command);
+            });
+            tell(null);
         },
         disconnected() {
             lose(null, 'lost');
@@ -116,7 +131,8 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
             freshAt = now();
         },
         dismiss() {
-            view.undone = [];
+            undone.clear();
+            show('undone', []);
         },
         tick(visible = true) {
             for (const [request, entry] of [...pending]) {

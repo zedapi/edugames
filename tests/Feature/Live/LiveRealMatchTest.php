@@ -1298,11 +1298,11 @@ it('counts the time of an unheard sound anew for the next broadcast', function (
     expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.saved'));
 });
 
-it('promises the sound for later only while the site knows that there is none', function (array $stored, string $shown, ?string $state, string $status): void {
+it('promises the sound for later only while the site knows that there is none', function (array $stored, string $shown, ?string $state, string $status, ?array $sound = null): void {
     $session = liveRoomSession();
     $session->update($stored);
     liveGame(liveMatchData());
-    $report = fn () => $state === null || liveRoomReport($session, $shown, $state);
+    $report = fn () => $state === null || liveRoomReport($session, $shown, $state, ['sound' => $sound]);
     $report();
     $page = Livewire::test(LiveBroadcast::class);
     $this->travel(11)->seconds();
@@ -1313,10 +1313,15 @@ it('promises the sound for later only while the site knows that there is none', 
     'before the first picture' => [[], 'waiting', null, 'quiet'],
     'hidden' => [['hidden' => true], 'card', 'on_air', 'quiet'],
     'hidden, but the match may still be seen' => [['hidden' => true], 'game', 'on_air', 'late'],
-    ...array_combine(LiveSession::SILENT_ROOM_STATES, array_map(
-        fn (string $state): array => [['room_mark' => str_repeat('a', 32)], 'waiting', $state, 'quiet'],
-        LiveSession::SILENT_ROOM_STATES,
-    )),
+    ...array_map(fn (string $state): array => [['room_mark' => str_repeat('a', 32)], 'waiting', $state, 'quiet'], [
+        'opening' => 'opening',
+        'people changed' => 'people_changed',
+        'too long' => 'too_long',
+        'page lost' => 'page_lost',
+        'sound lost' => 'sound_lost',
+        'game unreachable' => 'game_unreachable',
+    ]),
+    'opening, but the sound is in force' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'opening', 'on_air', ['music' => true, 'effects' => true]],
     'match on air' => [['room_mark' => str_repeat('a', 32)], 'game', 'on_air', 'late'],
     'match over' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'finished', 'late'],
     'room closed' => [['room_mark' => str_repeat('a', 32)], 'waiting', 'gone', 'late'],
