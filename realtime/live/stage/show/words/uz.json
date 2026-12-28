@@ -1,0 +1,89 @@
+{
+  "bot": "BOT",
+  "letters": "ABCD",
+  "characters": {
+    "sage": {
+      "name": "Donishmand",
+      "temper": "Deyarli adashmaydi, lekin shoshilmaydi"
+    },
+    "counter": {
+      "name": "Hisobchi",
+      "temper": "Ko'paytirish va bo'lishni yaxshi ko'radi"
+    },
+    "steady": {
+      "name": "Sabrli",
+      "temper": "Boshidan oxirigacha bir maromda o'ynaydi"
+    },
+    "watcher": {
+      "name": "Kuzatuvchi",
+      "temper": "Savolni ikki marta o'qiydi, ortiqchasini tez topadi"
+    },
+    "stubborn": {
+      "name": "Qaysar",
+      "temper": "Ortda qolsa ham taslim bo'lmaydi"
+    },
+    "lucky": {
+      "name": "Omadli",
+      "temper": "Har safar hammani hayron qoldiradi"
+    },
+    "swift": {
+      "name": "Chaqqon",
+      "temper": "Oson savollarga juda tez javob beradi"
+    },
+    "hasty": {
+      "name": "Shoshqaloq",
+      "temper": "Avval javob beradi, keyin o'ylaydi"
+    }
+  },
+  "stages": {
+    "a": "A guruhi",
+    "b": "B guruhi",
+    "q": "Chorak final",
+    "s": "Yarim final",
+    "f": "Final"
+  },
+  "title": "Botlar turniri",
+  "lead": "Sakkiz robot savollarga javob berib, arqon tortishadi",
+  "teachers": "Hurmatli ustozlar, savollarni sinfingiz bilan birga yeching!",
+  "robots": "Bu yerda odamlar emas, robotlar o'ynaydi",
+  "startsIn": "Boshlanishiga",
+  "meet": "Ishtirokchilar bilan tanishing",
+  "firstPair": "Birinchi juftlik",
+  "match": ":number-o'yin",
+  "matchOf": ":number-o'yin, jami :of ta",
+  "question": "Savol",
+  "extraQuestion": "Qo'shimcha savol",
+  "reading": "Siz ham o'ylab ko'ring",
+  "robotsThink": "Robotlar o'ylayapti",
+  "isReading": "O'qiyapti",
+  "thinking": "O'ylayapti",
+  "answered": "Javob berdi",
+  "right": "To'g'ri",
+  "wrong": "Xato",
+  "faster": "Tezroq",
+  "bothRight": "Ikkalasi ham to'g'ri topdi",
+  "bothRightFaster": "Ikkalasi ham topdi. :name tezroq edi: +1 ball",
+  "oneRight": ":name to'g'ri topdi",
+  "noneRight": "Bu safar hech kim topa olmadi",
+  "winner": "G'olib",
+  "draw": "Durang",
+  "drawNote": "Guruh jadvalida ikkalasiga 1 balldan",
+  "groupNote": "Guruh jadvalida 3 ball oladi",
+  "halfNote": "Yarim finalga chiqdi",
+  "finalNote": "Finalga chiqdi",
+  "championNote": "Turnir chempioni!",
+  "tieNote": "Hisob teng, vaqti yaxshiroq bo'lgani yutdi",
+  "table": "Turnir jadvali",
+  "next": "Keyingi o'yin",
+  "played": "O'yin",
+  "difference": "Farq",
+  "points": "Ball",
+  "invite": "Sinfingiz botlarni yenga oladimi?",
+  "scan": "Telefon kamerasi bilan oching",
+  "finished": "Turnir yakunlandi",
+  "thanks": "Tomosha qilganingiz uchun rahmat!",
+  "champion": "Chempion",
+  "second": "2-o'rin",
+  "third": "3-o'rin",
+  "month": "Shu oydagi ballar"
+}
