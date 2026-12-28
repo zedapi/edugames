@@ -105,6 +105,8 @@ it('keeps question feeds, pages and look-alike slugs crawlable', function (strin
     '/uz/blog/check-your-english',
     '/en/videos/results-of-the-quiz',
     '/uz/lessons/qoldiqli-bolish',
+    '/uz/lessons/event',
+    '/uz/lessons/rating',
     '/uz/blog/event',
     '/uz/library/rounds-and-squares',
     '/uz',

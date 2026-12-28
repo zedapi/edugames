@@ -515,7 +515,11 @@ it('calls a lesson free only when a guest sees all of its slides', function (int
     $lesson->update(['document' => $document, 'slides_count' => 8]);
     config(['edugames.lessons.open_slides' => $open]);
 
-    expect(lessonPagesHtml('/uz/lessons/bir'))->toMatch('/"isAccessibleForFree":\s*'.$free.'\b/');
+    $markup = '/"isAccessibleForFree":\s*'.$free.'\b/';
+
+    expect(lessonPagesHtml('/uz/lessons/bir'))->toMatch($markup);
+    $this->actingAs(lessonPagesPerson(true));
+    expect(lessonPagesHtml('/uz/lessons/bir'))->toMatch($markup);
 })->with(['one slide closed' => [7, 'false'], 'every slide open' => [8, 'true']]);
 
 it('links the lesson and its article to each other while both are published', function (): void {

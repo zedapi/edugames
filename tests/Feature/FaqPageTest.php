@@ -24,8 +24,14 @@ it('serves the questions page in every locale with its answers and FAQ schema', 
 
 it('answers about video lessons only in a language that has one', function (): void {
     $question = fn (string $locale): string => __('faq.sections.content.items.videos.question', [], $locale);
+    $title = fn (string $locale): string => __('faq.sections.content.title', [], $locale);
 
-    $this->get('/uz/faq')->assertOk()->assertDontSee($question('uz'));
+    foreach (['uz', 'ru', 'en', 'de', 'es'] as $locale) {
+        $this->get('/'.$locale.'/faq')->assertOk()
+            ->assertDontSee($question($locale))
+            ->assertDontSee($title($locale))
+            ->assertSee(__('faq.sections.content.title_without_videos', [], $locale));
+    }
 
     VideoLesson::query()->create([
         'public_id' => (string) Str::ulid(),
@@ -42,7 +48,7 @@ it('answers about video lessons only in a language that has one', function (): v
     ]);
     app()->forgetScopedInstances();
 
-    $this->get('/uz/faq')->assertOk()->assertSee($question('uz'));
+    $this->get('/uz/faq')->assertOk()->assertSee($question('uz'))->assertSee($title('uz'));
     $this->get('/ru/faq')->assertOk()->assertDontSee($question('ru'));
 });
 
