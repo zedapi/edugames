@@ -250,6 +250,9 @@ return [
         'rematch_expired' => 'Qayta o\'ynash taklifining vaqti o\'tdi.',
         'rematch_declined' => 'Raqib qayta o\'ynashni istamadi.',
         'kicked' => 'Xona egasi sizni bu o\'yindan chiqardi.',
+        'offline' => 'Hozir aloqa yo\'q. Aloqa tiklanishi bilan o\'zi davom etadi.',
+        'timeout' => 'O\'yin serveri javob bermayapti. Qayta urinib ko\'ring.',
+        'replaced' => 'O\'yin boshqa oynada ochildi.',
     ],
     'internal' => [
         'user_not_found' => 'Foydalanuvchi topilmadi.',

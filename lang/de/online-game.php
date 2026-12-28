@@ -250,6 +250,9 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'rematch_expired' => 'Das Angebot für eine Revanche ist abgelaufen.',
         'rematch_declined' => 'Der Gegner wollte nicht noch einmal spielen.',
         'kicked' => 'Der Gastgeber hat Sie aus diesem Spiel entfernt.',
+        'offline' => 'Gerade besteht keine Verbindung. Sobald sie wieder da ist, geht es von selbst weiter.',
+        'timeout' => 'Der Spielserver antwortet nicht. Versuchen Sie es erneut.',
+        'replaced' => 'Das Spiel wurde in einem anderen Fenster geöffnet.',
     ],
     'internal' => [
         'user_not_found' => 'Benutzer nicht gefunden.',

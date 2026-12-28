@@ -260,6 +260,9 @@ return [
         'rematch_expired' => 'The offer to play again has run out.',
         'rematch_declined' => 'The opponent did not want to play again.',
         'kicked' => 'The host removed you from this game.',
+        'offline' => 'No connection right now. It will go on by itself when the connection is back.',
+        'timeout' => 'The game server is not answering. Try again.',
+        'replaced' => 'The game was opened in another window.',
     ],
     'internal' => [
         'user_not_found' => 'User not found.',

@@ -17,13 +17,6 @@ class OnlineGameService
 {
     private const GUEST_SESSION_KEY = 'game_online_guest_id';
 
-    /**
-     * The browser translates a realtime refusal by looking its Uzbek sentence up in
-     * the `js` map (translateText() in resources/game-online/script.js), so the wire
-     * string these endpoints hand the Node server is pinned to that locale. The
-     * internal API is the stateless `api` group and carries no request locale, so
-     * rendering in app.locale would show one locale's sentence to all five.
-     */
     public const CLIENT_SOURCE_LOCALE = 'uz';
 
     public function __construct(
@@ -209,10 +202,8 @@ class OnlineGameService
     }
 
     /**
-     * Renders an internal-API refusal in CLIENT_SOURCE_LOCALE. The literal locale is
-     * what keeps the cached bundle locale-invariant: partitioning the cache by locale
-     * would give questionBundleCacheKey() a second writer and leave every flush site
-     * forgetting keys nothing writes.
+     * The literal locale keeps the cached bundle locale-invariant: partitioning the cache
+     * by locale would leave every flush site forgetting keys nothing writes.
      */
     public static function clientRefusal(string $key): string
     {
@@ -270,7 +261,7 @@ class OnlineGameService
     }
 
     /**
-     * @return array{ok:true,subject:array{id:int,name:string,uuid:string,language:string},questions:array<int,array<string,mixed>>}|array{ok:false,error:string}
+     * @return array{ok:true,subject:array{id:int,name:string,uuid:string,language:string},questions:array<int,array<string,mixed>>}|array{ok:false,error:string,error_code:string}
      */
     public function questionBundleForUser(User $user, int $contentSetId, bool $publicRoom = false): array
     {
@@ -282,7 +273,7 @@ class OnlineGameService
     }
 
     /**
-     * @return array{ok:true,subject:array{id:int,name:string,uuid:string,language:string},questions:array<int,array<string,mixed>>}|array{ok:false,error:string}
+     * @return array{ok:true,subject:array{id:int,name:string,uuid:string,language:string},questions:array<int,array<string,mixed>>}|array{ok:false,error:string,error_code:string}
      */
     private function buildQuestionBundle(User $user, int $contentSetId, bool $publicRoom): array
     {
@@ -298,18 +289,18 @@ class OnlineGameService
             ->first();
 
         if (! $set || ! $this->games->supportsGame($set, GameContentService::GAME_TUG_OF_WAR)) {
-            return ['ok' => false, 'error' => self::clientRefusal('online-game.errors.set_not_found')];
+            return ['ok' => false, 'error' => self::clientRefusal('online-game.internal.set_not_found'), 'error_code' => 'set_not_found'];
         }
 
         // A public room shows the set to a stranger, so only a public set may back one.
         if ($publicRoom && (string) $set->visibility !== GameContentService::VISIBILITY_PUBLIC) {
-            return ['ok' => false, 'error' => self::clientRefusal('online-game.errors.set_not_public')];
+            return ['ok' => false, 'error' => self::clientRefusal('online-game.internal.set_not_public'), 'error_code' => 'set_not_public'];
         }
 
         $questions = $this->onlineQuestions($set);
 
         if (count($questions) < 2) {
-            return ['ok' => false, 'error' => self::clientRefusal('online-game.errors.too_few_questions')];
+            return ['ok' => false, 'error' => self::clientRefusal('online-game.internal.too_few_questions'), 'error_code' => 'set_too_small'];
         }
 
         return [
