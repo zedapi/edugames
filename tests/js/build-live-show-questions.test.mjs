@@ -4,12 +4,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { LOCALES, UNCLEAR_ALONE, buildQuestions, mixed, questionId } from '../../scripts/build-live-show-questions.mjs';
+import { LOCALES, UNCLEAR_ALONE, UNSOLVABLE_IN_TIME, buildQuestions, mixed, questionId } from '../../scripts/build-live-show-questions.mjs';
 
 const script = 'scripts/build-live-show-questions.mjs';
 const sets = 'database/official-sets';
 const questions = 'realtime/live/show/questions';
-const AMOUNTS = { uz: [164, 192], en: [260, 298], ru: [260, 296], de: [157, 188], es: [160, 188] };
+const AMOUNTS = { uz: [164, 152], en: [260, 258], ru: [260, 256], de: [157, 148], es: [160, 148] };
 const json = (...parts) => JSON.parse(readFileSync(join(...parts), 'utf8'));
 const run = (root, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
 const files = Object.fromEntries(LOCALES.map((locale) => [locale, json(resolve(questions), `${locale}.json`)]));
@@ -78,7 +78,7 @@ describe('questions of the bot tournament', () => {
         LOCALES.forEach((locale) => {
             const sums = [...files[locale].easy, ...files[locale].medium].filter(({ options }) => options.every((option) => /^\d+ [+−×÷] \d+$/.test(option)));
 
-            assert.equal(sums.length, 100);
+            assert.equal(sums.length, 60);
             sums.forEach(({ options, correct }) => {
                 const values = options.map(solve);
                 const others = values.filter((_, index) => index !== correct);
@@ -111,6 +111,36 @@ describe('questions of the bot tournament', () => {
                 assert.ok(!files[locale].medium.some(({ text }) => text === prompt), prompt);
             });
         });
+    });
+
+    it('leaves out the comparisons nobody can solve in the time on the screen', () => {
+        assert.equal(UNSOLVABLE_IN_TIME.length, 10);
+        LOCALES.forEach((locale) => {
+            const left = setsOf(locale).filter(({ source }) => UNSOLVABLE_IN_TIME.includes(source));
+            const shown = new Set([...files[locale].easy, ...files[locale].medium].map(({ id }) => id));
+
+            assert.equal(left.length, 2);
+            left.flatMap((set) => set.questions).forEach(({ prompt, options }) => assert.ok(!shown.has(questionId(prompt, options)), options.join(' | ')));
+        });
+    });
+
+    it('prints every question once for the reader, the comparisons at the end', () => {
+        LOCALES.forEach((locale) => {
+            const printed = run(resolve('.'), `--review=${locale}`);
+            const rows = printed.stdout.split('\n').filter((line) => /^\| \d/.test(line)).map((line) => line.split(' | '));
+            const all = [...files[locale].easy, ...files[locale].medium];
+
+            assert.equal(printed.status, 0, printed.stderr);
+            assert.deepEqual(rows.map(([number]) => number), all.map((_, index) => `| ${index + 1}`));
+            assert.deepEqual(rows.map(([, id]) => id).sort(), all.map(({ id }) => id).sort());
+            rows.forEach(([, id, , answers], index) => {
+                const { options, correct } = all.find((question) => question.id === id);
+
+                assert.equal(answers.match(/\*\*(.+)\*\*/)[1].replaceAll('\\', ''), options[correct]);
+                assert.equal(options.every((option) => /^\d+ [+−×÷] \d+$/.test(option)), index >= all.length - 60);
+            });
+        });
+        assert.notEqual(run(resolve('.'), '--review=fr').status, 0);
     });
 
     it('fails on a changed file and names it, and writes it back', () => inCopy((root) => {

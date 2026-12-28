@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadShow } = require("../../../live/show/index.cjs");
 const { KEYS, NO_POINTS, measureProgrammes } = require("./support/measure.cjs");
-const { named, walk } = require("./support/walk.cjs");
+const { named, readingOf, walk } = require("./support/walk.cjs");
 
 const FIELDS = {
   root: ["closing", "left", "length", "match", "moment", "question", "right", "scene", "table", "winner"],
@@ -90,8 +90,7 @@ test("nobody answers while the question is read and an answer does not tell whic
   let singles = 0;
   programmes.forEach((programme) => {
     named(walk(programme), "question").forEach(({ at, state }) => {
-      const characters = Array.from(state.question.text + state.question.options.join("")).length;
-      const reading = Math.min(6000, Math.max(3000, 2500 + 45 * characters));
+      const reading = readingOf(state.question);
       const last = programme.sceneAt(at + reading - 1);
       assert.deepEqual([last.question.reading, last.left.answered, last.right.answered], [true, false, false]);
       assert.equal(programme.sceneAt(at + reading).question.reading, false);

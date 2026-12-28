@@ -10,11 +10,13 @@ export const UNCLEAR_ALONE = {
     'en-grammar-past-simple-a2': ['She ___ not come to the party.', 'We ___ very tired after the trip.', '___ you enjoy the concert?'],
     'ru-grammar-past-tense-a2': ['В воскресенье бабушка ___ вкусный пирог.', 'Утром кошка ___ всё молоко.'],
 };
+export const UNSOLVABLE_IN_TIME = LOCALES.flatMap((locale) => ['04', '05'].map((number) => `math-${locale}-odd-one-out-${number}`));
 
 const GAMES = ['odd_one_out', 'tug_of_war'];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const digest = (value) => createHash('sha256').update(value).digest('hex');
+const isCalculation = (value) => /^\d+ [+−×÷] \d+$/.test(value);
 const length = (value) => [...value].length;
 
 export const questionId = (text, options) => digest(JSON.stringify([text, [...options].sort()])).slice(0, 12);
@@ -37,7 +39,7 @@ function readSets(locale, base) {
         .filter((name) => name.endsWith('.json'))
         .sort()
         .map((name) => JSON.parse(readFileSync(path.join(directory, name), 'utf8')))
-        .filter((set) => GAMES.includes(set.game_key) && LEVELS.includes(set.level));
+        .filter((set) => GAMES.includes(set.game_key) && LEVELS.includes(set.level) && !UNSOLVABLE_IN_TIME.includes(set.source));
 }
 
 function collect(locale, base) {
@@ -50,6 +52,8 @@ function collect(locale, base) {
         correct: question.correct_option,
         source: set.source,
         level: set.level,
+        game: set.game_key,
+        title: set.title,
     }))).filter((question) => !seen.has(question.id) && seen.add(question.id));
 }
 
@@ -111,7 +115,48 @@ export function fileText(locale, levels) {
     return `{\n  "locale": "${locale}",\n${LEVELS.map((level) => `  "${level}": [\n${lines(levels[level])}\n  ]`).join(',\n')}\n}\n`;
 }
 
+const REVIEW_KINDS = [
+    ["So'z va bilim savollari", ({ options }) => !options.every(isCalculation)],
+    ["To'rtta ifodani solishtirish", ({ options }) => options.every(isCalculation)],
+];
+const REVIEW_HEAD = [
+    "Bu savollarga YouTube efirida robotlar javob beradi, tomoshabin esa ekrandan o'qib turadi.",
+    "Qalin yozilgan javob to'g'rimi, boshqasi ham to'g'ri bo'lib qolmaydimi — qarab chiqing.",
+    "Savol bir o'qishda tushunarlimi?",
+    "Imlo va so'zlar joyidami?",
+    "Yoqmagan savolning qatoriga «OLIB TASHLANSIN» deb yozing, sababini ham qo'shing.",
+];
+
+export function reviewText(locale, levels) {
+    const plain = (value) => value.replace(/[\\|*_]/g, '\\$&');
+    const place = ({ game, level, source, id }) => [game, LEVELS.indexOf(level), source, id].join(' ');
+    const all = LEVELS.flatMap((level) => levels[level]).sort((a, b) => (place(a) < place(b) ? -1 : 1));
+    let number = 0;
+    const tables = REVIEW_KINDS.map(([title, belongs]) => {
+        const rows = all.filter(belongs).map(({ id, text, options, correct, level, source, title: set }) => {
+            const answers = options.map((option, index) => (index === correct ? `**${plain(option)}**` : plain(option))).join(' · ');
+
+            number += 1;
+
+            return `| ${number} | ${id} | ${plain(text)} | ${answers} | ${level === 'easy' ? 'oson' : "o'rta"} | ${plain(set)} (${source}) |`;
+        });
+
+        return `## ${title}: ${rows.length} ta\n\n| № | Belgi | Savol | Javoblar | Qiyinligi | To'plam |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`;
+    });
+
+    return `# Botlar turniri savollari (${locale}): ${number} ta\n\n${REVIEW_HEAD.map((line, index) => `${index + 1}. ${line}`).join('\n')}\n\n${tables.join('\n')}`;
+}
+
 function main() {
+    const review = process.argv.find((arg) => arg.startsWith('--review='))?.slice('--review='.length);
+
+    if (review !== undefined) {
+        if (!LOCALES.includes(review)) throw new Error(`--review needs one of ${LOCALES.join(', ')}`);
+        process.stdout.write(reviewText(review, buildQuestions()[review]));
+
+        return;
+    }
+
     const directory = path.join(root, 'realtime/live/show/questions');
     const check = process.argv.includes('--check');
     let differing = 0;

@@ -7,10 +7,13 @@ const LEAD = 14;
 const EXTRA_ROUNDS = 5;
 const RIGHT_POINTS = 2;
 const FASTER_POINT = 1;
+const COMPARING_MS = 10000;
+const CALCULATION = /^\d+ [+−×÷] \d+$/;
 
 const lengthOf = (text) => Array.from(text).length;
 
 function readingTime({ text, options }) {
+  if (options.every((option) => CALCULATION.test(option))) return COMPARING_MS;
   const characters = options.reduce((sum, option) => sum + lengthOf(option), lengthOf(text));
   return Math.min(6000, Math.max(3000, 2500 + 45 * characters));
 }

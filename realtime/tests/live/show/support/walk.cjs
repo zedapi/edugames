@@ -15,4 +15,9 @@ function walk(programme) {
 
 const named = (scenes, name) => scenes.filter(({ state }) => state.scene === name);
 
-module.exports = { named, walk };
+function readingOf({ text, options }) {
+  if (options.every((option) => /^\d+ [+−×÷] \d+$/.test(option))) return 10000;
+  return Math.min(6000, Math.max(3000, 2500 + 45 * Array.from(text + options.join("")).length));
+}
+
+module.exports = { named, readingOf, walk };

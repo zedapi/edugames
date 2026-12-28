@@ -7,6 +7,7 @@ const { KINDS, makeCalculation } = require("../../../live/show/calculations.cjs"
 const { createDealer } = require("../../../live/show/questions.cjs");
 const { createRandom } = require("../../../live/show/random.cjs");
 const { characters, oneMatch, seedOf, uzbek } = require("./support/measure.cjs");
+const { readingOf } = require("./support/walk.cjs");
 
 const [sage, counter, steady, watcher, stubborn, lucky, swift] = characters;
 const CALM = { form: 0, behind: 0 };
@@ -55,14 +56,16 @@ test("a draw stands in a group and is played out in a knockout, by time and then
   assert.deepEqual([decided.rounds.length, decided.side, decided.scores], [11, 0, [2, 0]]);
 });
 
-test("a bot thinks between 0.6 and 6 seconds after a reading time between 3 and 6 seconds", () => {
+test("a bot thinks between 0.6 and 6 seconds after 3 to 6 seconds of reading, or 10 for four calculations", () => {
+  const times = new Set();
   for (let seed = 1; seed <= 200; seed += 1) {
     oneMatch({ players: [lucky, swift], seed }).rounds.forEach(({ reading, question, answers }) => {
-      const characters = Array.from(question.text + question.options.join("")).length;
-      assert.equal(reading, Math.min(6000, Math.max(3000, 2500 + 45 * characters)));
+      assert.equal(reading, readingOf(question));
+      times.add(reading);
       assert.ok(answers.every(({ thinking }) => Number.isInteger(thinking) && thinking >= 600 && thinking <= 6000));
     });
   }
+  assert.ok(times.has(10000) && Array.from(times).some((time) => time < 3500) && Array.from(times).some((time) => time > 5000 && time <= 6000));
 });
 
 test("the form of the day is drawn anew before each match and stays until its end", () => {
