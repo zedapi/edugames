@@ -172,6 +172,18 @@ async function delayTimers(page) {
     }, LATE_MS);
 }
 
+async function watchFirstFrame(page, selector) {
+    await page.evaluate((shown) => {
+        window.shownAt = new Promise((resolve) => {
+            new MutationObserver((changes, observer) => {
+                if (! document.querySelector(shown)) return;
+                observer.disconnect();
+                window.requestAnimationFrame(() => resolve(window.scrollY));
+            }).observe(document.body, { childList: true, subtree: true });
+        });
+    }, selector);
+}
+
 async function middleOf(button) {
     const { x, y, width, height } = await button.boundingBox();
 
@@ -342,6 +354,24 @@ test.describe('at 360x370', () => {
     });
 });
 
+test.describe('at 360x440', () => {
+    test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });
+
+    test('Hide moves a scrolled page in the step in which its buttons change', async ({ page }) => {
+        await openPage(page, HIDE);
+        await page.evaluate(() => window.scrollTo(0, 700));
+        await watchFirstFrame(page, '[wire\\:click*="resume"]');
+        await page.getByRole('button', { name: HIDE }).tap();
+        await expect(page.locator('#live-state-heading')).toBeFocused();
+        await page.waitForTimeout(500);
+
+        const scrolled = await page.evaluate(() => window.scrollY);
+        expect(scrolled).toBeLessThan(700);
+        expect(await page.evaluate(() => window.shownAt)).toBe(scrolled);
+        await showTheGame(page);
+    });
+});
+
 test('a lost connection does not put a carried out command in doubt', async ({ page }) => {
     const alert = page.locator('.admin-live-bar [role="alert"]');
 
@@ -507,15 +537,7 @@ test.describe('in a real match broadcast', () => {
     test('the page has moved to the found match before its button can be pressed', async ({ page }) => {
         changeSession('room_mark=null, room_people=null, room_state=null');
         await openPage(page, HIDE);
-        await page.evaluate(() => {
-            window.shownAt = new Promise((resolve) => {
-                new MutationObserver((changes, observer) => {
-                    if (! document.getElementById('live-found-heading')) return;
-                    observer.disconnect();
-                    window.requestAnimationFrame(() => resolve(window.scrollY));
-                }).observe(document.body, { childList: true, subtree: true });
-            });
-        });
+        await watchFirstFrame(page, '#live-found-heading');
 
         await page.locator('#live-room-pin').fill('123456');
         await page.locator('#live-room-pin').press('Enter');
@@ -930,6 +952,26 @@ for (const [width, height] of [[1280, 600], [360, 640]]) {
             }
         }
         await context.close();
+    });
+}
+
+for (const [kind, situation] of [["Haqiqiy o'yin", '#live-match-state'], [TOURNAMENT, '#live-show-state'], ["Botlar o'yini", '#live-state-heading']]) {
+    test(`the focus goes to the situation after the start, ${kind}`, async ({ page }) => {
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const start = dialog.getByRole('button', { name: 'Efirni boshlash' });
+
+        hasSwitches = true;
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+        await dialog.getByText(kind, { exact: true }).click();
+        await expect(start).toBeEnabled();
+        await delayTimers(page);
+        await start.press('Enter');
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        await page.waitForTimeout(LATE_MS * 5);
+        await expect(page.locator(situation)).toBeFocused();
+        hasSwitches = false;
     });
 }
 

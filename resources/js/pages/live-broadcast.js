@@ -4,7 +4,7 @@ const TICK_MS = 500;
 const DONE_EVENT = 'live-command-done';
 const FOCUS_EVENT = 'live-focus';
 const SITUATION = ['live-match-state', 'live-show-state', 'live-state-heading'];
-const FOCUS_AFTER = { hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
+const FOCUS_AFTER = { start: SITUATION, hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
 const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 2;
 
 let isDialogChanging = false;
@@ -45,7 +45,14 @@ function openDialogsAtTheirTop() {
 }
 
 function watchDialogs() {
-    window.addEventListener('sync-action-modals', () => {
+    let isDialogOpen = false;
+
+    window.addEventListener('sync-action-modals', ({ detail }) => {
+        const wasDialogOpen = isDialogOpen;
+
+        isDialogOpen = detail.newActionNestingIndex !== null;
+        if (! wasDialogOpen && ! isDialogOpen) return;
+
         isDialogChanging = true;
         window.setTimeout(() => {
             isDialogChanging = false;
