@@ -193,6 +193,8 @@ test('the report goes away when it is dismissed or no longer true', () => {
 
         end(setup);
         assert.deepEqual(setup.view.undone, []);
+        setup.connection.refreshed();
+        assert.deepEqual(setup.view.undone, []);
     }
 });
 
@@ -302,7 +304,7 @@ test('judges every sound switch that was lost, also after a good press on the ot
         loseSound(setup, 'effects', false);
         assert.deepEqual([view.unsent, view.undone], [['set_sound'], []]);
 
-        for (const [after, undone] of [[{ effects: false }, ['set_sound']], [{ music: false }, ['set_sound']], [{ music: false, effects: false }, []]]) {
+        for (const [after, undone] of [[{ effects: false }, ['set_sound']], [{ music: false, effects: false }, []]]) {
             world.facts = { ...ON_AIR, ...after };
             connection.done('set_sound');
             connection.refreshed();
@@ -316,6 +318,24 @@ test('judges every sound switch that was lost, also after a good press on the ot
     setup.connection.refreshed();
     assert.deepEqual(setup.view.undone, []);
     assert.deepEqual(sentSoundOf([{ name: 'setSound', params: ['music', false] }, { name: 'setSound', params: ['effects', true] }]), { music: false, effects: true });
+});
+
+test('does not ask again for a switch that had the value that was sent', () => {
+    const setup = setUp();
+    const { world, view, connection, request } = setup;
+    loseSound(setup, 'music', false);
+    loseSound(setup, 'effects', false);
+    connection.refreshed();
+
+    for (const [part, isOn, undone] of [['music', false, ['set_sound']], ['music', true, ['set_sound']], ['effects', false, []]]) {
+        const press = request();
+        connection.sent(press, 'set_sound', true, '', { [part]: isOn });
+        connection.succeeded(press);
+        connection.done('set_sound');
+        world.facts = { ...world.facts, [part]: isOn };
+        connection.refreshed();
+        assert.deepEqual(view.undone, undone, `${part} ${isOn}`);
+    }
 });
 
 test('does not write a standing report anew at every refresh', () => {

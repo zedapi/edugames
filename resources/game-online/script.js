@@ -129,7 +129,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     zoomStepPercent: 5,
     zoomChosen: false,
     fittedWindow: "",
-    fittedWidth: 0,
+    fittedSideways: false,
     matchQuestionShown: false,
     fittedPhase: "",
     volumePercent: 50,
@@ -1062,7 +1062,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
   }
 
   function isPinched() {
-    return !!window.visualViewport && window.visualViewport.scale > 1.01;
+    return !!window.visualViewport && window.visualViewport.scale > 1.0005;
   }
 
   function getWindowSize() {
@@ -1199,11 +1199,11 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
   function rememberWindow() {
     state.fittedWindow = describeWindow();
-    state.fittedWidth = window.innerWidth;
+    state.fittedSideways = isSidewaysPhone();
   }
 
   function refitRoomToNewWindow() {
-    var turned = state.fittedWidth !== window.innerWidth;
+    var turned = state.fittedSideways !== isSidewaysPhone();
     state.zoomChosen = false;
     rememberWindow();
     fitRoomToWindow();
@@ -1247,7 +1247,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
   function describeWindow() {
     return isMobileViewport()
-      ? String(window.innerWidth)
+      ? window.innerWidth + (isSidewaysPhone() ? " sideways" : "")
       : window.innerWidth + "x" + window.innerHeight;
   }
 

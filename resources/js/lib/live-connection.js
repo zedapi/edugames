@@ -121,6 +121,7 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
             lost.clear();
             undone.forEach((before, command) => {
                 if (isCarriedOut(command, before, after)) undone.delete(command);
+                else before.sentSound = Object.fromEntries(Object.entries(before.sentSound).filter(([part, isOn]) => after[part] !== isOn));
             });
             tell(null);
         },
