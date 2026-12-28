@@ -45,6 +45,9 @@ const {
   REPEAT_DISTANCE,
   MISTAKES_SHOWN,
   PROTOCOL,
+  NAME_MIN_LENGTH,
+  NAME_MAX_LENGTH,
+  ALIVE_MS,
 } = require("./lib/online-match/rules.cjs");
 const { refusal } = require("./lib/online-match/codes.cjs");
 const { buildQuestionPayload } = require("./lib/online-match/payload.cjs");
@@ -64,7 +67,6 @@ const {
   roomOpponentType,
   markPreStartClose,
   CLOSE_WAIT_TIMEOUT,
-  CLOSE_HOST_DISCONNECT,
   CLOSE_HOST_LEFT,
 } = require("./lib/room-funnel.cjs");
 const lobby = require("./lib/lobby-directory.cjs");
@@ -173,6 +175,21 @@ function sanitizeTeamName(input, fallback) {
   if (!text) text = String(fallback || "Foydalanuvchi");
   if (text.length > 32) text = text.slice(0, 32);
   return text;
+}
+
+function readPlayerName(input) {
+  var text = textOf(input)
+    .replace(/[<>]/g, "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  var letters = Array.from(text);
+  if (letters.length < NAME_MIN_LENGTH) return { name: "", refusal: "name_too_short" };
+
+  var name = letters.slice(0, NAME_MAX_LENGTH).join("").trim();
+  if (!isNameAllowed(name)) return { name: "", refusal: "name_not_allowed" };
+
+  return { name: name, refusal: "" };
 }
 
 function sanitizeRoomCode(input) {
@@ -1041,6 +1058,15 @@ if (cfg.corsOrigins.length > 0) {
   };
 }
 
+function roomsThatHoldARelease() {
+  return new Map(
+    Array.from(rooms).filter(function (entry) {
+      var room = entry[1];
+      return !(isPreStartRoomStatus(room.status) && !room.players.host.connected);
+    }),
+  );
+}
+
 const httpServer = http.createServer(function (req, res) {
   setCrawlerNoIndexHeaders(res);
   if (req.url === "/healthz") {
@@ -1050,7 +1076,7 @@ const httpServer = http.createServer(function (req, res) {
       JSON.stringify({
         ok: true,
         service: "game-online",
-        rooms: liveRoomCount(rooms, function (room) {
+        rooms: liveRoomCount(roomsThatHoldARelease(), function (room) {
           return room.resultPersisted === true || buildFinishedMatchSnapshot(room) === null;
         }),
       }),
@@ -1123,6 +1149,7 @@ const lobbyDirectory = lobby.createDirectory({ maxEntries: cfg.publicLobbyMax })
 const LOBBY_CHANNEL = "lobby";
 const socketPresence = new Map();
 const identityPresence = new Map();
+const pendingCreates = new Map();
 const inviteLinks = new Map();
 const roomInviteTokens = new Map();
 const watchLinks = new Map();
@@ -1206,7 +1233,7 @@ function resolveLobbyRoom(code) {
 // private room instead of evicting a room someone is sitting in.
 function publishLobbyEntry(room) {
   if (!cfg.publicRoomsEnabled) return { ok: false, reason: "disabled" };
-  if (!lobby.isRoomListable(room)) return { ok: false, reason: "not-listable" };
+  if (!lobby.isRoomListable(room, Date.now())) return { ok: false, reason: "not-listable" };
 
   var entry = lobby.buildEntry(room);
   if (!entry) return { ok: false, reason: "invalid" };
@@ -1244,7 +1271,7 @@ function syncLobbyEntry(room) {
   if (!cfg.publicRoomsEnabled) return;
   if (!room) return;
 
-  if (lobby.isRoomListable(room)) {
+  if (lobby.isRoomListable(room, Date.now())) {
     publishLobbyEntry(room);
     return;
   }
@@ -1302,6 +1329,7 @@ function readLobbyPage(filters) {
   var safe = filters && typeof filters === "object" ? filters : {};
   var page = lobby.list(lobbyDirectory, {
     resolveRoom: resolveLobbyRoom,
+    now: Date.now(),
     mode: safe.mode,
     timeLimitSec: safe.timeLimitSec,
     language: safe.language,
@@ -1486,6 +1514,8 @@ const socketEventRateLimits = {
   "room:leave": { max: 10, windowMs: 10000 },
   "room:close": { max: 10, windowMs: 10000 },
   "room:report": { max: 3, windowMs: 60000 },
+  "room:kick": { max: 10, windowMs: 10000 },
+  client_outdated: { max: 20, windowMs: 60000 },
 };
 
 // Generous per-IP ceilings for enumeration-sensitive lookups. Unlike the
@@ -1591,6 +1621,19 @@ function hitRateLimit(socket, eventName, ack) {
     return true;
   }
   return false;
+}
+
+function seatRateKey(code, side) {
+  return "seat:" + code + ":" + side;
+}
+
+function hitAnswerLimit(socket, reply) {
+  var presence = socketPresence.get(socket.id);
+  if (!presence || presence.side === "spectator") return hitRateLimit(socket, "game:answer", reply);
+  if (!isSocketEventRateLimited(seatRateKey(presence.roomCode, presence.side), "game:answer")) return false;
+
+  rejectRateLimit(reply);
+  return true;
 }
 
 function sanitizeInviteToken(input) {
@@ -2013,6 +2056,30 @@ function formatWaitTimeoutLabel(waitSeconds) {
   return String(safeSeconds) + " soniya";
 }
 
+function isWaitOver(room, atMs) {
+  var deadlineAt = Number(room.waitDeadlineAt || 0);
+  return isPreStartRoomStatus(room.status) && deadlineAt > 0 && atMs >= deadlineAt;
+}
+
+function liveRoomByCode(code) {
+  var room = rooms.get(code);
+  if (!room) return null;
+  if (!isWaitOver(room, Date.now())) return room;
+
+  closeRoomByWaitTimeout(room);
+  return null;
+}
+
+function renewWait(room) {
+  if (room.waitRenewed) return;
+  room.waitRenewed = true;
+  room.waitDeadlineAt = Date.now() + roomWaitTimeoutSecondsFor(room) * 1000;
+  Array.from(roomInviteTokens.get(room.code) || []).forEach(function (token) {
+    var record = inviteLinks.get(token);
+    if (record && !record.used) record.expiresAt = room.waitDeadlineAt;
+  });
+}
+
 function closeRoomByWaitTimeout(room) {
   if (!room) return;
   var liveRoom = rooms.get(room.code);
@@ -2275,7 +2342,7 @@ function pausedUntilOf(room, atMs) {
 
 function playerState(player) {
   return {
-    name: player.name,
+    name: player.identityId ? player.name : "",
     score: player.score,
     connected: !!player.connected,
     ready: !!player.ready,
@@ -2287,6 +2354,11 @@ function playerState(player) {
     total: player.questionQueue.length,
     away: !!player.identityId && !player.connected,
   };
+}
+
+function shownSubjectName(room) {
+  if (room.mode === "math") return "";
+  return (room.subject && room.subject.name) || "";
 }
 
 function makeState(room, revealSpectatorAnswers) {
@@ -2330,7 +2402,7 @@ function makeState(room, revealSpectatorAnswers) {
       !!guest.ready,
     subject: {
       id: room.subject.id,
-      name: room.subject.name,
+      name: shownSubjectName(room),
       language: room.mode === "math" ? "" : room.subject.language || "",
     },
     math:
@@ -3301,13 +3373,75 @@ function startAbsence(room, side) {
   scheduleDisconnectAction(room, side);
 }
 
+function seatSockets(room) {
+  return room.players.host.socketId + " " + room.players.guest.socketId;
+}
+
+function askAlive(room, sides, done) {
+  var asked = sides.filter(function (side) {
+    return !room.players[side].isBot;
+  });
+  var silent = [];
+  var waiting = asked.length;
+  var finish = function () {
+    try {
+      done(silent);
+    } catch (err) {
+      logServerError("room:alive", err);
+    }
+  };
+  if (!waiting) {
+    finish();
+    return;
+  }
+
+  asked.forEach(function (side) {
+    var heard = function (error) {
+      if (error) silent.push(side);
+      waiting -= 1;
+      if (!waiting) finish();
+    };
+    var socket = io.sockets.sockets.get(room.players[side].socketId);
+    if (!socket) {
+      heard(new Error("gone"));
+      return;
+    }
+    socket.timeout(ALIVE_MS).emit("room:alive", heard);
+  });
+}
+
+function dropSilent(room, sides) {
+  sides.forEach(function (side) {
+    var socket = io.sockets.sockets.get(room.players[side].socketId);
+    if (socket) socket.disconnect(true);
+  });
+}
+
 function goOnWhenAllBack(room) {
-  if (room.status !== "paused") return;
+  if (room.status !== "paused" || room.asking) return;
   var missing = ["host", "guest"].some(function (side) {
     return isNeeded(room, side) && !room.players[side].connected;
   });
   if (missing) return;
 
+  var sockets = seatSockets(room);
+  var present = ["host", "guest"].filter(function (side) {
+    return room.players[side].connected;
+  });
+  room.asking = true;
+  askAlive(room, present, function (silent) {
+    room.asking = false;
+    if (rooms.get(room.code) !== room || room.status !== "paused") return;
+    if (silent.length || sockets !== seatSockets(room)) {
+      dropSilent(room, silent);
+      goOnWhenAllBack(room);
+      return;
+    }
+    goOn(room);
+  });
+}
+
+function goOn(room) {
   var charge = room.deciding ? TIEBREAK_INTRO_MS : COUNTDOWN_MS;
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
@@ -3477,6 +3611,8 @@ function clearIdentityPresenceLink(identityId, roomCode, side) {
 }
 
 function clearGuestSeat(room) {
+  clearIdentityPresenceLink(room.players.guest.identityId, room.code, "guest");
+  clearDisconnectTimer(room, "guest");
   room.players.guest = {
     side: "guest",
     name: "Foydalanuvchi",
@@ -3513,6 +3649,8 @@ function destroyRoom(code) {
   });
 
   clearRoomTimers(room);
+  clearSocketEventRate(seatRateKey(room.code, "host"));
+  clearSocketEventRate(seatRateKey(room.code, "guest"));
 
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
@@ -3602,7 +3740,7 @@ async function getSubjectWithQuestions(userId, subjectId, publicRoom) {
       ok: true,
       subject: {
         id: toInt(subject.id, 0, 0),
-        name: safeSubjectName(subject.name),
+        name: textOf(subject.name).trim() ? safeSubjectName(subject.name) : "",
         language: normalizeContentLanguage(subject.language),
       },
       questions: questions,
@@ -3718,7 +3856,7 @@ function entryRefusal(room, identityId) {
   if (room.status === "active" || room.status === "paused") return "match_in_progress";
 
   var guest = room.players.guest;
-  if (guest.identityId && guest.identityId !== identityId && guest.connected) return "room_full";
+  if (guest.identityId && guest.identityId !== identityId) return "room_full";
 
   return "";
 }
@@ -3729,7 +3867,7 @@ function roomOffer(room, ownSeat) {
     ok: true,
     code: room.code,
     status: room.status,
-    subjectName: room.subject && room.subject.name ? room.subject.name : "Mavzu",
+    subjectName: shownSubjectName(room),
     hostName: room.players.host.name,
     mode: room.mode || "subject",
     operations: math ? math.operations.slice() : [],
@@ -3762,14 +3900,115 @@ function holdsHostSeat(room, session) {
   return uid > 0 && uid === toInt(room.players.host.userId, 0, 0);
 }
 
-function ensureIdentityCanEnterNewRoom(identityId, socketId, ack) {
-  if (!identityId) return true;
+function refuseSpectator(socket, reply) {
+  var presence = socketPresence.get(socket.id);
+  if (!presence || presence.side !== "spectator") return false;
+  return refuseSocketInRoom(socket, reply);
+}
 
+function ownOpenSeat(identityId) {
   var room = openRoomOf(identityId);
-  if (!room || identityPresence.get(identityId).socketId === socketId) return true;
+  if (!room) return null;
 
-  if (typeof ack === "function") ack(alreadyInRoom(room));
-  return false;
+  var side = seatOfIdentity(room, identityId);
+  if (side) return { room: room, side: side };
+
+  identityPresence.delete(identityId);
+  return null;
+}
+
+function blockedByOwnRoom(socket, identityId, target, payload) {
+  var presence = socketPresence.get(socket.id);
+  if (presence && presence.side === "spectator") {
+    var watched = rooms.get(presence.roomCode);
+    return watched ? alreadyInRoom(watched) : refusal("already_in_room");
+  }
+
+  var held = ownOpenSeat(identityId);
+  if (!held || held.room === target) return null;
+  if (!isPreStartRoomStatus(held.room.status)) return alreadyInRoom(held.room);
+
+  var nobodyJoined = held.side === "host" && !held.room.players.guest.identityId;
+  if ((!target && nobodyJoined) || (payload && payload.leaveOpenRoom === true)) return null;
+
+  return alreadyInRoom(held.room);
+}
+
+function leaveOtherRooms(socket, identityId, target) {
+  var presence = socketPresence.get(socket.id);
+  var finished = presence ? rooms.get(presence.roomCode) : null;
+  if (finished && finished !== target && finished.status === "finished") {
+    detachSocketPresence(socket.id);
+    socket.leave(finished.code);
+    clearIdentityPresenceLink(identityId, finished.code, presence.side);
+    finished.players[presence.side].connected = false;
+    finished.players[presence.side].socketId = "";
+    emitRoomState(finished);
+  }
+
+  var held = ownOpenSeat(identityId);
+  if (!held || held.room === target) return;
+
+  var room = held.room;
+  var seatSocketId = room.players[held.side].socketId;
+  if (held.side === "host") {
+    closeForHostLeaving(room);
+    return;
+  }
+
+  if (seatSocketId === socket.id) {
+    socketPresence.delete(socket.id);
+    socket.leave(room.code);
+  } else if (seatSocketId) {
+    releaseReplacedSocket(seatSocketId, room);
+  }
+  clearGuestSeat(room);
+  updateWaitingStatus(room);
+  syncLobbyEntry(room);
+  emitRoomState(room);
+  emitVoicePresence(room);
+}
+
+function closeForHostLeaving(room) {
+  markPreStartClose(room, CLOSE_HOST_LEFT);
+  delistRoom(room);
+  emitRoomEvent(room.code, "room:closed", {
+    code: CLOSE_HOST_LEFT,
+    message: "Host xonadan chiqdi.",
+  });
+  destroyRoom(room.code);
+}
+
+function roomMadeBy(identityId, requestId) {
+  return (
+    Array.from(rooms.values()).find(function (room) {
+      return (
+        room.requestId === requestId &&
+        room.requestedBy === identityId &&
+        room.players.host.identityId === identityId
+      );
+    }) || null
+  );
+}
+
+function readRequestId(payload) {
+  var value = payload && payload.requestId;
+  return typeof value === "string" && value.length <= 64 ? value : "";
+}
+
+function readTimeLimit(value) {
+  var given = typeof value === "number" || (typeof value === "string" && value.trim() !== "");
+  return given && TIME_LIMITS_SEC.indexOf(Number(value)) !== -1 ? Number(value) : DEFAULT_TIME_LIMIT_SEC;
+}
+
+function kickKeys(userId, identityId) {
+  return [identityId].concat(toInt(userId, 0, 0) > 0 ? ["user:" + toInt(userId, 0, 0)] : []);
+}
+
+function kickedFrom(room, session, identityId) {
+  return !!room.kicked && kickKeys(session.uid, identityId).some(function (key) {
+    return room.kicked.has(key);
+  });
 }
 
 function scheduleDisconnectAction(room, side) {
@@ -3779,26 +4018,18 @@ function scheduleDisconnectAction(room, side) {
 
     var player = currentRoom.players[side];
     if (!player || player.connected) return;
+    if (side === "host" && isPreStartRoomStatus(currentRoom.status)) return;
 
     if (currentRoom.status === "active" || currentRoom.status === "paused") {
       settleSpentAbsence(currentRoom, side);
       return;
     }
 
-    if (side === "guest") {
-      clearGuestSeat(currentRoom);
-      updateWaitingStatus(currentRoom);
-      syncLobbyEntry(currentRoom);
-      emitRoomState(currentRoom);
-      emitVoicePresence(currentRoom);
-      return;
-    }
-
-    markPreStartClose(currentRoom, CLOSE_HOST_DISCONNECT);
-    emitRoomEvent(currentRoom.code, "room:closed", {
-      message: "Host xonadan chiqdi.",
-    });
-    destroyRoom(currentRoom.code);
+    clearGuestSeat(currentRoom);
+    updateWaitingStatus(currentRoom);
+    syncLobbyEntry(currentRoom);
+    emitRoomState(currentRoom);
+    emitVoicePresence(currentRoom);
   });
 }
 
@@ -4137,8 +4368,11 @@ io.on("connection", function (socket) {
       return;
     }
     var ack = packet[packet.length - 1];
-    if (typeof ack === "function") ack(refusal("client_outdated"));
-    emitSocketEvent(socket.id, "room:closed", { redirectToMain: true, reason: "client_outdated" });
+    if (!hitRateLimit(socket, String(packet[0]), ack)) {
+      if (typeof ack === "function") ack(refusal("client_outdated"));
+      emitSocketEvent(socket.id, "room:closed", { redirectToMain: true, reason: "client_outdated" });
+    }
+    if (isSocketEventRateLimited(socket.id, "client_outdated")) socket.disconnect(true);
   });
 
   emitSocketEvent(socket.id, "session:ready", {
@@ -4402,14 +4636,14 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var room = rooms.get(code);
+    var room = liveRoomByCode(code);
     if (!room) {
       reply(refusal("room_not_found"));
       return;
     }
 
     var ownSeat = ownSeatOf(room, session, identityId);
-    var reason = ownSeat ? "" : entryRefusal(room, identityId);
+    var reason = ownSeat ? "" : kickedFrom(room, session, identityId) ? "kicked" : entryRefusal(room, identityId);
     if (reason) {
       reply(refusal(reason));
       return;
@@ -4429,7 +4663,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var room = rooms.get(record.roomCode);
+    var room = liveRoomByCode(record.roomCode);
     if (!room) {
       removeInviteToken(token);
       reply(refusal("invite_invalid"));
@@ -4443,7 +4677,7 @@ io.on("connection", function (socket) {
         reply(refusal("invite_invalid"));
         return;
       }
-      var reason = entryRefusal(room, identityId);
+      var reason = kickedFrom(room, session, identityId) ? "kicked" : entryRefusal(room, identityId);
       if (reason) {
         reply(refusal(reason === "match_in_progress" ? "invite_closed" : reason));
         return;
@@ -4469,7 +4703,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var room = rooms.get(code);
+    var room = liveRoomByCode(code);
     if (!room) {
       reply(refusal("room_not_found"));
       return;
@@ -4477,7 +4711,7 @@ io.on("connection", function (socket) {
 
     var side = ownSeatOf(room, session, identityId);
     if (!side) {
-      reply(refusal(entryRefusal(room, identityId) || "room_full"));
+      reply(refusal(kickedFrom(room, session, identityId) ? "kicked" : entryRefusal(room, identityId) || "not_in_room"));
       return;
     }
 
@@ -4558,8 +4792,7 @@ io.on("connection", function (socket) {
       token: token,
       code: room.code,
       status: room.status,
-      subjectName:
-        room.subject && room.subject.name ? room.subject.name : "Mavzu",
+      subjectName: shownSubjectName(room),
       expiresAt: record.expiresAt,
     });
   });
@@ -4693,13 +4926,56 @@ io.on("connection", function (socket) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:create", reply)) return;
 
+    var requestId = readRequestId(payload);
+    var key = identityId + "\n" + requestId;
+    while (requestId && pendingCreates.has(key)) await pendingCreates.get(key);
+
+    var made = requestId ? roomMadeBy(identityId, requestId) : null;
+    if (made) {
+      recoverCreatedRoom(made, reply);
+      return;
+    }
+    if (!requestId) {
+      await createRoom(payload, reply);
+      return;
+    }
+
+    var done;
+    pendingCreates.set(key, new Promise(function (resolve) {
+      done = resolve;
+    }));
+    try {
+      await createRoom(payload, reply);
+    } finally {
+      pendingCreates.delete(key);
+      done();
+    }
+  });
+
+  function recoverCreatedRoom(room, reply) {
+    if (refuseSpectator(socket, reply)) return;
+    socket.data.roomCodeHint = room.code;
+    takeSeat(socket, room, "host", identityId);
+    reply({
+      ok: true,
+      code: room.code,
+      youSide: "host",
+      visibility: room.visibility,
+      visibilityNotice: "",
+      recovered: true,
+      state: makeState(room),
+    });
+  }
+
+  async function createRoom(payload, reply) {
     if (!session.authenticated) {
       reply(refusal("sign_in_required"));
       return;
     }
 
-    if (refuseSocketInRoom(socket, reply)) return;
-    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+    var blocked = blockedByOwnRoom(socket, identityId, null, payload);
+    if (blocked) {
+      reply(blocked);
       return;
     }
 
@@ -4708,15 +4984,11 @@ io.on("connection", function (socket) {
     var visibilityNotice = "";
     var roomLanguage = normalizeContentLanguage(payload && payload.language);
     var subjectId = toInt(payload && payload.subjectId, 0, 0);
-    var timeLimitSec = toInt(payload && payload.timeLimitSec, DEFAULT_TIME_LIMIT_SEC, 0, 600);
-    if (TIME_LIMITS_SEC.indexOf(timeLimitSec) === -1) timeLimitSec = DEFAULT_TIME_LIMIT_SEC;
+    var timeLimitSec = readTimeLimit(payload && payload.timeLimitSec);
 
-    var teamName = sanitizeTeamName(
-      payload && payload.teamName,
-      session.username || "Foydalanuvchi",
-    );
-    if (!isNameAllowed(teamName)) {
-      reply(refusal("name_not_allowed"));
+    var named = readPlayerName(payload && payload.teamName);
+    if (named.refusal) {
+      reply(refusal(named.refusal));
       return;
     }
 
@@ -4744,11 +5016,7 @@ io.on("connection", function (socket) {
     var botName = "";
     if (opponentType === "bot") {
       botConfig = buildBotConfig(payload && payload.bot);
-      botName = sanitizeTeamName(
-        payload && payload.bot ? payload.bot.name : "",
-        "Bot",
-      );
-      if (!isNameAllowed(botName)) botName = "Bot";
+      botName = readPlayerName(payload && payload.bot ? payload.bot.name : "").name || "Bot";
     }
 
     try {
@@ -4815,11 +5083,13 @@ io.on("connection", function (socket) {
         return;
       }
 
-      if (!socket.connected || socketPresence.has(socket.id)) {
-        reply(refusal("already_in_room"));
+      if (!socket.connected) {
+        reply(refusal("server_error"));
         return;
       }
-      if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
+      var stillBlocked = blockedByOwnRoom(socket, identityId, null, payload);
+      if (stillBlocked) {
+        reply(stillBlocked);
         return;
       }
 
@@ -4840,6 +5110,11 @@ io.on("connection", function (socket) {
         startedAt: 0,
         pausedAt: 0,
         rematchPending: false,
+        requestId: readRequestId(payload),
+        requestedBy: identityId,
+        waitRenewed: false,
+        kicked: new Set(),
+        asking: false,
         endedAt: 0,
         timers: {},
         match: null,
@@ -4878,7 +5153,7 @@ io.on("connection", function (socket) {
         players: {
           host: {
             side: "host",
-            name: teamName,
+            name: named.name,
             userId: toInt(session.uid, 0, 0),
             identityId: identityId,
             socketId: "",
@@ -4927,6 +5202,7 @@ io.on("connection", function (socket) {
         },
       };
 
+      leaveOtherRooms(socket, identityId, null);
       rooms.set(code, room);
       attachSocketToRoomSide(socket, room, "host", identityId);
       updateWaitingStatus(room);
@@ -4968,23 +5244,15 @@ io.on("connection", function (socket) {
       logServerError("room:create", err);
       reply(refusal("server_error"));
     }
-  });
+  }
 
   on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
-    if (refuseSocketInRoom(socket, reply)) return;
-    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
-      return;
-    }
-
     var code = sanitizeRoomCode(payload && payload.code);
-    var teamName = sanitizeTeamName(
-      payload && payload.teamName,
-      "Foydalanuvchi",
-    );
-    if (!isNameAllowed(teamName)) {
-      reply(refusal("name_not_allowed"));
+    var named = readPlayerName(payload && payload.teamName);
+    if (named.refusal) {
+      reply(refusal(named.refusal));
       return;
     }
 
@@ -4993,7 +5261,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var room = rooms.get(code);
+    var room = liveRoomByCode(code);
     if (!room) {
       reply(refusal("room_not_found"));
       return;
@@ -5001,6 +5269,17 @@ io.on("connection", function (socket) {
 
     if (room.status === "finished") {
       reply(refusal("room_finished"));
+      return;
+    }
+
+    if (kickedFrom(room, session, identityId)) {
+      reply(refusal("kicked"));
+      return;
+    }
+
+    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
+    if (blocked) {
+      reply(blocked);
       return;
     }
 
@@ -5016,11 +5295,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    if (
-      guest.identityId &&
-      guest.identityId !== identityId &&
-      guest.connected
-    ) {
+    if (guest.identityId && guest.identityId !== identityId) {
       reply(refusal("room_full"));
       return;
     }
@@ -5037,9 +5312,10 @@ io.on("connection", function (socket) {
 
     // Before the ack: the window in which two clients both see a room that is
     // already filled closes at the earliest point the join is certain.
+    leaveOtherRooms(socket, identityId, room);
     delistRoom(room);
 
-    guest.name = teamName;
+    guest.name = named.name;
     guest.userId = toInt(session.uid, 0, 0);
     if (!room.guestJoinedAt) {
       room.guestJoinedAt = Date.now();
@@ -5052,6 +5328,7 @@ io.on("connection", function (socket) {
     guest.voiceEnabled = false;
 
     attachSocketToRoomSide(socket, room, "guest", identityId);
+    renewWait(room);
     updateWaitingStatus(room);
     room.lastActivityAt = Date.now();
     persistRoomSnapshot(room).catch(function (err) {
@@ -5079,11 +5356,6 @@ io.on("connection", function (socket) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:joinByInvite", reply)) return;
 
-    if (refuseSocketInRoom(socket, reply)) return;
-    if (!ensureIdentityCanEnterNewRoom(identityId, socket.id, reply)) {
-      return;
-    }
-
     var token = sanitizeInviteToken(payload && payload.token);
     var record = getActiveInviteRecord(token);
     if (!record) {
@@ -5091,7 +5363,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    var room = rooms.get(record.roomCode);
+    var room = liveRoomByCode(record.roomCode);
     if (!room || room.status === "finished") {
       removeInviteToken(token);
       reply(refusal("invite_invalid"));
@@ -5099,6 +5371,16 @@ io.on("connection", function (socket) {
     }
     if (room.status !== "waiting" && room.status !== "ready") {
       reply(refusal("invite_closed"));
+      return;
+    }
+
+    if (kickedFrom(room, session, identityId)) {
+      reply(refusal("kicked"));
+      return;
+    }
+    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
+    if (blocked) {
+      reply(blocked);
       return;
     }
 
@@ -5113,21 +5395,14 @@ io.on("connection", function (socket) {
       reply(refusal("match_in_progress"));
       return;
     }
-    if (
-      guest.identityId &&
-      guest.identityId !== identityId &&
-      guest.connected
-    ) {
+    if (guest.identityId && guest.identityId !== identityId) {
       reply(refusal("room_full"));
       return;
     }
 
-    var teamName = sanitizeTeamName(
-      payload && payload.teamName,
-      "Foydalanuvchi",
-    );
-    if (!isNameAllowed(teamName)) {
-      reply(refusal("name_not_allowed"));
+    var named = readPlayerName(payload && payload.teamName);
+    if (named.refusal) {
+      reply(refusal(named.refusal));
       return;
     }
     var readyWanted = true;
@@ -5145,9 +5420,10 @@ io.on("connection", function (socket) {
       return;
     }
 
+    leaveOtherRooms(socket, identityId, room);
     delistRoom(room);
 
-    guest.name = teamName;
+    guest.name = named.name;
     guest.userId = toInt(session.uid, 0, 0);
     if (!room.guestJoinedAt) {
       room.guestJoinedAt = Date.now();
@@ -5156,6 +5432,7 @@ io.on("connection", function (socket) {
     guest.voiceEnabled = false;
 
     attachSocketToRoomSide(socket, room, "guest", identityId);
+    renewWait(room);
     updateWaitingStatus(room);
     room.lastActivityAt = Date.now();
     persistRoomSnapshot(room).catch(function (err) {
@@ -5228,6 +5505,46 @@ io.on("connection", function (socket) {
     reply({ ok: true, state: makeState(room) });
   });
 
+  on(socket, "room:kick", function (_payload, ack) {
+    var reply = typeof ack === "function" ? ack : function () {};
+    if (hitRateLimit(socket, "room:kick", reply)) return;
+
+    var info = ensureSocketInRoom(socket, "host");
+    if (!info) {
+      reply(refusal("host_only"));
+      return;
+    }
+
+    var room = info.room;
+    if (!isPreStartRoomStatus(room.status)) {
+      reply(refusal(room.status === "finished" ? "room_finished" : "match_in_progress"));
+      return;
+    }
+
+    var guest = room.players.guest;
+    if (!guest.identityId || guest.isBot) {
+      reply(refusal("guest_left"));
+      return;
+    }
+
+    kickKeys(guest.userId, guest.identityId).forEach(function (key) {
+      room.kicked.add(key);
+    });
+    var guestSocket = io.sockets.sockets.get(guest.socketId);
+    if (guestSocket) {
+      socketPresence.delete(guest.socketId);
+      emitSocketEvent(guest.socketId, "room:closed", { code: "kicked" });
+      guestSocket.data.roomCodeHint = "";
+      guestSocket.leave(room.code);
+    }
+    clearGuestSeat(room);
+    updateWaitingStatus(room);
+    syncLobbyEntry(room);
+    emitRoomState(room);
+    emitVoicePresence(room);
+    reply({ ok: true });
+  });
+
   on(socket, "room:start", function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:start", reply)) return;
@@ -5240,7 +5557,12 @@ io.on("connection", function (socket) {
 
     var room = info.room;
 
-    if (room.status === "active") {
+    if (isWaitOver(room, Date.now())) {
+      closeRoomByWaitTimeout(room);
+      reply(refusal("room_not_found"));
+      return;
+    }
+    if (room.asking || room.status === "active") {
       reply(refusal("match_in_progress"));
       return;
     }
@@ -5264,12 +5586,32 @@ io.on("connection", function (socket) {
       return;
     }
 
-    delistRoom(room);
-    beginMatch(room, "start");
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-started", err);
+    var sockets = seatSockets(room);
+    room.asking = true;
+    askAlive(room, ["host", "guest"], function (silent) {
+      room.asking = false;
+      if (rooms.get(room.code) !== room || isWaitOver(room, Date.now())) {
+        liveRoomByCode(room.code);
+        reply(refusal("room_not_found"));
+        return;
+      }
+      if (silent.length) {
+        dropSilent(room, silent);
+        reply(refusal("opponent_offline"));
+        return;
+      }
+      if (room.status !== "ready" || sockets !== seatSockets(room)) {
+        reply(refusal("guest_not_ready"));
+        return;
+      }
+
+      delistRoom(room);
+      beginMatch(room, "start");
+      persistRoomSnapshot(room).catch(function (err) {
+        logServerError("persist-room-started", err);
+      });
+      reply({ ok: true, state: makeState(room) });
     });
-    reply({ ok: true, state: makeState(room) });
   });
   on(socket, "room:rematch", async function (_payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
@@ -5463,7 +5805,7 @@ io.on("connection", function (socket) {
 
   on(socket, "game:answer", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket, "game:answer", reply)) return;
+    if (hitAnswerLimit(socket, reply)) return;
     var info = ensureSocketInRoom(socket);
 
     if (!info) {
@@ -5635,12 +5977,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    markPreStartClose(room, CLOSE_HOST_LEFT);
-    delistRoom(room);
-    emitRoomEvent(room.code, "room:closed", {
-      message: "Host xonadan chiqdi.",
-    });
-    destroyRoom(room.code);
+    closeForHostLeaving(room);
     reply({ ok: true });
   });
 
@@ -5765,7 +6102,7 @@ io.on("connection", function (socket) {
         syncLobbyEntry(room);
       }
       emitRoomState(room);
-      scheduleDisconnectAction(room, side);
+      if (side === "guest") scheduleDisconnectAction(room, side);
       return;
     }
 
@@ -5780,11 +6117,7 @@ io.on("connection", function (socket) {
 setInterval(function () {
   var nowMs = Date.now();
   rooms.forEach(function (room) {
-    if (
-      isPreStartRoomStatus(room.status) &&
-      Number(room.waitDeadlineAt || 0) > 0 &&
-      getRoomWaitRemainingSec(room, nowMs) <= 0
-    ) {
+    if (isWaitOver(room, nowMs)) {
       closeRoomByWaitTimeout(room);
       return;
     }

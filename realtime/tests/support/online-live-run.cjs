@@ -161,6 +161,7 @@ async function startGame(t, options = {}) {
       extraHeaders: { origin: "http://127.0.0.1:" + appPort },
     });
     clients.push(client);
+    client.on("room:alive", (answer) => answer());
     client.events = [];
     client.frames = [];
     client.onAny((name, payload) => client.events.push([name, payload]));

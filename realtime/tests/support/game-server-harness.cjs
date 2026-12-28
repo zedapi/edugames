@@ -249,8 +249,26 @@ function loadGameServer(options = {}) {
       join() {},
       leave() {},
       disconnect() {
-        socket.connected = false;
+        if (!socket.connected) return;
+        leave();
       },
+      timeout: (ms) => ({
+        emit: (event, answer) => {
+          record({ to: id, event, payload: undefined });
+          if (!socket.silent) {
+            answer(null);
+            return;
+          }
+          timeoutSeq += 1;
+          timeouts.set(timeoutSeq, { fn: () => answer(new Error("no answer")), ms, at: clock.now + ms });
+        },
+      }),
+    };
+    const leave = () => {
+      socket.connected = false;
+      sockets.delete(id);
+      const handler = handlers.get("disconnect");
+      if (handler) handler();
     };
     socket.data.identityId = identityId;
     sockets.set(id, socket);
@@ -268,12 +286,11 @@ function loadGameServer(options = {}) {
         }
         return sent;
       },
-      drop() {
-        socket.connected = false;
-        sockets.delete(id);
-        const handler = handlers.get("disconnect");
-        if (handler) handler();
+      drop: leave,
+      mute() {
+        socket.silent = true;
       },
+      connected: () => socket.connected,
       call(event, payload) {
         if (!handlers.has(event)) throw new Error("no handler for " + event);
         return new Promise((resolve) => {

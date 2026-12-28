@@ -153,7 +153,7 @@ test("a changed name ends the subscription before the name is sent", async (t) =
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
   assert.equal(live.connected, true);
 
-  await game.join(await game.player({ uid: 9, session: 2 }), code, "Yangi ism");
+  await game.join(await game.player({ uid: 9, session: 1 }), code, "Yangi ism");
   await closedWith(live, "people_changed");
   assert.equal(live.frames.join("").includes("Yangi ism"), false);
   const renamed = await game.onAir(code, { choice: 2 });
