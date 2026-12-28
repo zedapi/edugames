@@ -165,14 +165,18 @@ test("the host scripts name every file the service needs for the show", () => {
   const script = '. scripts/live-host-common.sh; printf "%s\\n" "${LIVE_RELEASE_FILES[@]}"';
   const named = childProcess.execFileSync("bash", ["-c", script], { cwd: ROOT, encoding: "utf8" }).trim().split("\n");
   const list = (directory, test) => fs.readdirSync(path.join(ROOT, directory)).filter(test).map((name) => directory + "/" + name);
+  const page = "realtime/live/stage/show";
+  const drawn = fs.existsSync(path.join(ROOT, page));
+  const parts = drawn ? fs.readdirSync(path.join(ROOT, page), { withFileTypes: true, recursive: true }).filter((entry) => entry.isFile()) : [];
   const needed = [
     ...list("realtime/live/show", (name) => /\.(cjs|json)$/.test(name)),
     ...list("realtime/live/show/questions", (name) => /^[a-z]{2}\.json$/.test(name)),
     ...list("realtime/live/sound", (name) => name.endsWith(".mp3")),
+    ...parts.map((entry) => path.relative(ROOT, path.join(entry.parentPath, entry.name))),
     "realtime/lib/math-questions.cjs",
-    "realtime/live/stage/show/index.html",
+    page + "/index.html",
   ];
   assert.deepEqual(needed.filter((file) => !named.includes(file)), []);
-  const absent = named.filter((file) => !file.startsWith("realtime/live/stage/show/") && !fs.existsSync(path.join(ROOT, file)));
+  const absent = named.filter((file) => (drawn || !file.startsWith(page)) && !fs.existsSync(path.join(ROOT, file)));
   assert.deepEqual(absent, []);
 });
