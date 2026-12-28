@@ -100,7 +100,7 @@ test('setting up, joining and the lobby stay inside the session budget', async (
     await second.context.close();
 });
 
-test('a whole match stays inside the session budget and loads no film', async ({ browser }) => {
+test('a whole match stays inside the session budget and loads no film; a /build/ file kept for a year counts once, a Range as the whole file', async ({ browser }) => {
     test.setTimeout(90_000);
     const first = await cold(browser);
     const second = await cold(browser);

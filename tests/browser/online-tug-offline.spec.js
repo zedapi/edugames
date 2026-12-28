@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { script } from './support/online-script.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 import { answer, asked, pair, question, view } from './support/online-tug-players.mjs';
 
@@ -91,4 +92,25 @@ test('N-06, S-04: a reload keeps the seat, a second tab takes it and can be sent
         await expect(host.locator('[data-score]')).toHaveText(['2', '0']);
         expect(second.errors).toEqual([]);
     });
+});
+
+test('S-11: an ended session says so in a match, and a reload goes on at the same place', async ({ browser }) => {
+    await pair(browser, stand, async ({ host }) => {
+        const token = /\/api\/game-online\/token/;
+        const control = await script(host);
+
+        await answer(host, true);
+        await host.reload();
+        await expect(question(host)).toBeVisible();
+        await host.route(token, (route) => route.fulfill({ status: 419, json: { ok: false } }));
+        control.drop();
+        await expect(host.locator('[data-notice-title]')).toHaveText('Sahifa eskirib qoldi');
+        await expect(host.locator('[data-notice-text]')).toHaveText("Yangilang, o'yin shu joydan davom etadi");
+        await expect(host.locator('[data-announce="assertive"]')).toHaveText('Sahifa eskirib qoldi');
+        await expect(host.locator('[data-answer]:visible')).toHaveCount(0);
+        await host.unroute(token);
+        await host.locator('[data-notice-action]').click();
+        await expect(question(host)).toBeVisible();
+        await expect(host.locator('[data-score]')).toHaveText(['1', '0']);
+    }, { cuts: true, expected: /status of 419 .*\/api\/game-online\/token/ });
 });

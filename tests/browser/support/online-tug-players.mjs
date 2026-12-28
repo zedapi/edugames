@@ -83,7 +83,7 @@ export async function winByRope(page, count = 6) {
 
 const CUT = /WebSocket connection to|Failed to load resource: net::/;
 
-export async function pair(browser, stand, run, { cuts = false, ...options } = {}) {
+export async function pair(browser, stand, run, { cuts = false, expected = null, ...options } = {}) {
     const { host, guest, code } = await startMatch(stand, browser, options);
 
     try {
@@ -92,5 +92,5 @@ export async function pair(browser, stand, run, { cuts = false, ...options } = {
         await Promise.all([host, guest].map(({ context }) => context.close()));
     }
 
-    expect([...host.errors, ...guest.errors].filter((line) => ! (cuts && CUT.test(line)))).toEqual([]);
+    expect([...host.errors, ...guest.errors].filter((line) => ! (cuts && CUT.test(line)) && ! expected?.test(line))).toEqual([]);
 }

@@ -91,6 +91,10 @@ test.describe('two players', () => {
             await expect(dialog).toBeVisible();
             await host.locator('[data-dialog-cancel]').click();
             await expect(dialog).toBeHidden();
+            await host.goBack();
+            await expect(dialog).toBeVisible();
+            await host.locator('[data-dialog-cancel]').click();
+            await expect(dialog).toBeHidden();
             await answer(host, true);
             await expect(host.locator('[data-score]')).toHaveText(['2', '0']);
             await host.locator('[data-menu]').click();
@@ -191,7 +195,11 @@ test.describe('two players', () => {
 
         const second = await start();
 
-        await expect(second.guest.page.locator('[data-notice-action]')).toBeHidden();
+        expect(await second.guest.page.evaluate(() => [
+            document.querySelector('#online-game').dataset.state,
+            document.querySelector('.og-count').checkVisibility(),
+            document.querySelector('[data-notice-action]').checkVisibility(),
+        ])).toEqual(['countdown', true, false]);
         await Promise.all([context.close(), second.host.context.close()]);
         expect([...first.guest.errors, ...second.guest.errors]).toEqual([]);
     });

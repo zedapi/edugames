@@ -28,6 +28,7 @@ const NOTICES = {
     offline: () => window.stage.connection('reconnecting'),
     updating: () => window.stage.connection('updating'),
     replaced: () => window.stage.connection('replaced'),
+    session_ended: () => window.stage.connection('session_ended'),
     finished: () => window.stage.finished(),
     next: () => window.stage.unanswered(),
     countdown: () => window.stage.countdown('start', 60_000),
