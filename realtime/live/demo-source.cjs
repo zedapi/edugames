@@ -81,7 +81,15 @@ function createDemoMatch(options) {
   function createSide(key, direction) {
     const side = {
       alias: { key, n: between(10, 99) },
-      bot: buildBotConfig({ difficulty: "medium" }),
+      bot: buildBotConfig({
+        difficulty: "medium",
+        minDelayMs: 1400,
+        maxDelayMs: 3000,
+        accuracy: 0.75,
+        jitterMs: 650,
+        hesitationChance: 0.2,
+        streakRecovery: 0.06,
+      }),
       direction,
       score: 0,
       wrongStreak: 0,
