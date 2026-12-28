@@ -12,7 +12,7 @@
 // ghost room nobody can join.
 //
 // PUBLIC OUTPUT
-// An entry is broadcast to every lobby subscriber. It carries the nine fields
+// An entry is broadcast to every lobby subscriber. It carries the fields
 // below and nothing else: no question or option text, no invite or watch token,
 // no user id, e-mail, IP or session digest.
 
@@ -88,7 +88,7 @@ function isRoomListable(room, atMs) {
   var host = players.host;
   var guest = players.guest;
   if (!host || !host.connected) return false;
-  if (!guest || guest.connected || guest.isBot) return false;
+  if (!guest || guest.connected || guest.identityId || guest.isBot) return false;
 
   var nowMs = Number.isFinite(atMs) && atMs > 0 ? atMs : Date.now();
   var deadlineAt = toMillis(room.waitDeadlineAt);
@@ -125,11 +125,14 @@ function buildEntry(room) {
   var bank = Array.isArray(host.questionQueue) ? host.questionQueue.length : 0;
   var subject = room.subject && typeof room.subject === "object" ? room.subject : {};
 
+  var math = room.mode === "math" && room.mathConfig ? room.mathConfig : null;
+
   return {
     code: code,
+    ...(math ? { math: { operations: math.operations.slice(), difficulty: math.difficulty } } : {}),
     hostName: safeText(host.name, NAME_MAX_LENGTH) || "Foydalanuvchi",
     mode: safeText(room.mode, MODE_MAX_LENGTH) || "subject",
-    subjectName: safeText(subject.name, SUBJECT_MAX_LENGTH),
+    subjectName: room.mode === "math" ? "" : safeText(subject.name, SUBJECT_MAX_LENGTH),
     questionCount: toSafeInt(bank, 0, 0),
     timeLimitSec: toSafeInt(room.timeLimitSec, 0, 0, 86400),
     language: safeText(room.language, LANGUAGE_MAX_LENGTH),

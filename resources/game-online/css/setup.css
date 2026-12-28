@@ -1,0 +1,262 @@
+@import '../../css/components/game-play-topbar.css';
+@import '../../css/components/game-steps.css';
+
+.og-setup {
+    --og-consent: 0px;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+}
+
+#cookieConsentBanner:not([hidden]) ~ main .og-setup {
+    --og-consent: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
+}
+
+.og-setup__shell {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 16px 16px calc(16px + var(--og-consent));
+}
+
+.og-steps {
+    --setup-cols: 2;
+}
+
+.og-steps .og-tile {
+    flex-direction: column;
+    min-height: 96px;
+}
+
+.og-tile__icon {
+    width: 32px;
+    height: 32px;
+}
+
+.og-steps__bot,
+.og-steps__math,
+.og-sets,
+.og-name {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.og-steps [hidden] {
+    display: none;
+}
+
+.og-steps .og-steps__three {
+    --setup-cols: 3;
+}
+
+.og-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-brand-600);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.og-more svg {
+    width: 20px;
+    height: 20px;
+    transition: transform 0.15s;
+}
+
+.og-more[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.og-advanced {
+    display: grid;
+    gap: 12px;
+}
+
+.og-range {
+    display: grid;
+    gap: 4px;
+}
+
+.og-range__label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.og-range input {
+    width: 100%;
+    height: 48px;
+    accent-color: var(--color-brand-500);
+    cursor: pointer;
+}
+
+.og-name__label {
+    color: var(--color-gray-900);
+    font-weight: 600;
+}
+
+.og-name__field {
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    padding: 0 14px;
+    border: 2px solid var(--color-gray-200);
+    border-radius: var(--radius-control);
+    background: var(--color-white);
+    color: var(--color-gray-900);
+    font-size: 17px;
+}
+
+.og-name__field::placeholder {
+    color: var(--color-gray-500);
+}
+
+.og-name__field:focus-visible {
+    outline: 3px solid var(--color-brand-500);
+    outline-offset: 2px;
+}
+
+.og-hint {
+    margin: 8px 0 0;
+    color: var(--color-gray-600);
+    line-height: 1.4;
+}
+
+.og-steps__math .og-hint {
+    margin: 0;
+}
+
+.og-ops .setup-option:last-child {
+    grid-column: span 2;
+}
+
+.og-sets__state {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+}
+
+.og-sets__list {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.og-sets__list .og-set {
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    text-align: start;
+}
+
+.og-set__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.og-set__count {
+    flex: none;
+    color: var(--color-gray-600);
+    font-weight: 500;
+}
+
+.og-sets__list .og-set:has(:disabled) {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+}
+
+.og-steps .og-times {
+    --setup-cols: 2;
+}
+
+.og-times .setup-option:last-child {
+    grid-column: span 2;
+}
+
+.og-skeleton {
+    height: 52px;
+    margin-top: 8px;
+    border-radius: var(--radius-control);
+    background: var(--color-gray-100);
+}
+
+.dark .og-more {
+    color: var(--color-brand-300);
+}
+
+.dark .og-name__label {
+    color: var(--color-white);
+}
+
+.dark .og-name__field {
+    border-color: var(--color-gray-700);
+    background: transparent;
+    color: var(--color-white);
+}
+
+.dark .og-name__field::placeholder {
+    color: var(--color-gray-400);
+}
+
+.dark .og-hint,
+.dark .og-set__count {
+    color: var(--color-gray-300);
+}
+
+.dark .og-skeleton {
+    background: var(--color-gray-800);
+}
+
+@media (min-width: 640px) {
+    .og-steps .og-times {
+        --setup-cols: 5;
+    }
+
+    .og-times .setup-option:last-child {
+        grid-column: auto;
+    }
+
+    .og-ops {
+        --setup-cols: 3;
+    }
+
+    .og-ops .setup-option:last-child {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 639.98px), (max-height: 479.98px) {
+.og-setup__shell {
+        align-items: stretch;
+        padding: 0 env(safe-area-inset-right) var(--og-consent) env(safe-area-inset-left);
+    }
+}
+
+@media (min-width: 640px) and (min-height: 480px) {
+    .og-steps {
+        height: min(42rem, 100%);
+    }
+
+    .og-steps .setup-steps__scroll {
+        flex: 1 1 auto;
+    }
+}
+
+@media (min-width: 1600px) and (min-height: 900px) {
+    .og-steps {
+        height: min(50rem, 100%);
+    }
+}

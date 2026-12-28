@@ -153,7 +153,7 @@ test("a changed name ends the subscription before the name is sent", async (t) =
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
   assert.equal(live.connected, true);
 
-  await game.join(await game.player({ uid: 9, session: 2 }), code, "Yangi ism");
+  await game.join(await game.player({ uid: 9, session: 1 }), code, "Yangi ism");
   await closedWith(live, "people_changed");
   assert.equal(live.frames.join("").includes("Yangi ism"), false);
   const renamed = await game.onAir(code, { choice: 2 });
@@ -166,7 +166,7 @@ test("the same person coming back under the same name keeps the confirmation", a
   const live = await game.onAir(code);
   guest.disconnect();
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
-  const again = await game.player({ gid: "first" });
+  const again = await game.player({ gid: "first" }, code);
   await until(() => live.last("room:state").players.guest.connected === true, "the guest to be back");
   assert.equal(live.connected, true);
 
@@ -239,9 +239,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   host.disconnect();
   await until(() => live.last("room:state").status === "paused", "the pause");
   await beats(live);
-  const back = await game.player({ uid: 7 });
+  const back = await game.player({ uid: 7 }, code);
   await until(() => back.last("room:state"), "the host to be back");
-  assert.equal((await back.ask("room:resume")).ok, true);
 
   await win(back);
   await until(() => live.of("game:ended").length === 1, "the end");
@@ -249,7 +248,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   assert.equal(live.last("room:state").status, "finished");
   await beats(live);
 
-  assert.equal((await back.ask("room:rematch")).ok, true);
+  assert.equal((await back.ask("room:rematch:offer")).ok, true);
+  assert.equal((await guest.ask("room:rematch:accept")).ok, true);
   await until(() => live.last("room:state").status === "active", "the rematch");
   await win(back);
   await until(() => live.of("game:ended").length === 2, "the second end");
@@ -258,6 +258,9 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   const received = live.frames.join("\n").replace(/\d{13}/g, "");
   assert.ok(live.frames.length > 60);
   assert.equal(received.includes(code), false);
+  assert.equal(/matchId|mistakes/.test(live.frames.join("")), false);
+  const played = live.of("room:state").find((state) => state.phase === "play");
+  assert.deepEqual([played.stepsToWin, played.lead, typeof played.serverNow], [6, 0, "number"]);
   assert.deepEqual(new Set(live.events.map((event) => event[0])), new Set([
     "room:state",
     "live:beat",

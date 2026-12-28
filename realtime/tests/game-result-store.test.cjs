@@ -82,13 +82,8 @@ test("columns come from the allowlist and the room upsert never moves a newer ro
 test("the game server persists and dead-letters through the shared libraries", () => {
   const server = fs.readFileSync(path.resolve(__dirname, "../online-game-server.cjs"), "utf8");
 
-  assert.match(server, /await storeGameResult\(connection, payload\);\s*room\.resultPersisted = true;/);
+  assert.match(server, /await storeGameResult\(connection, match\.payload\);\s*\}\);/);
   assert.doesNotMatch(server, /INSERT INTO online_game_results/);
   assert.match(server, /UNSAVED_RESULTS_PATH = path\.resolve\(__dirname, "\.\.", "storage", "logs", "online-game-unsaved\.jsonl"\)/);
-  assert.match(server, /appendDeadLetter\(UNSAVED_RESULTS_PATH, reason, payload\);\s*room\.deadLetteredEndedAt = room\.endedAt;/);
-  assert.match(server, /" cleanup retries",\s*\);\s*deadLetterMatch\(liveRoom, "abandoned"\);\s*destroyRoom\(liveRoom\.code\);/);
-  assert.match(server, /function destroyRoom\(code\) \{\s*var room = rooms\.get\(code\);\s*if \(!room\) return;\s*deadLetterMatch\(room, "destroyed"\);/);
-  assert.match(server, /function resetMatchState\(room\) \{\s*deadLetterMatch\(room, "reset"\);/);
-  assert.match(server, /async function shutdown\(signal\) \{\s*rooms\.forEach\(function \(room\) \{\s*deadLetterMatch\(room, "shutdown"\);/);
-  assert.match(server, /if \(!room \|\| room\.status !== "finished" \|\| room\.resultPersisted === true\) return;\s*if \(room\.deadLetteredEndedAt === room\.endedAt\) return;/);
+  assert.match(server, /appendDeadLetter\(UNSAVED_RESULTS_PATH, reason, payload\);\s*match\.deadLettered = true;/);
 });

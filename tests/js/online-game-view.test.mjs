@@ -171,6 +171,35 @@ test("leaving a match after a yes gives up the seat and goes to the entry page",
     assert.deepEqual(h.seen.assigned, ["/uz/games/online"]);
 });
 
+test("a yes gets the player out without a connection, and only a match forgets the open room", async () => {
+    for (const code of ["offline", "timeout"]) {
+        for (const [status, cleared] of [["active", ["627248"]], ["waiting", []]]) {
+            const h = harness({
+                seat: { side: "host", state: room(status, status === "active" ? { phase: "play" } : {}) },
+                replies: { "room:leave": { ok: false, error_code: code, params: {} } },
+            });
+            await h.app.start();
+            await h.app.actions.leave();
+
+            assert.deepEqual(h.seen.assigned, ["/uz/games/online"]);
+            assert.deepEqual(h.seen.cleared, cleared);
+            assert.deepEqual(h.seen.notes, []);
+        }
+    }
+});
+
+test("any other refusal of leaving keeps the player where he is", async () => {
+    const h = harness({
+        seat: { side: "host", state: room("waiting") },
+        replies: { "room:leave": { ok: false, error_code: "rate_limited", params: {} } },
+    });
+    await h.app.start();
+    await h.app.actions.leave();
+
+    assert.deepEqual(h.seen.assigned, []);
+    assert.deepEqual(h.seen.notes, ["refused:rate_limited"]);
+});
+
 test("an answer is marked at once, sent once, and freed again when it is refused", async () => {
     const h = harness({
         seat: { side: "host", state: room("active", { phase: "play", matchId: "m1" }) },

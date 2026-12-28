@@ -110,6 +110,7 @@ export function createRoomApp({
     let resolving = false;
     let addressed = "";
     let lost = false;
+    let overlay = null;
     const views = [];
     const clock = connection.clock;
     const t = (key, params) => i18n.t(key, params);
@@ -119,12 +120,12 @@ export function createRoomApp({
         history,
         view: backView,
         ask: () => actions.leave(),
-        closeDialog: () => dialog.close(),
+        closeDialog: () => (dialog.isOpen() ? dialog.close() : overlay?.()),
         toEntry: () => actions.toEntry(),
     });
 
     function backView() {
-        if (dialog.isOpen()) {
+        if (dialog.isOpen() || overlay) {
             return "dialog";
         }
         if (state.screen === "lobby") {
@@ -134,6 +135,16 @@ export function createRoomApp({
             return "result";
         }
         return state.mySide && inMatch(state) ? "match" : "";
+    }
+
+    function openOverlay(close) {
+        overlay = close;
+        guard.arm();
+        return () => {
+            if (overlay === close) {
+                overlay = null;
+            }
+        };
     }
 
     function paint(previous) {
@@ -237,6 +248,7 @@ export function createRoomApp({
         takeInvite: (name, options = {}) =>
             sit("room:joinByInvite", { token: routing.inviteToken, ...seatPayload(name, options) }),
         start: () => send("room:start"),
+        invite: () => connection.request("room:invite:create", {}),
         kick: () => send("room:kick"),
         async leave() {
             if (state.mySide && OPEN_STATUSES.includes(state.status)) {
@@ -255,7 +267,11 @@ export function createRoomApp({
             }
             if (state.mySide) {
                 const answer = await giveUpSeat();
-                if (!answer.ok && state.status !== "finished") {
+                if (!answer.ok && UNREACHED.includes(answer.error_code)) {
+                    if (inMatch(state)) {
+                        openRoom.clear(state.code);
+                    }
+                } else if (!answer.ok && state.status !== "finished") {
                     guard.stay();
                     return refuse(answer);
                 }
@@ -313,7 +329,7 @@ export function createRoomApp({
         Object.entries(factories).forEach(([name, factory]) => {
             const element = root.querySelector(`[data-view="${name}"]`);
             if (element) {
-                views.push({ element, view: factory({ root: element, t, actions, clock, config, announce, routing, i18n }) });
+                views.push({ element, view: factory({ root: element, t, actions, clock, config, announce, routing, i18n, openOverlay }) });
             }
         });
         paint(null);

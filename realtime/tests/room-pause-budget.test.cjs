@@ -6,6 +6,7 @@ const { loadGameServer, waitingRoom } = require("./support/game-server-harness.c
 
 const BUDGET_SEC = 135;
 const CYCLE_SEC = 3;
+const COUNTDOWN_SEC = 3;
 
 const identities = {
   host: { uid: 7, sid: "host-session" },
@@ -18,7 +19,7 @@ async function startedMatch(harness) {
     mode: "math",
     visibility: "private",
     teamName: "Host",
-    timeLimitSec: 0,
+    timeLimitSec: 600,
     math: { operations: ["+"], difficulty: "1" },
     opponentType: "human",
   });
@@ -33,10 +34,7 @@ async function startedMatch(harness) {
     call: (side, event) => clients[side].call(event, {}),
     state: async (side) => (await clients[side].call("room:sync", {})).state,
     pass(seconds) {
-      for (let second = 0; second < seconds; second += 1) {
-        harness.advance(1000);
-        harness.tick(1000);
-      }
+      harness.elapse(seconds * 1000);
     },
   };
   return match;
@@ -65,164 +63,79 @@ async function cycleUntilFinished(match, side, limitSec) {
   return -1;
 }
 
-async function spendHostBudget(match) {
-  match.drop("host");
-  match.pass(40);
-  match.back("host");
-  match.pass(45);
-  match.drop("host");
-  match.pass(40);
-  match.back("host");
-  match.pass(9);
-  assert.equal((await match.state("host")).status, "paused");
-  match.pass(1);
-}
-
-async function guestAbsence(match, seconds) {
-  match.drop("guest");
+async function absence(match, side, seconds) {
+  match.drop(side);
   match.pass(seconds);
-  match.back("guest");
-  assert.equal((await match.call("host", "room:resume")).ok, true);
+  match.back(side);
 }
 
-async function guestCountdown(match) {
-  match.drop("guest");
-  match.pass(1);
-  match.back("guest");
-  let seconds = 0;
-  while ((await match.state("host")).status === "paused") {
-    match.pass(1);
-    seconds += 1;
-  }
-  assert.equal((await match.state("host")).status, "active");
-  return seconds;
+async function spendHostBudget(match) {
+  for (const seconds of [41, 41, 41]) await absence(match, "host", seconds);
+  assert.equal((await match.state("guest")).status, "active");
 }
 
-test("a match that the host keeps leaving is decided by the first drop after the pause budget is spent", () =>
-  withMatch(async (match) => {
-    const elapsed = await cycleUntilFinished(match, "host", 600);
-    const state = await match.state("guest");
-    assert.equal(elapsed, 138);
-    assert.equal(state.finishReason, "disconnect");
-    assert.equal(state.winner, "guest");
-  }));
+for (const side of ["host", "guest"]) {
+  const other = side === "host" ? "guest" : "host";
 
-test("a match that the guest keeps leaving is decided when the absences alone reach the pause budget", () =>
-  withMatch(async (match) => {
-    const elapsed = await cycleUntilFinished(match, "guest", 600);
-    const state = await match.state("host");
-    assert.equal(elapsed, 135 * CYCLE_SEC);
-    assert.equal(state.finishReason, "disconnect");
-    assert.equal(state.winner, "host");
-  }));
+  test("a match that the " + side + " keeps leaving is decided when its absences reach the pause budget", () =>
+    withMatch(async (match) => {
+      const elapsed = await cycleUntilFinished(match, side, 600);
+      const state = await match.state(other);
+      assert.equal(elapsed, (Math.floor(BUDGET_SEC / (1 + COUNTDOWN_SEC)) + 2) * CYCLE_SEC);
+      assert.equal(state.finishReason, "disconnect");
+      assert.equal(state.winner, other);
+    }));
+}
 
-test("three short drops of the guest use up the countdowns and the next return resumes the match at once", () =>
+test("every return starts the countdown by itself, however often", () =>
   withMatch(async (match) => {
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 0);
-    assert.equal(await guestCountdown(match), 0);
-    match.pass(300);
-    const state = await match.state("guest");
-    assert.equal(state.status, "active");
-    assert.equal(state.winner, "");
-  }));
-
-test("a countdown of the guest is cut to what is left of the total", () =>
-  withMatch(async (match) => {
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    match.drop("guest");
-    match.pass(1);
-    match.back("guest");
-    match.pass(30);
-    assert.equal((await match.call("host", "room:resume")).ok, true);
-    match.pass(60);
-    assert.equal(await guestCountdown(match), 15);
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a countdown that another drop of the guest ends counts only as long as it ran", () =>
-  withMatch(async (match) => {
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    match.drop("guest");
-    match.pass(1);
-    match.back("guest");
-    match.pass(20);
-    match.drop("guest");
-    match.pass(30);
-    match.back("guest");
-    match.pass(24);
-    assert.equal((await match.state("host")).status, "paused");
-    match.pass(1);
-    assert.equal((await match.state("host")).status, "active");
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a countdown that a drop of the host ends counts only as long as it ran, and the next one is the host's", () =>
-  withMatch(async (match) => {
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    match.drop("guest");
-    match.pass(1);
-    match.back("guest");
-    match.pass(20);
-    match.drop("host");
-    match.pass(10);
-    match.back("host");
-    match.pass(44);
-    assert.equal((await match.state("guest")).status, "paused");
-    match.pass(1);
-    assert.equal((await match.state("guest")).status, "active");
-    assert.equal(await guestCountdown(match), 25);
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a second connection of either side during the countdown neither restarts nor recounts it", () =>
-  withMatch(async (match) => {
-    assert.equal(await guestCountdown(match), 45);
-    match.drop("host");
-    match.drop("guest");
-    match.pass(1);
-    match.back("host");
-    match.back("guest");
-    match.pass(20);
-    match.back("guest");
-    match.back("host");
-    match.pass(24);
-    assert.equal((await match.state("host")).status, "paused");
-    match.pass(1);
-    assert.equal((await match.state("host")).status, "active");
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a countdown started by the host's return is not counted for the guest", () =>
-  withMatch(async (match) => {
-    match.drop("host");
-    match.drop("guest");
-    match.pass(1);
-    match.back("guest");
-    match.back("host");
-    match.pass(45);
-    assert.equal((await match.state("host")).status, "active");
-    for (let countdown = 0; countdown < 3; countdown += 1) assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a guest with no countdown left still loses when the absences reach the pause budget", () =>
-  withMatch(async (match) => {
-    for (let countdown = 0; countdown < 3; countdown += 1) assert.equal(await guestCountdown(match), 45);
-    for (const seconds of [40, 40, 40]) {
-      match.drop("guest");
-      match.pass(seconds);
-      match.back("guest");
-      assert.equal((await match.state("host")).status, "active");
+    for (let drop = 0; drop < 10; drop += 1) {
+      await absence(match, "guest", 1);
+      assert.equal((await match.state("host")).phase, "countdown");
+      match.pass(3);
+      assert.equal((await match.state("host")).phase, "play");
     }
+  }));
+
+test("a second connection of either side during the countdown does not restart it", () =>
+  withMatch(async (match) => {
+    match.drop("host");
     match.drop("guest");
-    match.pass(11);
+    match.pass(1);
+    match.back("host");
+    assert.equal((await match.state("host")).status, "paused");
+    match.back("guest");
+    const { startsAt } = await match.state("host");
+    match.pass(2);
+    match.back("guest");
+    match.back("host");
+    assert.equal((await match.state("host")).startsAt, startsAt);
+    match.pass(1);
+    assert.equal((await match.state("host")).phase, "play");
+  }));
+
+test("a side that is back is not charged while it waits for the other one", () =>
+  withMatch(async (match) => {
+    for (let round = 0; round < 3; round += 1) {
+      match.drop("guest");
+      match.pass(1);
+      match.drop("host");
+      match.back("guest");
+      match.pass(40);
+      match.back("host");
+      match.pass(3);
+    }
+    await absence(match, "guest", 44);
+    await absence(match, "guest", 44);
+    assert.equal((await match.state("host")).status, "active");
+  }));
+
+test("the time one side spends leaves the other side its whole budget", () =>
+  withMatch(async (match) => {
+    await spendHostBudget(match);
+    for (const seconds of [41, 41, 41]) await absence(match, "guest", seconds);
+    match.drop("guest");
+    match.pass(2);
     assert.equal((await match.state("host")).status, "paused");
     match.pass(1);
     const state = await match.state("host");
@@ -230,163 +143,68 @@ test("a guest with no countdown left still loses when the absences reach the pau
     assert.equal(state.winner, "host");
   }));
 
-for (const [awayMs, backMs] of [[1000, 2000], [1000, 44000], [100, 44000], [0, 44000], [700, 44900], [333, 999], [1001, 44001], [2300, 10001], [7777, 44001]]) {
-  test("a guest away " + awayMs + " ms and back " + backMs + " ms cannot keep the match paused beyond both totals", () =>
+test("the pause says when the budget of the absent side ends", () =>
+  withMatch(async (match, harness) => {
+    match.drop("guest");
+    assert.equal((await match.state("host")).pausedUntil, harness.clock.now + 45000);
+    match.back("guest");
+    for (const seconds of [40, 40]) await absence(match, "guest", seconds);
+    match.drop("guest");
+    assert.equal((await match.state("host")).pausedUntil, harness.clock.now + 45000);
+    match.pass(10);
+    match.back("guest");
+    await absence(match, "guest", 20);
+    match.drop("guest");
+    assert.equal((await match.state("host")).pausedUntil, harness.clock.now + 10000);
+  }));
+
+for (const [awayMs, backMs] of [[1000, 2000], [1000, 2999], [100, 100], [700, 2900], [333, 999], [2300, 1001], [7777, 2001], [44000, 1]]) {
+  test("a guest away " + awayMs + " ms and back " + backMs + " ms inside the countdown cannot stretch the pause budget", () =>
     withMatch(async (match, harness) => {
       let pausedMs = 0;
-      let toTick = 1000;
+      let resumes = 0;
       const lastState = () => harness.emitted.filter((entry) => entry.event === "room:state").at(-1).payload;
       const run = (ms) => {
-        let left = ms;
-        while (left > 0) {
-          const slice = Math.min(left, toTick, harness.msToNextTimeout());
-          if (lastState().status === "paused") pausedMs += slice;
-          harness.advance(slice);
-          harness.runDueTimeouts();
-          left -= slice;
-          toTick -= slice;
-          if (toTick === 0) {
-            harness.tick(1000);
-            toTick = 1000;
-          }
-        }
+        if (lastState().status === "paused") pausedMs += ms;
+        harness.elapse(ms);
       };
       for (let cycle = 0; cycle < 1500 && lastState().status !== "finished"; cycle += 1) {
         match.drop("guest");
         run(awayMs);
         if (lastState().status === "finished") break;
         match.back("guest");
+        if (lastState().phase === "countdown") resumes += 1;
         run(backMs);
         harness.emitted.splice(0, harness.emitted.findLastIndex((entry) => entry.event === "room:state"));
       }
-      assert.ok(pausedMs <= 271000, String(pausedMs));
-      assert.ok(pausedMs >= 135000, String(pausedMs));
+      assert.equal(lastState().finishReason, "disconnect");
+      assert.equal(lastState().winner, "host");
+      const charged = pausedMs + resumes * COUNTDOWN_SEC * 1000;
+      assert.ok(charged >= 135000 && charged <= 138000 + Math.max(awayMs, 1000), String(charged));
     }));
 }
 
 test("one absence below the grace time changes nothing", () =>
   withMatch(async (match) => {
-    match.drop("guest");
-    match.pass(44);
-    match.back("guest");
-    match.pass(44);
-    assert.equal((await match.state("host")).status, "paused");
-    match.pass(1);
+    await absence(match, "guest", 44);
+    match.pass(300);
     const state = await match.state("host");
     assert.equal(state.status, "active");
     assert.equal(state.winner, "");
   }));
 
-test("two ordinary drops with their full countdown leave the match running", () =>
+test("an absence of the whole grace time loses the match", () =>
   withMatch(async (match) => {
-    for (let drop = 0; drop < 2; drop += 1) {
-      match.drop("guest");
-      match.pass(15);
-      match.back("guest");
-      match.pass(45);
-      assert.equal((await match.state("host")).status, "active");
-    }
-    match.pass(300);
-    assert.equal((await match.state("host")).status, "active");
-  }));
-
-test("a countdown the host ends early is charged only as long as it ran", () =>
-  withMatch(async (match) => {
-    for (let drop = 0; drop < 10; drop += 1) {
-      match.drop("guest");
-      match.pass(5);
-      match.back("guest");
-      match.pass(5);
-      assert.equal((await match.call("host", "room:resume")).ok, true);
-      match.pass(30);
-      assert.equal((await match.state("host")).status, "active");
-    }
-  }));
-
-test("the time one side spends leaves the other side its whole budget", () =>
-  withMatch(async (match) => {
-    for (const seconds of [40, 40, 35]) await guestAbsence(match, seconds);
-
-    match.drop("host");
-    match.pass(44);
-    match.back("host");
-    match.pass(44);
-    assert.equal((await match.state("guest")).status, "paused");
-    match.pass(1);
-    assert.equal((await match.state("guest")).status, "active");
-
     match.drop("guest");
-    match.pass(19);
-    assert.equal((await match.state("host")).status, "paused");
-    match.pass(1);
+    match.pass(45);
     const state = await match.state("host");
-    assert.equal(state.status, "finished");
-    assert.equal(state.winner, "host");
+    assert.deepEqual([state.status, state.finishReason, state.winner], ["finished", "disconnect", "host"]);
   }));
-
-test("a side that is back is not charged while it waits for the other one", () =>
-  withMatch(async (match) => {
-    match.drop("guest");
-    match.pass(10);
-    match.drop("host");
-    match.back("guest");
-    match.pass(40);
-    match.back("host");
-    match.pass(45);
-    assert.equal((await match.state("guest")).status, "active");
-
-    match.drop("guest");
-    match.pass(44);
-    match.back("guest");
-    match.pass(45);
-    assert.equal((await match.state("host")).status, "active");
-  }));
-
-test("a player who is back when the budget ends plays on, and the next drop decides the match", () =>
-  withMatch(async (match) => {
-    await spendHostBudget(match);
-    match.pass(300);
-    let state = await match.state("host");
-    assert.equal(state.status, "active");
-    assert.equal(state.winner, "");
-
-    match.drop("host");
-    state = await match.state("guest");
-    assert.equal(state.status, "finished");
-    assert.equal(state.finishReason, "disconnect");
-    assert.equal(state.winner, "guest");
-  }));
-
-test("a match that the budget resumes sends what an ordinary resume sends", async () => {
-  const events = [];
-  for (const byHost of [true, false]) {
-    await withMatch(async (match, harness) => {
-      match.drop("host");
-      match.pass(byHost ? 1 : 40);
-      match.back("host");
-      if (!byHost) {
-        match.pass(45);
-        match.drop("host");
-        match.pass(40);
-        match.back("host");
-        match.pass(9);
-      }
-      const from = harness.emitted.length;
-      if (byHost) assert.equal((await match.call("host", "room:resume")).ok, true);
-      else match.pass(1);
-      assert.equal((await match.state("guest")).status, "active");
-      events.push(harness.emitted.slice(from).map(({ event, payload }) => [event, payload && payload.status]));
-    });
-  }
-  assert.ok(events[0].some(([event, status]) => event === "room:state" && status === "active"));
-  assert.ok(events[0].some(([event]) => event === "game:question"));
-  assert.deepEqual(events[1], events[0]);
-});
 
 test("a host who drops between two ticks cannot hold the match paused beyond the budget", () =>
   withMatch(async (match, harness) => {
     let paused = 0;
-    while (paused <= BUDGET_SEC + 1) {
+    while (paused <= 2 * BUDGET_SEC) {
       match.drop("host");
       harness.advance(900);
       match.back("host");
@@ -396,105 +214,45 @@ test("a host who drops between two ticks cannot hold the match paused beyond the
       if ((await match.state("guest")).status === "finished") break;
     }
     const state = await match.state("guest");
-    assert.equal(paused, BUDGET_SEC + 1);
+    assert.equal(paused, Math.floor(BUDGET_SEC / (0.9 + COUNTDOWN_SEC)) + 2);
     assert.equal(state.status, "finished");
     assert.equal(state.winner, "guest");
-  }));
-
-test("a spent budget is not held against a player who stays while the other one drops", () =>
-  withMatch(async (match) => {
-    await spendHostBudget(match);
-    match.drop("guest");
-    match.pass(20);
-    assert.equal((await match.state("host")).status, "paused");
-    match.back("guest");
-    match.pass(44);
-    assert.equal((await match.state("host")).status, "paused");
-    match.pass(1);
-    assert.equal((await match.state("host")).status, "active");
   }));
 
 test("a rematch starts with a whole budget", () =>
   withMatch(async (match, harness) => {
     await spendHostBudget(match);
     match.drop("host");
+    match.pass(3);
     match.back("host");
     assert.equal((await match.state("guest")).status, "finished");
 
-    assert.equal((await match.call("host", "room:rematch")).ok, true);
+    assert.equal((await match.call("host", "room:rematch:offer")).ok, true);
+    assert.equal((await match.call("guest", "room:rematch:accept")).ok, true);
     await harness.settle();
-    match.drop("host");
-    match.pass(44);
-    match.back("host");
-    match.pass(45);
-    assert.equal((await match.state("guest")).status, "active");
+    await spendHostBudget(match);
   }));
 
-test("a rematch starts with the whole countdown total of the guest", () =>
+test("a match the guest leaves during the countdown stays finished", () =>
   withMatch(async (match, harness) => {
-    assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 45);
-    match.drop("guest");
+    await absence(match, "guest", 1);
     match.pass(1);
-    match.back("guest");
-    match.pass(20);
-    match.drop("guest");
-    match.pass(45);
-    harness.runDueTimeouts();
-    assert.equal((await match.state("host")).status, "finished");
-    match.back("guest");
-
-    assert.equal((await match.call("host", "room:rematch")).ok, true);
-    await harness.settle();
-    for (let countdown = 0; countdown < 3; countdown += 1) assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 0);
-  }));
-
-test("a match the guest leaves during the countdown stays finished, and a rematch counts from zero", () =>
-  withMatch(async (match, harness) => {
-    match.drop("guest");
-    match.pass(1);
-    match.back("guest");
-    match.pass(20);
     assert.equal((await match.call("guest", "room:leave")).ok, true);
-    harness.advance(60000);
-    harness.runDueTimeouts();
-    harness.tick(1000);
+    harness.elapse(60000);
     const state = await match.state("host");
     assert.equal(state.status, "finished");
     assert.equal(state.finishReason, "forfeit");
     assert.equal(state.winner, "host");
-
-    match.back("guest");
-    assert.equal((await match.call("host", "room:rematch")).ok, true);
-    await harness.settle();
-    for (let countdown = 0; countdown < 3; countdown += 1) assert.equal(await guestCountdown(match), 45);
-    assert.equal(await guestCountdown(match), 0);
   }));
 
-test("a countdown that ends early leaves no timer behind", () =>
+test("a drop and return leaves no timer behind", () =>
   withMatch(async (match, harness) => {
+    match.pass(3);
     const before = harness.pendingTimeouts();
     for (let drop = 0; drop < 20; drop += 1) {
       match.drop("guest");
       match.back("guest");
     }
-    assert.equal(harness.pendingTimeouts(), before + 1);
-    assert.equal((await match.call("host", "room:resume")).ok, true);
+    match.pass(3);
     assert.equal(harness.pendingTimeouts(), before);
-  }));
-
-test("a return that resumes the match at once sends the guest the running match and a question", () =>
-  withMatch(async (match, harness) => {
-    for (let countdown = 0; countdown < 3; countdown += 1) assert.equal(await guestCountdown(match), 45);
-    match.drop("guest");
-    match.pass(1);
-    const from = harness.emitted.length;
-    match.back("guest");
-    const sent = harness.emitted.slice(from);
-    const states = sent.filter((entry) => entry.event === "room:state").map((entry) => entry.payload.status);
-    assert.ok(states.length > 0);
-    assert.deepEqual(new Set(states), new Set(["active"]));
-    assert.ok(sent.some((entry) => entry.event === "game:question" && entry.payload.side === "guest"));
-    assert.ok(sent.findIndex((entry) => entry.event === "room:you") < sent.findIndex((entry) => entry.event === "room:state"));
   }));

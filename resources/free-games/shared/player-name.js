@@ -168,7 +168,8 @@ function phpTrim(value) {
 export function normalizePlayerName(name) {
     const value = phpTrim(stripTags(phpTrim(String(name || ''))))
         .replace(PCRE_UNICODE_SPACE, ' ')
-        .replace(/[^\p{L}\p{N} ._-]+/gu, '');
+        .replace(/[^\p{L}\p{N} ._-]+/gu, '')
+        .replace(/[\u115F\u1160\u3164\uFFA0]+/gu, '');
 
     return Array.from(phpTrim(value)).slice(0, 64).join('');
 }

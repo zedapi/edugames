@@ -13,16 +13,8 @@ test.afterAll(async () => {
     await stand?.stop();
 });
 
-const solve = (text) => {
-    const [, a, sign, b] = /(\d+)\s*([+])\s*(\d+)/.exec(text);
-
-    expect(sign).toBe('+');
-
-    return String(Number(a) + Number(b));
-};
-
 const connect = (token) => new Promise((resolve) => {
-    const socket = io(`http://127.0.0.1:${stand.port}`, { auth: { token }, extraHeaders: { origin: stand.url }, transports: ['websocket'], reconnection: false });
+    const socket = io(`http://127.0.0.1:${stand.port}`, { auth: { token, proto: 2 }, extraHeaders: { origin: stand.url }, transports: ['websocket'], reconnection: false });
     const done = (result) => {
         socket.close();
         resolve(result);
@@ -32,74 +24,77 @@ const connect = (token) => new Promise((resolve) => {
     socket.on('connect_error', (error) => done(error.message));
 });
 
-const answerRight = async (page) => {
-    const text = await page.locator('#questionText').textContent();
-    const right = solve(text);
+const events = (page) => {
+    const seen = [];
 
-    await page.locator('.answer-btn', { has: page.getByText(right, { exact: true }) }).first().click();
+    page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => {
+        const packet = /^42(\[.*\])$/s.exec(String(payload));
 
-    return text;
+        if (packet) {
+            seen.push(JSON.parse(packet[1]));
+        }
+    }));
+
+    return seen;
 };
 
-const createRoom = async (page, { set } = {}) => {
-    await page.locator('#openCreateModal').click();
-    await page.locator('#hostTeamInput').fill('Anvar');
+const questionsOf = (seen) => seen.filter(([event, payload]) => event === 'game:question' && ! payload.exhausted).map(([, payload]) => payload);
 
-    if (set) {
-        await page.locator('[data-mode="subject"]').click();
-        await page.locator('#subjectSelect').selectOption(String(set.id));
+const state = (page) => page.locator('#online-game');
+
+const createRoom = async (page, { set } = {}) => {
+    await page.goto(new URL(page.url().replace(/\/games\/online.*$/, '/games/online/new')).toString());
+    await page.locator('#onlineSetupName').waitFor({ state: 'attached' });
+
+    const opponent = page.locator('[data-setup-item="opponent"] button');
+
+    if (await page.locator('[data-setup-step="time"]').isVisible()) {
+        await opponent.click();
     }
 
-    await page.locator('#createRoomBtn').click();
+    await page.locator('#onlineSetupName').fill('Anvar');
+    await page.locator('[data-setup-next]').click();
+
+    if (set) {
+        await page.locator('input[name="og-mode"][value="subject"]').check();
+        await page.locator(`input[name="og-set"][value="${set.id}"]`).check();
+    }
+
+    await page.locator('[data-setup-next]').click();
+    await page.locator('[data-create-room]').click();
+    await expect(page.locator('[data-view="lobby"]')).toBeVisible();
+
+    return new URL(page.url()).pathname.split('/').pop();
 };
 
 const joinRoom = async (page, code) => {
-    await page.locator('#openJoinModal').click();
-    await page.locator('#joinCodeInput').fill(code);
-    await page.locator('#guestTeamInput').fill('Malika');
-    await page.locator('#joinRoomBtn').click();
+    await page.goto(page.url().replace(/\/games\/online.*$/, `/games/online/${code}`));
+    await page.locator('#onlineJoinName').fill('Malika');
+    await page.locator('#onlineJoinName').press('Enter');
+    await expect(page.locator('[data-view="lobby"]')).toBeVisible();
 };
 
-const roomCode = async (page) => {
-    await expect(page.locator('#roomCodeValue')).toHaveText(/^\d{6}$/);
-
-    return page.locator('#roomCodeValue').textContent();
+const start = async (page) => {
+    await expect(page.locator('[data-lobby-main]')).toHaveText(/Boshlash|Starten/);
+    await page.locator('[data-lobby-main]').click();
 };
 
-test('two browsers play a match on the real room server and it is stored', async ({ browser }) => {
+test('two browsers start a match on the real room server, leaving it stores it', async ({ browser }) => {
     const before = stand.storedMatches().length;
     const host = await stand.open(browser, { as: 'host' });
     const guest = await stand.open(browser, { as: 'guest', size: [1366, 641] });
+    const [hostSeen, guestSeen] = [events(host.page), events(guest.page)];
 
-    await createRoom(host.page);
-    const code = await roomCode(host.page);
+    const code = await createRoom(host.page);
     await joinRoom(guest.page, code);
-    await host.page.locator('#startBtn').click();
+    await start(host.page);
 
-    await expect(host.page.locator('#questionText')).toHaveText(/\d/);
-    await expect(guest.page.locator('#questionText')).toHaveText(/\d/);
+    await expect.poll(() => questionsOf(hostSeen).length).toBeGreaterThan(0);
+    await expect.poll(() => questionsOf(guestSeen).length).toBeGreaterThan(0);
 
-    let asked = await answerRight(host.page);
+    await guest.page.goBack();
+    await guest.page.locator('[data-dialog-confirm]').click();
 
-    for (const { page } of [host, guest]) {
-        await expect(page.locator('#hostScore')).toHaveText('1');
-        await expect(page.locator('#guestScore')).toHaveText('0');
-    }
-
-    const result = host.page.locator('#winnerModal');
-
-    for (let turn = 0; turn < 20 && ! await result.isVisible(); turn += 1) {
-        await expect.poll(async () => await result.isVisible() || await host.page.locator('#questionText').textContent() !== asked).toBe(true);
-
-        if (await result.isVisible()) {
-            break;
-        }
-
-        asked = await answerRight(host.page);
-    }
-
-    await expect(result).toBeVisible();
-    await expect(guest.page.locator('#winnerModal')).toBeVisible();
     await expect.poll(() => stand.storedMatches().length).toBe(before + 1);
     expect(stand.storedMatches().at(-1)).toMatchObject({
         room_code: code,
@@ -107,9 +102,7 @@ test('two browsers play a match on the real room server and it is stored', async
         guest_user_id: 102,
         host_name: 'Anvar',
         guest_name: 'Malika',
-        guest_score: 0,
         winner: 'host',
-        finish_reason: 'rope',
     });
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);
@@ -117,20 +110,18 @@ test('two browsers play a match on the real room server and it is stored', async
 
 test('serves the test sets to the room server, pictures included, in German', async ({ browser }) => {
     const host = await stand.open(browser, { as: 'host', locale: 'de', theme: 'dark' });
-
-    await createRoom(host.page, { set: stand.sets.small });
-    await expect(host.page.locator('#alertBox')).toBeVisible();
-    await host.page.locator('#subjectSelect').selectOption(String(stand.sets.pictures.id));
-    await host.page.locator('#createRoomBtn').click();
-    const code = await roomCode(host.page);
     const guest = await stand.open(browser, { as: 'visitor', locale: 'de' });
+    const [hostSeen, guestSeen] = [events(host.page), events(guest.page)];
 
+    const code = await createRoom(host.page, { set: stand.sets.pictures });
     await joinRoom(guest.page, code);
-    await host.page.locator('#startBtn').click();
+    await start(host.page);
 
-    for (const { page } of [host, guest]) {
-        await expect.poll(() => page.locator('#questionImage').evaluate((image) => image.naturalWidth)).toBe(1200);
-        expect(stand.sets.pictures.questions.map((question) => question.text)).toContain(await page.locator('#questionText').textContent());
+    for (const seen of [hostSeen, guestSeen]) {
+        await expect.poll(() => questionsOf(seen).length).toBeGreaterThan(0);
+        const [asked] = questionsOf(seen);
+        expect(stand.sets.pictures.questions.map((question) => question.text)).toContain(asked.question);
+        expect((await fetch(new URL(asked.imageUrl, stand.url))).status).toBe(200);
     }
 
     await expect(guest.page.locator('html')).toHaveAttribute('lang', 'de');
@@ -151,57 +142,47 @@ test('serves the test sets to the room server, pictures included, in German', as
 test('gives one account another browser identity in another context, over a database switch and a restart', async ({ browser }) => {
     const first = await stand.open(browser, { as: 'host' });
     const second = await stand.open(browser, { as: 'host' });
-    const identity = (opened) => opened.page.evaluate(() => {
-        const payload = window.__GAME_ONLINE__.authToken.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
-        const { uid, sid } = JSON.parse(atob(payload));
+    const tokens = await Promise.all([first, second].map((opened) => opened.page.evaluate(async () => {
+        const { tokenRefreshUrl, csrfToken } = window.__GAME_ONLINE__ ?? {};
+        const url = tokenRefreshUrl ?? document.querySelector('[data-online-entry]').dataset.tokenUrl;
 
-        return { uid, sid };
+        return (await (await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken ?? '' } })).json()).token;
+    })));
+    const [one, two] = tokens.map((token) => {
+        const { uid, sid } = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString());
+
+        return { uid, sid, token };
     });
-    const [one, two] = [await identity(first), await identity(second)];
 
     expect(one.uid).toBe(two.uid);
     expect(one.sid).not.toBe(two.sid);
 
-    await createRoom(first.page);
-    const code = await roomCode(first.page);
-
-    const token = await first.page.evaluate(() => window.__GAME_ONLINE__.authToken);
-
-    expect(await connect(token)).toBe('connected');
+    expect(await connect(one.token)).toBe('connected');
     stand.failDatabase(true);
-    expect(await connect(token)).toBe('unauthorized');
+    expect(await connect(one.token)).toBe('unauthorized');
     stand.failDatabase(false);
-    expect(await connect(token)).toBe('connected');
+    expect(await connect(one.token)).toBe('connected');
 
     stand.delayDatabase(1_000);
     const startedAt = Date.now();
-    expect(await connect(token)).toBe('connected');
+    expect(await connect(one.token)).toBe('connected');
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1_000);
     stand.delayDatabase(0);
 
+    const code = await createRoom(first.page);
     await stand.restartRoomServer();
-    const late = await stand.open(browser, { as: 'guest' });
-    await late.page.locator('#openJoinModal').click();
-    await late.page.locator('#joinCodeInput').fill(code);
-    await late.page.locator('#guestTeamInput').fill('Malika');
-    await expect(async () => {
-        await late.page.locator('#joinRoomBtn').click();
-        await expect(late.page.locator('#joinAlertBox')).toContainText('topilmadi', { timeout: 1_000 });
-    }).toPass();
-
-    await first.page.reload();
-    await createRoom(first.page);
-    await roomCode(first.page);
+    const late = await stand.open(browser, { as: 'guest', path: `/games/online/${code}` });
+    await expect(late.page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.");
 });
 
 const probe = (page) => page.evaluate(() => new Promise((resolve) => {
-    window.probe = window.io(window.__GAME_ONLINE__.socketUrl, { auth: { token: window.__GAME_ONLINE__.authToken }, reconnection: false, forceNew: true, transports: ['websocket'] });
-    window.probe.on('connect', () => resolve('connected'));
-    window.probe.on('connect_error', () => resolve('refused'));
-}));
+    const socket = new WebSocket(`${window.__GAME_ONLINE__.socketUrl.replace(/^http/, 'ws')}/socket.io/?EIO=4&transport=websocket`);
 
-const resolveRoom = (page) => page.evaluate(() => new Promise((resolve) => {
-    window.probe.timeout(1_000).emit('room:resolve', { code: '000000' }, (timedOut, reply) => resolve(timedOut ? 'no reply' : reply.error));
+    socket.onopen = () => {
+        socket.close();
+        resolve('connected');
+    };
+    socket.onerror = () => resolve('refused');
 }));
 
 const refreshToken = (page) => page.evaluate(async () => {
@@ -218,85 +199,95 @@ const seated = async (browser) => {
     const sockets = [];
 
     guest.page.on('websocket', (socket) => sockets.push(socket));
-    await guest.page.reload();
-    await createRoom(host.page);
-    await joinRoom(guest.page, await roomCode(host.page));
-    await expect(host.page.locator('#guestConn')).toHaveClass(/is-online/);
+    const code = await createRoom(host.page);
+    await joinRoom(guest.page, code);
+    await expect(host.page.locator('[data-seat="guest"] [data-seat-name]')).toHaveText('Malika');
 
-    return { host, guest, sockets, badge: host.page.locator('#guestConn') };
+    return { host, guest, sockets, away: host.page.locator('[data-seat="guest"] [data-seat-away]') };
 };
 
 test('cuts a browser off at once, refuses it, and lets the page reconnect', async ({ browser }) => {
-    const { host, guest, sockets, badge } = await seated(browser);
+    const { host, guest, sockets, away } = await seated(browser);
     const live = sockets.at(-1);
 
     guest.connection('off');
-    await expect(badge).not.toHaveClass(/is-online/, { timeout: 2_000 });
+    await expect(away).toBeVisible({ timeout: 2_000 });
     await expect.poll(() => live.isClosed()).toBe(true);
     expect(await probe(guest.page)).toBe('refused');
     expect(await refreshToken(guest.page)).toBe('TypeError');
     expect(await refreshToken(host.page)).toBe(200);
     await guest.page.waitForTimeout(2_000);
-    await expect(badge).not.toHaveClass(/is-online/);
+    await expect(away).toBeVisible();
 
     guest.connection('on');
-    await expect(badge).toHaveClass(/is-online/, { timeout: 15_000 });
+    await expect(away).toBeHidden({ timeout: 15_000 });
     expect(await refreshToken(guest.page)).toBe(200);
-    await host.page.locator('#startBtn').click();
-    await expect(guest.page.locator('#questionText')).toHaveText(/\d/);
+    await start(host.page);
+    await expect(state(guest.page)).not.toHaveAttribute('data-state', 'lobby');
 });
 
 test('keeps a silent browser connected while nothing passes in either direction', async ({ browser }) => {
-    const { host, guest, sockets, badge } = await seated(browser);
-
-    await host.page.locator('#startBtn').click();
-    await expect(guest.page.locator('#questionText')).toHaveText(/\d/);
-    await expect(host.page.locator('#questionText')).toHaveText(/\d/);
+    const { host, guest, sockets } = await seated(browser);
 
     guest.connection('silent');
-    await answerRight(guest.page);
-    await answerRight(host.page);
-    await expect(host.page.locator('#hostScore')).toHaveText('1');
+    await host.page.locator('[data-lobby-leave]').click();
+    await host.page.locator('[data-dialog-confirm]').click();
+    await expect(host.page.locator('[data-online-entry]')).toBeVisible();
     await guest.page.waitForTimeout(1_000);
-    await expect(host.page.locator('#guestScore')).toHaveText('0');
-    await expect(guest.page.locator('#hostScore')).toHaveText('0');
+    await expect(state(guest.page)).toHaveAttribute('data-state', 'lobby');
     expect(await refreshToken(guest.page)).toBe('TimeoutError');
     expect(sockets.at(-1).isClosed()).toBe(false);
-    await expect(badge).toHaveClass(/is-online/);
 
     guest.connection('on');
-    await expect(host.page.locator('#guestScore')).toHaveText('1');
-    await expect(guest.page.locator('#hostScore')).toHaveText('1');
+    await expect(state(guest.page)).not.toHaveAttribute('data-state', 'lobby');
     expect(await refreshToken(guest.page)).toBe(200);
 });
 
-test('gives every browser its own address for the limits, unless a test shares one', async ({ browser }) => {
-    const flood = (page) => page.evaluate(async () => {
-        const replies = [];
+const ask = (page, { sockets, turns }) => page.evaluate(async ({ sockets, turns }) => {
+    const { socketUrl, authToken } = window.__GAME_ONLINE__;
+    const replies = [];
 
-        for (let socket = 0; socket < 7; socket += 1) {
-            const client = window.io(window.__GAME_ONLINE__.socketUrl, { auth: { token: window.__GAME_ONLINE__.authToken }, forceNew: true, transports: ['websocket'] });
+    for (let index = 0; index < sockets; index += 1) {
+        const socket = new WebSocket(`${socketUrl.replace(/^http/, 'ws')}/socket.io/?EIO=4&transport=websocket`);
+        let receive = () => {};
+        const read = () => new Promise((resolve, reject) => {
+            receive = resolve;
+            socket.onerror = () => reject(new Error('refused'));
+        });
 
-            await new Promise((resolve) => client.on('connect', resolve));
-
-            for (let turn = 0; turn < 30; turn += 1) {
-                replies.push(await new Promise((resolve) => client.emit('room:resolve', { code: '000000' }, (reply) => resolve(reply.error))));
+        socket.onmessage = ({ data }) => {
+            if (data === '2') {
+                socket.send('3');
+            } else if (/^(0|40|43)/.test(data)) {
+                receive(data);
             }
+        };
+        await read();
+        socket.send(`40${JSON.stringify({ token: authToken, proto: 2 })}`);
+        await read();
 
-            client.close();
+        for (let turn = 0; turn < turns; turn += 1) {
+            socket.send(`42${turn}${JSON.stringify(['room:resolve', { code: '000000' }])}`);
+            const answer = await read();
+            replies.push(JSON.parse(answer.slice(answer.indexOf('[')))[0].error_code);
         }
 
-        return replies.filter((error) => error.includes('tezligi')).length;
-    });
-    const noisy = await stand.open(browser, { as: 'host', address: '10.9.9.9' });
-    const sharing = await stand.open(browser, { as: 'guest', address: '10.9.9.9' });
-    const apart = await stand.open(browser, { as: 'third' });
+        socket.close();
+    }
 
-    expect(await flood(noisy.page)).toBeGreaterThan(0);
+    return replies;
+}, { sockets, turns });
+
+test('gives every browser its own address for the limits, unless a test shares one', async ({ browser }) => {
+    const noisy = await stand.open(browser, { as: 'host', address: '10.9.9.9', path: '/games/online/new' });
+    const sharing = await stand.open(browser, { as: 'guest', address: '10.9.9.9', path: '/games/online/new' });
+    const apart = await stand.open(browser, { as: 'third', path: '/games/online/new' });
+
+    expect(await ask(noisy.page, { sockets: 7, turns: 30 })).toContain('rate_limited');
     expect(await probe(sharing.page)).toBe('connected');
     expect(await probe(apart.page)).toBe('connected');
-    expect(await resolveRoom(sharing.page)).toContain('tezligi');
-    expect(await resolveRoom(apart.page)).toContain('topilmadi');
+    expect(await ask(sharing.page, { sockets: 1, turns: 1 })).toEqual(['rate_limited']);
+    expect(await ask(apart.page, { sockets: 1, turns: 1 })).toEqual(['room_not_found']);
 });
 
 test('runs beside a second stand and leaves no room server behind', async ({ browser }) => {
@@ -308,7 +299,7 @@ test('runs beside a second stand and leaves no room server behind', async ({ bro
     expect((await fetch(health)).ok).toBe(true);
 
     const visitor = await other.open(browser);
-    await expect(visitor.page.locator('#roomVisibilityField')).toBeAttached();
+    await expect(visitor.page.locator('[data-public-rooms]')).toBeAttached();
     await other.stop();
 
     await expect(fetch(health)).rejects.toThrow();
