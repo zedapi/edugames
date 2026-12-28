@@ -166,8 +166,9 @@ function createFramePump(options) {
     if (gameOrder) {
       const end = !inRoom && held.code.scene === END_SCENE;
       const inShow = state.source === "show";
-      const page = { audible: inRoom, music: inShow ? state.sound : null, heard: (inRoom && state.heard) || null };
-      return { ...page, tick: inShow && !end ? held.code.tick : null, shown: "game", revision: state.revision, end, slot: held.slot, bytes: held.slot.bytes };
+      const voice = { audible: inRoom, music: inShow ? state.sound : null, heard: (inRoom && state.heard) || null };
+      const page = { ...voice, tick: inShow && !end ? held.code.tick : null };
+      return { ...page, shown: "game", revision: state.revision, end, slot: held.slot, bytes: held.slot.bytes };
     }
     const plain = { revision: state.revision, end: false, audible: false, music: null, heard: null, tick: null, slot: null };
     if (state.mode === "room") {

@@ -181,6 +181,35 @@ test("another version than the stored one shows the farewell for ten seconds and
   assert.deepEqual([service.effects, service.logged("show_version").length, service.logged("show_begun").length], [[], 1, 0]);
 });
 
+test("an order that names another version in the middle of a match brings the farewell without a sound", async () => {
+  const { service, site, programme } = await onAir();
+  await service.until(programme.cues[1].at + 1500);
+  const heard = service.effects.length;
+  site.learn({ plan: "1-0123456789ab" });
+  const start = site.session.show.first_frame_at;
+  await service.run(9000);
+  assert.ok(programme.cues.filter(({ at }) => at > programme.cues[1].at && start + at < site.clock.now()).length > 0);
+  assert.deepEqual([service.page.last.scene, service.page.last.closing.champion, service.effects.length], ["closing", null, heard]);
+  await service.run(5000);
+  assert.equal(site.reports.findLast(({ phase }) => phase === "ended").reason, "show_done");
+});
+
+test("a page that dies in a match costs its effects and nothing of the programme", async () => {
+  const { service, site, programme } = await onAir();
+  const [, first, second, third] = programme.cues;
+  await service.until(first.at - 500);
+  service.page.alive = false;
+  const heard = service.effects.length;
+  await service.run(second.at - first.at + 1500);
+  assert.equal(service.sent.at(-1).kind, "card");
+  service.page.alive = true;
+  await service.run(1500);
+  assert.deepEqual(inner(service.page.last), programme.sceneAt(site.clock.now() - site.session.show.first_frame_at));
+  assert.equal(service.effects.length, heard);
+  await service.until(third.at + 200);
+  assert.deepEqual(service.effects.slice(heard).map(({ name }) => name), [third.name]);
+});
+
 test("a stop in the opening shows the farewell with the closing code, and no effect", async () => {
   const { service, site } = await onAir();
   site.change({ desired: "off" });
