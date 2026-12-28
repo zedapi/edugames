@@ -1,6 +1,6 @@
 import { chromium, expect, test, webkit } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { NAMES, openArena, resize, showPlates } from '../support/online-tug-arena.mjs';
+import { NAMES, openArena, resize, showPlates } from './support/online-tug-arena.mjs';
 
 const SIZES = {
     '320x568': [173, 64, 64],
