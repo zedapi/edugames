@@ -889,3 +889,111 @@ test('fits the waiting screen when a guest comes and when a question goes', asyn
     await settled(page);
     expect(await waiting(page)).toEqual(paused);
 });
+
+for (const [size, side] of [[[390, 844], 'host'], [[375, 667], 'guest'], [[820, 1180], 'spectator']]) {
+    test(`keeps the cards within the stage after a turn, even when the board keeps its former height: ${size.join('x')}`, async ({ page }) => {
+        const columns = () => page.evaluate(() => {
+            const board = document.querySelector('#arenaBoard');
+            const spill = () => {
+                const stage = document.querySelector('#roomStage').getBoundingClientRect();
+
+                return Math.max(...[...document.querySelectorAll('.play-area > *, #questionText, .answer-btn')].map((node) => Math.round(node.getBoundingClientRect().right - stage.right)));
+            };
+            const drawn = spill();
+            board.style.height = `${window.innerWidth}px`;
+            const kept = spill();
+            board.style.height = '';
+
+            return { drawn, kept };
+        });
+        const turned = async () => {
+            await resize(page, [size[1], size[0]]);
+            await resize(page, size);
+            const { drawn, kept } = await columns();
+            expect(drawn).toBeLessThanOrEqual(0);
+            expect(kept).toBeLessThanOrEqual(0);
+        };
+
+        await enter(page, { side, size, status: 'ready' });
+        await turned();
+        await page.evaluate(() => window.relay.send({ status: 'active' }));
+
+        for (const question of [PLAIN, DRAWN, LONG, COMPARE]) {
+            await ask(page, question);
+            await turned();
+        }
+    });
+}
+
+const PILLS = '#resultText, #spectatorFeedbackTag, #arenaIdleLabel, .room-status';
+
+const pills = (page) => page.evaluate((selector) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const paint = canvas.getContext('2d', { willReadFrequently: true });
+    const light = (rgb) => rgb.map((part) => part / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4)).reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+    const draw = (colors) => {
+        paint.clearRect(0, 0, 1, 1);
+        colors.forEach((color) => {
+            paint.fillStyle = color;
+            paint.fillRect(0, 0, 1, 1);
+        });
+
+        return light([...paint.getImageData(0, 0, 1, 1).data].slice(0, 3));
+    };
+
+    return [...document.querySelectorAll(selector)].filter((pill) => pill.offsetWidth && pill.textContent.trim() && pill.checkVisibility({ visibilityProperty: true })).map((pill) => {
+        const grounds = [];
+
+        for (let node = pill; node; node = node.parentElement) {
+            grounds.unshift(getComputedStyle(node).backgroundColor);
+        }
+
+        const words = pill.querySelector('strong') ?? pill;
+        const ratios = ['#000000', '#ffffff'].map((base) => {
+            const ground = draw([base, ...grounds]);
+            const ink = draw([base, ...grounds, getComputedStyle(words).color]);
+
+            return (Math.max(ground, ink) + 0.05) / (Math.min(ground, ink) + 0.05);
+        });
+
+        return { text: pill.textContent.trim().replace(/\s+/g, ' '), ratio: Math.min(...ratios) };
+    });
+}, PILLS);
+
+for (const side of SIDES) {
+    test(`shows the state of the match in words that can be read in dark mode: ${side}`, async ({ page }) => {
+        const seen = new Set();
+        const read = async () => {
+            for (const { text, ratio } of await pills(page)) {
+                seen.add(text);
+                expect.soft(ratio, text).toBeGreaterThanOrEqual(4.5);
+            }
+        };
+
+        await enter(page, { side, size: [1366, 768], status: 'ready', theme: 'dark' });
+        await expect(page.locator('html')).toHaveClass(/dark/);
+        await read();
+        await page.evaluate(() => window.relay.send({ status: 'active' }));
+        await settled(page);
+        await read();
+
+        for (const answer of [1, 0]) {
+            await ask(page, PLAIN);
+            await read();
+            await page.evaluate((selected) => window.relay.answer(selected), answer);
+            await read();
+        }
+
+        await page.evaluate(() => window.relay.send({ status: 'paused', question: null }));
+        await settled(page);
+        await read();
+
+        const words = side === 'spectator'
+            ? ["Anvar to'g'ri javob berdi", "Anvar noto'g'ri javob berdi"]
+            : ['Javobni tanlang', "To'g'ri!", "Noto'g'ri"];
+        expect([...seen]).toEqual(expect.arrayContaining(words));
+        expect(seen.size).toBeGreaterThanOrEqual(words.length + 3);
+    });
+}
