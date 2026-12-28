@@ -1,5 +1,6 @@
 "use strict";
 
+const path = require("node:path");
 const { childEnv, trackArgs } = require("./processes.cjs");
 const { GAIN } = require("./sound-gain.cjs");
 const { BLOCK, FADE_SAMPLES, FRAME_SAMPLES, RATE } = require("./sound-queue.cjs");
@@ -11,6 +12,12 @@ const JOIN_SAMPLES = RATE;
 const PEAK = 32767;
 const DECODE_LIMIT_MS = 5000;
 const MUSIC_PERCENT = 16;
+const EFFECTS = {
+  start: { percent: 21 },
+  right: { percent: 36, sides: "c0=c0|c1=c1" },
+  wrong: { percent: 25 },
+  winner: { percent: 22, samples: RATE * 7.9, fade: RATE * 1.5 },
+};
 const LEVELS = { music: (MUSIC_PERCENT / 100) * GAIN, effects: GAIN };
 
 function joinEnds(bytes) {
@@ -26,9 +33,9 @@ function joinEnds(bytes) {
   return loop;
 }
 
-function loadTrack({ spawn, source }) {
+function decode({ spawn, source, sides, shape }) {
   return new Promise((resolve, reject) => {
-    const child = spawn("ffmpeg", trackArgs(source), { env: childEnv(), stdio: ["ignore", "pipe", "ignore"] });
+    const child = spawn("ffmpeg", trackArgs(source, sides), { env: childEnv(), stdio: ["ignore", "pipe", "ignore"] });
     const chunks = [];
     const limit = setTimeout(() => {
       child.kill("SIGKILL");
@@ -46,12 +53,39 @@ function loadTrack({ spawn, source }) {
         return;
       }
       try {
-        resolve(joinEnds(Buffer.concat(chunks)));
+        resolve(shape(Buffer.concat(chunks)));
       } catch (error) {
         reject(error);
       }
     });
   });
+}
+
+const loadTrack = ({ spawn, source }) => decode({ spawn, source, shape: joinEnds });
+
+function levelClip(bytes, { percent, samples = Infinity, fade = 0 }) {
+  const length = Math.min(Math.floor(bytes.length / BLOCK), samples);
+  if (length === 0) throw new Error("track_short");
+  const clip = bytes.subarray(0, length * BLOCK);
+  for (let at = 0; at < clip.length; at += 2) {
+    const share = fade ? Math.min(1, (samples - Math.floor(at / BLOCK)) / fade) : 1;
+    clip.writeInt16LE(Math.round((clip.readInt16LE(at) * percent * share) / 100), at);
+  }
+  return clip;
+}
+
+async function loadEffects({ spawn, directory, log }) {
+  const clips = {};
+  const load = async ([name, effect]) => {
+    const source = path.join(directory, name + ".mp3");
+    try {
+      clips[name] = await decode({ spawn, source, sides: effect.sides, shape: (bytes) => levelClip(bytes, effect) });
+    } catch (error) {
+      log.event("effect_failed", { name, reason: error.message });
+    }
+  };
+  await Promise.all(Object.entries(EFFECTS).map(load));
+  return clips;
 }
 
 function toward(level, target, step) {
@@ -81,12 +115,13 @@ function createTape(options = {}) {
     play(clip, delayMs = 0) {
       if (open) running.push({ clip, from: Math.round((RATE * delayMs) / 1000) });
     },
-    mix(sound, wish, cut = false) {
+    mix(sound, wish, cut = false, clips = []) {
       const step = 1 / (cut ? FADE_SAMPLES : RAMP_SAMPLES);
       const music = wish && wish.music && track ? 1 : 0;
       const effects = wish && wish.effects ? 1 : 0;
       open = effects === 1;
       if (!running.length) gates.effects = effects;
+      if (open) clips.forEach((clip) => running.push({ clip, from: 0 }));
       if (gates.music || music || running.length) {
         for (let sample = 0; sample < FRAME_SAMPLES; sample += 1) {
           gates.music = toward(gates.music, music, step);
@@ -108,4 +143,17 @@ function createTape(options = {}) {
   };
 }
 
-module.exports = { DECODE_LIMIT_MS, HEAD_SAMPLES, JOIN_SAMPLES, MUSIC_PERCENT, RAMP_SAMPLES, TAIL_SAMPLES, createTape, joinEnds, loadTrack };
+module.exports = {
+  DECODE_LIMIT_MS,
+  EFFECTS,
+  HEAD_SAMPLES,
+  JOIN_SAMPLES,
+  MUSIC_PERCENT,
+  RAMP_SAMPLES,
+  TAIL_SAMPLES,
+  createTape,
+  joinEnds,
+  levelClip,
+  loadEffects,
+  loadTrack,
+};

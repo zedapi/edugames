@@ -11,23 +11,40 @@ const SOURCES = ["demo", "room"];
 const BOTH_ON = { music: true, effects: true };
 const NO_ROOM = { choice: 0, mark: null, people: null, caption: null };
 
+function sameShow(one, other) {
+  if (!one || !other) return !one && !other;
+  const sameCounts = (part) => Object.keys(one[part]).every((name) => one[part][name] === other[part][name]);
+  return one.seed === other.seed && ["points", "cursor"].every(sameCounts);
+}
+
 function sameOrder(left, right) {
   const [one, other] = [left.room || NO_ROOM, right.room || NO_ROOM];
   const [loud, wanted] = [left.sound || BOTH_ON, right.sound || BOTH_ON];
   return (
     ["desired", "hidden", "source", "locale"].every((name) => left[name] === right[name]) &&
     Object.keys(NO_ROOM).every((name) => one[name] === other[name]) &&
-    Object.keys(BOTH_ON).every((name) => loud[name] === wanted[name])
+    Object.keys(BOTH_ON).every((name) => loud[name] === wanted[name]) &&
+    left.picture_revision === right.picture_revision &&
+    sameShow(left.show, right.show)
   );
 }
 
 function createSessionControl(options) {
   const { now, mono } = options;
+  const offersShow = options.offersShow || (() => false);
   const closed = new Set();
   let current = null;
 
   function isFinal() {
     return current.phase === "ended" || current.phase === "failed";
+  }
+
+  function isKnown(session) {
+    return session.source === "show" ? offersShow(session.locale) : SOURCES.includes(session.source);
+  }
+
+  function isDone() {
+    return current.phase === "stopping" && current.stop.reason === "show_done";
   }
 
   function finish(phase, reason) {
@@ -57,6 +74,9 @@ function createSessionControl(options) {
       locale: session.locale,
       room: session.room || NO_ROOM,
       sound: session.sound || BOTH_ON,
+      pictureRevision: session.picture_revision ?? session.revision,
+      show: session.show ? { ...session.show } : null,
+      showEndsAt: null,
       endsAt: session.ends_at,
       deadline: mono() + (session.ends_at - now()),
       leaseAt: mono(),
@@ -71,7 +91,12 @@ function createSessionControl(options) {
       firstFrameAt: null,
     };
     if (session.desired === "off") requestStop("stopped");
-    else if (!SOURCES.includes(session.source)) requestStop("source_unsupported", { outcome: "failed" });
+    else if (!isKnown(session)) requestStop("source_unsupported", { outcome: "failed" });
+  }
+
+  function learn(show) {
+    current.show.first_frame_at = show.first_frame_at ?? current.show.first_frame_at;
+    current.show.plan = show.plan ?? current.show.plan;
   }
 
   function merge(command) {
@@ -84,7 +109,9 @@ function createSessionControl(options) {
       current.locale = command.locale;
       current.room = command.room || NO_ROOM;
       current.sound = command.sound || BOTH_ON;
+      current.pictureRevision = command.picture_revision ?? command.revision;
     }
+    if (command.show) learn(command.show);
     if (command.desired === "off") requestStop("stopped");
     return true;
   }
@@ -100,7 +127,8 @@ function createSessionControl(options) {
     if (!current || isFinal()) return;
     const at = mono();
     if (current.phase !== "stopping") {
-      if (now() >= current.endsAt || at >= current.deadline) requestStop("ends_at");
+      if (current.showEndsAt !== null && now() >= current.showEndsAt) requestStop("show_done", { withEnd: false });
+      else if (now() >= current.endsAt || at >= current.deadline) requestStop("ends_at");
       else if (at - current.leaseAt >= LEASE_STOP_MS) requestStop("control_lost", { withEnd: false });
     }
   }
@@ -119,7 +147,7 @@ function createSessionControl(options) {
     if (!current || isFinal() || current.hidden) return "card";
     if (mono() - current.leaseAt >= LEASE_CARD_MS) return "card";
     if (current.source === "room") return current.phase === "stopping" ? "card" : "room";
-    if (current.phase !== "stopping") return "game";
+    if (current.phase !== "stopping" || isDone()) return "game";
     return current.stop.withEnd ? "end" : "card";
   }
 
@@ -145,7 +173,11 @@ function createSessionControl(options) {
     },
     applyControl(command) {
       if (!current || isFinal() || command.id !== current.id) return false;
-      if (command.revision === current.revision) return sameOrder(command, current.order);
+      if (command.revision === current.revision) {
+        if (!sameOrder(command, current.order)) return false;
+        if (command.show) learn(command.show);
+        return true;
+      }
       return merge(command) && current.desired === command.desired;
     },
     tick,
@@ -153,13 +185,16 @@ function createSessionControl(options) {
       tick();
       return {
         mode: mode(),
-        scene: current && current.phase === "stopping" ? "end" : current && !isFinal() ? "play" : "idle",
+        scene: current && current.phase === "stopping" && !isDone() ? "end" : current && !isFinal() ? "play" : "idle",
         sessionId: current ? current.id : null,
         revision: current ? current.revision : 0,
+        pictureRevision: current ? current.pictureRevision : 0,
         locale: current ? current.locale : null,
         source: current ? current.source : null,
         room: current ? current.room : NO_ROOM,
         sound: current ? current.sound : BOTH_ON,
+        show: current ? current.show : null,
+        endsAt: current ? current.endsAt : null,
         hidden: Boolean(current && current.hidden),
         phase: current ? current.phase : "idle",
         reason: current ? current.reason : null,
@@ -209,6 +244,9 @@ function createSessionControl(options) {
       current.phase = "starting";
       current.reason = reason;
       current.startAt = at + RESTART_DELAYS_MS[Math.min(current.exits.length, RESTART_DELAYS_MS.length) - 1];
+    },
+    showEnds(at) {
+      if (current) current.showEndsAt = at;
     },
     endShown() {
       if (current && current.phase === "stopping") current.stop.endShown = true;

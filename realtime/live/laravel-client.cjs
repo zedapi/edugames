@@ -1,5 +1,7 @@
 "use strict";
 
+const { KEYS, LEVELS } = require("./show/library.cjs");
+
 const LOCALES = ["en", "uz", "ru", "de", "es"];
 const TIMEOUT_MS = 2000;
 const MAX_ANSWER_BYTES = 16384;
@@ -10,6 +12,7 @@ function isWholeNumber(value) {
 
 const CODE = /^[0-9a-f]{32}$/;
 const MAX_CAPTION = 60;
+const MAX_VERSION = 64;
 
 function readRoom(room) {
   const { choice, mark = null, people = null, caption = null } = room || {};
@@ -26,6 +29,25 @@ function readSound(sound) {
   return { music, effects };
 }
 
+function readCounts(names, counts) {
+  const known = counts !== null && typeof counts === "object" && Object.keys(counts).length === names.length;
+  if (!known || !names.every((name) => isWholeNumber(counts[name]))) throw new Error("malformed");
+  return Object.fromEntries(names.map((name) => [name, counts[name]]));
+}
+
+function readShow(show) {
+  const { seed, points = null, cursor = null, first_frame_at = null, plan = null } = show || {};
+  const version = plan === null || (typeof plan === "string" && plan !== "" && plan.length <= MAX_VERSION);
+  const seeded = typeof seed === "string" && CODE.test(seed);
+  if (!seeded || !version || !(first_frame_at === null || isWholeNumber(first_frame_at))) throw new Error("malformed");
+  return { seed, points: readCounts(KEYS, points), cursor: readCounts(LEVELS, cursor), first_frame_at, plan };
+}
+
+function readPictureRevision({ revision, picture_revision = revision }) {
+  if (!isWholeNumber(picture_revision)) throw new Error("malformed");
+  return picture_revision;
+}
+
 function readOrder(session) {
   const valid =
     session &&
@@ -39,7 +61,9 @@ function readOrder(session) {
   if (!valid) throw new Error("malformed");
   const { id, revision, desired, hidden, source, locale } = session;
   const order = { id, revision, desired, hidden, source, locale };
-  return source === "room" ? { ...order, room: readRoom(session.room), sound: readSound(session.sound) } : order;
+  if (source === "room") return { ...order, room: readRoom(session.room), sound: readSound(session.sound) };
+  if (source !== "show") return order;
+  return { ...order, sound: readSound(session.sound), picture_revision: readPictureRevision(session), show: readShow(session.show) };
 }
 
 function readSession(session) {
