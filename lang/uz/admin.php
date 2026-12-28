@@ -1500,7 +1500,7 @@ return [
         'show' => [
             'title' => 'Turnirda hozir',
             'locale_help' => 'Faqat savollari tasdiqlangan tillar.',
-            'duration_help' => 'Turnir tanlangan vaqtdan biroz oldin tugaydi: 45 daqiqadan taxminan 42, 30 dan 24, 15 dan 11 daqiqasi to\'ladi.',
+            'duration_help' => 'Turnir tanlangan vaqtdan biroz oldin tugaydi: 45 daqiqalik efirda taxminan 42, 30 daqiqalikda 24, 15 daqiqalikda 11 daqiqa davom etadi.',
             'goes_on' => 'Yashirilgan paytda ham turnir davom etadi.',
             'counted' => 'Turnir natijasi oy hisobiga qo\'shildi.',
             'stages' => [

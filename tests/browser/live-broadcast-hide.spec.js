@@ -853,7 +853,7 @@ for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
         await page.getByRole('button', { name: 'Efirni boshlash' }).click();
         await dialog.locator('select').last().selectOption('60');
         await dialog.getByText(TOURNAMENT, { exact: true }).click();
-        await expect(dialog).toContainText('45 daqiqadan taxminan 42, 30 dan 24, 15 dan 11');
+        await expect(dialog).toContainText('45 daqiqalik efirda taxminan 42, 30 daqiqalikda 24, 15 daqiqalikda 11');
         await expect(dialog.locator('select').last().locator('option')).toHaveText(['15 daqiqa', '30 daqiqa', '45 daqiqa']);
         await expect(dialog.locator('select').last()).toHaveValue('30');
         await expect(dialog.locator('select').first().locator('option')).toHaveCount(1);

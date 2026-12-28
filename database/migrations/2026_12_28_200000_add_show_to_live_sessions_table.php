@@ -19,8 +19,8 @@ return new class extends Migration
         Schema::table('live_sessions', function (Blueprint $table) use ($missing): void {
             foreach ($missing as $column) {
                 match ($column) {
-                    'show_setup' => $table->json('show_setup')->nullable()->instant(),
-                    'show_plan' => $table->json('show_plan')->nullable()->instant(),
+                    'show_setup' => $table->longText('show_setup')->nullable()->instant(),
+                    'show_plan' => $table->longText('show_plan')->nullable()->instant(),
                     'show_counted_at' => $table->timestamp('show_counted_at')->nullable()->instant(),
                 };
             }
