@@ -1288,7 +1288,6 @@ return [
             'put_on_air_hidden' => 'O\'yin tanlandi, hozir yashirilgan',
             'take_off_air' => 'O\'yin efirdan olindi',
             'save_caption' => 'Yozuv saqlandi',
-            'set_sound' => 'Efir ovozi saqlandi',
         ],
         'overtaken' => 'Shu paytda boshqa administrator boshqa buyruq berdi. Hozirgi holatni shu sahifada ko\'ring.',
         'pending' => [
@@ -1487,8 +1486,9 @@ return [
             'effects' => 'Efirda effektlar',
             'help' => 'O\'yinchining o\'z ovoz tugmasi efirga ta\'sir qilmaydi.',
             'saved' => 'Saqlandi.',
-            'on_air' => 'Efirda kuchga kirdi.',
-            'late' => 'Saqlandi, lekin hali efirda emas.',
+            'on_air' => 'Efirda ham hozir shunday.',
+            'quiet' => 'Hozir efirda ovoz yo\'q. Ovoz boshlanganda shu sozlama ishlaydi.',
+            'late' => 'Saqlandi, efirda hali tasdiqlanmadi.',
         ],
         'connection' => [
             'lost_title' => 'Sayt bilan aloqa yo\'q',

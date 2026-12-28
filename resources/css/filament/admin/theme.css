@@ -2222,6 +2222,14 @@
     border-color: var(--gray-700);
 }
 
+.admin-live-sound__warning {
+    color: var(--warning-800);
+}
+
+.dark .admin-live-sound__warning {
+    color: var(--warning-300);
+}
+
 .admin-live-switch {
     align-items: center;
     border-radius: 0.5rem;
@@ -2243,7 +2251,7 @@
     opacity: 0.6;
 }
 
-.admin-live-switch:disabled {
+.admin-live-switch[aria-disabled='true'] {
     cursor: not-allowed;
     opacity: 0.6;
 }

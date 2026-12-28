@@ -1288,7 +1288,6 @@ return [
             'put_on_air_hidden' => 'The match is chosen, it is hidden now',
             'take_off_air' => 'The match is off air',
             'save_caption' => 'The caption is saved',
-            'set_sound' => 'The sound on air was saved',
         ],
         'overtaken' => 'Another administrator gave a different command at the same moment. See the present state on this page.',
         'pending' => [
@@ -1487,8 +1486,9 @@ return [
             'effects' => 'Effects on air',
             'help' => 'A player\'s own sound button does not change the broadcast.',
             'saved' => 'Saved.',
-            'on_air' => 'In force on air.',
-            'late' => 'Saved, but not on air yet.',
+            'on_air' => 'This is how it sounds on air now.',
+            'quiet' => 'There is no sound on air now. This setting applies when the sound starts.',
+            'late' => 'Saved, not confirmed on air yet.',
         ],
         'connection' => [
             'lost_title' => 'No connection with the site',

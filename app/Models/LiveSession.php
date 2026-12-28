@@ -87,6 +87,8 @@ class LiveSession extends Model
         'gone', 'too_long', 'page_lost', 'sound_lost', 'game_unreachable',
     ];
 
+    public const SILENT_ROOM_STATES = ['opening', 'people_changed', 'too_long', 'page_lost', 'sound_lost', 'game_unreachable'];
+
     public const SOUND_PARTS = ['music', 'effects'];
 
     public const REASON_SUPERVISOR_LOST = 'supervisor_lost';
@@ -246,6 +248,16 @@ class LiveSession extends Model
     public function isSoundOnAir(): bool
     {
         return $this->last_report_at !== null && ! $this->hasStaleReport() && $this->sound_on_air == $this->wantedSound();
+    }
+
+    public function isSilent(): bool
+    {
+        return match ($this->state()) {
+            'starting' => true,
+            'hidden' => $this->isConfirmed(),
+            'on_air' => $this->hasMatch() && in_array($this->room_state, self::SILENT_ROOM_STATES, true),
+            default => false,
+        };
     }
 
     public function isAcknowledged(): bool

@@ -54,6 +54,8 @@ class LiveBroadcast extends Page
 
     private const SOUND_LATE_SECONDS = 10;
 
+    private const SOUND_PAUSE_MS = 600;
+
     private const STREAM_KEY_PATTERN = '/\A[A-Za-z0-9_-]{8,128}\z/';
 
     private const STATE_COLORS = [
@@ -1035,24 +1037,24 @@ class LiveBroadcast extends Page
             $this->soundUnheardSince = null;
         }
 
-        $isOnAir = $session?->isSoundOnAir() === true;
-        $now = (int) now()->getTimestamp();
-
         if ($refusal === null) {
             $this->soundReadyFor = $session?->id;
         }
 
-        $this->soundUnheardSince = $isOnAir ? null : ($this->soundUnheardSince ?? $now);
+        $now = (int) now()->getTimestamp();
+        $status = match (true) {
+            $refusal !== null => null,
+            $session?->isSoundOnAir() === true => 'on_air',
+            $session?->isSilent() === true => 'quiet',
+            default => 'saved',
+        };
+        $this->soundUnheardSince = $status === 'saved' ? ($this->soundUnheardSince ?? $now) : null;
 
         return [
             'switches' => ['music' => $session?->music_on === true, 'effects' => $session?->effects_on === true],
             'refusal' => $refusal,
-            'status' => match (true) {
-                $refusal !== null => null,
-                $isOnAir => 'on_air',
-                $now - $this->soundUnheardSince >= self::SOUND_LATE_SECONDS => 'late',
-                default => 'saved',
-            },
+            'status' => $status === 'saved' && $now - $this->soundUnheardSince >= self::SOUND_LATE_SECONDS ? 'late' : $status,
+            'pause' => self::SOUND_PAUSE_MS,
         ];
     }
 
@@ -1089,15 +1091,19 @@ class LiveBroadcast extends Page
 
         $this->dispatch('live-command-done', command: $action);
 
+        if ($action === 'set_sound') {
+            return true;
+        }
+
         $this->closePendingNotice();
 
-        if (! in_array($action, ['save_caption', 'set_sound'], true) && $result instanceof LiveSession && $result->isOvertaken()) {
+        if ($action !== 'save_caption' && $result instanceof LiveSession && $result->isOvertaken()) {
             Notification::make()->warning()->title(__('admin.live_broadcast.overtaken'))->send();
 
             return true;
         }
 
-        $confirmed = in_array($action, ['start', 'save_caption', 'set_sound'], true) || ! $result instanceof LiveSession || $result->isConfirmed();
+        $confirmed = in_array($action, ['start', 'save_caption'], true) || ! $result instanceof LiveSession || $result->isConfirmed();
 
         $notice = Notification::make()
             ->status(match (true) {
