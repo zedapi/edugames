@@ -412,7 +412,8 @@ it('ignores an unknown choice', function (string $query): void {
     $html = lessonPagesHtml('/uz/lessons?'.$query);
 
     expect(lessonPagesCards($html))->toBe(['ikki', 'bir'])
-        ->and(lessonPagesApplied($html))->toBe([]);
+        ->and(lessonPagesApplied($html))->toBe([])
+        ->and(lessonPagesOffered('/uz/lessons?'.$query)['grades'])->toBe([3 => '3-sinf']);
 })->with(['grade=99', 'grade=0', 'grade=-3', 'grade=02', 'grade[]=3', 'subject=xyz', 'subject[]=ona_tili', 'grade=&subject=']);
 
 it('answers a choice without lessons with the empty state', function (string $query, array $applied): void {
@@ -428,6 +429,24 @@ it('answers a choice without lessons with the empty state', function (string $qu
         ->and(lessonPagesCards($html))->toBe([])
         ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('dashboard-empty-state');
 })->with([['grade=9', ['9-sinf']], ['subject=ona_tili', ['Ona tili']], ['grade=3&subject=ona_tili', ['3-sinf', 'Ona tili']]]);
+
+it('offers the chosen grade in the picker although no lesson stands in it', function (): void {
+    ListedLesson::create('bir');
+    ListedLesson::create('ikki', grade: 11);
+    $path = '/uz/lessons?grade=9';
+
+    expect(lessonPagesOffered($path)['grades'])->toBe([3 => '3-sinf', 9 => '9-sinf', 11 => '11-sinf'])
+        ->and(array_keys(lessonPagesApplied(lessonPagesHtml($path))))->toBe(['9-sinf'])
+        ->and(lessonPagesOffered('/uz/lessons?grade=3')['grades'])->toBe([3 => '3-sinf', 11 => '11-sinf']);
+});
+
+it('hands a subject without a grade to the picker and only then', function (): void {
+    ListedLesson::create('bir');
+
+    expect(lessonPagesHtml('/uz/lessons?subject=matematika'))->toContain("waitingSubject: 'matematika'")
+        ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('waitingSubject')
+        ->and(lessonPagesHtml('/uz/lessons?grade=3&subject=matematika'))->not->toContain('waitingSubject');
+});
 
 it('keeps every address with a choice out of the index', function (string $query): void {
     foreach (['bir', 'ikki', 'uch'] as $slug) {
@@ -525,6 +544,15 @@ it('never reads the closed document for the list', function (): void {
 
     expect($lessons)->toContain("'$.art'")->toContain("'$.slides[0].art'")
         ->and(substr_count($lessons, 'document'))->toBe(2);
+});
+
+it('asks for the font of the chips together with the stylesheet of a lesson page', function (): void {
+    ListedLesson::create('bir');
+    $html = lessonPagesHtml('/uz/lessons/bir');
+
+    expect(preg_match_all('#<link rel="preload" href="[^"]+/Onest-Medium[^"/]*\.woff2" as="font" type="font/woff2" crossorigin>#', $html))->toBe(1)
+        ->and(substr_count($html, 'as="font"'))->toBe(1)
+        ->and(lessonPagesHtml('/uz/lessons'))->not->toContain('as="font"');
 });
 
 it('keeps the card whole when the picture is missing', function (): void {

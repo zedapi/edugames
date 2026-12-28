@@ -97,6 +97,8 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
     $pages['hard'] = $render('');
     $pages['hard-lesson'] = $render('/sinov-2');
     $pages['picture-gone'] = $render('/rasmsiz');
+    Lesson::query()->where('slug', 'sinov-1')->update(['summary' => str_pad("Bolalar kutubxonadagi kichik sirni o'qiydi, dalilni taxmindan ajratadi, xulosani matndagi gap bilan isbotlaydi va javobini sinfdoshiga tushuntirib beradi", 160, ' yozadi')]);
+    $pages['longest-lesson'] = $render('/sinov-1');
 
     $this->seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create(['email_verified_at' => now()]);
@@ -105,6 +107,7 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
     ListedLesson::create('qoralama', ['title' => 'Tugallanmagan sinov darsi', 'status' => Lesson::STATUS_DRAFT, 'published_at' => null], 1);
     $pages['draft'] = $render('');
     $pages['full'] = $render('/sinov-3');
+    $pages['draft-lesson'] = $render('/qoralama');
     auth()->logout();
 
     DB::table('lessons')->where('slug', '!=', 'sinov-3')->update(['status' => Lesson::STATUS_WITHDRAWN]);

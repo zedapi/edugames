@@ -112,6 +112,9 @@
         grade: @js($selectedGradeId),
         subject: @js($selectedGradeId === '' ? '' : $selectedSubjectId),
         language: @js($selectedLanguage ?? ''),
+@if ($selectedGradeId === '' && $selectedSubjectId !== '')
+        waitingSubject: @js($selectedSubjectId),
+@endif
 @if (! $allowGradeOther)
         allowGradeOther: false,
 @endif

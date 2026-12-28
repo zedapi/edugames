@@ -45,14 +45,11 @@ class LessonController extends Controller
                 'canonical' => route('lessons.index', ['locale' => $locale]),
                 ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection() ? ['robots' => 'noindex, follow'] : []),
             ],
-            'gradeOptions' => $this->grades($published),
+            'gradeOptions' => $this->grades($published, $grade),
             'subjectCatalog' => $this->subjects($published),
             'selectedGradeId' => $grade === 0 ? '' : (string) $grade,
             'selectedSubjectId' => $subject,
-            'appliedLabels' => [
-                'grade' => __('lessons.page.grade', ['number' => $grade]),
-                'subject' => $subject === '' ? '' : __('lessons.page.subjects.'.$subject),
-            ],
+            'appliedLabels' => $subject === '' ? [] : ['subject' => __('lessons.page.subjects.'.$subject)],
             'lessons' => $this->mostOpened($shown, $opens),
             'opens' => $opens,
             'openSlides' => $access->hasFull($request->user()) ? null : $access->openSlides(),
@@ -130,9 +127,9 @@ class LessonController extends Controller
      * @param  list<LessonCard>  $published
      * @return list<array{id: int, name: string}>
      */
-    private function grades(array $published): array
+    private function grades(array $published, int $chosen): array
     {
-        $numbers = array_unique(array_column($published, 'grade'));
+        $numbers = array_unique(array_filter([...array_column($published, 'grade'), $chosen]));
         sort($numbers);
 
         return array_map(fn (int $number): array => [
