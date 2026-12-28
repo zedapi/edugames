@@ -127,6 +127,11 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     zoomMaxPercent: 130,
     zoomAbsoluteMaxPercent: 130,
     zoomStepPercent: 5,
+    zoomChosen: false,
+    fittedWindow: "",
+    fittedWidth: 0,
+    matchQuestionShown: false,
+    fittedPhase: "",
     volumePercent: 50,
     volumeMinPercent: 0,
     volumeMaxPercent: 100,
@@ -1024,16 +1029,65 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     }
   }
 
+  function measureRoomStage() {
+    var feedbackRow =
+      getYouSide() === "spectator" ? els.spectatorFeedbackRow : null;
+    var addRow = !!feedbackRow && feedbackRow.classList.contains("hidden");
+    if (addRow) {
+      els.spectatorFeedbackTag.textContent = "\u00a0";
+      feedbackRow.classList.remove("hidden");
+    }
+    var size = {
+      width: els.roomStage.offsetWidth || 0,
+      height: els.roomStage.offsetHeight || 0,
+    };
+    if (addRow) {
+      els.spectatorFeedbackTag.textContent = "";
+      feedbackRow.classList.add("hidden");
+    }
+    return size;
+  }
+
+  function isSidewaysPhone() {
+    return window.matchMedia("(orientation: landscape) and (max-height: 500px)")
+      .matches;
+  }
+
+  function measureDockSpace() {
+    if (!els.viewControls) return 0;
+    var bottom = state.viewControlsPosition
+      ? 12
+      : parseFloat(window.getComputedStyle(els.viewControls).bottom) || 12;
+    return Math.ceil(els.viewControls.offsetHeight + bottom + 4);
+  }
+
+  function isPinched() {
+    return !!window.visualViewport && window.visualViewport.scale > 1.01;
+  }
+
+  function getWindowSize() {
+    var viewport = window.visualViewport;
+    if (!viewport) {
+      return { width: window.innerWidth, height: window.innerHeight };
+    }
+    if (!isPinched()) return { width: viewport.width, height: viewport.height };
+    return {
+      width: Math.round(viewport.width * viewport.scale),
+      height: Math.round(viewport.height * viewport.scale),
+    };
+  }
+
   function calculateRoomZoomCap() {
     if (!els.roomStage || !els.roomShell) return state.zoomAbsoluteMaxPercent;
 
-    var baseWidth = els.roomStage.offsetWidth || 0;
-    var baseHeight = els.roomStage.offsetHeight || 0;
+    var stageSize = measureRoomStage();
+    var baseWidth = stageSize.width;
+    var baseHeight = stageSize.height;
     if (!baseWidth || !baseHeight) return state.zoomAbsoluteMaxPercent;
 
-    var viewport = window.visualViewport;
-    var viewportWidth = viewport ? viewport.width : window.innerWidth;
-    var viewportHeight = viewport ? viewport.height : window.innerHeight;
+    var windowSize = getWindowSize();
+    var viewportWidth = windowSize.width;
+    var viewportHeight = windowSize.height;
     var shellStyles = window.getComputedStyle(els.roomShell);
     var availableWidth = Math.max(
       1,
@@ -1045,10 +1099,15 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       ),
     );
     var shellTop = Math.max(0, els.roomShell.getBoundingClientRect().top);
-    var availableHeight = Math.max(1, viewportHeight - shellTop - 16);
+    var takenHeight =
+      window.innerHeight > window.innerWidth
+        ? parseFloat(shellStyles.paddingTop || "0") +
+          parseFloat(shellStyles.paddingBottom || "0")
+        : 16;
+    var availableHeight = Math.max(1, viewportHeight - shellTop - takenHeight);
     var fitScale = Math.min(
       availableWidth / baseWidth,
-      availableHeight / baseHeight,
+      isSidewaysPhone() ? 1 : availableHeight / baseHeight,
       state.zoomAbsoluteMaxPercent / 100,
     );
 
@@ -1094,6 +1153,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var effectiveMin = Math.min(state.zoomMinPercent, state.zoomMaxPercent);
     var next = clamp(percent, effectiveMin, state.zoomMaxPercent);
     state.zoomPreferredPercent = next;
+    state.zoomChosen = next < state.zoomMaxPercent;
     applyRoomZoom();
     updateZoomControls();
     writeViewSettingsPatch({ zoomPercent: state.zoomPercent });
@@ -1104,10 +1164,91 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
   }
 
   function fitRoomZoomToViewport() {
+    if (state.zoomChosen) {
+      state.zoomMaxPercent = calculateRoomZoomCap();
+      updateZoomControls();
+      return;
+    }
     state.zoomPreferredPercent = calculateRoomZoomCap();
     applyRoomZoom();
     updateZoomControls();
     writeViewSettingsPatch({ zoomPercent: state.zoomPercent });
+  }
+
+  function isRoomShown() {
+    return !!els.roomShell && !els.roomShell.classList.contains("hidden");
+  }
+
+  function fitRoomToWindow() {
+    autoSizeQuestionContent();
+    if (!isRoomShown()) return;
+    syncRoomLayoutMetrics();
+    fitRoomZoomToViewport();
+  }
+
+  function fitRoomToPhase() {
+    var status = state.roomState ? state.roomState.status : "";
+    var phase = [status, hasGuest(), state.questionExhausted].join();
+    if (broadcast || state.fittedPhase === phase) {
+      autoSizeQuestionContent();
+      return;
+    }
+    state.fittedPhase = phase;
+    fitRoomToWindow();
+  }
+
+  function rememberWindow() {
+    state.fittedWindow = describeWindow();
+    state.fittedWidth = window.innerWidth;
+  }
+
+  function refitRoomToNewWindow() {
+    var turned = state.fittedWidth !== window.innerWidth;
+    state.zoomChosen = false;
+    rememberWindow();
+    fitRoomToWindow();
+    finishRoomTransitions();
+    fitRoomToWindow();
+    if (turned) placeRoomInWindow();
+  }
+
+  function getRoomScroller() {
+    return document.fullscreenElement || els.roomShell.closest(".app-shell-main");
+  }
+
+  function placeRoomInWindow() {
+    if (!isRoomShown()) return;
+    if (state.matchQuestionShown && isSidewaysPhone()) {
+      showQuestionCard();
+      return;
+    }
+    var scroller = getRoomScroller();
+    if (scroller) scroller.scrollTop = 0;
+  }
+
+  function showQuestionCard() {
+    if (!els.questionCard || !isSidewaysPhone()) return;
+    els.questionCard.scrollIntoView({ block: "start" });
+    var scroller = getRoomScroller();
+    var covered =
+      els.answersGrid.getBoundingClientRect().bottom + 8 - window.innerHeight;
+    var spare = els.questionText.getBoundingClientRect().top - 8;
+    if (scroller && covered > 0 && spare > 0) {
+      scroller.scrollTop += Math.min(covered, spare);
+    }
+  }
+
+  function finishRoomTransitions() {
+    if (!els.roomStage || typeof els.roomStage.getAnimations !== "function") return;
+    els.roomStage.getAnimations({ subtree: true }).forEach(function (animation) {
+      if (animation.transitionProperty) animation.finish();
+    });
+  }
+
+  function describeWindow() {
+    return isMobileViewport()
+      ? String(window.innerWidth)
+      : window.innerWidth + "x" + window.innerHeight;
   }
 
   function scheduleRoomFitZoom() {
@@ -1152,7 +1293,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       requestAutoFullscreen();
     };
     state.fullscreenGestureHandler = handler;
-    document.addEventListener("pointerdown", handler, true);
+    document.addEventListener("click", handler);
     document.addEventListener("keydown", handler, true);
   }
 
@@ -1160,7 +1301,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var handler = state.fullscreenGestureHandler;
     if (!handler) return;
     state.fullscreenGestureHandler = null;
-    document.removeEventListener("pointerdown", handler, true);
+    document.removeEventListener("click", handler);
     document.removeEventListener("keydown", handler, true);
   }
 
@@ -1523,7 +1664,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       return;
     }
 
-    var metrics = getViewControlsViewportMetrics();
+    var metrics = getWindowSize();
     var safe = getSafeAreaInsets();
     var topbarHeight = Math.round(els.roomTopbar ? els.roomTopbar.offsetHeight || 0 : 0);
     var scoreboardHeight = Math.round(
@@ -1546,10 +1687,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     );
     var visibleShellHeight = Math.max(
       0,
-      Math.min(
-        Math.round(shellRect.height || 0) || viewportHeight,
-        viewportHeight - shellTopOffset - safe.bottom,
-      ),
+      viewportHeight - shellTopOffset - safe.bottom,
     );
     var minHeight =
       viewportWidth < 576
@@ -1583,6 +1721,9 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       "--match-panels-height-dynamic",
       String(resolvedHeight) + "px",
     );
+    if (!broadcast && !winnerWindow?.isOpen) {
+      root.style.setProperty("--room-dock-space", measureDockSpace() + "px");
+    }
   }
 
   function scheduleRoomLayoutSync() {
@@ -2075,18 +2216,36 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       }
     });
     document.addEventListener("fullscreenchange", function () {
-      applyRoomZoom();
-      updateZoomControls();
+      refitRoomToNewWindow();
+      scheduleRoomFitZoom();
+      placeRoomInWindow();
       updateViewControlsAnchor();
       scheduleRoomLayoutSync();
     });
+    rememberWindow();
     var handleViewportChange = function () {
-      applyRoomZoom();
-      updateZoomControls();
+      if (!isPinched()) {
+        if (state.fittedWindow !== describeWindow()) {
+          refitRoomToNewWindow();
+        } else if (!state.zoomChosen) {
+          fitRoomToWindow();
+        }
+      }
       updateViewControlsAnchor();
       syncInlineMenusPlacement();
       scheduleRoomLayoutSync();
     };
+    if (els.questionImage) {
+      els.questionImage.addEventListener("load", fitRoomToWindow);
+      els.questionImage.addEventListener("error", function () {
+        if (!els.questionImage.hasAttribute("src")) return;
+        els.questionImage.classList.add("hidden");
+        if (els.questionImageUnavailable) {
+          els.questionImageUnavailable.classList.remove("hidden");
+        }
+        fitRoomToWindow();
+      });
+    }
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("orientationchange", handleViewportChange);
     if (window.visualViewport) {
@@ -3970,6 +4129,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
   }
 
   function showRoom() {
+    var entering = !isRoomShown();
     setRoomFocusMode(true);
     unsubscribeLobby();
     if (els.lobbyShell) els.lobbyShell.classList.add("hidden");
@@ -3990,7 +4150,12 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     // Auto-fit the stage to the viewport on room entry (create or join) so the
     // room is centered and sized to the largest zoom that fits — no manual
     // zooming, no content drifting to one side.
-    scheduleRoomFitZoom();
+    if (entering) {
+      state.fittedPhase = "";
+      state.zoomChosen = false;
+      state.matchQuestionShown = false;
+      scheduleRoomFitZoom();
+    }
   }
 
   function showBroadcastRoom() {
@@ -4334,7 +4499,13 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     else if (longestAnswer > 78) buttonMinHeight = 98;
     else if (longestAnswer > 42) buttonMinHeight = 88;
 
-    if (vpWidth < 768) {
+    if (
+      vpWidth >= 768 &&
+      els.questionImage &&
+      !els.questionImage.classList.contains("hidden")
+    ) {
+      buttonMinHeight = vpWidth > window.innerHeight ? 58 : 78;
+    } else if (vpWidth < 768) {
       buttonMinHeight = Math.max(74, buttonMinHeight - 8);
     }
 
@@ -4493,6 +4664,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     clearQuestionSyncTimer();
     showWaitingState("Savollar tugadi");
     setResultTag("Savollar tugadi", "pending");
+    fitRoomToPhase();
   }
 
   function updateRoomActions() {
@@ -5450,6 +5622,20 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     renderSpectatorViewForSide(getPreferredSpectatorSide(""));
   }
 
+  function isQuestionDrawn(entry) {
+    var drawn = state.currentQuestion;
+    return (
+      !broadcast &&
+      !!drawn &&
+      ["side", "seq", "question", "imageUrl", "imageUnavailable"].every(
+        function (key) {
+          return drawn[key] === entry[key];
+        },
+      ) &&
+      drawn.options.join("\n") === entry.options.join("\n")
+    );
+  }
+
   function renderSpectatorViewForSide(side) {
     var safeSide = normalizeQuestionSide(side);
     if (!safeSide) {
@@ -5469,15 +5655,21 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       return;
     }
 
-    renderQuestion({
-      side: entry.side,
-      seq: entry.seq,
-      question: entry.question,
-      options: entry.options,
-      imageUrl: entry.imageUrl,
-      imageUnavailable: entry.imageUnavailable,
-      playerName: entry.playerName,
-    });
+    if (isQuestionDrawn(entry)) {
+      els.answersGrid.querySelectorAll(".answer-btn").forEach(function (btn) {
+        btn.classList.remove("correct", "wrong");
+      });
+    } else {
+      renderQuestion({
+        side: entry.side,
+        seq: entry.seq,
+        question: entry.question,
+        options: entry.options,
+        imageUrl: entry.imageUrl,
+        imageUnavailable: entry.imageUnavailable,
+        playerName: entry.playerName,
+      });
+    }
 
     if (!entry.answered) {
       if (!shouldKeepSpectatorResultTag()) {
@@ -5544,13 +5736,12 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       return;
     }
 
-    renderQuestion(payload);
-    if (getYouSide() === "spectator") {
-      if (!shouldKeepSpectatorResultTag()) {
-        setSpectatorResultTag("", "neutral", 0);
-      }
-    } else {
+    if (getYouSide() !== "spectator") {
       setResultTag("Javobni tanlang", "neutral");
+    }
+    renderQuestion(payload);
+    if (getYouSide() === "spectator" && !shouldKeepSpectatorResultTag()) {
+      setSpectatorResultTag("", "neutral", 0);
     }
   }
 
@@ -5567,13 +5758,12 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       return;
     }
 
-    renderQuestion(payload);
-    if (getYouSide() === "spectator") {
-      if (!shouldKeepSpectatorResultTag()) {
-        setSpectatorResultTag("", "neutral", 0);
-      }
-    } else {
+    if (getYouSide() !== "spectator") {
       setResultTag("Javobni tanlang", "neutral");
+    }
+    renderQuestion(payload);
+    if (getYouSide() === "spectator" && !shouldKeepSpectatorResultTag()) {
+      setSpectatorResultTag("", "neutral", 0);
     }
   }
 
@@ -5602,11 +5792,12 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       } else {
         showWaitingState("O'yin boshlanishini kuting...");
       }
-      autoSizeQuestionContent();
+      fitRoomToPhase();
       scheduleRoomLayoutSync();
       return;
     }
 
+    state.fittedPhase = "question";
     hideWaitingState();
     var imageUrl = String(state.currentQuestion.imageUrl || "").trim();
     if (els.questionImage) {
@@ -5658,10 +5849,14 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
     syncAnswerButtonsAvailability();
 
-    if (typeof window.requestAnimationFrame === "function") {
+    if (broadcast) {
       window.requestAnimationFrame(autoSizeQuestionContent);
     } else {
-      autoSizeQuestionContent();
+      fitRoomToWindow();
+      if (!state.matchQuestionShown && isRoomShown()) {
+        state.matchQuestionShown = true;
+        showQuestionCard();
+      }
     }
     scheduleRoomLayoutSync();
   }
@@ -5761,7 +5956,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     if (nextStatus === "active" && prevStatus !== "active") {
       playSoundEffect("intro");
       ensureBackgroundMusicPlayback();
-      scheduleRoomFitZoom();
+      if (prevStatus !== "paused") state.matchQuestionShown = false;
       if (side !== "spectator") {
         requestAutoFullscreen();
         armPlayerFullscreenGesture();
@@ -5775,6 +5970,12 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     if (broadcast) {
       showBroadcastRoom();
     } else if (room && room.code) {
+      if (els.roomShell) {
+        els.roomShell.classList.toggle(
+          "is-playing",
+          nextStatus !== "waiting" && nextStatus !== "ready",
+        );
+      }
       setRoomCode(room.code);
       showRoom();
     }
@@ -5859,7 +6060,11 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     if (!state.currentQuestion) {
       renderQuestion(null);
     } else {
-      autoSizeQuestionContent();
+      if (broadcast || nextStatus === prevStatus) {
+        autoSizeQuestionContent();
+      } else {
+        fitRoomToWindow();
+      }
       syncAnswerButtonsAvailability();
     }
 
