@@ -42,7 +42,7 @@ const publicPage = (locale) => {
     return readFileSync(path.join(publicPages, `online.${locale}.html`), 'utf8');
 };
 
-function scriptedRelay({ side, status, names, scores, winner, finishReason, visibility, view, viewKey, roomKey }) {
+function scriptedRelay({ side, mode, status, names, scores, winner, finishReason, visibility, view, viewKey, roomKey }) {
     if (view) {
         localStorage.setItem(viewKey, JSON.stringify(view));
     }
@@ -55,7 +55,7 @@ function scriptedRelay({ side, status, names, scores, winner, finishReason, visi
     const sent = [];
     const room = {
         code: '123456',
-        mode: 'math',
+        mode,
         status,
         visibility,
         winner,
@@ -165,17 +165,42 @@ function scriptedRelay({ side, status, names, scores, winner, finishReason, visi
             push('disconnect', 'transport close');
             socket.connect();
         },
+        put(question) {
+            seq += 1;
+
+            if (side === 'spectator') {
+                const entry = { side: 'host', seq, playerName: names[0], answered: false, ...question };
+                Object.assign(room, { spectatorQuestion: entry, spectatorQuestions: { activeSide: 'host', host: entry, guest: null } });
+                push('game:question:spectator', structuredClone(entry));
+            } else {
+                push('game:question', { side, seq, ...question });
+            }
+        },
+        answer(selectedIndex) {
+            if (side === 'spectator') {
+                Object.assign(room.spectatorQuestion, { answered: true, selectedIndex, correctIndex: 1, isCorrect: selectedIndex === 1 });
+                push('game:answer:spectator', structuredClone(room.spectatorQuestion));
+            } else {
+                push('game:answer:self', { side, seq, selectedIndex, correctIndex: 1, isCorrect: selectedIndex === 1 });
+            }
+        },
         tick: (remainingSec) => push('game:tick', { remainingSec }),
         send(change = {}) {
             Object.assign(room.players.guest, change.guest);
             room.spectatorCount = change.spectatorCount ?? room.spectatorCount;
+            room.status = change.status ?? room.status;
+
+            if (change.question === null) {
+                Object.assign(room, { spectatorQuestion: null, spectatorQuestions: { activeSide: '', host: null, guest: null } });
+            }
+
             push('room:state', state());
         },
     };
 }
 
-export async function openRoom(page, { side = 'host', status = 'ready', names = ['Anvar', 'Malika'], scores = [0, 0], winner = '', finishReason = '', isPublic = false, view = null, ...options } = {}) {
-    await page.addInitScript(scriptedRelay, { side, status, names, scores, winner, finishReason, visibility: isPublic ? 'public' : 'private', view, viewKey: VIEW_KEY, roomKey: ROOM_KEY });
+export async function openRoom(page, { side = 'host', mode = 'math', status = 'ready', names = ['Anvar', 'Malika'], scores = [0, 0], winner = '', finishReason = '', isPublic = false, view = null, ...options } = {}) {
+    await page.addInitScript(scriptedRelay, { side, mode, status, names, scores, winner, finishReason, visibility: isPublic ? 'public' : 'private', view, viewKey: VIEW_KEY, roomKey: ROOM_KEY });
     const opened = await openGame(page, { game: 'online', ...(isPublic && { edit: () => publicPage(options.locale) }), ...options });
     await page.locator('#viewControls').waitFor();
 
