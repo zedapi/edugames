@@ -47,6 +47,7 @@ const {
   PROTOCOL,
 } = require("./lib/online-match/rules.cjs");
 const { refusal } = require("./lib/online-match/codes.cjs");
+const { buildQuestionPayload } = require("./lib/online-match/payload.cjs");
 const { holdFor } = require("./lib/online-match/wait.cjs");
 const { leadOf, ropeOf, ropeEnding, isDecided, winnerFor } = require("./lib/online-match/endings.cjs");
 const clock = require("./lib/online-match/clock.cjs");
@@ -2580,49 +2581,6 @@ function buildMathSubjectName(operations, difficulty) {
   );
 }
 
-function buildQuestionPayload(question, seq) {
-  var options = question.options.slice();
-  var isCompareQuestion =
-    options.length === 3 &&
-    options.indexOf("<") !== -1 &&
-    options.indexOf("=") !== -1 &&
-    options.indexOf(">") !== -1;
-  if (options.indexOf(question.correct) === -1) {
-    options.unshift(question.correct);
-  }
-
-  if (options.length > 4) {
-    var rest = options.filter(function (item) {
-      return item !== question.correct;
-    });
-    shuffleInPlace(rest);
-    options = [question.correct].concat(rest.slice(0, 3));
-  }
-
-  options = Array.from(new Set(options));
-  if (isCompareQuestion) {
-    options = ["<", "=", ">"];
-  } else {
-    shuffleInPlace(options);
-  }
-
-  var correctIndex = options.indexOf(question.correct);
-  if (correctIndex < 0) {
-    options[0] = question.correct;
-    correctIndex = 0;
-  }
-
-  return {
-    seq: seq,
-    qid: question.id,
-    question: question.text,
-    options: options,
-    correctIndex: correctIndex,
-    imageUrl: String(question.imageUrl || "").trim(),
-    imageUnavailable: Boolean(question.imageUnavailable),
-  };
-}
-
 function scheduleRoomCleanup(room) {
   setRoomTimer(room, "cleanup", cfg.resultTtlSeconds * 1000, function () {
     var liveRoom = room;
@@ -3037,7 +2995,7 @@ function issueNextQuestion(room, side) {
   player.queueIndex += 1;
   player.seq += 1;
   player.asked.push(sourceQuestion);
-  deliverQuestion(room, side, buildQuestionPayload(sourceQuestion, player.seq));
+  deliverQuestion(room, side, buildQuestionPayload(sourceQuestion, player.seq, shuffleInPlace));
 }
 
 function generateTiebreakQuestion(room) {
@@ -3068,7 +3026,7 @@ function startTiebreak(room) {
   });
   host.asked.push(source);
   guest.asked.push(source);
-  room.tiebreakQuestion = buildQuestionPayload(source, 0);
+  room.tiebreakQuestion = buildQuestionPayload(source, 0, shuffleInPlace);
 
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];

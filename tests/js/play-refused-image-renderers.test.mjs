@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
@@ -428,19 +429,8 @@ describe('the online tug room question', () => {
 });
 
 describe('the online tug relay', () => {
-    const slice = block(
-        'realtime/online-game-server.cjs',
-        'function buildQuestionPayload(question, seq) {',
-        '\nfunction allQuestionsExhausted(room) {',
-    );
-
-    const build = (question) => {
-        const context = { Math, shuffleInPlace: () => {} };
-
-        vm.runInNewContext(slice, context);
-
-        return context.buildQuestionPayload({ options: ['1', '2', '3', '4'], correct: '1', ...question }, 1);
-    };
+    const { buildQuestionPayload } = createRequire(import.meta.url)('../../realtime/lib/online-match/payload.cjs');
+    const build = (question) => buildQuestionPayload({ options: ['1', '2', '3', '4'], correct: '1', ...question }, 1, () => {});
 
     it('carries the flag the question row set', () => {
         assert.equal(build({ imageUnavailable: true }).imageUnavailable, true);
