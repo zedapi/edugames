@@ -33,10 +33,10 @@
                             {{ $start['label'] }}
                         </a>
                         @if ($second !== null)
-                            <a href="{{ $second['url'] }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5 dark:focus-visible:ring-brand-300">
+                            <x-section-page.outlined :href="$second['url']">
                                 <x-menu.icon :name="$second['icon']" class="h-4 w-4" aria-hidden="true" />
                                 {{ $second['label'] }}
-                            </a>
+                            </x-section-page.outlined>
                         @endif
                     </div>
                 </div>
