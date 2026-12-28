@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { withHarness, finished, playToTheEnd, results, RESULT_INSERT } = require("./server-finished.cjs");
+const { withHarness, finished, forfeitRematch, pass, thirdAttemptHeld, results, RESULT_INSERT } = require("./server-finished.cjs");
 
 function gate(failures = 0) {
   const state = { held: false, left: failures, attempts: 0 };
@@ -27,8 +27,7 @@ function gate(failures = 0) {
 
 async function twoMatches(harness, first) {
   const match = await finished(harness);
-  await match.rematch();
-  await playToTheEnd(harness, match);
+  await forfeitRematch(harness, match);
   return match;
 }
 
@@ -96,13 +95,12 @@ test("a failed write is tried after 5 s and after 30 s and a success leaves no d
 });
 
 test("the clean-up waits for a running write", () => {
-  const db = gate();
-  db.held = true;
-  return withHarness({ db: db.db, health: true }, async (harness) => {
+  const db = thirdAttemptHeld();
+  return withHarness({ db: db.db, health: true, env: { GAME_ONLINE_RESULT_TTL_SECONDS: "40" } }, async (harness) => {
     harness.makeLogDirectory();
     const match = await finished(harness);
-    harness.elapse(400000);
-    await harness.settle();
+    for (const ms of [5000, 30000, 4500]) await pass(harness, ms);
+    assert.equal(db.attempts, 3);
     assert.equal((await match.clients.host.call("room:sync", {})).ok, true);
     db.release();
     await harness.settle();
@@ -116,8 +114,8 @@ test("the clean-up gives up a write that waits for its next try, once", () => {
   return withHarness({ db: db.db, env: { GAME_ONLINE_RESULT_TTL_SECONDS: "30" } }, async (harness) => {
     harness.makeLogDirectory();
     await finished(harness);
-    harness.elapse(60000);
-    await harness.settle();
+    await pass(harness, 5000);
+    await pass(harness, 30000);
     harness.raise("uncaughtException", new Error("after"));
     assert.equal(db.attempts, 2);
     assert.equal(harness.unsavedResults().length, 1);

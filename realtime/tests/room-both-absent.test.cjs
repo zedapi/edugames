@@ -217,6 +217,7 @@ for (const first of ["host", "guest"]) {
       match.pass(10);
       assert.equal((await match.call(first, "room:leave")).ok, true);
       assertWonBy(match, second, "forfeit");
+      await harness.settle();
       match.pass(60);
       assertWonBy(match, second, "forfeit");
       await harness.settle();

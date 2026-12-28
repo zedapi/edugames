@@ -46,6 +46,7 @@ function loadGameServer(options = {}) {
   let handshakeHandler = null;
   let socketSeq = 0;
 
+  const connections = { released: 0, destroyed: 0 };
   const connection = {
     async execute(sql, params) {
       const answer = options.db ? await options.db(sql, params || []) : undefined;
@@ -58,7 +59,12 @@ function loadGameServer(options = {}) {
     async beginTransaction() {},
     async commit() {},
     async rollback() {},
-    release() {},
+    release() {
+      connections.released += 1;
+    },
+    destroy() {
+      connections.destroyed += 1;
+    },
   };
 
   const pool = {
@@ -72,7 +78,7 @@ function loadGameServer(options = {}) {
     },
     async getConnection() {
       if (options.connectionFails) throw new Error("connection refused");
-      return connection;
+      return options.connection ? options.connection() : connection;
     },
     async end() {},
   };
@@ -304,6 +310,7 @@ function loadGameServer(options = {}) {
 
   return {
     clock,
+    connections,
     logs,
     emitted,
     exits,
