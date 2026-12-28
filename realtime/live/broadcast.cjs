@@ -8,9 +8,11 @@ const { PAGE_SILENT_MS } = require("./stage-rig.cjs");
 const POLL_MS = 1000;
 const REPORT_MS = 2000;
 const CONTROL_WAIT_MS = 500;
+const SHOW_PAGE = "/show/";
 
 function createBroadcast(options) {
   const { client, config, control, director, log, mono, now, pump, rig, room, startEncoder, forgetPreview, wait } = options;
+  const player = options.player || null;
   const startedAt = now();
   let encoder = null;
   let session = null;
@@ -97,11 +99,34 @@ function createBroadcast(options) {
     const open = !state.final && state.sessionId !== null;
     const inRoom = state.source === "room";
     const order = open && inRoom && state.phase !== "stopping" && rig.idle();
-    rig.want(open && !inRoom && room.idle());
+    rig.want(open && !inRoom && room.idle(), state.source === "show" ? SHOW_PAGE : "/");
     const sound = { revision: state.revision, ...state.sound };
     room.want(order ? { ...state.room, sound, sessionId: state.sessionId, locale: state.locale } : null);
     rig.step();
     room.step();
+  }
+
+  function stepShow() {
+    const state = control.view();
+    if (!player || state.source !== "show" || state.final) return;
+    try {
+      player.follow(state);
+    } catch (error) {
+      log.event("show_failed", { reason: error.message });
+      control.fail("source_unsupported");
+      return;
+    }
+    control.showEnds(player.endsAt());
+    if (player.finalPassed()) reportedAt = null;
+  }
+
+  function stageState() {
+    const state = view();
+    const at = now();
+    if (state.source !== "show") return director.state(state, at);
+    const scene = player && !state.final ? player.scene(state.sessionId, at) : null;
+    if (!scene) return director.state({ ...state, scene: "idle" }, at);
+    return { v: 2, generation: state.generation, tick: at % 2 ** 32, revision: state.pictureRevision, locale: state.locale, ...scene };
   }
 
   function answer(status, applied, record) {
@@ -132,6 +157,7 @@ function createBroadcast(options) {
       restarts: state.restarts,
       room: state.source === "room" ? room.report() || { choice: state.room.choice, state: "empty" } : null,
       supervisor_started_at: startedAt,
+      ...(state.source === "show" ? { show: { plan: player ? player.plan(state) : null } } : {}),
     };
   }
 
@@ -149,13 +175,15 @@ function createBroadcast(options) {
 
   return {
     view,
-    stageState: () => director.state(view(), now()),
+    stageState,
+    effectsAt: (tick) => (player ? player.effectsAt(tick) : []),
     noteWritten(record) {
       if (record.end) control.endShown();
     },
     step() {
       if (!options.hasCard) control.fail("card_unavailable");
       if (!polling && (polledAt === null || mono() - polledAt >= POLL_MS)) poll();
+      stepShow();
       const state = view();
       if (state.sessionId !== session) {
         session = state.sessionId;

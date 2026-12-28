@@ -29,10 +29,14 @@ function isAlive(code, view, now) {
   return code.generation === (view.generation & 0xffff) && isFresh(code, now);
 }
 
+function pictureOf(view) {
+  return view.pictureRevision ?? view.revision;
+}
+
 function mayShow(code, view, now) {
   if (view.source === "room") return view.mode === "room" && ROOM_SCENES.includes(code.scene) && isAlive(code, view, now);
   if (view.mode === "end" ? code.scene !== END_SCENE : view.mode !== "game") return false;
-  if (code.revision !== (view.revision & 0xffff)) return false;
+  if (code.revision !== (pictureOf(view) & 0xffff)) return false;
   return isAlive(code, view, now);
 }
 
@@ -43,6 +47,7 @@ function createFramePump(options) {
   const tape = options.tape || NO_TAPE;
   const waiting = options.waiting || {};
   const onHold = options.onHold || (() => {});
+  const effectsAt = options.effectsAt || (() => []);
   let held = null;
   let following = [];
   let output = null;
@@ -151,7 +156,7 @@ function createFramePump(options) {
   function choose() {
     const state = view();
     const inRoom = state.source === "room";
-    const order = state.mode + ":" + (inRoom ? state.room.choice : state.revision);
+    const order = state.mode + ":" + (inRoom ? state.room.choice : pictureOf(state));
     const allowed = held !== null && mayShow(held.code, state, now()) && (!inRoom || sound.fresh());
     const kept = keepsCard(state, order, allowed);
     if (allowed) seenOrder = order;
@@ -160,10 +165,11 @@ function createFramePump(options) {
     else missing = { since: missing ? missing.since : mono(), until: mono() };
     if (gameOrder) {
       const end = !inRoom && held.code.scene === END_SCENE;
-      const page = { audible: inRoom, music: null, heard: (inRoom && state.heard) || null };
-      return { ...page, shown: "game", revision: state.revision, end, slot: held.slot, bytes: held.slot.bytes };
+      const inShow = state.source === "show";
+      const page = { audible: inRoom, music: inShow ? state.sound : null, heard: (inRoom && state.heard) || null };
+      return { ...page, tick: inShow && !end ? held.code.tick : null, shown: "game", revision: state.revision, end, slot: held.slot, bytes: held.slot.bytes };
     }
-    const plain = { revision: state.revision, end: false, audible: false, music: null, heard: null, slot: null };
+    const plain = { revision: state.revision, end: false, audible: false, music: null, heard: null, tick: null, slot: null };
     if (state.mode === "room") {
       return { ...plain, shown: "waiting", music: state.resting ? state.sound : null, bytes: waiting[state.locale] || card };
     }
@@ -192,7 +198,7 @@ function createFramePump(options) {
     const sequence = accounted;
     busy = true;
     const voice = sound.take(choice.audible, Math.max(0, owed()));
-    tape.mix(voice, choice.music, choice.shown === "card");
+    tape.mix(voice, choice.music, choice.shown === "card", choice.tick === null ? [] : effectsAt(choice.tick));
     const audible = choice.music ? tape.heard() : choice.heard;
     const done = (error) => {
       if (choice.slot) pool.release(choice.slot);

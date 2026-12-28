@@ -24,9 +24,11 @@ const { createRelay } = require("./rtmps-relay.cjs");
 const { createRoomRig } = require("./room-rig.cjs");
 const { createSessionControl } = require("./session-control.cjs");
 const { createSoundQueue } = require("./sound-queue.cjs");
+const { createShowPlayer } = require("./show-player.cjs");
+const { loadShow } = require("./show/index.cjs");
 const { createStageRig } = require("./stage-rig.cjs");
 const { createStateServer } = require("./state-server.cjs");
-const { createTape, loadTrack } = require("./tape.cjs");
+const { createTape, loadEffects, loadTrack } = require("./tape.cjs");
 
 const LOOPBACK = "127.0.0.1";
 const POOL_FRAMES = 6;
@@ -67,6 +69,18 @@ function readScript(directory, name) {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }
 
+function openShow({ directory, stageDir, log }) {
+  try {
+    if (!fs.existsSync(path.join(stageDir, "show", "index.html"))) throw new Error("the show has no page");
+    const show = loadShow(directory);
+    if (!show.locales().length) throw new Error("the show has no questions");
+    return show;
+  } catch (error) {
+    log.event("show_unavailable", { reason: error.message });
+    return null;
+  }
+}
+
 function outputFile(target, attempt) {
   return target.kind === "file" && attempt > 1 ? { ...target, path: target.path + "." + attempt } : target;
 }
@@ -99,11 +113,17 @@ async function startSupervisor(options) {
     return null;
   });
   const stageDir = options.stageDir || path.join(__dirname, "stage");
+  const show = openShow({ directory: options.showDir, stageDir, log });
+  const showLocales = show ? show.locales() : [];
+  let clips = {};
+  if (show) {
+    loadEffects({ spawn, directory: options.effectsDir || path.join(__dirname, "sound"), log }).then((loaded) => (clips = loaded));
+  }
   const sound = createSoundQueue({ mono });
   const counter = { generation: 0 };
   const game = createGameClient({ now, port: config.gamePort, secret: config.secret });
   const preview = createPreview({ file: previewFile, fs, log, mono, spawn });
-  const control = createSessionControl({ now, mono });
+  const control = createSessionControl({ now, mono, offersShow: (locale) => showLocales.includes(locale) });
   const pool = createFramePool(POOL_FRAMES);
   let broadcast = null;
   const pump = createFramePump({
@@ -115,6 +135,7 @@ async function startSupervisor(options) {
     now,
     mono,
     view: () => broadcast.view(),
+    effectsAt: (tick) => broadcast.effectsAt(tick).flatMap((name) => clips[name] || []),
     onHold: createHoldLog({ log, mono }),
     onWritten: (record) => {
       broadcast.noteWritten(record);
@@ -129,7 +150,7 @@ async function startSupervisor(options) {
   const commands = createControlServer({
     now,
     secret: config.secret,
-    state: async () => ({ sound: SOUND_TOOLS.every(hasTool), game: await game.answers(), sound_switches: true }),
+    state: async () => ({ sound: SOUND_TOOLS.every(hasTool), game: await game.answers(), sound_switches: true, show: showLocales }),
     control: (command) => broadcast.control(command),
     health: () => broadcast.health(),
     preview: () => (broadcast.encoder() ? fs.promises.readFile(previewFile).catch(() => null) : null),
@@ -156,6 +177,7 @@ async function startSupervisor(options) {
     config,
     control,
     director: createDirector({ mono, createMatch: createDemoMatch }),
+    player: show ? createShowPlayer({ show, now, log }) : null,
     hasCard: card !== null,
     log,
     mono,
