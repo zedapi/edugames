@@ -153,7 +153,7 @@ test("a changed name ends the subscription before the name is sent", async (t) =
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
   assert.equal(live.connected, true);
 
-  await game.join(await game.player({ uid: 9, session: 2 }), code, "Yangi ism");
+  await game.join(await game.player({ uid: 9, session: 1 }), code, "Yangi ism");
   await closedWith(live, "people_changed");
   assert.equal(live.frames.join("").includes("Yangi ism"), false);
   const renamed = await game.onAir(code, { choice: 2 });
@@ -248,7 +248,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   assert.equal(live.last("room:state").status, "finished");
   await beats(live);
 
-  assert.equal((await back.ask("room:rematch")).ok, true);
+  assert.equal((await back.ask("room:rematch:offer")).ok, true);
+  assert.equal((await guest.ask("room:rematch:accept")).ok, true);
   await until(() => live.last("room:state").status === "active", "the rematch");
   await win(back);
   await until(() => live.of("game:ended").length === 2, "the second end");

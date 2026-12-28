@@ -78,7 +78,7 @@ test("14: two tabs of one player give one seat:replaced and nothing more (S-04)"
   assert.equal(harness.emitted.filter((entry) => entry.event === "seat:replaced").length, 1);
   assert.equal((await older.call("room:start", {})).error_code, "host_only");
   assert.equal((await older.call("game:answer", {})).error_code, "not_in_room");
-  assert.equal((await older.call("room:join", { code: match.code, teamName: "Again" })).error_code, "already_in_room");
+  assert.equal((await older.call("room:join", { code: match.code, teamName: "Again" })).error_code, "match_in_progress");
   older.drop();
   assert.deepEqual([match.state().status, match.state().players.host.connected], ["active", true]);
 }));
@@ -108,8 +108,9 @@ test("room:return refuses with a code and gives nothing to a stranger", withServ
   const code = async (value) => (await stranger.call("room:return", { code: value })).error_code;
   assert.equal(await code("12"), "room_code_invalid");
   assert.equal(await code(match.code === "000000" ? "000001" : "000000"), "room_not_found");
-  assert.equal(await code(match.code), "room_full");
+  assert.equal(await code(match.code), "not_in_room");
   await match.join();
+  assert.equal(await code(match.code), "room_full");
   await match.start();
   assert.equal(await code(match.code), "match_in_progress");
   assert.equal((await match.clients.host.call("room:leave", {})).ok, true);

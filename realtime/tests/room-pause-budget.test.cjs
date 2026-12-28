@@ -227,7 +227,8 @@ test("a rematch starts with a whole budget", () =>
     match.back("host");
     assert.equal((await match.state("guest")).status, "finished");
 
-    assert.equal((await match.call("host", "room:rematch")).ok, true);
+    assert.equal((await match.call("host", "room:rematch:offer")).ok, true);
+    assert.equal((await match.call("guest", "room:rematch:accept")).ok, true);
     await harness.settle();
     await spendHostBudget(match);
   }));

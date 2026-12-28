@@ -95,6 +95,7 @@ test("a visitor who takes the seat of a player who dropped turns voice off", () 
     const first = await join(harness, code, { uid: 9 });
     assert.equal((await host.call("voice:toggle", { enabled: true })).ok, true);
     first.drop();
+    harness.elapse(45000);
     await join(harness, code, {});
     const state = await stateOf(host);
     assert.equal(state.voiceAllowed, false);

@@ -406,7 +406,8 @@ test("a rematch after an unfinished match is decided and stored as usual", () =>
     match.pass(45);
     match.back("host");
     match.back("guest");
-    assert.equal((await match.call("host", "room:rematch")).ok, true);
+    assert.equal((await match.call("host", "room:rematch:offer")).ok, true);
+    assert.equal((await match.call("guest", "room:rematch:accept")).ok, true);
     await harness.settle();
     assert.equal(match.state().status, "active");
 

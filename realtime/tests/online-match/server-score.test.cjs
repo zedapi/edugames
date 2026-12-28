@@ -11,7 +11,7 @@ test("1: in the server a wrong answer changes neither score nor rope, and the ro
   let matches = 1;
   for (let turn = 0; turn < 1000; turn += 1) {
     if (match.state().status === "finished") {
-      assert.equal((await match.clients.host.call("room:rematch", {})).ok, true);
+      await match.rematch();
       await harness.settle();
       harness.elapse(3000);
       matches += 1;

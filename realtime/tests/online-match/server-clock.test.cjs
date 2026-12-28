@@ -35,7 +35,7 @@ test("7: no question exists before startsAt, after start, rematch and resume (G-
   await countdown("resume", async () => match.back("guest"));
   harness.elapse(70000);
   assert.equal(match.state().status, "finished");
-  await countdown("rematch", () => match.clients.host.call("room:rematch", {}));
+  await countdown("rematch", () => match.rematch());
 }));
 
 test("8: a blocked process loses no time (G-09)", withServer(async (harness) => {

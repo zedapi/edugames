@@ -89,23 +89,27 @@ async function finishedMatch(harness) {
 
 test("a second rematch request is refused while the first one waits", () =>
   withServer(async (harness) => {
-    const { host } = await finishedMatch(harness);
-    const [first, second] = await Promise.all([
-      host.call("room:rematch", {}),
-      host.call("room:rematch", {}),
-    ]);
-    assert.equal(first.ok, true);
-    assert.equal(second.ok, false);
-    assert.equal(second.error_code, "match_in_progress");
+    const { host, guest } = await finishedMatch(harness);
+    guest.mute();
+    assert.equal((await host.call("room:rematch:offer", {})).ok, true);
+    const first = guest.call("room:rematch:accept", {});
+    const second = await host.call("room:rematch:offer", {});
+    assert.deepEqual([second.ok, second.error_code], [false, "match_in_progress"]);
+    harness.elapse(2000);
+    assert.equal((await first).error_code, "opponent_offline");
   }));
 
 test("a rematch does not start when the guest leaves during the wait", () =>
   withServer(async (harness) => {
-    const { host, guest } = await finishedMatch(harness);
-    const pending = host.call("room:rematch", {});
+    const { host, guest, code } = await finishedMatch(harness);
+    host.mute();
+    assert.equal((await host.call("room:rematch:offer", {})).ok, true);
+    const pending = guest.call("room:rematch:accept", {});
     guest.drop();
+    harness.elapse(2000);
     assert.equal((await pending).ok, false);
-    assert.equal((await stateOf(host)).status, "finished");
+    const last = harness.emitted.filter((entry) => entry.to === code && entry.event === "room:state").at(-1);
+    assert.deepEqual([last.payload.status, last.payload.rematch], ["finished", null]);
   }));
 
 async function withSubjectFetch(run) {
@@ -143,7 +147,12 @@ function createdRooms(harness) {
   return new Set(harness.roomUpserts().map((row) => row.room_code)).size;
 }
 
-test("two create requests that overlap open one room", () =>
+function openRooms(harness) {
+  const rooms = new Map(harness.roomUpserts().map((row) => [row.room_code, row.status]));
+  return Array.from(rooms.values()).filter((status) => status !== "closed").length;
+}
+
+test("two create requests that overlap leave one room open", () =>
   withSubjectFetch(async (harness) => {
     const host = harness.connect({ uid: 7 });
     const replies = await Promise.all([
@@ -151,11 +160,11 @@ test("two create requests that overlap open one room", () =>
       host.call("room:create", SUBJECT_ROOM),
     ]);
     await harness.settle();
-    assert.deepEqual(replies.map((reply) => reply.ok).sort(), [false, true]);
-    assert.equal(createdRooms(harness), 1);
+    assert.deepEqual(replies.map((reply) => reply.ok), [true, true]);
+    assert.equal(openRooms(harness), 1);
   }));
 
-test("two sockets of one session that create at once open one room", () =>
+test("two sockets of one session that create at once leave one room open", () =>
   withSubjectFetch(async (harness) => {
     const first = harness.connect({ uid: 7, sid: "one" });
     const second = harness.connect({ uid: 7, sid: "one" });
@@ -164,8 +173,8 @@ test("two sockets of one session that create at once open one room", () =>
       second.call("room:create", SUBJECT_ROOM),
     ]);
     await harness.settle();
-    assert.deepEqual(replies.map((reply) => reply.ok).sort(), [false, true]);
-    assert.equal(createdRooms(harness), 1);
+    assert.deepEqual(replies.map((reply) => reply.ok), [true, true]);
+    assert.equal(openRooms(harness), 1);
   }));
 
 test("a socket that closes while the set loads gets no room", () =>
