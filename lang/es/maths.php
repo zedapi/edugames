@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Matemáticas',
-    'subtitle' => 'Explicaciones ilustradas, práctica y un juego: elija el grado y abra un tema.',
+    'subtitle' => 'Temas ilustrados, práctica y un juego: elija el grado.',
     'seo_title' => 'Matemáticas: temas, ejemplos y juegos',
     'description' => 'Temas de matemáticas para los grados 1–5 con explicaciones ilustradas, ejemplos resueltos, ejercicios y un juego. Elija el grado y abra un tema.',
     'all' => 'Todos los temas',

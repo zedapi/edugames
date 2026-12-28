@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Matematika',
-    'subtitle' => "Rasmli tushuntirish, mashq va o'yin: sinfni tanlang va mavzuni oching.",
+    'subtitle' => "Rasmli tushuntirish, mashq va o'yin: sinfni tanlang.",
     'seo_title' => "Matematika: mavzular, misollar va o'yinlar",
     'description' => "1–5-sinf matematika mavzulari rasmli tushuntirish, yechilgan misollar, mashqlar va o'yin bilan. Sinfni tanlang va mavzuni oching.",
     'all' => 'Hamma mavzular',

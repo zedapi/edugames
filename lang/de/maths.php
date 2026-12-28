@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Mathematik',
-    'subtitle' => 'Bebilderte Erklärungen, Übungen und ein Spiel: Klasse wählen und Thema öffnen.',
+    'subtitle' => 'Bilderklärungen, Übungen und Spiel: Klasse wählen.',
     'seo_title' => 'Mathematik: Themen, Beispiele und Spiele',
     'description' => 'Mathethemen für die Klassen 1–5 mit bebilderten Erklärungen, gelösten Beispielen, Übungen und einem Spiel. Klasse wählen und Thema öffnen.',
     'all' => 'Alle Themen',

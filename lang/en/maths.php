@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Mathematics',
-    'subtitle' => 'Picture explanations, practice and a game: choose a grade and open a topic.',
+    'subtitle' => 'Picture lessons, practice and a game: choose a grade.',
     'seo_title' => 'Mathematics: topics, examples and games',
     'description' => 'Maths topics for grades 1–5 with picture explanations, worked examples, exercises and a game. Choose a grade and open a topic.',
     'all' => 'All topics',

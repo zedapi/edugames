@@ -4,7 +4,7 @@
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                <x-page-header icon="calculator" :title="__('maths.title')" :description="__('maths.subtitle')">
+                <x-page-header icon="calculator" class="break-words" :title="__('maths.title')" :description="__('maths.subtitle')">
                     @if ($draft)
                         <span data-maths-draft class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20 sm:ml-15 md:ml-15.5">
                             <x-menu.icon name="edit" class="h-3.5 w-3.5" aria-hidden="true" />

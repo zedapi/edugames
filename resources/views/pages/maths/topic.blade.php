@@ -157,8 +157,10 @@
                         </x-slot:lead>
                     @endisset
                     <p class="maths-strong">{{ __('maths.try_first') }}</p>
-                    <x-slot:below>
+                    <x-slot:tasks>
                         <x-maths.tasks :items="$exercises['items']" :section="$parts['mashqlar']" />
+                    </x-slot:tasks>
+                    <x-slot:below>
                         @if (isset($exercises['picture']) && $needsNumbers($exercises['picture']))
                             <x-maths.numbers :scene="$exercises['picture']['scene']" :name="$parts['mashqlar']" />
                         @endif

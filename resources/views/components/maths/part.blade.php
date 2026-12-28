@@ -38,8 +38,14 @@
                     {{ $lead }}
                 @endif
                 {{ $slot }}
+                @if ($decorated)
+                    {{ $tasks ?? '' }}
+                @endif
             </div>
         @endif
     </div>
+    @if (! $decorated)
+        {{ $tasks ?? '' }}
+    @endif
     {{ $below ?? '' }}
 </section>

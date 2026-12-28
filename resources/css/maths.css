@@ -128,7 +128,16 @@
     color: var(--text-strong);
     font-size: 1.125rem;
     line-height: 1.5;
-    font-weight: 600;
+    font-weight: 500;
+}
+
+.maths-older,
+.maths-note {
+    color: var(--color-gray-600);
+}
+
+.dark :is(.maths-older, .maths-note) {
+    color: var(--color-gray-400);
 }
 
 .maths-task .maths-calc {
@@ -408,7 +417,7 @@
         flex-direction: column;
     }
 
-    .maths-tasks {
+    .maths-part > .maths-tasks {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
@@ -417,6 +426,10 @@
     .maths-img {
         max-height: calc(100svh - var(--app-header-height) - 1rem);
         object-fit: contain;
+    }
+
+    .maths-strip {
+        max-width: calc((100svh - var(--app-header-height) - 1rem) * 16 / 9);
     }
 }
 
@@ -497,7 +510,8 @@
     .maths-row__lead,
     .maths-row__lead > .maths-task,
     .maths-row__rest > .maths-task,
-    .maths-strong {
+    .maths-strong,
+    #keyinroq > :is(.maths-row, p) {
         break-after: avoid;
     }
 
