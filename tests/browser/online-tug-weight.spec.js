@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
+import { answer, openRoom, sitDown, winByRope } from './support/online-tug-players.mjs';
 
 const BUDGET = 3 * 1024 * 1024;
 const MEDIA = /\.(mp4|mp3)$/i;
@@ -21,7 +22,20 @@ async function cold(browser) {
     const asked = [];
     let sizes = [];
     context.on('request', (request) => asked.push(new URL(request.url()).pathname));
-    context.on('requestfinished', (request) => sizes.push(request.sizes()));
+    const keptByTheBrowser = new Set();
+    context.on('requestfinished', (request) => {
+        const { pathname } = new URL(request.url());
+
+        if (keptByTheBrowser.has(pathname)) {
+            return;
+        }
+
+        if (pathname.startsWith('/build/')) {
+            keptByTheBrowser.add(pathname);
+        }
+
+        sizes.push(request.sizes());
+    });
 
     return {
         context,
@@ -86,4 +100,24 @@ test('setting up, joining and the lobby stay inside the session budget', async (
     await second.context.close();
 });
 
-test.fixme('a whole match stays inside the session budget and loads no film, to be written when the match page of WP-5 exists', () => {});
+test('a whole match stays inside the session budget and loads no film', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const first = await cold(browser);
+    const second = await cold(browser);
+    const host = await openRoom(stand, first.context);
+    const guest = await sitDown(stand, second.context, host.code);
+
+    await host.page.locator('[data-lobby-main]').click();
+    await answer(guest.page, false);
+    await winByRope(host.page);
+
+    for (const [name, { page }, visit] of [['host', host, first], ['guest', guest, second]]) {
+        await expect(page.locator('#ogResult')).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(1000);
+        await visit.weigh(`${name}, from the first page to the result`);
+        expect(visit.asked.filter((path) => /\.mp4$/i.test(path))).toEqual([]);
+        expect(visit.asked.some((path) => /win-700\.webp$/.test(path))).toBe(true);
+        await visit.context.close();
+    }
+});
