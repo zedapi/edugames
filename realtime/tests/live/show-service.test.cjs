@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { createShowPlayer } = require("../../live/show-player.cjs");
 const { createTape } = require("../../live/tape.cjs");
 const { ORDER, createService, createSite, show } = require("./support/show-host.cjs");
 
@@ -357,6 +358,40 @@ test("a clock set back by a second or two repeats no effect and takes back no an
   assert.deepEqual(inner(service.page.last), programme.sceneAt(site.clock.now() - start));
   assert.deepEqual([service.effects.length, service.effects.at(-1).name], [heard + 1, programme.cues[2].name]);
   assert.equal(service.logged("show_begun").length, 1);
+});
+
+test("a clock set back by more than five seconds takes the programme back with it", async () => {
+  const { service, site, programme } = await onAir();
+  const start = site.session.show.first_frame_at;
+  await service.until(programme.cues[2].at + 300);
+  const heard = service.effects.length;
+  site.clock.setWall(-8000);
+  await service.run(100);
+  assert.deepEqual(inner(service.page.last), programme.sceneAt(site.clock.now() - start));
+  await service.until(programme.cues[2].at + 200);
+  assert.deepEqual([service.page.last.scene, service.effects.length], ["answer", heard]);
+});
+
+test("the scene of a session that is over is not given to the next one", () => {
+  const { clock, session } = createSite();
+  const player = createShowPlayer({ show, now: clock.now, log: { event() {} } });
+  const state = { sessionId: 7, scene: "show", locale: "uz", endsAt: session.ends_at, firstFrameAt: clock.now(), show: session.show };
+  player.follow(state);
+  assert.equal(player.scene(7, clock.now()).scene, "opening");
+  assert.equal(player.scene(8, clock.now()), null);
+  player.follow({ ...state, sessionId: 8 });
+  assert.deepEqual([player.scene(7, clock.now()), player.scene(8, clock.now()).scene], [null, "opening"]);
+});
+
+test("an effect without its file costs that sound and nothing of the broadcast", async () => {
+  const played = [];
+  const clip = Buffer.alloc(5880, 1);
+  const tape = { mix: (sound, wish, cut, clips) => played.push(...clips), heard: () => null };
+  const { service, programme } = await onAir({ tape, clips: { right: clip, wrong: clip } });
+  await service.until(programme.cues[0].at + 200);
+  assert.deepEqual([programme.cues[0].name, played], ["start", []]);
+  await service.until(programme.cues[1].at + 200);
+  assert.deepEqual([played, service.encoders[0].gone], [[clip], undefined]);
 });
 
 test("a site out of reach gives the break picture while the programme goes on, and the plan arrives later", async () => {

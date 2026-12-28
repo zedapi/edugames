@@ -53,6 +53,44 @@ for (const [minutes, formats] of [
   });
 }
 
+const SIGNS = { "−": "-", "×": "*", "·": "*", "÷": "/", ":": "/" };
+
+function sumIn({ text }) {
+  const [, a, sign, b] = text.replace(" = ?", "?").match(/^\D*(\d+) (\S) (\d+)\?$/) || [];
+  return a ? a + (SIGNS[sign] || sign) + b : null;
+}
+
+function followFile(programme, lists, cursor) {
+  const taken = { easy: 0, medium: 0 };
+  const sums = new Set();
+  let passed = 0;
+  named(walk(programme), "answer").forEach(({ state: { question } }) => {
+    const level = ["easy", "medium"].find((name) => lists[name].some(({ id }) => id === question.id));
+    for (let found = !level; !found; taken[level] += 1) {
+      const next = lists[level][(cursor[level] + taken[level]) % lists[level].length];
+      found = next.id === question.id;
+      if (!found) assert.ok(sums.has(sumIn(next)), next.text);
+      if (!found) passed += 1;
+    }
+    const sum = sumIn(question);
+    assert.ok(sum === null || !sums.has(sum), question.text);
+    sums.add(sum);
+  });
+  assert.deepEqual(programme.plan.used, [taken.easy, taken.medium]);
+  return passed;
+}
+
+test("no language asks the same sum twice, and the place in the file counts what was passed over", () => {
+  show.locales().forEach((locale) => {
+    const lists = require("../../../live/show/questions/" + locale + ".json");
+    let passed = 0;
+    measureProgrammes({ show, locale, minutes: 45, seeds: 400 }).forEach(({ programme }, index) => {
+      passed += followFile(programme, lists, { easy: (index + 1) * 11, medium: (index + 1) * 13 });
+    });
+    assert.equal(passed > 0, locale !== "uz", locale + " " + passed);
+  });
+});
+
 test("five minutes hold the opening and the closing without a champion or points", () => {
   measureProgrammes({ show, minutes: 5, seeds: 20 }).forEach(({ programme }) => {
     const { version, ...plan } = programme.plan;

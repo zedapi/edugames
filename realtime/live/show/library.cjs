@@ -3,6 +3,7 @@
 const { createHash } = require("node:crypto");
 const { existsSync, readFileSync, readdirSync } = require("node:fs");
 const path = require("node:path");
+const { sumOf } = require("./calculations.cjs");
 
 const KEYS = ["sage", "counter", "steady", "watcher", "stubborn", "lucky", "swift", "hasty"];
 const LOCALES = ["uz", "en", "ru", "de", "es"];
@@ -66,7 +67,8 @@ function readQuestions(directory, locale) {
   if (data?.locale !== locale || !lists.every((list) => Array.isArray(list) && list.every(isQuestion))) {
     throw new Error(name + " is damaged");
   }
-  if (!lists.every((list) => list.length >= MIN_QUESTIONS)) throw new Error(name + " has too few questions");
+  const lasting = lists.map((list) => list.filter(({ text }) => sumOf(text) === null).length);
+  if (!lasting.every((amount) => amount >= MIN_QUESTIONS)) throw new Error(name + " has too few questions");
   const ids = lists.flat().map(({ id }) => id);
   if (new Set(ids).size !== ids.length) throw new Error(name + " has a question twice");
   return { bytes, data };
