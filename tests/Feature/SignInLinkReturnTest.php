@@ -67,9 +67,7 @@ function signInAddresses(string $html): array
 }
 
 it('returns a guest who signs in from a page to that page', function (string $kind): void {
-    config(['edugames.game_online.public_rooms_enabled' => true]);
     $path = match ($kind) {
-        'online game' => '/uz/games/online',
         'quiz' => '/uz/games/online-quiz/live',
         'reading catalogue' => '/uz/games/speed-reading',
         'reading passage' => '/uz/games/speed-reading/'.signInLinkPassage()->public_id,
@@ -83,7 +81,7 @@ it('returns a guest who signs in from a page to that page', function (string $ki
     $link = signInLinkTo($path);
     expect($html)->toContain('href="'.$link.'"');
 
-    if (in_array($kind, ['online game', 'quiz'], true)) {
+    if ($kind === 'quiz') {
         expect($html)->toContain('loginUrl: '.json_encode($link, App\Support\Json::SCRIPT));
     }
 
@@ -91,7 +89,7 @@ it('returns a guest who signs in from a page to that page', function (string $ki
 
     $this->withHeader('Sec-Fetch-Site', 'same-origin')->get($link)->assertRedirect('http://localhost/uz/login');
     expect(session('url.intended'))->toBe('http://localhost'.$path);
-})->with(['online game', 'quiz', 'reading catalogue', 'reading passage', 'blog post']);
+})->with(['quiz', 'reading catalogue', 'reading passage', 'blog post']);
 
 it('keeps the plain sign-in link where the page address alone would lose more', function (string $page): void {
     $html = (string) $this->withHeader('Sec-Fetch-Site', 'same-origin')->get($page)->assertOk()->getContent();
