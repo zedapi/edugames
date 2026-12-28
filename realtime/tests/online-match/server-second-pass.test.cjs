@@ -10,6 +10,76 @@ const MATH = { mode: "math", visibility: "private", teamName: "Host", timeLimitS
 const codeOf = async (client, event, payload = {}) => (await client.call(event, payload)).error_code;
 const newTab = (harness, identity) => harness.connect({ ...identity, roomCodeHint: "" });
 
+async function finishedMatch(harness) {
+  const match = await started(harness);
+  await match.answer("host", true);
+  await match.clients.guest.call("room:leave", {});
+  await harness.settle();
+  match.back("guest");
+  return match;
+}
+
+async function rematched(harness, match) {
+  await match.rematch();
+  harness.elapse(3000);
+  await harness.settle();
+  assert.equal(match.state().phase, "play");
+}
+
+test("SEC-R1: after a refused new room and a rematch another room still needs the seat given up", withServer(async (harness) => {
+  const match = await finishedMatch(harness);
+  assert.equal(await codeOf(match.clients.host, "room:create", { ...MATH, teamName: "x", leaveOpenRoom: true }), "name_too_short");
+  const other = newTab(harness, HOST);
+  assert.equal((await other.call("room:create", MATH)).ok, true);
+  await other.call("room:leave", {});
+  await rematched(harness, match);
+  const second = newTab(harness, HOST);
+  assert.equal(await codeOf(second, "room:create", { ...MATH, leaveOpenRoom: true }), "already_in_room");
+}));
+
+test("SEC-R1: the socket that plays is refused another room", withServer(async (harness) => {
+  const match = await finishedMatch(harness);
+  const other = newTab(harness, HOST);
+  assert.equal((await other.call("room:create", MATH)).ok, true);
+  await other.call("room:leave", {});
+  await rematched(harness, match);
+  assert.equal(await codeOf(match.clients.host, "room:create", { ...MATH, leaveOpenRoom: true }), "already_in_room");
+  assert.equal(match.state().status, "active");
+}));
+
+test("SEC-R1: with a new room in another tab the rematch is refused and no seat is doubled", withServer(async (harness) => {
+  const match = await finishedMatch(harness);
+  const other = newTab(harness, HOST);
+  const created = await other.call("room:create", MATH);
+  assert.equal(created.ok, true);
+  assert.equal(await codeOf(match.clients.guest, "room:rematch:offer"), "opponent_offline");
+  assert.equal(await codeOf(match.clients.host, "room:rematch:offer"), "guest_left");
+  match.back("host");
+  assert.equal((await other.call("room:sync", {})).code, created.code);
+  assert.equal(match.state().status, "finished");
+}));
+
+test("SEC-R1: an offer made before the other room was opened cannot be accepted", withServer(async (harness) => {
+  const match = await finishedMatch(harness);
+  assert.equal((await match.clients.guest.call("room:rematch:offer", {})).ok, true);
+  const other = newTab(harness, GUEST);
+  assert.equal((await other.call("room:create", MATH)).ok, true);
+  assert.equal(await codeOf(match.clients.host, "room:rematch:accept"), "guest_left");
+  assert.equal(match.state().status, "finished");
+}));
+
+test("SEC-R1: a new room closed in the second tab leaves the first tab its rematch and reload", withServer(async (harness) => {
+  const match = await finishedMatch(harness);
+  const other = newTab(harness, HOST);
+  await other.call("room:create", MATH);
+  await other.call("room:leave", {});
+  await rematched(harness, match);
+  match.drop("host");
+  match.back("host");
+  assert.equal((await match.clients.host.call("room:sync", {})).code, match.code);
+  assert.equal(await codeOf(newTab(harness, HOST), "room:create", MATH), "already_in_room");
+}));
+
 test("SEC-R3: a watch link is made only while the match runs or pauses", withServer(async (harness) => {
   const match = await openMatch(harness);
   assert.equal(await codeOf(match.clients.host, "room:watch:create"), "match_not_active");

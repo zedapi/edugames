@@ -2912,19 +2912,24 @@ function offerRematch(room, side, reply) {
     reply(refusal(rematchAwayCode(side)));
     return;
   }
+  var elsewhere = rematchSeatRefusal(room, side);
+  if (elsewhere) {
+    reply(refusal(elsewhere));
+    return;
+  }
 
   room.rematch = { offeredBy: side, expiresAt: Date.now() + REMATCH_OFFER_MS };
   room.rematchDeclined = false;
   expireRematchAfter(room, REMATCH_OFFER_MS);
   if (other.isBot) {
-    startRematch(room, reply);
+    startRematch(room, side, reply);
     return;
   }
   emitRoomState(room);
   reply({ ok: true, state: makeState(room) });
 }
 
-function startRematch(room, reply) {
+function startRematch(room, askingSide, reply) {
   var offer = room.rematch;
   var sockets = seatSockets(room);
   clearRoomTimer(room, "rematch");
@@ -2947,6 +2952,13 @@ function startRematch(room, reply) {
     if (sockets !== seatSockets(room) || !room.players.host.connected || !room.players.guest.connected) {
       expireRematchAfter(room, offer.expiresAt - Date.now());
       reply(refusal(rematchAwayCode(room.players.host.connected ? "host" : "guest")));
+      return;
+    }
+
+    var elsewhere = rematchSeatRefusal(room, askingSide);
+    if (elsewhere) {
+      expireRematchAfter(room, offer.expiresAt - Date.now());
+      reply(refusal(elsewhere));
       return;
     }
 
@@ -3209,6 +3221,7 @@ function resetMatchState(room) {
 
 function beginMatch(room, why) {
   resetMatchState(room);
+  linkSeats(room);
   beginCountdown(room, why);
 }
 
@@ -4187,12 +4200,35 @@ function openRoomOf(identityId) {
   if (!linked) return null;
 
   var room = rooms.get(linked.roomCode);
-  if (!room || room.status === "finished") {
+  if (!room || (room.status === "finished" && !seatOfIdentity(room, identityId))) {
     identityPresence.delete(identityId);
-    return null;
   }
 
-  return room;
+  return room && room.status !== "finished" ? room : null;
+}
+
+function linkSeats(room) {
+  ["host", "guest"].forEach(function (side) {
+    var player = room.players[side];
+    if (player.isBot || !player.identityId) return;
+    identityPresence.set(player.identityId, { roomCode: room.code, side: side, socketId: player.socketId });
+  });
+}
+
+function isSeatedElsewhere(room, side) {
+  var player = room.players[side];
+  if (player.isBot) return false;
+
+  return Array.from(rooms.values()).some(function (other) {
+    if (other === room || other.status === "finished") return false;
+    var seat = seatOfIdentity(other, player.identityId);
+    return !!seat && !hasLeftMatch(other, seat);
+  });
+}
+
+function rematchSeatRefusal(room, askingSide) {
+  var taken = isSeatedElsewhere(room, "host") || isSeatedElsewhere(room, "guest");
+  return taken ? rematchAwayCode(askingSide) : "";
 }
 
 function alreadyInRoom(room) {
@@ -4283,14 +4319,33 @@ function blockedByOwnRoom(socket, identityId, target, payload) {
     return watched ? alreadyInRoom(watched) : refusal("already_in_room");
   }
 
-  var held = ownOpenSeat(identityId);
-  if (!held || held.room === target) return null;
-  if (!isPreStartRoomStatus(held.room.status)) return alreadyInRoom(held.room);
+  var refused = otherSeats(socket, identityId, target).find(function (held) {
+    if (!isPreStartRoomStatus(held.room.status)) return true;
+    var nobodyJoined = held.side === "host" && !held.room.players.guest.identityId;
+    return !((!target && nobodyJoined) || (payload && payload.leaveOpenRoom === true));
+  });
 
-  var nobodyJoined = held.side === "host" && !held.room.players.guest.identityId;
-  if ((!target && nobodyJoined) || (payload && payload.leaveOpenRoom === true)) return null;
+  return refused ? alreadyInRoom(refused.room) : null;
+}
 
-  return alreadyInRoom(held.room);
+function seatOfSocket(socket) {
+  var presence = socketPresence.get(socket.id);
+  if (!presence || presence.side === "spectator") return null;
+
+  var room = rooms.get(presence.roomCode);
+  if (!room || room.status === "finished" || hasLeftMatch(room, presence.side)) return null;
+
+  return { room: room, side: presence.side };
+}
+
+function otherSeats(socket, identityId, target) {
+  var own = seatOfSocket(socket);
+  var linked = ownOpenSeat(identityId);
+  if (own && linked && own.room === linked.room) linked = null;
+
+  return [own, linked].filter(function (held) {
+    return !!held && held.room !== target;
+  });
 }
 
 function leaveOtherRooms(socket, identityId, target) {
@@ -4306,9 +4361,12 @@ function leaveOtherRooms(socket, identityId, target) {
     emitRoomState(finished);
   }
 
-  var held = ownOpenSeat(identityId);
-  if (!held || held.room === target) return;
+  otherSeats(socket, identityId, target).forEach(function (held) {
+    giveUpSeat(socket, held);
+  });
+}
 
+function giveUpSeat(socket, held) {
   var room = held.room;
   var seatSocketId = room.players[held.side].socketId;
   if (held.side === "host") {
@@ -6051,7 +6109,7 @@ io.on("connection", function (socket) {
     } else if (room.rematch.offeredBy === side) {
       reply({ ok: true, state: makeState(room) });
     } else {
-      startRematch(room, reply);
+      startRematch(room, side, reply);
     }
   });
 
@@ -6060,7 +6118,7 @@ io.on("connection", function (socket) {
       reply(refusal(room.rematchDeclined ? "rematch_declined" : "rematch_expired"));
       return;
     }
-    startRematch(room, reply);
+    startRematch(room, side, reply);
   });
 
   onRematch("room:rematch:decline", function (room, side, reply) {
