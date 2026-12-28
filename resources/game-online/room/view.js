@@ -95,6 +95,7 @@ export function createQuestionDialog(element, { trap = trapDialogFocus, onOpen =
 export function createRoomApp({
     root,
     connection,
+    sound,
     routing,
     i18n,
     config,
@@ -329,7 +330,7 @@ export function createRoomApp({
         Object.entries(factories).forEach(([name, factory]) => {
             const element = root.querySelector(`[data-view="${name}"]`);
             if (element) {
-                views.push({ element, view: factory({ root: element, t, actions, clock, config, announce, routing, i18n, openOverlay }) });
+                views.push({ element, view: factory({ root: element, t, actions, clock, config, announce, routing, i18n, connection, sound, openOverlay }) });
             }
         });
         paint(null);

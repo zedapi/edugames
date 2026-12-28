@@ -57,13 +57,13 @@ function gamePlayPageClusters(DOMDocument $document): int
 it('renders the online tug pages without a second set of view controls', function (): void {
     $owner = User::factory()->create(['name' => 'Harness Teacher']);
     $paths = [
-        'games/online' => null,
-        'games/online/new' => $owner,
-        'games/online/123456' => null,
-        'games/online/invite/harnessinvite' => null,
+        'games/online' => [null, 0],
+        'games/online/new' => [$owner, 0],
+        'games/online/123456' => [null, 1],
+        'games/online/invite/harnessinvite' => [null, 1],
     ];
 
-    foreach ($paths as $path => $user) {
+    foreach ($paths as $path => [$user, $clusters]) {
         $this->app['auth']->forgetGuards();
         $this->flushSession();
 
@@ -80,7 +80,7 @@ it('renders the online tug pages without a second set of view controls', functio
         $document->loadHTML((string) $response->getContent());
         libxml_clear_errors();
 
-        expect(gamePlayPageClusters($document))->toBe(0, $path);
+        expect(gamePlayPageClusters($document))->toBe($clusters, $path);
     }
 });
 

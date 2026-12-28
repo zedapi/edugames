@@ -40,7 +40,7 @@ export function telegramHref(url, text) {
     return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
 }
 
-export function createLobbyView({ root, t, actions, clock, config, routing, openOverlay }) {
+export function createLobbyView({ root, t, actions, clock, config, routing, sound, openOverlay }) {
     const find = (selector) => root.querySelector(selector);
     const main = find("[data-lobby-main]");
     const menu = find("[data-share-menu]");
@@ -292,7 +292,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, open
                 return;
             }
             if (previous?.screen === "lobby" && isHost() && !seated(previous.players.guest) && seated(state.players.guest) && state.opponentType !== "bot") {
-                new Audio(`${config.soundBaseUrl}/join.mp3`).play().catch(() => {});
+                sound.play("join");
             }
             fill();
             writeTime();

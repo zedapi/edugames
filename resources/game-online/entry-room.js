@@ -5,6 +5,7 @@ import { createI18n } from "./i18n.js";
 import { createConnection } from "./net/socket.js";
 import { createOpenRoom } from "./open-room.js";
 import { createRouting } from "./routing.js";
+import { createSound } from "./room/sound.js";
 import { createAnnouncer, createQuestionDialog, createRoomApp } from "./room/view.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 
@@ -37,9 +38,12 @@ if (root) {
         goToEntry: () => window.location.replace(routing.entryUrl()),
     });
 
+    const sound = createSound({ baseUrl: config.soundBaseUrl, tracks: config.musicTracks });
+
     app = createRoomApp({
         root,
         connection,
+        sound,
         routing,
         i18n: createI18n({ messages: config.messages, locale: config.currentLocale, loadUrlTemplate: config.translationsUrlTemplate }),
         config,
@@ -51,6 +55,7 @@ if (root) {
         location: window.location,
     });
 
+    ["click", "keydown"].forEach((type) => window.addEventListener(type, sound.unlock, { capture: true, once: true }));
     window.addEventListener("popstate", () => app.guard.handlePopState());
     bindPressFeedback(root, "button, a[data-press]");
     app.start();
