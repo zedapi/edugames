@@ -29,9 +29,7 @@ test("a delayed guest disconnect cannot clear the finished room's guest identity
     await harness.settle();
     assert.equal(harness.lastRoomUpsert().status, "finished");
 
-    assert.equal(harness.runOldestTimeout(), true);
-    await harness.settle();
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(400000);
     await harness.settle();
 
     const savedRoom = harness.lastRoomUpsert();
@@ -55,18 +53,18 @@ test("both players dropping leaves the finished room's guest identity intact", a
     guest.drop();
     await harness.settle();
 
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(44000);
     await harness.settle();
     assert.equal(harness.lastRoomUpsert().status, "active");
 
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(1000);
     await harness.settle();
     const finishedRoom = harness.lastRoomUpsert();
     assert.equal(finishedRoom.status, "finished");
     assert.equal(finishedRoom.finish_reason, "unfinished");
     assert.equal(finishedRoom.winner, null);
 
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(300000);
     await harness.settle();
 
     const savedRoom = harness.lastRoomUpsert();
@@ -90,14 +88,14 @@ test("a delayed host disconnect cannot tear the finished room down before its re
     await harness.settle();
     assert.equal(harness.lastRoomUpsert().status, "finished");
 
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(46000);
     await harness.settle();
     assert.deepEqual(await resolveRoom(harness, code), {
       ok: false,
       error: "Bu room yakunlangan.",
     });
 
-    assert.equal(harness.runOldestTimeout(), true);
+    harness.elapse(300000);
     await harness.settle();
     assert.deepEqual(await resolveRoom(harness, code), {
       ok: false,

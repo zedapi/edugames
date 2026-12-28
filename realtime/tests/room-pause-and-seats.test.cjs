@@ -33,45 +33,47 @@ async function withServer(run) {
   }
 }
 
-test("a pause ends by itself once both sides are back and the deadline passes", () =>
+test("a pause goes on by itself once both sides are back, after the countdown", () =>
   withServer(async (harness) => {
     const { host } = await pausedRoom(harness);
-    returningGuest(harness);
     const paused = await stateOf(host);
     assert.equal(paused.status, "paused");
+    assert.equal(paused.pausedUntil, harness.clock.now + GRACE_MS);
 
-    harness.advance(GRACE_MS - 1);
-    harness.tick(1000);
-    assert.equal((await stateOf(host)).status, "paused");
+    returningGuest(harness);
+    const counting = await stateOf(host);
+    assert.deepEqual([counting.status, counting.phase], ["active", "countdown"]);
+    assert.equal(counting.startsAt, harness.clock.now + 3000);
+    assert.equal(counting.pausedUntil, null);
 
-    harness.advance(1);
-    harness.tick(1000);
+    harness.elapse(3000);
     const resumed = await stateOf(host);
-    assert.equal(resumed.status, "active");
+    assert.deepEqual([resumed.status, resumed.phase], ["active", "play"]);
     assert.equal(resumed.winner, "");
     assert.equal(resumed.players.host.score, paused.players.host.score);
     assert.equal(resumed.players.guest.score, paused.players.guest.score);
   }));
 
-test("attaching again does not push the pause deadline back", () =>
+test("attaching again does not push the countdown back", () =>
   withServer(async (harness) => {
     const { host } = await pausedRoom(harness);
     returningGuest(harness);
-    harness.advance(GRACE_MS - 1000);
+    const { startsAt } = await stateOf(host);
+    harness.advance(2000);
     returningGuest(harness);
-    harness.advance(1000);
-    harness.tick(1000);
-    assert.equal((await stateOf(host)).status, "active");
+    assert.equal((await stateOf(host)).startsAt, startsAt);
+    harness.elapse(1000);
+    assert.equal((await stateOf(host)).phase, "play");
   }));
 
-test("a side that leaves again cancels the pause deadline", () =>
+test("a side that leaves again during the countdown pauses again", () =>
   withServer(async (harness) => {
     const { host } = await pausedRoom(harness);
-    const guest = returningGuest(harness);
-    guest.drop();
-    harness.advance(GRACE_MS * 2);
-    harness.tick(1000);
-    assert.equal((await stateOf(host)).status, "paused");
+    returningGuest(harness).drop();
+    harness.advance(10000);
+    harness.runDueTimeouts();
+    const state = await stateOf(host);
+    assert.deepEqual([state.status, state.phase, state.startsAt], ["paused", null, null]);
   }));
 
 async function finishedMatch(harness) {
@@ -79,7 +81,7 @@ async function finishedMatch(harness) {
   const guest = harness.connect({ uid: 9 });
   assert.equal((await guest.call("room:join", { code, teamName: "Guest" })).ok, true);
   assert.equal((await host.call("room:start", {})).ok, true);
-  for (let second = 0; second < 60; second += 1) harness.tick(1000);
+  harness.elapse(70000);
   await harness.settle();
   assert.equal((await stateOf(host)).status, "finished");
   return { host, guest, code };

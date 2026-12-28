@@ -241,7 +241,6 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   await beats(live);
   const back = await game.player({ uid: 7 });
   await until(() => back.last("room:state"), "the host to be back");
-  assert.equal((await back.ask("room:resume")).ok, true);
 
   await win(back);
   await until(() => live.of("game:ended").length === 1, "the end");
@@ -258,6 +257,9 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   const received = live.frames.join("\n").replace(/\d{13}/g, "");
   assert.ok(live.frames.length > 60);
   assert.equal(received.includes(code), false);
+  assert.equal(/matchId|mistakes/.test(live.frames.join("")), false);
+  const played = live.of("room:state").find((state) => state.phase === "play");
+  assert.deepEqual([played.stepsToWin, played.lead, typeof played.serverNow], [6, 0, "number"]);
   assert.deepEqual(new Set(live.events.map((event) => event[0])), new Set([
     "room:state",
     "live:beat",

@@ -84,12 +84,14 @@ function loadGameServer(options = {}) {
     }
 
     to(target) {
-      return {
+      const channel = (except) => ({
+        except: (ids) => channel([].concat(ids)),
         emit: (event, payload) => {
           if (broken.emit) throw new Error("emit failed");
-          emitted.push({ to: target, event, payload });
+          emitted.push(except.length ? { to: target, except, event, payload } : { to: target, event, payload });
         },
-      };
+      });
+      return channel([]);
     }
 
     adapter() {}
@@ -317,6 +319,19 @@ function loadGameServer(options = {}) {
     },
     tick(ms) {
       intervals.filter((entry) => entry.ms === ms).forEach((entry) => entry.fn());
+    },
+    elapse(ms) {
+      const end = clock.now + ms;
+      for (;;) {
+        const nextSecond = Math.floor(clock.now / 1000 + 1) * 1000;
+        const nextTimer = Math.min(...Array.from(timeouts.values(), (entry) => entry.at));
+        const next = Math.max(clock.now, Math.min(nextSecond, nextTimer));
+        if (next > end) break;
+        clock.now = next;
+        this.runDueTimeouts();
+        if (next === nextSecond) this.tick(1000);
+      }
+      clock.now = end;
     },
     pendingTimeouts() {
       return timeouts.size;
