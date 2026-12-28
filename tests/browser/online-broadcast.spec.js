@@ -872,6 +872,22 @@ for (const hasImage of [false, true]) {
     });
 }
 
+test('keeps the size of a long picture question and the padding of its answers', async ({ page }) => {
+    const question = { text: `${'Bu rasmda qaysi hayvon tasvirlangan va u qayerda yashaydi? '.repeat(3).trim()}`, options: PICTURE.options, imageUrl: PICTURE.imageUrl };
+    await openBroadcast(page, { first: playing(question) });
+    await expect.poll(() => shownPicture(page)).toBeGreaterThan(0);
+    await settle(page);
+
+    expect(await page.evaluate(() => ({
+        question: getComputedStyle(document.querySelector('#questionText')).fontSize,
+        answer: getComputedStyle(document.querySelector('.answer-value')).fontSize,
+        padding: getComputedStyle(document.querySelector('.answer-btn')).padding,
+        height: document.querySelector('.answer-btn').offsetHeight,
+        picture: [document.querySelector('#questionImage').offsetWidth, document.querySelector('#questionImage').offsetHeight],
+        columns: getComputedStyle(document.querySelector('#answersGrid')).gridTemplateColumns.split(' ').length,
+    }))).toEqual({ question: '34px', answer: '24px', padding: '11px 16px', height: 79, picture: [994, 263], columns: 2 });
+});
+
 test('lets an ordinary question of every script on air, with a picture too', () => {
     const refused = Object.keys(SCRIPTS).filter((name) => ! fitsBroadcast({ text: write(name, 100), options: Array(4).fill(write(name, 16)), hasImage: true }));
     expect(refused).toEqual([]);

@@ -188,6 +188,12 @@ function scriptedRelay({ side, mode, status, names, scores, winner, finishReason
         send(change = {}) {
             Object.assign(room.players.guest, change.guest);
             room.spectatorCount = change.spectatorCount ?? room.spectatorCount;
+            room.status = change.status ?? room.status;
+
+            if (change.question === null) {
+                Object.assign(room, { spectatorQuestion: null, spectatorQuestions: { activeSide: '', host: null, guest: null } });
+            }
+
             push('room:state', state());
         },
     };

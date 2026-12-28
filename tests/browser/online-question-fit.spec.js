@@ -51,12 +51,14 @@ const measure = (page) => page.evaluate(() => {
     const scroller = document.fullscreenElement ?? document.querySelector('.app-shell-main');
 
     return {
+        full: Boolean(document.fullscreenElement),
         scale: Math.round(scale * 1000) / 10,
         outside: Math.round(answers.bottom - card.bottom),
         window: Math.round(answers.bottom + scroller.scrollTop - window.innerHeight),
         spill: Math.round(Math.max(box('#leaveBtn').bottom, box('.room-timer').bottom) - box('.arena-card').top),
         dock: Math.round(answers.bottom - box('#viewControls').top),
         labels: Math.round(Math.max(...labels.map((label) => box(label).bottom)) - words.getBoundingClientRect().top),
+        button: document.querySelector('.answer-btn').offsetHeight,
         rope: document.querySelector('.arena-card').offsetHeight,
         question: document.querySelector('.question-card').offsetHeight,
         picture: image.offsetWidth
@@ -69,6 +71,14 @@ const measure = (page) => page.evaluate(() => {
 });
 
 const enter = async (page, { side = 'host', size, full = false, ...options }) => {
+    await page.addInitScript(() => {
+        const { requestFullscreen } = Element.prototype;
+        Element.prototype.requestFullscreen = function (...options) {
+            return ['click', 'pointerdown', 'keydown'].includes(window.event?.type)
+                ? requestFullscreen.apply(this, options)
+                : Promise.reject(new TypeError('Full screen needs a gesture.'));
+        };
+    });
     const { errors } = await openRoom(page, { side, mode: 'subject', status: 'active', names: ['Anvar', "Bot (O'rta)"], size, ...options });
     await expect(page.locator('#roomShell')).toBeVisible();
 
@@ -106,9 +116,12 @@ const play = async (page, match = MATCH) => {
 
 const expectFit = (rows, size, full = false) => {
     const phone = size[0] < 768;
+    const upright = size[1] > size[0];
 
     for (const [index, row] of rows.entries()) {
         const name = `question ${index + 1} (${row.kind})`;
+
+        expect.soft(row.full, `${name}: full screen`).toBe(full);
 
         if (! phone) {
             expect.soft(row.outside, `${name}: answers inside the card`).toBeLessThanOrEqual(0);
@@ -118,8 +131,8 @@ const expectFit = (rows, size, full = false) => {
             expect.soft(row.window, `${name}: answers inside the window`).toBeLessThanOrEqual(0);
             expect.soft(row.labels, `${name}: labels above the text`).toBeLessThanOrEqual(0);
 
-            if (phone) {
-                expect.soft(row.dock, `${name}: answers above the buttons of the view`).toBeLessThanOrEqual(5);
+            if (upright) {
+                expect.soft(row.dock, `${name}: answers above the buttons of the view`).toBeLessThanOrEqual(0);
             }
 
             if (row.kind === 'picture') {
@@ -127,7 +140,11 @@ const expectFit = (rows, size, full = false) => {
             }
         }
 
-        if (full && isSideways(size)) {
+        if (row.kind === 'picture' && ! phone) {
+            expect.soft(row.button, `${name}: height of a button`).toBe(upright ? 78 : 58);
+        }
+
+        if (isSideways(size)) {
             expect.soft(row.scale, `${name}: scale to be read`).toBeGreaterThanOrEqual(95);
             expect.soft(row.outside, `${name}: answers inside the card`).toBeLessThanOrEqual(0);
         }
@@ -183,32 +200,219 @@ for (const side of SIDES) {
     });
 }
 
+const scrolled = (page) => page.evaluate(() => Math.round((document.fullscreenElement ?? document.querySelector('.app-shell-main')).scrollTop));
+
 for (const side of SIDES) {
-    for (const size of [[844, 390], [667, 375]]) {
-        test(`leaves the scroll position of a phone held sideways alone: ${side}, ${size.join('x')} full screen`, async ({ page }) => {
-            const scrolled = () => page.evaluate(() => Math.round(document.fullscreenElement.scrollTop));
-            await enter(page, { side, size, full: true });
+    for (const [size, full] of [[844, 390], [667, 375]].flatMap((size) => [[size, false], [size, true]])) {
+        test(`shows a phone held sideways its first question once: ${side}, ${size.join('x')}${full ? ' full screen' : ''}`, async ({ page }) => {
+            await enter(page, { side, size, full });
+            expect(await scrolled(page)).toBe(0);
+
             await ask(page, PLAIN);
+            const top = await page.locator('#questionText').evaluate((text) => Math.round(text.getBoundingClientRect().top));
+            expect(top).toBeGreaterThanOrEqual(0);
+            expect(top).toBeLessThan(size[1] / 3);
+
+            const free = await page.evaluate(() => {
+                const scroller = document.fullscreenElement ?? document.querySelector('.app-shell-main');
+                scroller.scrollTop = scroller.scrollHeight;
+
+                return Math.round(document.querySelector('#viewControls').getBoundingClientRect().top - document.querySelector('#answersGrid').getBoundingClientRect().bottom);
+            });
+            expect(free).toBeGreaterThanOrEqual(0);
+
             await page.locator('.answer-btn').last().evaluate((answer) => answer.scrollIntoView({ block: 'end' }));
-            const place = await scrolled();
-            expect(place).toBeGreaterThan(100);
+            const place = await scrolled(page);
+            const answersEnd = () => page.locator('#answersGrid').evaluate((answers) => Math.round(answers.getBoundingClientRect().bottom));
 
             for (const [index, question] of [PLAIN, DRAWN, DRAWN, PLAIN, LONG, PLAIN].entries()) {
                 await page.evaluate(() => window.relay.answer(1));
+                await settled(page);
+
+                const answered = side === 'spectator' ? await scrolled(page) : place;
+                const answeredEnd = await answersEnd();
                 await ask(page, question, index + 1);
-                expect.soft(await scrolled(), `question ${index + 1}`).toBe(place);
+                const now = await scrolled(page);
+
+                if (side === 'spectator' && now !== answered) {
+                    expect.soft(Math.abs(await answersEnd() - answeredEnd), `question ${index + 1}: answers stay`).toBeLessThanOrEqual(1);
+                } else {
+                    expect.soft(now, `question ${index + 1}: page stays`).toBe(answered);
+                }
             }
         });
     }
 }
 
+for (const size of [[1366, 768], [1366, 650], [1180, 820], [820, 1180]]) {
+    test(`gives a question the same size in the window and in full screen: ${size.join('x')}`, async ({ page }) => {
+        await enter(page, { size });
+        const inWindow = await ask(page, DRAWN);
+        expect(inWindow.full).toBe(false);
+        await page.evaluate(() => document.querySelector('#fullscreenBtn').click());
+        await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('roomShell');
+        const inFull = await ask(page, DRAWN);
+        expect(inFull.full).toBe(true);
+
+        for (const part of ['scale', 'rope', 'question', 'picture']) {
+            expect(Math.abs(inFull[part] - inWindow[part]), part).toBeLessThanOrEqual(1);
+        }
+    });
+}
+
+test('lets a picture question stand 52 px over the rope card in a low window', async ({ page }) => {
+    await enter(page, { size: [1366, 650] });
+    const plain = await ask(page, PLAIN);
+    const drawn = await ask(page, DRAWN);
+
+    expect(plain.question).toBe(plain.rope);
+    expect(drawn.rope).toBe(plain.rope);
+    expect(drawn.question).toBe(drawn.rope + 52);
+    expect(drawn.picture).toBeGreaterThanOrEqual(140);
+
+    for (const height of [600, 540, 501]) {
+        await page.setViewportSize({ width: 1366, height });
+        expect((await ask(page, DRAWN)).picture, `at a height of ${height}`).toBeGreaterThanOrEqual(90);
+    }
+});
+
+test('lets taps through where the buttons of the view cannot be seen', async ({ page }) => {
+    await enter(page, { size: [820, 1180] });
+    await ask(page, DRAWN);
+
+    expect(await page.evaluate(() => {
+        const dock = document.querySelector('#viewControls').getBoundingClientRect();
+        const last = document.querySelector('#languageMenuBtn').getBoundingClientRect();
+
+        return [(last.right + dock.right) / 2, (document.querySelector('#viewCollapseBtn').getBoundingClientRect().right + last.left) / 2]
+            .map((x) => Boolean(document.elementFromPoint(x, dock.top + dock.height / 2)?.closest('#viewControls')));
+    })).toEqual([false, false]);
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#zoomOutBtn').click();
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#languageMenuBtn').click();
+    await expect(page.locator('#languageMenu')).toBeVisible();
+});
+
+test('keeps the place of a picture that comes late on a phone', async ({ page }) => {
+    await enter(page, { size: [390, 844] });
+    let send;
+    const wait = new Promise((resolve) => {
+        send = resolve;
+    });
+    await page.route('**/late.webp', async (route) => {
+        await wait;
+        await route.fulfill({ contentType: 'image/webp', body: Buffer.from(PICTURE.split(',')[1], 'base64') });
+    });
+    await page.evaluate((question) => window.relay.put(question), { ...DRAWN, imageUrl: '/late.webp' });
+    await page.waitForTimeout(300);
+    const place = () => page.evaluate(() => [document.querySelector('#roomStage'), document.querySelector('.answer-btn')].map((node) => {
+        const { top, width, height } = node.getBoundingClientRect();
+
+        return [top, width, height].map(Math.round);
+    }));
+    const before = await place();
+    send();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#questionImage').naturalWidth)).toBeGreaterThan(0);
+    await settled(page);
+
+    expect(await place()).toEqual(before);
+});
+
+for (const size of [[1366, 768], [1024, 768], [844, 390], [390, 844]]) {
+    test(`sends the answer of the first tap of a guest and then goes to full screen: ${size.join('x')}`, async ({ page }) => {
+        await enter(page, { side: 'guest', size });
+        await ask(page, PLAIN);
+        const spot = await page.locator('.answer-btn').nth(1).evaluate((answer) => {
+            const { left, top, width, height } = answer.getBoundingClientRect();
+
+            return [left + width / 2, top + height / 2];
+        });
+        await page.mouse.move(...spot);
+        await page.mouse.down();
+        await page.waitForTimeout(90);
+        expect(await page.evaluate(() => document.fullscreenElement)).toBe(null);
+        await page.mouse.up();
+
+        await expect.poll(() => page.evaluate(() => window.relay.sent.filter((event) => event === 'game:answer').length)).toBe(1);
+        await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('roomShell');
+    });
+}
+
+test('goes to full screen with a later tap when the first one could not', async ({ page }) => {
+    await enter(page, { side: 'guest', size: [390, 844] });
+    await ask(page, PLAIN);
+    await page.locator('#languageMenuBtn').click();
+    expect(await page.evaluate(() => document.fullscreenElement)).toBe(null);
+    await page.locator('.arena-board').click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('roomShell');
+});
+
+for (const [size, plain, picture] of [[[390, 844], 86, 68], [[360, 640], 64, 54]]) {
+    for (const side of SIDES) {
+        test(`keeps the bar of a match in one row on a phone held upright: ${side}, ${size.join('x')}`, async ({ page }) => {
+            await enter(page, { side, size, full: true });
+            const first = await ask(page, PLAIN);
+            const second = await ask(page, DRAWN);
+
+            if (side !== 'spectator') {
+                expect.soft(first.scale).toBeGreaterThanOrEqual(plain);
+                expect.soft(second.scale).toBeGreaterThanOrEqual(picture);
+            }
+
+            const bar = await page.evaluate(() => {
+                const middle = (node) => {
+                    const { top, bottom } = node.getBoundingClientRect();
+
+                    return Math.round((top + bottom) / 2);
+                };
+                const parts = [...document.querySelectorAll('.room-topbar-main button, .room-timer')].filter((node) => node.offsetWidth);
+                const board = document.querySelector('.arena-board');
+                const film = document.querySelector('#arenaMainVideo');
+
+                return {
+                    height: document.querySelector('#roomTopbar').offsetHeight,
+                    rows: new Set(parts.map(middle)).size,
+                    small: parts.filter((node) => node.offsetWidth < 44 || node.offsetHeight < 44).length,
+                    disabled: parts.filter((node) => node.disabled).length,
+                    drawing: board.clientHeight / (film.offsetWidth * 848 / 1280),
+                    width: film.offsetWidth / board.clientWidth,
+                };
+            });
+            expect(bar.height).toBeLessThanOrEqual(60);
+            expect(bar.rows).toBe(1);
+            expect(bar.small).toBe(0);
+            expect(bar.disabled).toBe(0);
+            expect(bar.drawing).toBeGreaterThan(0.6);
+            expect(bar.width).toBeGreaterThan(0.84);
+            expect(second.rope).toBeLessThanOrEqual(205);
+            await expect(page.getByRole('button', { name: 'Chiqish', exact: true })).toBeVisible();
+        });
+    }
+}
+
+test('leaves the bar as it is until the match starts', async ({ page }) => {
+    await enter(page, { size: [390, 844], status: 'ready' });
+    await expect(page.locator('#roomCodeBox > .copy-btn')).toHaveCount(4);
+
+    for (const button of await page.locator('#roomCodeBox > .copy-btn').all()) {
+        await expect(button).toBeVisible();
+    }
+
+    await page.locator('#startBtn').click();
+    await expect(page.locator('#questionText')).toHaveText('1 + 1 = ?');
+    await expect(page.locator('#qrCodeBtn')).toBeHidden();
+    await expect(page.locator('#spectatorLinkBtn')).toBeVisible();
+});
+
 test('keeps a zoom chosen by hand through answers and questions until the window changes', async ({ page }) => {
     await enter(page, { size: [1366, 768] });
     await ask(page, PLAIN);
-    await page.locator('#viewCollapseBtn').click();
+    await page.locator('.arena-board').click();
     await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('roomShell');
     await settled(page);
     const fitted = (await measure(page)).scale;
+    await page.locator('#viewCollapseBtn').click();
     await page.locator('#zoomOutBtn').click();
     await page.locator('#zoomOutBtn').click();
     const chosen = (await measure(page)).scale;
@@ -240,10 +444,12 @@ test('fits the stage again when the window or full screen changes', async ({ pag
     await page.setViewportSize({ width: 390, height: 844 });
     await settled(page);
     const turned = await measure(page);
+    expect(turned.full).toBe(false);
     expect(turned.window).toBeLessThanOrEqual(0);
     expect(await ask(page, LONG)).toEqual(turned);
 
     await page.setViewportSize({ width: 1024, height: 768 });
+    expect((await measure(page)).full).toBe(false);
     await page.evaluate(() => document.querySelector('#fullscreenBtn').click());
     await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('roomShell');
     await settled(page);
@@ -261,4 +467,147 @@ test('gives plain questions two columns in a low window and comparison questions
     await page.setViewportSize({ width: 1908, height: 898 });
     expect((await ask(page, PLAIN)).columns).toBe(1);
     expect((await ask(page, COMPARE)).columns).toBe(3);
+});
+
+test('lets the picture fill the card over two columns of answers in a high window', async ({ page }) => {
+    await enter(page, { size: [1908, 898] });
+    const drawn = await ask(page, DRAWN);
+
+    expect(drawn.full).toBe(false);
+    expect(drawn.columns).toBe(2);
+    expect(drawn.question).toBe(drawn.rope);
+    expect(await page.evaluate(() => {
+        const card = document.querySelector('.question-card');
+        const end = card.getBoundingClientRect().bottom - parseFloat(getComputedStyle(card).paddingBottom);
+
+        return Math.round(end - document.querySelector('#answersGrid').getBoundingClientRect().bottom);
+    })).toBeLessThanOrEqual(2);
+    expect(drawn.picture).toBeGreaterThanOrEqual(320);
+});
+
+test('fits the stage of the next room although a zoom was chosen in the last one', async ({ page }) => {
+    await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = () => Promise.reject(new Error('refused'));
+    });
+    await enter(page, { size: [390, 844] });
+    const { scale } = await ask(page, PLAIN);
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#zoomOutBtn').click();
+    expect((await measure(page)).scale).toBe(scale - 5);
+    await page.locator('#viewCollapseBtn').click();
+
+    await page.locator('#leaveBtn').click();
+    await page.locator('#confirmLeaveBtn').click();
+    await expect(page.locator('#roomShell')).toBeHidden();
+    expect((await ask(page, PLAIN)).scale).toBe(scale);
+});
+
+test('keeps a zoom chosen by hand on a phone whose address bar comes and goes', async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [390, 844] });
+    const { scale } = await ask(page, PLAIN);
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#zoomOutBtn').click();
+
+    for (const height of [700, 844]) {
+        await page.setViewportSize({ width: 390, height });
+        await settled(page);
+        expect((await measure(page)).scale, `at a height of ${height}`).toBe(scale - 5);
+    }
+});
+
+for (const size of [[390, 844], [1366, 768]]) {
+    test(`leaves the stage alone when the page is enlarged with two fingers: ${size.join('x')}`, async ({ browser }) => {
+        const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        await enter(page, { side: 'spectator', size });
+        const { scale, rope } = await ask(page, DRAWN);
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+        await expect.poll(() => page.evaluate(() => Math.round(window.visualViewport.scale * 10))).toBe(20);
+        await settled(page);
+
+        expect(await measure(page)).toMatchObject({ scale, rope });
+        expect(await ask(page, DRAWN, 1)).toMatchObject({ scale, rope });
+        await context.close();
+    });
+}
+
+test('keeps a zoom chosen by hand when enlarging changes the inner size, as Safari does', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await enter(page, { side: 'spectator', size: [390, 844] });
+    const { scale } = await ask(page, PLAIN);
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#zoomOutBtn').click();
+    await page.evaluate(() => Object.defineProperty(window, 'innerWidth', { get: () => Math.round(window.visualViewport.width) }));
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(195);
+    await settled(page);
+
+    expect((await measure(page)).scale).toBe(scale - 5);
+    await context.close();
+});
+
+test('gives up the place of a picture that cannot be loaded', async ({ page }) => {
+    await enter(page, { size: [390, 844] });
+    const told = await ask(page, { ...DRAWN, imageUrl: '', imageUnavailable: true });
+    await page.route('**/broken.webp', (route) => route.abort());
+    await page.evaluate((question) => window.relay.put(question), { ...DRAWN, imageUrl: '/broken.webp' });
+    await expect(page.locator('#questionImage')).toBeHidden();
+    await expect(page.locator('#questionImageUnavailable')).toBeVisible();
+    await settled(page);
+
+    expect(await measure(page)).toEqual(told);
+    expect((await ask(page, DRAWN)).picture).toBeGreaterThanOrEqual(80);
+});
+
+test('draws a question once for a viewer and marks the answer in it', async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [390, 844] });
+    await ask(page, DRAWN);
+    const state = () => page.evaluate(() => [...document.querySelectorAll('.answer-btn')].map((button) => `${button === window.drawn?.[button.dataset.index] ? 'same' : 'new'} ${['correct', 'wrong'].filter((mark) => button.classList.contains(mark)).join()}`.trim()));
+    await page.evaluate(() => {
+        window.drawn = [...document.querySelectorAll('.answer-btn')];
+    });
+
+    await page.evaluate(() => window.relay.send({ guest: { score: 1 } }));
+    expect(await state()).toEqual(['same', 'same', 'same', 'same']);
+    await page.evaluate(() => window.relay.answer(0));
+    expect(await state()).toEqual(['same wrong', 'same correct', 'same', 'same']);
+    await expect(page.locator('#spectatorFeedbackTag')).not.toBeEmpty();
+    await page.evaluate(() => window.relay.send({ guest: { score: 2 } }));
+    expect(await state()).toEqual(['same wrong', 'same correct', 'same', 'same']);
+    await ask(page, DRAWN);
+    expect(await state()).toEqual(['new', 'new', 'new', 'new']);
+});
+
+const waiting = (page) => page.evaluate(() => {
+    const stage = document.querySelector('#roomStage');
+
+    return {
+        scale: Math.round(stage.getBoundingClientRect().width / stage.offsetWidth * 100),
+        free: Math.round(document.querySelector('#viewControls').getBoundingClientRect().top - document.querySelector('.question-card').getBoundingClientRect().bottom),
+    };
+});
+
+test('fits the waiting screen when a guest comes and when a question goes', async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [390, 844], status: 'waiting' });
+    await page.evaluate(() => window.relay.send({ status: 'waiting', guest: { connected: false } }));
+    await settled(page);
+    await page.evaluate(() => window.relay.send({ status: 'ready', guest: { connected: true } }));
+    await settled(page);
+    expect((await waiting(page)).free).toBeGreaterThanOrEqual(0);
+
+    await page.evaluate(() => window.relay.send({ status: 'active' }));
+    const drawn = await ask(page, DRAWN);
+    await page.evaluate(() => window.relay.send({ status: 'paused', question: null }));
+    await settled(page);
+    await expect(page.locator('#questionText')).toBeHidden();
+    const paused = await waiting(page);
+    expect(paused.scale).toBeGreaterThanOrEqual(Math.min(100, drawn.scale + 15));
+    expect(paused.free).toBeGreaterThanOrEqual(0);
+
+    await page.evaluate(() => window.relay.send({ guest: { score: 5 } }));
+    await settled(page);
+    expect(await waiting(page)).toEqual(paused);
 });
