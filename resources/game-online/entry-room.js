@@ -1,3 +1,4 @@
+import "./css/lobby.css";
 import "./css/room.css";
 import { createI18n } from "./i18n.js";
 import { createConnection } from "./net/socket.js";

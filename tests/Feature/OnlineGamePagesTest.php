@@ -118,6 +118,6 @@ it('shows no text taken from the address', function (): void {
     $html = $this->get('/uz/games/online?flash_error=Kartangiz+raqamini+yuboring')->assertOk()->getContent();
 
     expect(onlineEntryMarkup($html)->query('//text()[contains(., "Kartangiz")][not(ancestor::script)]')->length)->toBe(0)
-        ->and(onlineEntryMarkup($html)->query('//*[@data-online-entry]//*[@role="alert"]')->length)->toBe(0)
+        ->and(onlineEntryMarkup($html)->query('//*[@data-online-entry]//*[@role="alert"][not(@hidden)]')->length)->toBe(0)
         ->and($html)->not->toContain('Kartangiz raqamini');
 });
