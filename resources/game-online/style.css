@@ -626,7 +626,6 @@ body.gm-modal-open {
   transform: scale(var(--room-stage-scale));
   transform-origin: top center;
   will-change: transform;
-  transition: transform .12s ease-out;
   margin-inline: auto;
 }
 
@@ -1007,6 +1006,7 @@ body.gm-modal-open {
   display: flex; flex-direction: column; gap: 10px;
 }
 .question-head {
+  flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -1084,6 +1084,7 @@ body.gm-modal-open {
   display: none;
 }
 .spectator-feedback-row {
+  flex: none;
   margin-top: -4px;
   min-height: 0;
 }
@@ -1535,7 +1536,6 @@ body.gm-modal-open {
   .room-status { display: none; }
   .room-spectators { display: none; }
   .leave-btn { font-size: 10px; padding: 5px 7px; gap: 0; }
-  .leave-btn span { display: none; }
   .room-code-label { display: none; }
   .room-code-box { padding: 3px 4px 3px 6px; font-size: 11px; gap: 4px; }
   .room-code-box strong { font-size: 13px; letter-spacing: 1px; }
@@ -1952,8 +1952,6 @@ body.gm-modal-open {
 
 .arena-card,
 .question-card {
-  min-height: var(--match-panels-height);
-  height: var(--match-panels-height);
   padding: 16px;
   border-radius: 22px;
 }
@@ -1990,7 +1988,6 @@ body.gm-modal-open {
 }
 
 .answer-btn {
-  min-height: 74px;
   padding: 14px 16px;
 }
 
@@ -2360,6 +2357,9 @@ body.gm-modal-open {
 .arena-card,
 .question-card {
   min-height: var(--match-panels-height);
+}
+
+.arena-card {
   height: var(--match-panels-height);
 }
 
@@ -3166,7 +3166,6 @@ html.dark .answer-btn.wrong {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: flex-start;
-  min-height: 82px;
   height: 100%;
 }
 
@@ -3177,6 +3176,35 @@ html.dark .answer-btn.wrong {
   word-break: break-word;
   color: inherit;
   font-weight: 800;
+}
+
+@media (min-width: 768px) {
+  html:not([data-live-broadcast]) .question-image {
+    flex: 1 1 0;
+    min-height: clamp(110px, 18vh, 220px);
+    max-height: none;
+  }
+
+  html:not([data-live-broadcast]) .question-image:not(.hidden) ~ .answers-grid:not(.answers-grid--compare) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html:not([data-live-broadcast]) .question-image:not(.hidden) ~ .answers-grid .answer-btn {
+    align-items: center;
+    padding: 8px 12px;
+  }
+}
+
+@media (min-width: 992px) and (min-height: 501px) and (max-height: 800px) {
+  html:not([data-live-broadcast]) .question-card:has(.question-image:not(.hidden)) {
+    min-height: calc(var(--match-panels-height) + 52px);
+  }
+}
+
+@media (min-width: 768px) and (max-height: 800px) {
+  html:not([data-live-broadcast]) .answers-grid:not(.answers-grid--compare) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .answers-grid--compare .answer-btn[data-answer-value=">"] {
@@ -3221,6 +3249,7 @@ html.dark .answer-btn.wrong {
 
 .room-shell:fullscreen .room-stage,
 .room-shell:-webkit-full-screen .room-stage {
+  flex: none;
   min-height: 100%;
   width: min(1600px, 100%);
   margin: 0 auto;
@@ -3233,14 +3262,6 @@ html.dark .answer-btn.wrong {
   right: auto !important;
   bottom: max(12px, env(safe-area-inset-bottom)) !important;
   transform: translateX(-50%);
-}
-
-.room-shell:fullscreen .arena-card,
-.room-shell:fullscreen .question-card,
-.room-shell:-webkit-full-screen .arena-card,
-.room-shell:-webkit-full-screen .question-card {
-  min-height: clamp(360px, calc(100vh - 22rem), 760px);
-  height: auto;
 }
 
 html.dark .question-card,
@@ -3516,6 +3537,9 @@ body.online-room-focus .app-shell-main {
   width: 100% !important;
   max-width: 100% !important;
 }
+html:not([data-live-broadcast]) body.online-room-focus .app-shell-main {
+  transition: none;
+}
 /* Hide the mobile bottom nav while in a room — it overlaps the settings dock. */
 body.online-room-focus .mobile-bottom-nav {
   display: none !important;
@@ -3576,7 +3600,12 @@ body.online-room-focus .mobile-bottom-nav {
   }
 
   .leave-btn span {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .leave-btn {
     flex: 0 0 40px;
@@ -3698,13 +3727,6 @@ body.online-room-focus .mobile-bottom-nav {
     min-height: 44px;
   }
 
-  .room-shell:fullscreen .arena-card,
-  .room-shell:fullscreen .question-card,
-  .room-shell:-webkit-full-screen .arena-card,
-  .room-shell:-webkit-full-screen .question-card {
-    min-height: 0;
-    height: auto;
-  }
   .room-shell:fullscreen,
   .room-shell:-webkit-full-screen {
     padding: 10px 10px calc(64px + env(safe-area-inset-bottom));
@@ -3797,6 +3819,128 @@ body.online-room-focus .room-shell {
   body.online-room-focus .room-shell {
     padding: 10px 10px calc(64px + env(safe-area-inset-bottom));
   }
+}
+
+@media (max-width: 767.98px) {
+  html:not([data-live-broadcast]) .question-image {
+    aspect-ratio: auto 8 / 5;
+  }
+}
+
+@media (orientation: portrait) {
+  html:not([data-live-broadcast]) body.online-room-focus .room-shell {
+    padding-bottom: var(--room-dock-space, 64px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  html:not([data-live-broadcast]) body.online-room-focus .room-shell {
+    padding-bottom: 12px;
+  }
+
+  html:not([data-live-broadcast]) .question-card {
+    scroll-margin-top: 8px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell:not(:has(.game-result:not([hidden]))) > .view-controls {
+    position: static;
+    margin-top: 12px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell .view-drag-handle {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) and (orientation: portrait) {
+  html:not([data-live-broadcast]) .arena-card {
+    height: auto;
+    min-height: 0;
+  }
+
+  html:not([data-live-broadcast]) .arena-board {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 5;
+  }
+
+  html:not([data-live-broadcast]) .arena-video {
+    top: 2px;
+    width: 75%;
+    height: calc(100% - 4px);
+    object-fit: cover;
+  }
+}
+
+@media (max-width: 767.98px) and (orientation: portrait) {
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-topbar {
+    padding: 6px 12px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-topbar-main {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-code-box {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-code-box > .copy-btn:disabled {
+    display: none;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-code-box .copy-btn,
+  html:not([data-live-broadcast]) .room-shell.is-playing .leave-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .leave-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-timer {
+    width: auto;
+    min-width: 64px;
+    height: 44px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .room-timer strong {
+    font-size: 16px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .arena-board {
+    min-height: 0;
+    aspect-ratio: 11 / 4;
+  }
+
+  html:not([data-live-broadcast]) .room-shell.is-playing .arena-video {
+    top: 2px;
+    width: 85%;
+    height: calc(100% - 4px);
+    object-fit: cover;
+  }
+}
+
+#viewControls {
+  pointer-events: none;
+}
+
+#viewControls > .view-group,
+#viewControls > .view-drag-handle,
+#viewControls.is-open > .view-controls-panel {
+  pointer-events: auto;
 }
 
 .room-topbar-main {
