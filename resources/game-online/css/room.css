@@ -61,18 +61,12 @@
 
 .og-lobby,
 .og-join {
-    --team-host: #1f56e0;
-    --team-guest: #d0251f;
-    --team-host-line: var(--team-host);
-    --team-guest-line: var(--team-guest);
     --og-surface: var(--color-white);
     --og-edge: var(--color-gray-200);
 }
 
 .dark .og-lobby,
 .dark .og-join {
-    --team-host-line: color-mix(in srgb, var(--team-host) 72%, var(--color-white));
-    --team-guest-line: color-mix(in srgb, var(--team-guest) 78%, var(--color-white));
     --og-surface: var(--color-gray-900);
     --og-edge: var(--color-gray-700);
 }

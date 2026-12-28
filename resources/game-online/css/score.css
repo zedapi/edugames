@@ -1,15 +1,3 @@
-.og-match-view {
-    --team-host: #1f56e0;
-    --team-guest: #d0251f;
-    --team-host-line: var(--team-host);
-    --team-guest-line: var(--team-guest);
-}
-
-.dark .og-match-view {
-    --team-host-line: color-mix(in srgb, var(--team-host) 72%, var(--color-white));
-    --team-guest-line: color-mix(in srgb, var(--team-guest) 78%, var(--color-white));
-}
-
 .og-scores {
     position: absolute;
     inset: 8px 8px auto;
