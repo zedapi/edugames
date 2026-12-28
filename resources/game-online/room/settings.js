@@ -2,7 +2,6 @@ import { copyText } from "../../js/lib/copy-link.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
 import { bindFullscreenSwitch, createSettingsCard, setSwitch } from "../../js/lib/settings-card.js";
 
-const STEP = 10;
 const COPIED_MS = 2000;
 const RUNNING = ["active", "paused"];
 const LINK_MARGIN_MS = 5000;
