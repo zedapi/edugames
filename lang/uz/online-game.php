@@ -286,6 +286,20 @@ return [
             'code_label' => 'O\'yin kodi',
             'join' => 'O\'yinga kirish',
         ],
+        'dialogs' => [
+            'leave_match_title' => 'O\'yindan chiqasizmi?',
+            'leave_match_text' => 'O\'yin to\'xtaydi va raqibingiz yutgan hisoblanadi.',
+            'leave_host_title' => 'O\'yinni yopasizmi?',
+            'leave_host_text' => 'Kod va taklif havolasi ishlamay qoladi.',
+            'leave_guest_title' => 'O\'yindan chiqasizmi?',
+            'leave_guest_text' => 'Joyingiz bo\'shaydi va boshqa o\'yinchi kirishi mumkin.',
+            'leave' => 'Chiqish',
+            'stay' => 'Qolish',
+        ],
+        'messages' => [
+            'reconnecting' => 'Ulanish uzildi, qayta ulanmoqda',
+            'reconnected' => 'Ulanish tiklandi',
+        ],
     ],
     'view' => [
         'controls' => 'Ko\'rinish boshqaruvlari',

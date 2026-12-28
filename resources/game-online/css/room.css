@@ -1,0 +1,144 @@
+#online-game {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100svh;
+}
+
+#online-game:fullscreen {
+    overflow: auto;
+    background: var(--color-gray-50);
+}
+
+.dark #online-game:fullscreen {
+    background: var(--color-gray-900);
+}
+
+#online-game > [data-view] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.og-note {
+    position: fixed;
+    top: var(--og-bar, 4rem);
+    left: 50%;
+    z-index: 100110;
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.625rem 1rem;
+    border-radius: var(--radius-control);
+    background: var(--color-gray-900);
+    color: var(--color-white);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    text-align: center;
+    transform: translate(-50%, -50%);
+    box-shadow: var(--shadow-theme-lg);
+}
+
+.dark .og-note {
+    background: var(--color-gray-100);
+    color: var(--color-gray-900);
+}
+
+.og-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 100120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.og-dialog__backdrop {
+    position: fixed;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-gray-950) 55%, transparent);
+}
+
+.og-dialog__panel {
+    position: relative;
+    width: 100%;
+    max-width: 27rem;
+    margin: auto;
+    padding: 1.5rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-card);
+    background: var(--color-white);
+    box-shadow: var(--shadow-theme-xl);
+}
+
+.dark .og-dialog__panel {
+    border-color: var(--color-gray-800);
+    background: var(--color-gray-900);
+}
+
+.og-dialog__title {
+    color: var(--color-gray-900);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.75rem;
+}
+
+.dark .og-dialog__title {
+    color: var(--color-white);
+}
+
+.og-dialog__text {
+    margin-top: 0.5rem;
+    color: var(--color-gray-600);
+    font-size: 1rem;
+    line-height: 1.5rem;
+}
+
+.dark .og-dialog__text {
+    color: var(--color-gray-300);
+}
+
+.og-dialog__actions {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.og-dialog__actions button {
+    min-height: 3rem;
+    padding: 0.625rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-action);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+}
+
+.og-dialog__actions button:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+}
+
+.og-dialog__cancel {
+    background: var(--color-brand-500);
+    color: var(--color-white);
+}
+
+.og-dialog__actions .og-dialog__confirm {
+    border-color: var(--color-gray-300);
+    color: var(--color-error-600);
+}
+
+.dark .og-dialog__actions .og-dialog__confirm {
+    border-color: var(--color-gray-700);
+    color: var(--color-error-400);
+}
+
+@media (min-width: 640px) {
+    .og-dialog__actions {
+        grid-template-columns: 1fr 1fr;
+    }
+}

@@ -64,7 +64,7 @@ it('hands each screen to the page with its own values', function (string $addres
     $html = $this->actingAs(User::factory()->create(['username' => 'bekzod7', 'name' => 'Bekzod Aliyev']))
         ->get($address)
         ->assertOk()
-        ->assertSee('<main id="online-game" data-screen="'.$screen.'"></main>', false)
+        ->assertSee('<main id="online-game" data-screen="'.$screen.'">', false)
         ->getContent();
 
     expect(onlineBootValue($html, 'screen'))->toBe($screen)

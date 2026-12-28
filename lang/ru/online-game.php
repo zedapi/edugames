@@ -286,6 +286,20 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'code_label' => 'Код игры',
             'join' => 'Присоединиться',
         ],
+        'dialogs' => [
+            'leave_match_title' => 'Выйти из игры?',
+            'leave_match_text' => 'Игра остановится, и победа достанется сопернику.',
+            'leave_host_title' => 'Закрыть игру?',
+            'leave_host_text' => 'Код и ссылка-приглашение перестанут работать.',
+            'leave_guest_title' => 'Выйти из игры?',
+            'leave_guest_text' => 'Ваше место освободится, и войти сможет другой игрок.',
+            'leave' => 'Выйти',
+            'stay' => 'Остаться',
+        ],
+        'messages' => [
+            'reconnecting' => 'Соединение прервано, подключаемся снова',
+            'reconnected' => 'Соединение восстановлено',
+        ],
     ],
     'view' => [
         'controls' => 'Управление видом',

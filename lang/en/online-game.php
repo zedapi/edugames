@@ -296,6 +296,20 @@ return [
             'code_label' => 'Game code',
             'join' => 'Join',
         ],
+        'dialogs' => [
+            'leave_match_title' => 'Leave the game?',
+            'leave_match_text' => 'The game stops and your opponent wins.',
+            'leave_host_title' => 'Close the game?',
+            'leave_host_text' => 'The code and the invitation link will stop working.',
+            'leave_guest_title' => 'Leave the game?',
+            'leave_guest_text' => 'Your place becomes free and another player can join.',
+            'leave' => 'Leave',
+            'stay' => 'Stay',
+        ],
+        'messages' => [
+            'reconnecting' => 'Connection lost, reconnecting',
+            'reconnected' => 'Connection restored',
+        ],
     ],
 
     'view' => [

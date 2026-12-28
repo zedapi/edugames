@@ -286,6 +286,20 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'code_label' => 'Código del juego',
             'join' => 'Unirse',
         ],
+        'dialogs' => [
+            'leave_match_title' => '¿Salir de la partida?',
+            'leave_match_text' => 'La partida se detiene y gana tu rival.',
+            'leave_host_title' => '¿Cerrar la partida?',
+            'leave_host_text' => 'El código y el enlace de invitación dejarán de funcionar.',
+            'leave_guest_title' => '¿Salir de la partida?',
+            'leave_guest_text' => 'Tu lugar queda libre y otro jugador puede unirse.',
+            'leave' => 'Salir',
+            'stay' => 'Quedarme',
+        ],
+        'messages' => [
+            'reconnecting' => 'Conexión perdida, reconectando',
+            'reconnected' => 'Conexión restablecida',
+        ],
     ],
     'view' => [
         'controls' => 'Controles de vista',
