@@ -20,7 +20,8 @@ function solve(text) {
 
 test("the kinds of rounds stand where the specification puts them", () => {
   const { rounds } = oneMatch({ players: [sage, steady], seed: 3, answer: (_, question) => ({ thinking: 1000, pick: pickWrong(question) }) });
-  assert.deepEqual(rounds.filter(({ question }) => question.skill === "ready").map(({ number }) => number), [2, 5, 7, 10, 12, 15]);
+  const ready = rounds.filter(({ question }) => question.skill === "ready");
+  assert.deepEqual(ready.map(({ number }) => number), [2, 5, 7, 10, 12, 15]);
 });
 
 test("a right answer gives two points and the faster of two right ones a third", () => {
@@ -62,6 +63,23 @@ test("a bot thinks between 0.6 and 6 seconds after a reading time between 3 and 
       assert.ok(answers.every(({ thinking }) => Number.isInteger(thinking) && thinking >= 600 && thinking <= 6000));
     });
   }
+});
+
+test("the form of the day is drawn anew before each match and stays until its end", () => {
+  const forms = [];
+  for (let seed = 1; seed <= 2000; seed += 1) {
+    const own = new Set();
+    const note = (player, question, { form }) => {
+      if (player === lucky) own.add(form);
+      return { thinking: 900, pick: pickWrong(question) };
+    };
+    oneMatch({ players: [lucky, steady], seed, rounds: 3, answer: note });
+    assert.equal(own.size, 1);
+    forms.push(...own);
+  }
+  const middle = forms.reduce((sum, form) => sum + form, 0) / forms.length;
+  const spread = Math.sqrt(forms.reduce((sum, form) => sum + (form - middle) ** 2, 0) / forms.length);
+  assert.ok(Math.abs(middle) < 0.07 && Math.abs(spread - 1) < 0.05, middle + " " + spread);
 });
 
 function shareRight(player, question, situation = CALM) {

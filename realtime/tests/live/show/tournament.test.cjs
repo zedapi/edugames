@@ -10,7 +10,7 @@ const game = (left, right, ...scores) => ({ left, right, scores });
 const order = (rows) => rows.map(({ key }) => key);
 const RANKS = ["swift", "hasty", "steady", "sage"];
 
-function play(format, seed, points = NO_POINTS) {
+function play(format, seed, points = NO_POINTS, answer = answerQuestion) {
   return playTournament({
     format,
     rounds: 11,
@@ -19,7 +19,7 @@ function play(format, seed, points = NO_POINTS) {
     cursor: { easy: 0, medium: 0 },
     characters,
     questions: uzbek,
-    answer: answerQuestion,
+    answer,
   });
 }
 
@@ -34,8 +34,8 @@ test("equal points are settled by the difference, then the sum of scores, then t
   const keys = ["sage", "steady", "swift", "hasty"];
   const byDifference = [game("sage", "hasty", 12, 10), game("steady", "swift", 20, 10)];
   assert.deepEqual(order(standings(keys, byDifference, RANKS)), ["steady", "sage", "hasty", "swift"]);
-  const bySum = [game("sage", "hasty", 12, 10), game("steady", "swift", 22, 20)];
-  assert.deepEqual(order(standings(keys, bySum, RANKS)), ["steady", "sage", "swift", "hasty"]);
+  const bySum = [game("sage", "hasty", 22, 20), game("steady", "swift", 12, 10)];
+  assert.deepEqual(order(standings(keys, bySum, RANKS)), ["sage", "steady", "hasty", "swift"]);
   const bySeed = [game("sage", "hasty", 12, 10), game("steady", "swift", 12, 10)];
   assert.deepEqual(order(standings(keys, bySeed, RANKS)), ["steady", "sage", "swift", "hasty"]);
   assert.deepEqual(order(standings(keys, bySeed, RANKS.toReversed())), ["sage", "steady", "hasty", "swift"]);
@@ -61,7 +61,10 @@ test("three equal ones in a circle are settled by the seed alone", () => {
 });
 
 test("the two strongest never stand in one group or one half", () => {
-  const apart = (one, other) => assert.ok(one.includes("sage") !== other.includes("sage") && one.includes("counter") !== other.includes("counter") && one.includes("sage") !== one.includes("counter"));
+  const apart = (one, other) => {
+    const places = ["sage", "counter"].map((key) => [one, other].findIndex((keys) => keys.includes(key)));
+    assert.deepEqual(places.toSorted(), [0, 1]);
+  };
   const pairOf = ({ left, right }) => [left, right];
   for (let seed = 1; seed <= 150; seed += 1) {
     const { groups } = play("groups", seed);
@@ -80,13 +83,14 @@ test("everybody meets everybody in the group and the first of one group meets th
     const tournament = play("groups", seed);
     const { groups, matches } = tournament;
     ["a", "b"].forEach((name, index) => {
-      const pairs = matches.filter(({ stage }) => stage === name).map(({ left, right }) => [left, right].sort().join());
-      assert.equal(new Set(pairs).size, 6);
-      assert.ok(matches.filter(({ stage }) => stage === name).every(({ left, right }) => groups[index].includes(left) && groups[index].includes(right)));
+      const own = matches.filter(({ stage }) => stage === name);
+      assert.equal(new Set(own.map(({ left, right }) => [left, right].sort().join())).size, 6);
+      assert.ok(own.every(({ left, right }) => groups[index].includes(left) && groups[index].includes(right)));
     });
     assert.deepEqual(matches.map(({ stage }) => stage).join(""), "ab".repeat(6) + "ssf");
     matches.slice(1, 12).forEach((match, index) => {
-      assert.ok(![match.left, match.right].includes(matches[index].left) && ![match.left, match.right].includes(matches[index].right));
+      const before = [matches[index].left, matches[index].right];
+      assert.ok(!before.includes(match.left) && !before.includes(match.right));
     });
     const { groups: tables, games } = tableAfter(tournament, 12);
     const [a, b] = tables.map(({ rows }) => rows.map(({ key }) => key));
@@ -110,4 +114,19 @@ test("four with the most points of the month play the small knockout, equal ones
     fourth.add(keys.find((key) => !points[key]));
   }
   assert.deepEqual(Array.from(fourth).sort(), KEYS.filter((key) => !points[key]).sort());
+});
+
+test("each match has a stream of its own, so a change in one does not move the others", () => {
+  const course = ({ rounds }) => rounds.map(({ question, answers }) => [question.difficulty, ...answers.map(({ thinking, right }) => [thinking, right])]);
+  const usual = play("groups", 8).matches.slice(0, 12).map(course);
+  let asked = 0;
+  const restless = (player, question, situation, random) => {
+    asked += 1;
+    if (asked <= 10) random.next();
+    return answerQuestion(player, question, situation, random);
+  };
+  const changed = play("groups", 8, NO_POINTS, restless).matches.slice(0, 12).map(course);
+  assert.notDeepEqual(changed[0], usual[0]);
+  assert.deepEqual(changed.slice(1), usual.slice(1));
+  assert.equal(new Set(usual.map((rounds) => rounds.map(([difficulty]) => difficulty).join())).size, 12);
 });

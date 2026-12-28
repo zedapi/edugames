@@ -148,7 +148,11 @@ test("a table shows the matches so far, the next pair and nothing of what is to 
       );
       const open = state.table.games.filter(({ scores }) => !scores).map((game) => game.stage).join("");
       const groups = programme.format === "groups";
-      const names = { groups: { 12: "ss", 13: "s", 14: "f" }, knockout8: ["qqqq", "qqq", "qqs", "qs", "ss", "s", "f"], knockout4: ["ss", "s", "f"] };
+      const names = {
+        groups: { 12: "ss", 13: "s", 14: "f" },
+        knockout8: ["qqqq", "qqq", "qqs", "qs", "ss", "s", "f"],
+        knockout4: ["ss", "s", "f"],
+      };
       assert.equal(open, names[programme.format][played] || (groups ? "" : null));
     });
   });
@@ -163,8 +167,19 @@ test("any moment has a scene, before the beginning and after the end too", () =>
   assert.deepEqual([end.scene, end.moment, end.length], ["closing", 60000, 60000]);
   assert.deepEqual(programme.sceneAt(programme.endsAt + 1), end);
   assert.deepEqual(programme.sceneAt(Infinity), end);
-  programme.sceneAt(100).table.groups[0].rows.pop();
-  checkState(programme.sceneAt(100));
+});
+
+test("a scene that was changed by its reader does not spoil the next one", () => {
+  const [programme] = programmes;
+  walk(programme).forEach(({ at, state }) => {
+    const before = structuredClone(state);
+    state.table?.groups.forEach(({ rows }) => rows.pop());
+    state.table?.games.forEach(({ scores }) => scores?.pop());
+    state.question?.options.pop();
+    state.closing?.half.pop();
+    state.closing?.month.pop();
+    assert.deepEqual(programme.sceneAt(at), before);
+  });
 });
 
 test("the farewell is a closing scene without a champion or new points", () => {

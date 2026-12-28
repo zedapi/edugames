@@ -33,7 +33,12 @@ const show = loadShow();
 const sample = [45, 30, 15, 10].flatMap((minutes) => measureProgrammes({ show, minutes, seeds: 25, from: 500 }));
 
 const shape = (value) =>
-  Array.isArray(value) ? "list" : value === null ? "null" : typeof value === "object" ? Object.keys(value).map((key) => [key, shape(value[key])]) : typeof value;
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.keys(value).map((key) => [key, shape(value[key])])
+    : Array.isArray(value)
+      ? "list"
+      : typeof value;
+const types = (list) => list.map((part) => typeof part);
 
 test("a programme follows the timeline of the contract without a gap", () => {
   sample.forEach(({ programme }) => {
@@ -65,7 +70,7 @@ test("the plan has the form of the fixture, stays under 2 KB and tells what the 
     const { plan } = programme;
     const scenes = walk(programme);
     assert.deepEqual(shape(plan), shape(FIXTURE.plan));
-    assert.deepEqual(plan.matches.map((match) => match.map((part) => typeof part)), plan.matches.map(() => FIXTURE.plan.matches[0].map((part) => typeof part)));
+    plan.matches.forEach((match) => assert.deepEqual(types(match), types(FIXTURE.plan.matches[0])));
     assert.ok(Buffer.byteLength(JSON.stringify(plan)) <= 2048);
     assert.deepEqual(plan, JSON.parse(JSON.stringify(plan)));
     assert.equal(plan.version, show.version("uz"));
