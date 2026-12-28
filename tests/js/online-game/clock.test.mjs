@@ -11,8 +11,10 @@ function setup(trips) {
     const begun = timers.now();
     const serverNow = () => SERVER + (timers.now() - begun);
     let count = 0;
+    let skew = 0;
+    const device = () => timers.now() + skew;
     const clock = createServerClock({
-        now: timers.now,
+        now: device,
         schedule: timers.schedule,
         request: (event) => {
             const [up, down] = trips[Math.min(count, trips.length - 1)];
@@ -26,7 +28,7 @@ function setup(trips) {
             });
         },
     });
-    return { timers, clock, serverNow, count: () => count };
+    return { timers, clock, serverNow, count: () => count, jump: (ms) => (skew += ms) };
 }
 
 test("32: a device clock 10 minutes wrong shows the right time left", async () => {
@@ -53,4 +55,27 @@ test("E-05: three samples after a connect, one a minute, the shortest round trip
     view.clock.stop();
     await view.timers.advance(600000);
     assert.equal(view.count(), 4);
+});
+
+for (const [direction, jump] of [["forward", WRONG], ["back", -WRONG]]) {
+    test(`32: a device clock that jumps ${direction} is right again after the next sample`, async () => {
+        const view = setup([[50, 50], [50, 50], [50, 50], [400, 400]]);
+        view.clock.start();
+        await view.timers.advance(1000);
+        const endsAt = view.serverNow() + 180000;
+        view.jump(jump);
+        assert.notEqual(view.clock.now(), view.serverNow());
+        await view.timers.advance(61000);
+        assert.equal(view.count(), 4);
+        assert.equal(view.clock.now(), view.serverNow());
+        assert.equal(view.clock.remaining(endsAt), 180000 - 61000);
+    });
+}
+
+test("32: a slow sample alone does not spoil a good one", async () => {
+    const view = setup([[50, 50], [50, 50], [50, 50], [3000, 100]]);
+    view.clock.start();
+    await view.timers.advance(70000);
+    assert.equal(view.count(), 4);
+    assert.equal(view.clock.now(), view.serverNow());
 });

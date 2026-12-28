@@ -1,5 +1,6 @@
 const SAMPLES_ON_CONNECT = 3;
 const SAMPLE_EVERY_MS = 60000;
+const JUMP_MARGIN_MS = 250;
 
 function defaultSchedule(callback, ms) {
     const id = setTimeout(callback, ms);
@@ -18,11 +19,16 @@ export function createServerClock({ request, now = () => Date.now(), schedule = 
         const receivedAt = now();
         const serverNow = Number(answer?.serverNow ?? answer?.state?.serverNow);
         const roundTrip = receivedAt - sentAt;
-        if (!Number.isFinite(serverNow) || serverNow <= 0 || roundTrip > bestRoundTrip) {
+        if (!Number.isFinite(serverNow) || serverNow <= 0 || roundTrip < 0) {
+            return;
+        }
+        const measured = serverNow + roundTrip / 2 - receivedAt;
+        const jumped = Math.abs(measured - offset) > (roundTrip + bestRoundTrip) / 2 + JUMP_MARGIN_MS;
+        if (!jumped && roundTrip > bestRoundTrip) {
             return;
         }
         bestRoundTrip = roundTrip;
-        offset = serverNow + roundTrip / 2 - receivedAt;
+        offset = measured;
     }
 
     function stop() {

@@ -457,12 +457,13 @@ export function createConnection({
 
     async function takeBack() {
         const code = String(roomCode() || "");
-        if (status === "replaced") {
+        const wasReplaced = status === "replaced";
+        if (wasReplaced) {
             status = "idle";
         }
         const connected = await connect();
         const answer = connected.ok ? await request("room:return", { code }) : connected;
-        if (!answer.ok && status !== "session_ended") {
+        if (!answer.ok && wasReplaced && status !== "session_ended") {
             halt("replaced", answer);
         }
         emit("room:return", answer);

@@ -221,6 +221,30 @@ test("30: a room that is gone after a reconnect is asked about again", () => {
     assert.equal(reduce(screens.result, gone), screens.result);
 });
 
+test("30: the last answer stays until the server says the questions are over", () => {
+    const over = { players: { host: player({ exhausted: true, nextAt: 7000 }), guest: player() } };
+    const held = run(asked, selfAnswer(), event("room:state", room("active", "play", over)));
+    assert.equal(held.screen, "hold");
+    const done = reduce(held, event("game:question", { side: "host", exhausted: true }));
+    assert.deepEqual([done.screen, done.answer.rightIndex], ["finished_waiting", 1]);
+    assert.equal(reduce(done, event("room:state", room("active", "play", over))).screen, "finished_waiting");
+    const reloaded = inRoom("active", "play", over);
+    assert.equal(reloaded.screen, "hold");
+    assert.equal(reduce(reloaded, event("game:question", { side: "host", exhausted: true })).screen, "finished_waiting");
+    const late = inRoom("active", "play", { players: { host: player({ exhausted: true }), guest: player() } });
+    assert.equal(late.screen, "finished_waiting");
+});
+
+test("30: a wrong answer to the deciding question shows no right one", () => {
+    const state = reduce(screens.tiebreak, selfAnswer(9, { correctIndex: -1, nextAt: null, waitMs: 0 }));
+    assert.deepEqual([state.screen, state.answer.rightIndex, canAnswer(state, 5000)], ["tiebreak", -1, false]);
+});
+
+test("E-07: a maths match has no subject name, only the parameters", () => {
+    const state = inRoom("ready", null, { math: { operations: ["*", "/"], difficulty: "2" } });
+    assert.deepEqual([state.mode, state.subjectName, state.math], ["math", "", { operations: ["*", "/"], difficulty: "2" }]);
+});
+
 test("own choice is kept until the answer and freed when the request fails", () => {
     const chosen = reduce(asked, incoming["answer:chosen"]);
     assert.equal(chosen.chosenIndex, 1);

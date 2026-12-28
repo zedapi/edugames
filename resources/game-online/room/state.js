@@ -10,6 +10,7 @@ const noMatch = () => ({
     answer: null,
     nextAt: null,
     waitMs: 0,
+    dealtOut: false,
     ending: null,
     resultAt: null,
     rematchClosed: null,
@@ -104,10 +105,11 @@ function screenOf(state) {
     if (state.phase === "tiebreak") {
         return "tiebreak";
     }
-    if (state.players[state.mySide]?.exhausted) {
+    const holding = !!(state.answer || (!state.question && state.nextAt));
+    if (state.players[state.mySide]?.exhausted && (state.dealtOut || !holding)) {
         return "finished_waiting";
     }
-    return state.answer || (!state.question && state.nextAt) ? "hold" : "question";
+    return holding ? "hold" : "question";
 }
 
 function derive(state) {
@@ -313,7 +315,8 @@ function applyQuestion(state, payload) {
     const next = changeMatch(state, payload.matchId);
     const player = next.players[next.mySide];
     if (payload.exhausted) {
-        return player ? { ...next, players: { ...next.players, [next.mySide]: { ...player, exhausted: true } } } : next;
+        const players = player ? { ...next.players, [next.mySide]: { ...player, exhausted: true } } : next.players;
+        return { ...next, players, dealtOut: true };
     }
     if (next.question?.seq === payload.seq) {
         return next;
@@ -326,6 +329,7 @@ function applyQuestion(state, payload) {
         answer: null,
         nextAt: null,
         waitMs: 0,
+        dealtOut: false,
     };
 }
 

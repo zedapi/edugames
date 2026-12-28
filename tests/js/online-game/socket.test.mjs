@@ -228,6 +228,28 @@ test("S-04: a refused takeBack leaves the page replaced", async () => {
     assert.equal(view.connection.status(), "replaced");
 });
 
+test("S-05: a refused return from the card of the same account does not mark the page replaced", async () => {
+    const view = page();
+    await online(view);
+    view.server.answers["room:return"] = () => ({ ok: false, error_code: "room_not_found" });
+    const back = view.connection.takeBack();
+    await view.timers.advance(0);
+    assert.equal((await back).error_code, "room_not_found");
+    assert.equal(view.connection.status(), "online");
+});
+
+test("S-02: room:alive is answered on every status", async () => {
+    const view = page({ proto: 0 });
+    view.connection.connect();
+    await view.timers.advance(0);
+    let answer = null;
+    view.server.socket().receive("room:alive", (value) => {
+        answer = value;
+    });
+    assert.equal(view.connection.status(), "updating");
+    assert.deepEqual(answer, { ok: true });
+});
+
 test("S-12: the browser's online event reconnects at once", async () => {
     const target = { addEventListener: (type, listener) => (target.listener = listener) };
     const view = page({ onlineTarget: target });
