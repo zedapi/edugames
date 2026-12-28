@@ -371,7 +371,7 @@ test('join: a server that cannot be reached', async ({ browser }) => {
     await refused(guest.page, "O'yin serveri javob bermayapti.", ['Qayta urinish']);
     guest.connection('on');
     await guest.page.locator('[data-join-primary]').click();
-    await expect(guest.page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.", { timeout: 45_000 });
+    await expect(guest.page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.", { timeout: 5_000 });
     await guest.context.close();
 });
 

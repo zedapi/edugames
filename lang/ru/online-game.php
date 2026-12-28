@@ -488,6 +488,16 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'finished_text' => 'Ждём, пока :name ответит на свои вопросы',
             'next' => 'Сейчас появится следующий вопрос',
         ],
+        'settings' => [
+            'voice' => 'Голосовая связь',
+            'voice_off' => 'Выключена',
+            'voice_busy' => 'Включаем...',
+            'voice_waiting' => 'Ждём соперника',
+            'voice_on' => 'Включена',
+            'voice_denied' => 'Нет доступа к микрофону',
+            'voice_unsupported' => 'В этом браузере не работает',
+            'voice_failed' => 'Не включилась',
+        ],
     ],
     'view' => [
         'controls' => 'Управление видом',

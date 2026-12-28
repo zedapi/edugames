@@ -498,6 +498,16 @@ return [
             'finished_text' => 'Waiting for :name to finish the questions',
             'next' => 'The next question is coming',
         ],
+        'settings' => [
+            'voice' => 'Voice chat',
+            'voice_off' => 'Off',
+            'voice_busy' => 'Turning on...',
+            'voice_waiting' => 'Waiting for the opponent',
+            'voice_on' => 'On',
+            'voice_denied' => 'No access to the microphone',
+            'voice_unsupported' => 'Not available in this browser',
+            'voice_failed' => 'Could not turn on',
+        ],
     ],
 
     'view' => [

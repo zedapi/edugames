@@ -488,6 +488,16 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'finished_text' => 'Wir warten, bis :name alle Fragen beantwortet hat',
             'next' => 'Die nächste Frage kommt sofort',
         ],
+        'settings' => [
+            'voice' => 'Sprachchat',
+            'voice_off' => 'Aus',
+            'voice_busy' => 'Wird eingeschaltet...',
+            'voice_waiting' => 'Warten auf den Gegner',
+            'voice_on' => 'An',
+            'voice_denied' => 'Kein Zugriff auf das Mikrofon',
+            'voice_unsupported' => 'In diesem Browser nicht möglich',
+            'voice_failed' => 'Nicht eingeschaltet',
+        ],
     ],
     'view' => [
         'controls' => 'Ansichtssteuerung',

@@ -488,6 +488,16 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'finished_text' => 'Esperamos a que :name termine sus preguntas',
             'next' => 'La siguiente pregunta llega enseguida',
         ],
+        'settings' => [
+            'voice' => 'Chat de voz',
+            'voice_off' => 'Apagado',
+            'voice_busy' => 'Encendiendo...',
+            'voice_waiting' => 'Esperando al rival',
+            'voice_on' => 'Encendido',
+            'voice_denied' => 'Sin acceso al micrófono',
+            'voice_unsupported' => 'No funciona en este navegador',
+            'voice_failed' => 'No se pudo encender',
+        ],
     ],
     'view' => [
         'controls' => 'Controles de vista',
