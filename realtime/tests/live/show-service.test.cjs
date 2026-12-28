@@ -206,7 +206,7 @@ test("another version than the stored one shows the farewell for ten seconds and
 
 test("an order that names another version in the middle of a match brings the farewell without a sound", async () => {
   const { service, site, programme } = await onAir();
-  await service.until(programme.cues[1].at + 1500);
+  await service.until(programme.cues[2].at - 3000);
   const heard = service.effects.length;
   site.learn({ plan: "1-0123456789ab" });
   const start = site.session.show.first_frame_at;

@@ -26,7 +26,7 @@ const FIXTURE = {
   },
 };
 const MINUTE = 60000;
-const LONG = { groups: [12, 40000], knockout8: [4, 20000], knockout4: [0, 0] };
+const LONG_AFTER = { groups: 12, knockout8: 4, knockout4: 0 };
 const PLACES = { groups: [5, 3, 1], knockout8: [5, 3, 1], knockout4: [3, 1, 0] };
 const INPUT = { seed: seedOf(99), points: { ...NO_POINTS, lucky: 4 }, cursor: { easy: 46, medium: 43 }, locale: "uz", left: 45 * MINUTE };
 const show = loadShow();
@@ -44,7 +44,6 @@ test("a programme follows the timeline of the contract without a gap", () => {
   sample.forEach(({ programme }) => {
     const scenes = walk(programme);
     const total = programme.plan.matches.length;
-    const [after, long] = LONG[programme.format];
     const expected = [["opening", 90000]];
     let position = 2;
     for (let number = 1; number <= total; number += 1) {
@@ -52,15 +51,14 @@ test("a programme follows the timeline of the contract without a gap", () => {
       while (scenes[position].state.scene === "question") {
         const { state } = scenes[position];
         assert.equal(state.match.number, number);
-        expected.push(["question", state.length], ["answer", 2500]);
+        expected.push(["question", state.length], ["answer", 3500]);
         position += 2;
       }
       expected.push(["result", number === total ? 16000 : 8000]);
-      if (number < total) expected.push(["table", 8000]);
-      if (number === after) expected.push(["table", long]);
-      position += number === after ? 4 : 3;
+      if (number < total) expected.push(["table", number === LONG_AFTER[programme.format] ? 20000 : 8000]);
+      position += 3;
     }
-    expected.push(["closing", 60000]);
+    expected.push(["closing", 40000]);
     assert.deepEqual(scenes.map(({ state }) => [state.scene, state.length]), expected);
   });
 });
@@ -173,11 +171,11 @@ test("the slowest answers and nothing but draws make the format smaller and cut 
     assert.ok(programme.plan.champion);
     return programme.format + programme.rounds;
   });
-  assert.deepEqual(formats, ["knockout815", "knockout811", "knockout411", "none", "none"]);
+  assert.deepEqual(formats, ["knockout815", "knockout89", "knockout411", "none", "none"]);
 });
 
 test("a programme is taken as soon as it fits with half a minute to spare and never before", () => {
-  const { endsAt, format, rounds } = show.programme(INPUT);
+  const { endsAt, format, rounds } = show.programme({ ...INPUT, left: 60 * MINUTE });
   assert.deepEqual([format, rounds], SIZES[0]);
   const exact = show.programme({ ...INPUT, left: endsAt + 30000 });
   assert.equal(exact.endsAt, endsAt);
@@ -188,10 +186,10 @@ test("a programme is taken as soon as it fits with half a minute to spare and ne
 
 test("too little time shortens the opening and the closing in proportion", () => {
   [
-    [8 * MINUTE, [90000, 60000]],
-    [150000, [90000, 60000]],
-    [100000, [60000, 40000]],
-    [10001, [6001, 4000]],
+    [8 * MINUTE, [90000, 40000]],
+    [130000, [90000, 40000]],
+    [65000, [45000, 20000]],
+    [6501, [4501, 2000]],
     [0, [0, 0]],
     [-5000, [0, 0]],
   ].forEach(([left, lengths]) => {

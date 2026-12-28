@@ -6,6 +6,8 @@ const TRAVEL = 560;
 const WHEEL = 56;
 const CONFETTI = 18;
 const COMMON_LEAST = 46;
+const FACE_ROOM = 4;
+const HALF_INK = 0.36;
 const HOP = [{ transform: 'none' }, { transform: 'translateY(-34px)' }, { transform: 'none' }];
 const NOD = [{ transform: 'none' }, { transform: 'translateY(10px) rotate(-3deg)' }, { transform: 'none' }];
 const NUDGE = [{ transform: 'none' }, { transform: 'translateY(-16px)' }, { transform: 'none' }];
@@ -66,9 +68,13 @@ export function createMatch(root, parts) {
     }
 
     function noteOf(state, words) {
-        const { scene, question, left, right } = state;
+        const { scene, left, right } = state;
         if (scene === 'question') {
-            return question.reading ? words.reading : words.robotsThink;
+            const waiting = [left, right].filter((side) => !side.answered);
+            if (waiting.length === 2) {
+                return words.reading;
+            }
+            return waiting.length === 1 ? translate(words.stillThinks, { name: nameOf(waiting[0], words) }) : '';
         }
         const best = [left, right].filter((side) => side.right);
         if (best.length === 0) {
@@ -91,19 +97,35 @@ export function createMatch(root, parts) {
         return shrink(label, box, Math.min(40, largest), 28);
     }
 
+    function isUnderFace({ label, chosen }, size) {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const faces = chosen.filter((face) => !face.hidden).map((face) => face.getBoundingClientRect());
+        return [...range.getClientRects()].some((line) => {
+            const middle = (line.top + line.bottom) / 2;
+            return faces.some((face) => line.right > face.left - FACE_ROOM && line.left < face.right && middle - size * HALF_INK < face.bottom && middle + size * HALF_INK > face.top);
+        });
+    }
+
+    function fitBesideFaces(answer) {
+        let size = fitAnswer(answer, common);
+        while (size > 28 && isUnderFace(answer, size)) {
+            size -= 2;
+            answer.label.style.fontSize = `${size}px`;
+        }
+    }
+
     function fitAnswers(options) {
         const list = part('answers');
         const shown = answers.slice(0, options.length);
         const isNew = flag(list, 'fitted', options.join('\n'));
         if (isNew) {
-            list.classList.add('answers--measured');
             const largest = options.every((option) => option.length <= 9) ? 84 : 58;
             common = Math.max(COMMON_LEAST, Math.min(...shown.map((answer) => fitAnswer(answer, largest))));
-            list.classList.remove('answers--measured');
         }
         shown.forEach((answer) => {
             if (flag(answer.node, 'fitted', answer.node.dataset.faces) || isNew) {
-                fitAnswer(answer, common);
+                fitBesideFaces(answer);
             }
         });
     }
@@ -163,7 +185,7 @@ export function createMatch(root, parts) {
     }
 
     function drawRound(state, words, isFresh, previous) {
-        const { question, scene, moment } = state;
+        const { question, scene, moment, length } = state;
         const isSameMatch = previous?.match?.number === state.match.number && previous.scene !== 'pair';
         const stands = text('question');
         put(stands, question.text);
@@ -178,7 +200,7 @@ export function createMatch(root, parts) {
         }
         flag(root, 'step', scene === 'answer' ? 'answer' : question.reading ? 'reading' : 'thinking');
         writeFit('note', noteOf(state, words), 46, 32);
-        fill('reading', question.reading ? 1 - moment / question.readingMs : 0);
+        fill('question', scene === 'question' ? 1 - moment / length : 0);
         drawAnswers(state, words);
         for (const side of SIDES) {
             drawDesk(side, state, words, isSameMatch && state[side].score > previous[side].score);
@@ -204,6 +226,14 @@ export function createMatch(root, parts) {
         return { a: words.groupNote, b: words.groupNote, q: words.halfNote, s: words.finalNote, f: '' }[match.stage];
     }
 
+    function reasonOf({ match, winner, left, right }, words) {
+        const lead = Math.abs(left.score - right.score);
+        if (lead >= ROPE_LIMIT && match.round < match.rounds) {
+            return translate(words.earlyNote, { points: lead });
+        }
+        return winner !== 'draw' && lead === 0 ? words.tieNote : '';
+    }
+
     function drawResult(state, words, isFresh) {
         const { match, winner, left, right, moment } = state;
         flag(root, 'winner', winner);
@@ -215,7 +245,7 @@ export function createMatch(root, parts) {
         const label = winner === 'draw' ? words.draw : match.stage === 'f' ? words.championNote : words.winner;
         writeFit('result.label', label, winner === 'draw' ? 120 : 60, 40);
         writeFit('result.note', resultNote(match, winner, words), 46, 32);
-        write('result.tie', winner !== 'draw' && left.score === right.score ? words.tieNote : '');
+        write('result.reason', reasonOf(state, words));
         for (const side of SIDES) {
             write(`${side}.total`, state[side].score);
         }

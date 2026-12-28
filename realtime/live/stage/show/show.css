@@ -423,7 +423,7 @@ ul {
 .invite-ask,
 .invite-scan,
 .result-note,
-.result-tie,
+.result-reason,
 .card-thanks,
 .goodbye-title {
   text-wrap: balance;
@@ -519,6 +519,14 @@ ul {
   background: var(--gold);
   transform-origin: 0 50%;
   transition: transform 100ms linear;
+}
+
+.track--question {
+  height: 28px;
+}
+
+.track--question .fill {
+  background: var(--brand);
 }
 
 .stage--first *,
@@ -635,7 +643,7 @@ ul {
   color: var(--dark);
 }
 
-.desk-tick,
+.desk-said,
 .desk[data-status="reading"] .dots,
 .desk[data-status="answered"] .dots,
 .desk[data-status="right"] .desk-status,
@@ -643,7 +651,7 @@ ul {
   display: none;
 }
 
-.desk[data-status="answered"] .desk-tick {
+.desk[data-status="answered"] .desk-said {
   display: block;
   flex: none;
 }
@@ -702,6 +710,17 @@ ul {
 
 .mark-ground {
   fill: var(--mark, var(--good));
+}
+
+.said-ground {
+  fill: var(--dark);
+}
+
+.said-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
 }
 
 .mark-line {
@@ -805,7 +824,7 @@ ul {
   left: 436px;
   display: grid;
   grid-template: 1fr 1fr / 1fr 1fr;
-  gap: 20px;
+  gap: 30px 20px;
   width: 1048px;
   height: 332px;
 }
@@ -854,24 +873,21 @@ ul {
 }
 
 .answer-faces {
+  position: absolute;
+  top: -28px;
+  right: -14px;
   display: flex;
-  flex: none;
-  flex-direction: column;
   gap: 6px;
 }
 
 [data-count="3"] .answer-faces {
-  flex-direction: row;
-}
-
-.answers--measured .answer-faces,
-.answer[data-faces="0"] .answer-faces {
-  display: none;
+  top: 18px;
+  right: 24px;
 }
 
 .answer-face {
-  width: 72px;
-  height: 72px;
+  width: 62px;
+  height: 62px;
   border: 5px solid var(--left);
 }
 
@@ -898,8 +914,7 @@ ul {
   visibility: inherit;
 }
 
-.answer[data-result="other"],
-.answer[data-result="wrong"] {
+.answer[data-result="other"] {
   background: #1b2663;
 }
 
@@ -1041,6 +1056,10 @@ ul {
   fill: var(--gold);
 }
 
+.card--result:has(.result-reason:not(:empty)) .cup {
+  height: 124px;
+}
+
 .cup-line {
   fill: none;
   stroke: var(--gold);
@@ -1100,14 +1119,14 @@ ul {
   font-size: 46px;
 }
 
-.result-tie {
+.result-reason {
   color: var(--quiet);
   font-size: 34px;
   font-weight: 600;
 }
 
 .result-note:empty,
-.result-tie:empty {
+.result-reason:empty {
   display: none;
 }
 
@@ -1620,6 +1639,45 @@ ul {
   white-space: nowrap;
 }
 
+.rules {
+  position: absolute;
+  top: 680px;
+  left: 660px;
+  display: grid;
+  gap: 12px;
+  width: 600px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: 104px;
+  padding: 0 28px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--dark);
+  text-align: left;
+}
+
+.rule--speed {
+  background: var(--gold);
+}
+
+.rule-text {
+  flex: 1 1 0;
+  max-height: 96px;
+  font-size: 40px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.rule b {
+  flex: none;
+  font-size: 64px;
+}
+
 .notice {
   position: absolute;
   bottom: 32px;
@@ -1839,7 +1897,7 @@ ul {
   border-top: 2px solid var(--line);
 }
 
-.month-row[data-first="true"] {
+.month-row[data-champion="true"] {
   background: #fff1c4;
 }
 

@@ -1,4 +1,4 @@
-import { element, fillWho, flag, picture, symbol } from './show-parts.js';
+import { element, fillNames, flag, picture, symbol } from './show-parts.js';
 import { CHARACTERS } from './show-state.js';
 
 export function createClosing(root, parts) {
@@ -18,16 +18,16 @@ export function createClosing(root, parts) {
     function build(closing, words) {
         const placed = [...(closing.finalist ? [[closing.finalist, words.second]] : []), ...closing.half.map((key) => [key, words.third])]
             .map(([key, label]) => entry(key, 'place', element('b', 'place-label', label)));
-        const most = Math.max(...closing.month.map((row) => row.points));
         const rows = closing.month.map((row) => {
             const line = entry(row.key, 'month-row', element('b', 'month-points', String(row.points)));
             line.node.prepend(element('b', 'month-place', String(1 + closing.month.filter((other) => other.points > row.points).length)));
-            flag(line.node, 'first', most > 0 && row.points === most);
+            flag(line.node, 'champion', row.key === closing.champion);
             return line;
         });
         places.replaceChildren(...placed.map(({ node }) => node));
         month.replaceChildren(...rows.map(({ node }) => node));
-        [...placed, ...rows].forEach(({ name, key }) => fillWho(name, key, words));
+        fillNames(placed, words);
+        fillNames(rows, words);
     }
 
     return function draw(state, words, { isFresh }) {

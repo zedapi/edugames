@@ -79,6 +79,12 @@ export function fillWho(node, key, words) {
     }
 }
 
+export function fillNames(list, words) {
+    list.forEach(({ name, key }) => fillWho(name, key, words));
+    const size = Math.min(...list.map(({ name }) => parseFloat(name.firstChild.style.fontSize)));
+    list.forEach(({ name }) => { name.firstChild.style.fontSize = `${size}px`; });
+}
+
 export function createParts(root) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const texts = new Map([...root.querySelectorAll('[data-text]')].map((node) => [node.dataset.text, node]));

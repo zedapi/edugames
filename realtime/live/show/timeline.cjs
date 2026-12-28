@@ -3,15 +3,13 @@
 const { GROUP_MATCHES } = require("./tournament.cjs");
 
 const OPENING_MS = 90000;
-const CLOSING_MS = 60000;
+const CLOSING_MS = 40000;
 const PAIR_MS = 8000;
-const ANSWER_MS = 2500;
+const ANSWER_MS = 3500;
 const RESULT_MS = 8000;
 const TABLE_MS = 8000;
-const LONG_TABLES = {
-  groups: { after: GROUP_MATCHES, length: 40000 },
-  knockout8: { after: 4, length: 20000 },
-};
+const LONG_TABLE_MS = 20000;
+const LONG_TABLE_AFTER = { groups: GROUP_MATCHES, knockout8: 4 };
 
 const roundTime = ({ reading, answers }) => reading + Math.max(...answers.map(({ thinking }) => thinking));
 
@@ -33,9 +31,7 @@ function layOut({ format, matches }) {
       add("answer", ANSWER_MS, { match, number: played, round, scores: round.scores });
     });
     add("result", last ? RESULT_MS + TABLE_MS : RESULT_MS, { match, number: played });
-    if (last) return;
-    add("table", TABLE_MS, { played });
-    if (LONG_TABLES[format]?.after === played) add("table", LONG_TABLES[format].length, { played });
+    if (!last) add("table", LONG_TABLE_AFTER[format] === played ? LONG_TABLE_MS : TABLE_MS, { played });
   });
   add("closing", CLOSING_MS);
   return { scenes, endsAt: at };

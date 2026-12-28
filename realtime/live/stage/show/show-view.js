@@ -51,7 +51,8 @@ export function createShowView(root) {
     function drawBar(state, words) {
         const { scene, match: game } = state;
         const asks = scene === 'question' || scene === 'answer';
-        const round = game?.extra ? words.extraQuestion : `${words.question} ${game?.round}/${game?.rounds}`;
+        const isLast = game?.round === game?.rounds;
+        const round = game?.extra ? words.extraQuestion : isLast ? words.lastQuestion : `${words.question} ${game?.round}/${game?.rounds}`;
         const titles = { opening: words.title, table: words.table, closing: state.closing?.champion ? words.finished : words.title };
         parts.writeFit('bar.title', asks ? round : titles[scene] || '', 56, 36);
         parts.write('bar.side', asks || scene === 'result' ? `${words.stages[game.stage]} · ${translate(words.match, { number: game.number })}` : '');

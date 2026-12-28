@@ -10,7 +10,7 @@ const FIELDS = {
   root: ["closing", "left", "length", "match", "moment", "question", "right", "scene", "table", "winner"],
   match: ["extra", "number", "of", "round", "rounds", "stage"],
   side: ["answered", "faster", "gained", "key", "pick", "right", "score", "thinking"],
-  question: ["correct", "id", "options", "reading", "readingMs", "text"],
+  question: ["correct", "id", "options", "reading", "text"],
   table: ["games", "groups", "next"],
   row: ["difference", "drawn", "key", "played", "points", "through", "won"],
   game: ["left", "right", "scores", "stage", "winner"],
@@ -62,7 +62,6 @@ function checkState(state) {
     assert.deepEqual(keys(state.question), FIELDS.question);
     assert.ok([3, 4].includes(state.question.options.length));
     assert.equal(state.question.correct === null, state.scene === "question");
-    assert.equal(state.question.readingMs, readingOf(state.question));
     if (state.scene === "answer") assert.ok(!state.question.reading && !(state.left.faster && state.right.faster));
   }
   if (state.table) {
@@ -93,7 +92,6 @@ test("nobody answers while the question is read and an answer does not tell whic
     named(walk(programme), "question").forEach(({ at, state }) => {
       const reading = readingOf(state.question);
       const last = programme.sceneAt(at + reading - 1);
-      assert.equal(state.question.readingMs, reading);
       assert.deepEqual([last.question.reading, last.left.answered, last.right.answered], [true, false, false]);
       assert.equal(programme.sceneAt(at + reading).question.reading, false);
       assert.ok(state.length >= reading + 600 && state.length <= reading + 6000);
@@ -165,7 +163,7 @@ test("any moment has a scene, before the beginning and after the end too", () =>
   assert.deepEqual(programme.sceneAt(NaN), programme.sceneAt(0));
   assert.deepEqual(programme.sceneAt(12.7), programme.sceneAt(12));
   const end = programme.sceneAt(programme.endsAt);
-  assert.deepEqual([end.scene, end.moment, end.length], ["closing", 60000, 60000]);
+  assert.deepEqual([end.scene, end.moment, end.length], ["closing", 40000, 40000]);
   assert.deepEqual(programme.sceneAt(programme.endsAt + 1), end);
   assert.deepEqual(programme.sceneAt(Infinity), end);
 });

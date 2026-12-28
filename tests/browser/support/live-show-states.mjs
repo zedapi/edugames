@@ -1,7 +1,7 @@
 export const CHARACTERS = ['sage', 'counter', 'steady', 'watcher', 'stubborn', 'lucky', 'swift', 'hasty'];
 
 const EMPTY = { match: null, left: null, right: null, question: null, winner: null, table: null, closing: null };
-export const LENGTHS = { opening: 90000, pair: 8000, question: 9000, answer: 2500, result: 8000, table: 8000, closing: 60000 };
+export const LENGTHS = { opening: 90000, pair: 8000, question: 9000, answer: 3500, result: 8000, table: 8000, closing: 40000 };
 
 export const TEXTS = {
     calculation: { text: '36 + 47 = ?', options: ['83', '73', '84', '93'], correct: 0 },
@@ -26,8 +26,7 @@ export const matchOf = (overrides = {}) => ({ stage: 'a', number: 5, of: 15, rou
 
 export const sideOf = (key, score, overrides = {}) => ({ key, score, thinking: false, answered: false, pick: null, right: null, gained: 0, faster: false, ...overrides });
 
-export const READING_MS = 4000;
-const asked = ({ text, options }) => ({ id: 'q-1', text, options, correct: null, readingMs: READING_MS });
+const asked = ({ text, options }) => ({ id: 'q-1', text, options, correct: null });
 
 export const pair = (left = 'sage', right = 'hasty', overrides = {}) => stateOf('pair', { match: matchOf({ round: 0 }), left: sideOf(left, 0), right: sideOf(right, 0), ...overrides });
 

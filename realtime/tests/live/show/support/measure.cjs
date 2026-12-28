@@ -8,7 +8,7 @@ const { createDealer } = require("../../../../live/show/questions.cjs");
 const { createRandom } = require("../../../../live/show/random.cjs");
 
 const MIXES = ["light", "middle", "hard", "mixed"];
-const ANSWER_MS = 2500;
+const ANSWER_MS = 3500;
 const KEYS = characters.map(({ key }) => key);
 const PAIRS = characters.flatMap((one, index) => characters.slice(index + 1).map((other) => [one, other]));
 const NO_POINTS = Object.fromEntries(KEYS.map((key) => [key, 0]));

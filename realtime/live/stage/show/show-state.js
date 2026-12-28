@@ -11,7 +11,6 @@ export const MATCH_SCENES = Object.freeze(['pair', 'question', 'answer', 'result
 const KNOCKOUT_STAGES = ['q', 's', 'f'];
 const MOST_POINTS = 99;
 const WINNERS = ['left', 'right', 'draw'];
-const LONGEST_READING = 60000;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isInteger = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
@@ -36,7 +35,8 @@ function validSide(side, scene, question) {
         || !isCharacter(side.key)
         || !isInteger(side.score, 0, MOST_POINTS)
         || ![side.thinking, side.answered, side.faster].every(isBoolean)
-        || (side.thinking && side.answered)) {
+        || (side.thinking && side.answered)
+        || (question?.reading && (side.thinking || side.answered))) {
         return false;
     }
     if (scene === 'answer') {
@@ -47,14 +47,13 @@ function validSide(side, scene, question) {
     return side.pick === null && side.right === null && side.gained === 0;
 }
 
-function validQuestion({ question, scene, moment, length }) {
+function validQuestion(question, scene) {
     return isObject(question)
         && isText(question.text, 80)
         && isListOf(question.options, 3, 4, (option) => isText(option, 24))
-        && isInteger(question.readingMs, 1, LONGEST_READING)
         && (scene === 'answer'
             ? question.reading === false && isInteger(question.correct, 0, question.options.length - 1)
-            : question.reading === (moment < question.readingMs) && question.readingMs <= length && question.correct === null);
+            : isBoolean(question.reading) && question.correct === null);
 }
 
 const validRow = (row) => isObject(row)
@@ -123,7 +122,7 @@ export function isValidState(state) {
     }
     const { scene } = state;
     const asks = scene === 'question' || scene === 'answer';
-    if (asks ? !validQuestion(state) : state.question !== null) {
+    if (asks ? !validQuestion(state.question, scene) : state.question !== null) {
         return false;
     }
     if (MATCH_SCENES.includes(scene)

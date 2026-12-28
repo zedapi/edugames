@@ -1,4 +1,4 @@
-import { element, fillWho, flag, symbol } from './show-parts.js';
+import { element, fillNames, flag, symbol } from './show-parts.js';
 
 const SLOTS = { q: 4, s: 2, f: 1 };
 
@@ -15,8 +15,8 @@ export function createTable(root, parts) {
     const holder = part('tables');
     let drawn = '';
 
-    function groupTable(group, words, isCompact) {
-        const columns = isCompact ? ['difference', 'points'] : ['played', 'difference', 'points'];
+    function groupTable(group, words) {
+        const columns = ['difference', 'points'];
         const head = element('div', 'group-head', element('p', 'group-name', words.stages[group.name]), ...columns.map((column) => element('p', 'group-column', words[column])));
         const rows = group.rows.map((row, index) => {
             const name = element('p', 'who who--row');
@@ -67,7 +67,7 @@ export function createTable(root, parts) {
 
     function build(table, words) {
         const hasGames = table.games.length > 0;
-        const groups = table.groups.map((group) => groupTable(group, words, hasGames));
+        const groups = table.groups.map((group) => groupTable(group, words));
         const pieces = [];
         if (groups.length > 0) {
             pieces.push(element('div', 'groups', ...groups.map((group) => group.node)));
@@ -78,7 +78,8 @@ export function createTable(root, parts) {
         }
         flag(holder, 'layout', groups.length === 0 ? 'tree' : hasGames ? 'both' : 'groups');
         holder.replaceChildren(...pieces);
-        [...groups, ...(knockout ? [knockout] : [])].flatMap((piece) => piece.names).forEach(({ name, key }) => fillWho(name, key, words));
+        fillNames(groups.flatMap((group) => group.names), words);
+        fillNames(knockout ? knockout.names : [], words);
     }
 
     return function draw(state, words, { isFresh }) {

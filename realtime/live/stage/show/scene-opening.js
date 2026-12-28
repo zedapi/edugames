@@ -54,6 +54,8 @@ export function createOpening(root, parts) {
         }
         writeFit('opening.firstPair', words.firstPair, 64, 44);
         writeFit('opening.startsIn', words.startsIn, 48, 36);
+        writeFit('opening.ruleRight', words.ruleRight, 40, 30);
+        writeFit('opening.ruleFaster', words.ruleFaster, 40, 30);
         write('opening.clock', formatClock(state.length - state.moment));
         if (isNew) {
             grow(root.querySelector('.first'), { elapsed });

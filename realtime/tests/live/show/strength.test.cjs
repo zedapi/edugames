@@ -17,7 +17,7 @@ test("every pair of characters stays an open match in every mix of questions", (
   assert.ok(mean(results.map(({ draws }) => draws)) <= 0.1);
   assert.ok(mean(results.map(({ open }) => open)) >= 0.35);
   const longest = at(results.flatMap(({ lengths }) => lengths), 0.95);
-  assert.ok(longest <= 160, String(longest));
+  assert.ok(longest <= 175, String(longest));
 });
 
 test("neither side of a match has an advantage", () => {
@@ -66,12 +66,12 @@ test("five minutes hold the opening and the closing without a champion or points
       finalist: null,
       half: [],
       final_second: null,
-      end_second: 150,
+      end_second: 130,
     });
     assert.deepEqual(programme.cues, []);
     assert.deepEqual(walk(programme).map(({ state }) => [state.scene, state.length]), [
       ["opening", 90000],
-      ["closing", 60000],
+      ["closing", 40000],
     ]);
   });
 });
