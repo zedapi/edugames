@@ -33,6 +33,10 @@
     box-shadow: var(--shadow-float);
 }
 
+.dark .og-result .game-result__window {
+    box-shadow: 0 0 0 1px var(--og-line), var(--shadow-float);
+}
+
 .og-result .game-result__summary {
     display: contents;
 }
