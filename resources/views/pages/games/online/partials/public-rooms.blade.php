@@ -47,6 +47,16 @@
         <p class="og-public__state" data-public-state="empty" hidden>{{ $text('public_empty') }}</p>
         <p class="og-public__state" data-public-state="none" hidden>{{ $text('public_none') }}</p>
         <p class="og-public__state" role="alert" data-public-state="offline" hidden>{{ $text('public_offline') }}</p>
+        <div data-public-state="sign_in_required" hidden>
+            <p class="og-public__state">{{ __('online-game.screens.join.public_sign_in') }}</p>
+            <a class="og-button og-button--outline" data-press href="{{ route('games.guest-gate.login', ['locale' => app()->getLocale(), 'path' => route('games.online', ['locale' => app()->getLocale()], false)]) }}">
+                <x-menu.icon name="login" class="h-4 w-4" aria-hidden="true" />
+                <span>{{ __('online-game.screens.join.sign_in') }}</span>
+            </a>
+        </div>
+        @foreach (['rate_limited', 'unauthorized', 'replaced', 'already_in_room', 'public_disabled'] as $refusal)
+            <p class="og-public__state" role="alert" data-public-state="{{ $refusal }}" hidden>{{ __('online-game.errors.'.$refusal) }}</p>
+        @endforeach
         <ul class="og-public__list" data-public-list></ul>
         <button type="button" class="og-button og-button--quiet" data-public-more hidden>
             <x-menu.icon name="chevron-down" class="h-4 w-4" aria-hidden="true" />
