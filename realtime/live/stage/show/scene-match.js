@@ -85,12 +85,12 @@ export function createMatch(root, parts) {
 
     function fitText({ label, box }, largest) {
         label.classList.remove('answer-text--broken');
-        const size = shrink(label, box, largest, 28);
+        const size = shrink(label, box, largest, 28, 0);
         if (box.scrollWidth <= box.clientWidth) {
             return size;
         }
         label.classList.add('answer-text--broken');
-        return shrink(label, box, Math.min(40, largest), 28);
+        return shrink(label, box, Math.min(40, largest), 28, 0);
     }
 
     function isUnderFace({ label, chosen }, size) {

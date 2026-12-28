@@ -55,10 +55,10 @@ export function put(node, value) {
     return true;
 }
 
-export function shrink(node, box, largest, smallest) {
+export function shrink(node, box, largest, smallest, room = GLYPH_ROOM) {
     let size = largest;
     node.style.fontSize = `${size}px`;
-    while (size > smallest && (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight + size * GLYPH_ROOM)) {
+    while (size > smallest && (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight + size * room)) {
         size -= 2;
         node.style.fontSize = `${size}px`;
     }

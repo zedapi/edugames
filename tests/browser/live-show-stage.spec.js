@@ -661,6 +661,23 @@ test('an answer keeps its size and place when the faces come', async ({ page }) 
     }
 });
 
+test('no letter of an answer of three lines is cut', async ({ page }) => {
+    const sources = [
+        { text: 'По каким сосудам кровь течёт от сердца к органам?', options: ['По венам', 'По артериям', 'По нервам', 'По лимфатическим сосудам'], correct: 1 },
+        { text: 'Какую информацию нужно держать в тайне?', options: ['Сегодняшнюю погоду', 'Свой домашний адрес', 'Свой любимый цвет', 'Название любимого фильма'], correct: 1 },
+        { text: 'Какую энергию солнечные панели превращают в электричество?', options: ['Энергию солнечного света', 'Энергию ветра', 'Энергию падающей воды', 'Энергию топлива'], correct: 0 },
+    ];
+    for (const source of sources) {
+        for (const state of [states.question(source, 'half', { locale: 'ru' }), states.answer(source, 'both', { locale: 'ru' })]) {
+            await show(page, state);
+            await settle(page);
+            expect(await page.evaluate(textFaults), `${state.scene} ${source.text}`).toEqual([]);
+            const spill = await page.locator('.answer:visible .answer-box').evaluateAll((boxes) => boxes.map((box) => box.firstChild.getBoundingClientRect().height - box.clientHeight));
+            expect(Math.max(...spill), `${state.scene} ${source.text}`).toBeLessThanOrEqual(0);
+        }
+    }
+});
+
 test('the green tick keeps clear of the faces on other answers', async ({ page }) => {
     const distances = () => page.evaluate(() => {
         const ticks = [...document.querySelectorAll('.answer-mark')].filter((node) => node.checkVisibility({ visibilityProperty: true }));
