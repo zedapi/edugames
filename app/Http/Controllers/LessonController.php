@@ -90,7 +90,7 @@ class LessonController extends Controller
             'full' => $full,
             'slides' => $access->slides($request->user(), $lesson),
             'sections' => array_values(array_filter((array) ($lesson->document['sections'] ?? []), 'is_string')),
-            'article' => ($article['published'] ?? false) === true ? $article : null,
+            'article' => $maths->isPublic($article) ? $article : null,
             'game' => $this->game($lesson, $card, $button),
             'neighbours' => $neighbours,
             'opens' => $stats->opens([$card, ...$neighbours]),
