@@ -96,8 +96,12 @@ class LiveBroadcastService
         return $this->audited($actor, 'started', function () use ($actor, $locale, $minutes, $source): LiveSession {
             $this->refuseIf(! in_array($source, LiveSession::SOURCES, true), 'invalid_source');
 
-            if ($source === LiveSession::SOURCE_ROOM && self::enabled() && $this->supervisor->hasUsableSecret()) {
-                $refusal = $this->supervisor->roomRefusal();
+            if (self::enabled() && $this->supervisor->hasUsableSecret()) {
+                $refusal = match ($source) {
+                    LiveSession::SOURCE_ROOM => $this->supervisor->roomRefusal(),
+                    LiveSession::SOURCE_SHOW => $this->showRefusal($locale),
+                    default => null,
+                };
 
                 if ($refusal !== null) {
                     throw new LiveBroadcastRefused($refusal);
@@ -109,7 +113,7 @@ class LiveBroadcastService
                     $this->refuseIf(! self::enabled(), 'disabled');
                     $this->refuseIf(! $this->supervisor->hasUsableSecret(), 'weak_secret');
                     $this->refuseIf(! array_key_exists($locale, (array) config('localization.enabled')), 'invalid_locale');
-                    $this->refuseIf(! in_array($minutes, (array) config('live.durations'), true), 'invalid_duration');
+                    $this->refuseIf(! in_array($minutes, (array) config('live.durations.'.$source), true), 'invalid_duration');
 
                     $channel = LiveChannel::query()->orderBy('id')->lockForUpdate()->first();
 
@@ -132,6 +136,7 @@ class LiveBroadcastService
                         'room_choice' => 0,
                         'music_on' => true,
                         'effects_on' => true,
+                        'show_setup' => $source === LiveSession::SOURCE_SHOW ? LiveShow::setup($locale, $now) : null,
                         'phase' => LiveSession::PHASE_STARTING,
                         'active_slot' => LiveSession::ACTIVE_SLOT,
                         'starts_at' => $now,
@@ -144,6 +149,17 @@ class LiveBroadcastService
                 throw new LiveBroadcastRefused('already_active');
             }
         }, fn (): array => ['locale' => $locale, 'minutes' => $minutes, 'source' => $source]);
+    }
+
+    private function showRefusal(string $locale): ?string
+    {
+        $locales = LiveShow::locales();
+
+        return match (true) {
+            $locales === [] => 'show_locked',
+            ! in_array($locale, $locales, true) => 'invalid_locale',
+            default => $this->supervisor->showRefusal($locale),
+        };
     }
 
     public function hide(User $actor): LiveSession
@@ -256,11 +272,11 @@ class LiveBroadcastService
     public function setSound(User $actor, string $part, bool $isOn): LiveSession
     {
         return $this->command($actor, 'sound_saved', function (LiveSession $session) use ($part, $isOn): void {
-            $this->guardRoom($session);
+            $this->guardSound($session);
             $session->setAttribute($part.'_on', $isOn);
         }, before: function () use ($part): ?int {
             $session = $this->active();
-            $this->guardRoom($session);
+            $this->guardSound($session);
             $this->refuseIf(! in_array($part, LiveSession::SOUND_PARTS, true), 'invalid_sound');
             $refusal = $this->supervisor->soundRefusal();
 
@@ -274,9 +290,19 @@ class LiveBroadcastService
 
     private function guardRoom(?LiveSession $session): void
     {
+        $this->guardKind($session, $session?->isRoom() === true);
+    }
+
+    private function guardSound(?LiveSession $session): void
+    {
+        $this->guardKind($session, $session?->hasSoundSwitches() === true);
+    }
+
+    private function guardKind(?LiveSession $session, bool $isRightKind): void
+    {
         $this->refuseIf(! self::enabled(), 'disabled');
         $this->refuseIf($session === null, 'not_active');
-        $this->refuseIf($session?->isRoom() !== true, 'not_room');
+        $this->refuseIf(! $isRightKind, 'not_room');
         $this->refuseIf($session?->isOn() !== true || $session->ends_at->isPast(), 'stopping');
     }
 
@@ -348,6 +374,8 @@ class LiveBroadcastService
             if ($session->first_frame_at === null && isset($data['first_frame_at'])) {
                 $session->first_frame_at = Carbon::createFromTimestampMs((int) $data['first_frame_at'], (string) config('app.timezone'));
             }
+
+            $session->noteShow($data['show']['plan'] ?? null);
 
             if (in_array($data['phase'], [LiveSession::PHASE_ENDED, LiveSession::PHASE_FAILED], true)) {
                 $session->release();
