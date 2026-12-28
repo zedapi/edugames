@@ -2,6 +2,13 @@ import { stepsAhead } from "./state.js";
 import { choosePlural } from "../../js/lib/plural-choice.js";
 
 const TEAMS = { host: "blue", guest: "red" };
+const RISE_MS = 900;
+const RISE = [
+    { opacity: 0, transform: "translateY(60%)" },
+    { opacity: 1, transform: "translateY(0)", offset: 0.25 },
+    { opacity: 1, transform: "translateY(-30%)", offset: 0.7 },
+    { opacity: 0, transform: "translateY(-80%)" },
+];
 
 export function createScore({ root, t, locale }) {
     const plates = Object.keys(TEAMS).map((side) => {
@@ -14,11 +21,26 @@ export function createScore({ root, t, locale }) {
             name: part("name"),
             role: part("role"),
             ahead: part("ahead"),
+            plus: part("plus"),
             steps: [...plate.querySelectorAll("[data-step]")],
         };
     });
 
     return {
+        rise(side) {
+            const { plus } = plates.find((plate) => plate.side === side);
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                return;
+            }
+            plus.hidden = false;
+            plus.getAnimations().forEach((held) => held.cancel());
+            plus.animate(RISE, { duration: RISE_MS, easing: "ease-out" }).finished.then(
+                () => {
+                    plus.hidden = true;
+                },
+                () => {},
+            );
+        },
         render(state) {
             plates.forEach((plate) => {
                 const player = state.players[plate.side];

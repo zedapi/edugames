@@ -1,12 +1,14 @@
 <?php
 
+use Illuminate\Support\Arr;
+
 const MATCH_LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 
-function matchMarkup(string $locale): string
+function matchMarkup(string $locale, string $part = 'match'): string
 {
     app()->setLocale($locale);
 
-    return str_replace(rtrim(url('/'), '/').'/', '/', view('pages.games.online.partials.match')->render());
+    return str_replace(rtrim(url('/'), '/').'/', '/', view("pages.games.online.partials.{$part}")->render());
 }
 
 function matchNodes(string $html, string $query): DOMNodeList
@@ -28,7 +30,13 @@ function matchFixture(): array
 
     foreach (MATCH_LOCALES as $locale) {
         $fixture['match'][$locale] = matchMarkup($locale);
-        $fixture['messages'][$locale] = ['screens' => ['match' => __('online-game.screens.match', [], $locale)]];
+        $fixture['result'][$locale] = matchMarkup($locale, 'result');
+        $fixture['messages'][$locale] = [
+            'screens' => collect(['match', 'result', 'settings'])
+                ->mapWithKeys(fn (string $screen): array => [$screen => __("online-game.screens.{$screen}", [], $locale)])
+                ->all(),
+            'reasons' => __('online-game.reasons', [], $locale),
+        ];
     }
 
     return $fixture;
@@ -52,7 +60,7 @@ it('marks every part the broadcast shows or hides', function (): void {
 });
 
 it('gives every control and region of the match a name in the language of the page', function (string $locale): void {
-    $html = matchMarkup($locale);
+    $html = matchMarkup($locale).matchMarkup($locale, 'result');
 
     expect($html)->not->toContain('online-game.screens');
 
@@ -74,14 +82,17 @@ it('gives every control and region of the match a name in the language of the pa
 })->with(MATCH_LOCALES);
 
 it('has the same texts and the same places for names in five languages', function (): void {
-    $texts = collect(MATCH_LOCALES)->mapWithKeys(fn (string $locale): array => [$locale => __('online-game.screens.match', [], $locale)]);
+    $texts = collect(MATCH_LOCALES)->mapWithKeys(fn (string $locale): array => [$locale => collect(['match', 'result', 'settings'])
+        ->flatMap(fn (string $screen): array => Arr::prependKeysWith(__("online-game.screens.{$screen}", [], $locale), "{$screen}."))
+        ->all()]);
     $places = static fn (string $text): array => collect(preg_match_all('/:[a-z]+/', $text, $found) ? $found[0] : [])->unique()->sort()->values()->all();
 
     foreach ($texts as $locale => $lines) {
         expect(array_keys($lines))->toBe(array_keys($texts['uz']), $locale);
 
         foreach ($lines as $key => $line) {
-            expect($line)->not->toBe('')->not->toContain('!')
+            expect($line)->not->toBe('')
+                ->and(str_contains($line, '!'))->toBe($key === 'result.won', "{$locale}.{$key}")
                 ->and($places($line))->toBe($places($texts['uz'][$key]), "{$locale}.{$key}");
         }
     }

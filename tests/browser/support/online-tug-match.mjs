@@ -7,7 +7,7 @@ export const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 
 const FIXTURE = JSON.parse(read('tests/browser/support/online-tug-match.fixture.json'));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
-const STYLES = ['css/room.css', 'arena/arena.css', 'css/panel.css', 'css/score.css'];
+const STYLES = ['css/lobby.css', 'css/room.css', 'arena/arena.css', 'css/panel.css', 'css/score.css', 'css/result.css'];
 
 const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#ffe7ae"/><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 3}" fill="#465fff"/></svg>`;
 
@@ -63,19 +63,26 @@ ${scale === 1 ? '' : `<style>html{font-size:${scale * 100}%!important}</style>`}
 </head>
 <body>
 ${notice ? FIXTURE.cookie : ''}
-<main id="online-game">${FIXTURE.match[locale]}${FIXTURE.notes}</main>
+<main id="online-game">${FIXTURE.match[locale]}${FIXTURE.result[locale]}${FIXTURE.notes}</main>
 <script type="application/json" id="messages">${JSON.stringify(FIXTURE.messages[locale]).replaceAll('<', '\\u003c')}</script>
 <script type="module">
 import { createI18n } from '/resources/game-online/i18n.js';
 import { initialState, reduce } from '/resources/game-online/room/state.js';
 import { createMatchView } from '/resources/game-online/room/match.js';
+import { createSound } from '/resources/game-online/room/sound.js';
 
 const root = document.querySelector('[data-view="match"]');
 const i18n = createI18n({ messages: JSON.parse(document.querySelector('#messages').textContent), locale: document.documentElement.lang });
 const clock = { now: () => Date.now(), remaining: (at) => (at ? Math.max(0, at - Date.now()) : 0) };
-const view = createMatchView({ root, t: i18n.t, i18n, clock, config: {}, actions: {}, announce: {} });
+const said = [];
+const announce = { polite: (line) => said.push(line), assertive: (line) => said.push(line), note: (line) => said.push(line) };
+const sound = createSound({ baseUrl: '/sounds', tracks: [], createAudio: () => ({ play: async () => {}, pause() {} }) });
+const connection = { on() {}, request: async () => ({ ok: false }) };
+const actions = { answer: async () => ({ ok: true }), leave() {}, setLocale() {} };
+const view = createMatchView({ root, t: i18n.t, i18n, clock, config: {}, actions, announce, connection, sound, openOverlay: () => () => {} });
 let state = initialState();
 window.game = {
+    said,
     state: () => state,
     send(type, payload = {}) {
         const previous = state;

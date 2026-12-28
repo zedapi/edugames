@@ -35,6 +35,7 @@
 }
 
 .og-plate__number {
+    position: relative;
     display: grid;
     flex: none;
     place-content: center;
@@ -57,6 +58,29 @@
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
+}
+
+.og-plate__plus {
+    position: absolute;
+    right: -14px;
+    bottom: -10px;
+    z-index: 1;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    background: var(--color-success-700);
+    color: var(--color-white);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.og-plate[data-side='guest'] .og-plate__plus {
+    right: auto;
+    left: -14px;
+}
+
+.og-plate__plus[hidden] {
+    display: none;
 }
 
 .og-plate__words {
