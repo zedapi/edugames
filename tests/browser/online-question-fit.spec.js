@@ -20,7 +20,7 @@ const GERMAN_PLAIN = { ...PLAIN, question: 'Von einer unbekannten Zahl werden 15
 const GERMAN_DRAWN = { ...DRAWN, question: 'Die Waage ist im Gleichgewicht. Wie viel Gramm wiegt eine Kiste?' };
 const GERMAN_MATCH = [['plain', GERMAN_PLAIN], ['picture', GERMAN_DRAWN], ['picture', GERMAN_DRAWN], ['plain', GERMAN_PLAIN]];
 const WINDOWS = [[1908, 898], [1366, 768], [1366, 650], [1280, 720], [1024, 768], [820, 1180], [390, 844], [360, 640], [844, 390], [667, 375]];
-const FULL_WINDOWS = [[1366, 641], [1024, 650], [1920, 1080], [768, 1024], [390, 844], [360, 640], [844, 390]];
+const FULL_WINDOWS = [[1366, 641], [1024, 650], [1920, 1080], [768, 1024], [390, 844], [360, 640], [844, 390], [667, 375]];
 const SIDES = ['host', 'guest', 'spectator'];
 
 const isSideways = (size) => size[1] < 500;
@@ -104,7 +104,7 @@ const play = async (page, match = MATCH) => {
     return rows;
 };
 
-const expectFit = (rows, size) => {
+const expectFit = (rows, size, full = false) => {
     const phone = size[0] < 768;
 
     for (const [index, row] of rows.entries()) {
@@ -127,6 +127,11 @@ const expectFit = (rows, size) => {
             }
         }
 
+        if (full && isSideways(size)) {
+            expect.soft(row.scale, `${name}: scale to be read`).toBeGreaterThanOrEqual(95);
+            expect.soft(row.outside, `${name}: answers inside the card`).toBeLessThanOrEqual(0);
+        }
+
         expect.soft(row.spill, `${name}: buttons of the top bar above the rope card`).toBeLessThanOrEqual(0);
         expect.soft(row.cut, `${name}: parts cut`).toBe(0);
         expect.soft(row.sideways, `${name}: sideways scroll`).toBe(0);
@@ -146,7 +151,7 @@ for (const side of SIDES) {
             const errors = await enter(page, { side, size, full });
             const rows = await play(page);
 
-            expectFit(rows, size);
+            expectFit(rows, size, full);
             expect(errors).toEqual([]);
         });
     }
@@ -176,6 +181,25 @@ for (const side of SIDES) {
             expect(await measure(page)).toEqual(first);
         }
     });
+}
+
+for (const side of SIDES) {
+    for (const size of [[844, 390], [667, 375]]) {
+        test(`leaves the scroll position of a phone held sideways alone: ${side}, ${size.join('x')} full screen`, async ({ page }) => {
+            const scrolled = () => page.evaluate(() => Math.round(document.fullscreenElement.scrollTop));
+            await enter(page, { side, size, full: true });
+            await ask(page, PLAIN);
+            await page.locator('.answer-btn').last().evaluate((answer) => answer.scrollIntoView({ block: 'end' }));
+            const place = await scrolled();
+            expect(place).toBeGreaterThan(100);
+
+            for (const [index, question] of [PLAIN, DRAWN, DRAWN, PLAIN, LONG, PLAIN].entries()) {
+                await page.evaluate(() => window.relay.answer(1));
+                await ask(page, question, index + 1);
+                expect.soft(await scrolled(), `question ${index + 1}`).toBe(place);
+            }
+        });
+    }
 }
 
 test('keeps a zoom chosen by hand through answers and questions until the window changes', async ({ page }) => {

@@ -1046,6 +1046,13 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     return size;
   }
 
+  function isSidewaysFullscreen() {
+    return (
+      !!document.fullscreenElement &&
+      window.matchMedia("(orientation: landscape) and (max-height: 500px)").matches
+    );
+  }
+
   function calculateRoomZoomCap() {
     if (!els.roomStage || !els.roomShell) return state.zoomAbsoluteMaxPercent;
 
@@ -1078,7 +1085,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     );
     var fitScale = Math.min(
       availableWidth / baseWidth,
-      availableHeight / baseHeight,
+      isSidewaysFullscreen() ? 1 : availableHeight / baseHeight,
       state.zoomAbsoluteMaxPercent / 100,
     );
 
