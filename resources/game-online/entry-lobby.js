@@ -111,7 +111,27 @@ async function mountPublicRooms(root) {
     createPublicRooms({ section, connection, roomUrl: roomUrlOf(root) }).start();
 }
 
+function takeBotChoice() {
+    let stored = "";
+    remember((storage) => {
+        stored = storage.getItem(BOT_CHOICE_KEY) || "";
+        storage.removeItem(BOT_CHOICE_KEY);
+    });
+    return new URLSearchParams(window.location.search).get("opponent") === "bot" || stored === "bot" ? "bot" : "";
+}
+
+async function mountSetupScreen(root) {
+    bindPressFeedback(root, "button, a[data-press]");
+    const { mountSetup } = await import("./lobby/setup.js");
+    mountSetup({ root, config: window.__GAME_ONLINE__, preferred: takeBotChoice() });
+}
+
 const entry = document.querySelector("[data-online-entry]");
+const setup = document.querySelector("[data-online-setup]");
+
+if (setup) {
+    mountSetupScreen(setup);
+}
 
 if (entry) {
     bindPressFeedback(entry, "button, a[data-press]");

@@ -1,3 +1,4 @@
+import "./arena/arena.css";
 import "./css/lobby.css";
 import "./css/room.css";
 import { createI18n } from "./i18n.js";
