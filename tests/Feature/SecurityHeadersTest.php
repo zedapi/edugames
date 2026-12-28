@@ -19,6 +19,19 @@ it('serves the current runtime script policy required by the frontend shell', fu
         ->toContain('https://www.google.com/recaptcha/');
 });
 
+it('opens camera and microphone on every address of the online tug of war and nowhere beside it', function (): void {
+    $policy = fn (string $path): string => (string) $this->get($path)->headers->get('Permissions-Policy');
+
+    foreach (['/uz/games/online', '/uz/games/online/627248', '/uz/games/online/invite/abcdef123456', '/uz/games/online/watch'] as $path) {
+        expect($policy($path))->toContain('camera=(self)')->toContain('microphone=(self)');
+    }
+
+    $this->actingAs(App\Models\User::factory()->make(['id' => 1]));
+
+    expect($policy('/uz/games/online/new'))->toContain('camera=(self)')->toContain('microphone=(self)')
+        ->and($policy('/uz/login'))->toContain('microphone=()');
+});
+
 it('allows the click card widget script the checkout loads', function () {
     $csp = (string) $this->get('/uz/login')->assertOk()->headers->get('Content-Security-Policy');
 

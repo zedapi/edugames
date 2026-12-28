@@ -212,9 +212,9 @@ it('refuses a private owned set when the room is public', function (): void {
     $owner = User::factory()->create();
     $set = publicRoomContentSet($owner, GameContentService::VISIBILITY_PRIVATE, 'Maxfiy toplam');
 
-    $expectedError = __('online-game.errors.set_not_public');
+    $expectedError = __('online-game.internal.set_not_public');
     // A missing translation key would make the assertion below vacuous.
-    expect($expectedError)->not->toBe('online-game.errors.set_not_public');
+    expect($expectedError)->not->toBe('online-game.internal.set_not_public');
 
     $response = $this->withHeaders(publicRoomHeaders())
         ->getJson(publicRoomBundleUrl($set, $owner, 1))
@@ -279,7 +279,7 @@ it('refuses another users public set in both room kinds', function (): void {
 
         // Unchanged behaviour: the ownership branch refuses, not the new visibility one,
         // so making a set public never hands it to a room another account opened.
-        expect($response->json('error'))->not->toBe(__('online-game.errors.set_not_public'));
+        expect($response->json('error'))->not->toBe(__('online-game.internal.set_not_public'));
         expect($response->json('questions'))->toBeNull();
         $response->assertDontSee('Boshqaning toplami savol 1', false);
     }
@@ -323,7 +323,7 @@ it('does not serve a private bundle warmed by a private room to a public one', f
         ->getJson(publicRoomBundleUrl($set, $owner, 1))
         ->assertStatus(422)
         ->assertJsonPath('ok', false)
-        ->assertJsonPath('error', __('online-game.errors.set_not_public'));
+        ->assertJsonPath('error', __('online-game.internal.set_not_public'));
 
     $response->assertDontSee('Maxfiy toplam savol 1', false);
 
@@ -374,7 +374,7 @@ it('closes the public room the moment a public set is flipped to private', funct
         ->getJson(publicRoomBundleUrl($set, $owner, 1))
         ->assertStatus(422)
         ->assertJsonPath('ok', false)
-        ->assertJsonPath('error', __('online-game.errors.set_not_public'));
+        ->assertJsonPath('error', __('online-game.internal.set_not_public'));
 
     // The boundary: a stranger already in the room must not receive the question
     // and option text of a set the owner has just made private.
@@ -478,7 +478,7 @@ it('forgets the demoted sets own bundle, not only the owners catalog', function 
         ->getJson(publicRoomBundleUrl($demoted, $owner, 1))
         ->assertStatus(422)
         ->assertJsonPath('ok', false)
-        ->assertJsonPath('error', __('online-game.errors.set_not_public'));
+        ->assertJsonPath('error', __('online-game.internal.set_not_public'));
 
     $refused->assertDontSee('Kichik toplam savol 1', false);
 

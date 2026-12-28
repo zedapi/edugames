@@ -242,3 +242,12 @@ it('keeps the sitemap answering when a legal version is not even a string', func
     expect($xml)->toContain('<loc>https://edugames.uz/uz/public-offer</loc></url>')
         ->and($xml)->not->toContain('https://edugames.uz/uz/public-offer</loc><lastmod>');
 });
+
+it('lists the entry page of the online tug of war and none of its room addresses', function () {
+    $this->get('/sitemap.xml')
+        ->assertOk()
+        ->assertSee('/uz/games/online</loc>', false)
+        ->assertDontSee('/games/online/new', false)
+        ->assertDontSee('/games/online/invite', false)
+        ->assertDontSee('/games/online/watch', false);
+});

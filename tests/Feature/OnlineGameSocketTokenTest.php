@@ -76,3 +76,13 @@ it('marks the token role as admin for admin users', function (): void {
 
     expect(decodeVerifiedSocketToken($token)['role'])->toBe('admin');
 });
+
+it('writes a signed token into every new online page', function (string $path): void {
+    config()->set('edugames.game_online.socket_url', 'https://realtime.test');
+    $user = User::factory()->create();
+
+    $html = $this->actingAs($user)->get($path)->assertOk()->getContent();
+
+    expect(preg_match('/authToken: ("[^"]*")/', $html, $match))->toBe(1)
+        ->and(decodeVerifiedSocketToken(json_decode($match[1], true))['uid'])->toBe($user->getKey());
+})->with(['/uz/games/online/new', '/uz/games/online/627248', '/uz/games/online/invite/abcdef123456']);

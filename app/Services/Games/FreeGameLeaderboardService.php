@@ -1071,6 +1071,8 @@ class FreeGameLeaderboardService
             return false;
         }
 
+        $padded = ' '.$normalized['spaced'].' ';
+
         foreach ($this->badWordsPayload() as $entry) {
             $word = is_array($entry) ? (string) ($entry['word'] ?? '') : (string) $entry;
             $bad = $this->normalizeFilterValue($word);
@@ -1079,19 +1081,11 @@ class FreeGameLeaderboardService
                 continue;
             }
 
-            if (mb_strlen($bad['compact']) <= 2) {
-                if (in_array($bad['compact'], $normalized['tokens'], true)) {
-                    return true;
-                }
+            $found = is_array($entry) && ($entry['inside'] ?? false) === true
+                ? str_contains($normalized['compact'], $bad['compact'])
+                : str_contains($padded, ' '.$bad['spaced'].' ');
 
-                continue;
-            }
-
-            if (str_contains($normalized['compact'], $bad['compact'])) {
-                return true;
-            }
-
-            if ($bad['spaced'] !== '' && str_contains($normalized['spaced'], $bad['spaced'])) {
+            if ($found) {
                 return true;
             }
         }
@@ -1099,6 +1093,9 @@ class FreeGameLeaderboardService
         return false;
     }
 
+    /**
+     * @return array{spaced: string, compact: string}
+     */
     private function normalizeFilterValue(string $value): array
     {
         $spaced = mb_strtolower(trim($value));
@@ -1106,15 +1103,7 @@ class FreeGameLeaderboardService
         $spaced = preg_replace('/\s+/u', ' ', $spaced) ?? $spaced;
         $spaced = trim($spaced);
 
-        if ($spaced === '') {
-            return ['spaced' => '', 'compact' => '', 'tokens' => []];
-        }
-
-        return [
-            'spaced' => $spaced,
-            'compact' => str_replace(' ', '', $spaced),
-            'tokens' => explode(' ', $spaced),
-        ];
+        return ['spaced' => $spaced, 'compact' => str_replace(' ', '', $spaced)];
     }
 
     private function bestScore(string $slug, string $identityKey): ?array

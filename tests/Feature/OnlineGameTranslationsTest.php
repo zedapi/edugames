@@ -15,6 +15,10 @@ it('returns online-game translations for an enabled locale', function (): void {
     expect($pin)->toBeString();
     expect(trim((string) $pin))->not->toBe('');
 
+    foreach (['errors', 'reasons', 'closed', 'screens'] as $group) {
+        expect($response->json('messages.'.$group))->toBe(__('online-game.'.$group, [], 'en'));
+    }
+
     expect($response->json('messages.shell'))->toBe(__('game_shell', [], 'en'));
 });
 
