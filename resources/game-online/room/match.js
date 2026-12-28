@@ -12,7 +12,7 @@ import { clockText, createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 
 const PLAYING = ["countdown", "question", "hold", "paused", "finished_waiting", "tiebreak", "result"];
-const TAKEN_OVER = ["replaced", "updating"];
+const TAKEN_OVER = ["replaced", "updating", "session_ended"];
 const WITH_QUESTION = ["question", "hold", "tiebreak", "result"];
 const TEAMS = { host: "blue", guest: "red" };
 const NOTE_WIDTH = 790;
@@ -33,6 +33,9 @@ export function noticeOf(state, { offersFullScreen = false, attemptUsed = false 
     }
     if (state.screen === "updating") {
         return { title: "updating", icon: "refresh" };
+    }
+    if (state.screen === "session_ended") {
+        return { title: "session_ended", icon: "refresh", text: "session_ended_text", action: "reload" };
     }
     if (state.screen === "result") {
         return null;
@@ -238,6 +241,10 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             fullScreen.accept();
             notice.action.hidden = true;
             panel.focus({ preventScroll: true });
+            return;
+        }
+        if (notice.action.dataset.run === "reload") {
+            actions.reload();
             return;
         }
         const answer = await actions.takeSeatBack();

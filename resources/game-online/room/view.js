@@ -324,6 +324,7 @@ export function createRoomApp({
             return answer;
         },
         toEntry: () => toPage(routing.entryUrl()),
+        reload: () => location.reload(),
     };
 
     function mount() {
@@ -346,6 +347,8 @@ export function createRoomApp({
             } else if (status === "online" && lost) {
                 lost = false;
                 announce.assertive(t("screens.messages.reconnected"));
+            } else if (status === "session_ended") {
+                announce.assertive(t("screens.match.session_ended"));
             }
             if (status === "online" && state.screen === "refused" && UNREACHED.includes(state.refusal?.error_code)) {
                 dispatch("entry", { screen: "checking" });

@@ -23,7 +23,7 @@ function room(status, extra = {}) {
 function harness({ screen = "room", seat = null, replies = {}, agree = true, connected = { ok: true } } = {}) {
     const elements = { join: node(), lobby: node(), match: node(), result: node() };
     const sent = [];
-    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], pushes: 0 };
+    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], alarms: [], pushes: 0, reloads: 0 };
     const listeners = {};
     const renders = [];
     let status = "idle";
@@ -83,7 +83,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
         i18n: { t: (key) => key, refusalText: (answer) => `refused:${answer.error_code}`, use: async () => true },
         config: { createUrl: "/uz/games/online/new" },
         factories,
-        announce: { note: (text) => seen.notes.push(text), polite() {}, assertive() {} },
+        announce: { note: (text) => seen.notes.push(text), polite() {}, assertive: (text) => seen.alarms.push(text) },
         openDialog: () => ({
             ask: async (question) => {
                 seen.asked.push(question.title);
@@ -94,7 +94,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
         }),
         openRoom: { write: (record) => seen.written.push(record), clear: (code) => seen.cleared.push(code) },
         history: { pushState: () => { seen.pushes += 1; }, back() {} },
-        location: { assign: (url) => seen.assigned.push(url) },
+        location: { assign: (url) => seen.assigned.push(url), reload: () => { seen.reloads += 1; } },
         createId: () => "id-1",
     });
 
@@ -258,4 +258,16 @@ test("a note goes away after its time", () => {
     assert.equal(wait, NOTE_MS);
     run();
     assert.equal(note.hidden, true);
+});
+
+test("a session that ended is told once, and its button asks for the page again", async () => {
+    const h = harness({ seat: { side: "host", state: room("active") } });
+    await h.app.start();
+    await settle();
+    h.setStatus("session_ended");
+
+    assert.equal(h.root.dataset.state, "session_ended");
+    assert.deepEqual(h.seen.alarms, ["screens.match.session_ended"]);
+    h.app.actions.reload();
+    assert.equal(h.seen.reloads, 1);
 });

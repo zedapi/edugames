@@ -44,6 +44,7 @@ const screens = {
     replaced: run(asked, event("seat:replaced")),
     closed: run(asked, event("room:closed", { code: "server_restart" })),
     updating: run(initialState(), event("connection", { status: "updating" })),
+    session_ended: run(asked, event("connection", { status: "session_ended" })),
 };
 
 const incoming = {
@@ -92,6 +93,7 @@ const table = {
     replaced: "replaced replaced paused lobby lobby lobby paused replaced replaced replaced replaced replaced replaced replaced replaced replaced replaced replaced closed replaced",
     closed: "closed closed closed closed closed closed paused closed closed closed closed closed closed closed closed closed closed closed closed closed",
     updating: "updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating closed replaced",
+    session_ended: "session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended session_ended result session_ended closed replaced",
 };
 
 const columns = [

@@ -15,6 +15,7 @@ const noMatch = () => ({
     ending: null,
     resultAt: null,
     rematchClosed: null,
+    rematchUntil: null,
     watched: noWatched(),
 });
 
@@ -87,6 +88,9 @@ function screenOf(state) {
     }
     if (state.connection === "updating") {
         return "updating";
+    }
+    if (state.connection === "session_ended" && state.status !== "finished") {
+        return "session_ended";
     }
     switch (state.status) {
         case "waiting":
@@ -230,6 +234,7 @@ function applyRoom(state, room, at) {
         endsAt: room.endsAt || null,
         pausedUntil: room.pausedUntil || null,
         rematch: room.rematch || null,
+        rematchUntil: room.rematchUntil || null,
         offer: null,
         refusal: null,
     };
@@ -400,6 +405,7 @@ function applyEnding(state, payload, at) {
         startsAt: null,
         endsAt: null,
         pausedUntil: null,
+        rematchUntil: payload.rematchUntil || next.rematchUntil,
         ending: {
             winner: payload.winner || "",
             reason: payload.reason || "",
