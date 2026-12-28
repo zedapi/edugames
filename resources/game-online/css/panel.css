@@ -785,6 +785,11 @@
         --h-words: 64px;
         --a-long: 1rem;
     }
+
+    .og-match[data-tight] {
+        --og-panel-pad: 8px 12px;
+        --og-panel-gap: 6px;
+    }
 }
 
 @media (min-width: 640px) and (max-width: 1023.98px) and (orientation: portrait) {
