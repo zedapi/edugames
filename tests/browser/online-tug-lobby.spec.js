@@ -9,6 +9,10 @@ test.beforeAll(async () => {
     stand = await startStand();
 });
 
+test.beforeEach(async () => {
+    await stand.restartRoomServer();
+});
+
 test.afterAll(async () => {
     await stand?.stop();
 });

@@ -56,10 +56,12 @@ export function createSound({
 
     function load() {
         const value = stored();
+        const music = percent(value.volumePercent ?? DEFAULT_MUSIC, DEFAULT_MUSIC);
+        const silencedByMusic = value.effectsPercent === undefined && music <= 0;
         return {
-            music: percent(value.volumePercent ?? DEFAULT_MUSIC, DEFAULT_MUSIC),
+            music,
             effects: percent(value.effectsPercent ?? DEFAULT_EFFECTS, DEFAULT_EFFECTS),
-            muted: !!value.isMuted,
+            muted: !!value.isMuted && !silencedByMusic,
             track: trackId(String(value.selectedMusicTrackId || "")),
         };
     }
@@ -126,7 +128,7 @@ export function createSound({
 
     function play(kind) {
         const effect = EFFECTS[kind];
-        if (!effect || settings.effects <= 0 || (kind === "start" && !unlocked)) {
+        if (!effect || settings.muted || settings.effects <= 0 || (kind === "start" && !unlocked)) {
             return;
         }
         const [file, level] = effect;
@@ -148,13 +150,12 @@ export function createSound({
         }
         if (volume !== undefined) {
             settings.music = percent(volume, settings.music);
-            settings.muted = settings.music <= 0;
+            if (settings.music > 0) {
+                settings.muted = false;
+            }
         }
         if (muted !== undefined) {
             settings.muted = !!muted;
-            if (!settings.muted && settings.music <= 0) {
-                settings.music = DEFAULT_MUSIC;
-            }
         }
         if (track !== undefined) {
             settings.track = trackId(String(track));
@@ -163,9 +164,9 @@ export function createSound({
             volumePercent: settings.music,
             isMuted: settings.muted,
             selectedMusicTrackId: settings.track,
-            ...(effects !== undefined ? { effectsPercent: settings.effects } : {}),
+            effectsPercent: settings.effects,
         });
-        if (settings.effects <= 0) {
+        if (settings.muted || settings.effects <= 0) {
             clips.forEach((clip) => clip.pause());
         }
         applyMusic();
