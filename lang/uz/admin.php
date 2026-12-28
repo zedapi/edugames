@@ -1144,7 +1144,7 @@ return [
         ],
     ],
     'live_broadcast' => [
-        'subheading' => 'YouTube efirini boshlang va tugating. Kerak bo\'lsa, o\'yinni efirdan darhol yashiring.',
+        'subheading' => 'YouTube efirini boshlang va tugating. Kerak bo\'lsa, tasvirni darhol yashiring.',
         'telegram_alert' => "Jonli efir #:id: efirni yuboruvchi dasturdan bir daqiqadan beri xabar yo'q. Efir davom etayotganini YouTube Studio'da tekshiring.\n:url",
         'minutes' => ':count daqiqa',
         'seconds_ago' => ':count soniya oldin',

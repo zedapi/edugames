@@ -2345,6 +2345,10 @@ body:has(.admin-live-page) .fi-no.fi-vertical-align-start {
     justify-content: flex-end;
 }
 
+.admin-live-page .fi-modal-has-sticky-footer .fi-modal-window {
+    scroll-padding-bottom: 10rem;
+}
+
 .admin-live-page .fi-modal-content:has(> .admin-live-alert:only-child):not(:has(.admin-live-alert__box)) {
     display: none;
 }

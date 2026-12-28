@@ -844,6 +844,44 @@ const PLAN = {
     champion: 'sage', finalist: 'steady', half: ['swift', 'hasty'], final_second: 500, end_second: 576,
 };
 
+for (const [width, height] of [[1280, 600], [360, 640]]) {
+    test(`the focused field of the start form is not behind its buttons at ${width}x${height}`, async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const focused = () => dialog.evaluate((element) => {
+            const field = document.activeElement;
+            const { top, bottom } = field.getBoundingClientRect();
+
+            return field.matches('input, select')
+                ? { name: field.type === 'radio' ? 'source' : field.id.split('.').pop(), isSeen: top >= 0 && bottom <= element.querySelector('.fi-modal-footer').getBoundingClientRect().top }
+                : null;
+        });
+
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).click();
+
+        for (const kind of ["Haqiqiy o'yin", "Botlar o'yini", TOURNAMENT]) {
+            await dialog.getByText(kind, { exact: true }).click();
+            await expect(dialog.getByText('Faqat savollari tasdiqlangan tillar.')).toHaveCount(kind === TOURNAMENT ? 1 : 0);
+
+            for (const key of ['Tab', 'Shift+Tab']) {
+                const fields = new Map();
+
+                for (let press = 0; press < 8; press += 1) {
+                    await page.keyboard.press(key);
+                    await page.waitForTimeout(100);
+                    const field = await focused();
+                    if (field) fields.set(field.name, field.isSeen && fields.get(field.name) !== false);
+                }
+                expect(Object.fromEntries(fields), `${kind}, ${key}`).toEqual({ source: true, locale: true, minutes: true });
+            }
+        }
+        await context.close();
+    });
+}
+
 for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
     test(`the bot tournament is started in the form and followed on the page at ${width}x${height}`, async ({ browser }) => {
         test.setTimeout(60_000);
