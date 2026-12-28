@@ -3827,13 +3827,49 @@ body.online-room-focus .room-shell {
   }
 }
 
-@media (orientation: portrait), (max-height: 500px) {
+@media (orientation: portrait) {
   html:not([data-live-broadcast]) body.online-room-focus .room-shell {
     padding-bottom: var(--room-dock-space, 64px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  html:not([data-live-broadcast]) body.online-room-focus .room-shell {
+    padding-bottom: 12px;
   }
 
   html:not([data-live-broadcast]) .question-card {
     scroll-margin-top: 8px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell:not(:has(.game-result:not([hidden]))) > .view-controls {
+    position: static;
+    margin-top: 12px;
+  }
+
+  html:not([data-live-broadcast]) .room-shell .view-drag-handle {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) and (orientation: portrait) {
+  html:not([data-live-broadcast]) .arena-card {
+    height: auto;
+    min-height: 0;
+  }
+
+  html:not([data-live-broadcast]) .arena-board {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 5;
+  }
+
+  html:not([data-live-broadcast]) .arena-video {
+    top: 2px;
+    width: 75%;
+    height: calc(100% - 4px);
+    object-fit: cover;
   }
 }
 

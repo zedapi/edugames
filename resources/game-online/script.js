@@ -1211,8 +1211,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var scroller =
       document.fullscreenElement || els.roomShell.closest(".app-shell-main");
     var covered =
-      els.answersGrid.getBoundingClientRect().bottom -
-      els.viewControls.getBoundingClientRect().top;
+      els.answersGrid.getBoundingClientRect().bottom + 8 - window.innerHeight;
     var spare = els.questionText.getBoundingClientRect().top - 8;
     if (scroller && covered > 0 && spare > 0) {
       scroller.scrollTop += Math.min(covered, spare);

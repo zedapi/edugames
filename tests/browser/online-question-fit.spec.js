@@ -244,6 +244,70 @@ for (const side of SIDES) {
     }
 }
 
+for (const side of SIDES) {
+    for (const [size, full] of [[844, 390], [667, 375]].flatMap((size) => [[size, false], [size, true]])) {
+        test(`keeps the buttons of the view off the page of a phone held sideways: ${side}, ${size.join('x')}${full ? ' full screen' : ''}`, async ({ page }) => {
+            await enter(page, { side, size, full });
+
+            for (const [index, question] of [PLAIN, DRAWN, LONG].entries()) {
+                await ask(page, question, index);
+                expect(await page.evaluate(() => {
+                    const scroller = document.fullscreenElement ?? document.querySelector('.app-shell-main');
+                    const place = scroller.scrollTop;
+                    const box = (node) => node.getBoundingClientRect();
+                    let covered = 0;
+
+                    for (const top of [place, 0, scroller.scrollHeight / 3, scroller.scrollHeight]) {
+                        scroller.scrollTop = top;
+                        const buttons = box(document.querySelector('#viewControls'));
+                        covered += [...document.querySelectorAll('#roomTopbar, #scoreboard, .arena-card, .question-card')].filter((part) => box(part).bottom > buttons.top && box(part).top < buttons.bottom).length;
+                    }
+
+                    scroller.scrollTop = place;
+
+                    return covered;
+                }), `question ${index + 1}`).toBe(0);
+            }
+
+            await page.locator('#languageMenuBtn').click();
+            await expect(page.locator('#languageMenu a').first()).toBeInViewport({ ratio: 1 });
+            await page.locator('#viewCollapseBtn').click();
+            await expect(page.locator('#zoomOutBtn')).toBeInViewport({ ratio: 1 });
+        });
+    }
+}
+
+for (const side of SIDES) {
+    for (const [size, scale, picture] of [[[820, 1180], 85, 229], [[768, 1024], 74, 197]]) {
+        for (const full of [false, true]) {
+            test(`gives an upright tablet a rope card without an empty half: ${side}, ${size.join('x')}${full ? ' full screen' : ''}`, async ({ page }) => {
+                await enter(page, { side, size, full });
+                const plain = await ask(page, PLAIN);
+                const drawn = await ask(page, DRAWN);
+
+                expect.soft(plain.scale).toBeGreaterThanOrEqual(scale);
+                expect.soft(drawn.scale).toBeGreaterThanOrEqual(scale);
+                expect(drawn.picture).toBeGreaterThanOrEqual(picture);
+
+                const rope = await page.evaluate(() => {
+                    const card = document.querySelector('.arena-card');
+                    const board = document.querySelector('.arena-board');
+                    const film = document.querySelector('#arenaMainVideo');
+
+                    return {
+                        empty: Math.round(card.getBoundingClientRect().bottom - board.getBoundingClientRect().bottom),
+                        drawing: board.clientHeight / (film.offsetWidth * 848 / 1280),
+                        width: film.offsetWidth / board.clientWidth,
+                    };
+                });
+                expect.soft(rope.empty).toBeLessThanOrEqual(20);
+                expect(rope.drawing).toBeGreaterThan(0.6);
+                expect(rope.width).toBeGreaterThan(0.74);
+            });
+        }
+    }
+}
+
 for (const size of [[1366, 768], [1366, 650], [1180, 820], [820, 1180]]) {
     test(`gives a question the same size in the window and in full screen: ${size.join('x')}`, async ({ page }) => {
         await enter(page, { size });
