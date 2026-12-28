@@ -396,15 +396,23 @@ class LiveSession extends Model
         }
 
         $this->show_plan ??= $plan;
+        $this->countShow();
+    }
 
-        if ($this->show_counted_at === null && $this->isFinalOver()) {
+    public function countShow(): void
+    {
+        if ($this->isShow() && $this->show_counted_at === null && $this->isFinalOver()) {
             $this->show_counted_at = now();
         }
     }
 
     private function isFinalOver(): bool
     {
-        if (! $this->isOn() || $this->phase !== self::PHASE_LIVE || $this->first_frame_at === null || ! isset($this->show_plan['champion'])) {
+        if (! $this->isOn() || $this->phase !== self::PHASE_LIVE || $this->last_report_at === null || $this->hasStaleReport()) {
+            return false;
+        }
+
+        if ($this->first_frame_at === null || ! isset($this->show_plan['champion'])) {
             return false;
         }
 

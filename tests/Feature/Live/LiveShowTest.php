@@ -334,6 +334,29 @@ it('counts a hidden tournament and one whose first report came after the final',
     expect($session->fresh()->show_counted_at)->not->toBeNull();
 });
 
+it('counts a final that is over when the stop comes before the next report', function (int $reported, int $stopped, bool $isCounted, array $report = []): void {
+    $session = liveStartShow();
+    $start = $session->starts_at->copy();
+    $this->travelTo($start->copy()->addSeconds($reported));
+    liveShowReport($session, livePlan(), ['first_frame_at' => $start->getTimestampMs(), ...$report])->assertOk();
+    expect($session->fresh()->show_counted_at)->toBeNull();
+
+    $this->travelTo($start->copy()->addSeconds($stopped));
+    $this->live->stop($this->admin);
+    $this->travel(5)->seconds();
+    $this->live->stop($this->admin);
+    liveShowReport($session, null, ['phase' => 'stopping'])->assertOk();
+
+    expect($session->fresh()->show_counted_at?->getTimestamp())->toBe($isCounted ? $start->getTimestamp() + $stopped : null)
+        ->and($session->fresh()->desired)->toBe('off');
+})->with([
+    'one second after the final' => [498, 501, true],
+    'one second before the final' => [498, 499, false],
+    'the last report is just fresh' => [499, 509, true],
+    'the last report is stale' => [499, 510, false],
+    'the last report was not live' => [498, 501, false, ['phase' => 'starting']],
+]);
+
 it('does not count what was not played to the end', function (Closure $change, array $report, ?array $plan = null): void {
     $session = liveStartShow();
     liveShowReport($session, $plan ?? livePlan())->assertOk();

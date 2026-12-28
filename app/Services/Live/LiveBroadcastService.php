@@ -183,6 +183,7 @@ class LiveBroadcastService
     {
         return $this->command($actor, 'stopped', function (LiveSession $session) use ($actor): void {
             if ($session->isOn()) {
+                $session->countShow();
                 $session->desired = LiveSession::DESIRED_OFF;
                 $session->stopped_by = $actor->getKey();
             }
