@@ -642,10 +642,10 @@ it('names the general game on every button and shows no number when the set is m
 
 it('orders the list by plays, then by date, then as the file, and puts a topic without its set last', function (): void {
     $game = fn (string $source): array => ['games' => [['source' => $source, 'questions' => 30, 'label' => 'Sinov']]];
-    $topics = ['toplamsiz', 'kam', 'teng-eski', 'teng-yangi', 'teng-yangi-ikki', 'kop'];
+    $topics = ['toplamsiz', 'oynalmagan', 'kam', 'teng-eski', 'teng-yangi', 'teng-yangi-ikki', 'kop'];
     mathsLessons($this->root, array_fill_keys($topics, true));
 
-    foreach (['kam' => 1, 'teng-eski' => 5, 'teng-yangi' => 5, 'teng-yangi-ikki' => 5, 'kop' => 9] as $slug => $plays) {
+    foreach (['oynalmagan' => 0, 'kam' => 1, 'teng-eski' => 5, 'teng-yangi' => 5, 'teng-yangi-ikki' => 5, 'kop' => 9] as $slug => $plays) {
         $set = mathsOfficialSet(['plays_count' => $plays]);
         $set->forceFill(['config' => array_replace($set->config, ['official_source' => $slug])])->save();
         mathsChange($this->root, $slug, $game($slug));
@@ -656,7 +656,7 @@ it('orders the list by plays, then by date, then as the file, and puts a topic w
     mathsChange($this->root, 'teng-yangi-ikki', ['updated_at' => '2027-01-02']);
 
     expect(mathsListed((string) $this->get('/uz/matematika')->assertOk()->getContent()))
-        ->toBe(['kop', 'teng-yangi', 'teng-yangi-ikki', 'teng-eski', 'kam', 'toplamsiz']);
+        ->toBe(['kop', 'teng-yangi', 'teng-yangi-ikki', 'teng-eski', 'kam', 'oynalmagan', 'toplamsiz']);
 });
 
 it('asks the database the same number of times for two topics and for fourteen', function (): void {
@@ -780,7 +780,8 @@ it('says the first paragraph once, in the head and without the backticks', funct
     mathsChange($this->root, 'birinchi', ['answer' => ['Javob `17 : 5` misolida.', 'Ikkinchi gap.']]);
     $page = Str::after((string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent(), '<h1');
 
-    expect(substr_count($page, 'Javob 17 : 5 misolida.'))->toBe(1)
+    expect(substr_count(strip_tags($page), 'Javob 17 : 5 misolida.'))->toBe(1)
+        ->and($page)->toContain('Javob 17 : 5 misolida.')
         ->and(substr_count($page, 'Ikkinchi gap.'))->toBe(1)
         ->and(strpos($page, 'Ikkinchi gap.'))->toBeGreaterThan(strpos($page, 'maths-body'));
 });
