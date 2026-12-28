@@ -34,7 +34,7 @@ function xvfbArgs(options) {
 function chromiumArgs(options) {
   const args = [
     "--kiosk",
-    "--app=http://127.0.0.1:" + options.stagePort + "/",
+    "--app=http://127.0.0.1:" + options.stagePort + (options.page || "/"),
     "--user-data-dir=" + options.profileDir,
     "--window-position=0,0",
     "--window-size=" + WIDTH + "," + HEIGHT,
@@ -162,7 +162,7 @@ function cardArgs(source) {
   ];
 }
 
-function trackArgs(source) {
+function trackArgs(source, sides = "c0=c0|c1=c0") {
   return [
     "-nostdin",
     "-hide_banner",
@@ -173,7 +173,7 @@ function trackArgs(source) {
     "-i",
     source,
     "-af",
-    "pan=stereo|c0=c0|c1=c0",
+    "pan=stereo|" + sides,
     "-ar",
     "44100",
     "-f",
