@@ -21,6 +21,12 @@ export function commandOf(calls, mountedAction = null) {
 
 export const cleanCaption = (text) => (text ?? '').replace(/[\p{C}\s]+/gu, ' ').trim();
 
+export function sentSoundOf(calls) {
+    const [part, isOn] = calls.find(({ name }) => name === 'setSound')?.params ?? [];
+
+    return part ? { part, isOn } : null;
+}
+
 export function isPress(calls) {
     return calls.some(({ name }) => name !== '$refresh');
 }
@@ -48,7 +54,7 @@ export function isCarriedOut(command, before, after) {
         case 'save_caption':
             return !after.on || after.caption === before.sentCaption;
         case 'set_sound':
-            return !after.on || after.music !== before.music || after.effects !== before.effects;
+            return !after.on || (Boolean(before.sentSound) && after[before.sentSound.part] === before.sentSound.isOn);
         case 'save_channel':
             return after.channel !== before.channel;
         default:
@@ -77,8 +83,8 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
     }
 
     return {
-        sent(request, command = null, press = command !== null, sentCaption = '') {
-            pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: { ...facts(), sentCaption } });
+        sent(request, command = null, press = command !== null, sentCaption = '', sentSound = null) {
+            pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: { ...facts(), sentCaption, sentSound } });
         },
         failed(request, status = null) {
             lose(take(request), problemOf(status));

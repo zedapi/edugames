@@ -1263,6 +1263,35 @@ it('forgets the sound on air with every command, also one that got no answer', f
         ->and(liveSoundStatus($page))->toBe(liveText('sound.saved'));
 });
 
+it('forgets the sound on air when the broadcast is switched off from outside', function (Closure $end): void {
+    $session = liveRoomSession();
+    liveRoomReport($session, 'waiting', 'empty', ['sound' => ['music' => true, 'effects' => true]]);
+    expect($session->fresh()->isSoundOnAir())->toBeTrue();
+
+    $end();
+    $session->fresh()->update(['last_report_at' => now()]);
+    $this->live->reconcile();
+    expect($session->fresh()->only(['desired', 'revision', 'sound_on_air']))->toBe(['desired' => 'off', 'revision' => 2, 'sound_on_air' => null])
+        ->and($session->fresh()->isSoundOnAir())->toBeFalse();
+})->with([
+    'feature off' => [fn () => config()->set('live.enabled', false)],
+    'time over' => [fn () => test()->travel(31)->minutes()],
+]);
+
+it('counts the time of an unheard sound anew for the next broadcast', function (): void {
+    $session = liveRoomSession();
+    liveGame(null);
+    $page = Livewire::test(LiveBroadcast::class);
+    $this->travel(10)->seconds();
+    expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.late'));
+
+    $session->fresh()->update(['active_slot' => null]);
+    $page->call('$refresh');
+    liveGame(null);
+    liveRoomSession();
+    expect(liveSoundStatus($page->call('$refresh')))->toBe(liveText('sound.saved'));
+});
+
 it('takes the sound of a reply at once, and an old service without one proves nothing', function (array $reply, ?array $stored): void {
     $session = liveRoomSession();
     liveGame(null, control: liveSigned(['applied' => true, 'shown' => 'waiting', ...$reply]));

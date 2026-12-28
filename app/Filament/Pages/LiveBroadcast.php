@@ -1028,7 +1028,13 @@ class LiveBroadcast extends Page
     private function soundView(): array
     {
         $session = $this->activeSession();
-        $refusal = $session === null || $this->soundReadyFor === $session->id ? null : app(LiveSupervisorClient::class)->soundRefusal();
+        $refusal = null;
+
+        if ($session !== null && $this->soundReadyFor !== $session->id) {
+            $refusal = app(LiveSupervisorClient::class)->soundRefusal();
+            $this->soundUnheardSince = null;
+        }
+
         $isOnAir = $session?->isSoundOnAir() === true;
         $now = (int) now()->getTimestamp();
 

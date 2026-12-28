@@ -10,6 +10,7 @@ import {
     isPress,
     REFRESH_LIMIT_MS,
     REFRESH_SLACK_MS,
+    sentSoundOf,
 } from '../../resources/js/lib/live-connection.js';
 
 const EVERY = 2000;
@@ -224,8 +225,9 @@ test('knows from the page whether a command was carried out', () => {
         ['save_caption', { ...ON_AIR, sentCaption: 'Final' }, { ...ON_AIR, caption: 'Yarim final' }, false],
         ['save_caption', ON_AIR, off, true],
         ['set_sound', ON_AIR, ON_AIR, false],
-        ['set_sound', ON_AIR, { ...ON_AIR, music: false }, true],
-        ['set_sound', ON_AIR, { ...ON_AIR, effects: false }, true],
+        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, ON_AIR, false],
+        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, { ...ON_AIR, music: false }, true],
+        ['set_sound', { ...ON_AIR, sentSound: { part: 'music', isOn: false } }, { ...ON_AIR, effects: false }, false],
         ['set_sound', ON_AIR, off, true],
         ['save_channel', off, off, false],
         ['save_channel', off, { ...off, channel: '11' }, true],
@@ -253,6 +255,25 @@ test('reads the command out of the Livewire calls', () => {
     assert.equal(isPress([{ name: '$refresh' }]), false);
     assert.equal(isPress([]), false);
     assert.equal(commandOf([{ name: 'unmountAction', params: [] }], 'stop'), null);
+});
+
+test('judges a lost sound switch by the switch and the value that were sent', () => {
+    assert.equal(sentSoundOf([{ name: '$refresh' }]), null);
+
+    for (const [stored, after, undone] of [
+        [{ music: true }, { music: false }, []],
+        [{ music: true }, { music: true, effects: false }, ['set_sound']],
+        [{ music: false }, { music: false }, []],
+    ]) {
+        const { world, view, connection, request } = setUp({ ...ON_AIR, ...stored });
+        const press = request();
+        connection.sent(press, 'set_sound', true, '', sentSoundOf([{ name: 'setSound', params: ['music', false] }]));
+        connection.failed(press);
+        world.facts = { ...ON_AIR, ...after };
+        connection.refreshed();
+        connection.refreshed();
+        assert.deepEqual(view.undone, undone, JSON.stringify([stored, after]));
+    }
 });
 
 test('judges a lost caption by the text that was sent', () => {

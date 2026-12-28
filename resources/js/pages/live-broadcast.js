@@ -1,4 +1,4 @@
-import { cleanCaption, commandOf, createLiveConnection, isPress } from '../lib/live-connection.js';
+import { cleanCaption, commandOf, createLiveConnection, isPress, sentSoundOf } from '../lib/live-connection.js';
 
 const TICK_MS = 500;
 const DONE_EVENT = 'live-command-done';
@@ -89,7 +89,7 @@ document.addEventListener('livewire:init', () => {
 
                 const calls = [...(message?.actions ?? [])];
 
-                connection.sent(request, commandOf(calls, mounted), isPress(calls), cleanCaption(message?.component.ephemeral?.caption));
+                connection.sent(request, commandOf(calls, mounted), isPress(calls), cleanCaption(message?.component.ephemeral?.caption), sentSoundOf(calls));
             });
             onError(({ response, preventDefault }) => {
                 preventDefault();

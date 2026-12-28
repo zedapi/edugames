@@ -642,6 +642,26 @@ test.describe('in a real match broadcast', () => {
         });
     }
 
+    test('a sound switch that was lost is judged by its own value', async ({ page }) => {
+        const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+
+        hasSwitches = true;
+        for (const [stored, message] of [['music_on=0', ''], ['effects_on=0', '"Efir ovozi" bajarilmadi.']]) {
+            changeSession(`${chosen}, music_on=1, effects_on=1`);
+            await openPage(page, HIDE);
+            await expect(music).toBeEnabled({ timeout: 10_000 });
+            await page.context().setOffline(true);
+            await music.click();
+            await expect(alert(page)).toContainText('"Efir ovozi" bajarilmagan bo\'lishi mumkin.');
+            changeSession(stored);
+            await page.context().setOffline(false);
+            await expect(alert(page)).not.toContainText("bo'lishi mumkin", { timeout: 10_000 });
+            await (message ? expect(alert(page)).toContainText(message) : expect(alert(page)).toHaveText(''));
+        }
+        hasSwitches = false;
+        changeSession('music_on=1, effects_on=1');
+    });
+
     test('a lost connection marks the match as old', async ({ page }) => {
         const mark = page.locator('.admin-live-match .admin-live-stale');
 

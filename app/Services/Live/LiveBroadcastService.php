@@ -377,6 +377,7 @@ class LiveBroadcastService
             if ($session->isOn() && (! self::enabled() || $session->ends_at->isPast())) {
                 $session->desired = LiveSession::DESIRED_OFF;
                 $session->revision++;
+                $session->sound_on_air = null;
                 $session->picture_revision = $session->revision;
                 $counts[self::enabled() ? 'expired' : 'disabled']++;
             }
