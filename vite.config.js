@@ -208,6 +208,7 @@ export default defineConfig({
                 'resources/game-online/entry.js',
                 'resources/game-online/entry-lobby.js',
                 'resources/game-online/entry-room.js',
+                'resources/game-online/css/setup.css',
                 'resources/online-quiz/entry.js',
                 'resources/free-games/colors/entry.js',
                 'resources/free-games/flags/entry.js',
