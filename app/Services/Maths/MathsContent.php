@@ -7,8 +7,8 @@ use Illuminate\Container\Attributes\Scoped;
 #[Scoped]
 class MathsContent
 {
-    /** @var list<string>|null */
-    private ?array $slugs = null;
+    /** @var array<array-key, mixed>|null */
+    private ?array $index = null;
 
     /** @var array<string, array<string, mixed>|null> */
     private array $read = [];
@@ -45,7 +45,15 @@ class MathsContent
      */
     public function published(): array
     {
-        return array_values(array_filter($this->topics(), fn (array $topic): bool => ($topic['published'] ?? false) === true));
+        return array_values(array_filter($this->topics(), $this->isPublic(...)));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $topic
+     */
+    public function isPublic(?array $topic): bool
+    {
+        return ($this->index()['published'] ?? false) === true && ($topic['published'] ?? false) === true;
     }
 
     /**
@@ -61,7 +69,7 @@ class MathsContent
             return ['previous' => null, 'next' => null];
         }
 
-        $shown = fn (array $candidate): bool => $drafts || ($candidate['published'] ?? false) === true;
+        $shown = fn (array $candidate): bool => $drafts || $this->isPublic($candidate);
         $before = array_values(array_filter(array_slice($topics, 0, (int) $position), $shown));
         $after = array_values(array_filter(array_slice($topics, (int) $position + 1), $shown));
 
@@ -115,10 +123,15 @@ class MathsContent
      */
     private function slugs(): array
     {
-        return $this->slugs ??= array_values(array_filter(
-            (array) ($this->json($this->path().'/index.json')['topics'] ?? []),
-            'is_string',
-        ));
+        return array_values(array_filter((array) ($this->index()['topics'] ?? []), 'is_string'));
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function index(): array
+    {
+        return $this->index ??= $this->json($this->path().'/index.json') ?? [];
     }
 
     private function path(): string

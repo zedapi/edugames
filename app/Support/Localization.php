@@ -215,7 +215,7 @@ class Localization
             'blog.category' => self::blogCategoryUrlFor($locale, $query, $strict),
             'blog.show' => self::blogPostUrlFor($locale, $query, $strict),
             'videos.show' => self::videoLessonUrlFor($locale, $query, $strict),
-            'maths.topic' => self::mathsTopicUrlFor($locale, $query, $strict),
+            'maths.index', 'maths.topic' => self::mathsUrlFor($locale, $query, $strict),
             'lessons.index', 'lessons.show', 'lessons.present' => self::lessonUrlFor($locale, $query, $strict),
             // A book exists in one language only, so every alternate points at the same
             // slug rather than at a translation that does not exist.
@@ -389,16 +389,10 @@ class Localization
         return $host;
     }
 
-    private static function mathsTopicUrlFor(string $locale, array $query, bool $strict = false): ?string
+    private static function mathsUrlFor(string $locale, array $query, bool $strict = false): string
     {
-        $slug = request()->route('slug');
-
-        if (! is_string($slug) || $slug === '') {
-            return null;
-        }
-
         if ($locale === 'uz') {
-            return self::localizedRoute('maths.topic', ['locale' => $locale, 'slug' => $slug], $query);
+            return self::appendQuery(url(self::path(request()->path(), $locale)), $query);
         }
 
         return $strict ? '' : self::appendQuery(url(self::path('/games/tug-of-war/math', $locale)), $query);

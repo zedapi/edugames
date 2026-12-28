@@ -400,6 +400,8 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->where('slug', '[a-z0-9-]+')
         ->name('lessons.event');
 
+    Route::get('/matematika', [MathsController::class, 'index'])->name('maths.index');
+
     Route::get('/matematika/{slug}', [MathsController::class, 'topic'])
         ->where('slug', '[a-z0-9-]+')
         ->name('maths.topic');
@@ -1472,36 +1474,40 @@ $excludedPaths = array_filter([
 ]);
 $fallbackPathPattern = '^(?!(?:'.implode('|', $excludedPaths).')(?:/|$)).*';
 
-Route::get('/matematika/{slug}', function (Request $request, string $slug) {
-    abort_unless((app(MathsContent::class)->topic($slug)['published'] ?? false) === true, 404);
-
-    $query = (string) $request->getQueryString();
-
-    return redirect()->to('/uz/matematika/'.$slug.($query !== '' ? '?'.$query : ''), 301);
-})->where('slug', '[a-z0-9-]+');
-
-$lessonRedirect = function (Request $request, string $path) {
+$uzbekRedirect = function (Request $request, string $path) {
     $query = (string) $request->getQueryString();
 
     return redirect()->to('/'.LessonCatalog::LANGUAGE.$path.($query !== '' ? '?'.$query : ''), 301);
 };
 
-Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($lessonRedirect) {
-    abort_unless($catalog->enabled() && $catalog->publishedCount() > 0, 404);
+Route::get('/matematika', function (Request $request, MathsContent $maths) use ($uzbekRedirect) {
+    abort_if($maths->published() === [], 404);
 
-    return $lessonRedirect($request, '/lessons');
+    return $uzbekRedirect($request, '/matematika');
 });
 
-Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
-    abort_if($catalog->published($slug) === null, 404);
+Route::get('/matematika/{slug}', function (Request $request, MathsContent $maths, string $slug) use ($uzbekRedirect) {
+    abort_unless($maths->isPublic($maths->topic($slug)), 404);
 
-    return $lessonRedirect($request, '/lessons/'.$slug);
+    return $uzbekRedirect($request, '/matematika/'.$slug);
 })->where('slug', '[a-z0-9-]+');
 
-Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($lessonRedirect) {
+Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($uzbekRedirect) {
+    abort_unless($catalog->enabled() && $catalog->publishedCount() > 0, 404);
+
+    return $uzbekRedirect($request, '/lessons');
+});
+
+Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($uzbekRedirect) {
     abort_if($catalog->published($slug) === null, 404);
 
-    return $lessonRedirect($request, '/lessons/'.$slug.'/present');
+    return $uzbekRedirect($request, '/lessons/'.$slug);
+})->where('slug', '[a-z0-9-]+');
+
+Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($uzbekRedirect) {
+    abort_if($catalog->published($slug) === null, 404);
+
+    return $uzbekRedirect($request, '/lessons/'.$slug.'/present');
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/{path}', function (Request $request, string $path) use ($localeRedirect) {

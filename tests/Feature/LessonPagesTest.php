@@ -161,7 +161,7 @@ function lessonPagesMaths(string $slug, bool $published): string
     File::makeDirectory($root.'/uz/topics', 0755, true);
     $topic = json_decode((string) file_get_contents(resource_path('data/maths/uz/topics/qoldiqli-bolish.json')), true);
     file_put_contents($root.'/uz/topics/'.$slug.'.json', json_encode(array_replace($topic, ['slug' => $slug, 'published' => $published, 'heading' => 'Sinov maqolasi'])));
-    file_put_contents($root.'/uz/index.json', json_encode(['topics' => [$slug]]));
+    file_put_contents($root.'/uz/index.json', json_encode(['published' => true, 'topics' => [$slug]]));
     config()->set('edugames.maths.content_path', $root.'/uz');
     app()->forgetScopedInstances();
 

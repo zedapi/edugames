@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { HEIGHTS, SIZE, WIDTH, collect, svg, widthOf } from '../../scripts/build-maths-pictures.mjs';
+import { HEIGHTS, SIZE, WIDTH, WIDTHS, collect, svg, widthOf } from '../../scripts/build-maths-pictures.mjs';
 
 const script = 'scripts/build-maths-pictures.mjs';
 const topics = 'resources/data/maths/uz/topics';
@@ -246,13 +246,15 @@ describe('maths picture generator', () => {
             if (scene.type === 'strip') {
                 assert.equal(texts.length, 0, file);
                 assert.equal(elements(markup).length, 1, file);
+                assert.match(markup, new RegExp(`^<svg [^>]*viewBox="0 0 1200 ${scene.height ?? 540}"`), file);
                 continue;
             }
 
-            assert.match(markup, new RegExp(`^<svg [^>]*viewBox="0 0 ${WIDTH} ${HEIGHTS[scene.type]}"`), file);
+            assert.match(markup, new RegExp(`^<svg [^>]*viewBox="0 0 ${WIDTHS[scene.type]} ${HEIGHTS[scene.type]}"`), file);
             assert.ok(texts.length > 0, file);
             assert.equal(texts.length, markup.split('<text').length - 1, file);
-            assert.ok(SIZE >= 60 && texts.every((node) => Number(node['font-size']) >= 60), file);
+            const least = scene.type === 'cover' ? 32 : 60;
+            assert.ok(SIZE >= 60 && texts.every((node) => Number(node['font-size']) >= least), file);
         }
     });
 
@@ -268,7 +270,7 @@ describe('maths picture generator', () => {
     });
 
     it('keeps everything with mathematics inside the free area of its art', () => {
-        for (const { file, scene } of pictures.filter(({ scene: { type } }) => type !== 'strip')) {
+        for (const { file, scene } of pictures.filter(({ scene: { type } }) => type !== 'strip' && type !== 'cover')) {
             const [left, top, right, bottom] = free[scene.art];
             const [ground, ...drawn] = elements(svg(scene));
 
@@ -282,6 +284,44 @@ describe('maths picture generator', () => {
         }
     });
 
+    it('gives every topic a cover that repeats its lesson and hides nobody', () => {
+        const people = { 'orchard-thinking': 262, 'orchard-teacher': 258 };
+
+        assert.equal(ofType('cover').length, documents.length);
+
+        for (const { cover, hero } of documents) {
+            const [ground, card, ...drawn] = elements(svg(cover.scene));
+            const [left, top, right, bottom] = rectOf(card);
+
+            assert.deepEqual(rectOf(ground), [0, 0, 640, 360]);
+            assert.ok(left > people[cover.scene.art] && top >= 16 && right <= 624 && bottom <= 344, cover.file);
+
+            if (cover.scene.text !== undefined) {
+                const [line] = drawn;
+                const wide = widthOf(line.content) * Number(line['font-size']) / SIZE;
+                assert.equal(line.content, `${hero.picture.scene.total} : ${hero.picture.scene.size} = ?`);
+                assert.ok(Number(line.x) - wide / 2 >= left + 16 && Number(line.x) + wide / 2 <= right - 16);
+                continue;
+            }
+
+            const { chart } = cover.scene;
+            const bars = role(drawn, 'bar').map(columnOf);
+            const axis = bounds(role(drawn, 'axis')[0]);
+            const [ceiling, floor] = [chart.max, 0].map((value) => Number(role(drawn, 'grid').find((line) => line['data-value'] === String(value)).y1));
+            assert.deepEqual([chart.step, chart.max, chart.values], [hero.picture.scene.step, hero.picture.scene.max, hero.picture.scene.bars.map(({ value }) => value)]);
+            assert.deepEqual(role(drawn, 'axis-label').map(({ content }) => content), ['0', String(chart.max)]);
+            bars.forEach((bar, i) => {
+                near(bar.height, (floor - ceiling) * chart.values[i] / chart.max, 'height of a bar');
+                assert.ok(bar.x > axis[0] && bar.x + bar.width < axis[2] && (i === 0 || bar.x > bars[i - 1].x + bars[i - 1].width));
+            });
+            assert.ok(axis[0] - 12 - widthOf('10') * 32 / SIZE > left + 5 && axis[1] > top && axis[2] < right && axis[3] < bottom);
+        }
+
+        assert.throws(() => svg({ type: 'cover', art: 'orchard-thinking' }), /line of text or a chart/);
+        assert.throws(() => svg({ type: 'cover', art: 'orchard-thinking', text: '17 : 5 = 3 (qold. 2)' }), /too long/);
+        assert.throws(() => svg({ type: 'cover', art: 'orchard-teacher', chart: { step: 2, max: 10, values: [12] } }), /between 0 and max/);
+    });
+
     it('refuses an art that its type does not know', () => {
         const jumps = { type: 'jumps', to: 17, step: 5, max: 20 };
 
@@ -289,6 +329,8 @@ describe('maths picture generator', () => {
         assert.throws(() => svg({ ...jumps, art: 'apple-table' }), /unknown art/);
         assert.throws(() => svg({ type: 'strip', art: 'leap-board' }), /unknown art/);
         assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', top: 136 }), /leaves the art/);
+        assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', height: 675 }), /leaves the art/);
+        assert.throws(() => svg({ type: 'strip', art: 'orchard-tug', height: 300 }), /too small/);
     });
 
     it('keeps the committed pictures within their byte limits', () => {
@@ -296,7 +338,7 @@ describe('maths picture generator', () => {
 
         for (const { file, scene } of pictures) {
             const bytes = readFileSync(join(images, file)).length;
-            assert.ok(bytes <= (scene.type === 'strip' ? 85000 : 125000), `${file} is ${bytes} bytes`);
+            assert.ok(bytes <= ({ strip: 85000, cover: 40000 }[scene.type] ?? 125000), `${file} is ${bytes} bytes`);
         }
     });
 

@@ -38,7 +38,6 @@ return [
         'article' => 'Artículo explicativo',
         'game' => 'Juego',
         'game_text' => 'Tira y afloja, :count preguntas',
-        'for_article' => 'Clase lista sobre este tema: :count diapositivas',
     ],
 
     'present' => [
