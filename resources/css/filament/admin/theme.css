@@ -2523,6 +2523,14 @@ body:has(.admin-live-page) .fi-no.fi-vertical-align-start {
     gap: var(--admin-space-1);
 }
 
+.admin-live-page .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description {
+    color: var(--gray-600);
+}
+
+.dark .admin-live-page .fi-fo-radio-label:has(.fi-radio-input:disabled) .fi-fo-radio-label-description {
+    color: var(--gray-300);
+}
+
 .admin-live-clock {
     display: grid;
     gap: 0.125rem;
