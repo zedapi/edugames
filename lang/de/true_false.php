@@ -15,6 +15,7 @@ return [
         'score' => 'Punkte',
         'time' => 'Zeit',
         'progress' => 'Aussage',
+        'streak' => ':count in Folge!',
         'answer_true' => 'Richtig',
         'answer_false' => 'Falsch',
         'question_alt' => 'Frage',

@@ -15,6 +15,7 @@ return [
         'score' => 'Score',
         'time' => 'Time',
         'progress' => 'Statement',
+        'streak' => ':count in a row!',
         'answer_true' => 'True',
         'answer_false' => 'False',
         'question_alt' => 'Question',

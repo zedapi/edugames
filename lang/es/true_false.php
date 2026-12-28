@@ -15,6 +15,7 @@ return [
         'score' => 'Puntos',
         'time' => 'Tiempo',
         'progress' => 'Afirmación',
+        'streak' => '¡:count seguidas!',
         'answer_true' => 'Verdadero',
         'answer_false' => 'Falso',
         'question_alt' => 'Pregunta',

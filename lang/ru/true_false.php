@@ -15,6 +15,7 @@ return [
         'score' => 'Очки',
         'time' => 'Время',
         'progress' => 'Утверждение',
+        'streak' => ':count подряд!',
         'answer_true' => 'Правда',
         'answer_false' => 'Ложь',
         'question_alt' => 'Вопрос',

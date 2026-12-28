@@ -15,6 +15,7 @@ return [
         'score' => 'Ball',
         'time' => 'Vaqt',
         'progress' => 'Bayonot',
+        'streak' => ':count ta ketma-ket!',
         'answer_true' => "To'g'ri",
         'answer_false' => "Noto'g'ri",
         'question_alt' => 'Savol',
