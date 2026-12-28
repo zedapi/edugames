@@ -955,6 +955,62 @@ for (const [width, height] of [[1280, 600], [360, 640]]) {
     });
 }
 
+test('a field reached by Tab right after the start form opened stays in view, however late the next frame', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 640 } });
+    const page = await context.newPage();
+    const locale = page.locator('.fi-modal.fi-modal-open select').first();
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.evaluate((late) => {
+        document.addEventListener('focusin', ({ target }) => {
+            if (window.isDialogFocused || ! target.closest('.fi-modal')) return;
+            const { requestAnimationFrame } = window;
+
+            window.requestAnimationFrame = (callback) => window.setTimeout(() => requestAnimationFrame(callback), late);
+            window.isDialogFocused = true;
+        }, true);
+    }, LATE_MS * 5);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect.poll(() => page.evaluate(() => window.isDialogFocused)).toBe(true);
+
+    for (let press = 0; press < 4 && ! await locale.evaluate((field) => field === document.activeElement); press += 1) await page.keyboard.press('Tab');
+    await expect(locale).toBeFocused();
+    await page.waitForTimeout(LATE_MS * 8);
+
+    const { y, height } = await locale.boundingBox();
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y + height).toBeLessThanOrEqual((await page.locator('.fi-modal.fi-modal-open .fi-modal-footer').boundingBox()).y);
+    await context.close();
+});
+
+test('a press in the start form that comes before its first focus is not lost', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 640 } });
+    const page = await context.newPage();
+    const kind = page.locator('.fi-modal.fi-modal-open').getByText(TOURNAMENT, { exact: true });
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.evaluate((late) => {
+        const { setTimeout } = window;
+
+        document.addEventListener('x-modal-opened', () => {
+            window.setTimeout = (callback, wait = 0, ...rest) => setTimeout(callback, Math.max(wait, late), ...rest);
+        });
+    }, LATE_MS * 20);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect(kind).toBeVisible();
+    await page.waitForTimeout(500);
+    await kind.evaluate((text) => text.scrollIntoView({ block: 'start' }));
+    await expect(page.locator('.fi-modal.fi-modal-open :focus')).toHaveCount(0);
+    await page.mouse.move(...await middleOf(kind));
+    await page.mouse.down();
+    await page.waitForTimeout(LATE_MS);
+    await page.mouse.up();
+    await expect(page.getByRole('radio', { name: TOURNAMENT })).toBeChecked();
+    await context.close();
+});
+
 for (const [kind, situation] of [["Haqiqiy o'yin", '#live-match-state'], [TOURNAMENT, '#live-show-state'], ["Botlar o'yini", '#live-state-heading']]) {
     test(`the focus goes to the situation after the start, ${kind}`, async ({ page }) => {
         const dialog = page.locator('.fi-modal.fi-modal-open');
