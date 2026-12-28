@@ -1144,7 +1144,7 @@ return [
         ],
     ],
     'live_broadcast' => [
-        'subheading' => 'YouTube efirini boshlang va tugating. Kerak bo\'lsa, o\'yinni efirdan darhol yashiring.',
+        'subheading' => 'YouTube efirini boshlang va tugating. Kerak bo\'lsa, tasvirni darhol yashiring.',
         'telegram_alert' => "Jonli efir #:id: efirni yuboruvchi dasturdan bir daqiqadan beri xabar yo'q. Efir davom etayotganini YouTube Studio'da tekshiring.\n:url",
         'minutes' => ':count daqiqa',
         'seconds_ago' => ':count soniya oldin',
@@ -1227,6 +1227,8 @@ return [
             'encoder_stalled' => 'Tasvirni tayyorlovchi dastur 15 soniya to\'xtab qoldi',
             'encoder_exit' => 'Tasvirni tayyorlovchi dastur kutilmaganda yopildi',
             'picture_lost' => 'O\'yin tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
+            'show_done' => 'Turnir tugadi, efir o\'zi yopildi',
+            'show_cut' => 'Turnir oxirigacha yetmay tugadi, natijasi oy hisobiga qo\'shilmadi',
         ],
         'preview' => [
             'description' => 'Tasvir bir necha soniya kechikib ko\'rinadi.',
@@ -1262,10 +1264,13 @@ return [
         'confirm' => [
             'start_title' => 'Efir boshlansinmi?',
             'start_body' => 'Tasvir YouTube\'ga, ":channel" kanaliga chiqadi. Tanlangan vaqt tugagach, efir o\'zi tugaydi. Efirni kim ko\'rishi YouTube Studio\'da belgilanadi.',
+            'start_show' => 'Tasvir YouTube\'ga, ":channel" kanaliga chiqadi. Turnir tugagach, efir o\'zi tugaydi. Efirni kim ko\'rishi YouTube Studio\'da belgilanadi.',
             'stop_title' => 'Efir tugatilsinmi?',
             'stop_body' => 'Tugatilgan efirni davom ettirib bo\'lmaydi, faqat yangisini boshlash mumkin.',
+            'stop_show' => 'Tugatilgan efirni davom ettirib bo\'lmaydi. Final tugamasdan to\'xtatilgan turnir oy hisobiga qo\'shilmaydi.',
             'resume_title' => 'O\'yin yana ko\'rsatilsinmi?',
             'resume_body' => 'Tomoshabinlar tanaffus tasviri o\'rnida yana o\'yinni ko\'radi.',
+            'resume_show' => 'Tomoshabinlar tanaffus tasviri o\'rnida turnirni ko\'radi. Yashirilgan paytda ham turnir davom etgan.',
             'put_on_air_title' => 'Shu o\'yin efirga chiqsinmi?',
             'put_on_air_body' => 'Ismlar va savollar YouTube\'da ochiq ko\'rinadi.',
             'put_on_air_children' => 'Bolaning haqiqiy ismi uchun ota-onasining yozma roziligi kerak. Rozilik bo\'lmasa, o\'yinchi jamoa nomi bilan qayta kirsin, masalan "Ko\'k jamoa".',
@@ -1309,8 +1314,8 @@ return [
             'invalid_duration' => 'Efir vaqtini ro\'yxatdan tanlang.',
             'invalid_ingest' => 'Serverni ro\'yxatdan tanlang.',
             'invalid_source' => 'Nima ko\'rsatilishini ro\'yxatdan tanlang.',
-            'service_unreachable' => 'Efirni yuboruvchi dastur javob bermadi. Haqiqiy o\'yin efirini hozir boshlab bo\'lmaydi.',
-            'service_old' => 'Efirni yuboruvchi dastur eski. Haqiqiy o\'yin uchun uni serverda qayta ishga tushirish kerak.',
+            'service_unreachable' => 'Efirni yuboruvchi dastur javob bermadi. Bu efirni hozir boshlab bo\'lmaydi.',
+            'service_old' => 'Efirni yuboruvchi dastur eski. Bu efir uchun uni serverda qayta ishga tushirish kerak.',
             'sound_missing' => 'Serverda ovoz yozish sozlanmagan. Haqiqiy o\'yin efirini boshlab bo\'lmaydi.',
             'game_unreachable' => 'O\'yin serveri javob bermadi. Birozdan keyin yana urinib ko\'ring.',
             'not_room' => 'Bu efirda botlar o\'ynayapti. Haqiqiy o\'yin uchun yangi efir boshlang.',
@@ -1321,6 +1326,7 @@ return [
             'sound_old' => 'Efirni yuboruvchi dastur eski. Bu tugmalar u serverda qayta ishga tushirilgandan keyin ishlaydi.',
             'sound_silent' => 'Efirni yuboruvchi dastur hozir javob bermayapti, shuning uchun ovozni o\'zgartirib bo\'lmaydi.',
             'invalid_sound' => 'Ovoz turini ro\'yxatdan tanlang.',
+            'show_locked' => 'Hozircha tanlab bo\'lmaydi: turnir savollarini o\'qituvchi va muharrir hali tasdiqlamagan.',
         ],
         'channel' => [
             'description' => 'Efir yuboriladigan joy.',
@@ -1349,10 +1355,12 @@ return [
         'sources' => [
             'room' => 'Haqiqiy o\'yin',
             'demo' => 'Botlar o\'yini',
+            'show' => 'Botlar turniri',
         ],
         'source_help' => [
             'room' => 'Ikki o\'yinchining saytdagi o\'yini, ovozi bilan. O\'yinni efir boshlangach tanlaysiz, ungacha tomoshabinlar kutish tasvirini ko\'radi.',
             'demo' => 'Ikkita bot tinimsiz o\'ynaydi, ovoz yo\'q.',
+            'show' => 'Robotlar savollarga javob berib bellashadi, oxirida chempion aniqlanadi. Ovozi bor.',
         ],
         'match' => [
             'title' => 'Qaysi o\'yin efirda',
@@ -1485,10 +1493,102 @@ return [
             'music' => 'Efirda musiqa',
             'effects' => 'Efirda effektlar',
             'help' => 'O\'yinchining o\'z ovoz tugmasi efirga ta\'sir qilmaydi.',
+            'help_show' => 'Ovozni turnir davomida istalgan payt yoqib-o\'chirish mumkin.',
             'saved' => 'Saqlandi.',
             'on_air' => 'Efirda ham hozir shunday.',
             'quiet' => 'Hozir efirda ovoz yo\'q. Ovoz boshlanganda shu sozlama ishlaydi.',
             'late' => 'Saqlandi, efirda hali tasdiqlanmadi.',
+        ],
+        'show' => [
+            'title' => 'Turnirda hozir',
+            'locale_help' => 'Faqat savollari tasdiqlangan tillar.',
+            'minutes' => ':count daqiqa (turnir taxminan :length daqiqa)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Turnirni yashirish',
+                    'resume' => 'Turnirni ko\'rsatish',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Turnir yana ko\'rsatilsinmi?',
+                ],
+                'done' => [
+                    'hide' => 'Turnir yashirildi',
+                    'resume' => 'Turnir yana ko\'rsatildi',
+                ],
+                'pending' => [
+                    'hide' => 'Turnir yashirilgani hali tasdiqlanmadi',
+                    'resume' => 'Turnir ko\'rsatilgani hali tasdiqlanmadi',
+                ],
+                'state_help' => [
+                    'hidden' => 'Efir davom etmoqda, lekin turnir o\'rnida tanaffus tasviri turibdi.',
+                    'hidden_pending' => 'Turnir yashirilmoqda, hali tasdiqlanmadi. Kerak bo\'lsa, tugmani yana bosing.',
+                ],
+                'viewers' => [
+                    'game' => 'Turnir',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'Turnir tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
+                ],
+            ],
+            'goes_on' => 'Yashirilgan paytda ham turnir davom etadi.',
+            'counted' => 'Turnir natijasi oy hisobiga qo\'shildi.',
+            'stages' => [
+                'a' => 'A guruhi',
+                'b' => 'B guruhi',
+                'q' => 'Chorak final',
+                's' => 'Yarim final',
+                'f' => 'Final',
+            ],
+            'characters' => [
+                'sage' => 'Donishmand',
+                'counter' => 'Hisobchi',
+                'steady' => 'Sabrli',
+                'watcher' => 'Kuzatuvchi',
+                'stubborn' => 'Qaysar',
+                'lucky' => 'Omadli',
+                'swift' => 'Chaqqon',
+                'hasty' => 'Shoshqaloq',
+            ],
+            'situations' => [
+                'preparing' => [
+                    'title' => 'Turnir hali boshlanmadi',
+                    'help' => 'Tasvir YouTube\'ga yetib borgach, turnir o\'zi boshlanadi.',
+                ],
+                'opening' => [
+                    'title' => 'Turnir ochilmoqda',
+                    'help' => 'Ishtirokchilar va qoidalar tanishtirilmoqda.',
+                ],
+                'short' => [
+                    'title' => 'Bu safar o\'yin bo\'lmaydi',
+                    'help' => 'Efir tugashiga oz vaqt qoldi, shuning uchun faqat ochilish va xayrlashuv ko\'rsatiladi.',
+                ],
+                'playing' => [
+                    'title' => ':stage: :number-o\'yin, jami :of ta',
+                    'help' => 'Tomoshabinlar shu juftlikni ko\'ryapti.',
+                ],
+                'break' => [
+                    'title' => ':stage: :number-o\'yin tugadi, jami :of ta',
+                    'help' => 'Natija va turnir jadvali ko\'rsatilmoqda.',
+                ],
+                'closing' => [
+                    'title' => 'Final tugadi',
+                    'help' => 'Avval final natijasi, keyin oy natijalari ko\'rsatiladi.',
+                ],
+                'over' => [
+                    'title' => 'Turnir tugadi',
+                    'help' => 'Efir o\'zi yopilmoqda.',
+                ],
+                'unknown' => [
+                    'title' => 'Turnir holati noma\'lum',
+                ],
+            ],
+            'left' => [
+                'opening' => 'Birinchi o\'yingacha',
+                'short' => 'Efir tugashiga',
+                'playing' => 'O\'yin tugashiga',
+                'break' => 'Keyingi o\'yingacha',
+                'closing' => 'Efir tugashiga',
+            ],
         ],
         'connection' => [
             'lost_title' => 'Sayt bilan aloqa yo\'q',

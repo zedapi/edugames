@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $music_on
  * @property bool $effects_on
  * @property array{music: bool, effects: bool}|null $sound_on_air
+ * @property array{seed: string, points: array<string, int>, cursor: array{easy: int, medium: int}}|null $show_setup
+ * @property array<string, mixed>|null $show_plan
+ * @property \Illuminate\Support\Carbon|null $show_counted_at
  * @property string $phase
  * @property string|null $reason
  * @property string|null $shown
@@ -47,7 +50,9 @@ class LiveSession extends Model
 
     public const SOURCE_ROOM = 'room';
 
-    public const SOURCES = [self::SOURCE_ROOM, self::SOURCE_DEMO];
+    public const SOURCE_SHOW = 'show';
+
+    public const SOURCES = [self::SOURCE_ROOM, self::SOURCE_DEMO, self::SOURCE_SHOW];
 
     public const DESIRED_ON = 'on';
 
@@ -95,6 +100,8 @@ class LiveSession extends Model
 
     public const REASON_PICTURE_LOST = 'picture_lost';
 
+    public const REASON_SHOW_DONE = 'show_done';
+
     public const FRESH_REPORT_SECONDS = 10;
 
     public const SILENT_AFTER_SECONDS = 60;
@@ -121,6 +128,9 @@ class LiveSession extends Model
         'music_on',
         'effects_on',
         'sound_on_air',
+        'show_setup',
+        'show_plan',
+        'show_counted_at',
         'phase',
         'reason',
         'shown',
@@ -150,6 +160,9 @@ class LiveSession extends Model
             'music_on' => 'boolean',
             'effects_on' => 'boolean',
             'sound_on_air' => 'array',
+            'show_setup' => 'array',
+            'show_plan' => 'array',
+            'show_counted_at' => 'datetime',
             'active_slot' => 'integer',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -198,6 +211,16 @@ class LiveSession extends Model
         return $this->source === self::SOURCE_ROOM;
     }
 
+    public function isShow(): bool
+    {
+        return $this->source === self::SOURCE_SHOW;
+    }
+
+    public function hasSoundSwitches(): bool
+    {
+        return $this->isRoom() || $this->isShow();
+    }
+
     public function hasMatch(): bool
     {
         return $this->room_mark !== null;
@@ -222,7 +245,22 @@ class LiveSession extends Model
                 'people' => $this->room_people,
                 'caption' => $this->caption,
             ] : null,
-            ...($this->isRoom() ? ['sound' => $this->wantedSound()] : []),
+            ...($this->hasSoundSwitches() ? ['sound' => $this->wantedSound()] : []),
+            ...($this->isShow() ? ['picture_revision' => $this->picture_revision, 'show' => $this->showOrder()] : []),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function showOrder(): array
+    {
+        return [
+            'seed' => $this->show_setup['seed'] ?? null,
+            'points' => $this->show_setup['points'] ?? null,
+            'cursor' => $this->show_setup['cursor'] ?? null,
+            'first_frame_at' => $this->first_frame_at === null ? null : $this->first_frame_at->getTimestamp() * 1000,
+            'plan' => $this->show_plan['version'] ?? null,
         ];
     }
 
@@ -240,7 +278,7 @@ class LiveSession extends Model
             return;
         }
 
-        $this->sound_on_air = $this->isRoom() && is_array($sound) && isset($sound['music'], $sound['effects'])
+        $this->sound_on_air = $this->hasSoundSwitches() && is_array($sound) && isset($sound['music'], $sound['effects'])
             ? ['music' => (bool) $sound['music'], 'effects' => (bool) $sound['effects']]
             : null;
     }
@@ -255,7 +293,9 @@ class LiveSession extends Model
         return match ($this->state()) {
             'starting' => true,
             'hidden' => $this->isConfirmed(),
-            'on_air' => $this->hasMatch() && in_array($this->room_state, self::SILENT_ROOM_STATES, true),
+            'on_air' => $this->isShow()
+                ? $this->shown === self::SHOWN_CARD
+                : $this->hasMatch() && in_array($this->room_state, self::SILENT_ROOM_STATES, true),
             default => false,
         };
     }
@@ -263,12 +303,17 @@ class LiveSession extends Model
     public function isAcknowledged(): bool
     {
         return $this->confirmed_revision !== null
-            && $this->confirmed_revision >= ($this->isRoom() ? $this->picture_revision : $this->revision);
+            && $this->confirmed_revision >= $this->pictureToConfirm();
+    }
+
+    private function pictureToConfirm(): int
+    {
+        return $this->source === self::SOURCE_DEMO ? $this->revision : $this->picture_revision;
     }
 
     public function isConfirmed(): bool
     {
-        return $this->isRoom() ? $this->isRoomConfirmed() : $this->isShowConfirmed();
+        return $this->isRoom() ? $this->isRoomConfirmed() : $this->isStageConfirmed();
     }
 
     public function answersCommand(int $pictureRevision): static
@@ -308,12 +353,12 @@ class LiveSession extends Model
         };
     }
 
-    private function isShowConfirmed(): bool
+    private function isStageConfirmed(): bool
     {
         return $this->isAcknowledged()
             && match (true) {
                 $this->isHidden() => $this->shown === self::SHOWN_CARD,
-                $this->isResumed() && $this->phase === self::PHASE_LIVE => $this->game_revision === $this->revision,
+                $this->isResumed() && $this->phase === self::PHASE_LIVE => (int) $this->game_revision >= $this->pictureToConfirm(),
                 default => true,
             };
     }
@@ -343,9 +388,51 @@ class LiveSession extends Model
         }
     }
 
+    /**
+     * @param  array<string, mixed>|null  $plan
+     */
+    public function noteShow(?array $plan): void
+    {
+        if (! $this->isShow()) {
+            return;
+        }
+
+        $this->show_plan ??= $plan;
+        $this->countShow();
+    }
+
+    public function countShow(): void
+    {
+        if ($this->isShow() && $this->show_counted_at === null && $this->isFinalOver()) {
+            $this->show_counted_at = now();
+        }
+    }
+
+    public function isCutShow(): bool
+    {
+        return $this->isShow()
+            && ! $this->isActive()
+            && $this->reason === self::REASON_SHOW_DONE
+            && isset($this->show_plan['champion'])
+            && $this->show_counted_at === null;
+    }
+
+    private function isFinalOver(): bool
+    {
+        if (! $this->isOn() || $this->phase !== self::PHASE_LIVE || $this->last_report_at === null || $this->hasStaleReport()) {
+            return false;
+        }
+
+        if ($this->first_frame_at === null || ! isset($this->show_plan['champion'])) {
+            return false;
+        }
+
+        return now()->getTimestamp() >= $this->first_frame_at->getTimestamp() + (int) $this->show_plan['final_second'];
+    }
+
     private function isResumed(): bool
     {
-        return $this->isOn() && ! $this->isHidden() && $this->revision > 1;
+        return $this->isOn() && ! $this->isHidden() && $this->pictureToConfirm() > 1;
     }
 
     public function silentForSeconds(): int

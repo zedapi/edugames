@@ -43,7 +43,7 @@
             wire:loading.attr="aria-busy"
             wire:target="setSound"
             aria-checked="{{ $isOn ? 'true' : 'false' }}"
-            aria-describedby="live-sound-help live-sound-status"
+            aria-describedby="{{ $help === null ? '' : 'live-sound-help ' }}live-sound-status"
         >
             <span>{{ __('admin.live_broadcast.sound.'.$part) }}</span>
             <span
@@ -62,5 +62,7 @@
         <span @class(['admin-live-sound__warning' => $status === 'late']) x-show="missed === null">{{ __('admin.live_broadcast.'.($refusal === null ? 'sound.'.$status : 'refusals.'.$refusal)) }}</span>
         <span class="admin-live-sound__warning" x-show="missed !== null" x-text="missed"></span>
     </p>
-    <p id="live-sound-help" class="admin-live-key__status">{{ __('admin.live_broadcast.sound.help') }}</p>
+    @if ($help !== null)
+        <p id="live-sound-help" class="admin-live-key__status">{{ __('admin.live_broadcast.sound.'.$help) }}</p>
+    @endif
 </div>

@@ -85,6 +85,17 @@ class LiveSupervisorClient
         };
     }
 
+    public function showRefusal(string $locale): ?string
+    {
+        $reply = $this->call('GET', '/state', self::STATE_TIMEOUT_SECONDS);
+
+        return match (true) {
+            $reply === null || ! $reply->ok() => $this->isOldService() ? 'service_old' : 'service_unreachable',
+            $reply->json('version') !== self::VERSION, ! in_array($locale, (array) $reply->json('show'), true) => 'service_old',
+            default => null,
+        };
+    }
+
     public function soundRefusal(): ?string
     {
         $reply = $this->call('GET', '/state', self::STATE_TIMEOUT_SECONDS);

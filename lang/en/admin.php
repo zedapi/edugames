@@ -1144,7 +1144,7 @@ return [
         ],
     ],
     'live_broadcast' => [
-        'subheading' => 'Start and end the YouTube broadcast. When needed, hide the game from it at once.',
+        'subheading' => 'Start and end the YouTube broadcast. When needed, hide the picture at once.',
         'telegram_alert' => "Live broadcast #:id: no report from the program that sends the broadcast for a minute. Check in YouTube Studio whether the broadcast is still running.\n:url",
         'minutes' => ':count minutes',
         'seconds_ago' => ':count seconds ago',
@@ -1227,6 +1227,8 @@ return [
             'encoder_stalled' => 'The program that prepares the picture stood still for 15 seconds',
             'encoder_exit' => 'The program that prepares the picture closed unexpectedly',
             'picture_lost' => 'The picture of the game keeps breaking off, so viewers see the break picture',
+            'show_done' => 'The tournament is over, the broadcast closed by itself',
+            'show_cut' => 'The tournament ended early, its result was not counted for the month',
         ],
         'preview' => [
             'description' => 'The picture is a few seconds late.',
@@ -1262,10 +1264,13 @@ return [
         'confirm' => [
             'start_title' => 'Start the broadcast?',
             'start_body' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself after the chosen time. Who can watch it is set in YouTube Studio.',
+            'start_show' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself when the tournament is over. Who can watch it is set in YouTube Studio.',
             'stop_title' => 'End the broadcast?',
             'stop_body' => 'An ended broadcast cannot be continued, you can only start a new one.',
+            'stop_show' => 'An ended broadcast cannot be continued. A tournament stopped before the end of the final does not count for the month.',
             'resume_title' => 'Show the game again?',
             'resume_body' => 'Viewers will see the game again instead of the break picture.',
+            'resume_show' => 'Viewers will see the tournament instead of the break picture. It went on while it was hidden.',
             'put_on_air_title' => 'Put this match on air?',
             'put_on_air_body' => 'The names and the questions will be seen publicly on YouTube.',
             'put_on_air_children' => 'A child\'s real name needs the written consent of a parent. Without it, let the player join again under a team name, for example "Blue team".',
@@ -1309,8 +1314,8 @@ return [
             'invalid_duration' => 'Choose a duration from the list.',
             'invalid_ingest' => 'Choose a server from the list.',
             'invalid_source' => 'Choose from the list what to show.',
-            'service_unreachable' => 'The program that sends the broadcast did not answer. A real match cannot be started now.',
-            'service_old' => 'The program that sends the broadcast is an old one. For a real match it has to be restarted on the server.',
+            'service_unreachable' => 'The program that sends the broadcast did not answer. This broadcast cannot be started now.',
+            'service_old' => 'The program that sends the broadcast is an old one. For this broadcast it has to be restarted on the server.',
             'sound_missing' => 'Sound recording is not set up on the server. A real match cannot be started.',
             'game_unreachable' => 'The game server did not answer. Try again in a moment.',
             'not_room' => 'Bots are playing in this broadcast. Start a new broadcast for a real match.',
@@ -1321,6 +1326,7 @@ return [
             'sound_old' => 'The program that sends the broadcast is old. These switches work once it has been restarted on the server.',
             'sound_silent' => 'The program that sends the broadcast is not answering now, so the sound cannot be changed.',
             'invalid_sound' => 'Choose the kind of sound from the list.',
+            'show_locked' => 'This cannot be chosen yet: a teacher and an editor have not approved the questions of the tournament.',
         ],
         'channel' => [
             'description' => 'Where the broadcast is sent.',
@@ -1349,10 +1355,12 @@ return [
         'sources' => [
             'room' => 'Real match',
             'demo' => 'Bot show',
+            'show' => 'Bot tournament',
         ],
         'source_help' => [
             'room' => 'A match of two players on the site, with sound. You choose it after the start; until then viewers see the waiting picture.',
             'demo' => 'Two bots play without a break, there is no sound.',
+            'show' => 'Robots compete by answering questions, and at the end there is a champion. With sound.',
         ],
         'match' => [
             'title' => 'The match on air',
@@ -1485,10 +1493,102 @@ return [
             'music' => 'Music on air',
             'effects' => 'Effects on air',
             'help' => 'A player\'s own sound button does not change the broadcast.',
+            'help_show' => 'You can switch the sound on and off at any time during the tournament.',
             'saved' => 'Saved.',
             'on_air' => 'This is how it sounds on air now.',
             'quiet' => 'There is no sound on air now. This setting applies when the sound starts.',
             'late' => 'Saved, not confirmed on air yet.',
+        ],
+        'show' => [
+            'title' => 'In the tournament now',
+            'locale_help' => 'Only languages with approved questions.',
+            'minutes' => ':count minutes (tournament about :length minutes)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Hide the tournament',
+                    'resume' => 'Show the tournament',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Show the tournament again?',
+                ],
+                'done' => [
+                    'hide' => 'The tournament is hidden',
+                    'resume' => 'The tournament is shown again',
+                ],
+                'pending' => [
+                    'hide' => 'It is not confirmed yet that the tournament is hidden',
+                    'resume' => 'It is not confirmed yet that the tournament is shown',
+                ],
+                'state_help' => [
+                    'hidden' => 'The broadcast goes on, but the break picture replaces the tournament.',
+                    'hidden_pending' => 'The tournament is being hidden, not confirmed yet. Press the button again if needed.',
+                ],
+                'viewers' => [
+                    'game' => 'The tournament',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'The picture of the tournament keeps breaking off, so viewers see the break picture',
+                ],
+            ],
+            'goes_on' => 'The tournament goes on while it is hidden.',
+            'counted' => 'The result of the tournament is added to the month.',
+            'stages' => [
+                'a' => 'Group A',
+                'b' => 'Group B',
+                'q' => 'Quarter-final',
+                's' => 'Semi-final',
+                'f' => 'Final',
+            ],
+            'characters' => [
+                'sage' => 'Sage',
+                'counter' => 'Counter',
+                'steady' => 'Steady',
+                'watcher' => 'Watcher',
+                'stubborn' => 'Stubborn',
+                'lucky' => 'Lucky',
+                'swift' => 'Swift',
+                'hasty' => 'Hasty',
+            ],
+            'situations' => [
+                'preparing' => [
+                    'title' => 'The tournament has not started yet',
+                    'help' => 'It starts by itself as soon as the picture reaches YouTube.',
+                ],
+                'opening' => [
+                    'title' => 'The tournament is opening',
+                    'help' => 'The players and the rules are being introduced.',
+                ],
+                'short' => [
+                    'title' => 'There will be no match this time',
+                    'help' => 'Little time is left in the broadcast, so only the opening and the farewell are shown.',
+                ],
+                'playing' => [
+                    'title' => ':stage: match :number of :of',
+                    'help' => 'Viewers are watching this pair.',
+                ],
+                'break' => [
+                    'title' => ':stage: match :number of :of is over',
+                    'help' => 'The result and the table are being shown.',
+                ],
+                'closing' => [
+                    'title' => 'The final is over',
+                    'help' => 'First the result of the final is shown, then the results of the month.',
+                ],
+                'over' => [
+                    'title' => 'The tournament is over',
+                    'help' => 'The broadcast is closing by itself.',
+                ],
+                'unknown' => [
+                    'title' => 'The state of the tournament is unknown',
+                ],
+            ],
+            'left' => [
+                'opening' => 'Until the first match',
+                'short' => 'Until the end of the broadcast',
+                'playing' => 'Until the end of the match',
+                'break' => 'Until the next match',
+                'closing' => 'Until the end of the broadcast',
+            ],
         ],
         'connection' => [
             'lost_title' => 'No connection with the site',

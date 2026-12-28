@@ -3,9 +3,11 @@ import { cleanCaption, commandOf, createLiveConnection, isPress, sentSoundOf } f
 const TICK_MS = 500;
 const DONE_EVENT = 'live-command-done';
 const FOCUS_EVENT = 'live-focus';
-const SITUATION = ['live-match-state', 'live-state-heading'];
-const FOCUS_AFTER = { hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
-const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 4;
+const SITUATION = ['live-match-state', 'live-show-state', 'live-state-heading'];
+const FOCUS_AFTER = { start: SITUATION, hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
+const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 2;
+
+let isDialogChanging = false;
 
 const page = () => document.querySelector('.admin-live-page');
 const bar = () => document.querySelector('[data-live-facts]');
@@ -37,13 +39,39 @@ function openDialogsAtTheirTop() {
         const dialog = document.getElementById(detail.id);
 
         dialog?.addEventListener('focusin', () => afterFrames(1, () => {
-            dialog.querySelector('.fi-modal-window-ctn').scrollTop = 0;
+            dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
         }), { once: true });
     });
 }
 
+function watchDialogs() {
+    let isDialogOpen = false;
+
+    window.addEventListener('sync-action-modals', ({ detail }) => {
+        const wasDialogOpen = isDialogOpen;
+
+        isDialogOpen = detail.newActionNestingIndex !== null;
+        if (! wasDialogOpen && ! isDialogOpen) return;
+
+        isDialogChanging = true;
+        window.setTimeout(() => {
+            isDialogChanging = false;
+        });
+    });
+}
+
+function afterDialogReturnsFocus(callback) {
+    const { nextTick } = window.Alpine;
+
+    nextTick(() => nextTick(() => afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => nextTick(callback))));
+}
+
+function whenFocusIsFree(callback) {
+    window.queueMicrotask(() => (isDialogChanging ? afterDialogReturnsFocus(callback) : callback()));
+}
+
 function focusFirstOf(ids) {
-    afterFrames(FRAMES_UNTIL_DIALOG_RETURNS_FOCUS, () => {
+    whenFocusIsFree(() => {
         const target = ids.map((id) => document.getElementById(id)).find((element) => element?.offsetParent);
 
         target?.focus({ preventScroll: true });
@@ -51,8 +79,9 @@ function focusFirstOf(ids) {
 
         const { top } = target.getBoundingClientRect();
         const { scrollMarginTop } = window.getComputedStyle(target);
+        const isInView = ids === SITUATION ? target.parentElement.getBoundingClientRect().bottom <= window.innerHeight : top <= window.innerHeight / 2;
 
-        if (top < parseFloat(scrollMarginTop) || top > window.innerHeight / 2) target.scrollIntoView({ block: 'start' });
+        if (top < parseFloat(scrollMarginTop) || ! isInView) target.scrollIntoView({ block: 'start' });
     });
 }
 
@@ -60,6 +89,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.store('liveConfirm', { locked: false });
     lockConfirmationsAtFirst(window.Alpine.store('liveConfirm'));
     openDialogsAtTheirTop();
+    watchDialogs();
 
     window.Alpine.store('liveConnection', {
         problem: null,

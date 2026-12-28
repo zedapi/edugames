@@ -1,0 +1,93 @@
+{
+  "bot": "BOT",
+  "letters": "ABCD",
+  "characters": {
+    "sage": {
+      "name": "Sabio",
+      "temper": "Casi nunca falla, pero no tiene prisa"
+    },
+    "counter": {
+      "name": "Contador",
+      "temper": "Le encanta multiplicar y dividir"
+    },
+    "steady": {
+      "name": "Sereno",
+      "temper": "Juega igual de principio a fin"
+    },
+    "watcher": {
+      "name": "Observador",
+      "temper": "Lee dos veces y descubre lo que sobra"
+    },
+    "stubborn": {
+      "name": "Terco",
+      "temper": "No se rinde aunque vaya perdiendo"
+    },
+    "lucky": {
+      "name": "Suertudo",
+      "temper": "Sorprende a todos cada vez"
+    },
+    "swift": {
+      "name": "Veloz",
+      "temper": "Muy rápido con las preguntas fáciles"
+    },
+    "hasty": {
+      "name": "Apresurado",
+      "temper": "Primero responde y después piensa"
+    }
+  },
+  "stages": {
+    "a": "Grupo A",
+    "b": "Grupo B",
+    "q": "Cuartos de final",
+    "s": "Semifinal",
+    "f": "Final"
+  },
+  "title": "Torneo de bots",
+  "lead": "Ocho robots responden preguntas y tiran de la cuerda",
+  "teachers": "Docentes: ¡resuelvan las preguntas junto con su clase!",
+  "robots": "Aquí juegan robots, no personas",
+  "startsIn": "Empieza en",
+  "meet": "Conozca a los participantes",
+  "firstPair": "La primera pareja",
+  "ruleRight": "Por una respuesta correcta",
+  "ruleFaster": "Si aciertan los dos, para el más rápido",
+  "match": "Partida :number",
+  "matchOf": "Partida :number de :of",
+  "question": "Pregunta",
+  "extraQuestion": "Pregunta extra",
+  "lastQuestion": "Última pregunta",
+  "reading": "Piense usted también",
+  "stillThinks": ":name sigue pensando",
+  "isReading": "Lee",
+  "thinking": "Piensa",
+  "answered": "Respondió",
+  "right": "Correcto",
+  "wrong": "Incorrecto",
+  "faster": "Más rápido",
+  "bothRight": "Los dos han acertado",
+  "bothRightFaster": "Los dos aciertan. :name fue más rápido: +1 punto",
+  "oneRight": "Acierta :name",
+  "noneRight": "Esta vez nadie ha acertado",
+  "winner": "Ganador",
+  "draw": "Empate",
+  "drawNote": "1 punto para cada uno en el grupo",
+  "groupNote": "Suma 3 puntos en el grupo",
+  "halfNote": "Pasa a la semifinal",
+  "finalNote": "Pasa a la final",
+  "championNote": "¡Campeón del torneo!",
+  "tieNote": "Marcador igualado: gana el mejor tiempo",
+  "earlyNote": ":points puntos de ventaja: la partida termina antes",
+  "table": "Tabla del torneo",
+  "next": "Próxima partida",
+  "difference": "Dif.",
+  "points": "Puntos",
+  "levelNote": "Igualdad de puntos y diferencia: decide la suma de marcadores y luego el sorteo",
+  "invite": "¿Puede su clase ganar a los bots?",
+  "scan": "Escanee con la cámara del móvil",
+  "finished": "El torneo ha terminado",
+  "thanks": "¡Gracias por acompañarnos!",
+  "champion": "Campeón",
+  "second": "2.º puesto",
+  "third": "3.er puesto",
+  "month": "Puntos desde principios de mes"
+}
