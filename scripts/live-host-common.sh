@@ -23,11 +23,48 @@ LIVE_RELEASE_FILES=(
     realtime/live/stage/frame-code.js
     realtime/live/stage/room-strip.js
     realtime/live/sound/audio.mp3
+    realtime/live/sound/start.mp3
+    realtime/live/sound/right.mp3
+    realtime/live/sound/wrong.mp3
+    realtime/live/sound/winner.mp3
     realtime/live/waiting/en.png
     realtime/live/waiting/uz.png
     realtime/live/waiting/ru.png
     realtime/live/waiting/de.png
     realtime/live/waiting/es.png
+    realtime/lib/math-questions.cjs
+    realtime/live/show/bots.cjs
+    realtime/live/show/calculations.cjs
+    realtime/live/show/characters.json
+    realtime/live/show/index.cjs
+    realtime/live/show/library.cjs
+    realtime/live/show/match.cjs
+    realtime/live/show/programme.cjs
+    realtime/live/show/questions.cjs
+    realtime/live/show/random.cjs
+    realtime/live/show/scenes.cjs
+    realtime/live/show/timeline.cjs
+    realtime/live/show/tournament.cjs
+    realtime/live/show/questions/en.json
+    realtime/live/show/questions/uz.json
+    realtime/live/show/questions/ru.json
+    realtime/live/show/questions/de.json
+    realtime/live/show/questions/es.json
+    realtime/live/stage/show/index.html
+    realtime/live/stage/show/show-state.js
+    realtime/live/stage/show/words/en.json
+    realtime/live/stage/show/words/uz.json
+    realtime/live/stage/show/words/ru.json
+    realtime/live/stage/show/words/de.json
+    realtime/live/stage/show/words/es.json
+    realtime/live/stage/show/art/sage.webp
+    realtime/live/stage/show/art/counter.webp
+    realtime/live/stage/show/art/steady.webp
+    realtime/live/stage/show/art/watcher.webp
+    realtime/live/stage/show/art/stubborn.webp
+    realtime/live/stage/show/art/lucky.webp
+    realtime/live/stage/show/art/swift.webp
+    realtime/live/stage/show/art/hasty.webp
 )
 
 live_site() {
