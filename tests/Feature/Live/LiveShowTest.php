@@ -287,6 +287,18 @@ it('refuses a plan that is not one', function (array $change, string $field): vo
     'more than 2 KB' => [['note' => str_repeat('a', 2048)], ''],
 ]);
 
+it('refuses seconds of any other type', function (): void {
+    $session = liveStartShow();
+
+    foreach (['matches.0.0', 'matches.2.0', 'matches.2', 'final_second', 'end_second'] as $place) {
+        foreach ([null, 'x', '', [], [1], ['a' => 1], true, 1.5, 1e300, PHP_INT_MAX] as $value) {
+            $plan = livePlan();
+            data_set($plan, $place, $value);
+            liveShowReport($session, $plan)->assertStatus(422);
+        }
+    }
+});
+
 it('takes a plan at the edge of its limits', function (): void {
     liveShowReport(liveStartShow(), livePlan(['final_second' => 371, 'end_second' => 371]))->assertOk();
     liveShowReport(liveStartShow(), livePlan(['end_second' => 86400]))->assertOk();
