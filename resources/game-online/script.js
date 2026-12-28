@@ -130,6 +130,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     zoomStepPercent: 5,
     zoomChosen: false,
     fittedWindow: "",
+    fittedWidth: 0,
     matchQuestionShown: false,
     fittedPhase: "",
     volumePercent: 50,
@@ -1153,7 +1154,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var effectiveMin = Math.min(state.zoomMinPercent, state.zoomMaxPercent);
     var next = clamp(percent, effectiveMin, state.zoomMaxPercent);
     state.zoomPreferredPercent = next;
-    state.zoomChosen = true;
+    state.zoomChosen = next < state.zoomMaxPercent;
     applyRoomZoom();
     updateZoomControls();
     writeViewSettingsPatch({ zoomPercent: state.zoomPercent });
@@ -1197,19 +1198,39 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     fitRoomToWindow();
   }
 
-  function refitRoomToNewWindow() {
-    state.zoomChosen = false;
+  function rememberWindow() {
     state.fittedWindow = describeWindow();
+    state.fittedWidth = window.innerWidth;
+  }
+
+  function refitRoomToNewWindow() {
+    var turned = state.fittedWidth !== window.innerWidth;
+    state.zoomChosen = false;
+    rememberWindow();
     fitRoomToWindow();
     finishRoomTransitions();
     fitRoomToWindow();
+    if (turned) placeRoomInWindow();
+  }
+
+  function getRoomScroller() {
+    return document.fullscreenElement || els.roomShell.closest(".app-shell-main");
+  }
+
+  function placeRoomInWindow() {
+    if (!isRoomShown()) return;
+    if (state.matchQuestionShown && isSidewaysPhone()) {
+      showQuestionCard();
+      return;
+    }
+    var scroller = getRoomScroller();
+    if (scroller) scroller.scrollTop = 0;
   }
 
   function showQuestionCard() {
     if (!els.questionCard || !isSidewaysPhone()) return;
     els.questionCard.scrollIntoView({ block: "start" });
-    var scroller =
-      document.fullscreenElement || els.roomShell.closest(".app-shell-main");
+    var scroller = getRoomScroller();
     var covered =
       els.answersGrid.getBoundingClientRect().bottom + 8 - window.innerHeight;
     var spare = els.questionText.getBoundingClientRect().top - 8;
@@ -2198,18 +2219,17 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     document.addEventListener("fullscreenchange", function () {
       refitRoomToNewWindow();
       scheduleRoomFitZoom();
-      if (state.matchQuestionShown) showQuestionCard();
+      placeRoomInWindow();
       updateViewControlsAnchor();
       scheduleRoomLayoutSync();
     });
-    state.fittedWindow = describeWindow();
+    rememberWindow();
     var handleViewportChange = function () {
       if (!isPinched()) {
         if (state.fittedWindow !== describeWindow()) {
           refitRoomToNewWindow();
         } else if (!state.zoomChosen) {
-          applyRoomZoom();
-          updateZoomControls();
+          fitRoomToWindow();
         }
       }
       updateViewControlsAnchor();

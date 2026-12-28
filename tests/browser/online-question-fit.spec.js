@@ -469,6 +469,165 @@ test('leaves the bar as it is until the match starts', async ({ page }) => {
     await expect(page.locator('#spectatorLinkBtn')).toBeVisible();
 });
 
+const resize = async (page, [width, height]) => {
+    page.cdp ??= await page.context().newCDPSession(page);
+    await page.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await expect.poll(() => page.evaluate(() => `${window.innerWidth}x${window.innerHeight}`)).toBe(`${width}x${height}`);
+    await settled(page);
+};
+
+const view = (page) => page.evaluate(() => {
+    const box = (target) => document.querySelector(target).getBoundingClientRect();
+    const answers = [...document.querySelectorAll('.answer-btn')];
+
+    return {
+        question: Math.round(box('#questionText').top),
+        clock: Math.round(box('.room-timer').top),
+        last: Math.round(window.innerHeight - answers.at(-1).getBoundingClientRect().bottom),
+        full: document.fullscreenElement?.id ?? null,
+    };
+});
+
+const expectQuestion = (seen, height) => {
+    expect(seen.question).toBeGreaterThanOrEqual(0);
+    expect(seen.question).toBeLessThan(height / 3);
+};
+
+const scrollRoom = (page, top) => page.evaluate((value) => {
+    (document.fullscreenElement ?? document.querySelector('.app-shell-main')).scrollTop = value;
+}, top);
+
+for (const side of SIDES) {
+    for (const full of [false, true]) {
+        test(`shows the question or the clock when the phone is turned during a match: ${side}${full ? ', full screen' : ''}`, async ({ page }) => {
+            await enter(page, { side, size: [390, 844], full });
+            await ask(page, PLAIN);
+
+            for (const question of [DRAWN, PLAIN]) {
+                await resize(page, [844, 390]);
+                expectQuestion(await view(page), 390);
+                await ask(page, question);
+                const sideways = await view(page);
+                expectQuestion(sideways, 390);
+                expect(sideways.full).toBe(full ? 'roomShell' : null);
+
+                await scrollRoom(page, 10_000);
+                await resize(page, [390, 844]);
+                const upright = await view(page);
+                expect(upright.clock).toBeGreaterThanOrEqual(0);
+                expect(upright.last).toBeGreaterThanOrEqual(0);
+            }
+        });
+    }
+}
+
+test('leaves the page where the player scrolled it when only the address bar moves or two fingers enlarge it', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await enter(page, { side: 'spectator', size: [844, 390] });
+    await ask(page, PLAIN);
+    await scrollRoom(page, 120);
+
+    for (const height of [340, 390]) {
+        await page.setViewportSize({ width: 844, height });
+        await settled(page);
+        expect(await scrolled(page), `at a height of ${height}`).toBe(120);
+    }
+
+    await page.evaluate(() => Object.defineProperty(window, 'innerWidth', { get: () => Math.round(window.visualViewport.width) }));
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(422);
+    await settled(page);
+    expect(await scrolled(page)).toBe(120);
+    await context.close();
+});
+
+test('shows the question sideways after the start of the host and after the first tap of the guest', async ({ browser }) => {
+    for (const side of ['host', 'guest']) {
+        const page = await browser.newPage();
+        await enter(page, { side, size: [844, 390], status: side === 'host' ? 'ready' : 'active' });
+
+        if (side === 'guest') {
+            await ask(page, PLAIN);
+            await page.locator('.answer-btn').nth(1).click();
+        } else {
+            await page.locator('#startBtn').click();
+        }
+
+        await expect.poll(async () => (await view(page)).full).toBe('roomShell');
+        await settled(page);
+        expectQuestion(await view(page), 390);
+        await page.close();
+    }
+});
+
+test('shows the first question of a second match sideways after the player had scrolled up', async ({ page }) => {
+    await enter(page, { size: [844, 390] });
+    await ask(page, PLAIN);
+    await scrollRoom(page, 0);
+    await page.evaluate(() => window.relay.send({ status: 'ready' }));
+    await settled(page);
+    await page.evaluate(() => window.relay.send({ status: 'active' }));
+    await ask(page, DRAWN);
+    const seen = await view(page);
+    expectQuestion(seen, 390);
+    expect(seen.full).toBe(null);
+});
+
+for (const side of SIDES) {
+    test(`shows the last answer of the first question at 667x375: ${side}`, async ({ page }) => {
+        await enter(page, { side, size: [667, 375] });
+        await ask(page, PLAIN);
+        const seen = await view(page);
+        expect(seen.question).toBeGreaterThanOrEqual(0);
+        expect(seen.last).toBeGreaterThanOrEqual(0);
+    });
+}
+
+test('does not force a player back who left full screen', async ({ page }) => {
+    await enter(page, { side: 'guest', size: [390, 844] });
+    await ask(page, PLAIN);
+    await page.locator('.answer-btn').first().click();
+    await expect.poll(async () => (await view(page)).full).toBe('roomShell');
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(async () => (await view(page)).full).toBe(null);
+
+    await page.locator('.answer-btn:enabled').nth(1).click();
+    await expect(page.locator('#questionText')).toHaveText('3 + 1 = ?');
+    await page.keyboard.press('Shift');
+    await page.waitForTimeout(400);
+    expect((await view(page)).full).toBe(null);
+});
+
+test('fits the question at once when a phone window grows without getting wider', async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [390, 844] });
+    const { scale } = await ask(page, DRAWN);
+
+    await page.setViewportSize({ width: 390, height: 664 });
+    await settled(page);
+    const low = await ask(page, DRAWN);
+    expect(low.scale).toBeLessThan(scale);
+    expect(low.window).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settled(page);
+    expect((await measure(page)).scale).toBe(scale);
+});
+
+test('fits the next question after a zoom was taken back to the largest', async ({ page }) => {
+    await enter(page, { side: 'spectator', size: [390, 844] });
+    const { scale } = await ask(page, PLAIN);
+    await page.locator('#viewCollapseBtn').click();
+    await page.locator('#zoomOutBtn').click();
+    expect((await measure(page)).scale).toBe(scale - 5);
+    await page.locator('#zoomInBtn').click();
+    expect((await measure(page)).scale).toBe(scale);
+
+    const long = await ask(page, LONG);
+    expect(long.window).toBeLessThanOrEqual(0);
+    expect(long.dock).toBeLessThanOrEqual(0);
+});
+
 test('keeps a zoom chosen by hand through answers and questions until the window changes', async ({ page }) => {
     await enter(page, { size: [1366, 768] });
     await ask(page, PLAIN);
