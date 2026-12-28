@@ -5,6 +5,7 @@
     'backLabel' => null,
     'icon' => null,
     'headingLevel' => 'h1',
+    'wholeDescription' => false,
 ])
 
 @php
@@ -31,7 +32,7 @@
         <div class="dashboard-page-copy">
             <{{ $heading }} class="dashboard-page-title">{{ $title }}</{{ $heading }}>
             @if (filled($description))
-                <p class="dashboard-page-subtitle line-clamp-2">{{ $description }}</p>
+                <p class="dashboard-page-subtitle{{ $wholeDescription ? '' : ' line-clamp-2' }}">{{ $description }}</p>
             @endif
         </div>
     </div>

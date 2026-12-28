@@ -2,6 +2,7 @@
 
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
+use App\Models\EducationSubject;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
@@ -174,6 +175,16 @@ it('builds chip links without the tab, dropping the subject with the grade and e
     expect($arrays)->not->toContain('aria-label="'.e(__('games.applied_filters_label')).'"')
         ->and(Str::before(Str::after($arrays, 'data-game-hub-filter'), '</form>'))->not->toContain('%5B');
 });
+
+it('never hands a hub a subject without a grade', function (string $slug): void {
+    $this->seed(EducationSeeder::class);
+    $subject = EducationSubject::query()->firstOrFail();
+    $html = $this->get('/uz/games/'.$slug.'?subject='.$subject->getKey())->assertOk()->getContent();
+
+    expect($html)->toContain('gameHubFilter({')
+        ->toContain("subject: '',")
+        ->not->toContain('waitingSubject');
+})->with(array_keys(STANDARD_HUBS));
 
 it('keeps the tab and filters on hub page links without carrying the sibling page', function (): void {
     config(['games.hub_per_page' => 1]);

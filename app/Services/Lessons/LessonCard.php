@@ -3,12 +3,14 @@
 namespace App\Services\Lessons;
 
 use App\Models\Lesson;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
+use App\Support\PlayCount;
+use Carbon\CarbonInterface;
 
 final readonly class LessonCard
 {
     public const SUBJECTS = ['matematika', 'ona_tili', 'oqish_savodxonligi'];
+
+    public const AUTHOR = 'EduGames.uz';
 
     private const PICTURES = 'images/lessons/';
 
@@ -27,16 +29,14 @@ final readonly class LessonCard
         public int $minutes,
         public int $slides,
         public bool $draft,
-        public ?Carbon $publishedAt,
+        public ?CarbonInterface $updatedAt,
         private ?string $picture,
-        public ?string $heroes = null,
     ) {}
 
     public static function from(Lesson $lesson, mixed $art, mixed $key): self
     {
         $cover = is_array($art) && is_string($key) && is_array($art[$key] ?? null) ? $art[$key] : [];
         $picture = $cover['file'] ?? null;
-        $free = $cover['free'] ?? null;
         $subject = (string) $lesson->subject?->getAttribute('code');
 
         return new self(
@@ -54,17 +54,22 @@ final readonly class LessonCard
             minutes: $lesson->minutes,
             slides: $lesson->slides_count,
             draft: $lesson->status !== Lesson::STATUS_PUBLISHED,
-            publishedAt: $lesson->published_at,
+            updatedAt: $lesson->updated_at,
             picture: is_string($picture) && preg_match(self::PICTURE_NAME, $picture) === 1 ? $picture : null,
-            heroes: is_array($free) && is_numeric($free[0] ?? null) && is_numeric($free[2] ?? null)
-                ? ($free[0] + $free[2] / 2 < 50 ? 'right' : 'left')
-                : null,
         );
     }
 
     public function url(): string
     {
         return route('lessons.show', ['locale' => LessonCatalog::LANGUAGE, 'slug' => $this->slug]);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     */
+    public function presentUrl(array $query = []): string
+    {
+        return route('lessons.present', ['locale' => LessonCatalog::LANGUAGE, 'slug' => $this->slug, ...$query]);
     }
 
     public function cover(): ?string
@@ -78,14 +83,17 @@ final readonly class LessonCard
     }
 
     /**
-     * @return list<string>
+     * @return array<string, string>
      */
-    public function place(): array
+    public function chips(int $opens): array
     {
         return [
-            (string) __('lessons.page.grade', ['number' => $this->grade]),
-            Str::lcfirst($this->subjectName),
-            (string) __('lessons.page.quarter', ['number' => $this->quarter]),
+            'presentation' => (string) __('lessons.page.slides', ['count' => $this->slides]),
+            'clock' => (string) __('lessons.page.minutes', ['count' => $this->minutes]),
+            'play-circle' => PlayCount::label($opens, 'lessons.page.opens'),
+            'layer-group' => (string) __('lessons.page.grade', ['number' => $this->grade]),
+            'book-open' => $this->subjectName,
+            'calendar' => (string) __('lessons.page.quarter', ['number' => $this->quarter]),
         ];
     }
 

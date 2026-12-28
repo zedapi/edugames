@@ -37,3 +37,33 @@ describe('gameHubFilter grade options', () => {
         assert.equal(values.join('|'), '|1|3');
     });
 });
+
+describe('gameHubFilter subject after a grade', () => {
+    const subjects = [
+        { id: 'ona_tili', name: 'Ona tili', grade_ids: [1, 3] },
+        { id: 'matematika', name: 'Matematika', grade_ids: [3] },
+    ];
+
+    it('drops the subject of a hub with every new grade', () => {
+        const filter = factory({ grades, subjects, labels, grade: '1', subject: 'ona_tili' });
+
+        filter.pickGrade('3');
+        assert.equal(filter.subject, '');
+        filter.pickSubject('ona_tili');
+        filter.pickGrade('1');
+        assert.equal(filter.subject, '');
+    });
+
+    it('keeps a subject that came without a grade until another subject is chosen', () => {
+        const filter = factory({ grades, subjects, labels, waitingSubject: 'matematika' });
+
+        assert.equal(filter.subject, '');
+        filter.pickGrade('1');
+        assert.equal(filter.subject, '');
+        filter.pickGrade('3');
+        assert.equal(filter.subject, 'matematika');
+        filter.pickSubject('ona_tili');
+        filter.pickGrade('1');
+        assert.equal(filter.subject, '');
+    });
+});

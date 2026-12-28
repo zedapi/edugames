@@ -7,6 +7,7 @@ use App\Services\Lessons\LessonAccess;
 use App\Services\Lessons\LessonCard;
 use App\Services\Lessons\LessonCatalog;
 use App\Services\Lessons\LessonRatings;
+use App\Services\Lessons\LessonStats;
 use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
@@ -19,9 +20,9 @@ use Illuminate\View\View;
 
 class LessonController extends Controller
 {
-    private const PUBLISHER = 'EduGames.uz';
+    private const PUBLISHER = LessonCard::AUTHOR;
 
-    public function index(Request $request, string $locale, LessonCatalog $catalog, LessonAccess $access): View
+    public function index(Request $request, string $locale, LessonCatalog $catalog, LessonAccess $access, LessonStats $stats): View
     {
         abort_unless($locale === LessonCatalog::LANGUAGE, 404);
 
@@ -32,23 +33,25 @@ class LessonController extends Controller
         $grade = (int) $this->choice($request, 'grade', array_map(strval(...), range(1, 11)));
         $subject = $this->choice($request, 'subject', LessonCard::SUBJECTS);
         $chosen = $grade !== 0 || $subject !== '';
-        $newest = $chosen ? null : $this->newest($published);
-        $address = route('lessons.index', ['locale' => $locale]);
+        $shown = array_values(array_filter($lessons, fn (LessonCard $lesson): bool => ($grade === 0 || $lesson->grade === $grade)
+            && ($subject === '' || $lesson->subject === $subject)));
+        $opens = $stats->opens($shown);
 
         return view('pages.lessons.index', [
             'title' => __('lessons.page.title'),
             'seo' => [
                 'title' => __('lessons.page.seo_title').' - '.self::PUBLISHER,
                 'description' => __('lessons.page.description'),
-                'canonical' => $address,
+                'canonical' => route('lessons.index', ['locale' => $locale]),
                 ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection() ? ['robots' => 'noindex, follow'] : []),
             ],
-            'choices' => $this->choices($published, $grade, $subject, $address),
-            'newest' => $newest,
-            'lessons' => array_values(array_filter($lessons, fn (LessonCard $lesson): bool => $lesson !== $newest
-                && ($grade === 0 || $lesson->grade === $grade)
-                && ($subject === '' || $lesson->subject === $subject))),
-            'empty' => $grade !== 0 && ! in_array($grade, array_column($published, 'grade'), true) ? 'empty_grade' : 'empty_subject',
+            'gradeOptions' => $this->grades($published, $grade),
+            'subjectCatalog' => $this->subjects($published),
+            'selectedGradeId' => $grade === 0 ? '' : (string) $grade,
+            'selectedSubjectId' => $subject,
+            'appliedLabels' => $subject === '' ? [] : ['subject' => __('lessons.page.subjects.'.$subject)],
+            'lessons' => $this->mostOpened($shown, $opens),
+            'opens' => $opens,
             'openSlides' => $access->hasFull($request->user()) ? null : $access->openSlides(),
         ]);
     }
@@ -62,6 +65,7 @@ class LessonController extends Controller
         MathsContent $maths,
         MathsGameButton $button,
         LessonRatings $ratings,
+        LessonStats $stats,
     ): Response {
         abort_unless($locale === LessonCatalog::LANGUAGE, 404);
 
@@ -71,6 +75,7 @@ class LessonController extends Controller
         $card = $catalog->card($lesson);
         $full = $access->hasFull($request->user());
         $article = $lesson->article === null ? null : $maths->topic($lesson->article);
+        $neighbours = $catalog->neighbours($lesson);
         $title = __('lessons.page.lesson_title', [
             'title' => $card->title,
             'grade' => $card->grade,
@@ -84,14 +89,11 @@ class LessonController extends Controller
             'card' => $card,
             'full' => $full,
             'slides' => $access->slides($request->user(), $lesson),
-            'questions' => count(array_filter(
-                (array) ($lesson->document['slides'] ?? []),
-                fn (mixed $slide): bool => ($slide['kind'] ?? null) === 'quiz',
-            )),
             'sections' => array_values(array_filter((array) ($lesson->document['sections'] ?? []), 'is_string')),
             'article' => ($article['published'] ?? false) === true ? $article : null,
             'game' => $this->game($lesson, $card, $button),
-            'neighbours' => $catalog->neighbours($lesson),
+            'neighbours' => $neighbours,
+            'opens' => $stats->opens([$card, ...$neighbours]),
             'rating' => $ratings->forLesson($lesson),
         ]);
 
@@ -109,53 +111,50 @@ class LessonController extends Controller
     }
 
     /**
-     * @param  list<LessonCard>  $published
+     * @param  list<LessonCard>  $lessons
+     * @param  array<int, int>  $opens
+     * @return list<LessonCard>
      */
-    private function newest(array $published): ?LessonCard
+    private function mostOpened(array $lessons, array $opens): array
     {
-        usort($published, fn (LessonCard $first, LessonCard $second): int => [$second->publishedAt, $second->id] <=> [$first->publishedAt, $first->id]);
+        $rank = fn (LessonCard $lesson): array => [$opens[$lesson->id] ?? 0, $lesson->updatedAt?->getTimestamp() ?? 0, $lesson->id];
+        usort($lessons, fn (LessonCard $first, LessonCard $second): int => $rank($second) <=> $rank($first));
 
-        return $published[0] ?? null;
+        return $lessons;
     }
 
     /**
      * @param  list<LessonCard>  $published
-     * @return array{grade: list<array{name: string, url: string, current: bool}>, subject: list<array{name: string, url: string, current: bool}>}
+     * @return list<array{id: int, name: string}>
      */
-    private function choices(array $published, int $grade, string $subject, string $address): array
+    private function grades(array $published, int $chosen): array
     {
-        $subjects = [];
+        $numbers = array_unique(array_filter([...array_column($published, 'grade'), $chosen]));
+        sort($numbers);
+
+        return array_map(fn (int $number): array => [
+            'id' => $number,
+            'name' => (string) __('lessons.page.grade', ['number' => $number]),
+        ], $numbers);
+    }
+
+    /**
+     * @param  list<LessonCard>  $published
+     * @return list<array{id: string, name: string, grade_ids: list<int>}>
+     */
+    private function subjects(array $published): array
+    {
+        $grades = [];
 
         foreach ($published as $lesson) {
-            $subjects[$lesson->grade][] = $lesson->subject;
+            $grades[$lesson->subject][$lesson->grade] = $lesson->grade;
         }
 
-        $link = function (int $grade, string $subject) use ($address): string {
-            $query = http_build_query(array_filter(['grade' => $grade, 'subject' => $subject]));
-
-            return $address.($query === '' ? '' : '?'.$query);
-        };
-        $offered = array_values(array_intersect(LessonCard::SUBJECTS, $grade === 0 ? array_merge(...array_values($subjects)) : $subjects[$grade] ?? []));
-        $grades = array_map(fn (int $number): array => [
-            'name' => (string) __('lessons.page.grade', ['number' => $number]),
-            'url' => $link($number, in_array($subject, $subjects[$number], true) ? $subject : ''),
-            'current' => $grade === $number,
-        ], array_keys($subjects));
-
-        return [
-            'grade' => count($grades) < 2 ? [] : [
-                ['name' => (string) __('lessons.page.every_grade'), 'url' => $link(0, $subject), 'current' => $grade === 0],
-                ...$grades,
-            ],
-            'subject' => count($offered) < 2 ? [] : [
-                ['name' => (string) __('lessons.page.every_subject'), 'url' => $link($grade, ''), 'current' => $subject === ''],
-                ...array_map(fn (string $code): array => [
-                    'name' => (string) __('lessons.page.subjects.'.$code),
-                    'url' => $link($grade, $code),
-                    'current' => $subject === $code,
-                ], $offered),
-            ],
-        ];
+        return array_map(fn (string $code): array => [
+            'id' => $code,
+            'name' => (string) __('lessons.page.subjects.'.$code),
+            'grade_ids' => array_values($grades[$code]),
+        ], array_values(array_intersect(LessonCard::SUBJECTS, array_keys($grades))));
     }
 
     /**

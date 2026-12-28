@@ -665,6 +665,7 @@ window.gameHubFilter = (config = {}) => ({
     labels: config.labels || {},
     grade: String(config.grade ?? ''),
     subject: String(config.subject ?? ''),
+    waitingSubject: String(config.waitingSubject ?? ''),
     language: String(config.language ?? ''),
     languageQuery: '',
     // A hub whose own controller reads no `grade_other` parameter must not offer the
@@ -894,7 +895,7 @@ window.gameHubFilter = (config = {}) => ({
     },
     pickGrade(id) {
         this.grade = this.norm(id);
-        this.subject = '';
+        this.subject = this.subjectOptions().some((s) => this.norm(s.id) === this.waitingSubject) ? this.waitingSubject : '';
         this.open.grade = false;
     },
     pickSubject(id) {
@@ -902,6 +903,7 @@ window.gameHubFilter = (config = {}) => ({
             return;
         }
         this.subject = this.norm(id);
+        this.waitingSubject = '';
         this.open.subject = false;
     },
     pickLanguage(code) {
