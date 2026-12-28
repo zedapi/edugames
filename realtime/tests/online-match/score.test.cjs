@@ -48,7 +48,8 @@ test("decided: only when the side behind cannot even draw level (G-05)", () => {
   assert.equal(at(1, 4, 2, 9), true);
   assert.equal(at(1, 4, 3, 0), false);
   assert.equal(at(2, 2, 0, 0), false);
-  assert.equal(at(1, 0, 0, 0), true);
+  assert.equal(at(1, 0, 0, 0), false);
+  assert.equal(at(4, 1, 0, 0), false);
 });
 
 test("3: waits grow with the number of wrong answers of the match (G-03)", () => {

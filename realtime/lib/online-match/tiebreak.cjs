@@ -23,16 +23,19 @@ function pickQuestion({ bank, hostAsked, guestAsked, generate, random = Math.ran
     return question;
   }
 
-  const seen = new Set(hostAsked.concat(guestAsked).map(questionKey));
-  const unseen = bank.filter((question) => !seen.has(questionKey(question)));
-  if (unseen.length) return pickFrom(unseen, random);
+  const host = new Set(hostAsked.map(questionKey));
+  const guest = new Set(guestAsked.map(questionKey));
+  const seenBy = (question) => Number(host.has(questionKey(question))) + Number(guest.has(questionKey(question)));
+  const group = [0, 2, 1]
+    .map((times) => bank.filter((question) => seenBy(question) === times))
+    .find((questions) => questions.length);
 
   for (let count = REPEAT_DISTANCE; count > 0; count -= 1) {
     const recent = lastKeys(hostAsked, guestAsked, count);
-    const older = bank.filter((question) => !recent.has(questionKey(question)));
+    const older = group.filter((question) => !recent.has(questionKey(question)));
     if (older.length) return pickFrom(older, random);
   }
-  return pickFrom(bank, random);
+  return pickFrom(group, random);
 }
 
 function needsTiebreak({ reason, hostScore, guestScore, hostAnswered, guestAnswered, hostGone, guestGone }) {

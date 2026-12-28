@@ -39,6 +39,19 @@ test("a bank that cannot keep 10 keeps the largest distance it can", () => {
   assert.deepEqual(arrangeQueue([], shuffle), []);
 });
 
+test("a small set does not replay the same order in the rematch, and keeps half its size across the seam", () => {
+  const shuffle = seededShuffle(seeded(22));
+  let queue = arrangeQueue(questions("ABCDEFGH"), shuffle);
+  let replayed = 0;
+  for (let turn = 0; turn < 50; turn += 1) {
+    const next = arrangeQueue(queue, shuffle, queue.slice(-10));
+    if (texts(next) === texts(queue)) replayed += 1;
+    assert.ok(gaps(queue.concat(next)) > 4, texts(queue) + " " + texts(next));
+    queue = next;
+  }
+  assert.ok(replayed < 3, String(replayed));
+});
+
 test("pictures tell questions with the same words apart", () => {
   const pictures = [
     { text: "Bu nima?", imageUrl: "/a.png" },

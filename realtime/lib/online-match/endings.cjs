@@ -15,6 +15,7 @@ function ropeEnding(lead) {
 }
 
 function isDecided({ hostScore, guestScore, hostLeft, guestLeft }) {
+  if (hostLeft === 0 && guestLeft === 0) return false;
   const lead = leadOf(hostScore, guestScore);
   if (lead > 0) return guestLeft < lead;
   if (lead < 0) return hostLeft < -lead;

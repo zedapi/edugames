@@ -80,3 +80,13 @@ test("6: one attempt each, the first right answer wins, otherwise a draw", () =>
   assert.equal(tiebreakResult({ host: fresh, guest: fresh, timedOut: true }), "draw");
   assert.equal(tiebreakResult({ host: used, guest: used, rightSide: "guest" }), "guest");
 });
+
+test("6: seen by both wins over seen by one (G-06)", () => {
+  const bank = [{ text: "a" }, { text: "b" }, { text: "c" }].map((item, index) => ({ ...item, id: index, correct: "1", options: ["1", "2"] }));
+  const filler = Array.from({ length: 12 }, (_, index) => ({ text: "f" + index }));
+  const hostAsked = [bank[0], bank[1], ...filler];
+  const guestAsked = [bank[0], bank[2], ...filler];
+  for (let turn = 0; turn < 20; turn += 1) {
+    assert.equal(pickQuestion({ bank, hostAsked, guestAsked }).text, "a");
+  }
+});
