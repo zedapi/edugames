@@ -123,8 +123,15 @@ class SitemapController extends Controller
             }
         }
 
-        foreach ($maths->published() as $topic) {
-            $writeUrl('/matematika/'.$topic['slug'], 'uz', self::versionDate($topic['updated_at'] ?? null));
+        $topics = $maths->published();
+
+        if ($topics !== []) {
+            $dates = array_map(fn (array $topic): ?CarbonImmutable => self::versionDate($topic['updated_at'] ?? null), $topics);
+            $writeUrl('/matematika', 'uz', max($dates));
+
+            foreach ($topics as $place => $topic) {
+                $writeUrl('/matematika/'.$topic['slug'], 'uz', $dates[$place]);
+            }
         }
 
         if ($withLessons) {

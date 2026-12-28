@@ -54,7 +54,7 @@ final class StoredLesson
             File::put($root.'/public/images/lessons/'.$picture, 'x');
         }
 
-        File::put($root.'/maths/index.json', json_encode(['topics' => [InventedLesson::ARTICLE]]));
+        File::put($root.'/maths/index.json', json_encode(['published' => true, 'topics' => [InventedLesson::ARTICLE]]));
         File::put($root.'/maths/topics/'.InventedLesson::ARTICLE.'.json', json_encode(['slug' => InventedLesson::ARTICLE]));
         config()->set('edugames.maths.content_path', $root.'/maths');
 

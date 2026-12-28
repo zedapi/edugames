@@ -23,6 +23,12 @@
     "scene": "6dcaf336933bc5eb50118b42132098a4a3d4d2ccfe76f60d9bd1310fd17de61a",
     "file": "bba3098d7c7ccb8ed0adf9fca0086067e2cacf76bd86c68adc63ac9402dbd9ae"
   },
+  "chart-cover-v1.webp": {
+    "width": 640,
+    "height": 360,
+    "scene": "17833438b4f11d863ec08de0d994f5e925d8e1030179d7be469f0e472f245181",
+    "file": "dac1e6ad64caaf8a28e4ae28a7b78a48e3699804cb806c6b5c76b6ad38a255ec"
+  },
   "chart-fruit-v1.webp": {
     "width": 1200,
     "height": 960,
@@ -34,6 +40,12 @@
     "height": 960,
     "scene": "8818810309f5e81d0286f6dc0faeda0d839f99c6f8e40a692f4e39acce4e6eb5",
     "file": "0572720de98b65893d73c90110b57503a7702b6d3bbea71b238fe36f1fe9de95"
+  },
+  "remainder-cover-v1.webp": {
+    "width": 640,
+    "height": 360,
+    "scene": "0cafc86fa70afb892277ea3b6d031bc974f94d37ef7ed2ca0bd2df84f9ea6601",
+    "file": "4488608ad45652ed552dd0bf22b269d6a8c6a12756c4ee7357e8ebfd3754f5fc"
   },
   "remainder-groups-v1.webp": {
     "width": 1200,
@@ -65,11 +77,11 @@
     "scene": "cdd4ac75e673be35650a21af1e56577cc72422247e378e2328445425fefc34ad",
     "file": "36938cdfe712170c79ba11c326b47346af40412f735c562ac1f32902b2556d23"
   },
-  "scene-teacher-v1.webp": {
+  "scene-teacher-v2.webp": {
     "width": 1200,
-    "height": 540,
-    "scene": "87ea4565cfcd251bd9d2a56d6f78e959979b6446621f5d0046a8c93bbdbb9306",
-    "file": "7e0495e4fc46e8b3306b38426518a1f915196fdc676bfb86c0a0d059d7dee629"
+    "height": 675,
+    "scene": "34a6adce4bf60750b53b7d4e0c60356eece187d7c57ee9274a55afa1fa8acab5",
+    "file": "49903c6393b15154706cfbeb668a7c54eeec93f0813eaca3fff8d3ba41370c10"
   },
   "scene-thinking-v1.webp": {
     "width": 1200,

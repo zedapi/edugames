@@ -5,16 +5,17 @@ use App\Models\EducationGrade;
 use App\Models\EducationSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Tests\Support\ListedLesson;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->root = sys_get_temp_dir().'/maths-fixture-'.bin2hex(random_bytes(6));
     File::makeDirectory($this->root.'/uz/topics', 0755, true);
-    File::copy(resource_path('data/maths/uz/index.json'), $this->root.'/uz/index.json');
     config()->set('edugames.maths.content_path', $this->root.'/uz');
 });
 
@@ -22,14 +23,20 @@ afterEach(function (): void {
     File::deleteDirectory($this->root);
 });
 
-function mathsFixtureLessons(string $root, bool $published, bool $pictures = true): void
+/**
+ * @param  array<string, array{0: string, 1: array<string, mixed>}>  $more
+ */
+function mathsFixtureLessons(string $root, bool $published, bool $pictures = true, array $more = []): void
 {
-    foreach (File::files(resource_path('data/maths/uz/topics')) as $file) {
-        $lesson = json_decode((string) file_get_contents($file->getPathname()), true);
-        $lesson['published'] = $published;
-        file_put_contents($root.'/uz/topics/'.$file->getFilename(), json_encode($lesson, JSON_UNESCAPED_UNICODE));
+    $slugs = ['qoldiqli-bolish', 'jadval-va-diagramma'];
+    $topics = [...array_map(fn (string $slug): array => [$slug, []], array_combine($slugs, $slugs)), ...$more];
+
+    foreach ($topics as $slug => [$source, $values]) {
+        $lesson = json_decode((string) file_get_contents(resource_path('data/maths/uz/topics/'.$source.'.json')), true);
+        file_put_contents($root.'/uz/topics/'.$slug.'.json', json_encode(array_replace($lesson, ['slug' => $slug, 'published' => $published], $values), JSON_UNESCAPED_UNICODE));
     }
 
+    file_put_contents($root.'/uz/index.json', json_encode(['published' => $published, 'topics' => array_keys($topics)]));
     File::delete($root.'/pictures.json');
 
     if ($pictures) {
@@ -39,7 +46,7 @@ function mathsFixtureLessons(string $root, bool $published, bool $pictures = tru
     app()->forgetScopedInstances();
 }
 
-function mathsFixtureSet(string $source, array $grades, int $questions, string $id, string $game = GameContentService::GAME_TUG_OF_WAR): void
+function mathsFixtureSet(string $source, array $grades, int $questions, string $id, string $game = GameContentService::GAME_TUG_OF_WAR, int $plays = 0): void
 {
     $owner = User::query()->find((int) config('edugames.official_sets.owner_id'))
         ?? User::factory()->create(['id' => (int) config('edugames.official_sets.owner_id')]);
@@ -58,6 +65,7 @@ function mathsFixtureSet(string $source, array $grades, int $questions, string $
         'visibility' => GameContentService::VISIBILITY_PUBLIC,
         'status' => 'published',
         'items_count' => $questions,
+        'plays_count' => $plays,
         'config' => [
             'game_key' => $game,
             'official_source' => $source,
@@ -126,49 +134,69 @@ function mathsFixtureTheme(string $html): string
     return '';
 }
 
-it('keeps the maths lesson fixture equal to the rendered lessons', function (): void {
+it('keeps the maths lesson fixture equal to the rendered pages', function (): void {
     expect(config('database.default'))->toBe('sqlite')
         ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
 
-    $render = fn (string $slug): string => (string) $this->get('/uz/matematika/'.$slug)->assertOk()->getContent();
-    $lessons = [];
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00'));
+    config()->set('edugames.lessons.enabled', true);
+
+    $render = function (string $path = ''): string {
+        app()->forgetScopedInstances();
+
+        return (string) $this->get('/uz/matematika'.$path)->assertOk()->getContent();
+    };
+    $pages = [];
 
     mathsFixtureLessons($this->root, true, false);
-    $lessons['no-picture'] = $render('qoldiqli-bolish');
+    $pages['no-picture'] = $render('/qoldiqli-bolish');
 
-    mathsFixtureSet('math-uz-g3-remainder', [3], 30, '01J00000000000000000000003');
-    mathsFixtureSet('math-uz-picture-board-charts', [3, 4, 5], 20, '01J00000000000000000000004', GameContentService::GAME_JEOPARDY);
+    mathsFixtureSet('math-uz-g3-remainder', [3], 30, '01J00000000000000000000003', plays: 1235);
+    mathsFixtureSet('math-uz-picture-board-charts', [3, 4, 5], 20, '01J00000000000000000000004', GameContentService::GAME_JEOPARDY, 18);
 
     mathsFixtureLessons($this->root, true);
-    $lessons['remainder'] = $render('qoldiqli-bolish');
-    $lessons['charts'] = $render('jadval-va-diagramma');
-    $shell = $lessons['remainder'];
+    $pages['remainder'] = $render('/qoldiqli-bolish');
+    $pages['charts'] = $render('/jadval-va-diagramma');
+    $pages['list'] = $render();
+    $pages['list-grade'] = $render('?grade=3');
+    $pages['list-empty'] = $render('?grade=5');
+    $shell = $pages['remainder'];
+
+    ListedLesson::create('sinov', ['article' => 'qoldiqli-bolish']);
+    $pages['with-lesson'] = $render('/qoldiqli-bolish');
 
     $this->seed(RolesAndPermissionsSeeder::class);
     $admin = User::factory()->create(['email_verified_at' => now()]);
     $admin->givePermissionTo(config('admin.permissions.content_manage'));
     $this->actingAs($admin);
+    mathsFixtureLessons($this->root, true, more: [
+        'uzun' => ['qoldiqli-bolish', [
+            'heading' => 'Amallar tartibi: qavsli va qavssiz ifodalarda qaysi amal birinchi bajarilishini bilamiz',
+            'grades' => [5],
+            'quarter' => null,
+            'published' => false,
+        ]],
+        'rasmsiz' => ['jadval-va-diagramma', ['heading' => 'Perimetr', 'grades' => [2], 'cover' => ['file' => 'absent-cover-v1.webp']]],
+        'toplamsiz' => ['qoldiqli-bolish', ['heading' => 'Kasrlar', 'grades' => [4], 'games' => [['source' => 'math-uz-absent', 'questions' => 30]]]],
+    ]);
+    $pages['list-mixed'] = $render();
+    $pages['middle'] = $render('/jadval-va-diagramma');
     mathsFixtureLessons($this->root, false);
-    $lessons['draft'] = $render('qoldiqli-bolish');
+    $pages['draft'] = $render('/qoldiqli-bolish');
+    $pages['list-draft'] = $render();
 
-    $page = '<div class="maths-page">';
+    $cut = fn (string $html): string => mathsFixtureCut($html, '<div class="dashboard-page maths-page">') ?: mathsFixtureCut($html, '<div class="dashboard-page">');
     $frame = str_replace(
-        '<div class="app-shell ',
-        '<div x-data x-init="$store.sidebar.init(); window.__syncAppChromeMetrics?.();" class="app-shell ',
+        ['<div class="app-shell ', $cut($shell)],
+        ['<div x-data x-init="$store.sidebar.init(); window.__syncAppChromeMetrics?.();" class="app-shell ', '__PAGE__'],
         mathsFixtureCut($shell, '<div class="app-shell '),
     );
-    $pages = array_map(fn (string $html): string => mathsFixtureClean(mathsFixtureCut($html, $page)), $lessons);
     $fixture = [
         'entries' => ['resources/css/app.css', 'resources/css/maths.css', 'resources/js/app.js'],
         'scene' => mathsFixtureClean(mathsFixtureTheme($shell)),
+        'frame' => mathsFixtureClean(mathsFixtureConsent($shell).$frame),
+        'pages' => array_map(fn (string $html): string => mathsFixtureClean($cut($html)), $pages),
     ];
-
-    foreach ($pages as $key => $markup) {
-        $fixture[$key] = mathsFixtureClean(mathsFixtureConsent($shell))
-            .str_replace(mathsFixtureCut($shell, $page), mathsFixtureCut($lessons[$key], $page), $frame);
-        $fixture[$key] = mathsFixtureClean($fixture[$key]);
-    }
-
     $path = base_path('tests/browser/support/maths-lesson.fixture.json');
 
     if (getenv('MATHS_FIXTURE_WRITE') === '1') {
@@ -176,25 +204,27 @@ it('keeps the maths lesson fixture equal to the rendered lessons', function (): 
     }
 
     $stored = json_decode((string) file_get_contents($path), true);
+    $pages = $fixture['pages'];
 
-    foreach ($pages as $key => $markup) {
-        expect($markup)->not->toBe('')
-            ->and(mathsFixtureCut((string) ($stored[$key] ?? ''), $page))->toBe($markup)
-            ->and((string) ($stored[$key] ?? ''))->toContain('app-sidebar')
-            ->toContain('app-header')
-            ->toContain('mobile-bottom-nav')
-            ->toContain('id="cookieConsentBanner"');
-    }
-
-    expect($stored['entries'] ?? null)->toBe($fixture['entries'])
+    expect($stored['pages'])->toBe($pages)
+        ->and($stored['entries'])->toBe($fixture['entries'])
+        ->and($stored['scene'])->toBe($fixture['scene'])
+        ->and($stored['frame'])->toContain('__PAGE__')->toContain('app-sidebar')->toContain('app-header')->toContain('mobile-bottom-nav')
+        ->toContain('id="cookieConsentBanner"')
+        ->and(array_filter($pages, fn (string $markup): bool => $markup === ''))->toBe([])
         ->and($pages['remainder'])->toContain('remainder-groups-v1.webp')
         ->toContain('scene-tug-v1.webp')
-        ->not->toContain('maths-draft')
+        ->not->toContain('data-maths-draft')
+        ->not->toContain('/uz/lessons/sinov')
+        ->and($pages['with-lesson'])->toContain('/uz/lessons/sinov')
         ->and($pages['charts'])->toContain('maths-table')
         ->toContain('/uz/games/jeopardy/')
         ->toContain('chart-fruit-v1.webp')
         ->toContain('scene-quiz-v1.webp')
-        ->and($pages['draft'])->toContain('maths-draft')
+        ->and($pages['draft'])->toContain('data-maths-draft')
         ->and($pages['no-picture'])->not->toContain('<img')
-        ->toContain(e(__('maths.game.general')));
+        ->toContain(e(__('maths.game.general')))
+        ->and($pages['list-draft'])->toContain('data-maths-draft')
+        ->and($pages['list'])->not->toContain('data-maths-draft')
+        ->and($pages['list-empty'])->toContain(e(__('maths.empty')))->not->toContain('data-maths-card');
 });

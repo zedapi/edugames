@@ -38,7 +38,6 @@ return [
         'article' => 'Erklärender Artikel',
         'game' => 'Spiel',
         'game_text' => 'Tauziehen, :count Fragen',
-        'for_article' => 'Fertige Stunde zu diesem Thema: :count Folien',
     ],
 
     'present' => [

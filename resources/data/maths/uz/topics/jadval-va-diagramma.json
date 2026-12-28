@@ -34,6 +34,7 @@
   "strips": {
     "oyin": { "file": "scene-quiz-v1.webp", "scene": { "type": "strip", "art": "orchard-quiz", "top": 92 }, "side": "right" }
   },
+  "cover": { "file": "chart-cover-v1.webp", "scene": { "type": "cover", "art": "orchard-teacher", "chart": { "step": 2, "max": 10, "values": [6, 10, 4] } } },
   "note": "Ba'zi diagrammalarda hamma son yozilmaydi. Shunda o'qda yozilgan ikki qo'shni sonning farqini ular orasidagi bo'linmalar soniga bo'ling. Masalan, 0 bilan 10 orasida 5 ta bo'linma bo'lsa, bittasi: `10 : 5 = 2`.",
   "example": {
     "task": "2-guruh 1-guruhdan nechta ko'p kitob oldi?",

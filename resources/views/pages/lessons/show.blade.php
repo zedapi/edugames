@@ -25,52 +25,20 @@
     <div class="dashboard-page">
         <section class="dashboard-surface dashboard-surface--viewport">
             <div class="dashboard-surface-header block">
-                <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-5">
-                    <x-page-header
-                        class="break-words"
-                        :title="$card->title"
-                        :description="$card->summary"
-                        whole-description
-                        :back-url="route('lessons.index', ['locale' => app()->getLocale()])"
-                        :back-label="__('lessons.page.all')"
-                    />
-
-                    <div class="mt-3 min-w-0 sm:pl-15 md:pl-15.5 lg:col-span-2 lg:row-start-2">
-                        <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-                            @foreach ($chips as $icon => $text)
-                                <span data-chip class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-600 dark:bg-white/5 dark:text-gray-300"><x-menu.icon :name="$icon" class="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />{{ $text }}</span>
-                            @endforeach
-                            @if ($card->draft)
-                                <span data-lesson-draft class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20"><x-menu.icon name="edit" class="h-3.5 w-3.5" aria-hidden="true" />{{ __('lessons.page.draft') }}</span>
-                            @endif
-                        </div>
-                        <div class="mt-3 flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-                            <x-menu.icon name="user-profile" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span class="min-w-0 truncate">{{ __('games.by_author', ['name' => $card::AUTHOR]) }}</span>
-                        </div>
-                    </div>
-
-                    <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:col-start-2 lg:row-start-1 lg:mt-0 lg:justify-end">
-                        <a
-                            href="{{ $card->presentUrl() }}"
-                            class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-brand-300 dark:focus-visible:ring-offset-gray-900"
-                        >
-                            <x-menu.icon name="play-circle" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('lessons.page.start') }}
-                        </a>
-                        @if ($full)
-                            <a href="{{ $card->presentUrl(['print' => 'plan']) }}" class="{{ $outlined }}">
-                                <x-menu.icon name="clipboard-list" class="h-4 w-4" aria-hidden="true" />
-                                {{ __('lessons.page.plan') }}
-                            </a>
-                        @else
-                            <a href="{{ route('pricing.index', ['locale' => app()->getLocale()]) }}" class="{{ $outlined }}">
-                                <x-menu.icon name="lock" class="h-4 w-4" aria-hidden="true" />
-                                {{ __('lessons.page.unlock') }}
-                            </a>
-                        @endif
-                    </div>
-                </div>
+                <x-section-page.head
+                    kind="lesson"
+                    :title="$card->title"
+                    :description="$card->summary"
+                    :back-url="route('lessons.index', ['locale' => app()->getLocale()])"
+                    :back-label="__('lessons.page.all')"
+                    :chips="$chips"
+                    :draft="$card->draft ? __('lessons.page.draft') : null"
+                    :author="$card::AUTHOR"
+                    :start="['url' => $card->presentUrl(), 'icon' => 'play-circle', 'label' => __('lessons.page.start')]"
+                    :second="$full
+                        ? ['url' => $card->presentUrl(['print' => 'plan']), 'icon' => 'clipboard-list', 'label' => __('lessons.page.plan')]
+                        : ['url' => route('pricing.index', ['locale' => app()->getLocale()]), 'icon' => 'lock', 'label' => __('lessons.page.unlock')]"
+                />
             </div>
 
             <div class="dashboard-surface-body space-y-8">
@@ -123,13 +91,7 @@
                             <ul class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 @foreach ($links as $link)
                                     <li>
-                                        <a href="{{ $link['url'] }}" class="{{ $row }} h-full transition hover:border-brand-200 hover:bg-gray-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:border-brand-500/30 dark:hover:bg-white/[0.02] dark:focus-visible:ring-brand-300">
-                                            <span class="{{ $tile }}"><x-menu.icon :name="$link['icon']" class="h-4 w-4" aria-hidden="true" /></span>
-                                            <span class="min-w-0">
-                                                <span class="block font-medium leading-6 text-gray-900 dark:text-white/90">{{ $link['name'] }}</span>
-                                                <span class="block break-words text-sm leading-6 text-gray-500 dark:text-gray-400">{{ $link['text'] }}</span>
-                                            </span>
-                                        </a>
+                                        <x-section-page.link-tile :url="$link['url']" :icon="$link['icon']" :name="$link['name']" :text="$link['text']" />
                                     </li>
                                 @endforeach
                             </ul>

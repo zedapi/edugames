@@ -38,7 +38,6 @@ return [
         'article' => 'Explanation article',
         'game' => 'Game',
         'game_text' => 'Tug of war, :count questions',
-        'for_article' => 'Ready lesson on this topic: :count slides',
     ],
 
     'present' => [
