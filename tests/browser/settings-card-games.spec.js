@@ -99,8 +99,8 @@ for (const [game, parts] of Object.entries(GAMES)) {
             await page.locator(parts.screen).click();
             await expect(page.locator(parts.screen)).toHaveAttribute('aria-checked', 'false');
 
-            await panel.locator('[data-game-bg-value="sky"]').click();
-            await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+            await panel.locator('[data-game-bg-value="ocean"]').click();
+            await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
             await expect(panel).toBeVisible();
             expect(errors).toEqual([]);
         });
@@ -120,18 +120,22 @@ for (const [game, parts] of Object.entries(GAMES)) {
             }
         });
 
-        test('shows every row without scrolling at each size', async ({ page }) => {
+        test('shows every row, scrolling at the narrowest size only', async ({ page }) => {
             await open(page, game, { locale: 'es' });
             await openCard(page, parts);
 
             for (const [width, height] of SIZES) {
                 await page.setViewportSize({ width, height });
                 const controls = page.locator(`${parts.panel} button:visible`);
-                await expect(controls).toHaveCount(game === 'baraban' && width <= 620 ? 9 : 11);
+                await expect(controls).toHaveCount(game === 'baraban' && width <= 620 ? 17 : 19);
                 expect(await page.locator(`${parts.panel} .game-settings__label:visible`)
                     .evaluateAll((labels) => labels.filter((label) => label.scrollWidth > label.clientWidth).length)).toBe(0);
 
                 for (const control of await controls.all()) {
+                    if (width === 320) {
+                        await control.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+                    }
+
                     expect(await free(control), `${width}x${height} ${await control.getAttribute('title') ?? await control.textContent()}`).toBe(true);
                 }
             }

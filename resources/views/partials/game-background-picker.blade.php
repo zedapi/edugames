@@ -2,21 +2,20 @@
     use App\Support\GameBackground;
 
     $bgOptions = GameBackground::options();
+    $bgGroups = GameBackground::groups();
 @endphp
 <div class="game-bg-picker game-bg-picker--inline" data-game-bg-picker>
     <div data-game-bg-panel>
-        <div class="game-bg-swatches" role="group" aria-label="{{ __('game_background.title') }}">
-            @foreach ($bgOptions as $bgId => $bgOption)
-                @php
-                    $bgType = $bgOption['type'] ?? 'plain';
-                    $swatchStyle = '';
-
-                    if ($bgType === 'image') {
-                        $swatchStyle = "--swatch: url('".addcslashes(asset($bgOption['image']), "'\\")."')";
-                    } elseif ($bgType === 'gradient') {
-                        $swatchStyle = '--swatch: '.($bgOption['light'] ?? 'none');
-                    }
-                @endphp
+        @foreach ($bgGroups as $bgGroup => $bgGroupIds)
+            <span class="game-bg-group" id="gameBgGroup-{{ $bgGroup }}" data-game-bg-group="{{ $bgGroup }}">{{ __('game_background.groups.'.$bgGroup) }}</span>
+            <div class="game-bg-swatches" role="group" aria-labelledby="gameBgGroup-{{ $bgGroup }}">
+                @foreach ($bgGroupIds as $bgId)
+                    @php
+                        $bgOption = $bgOptions[$bgId];
+                        $swatchStyle = isset($bgOption['thumb'])
+                            ? "--swatch: url('".addcslashes(\App\Support\MediaAsset::url($bgOption['thumb']), "'\\")."')"
+                            : '';
+                    @endphp
                 <button
                     type="button"
                     class="game-bg-swatch"
@@ -33,8 +32,11 @@
                         </svg>
                     </span>
                 </button>
-            @endforeach
-        </div>
+                @endforeach
+            </div>
+        @endforeach
+        <x-game.settings-switch :label="__('game_background.motion')" tone="screen" icon="play" data-game-bg-motion-switch :checked="true" />
+        <span class="game-bg-motion-note" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
     </div>
 </div>
 <script nonce="{{ $cspNonce }}">
@@ -49,14 +51,19 @@
         var config = window.__GAME_BG__ || { ids: [], def: 'plain' };
         var swatches = Array.prototype.slice.call(root.querySelectorAll('[data-game-bg-value]'));
         var storageKey = 'edugames:game:background';
+        var motionKey = 'edugames:game:background-motion';
+        var motionSwitch = root.querySelector('[data-game-bg-motion-switch]');
+        var motionNote = root.querySelector('[data-game-bg-motion-note]');
+        var reduced = null;
+        var contrast = null;
 
-        function prefersPlain() {
-            try {
-                return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                    || window.matchMedia('(prefers-contrast: more)').matches;
-            } catch (error) {
-                return false;
-            }
+        try {
+            reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+            contrast = window.matchMedia('(prefers-contrast: more)');
+        } catch (error) {}
+
+        function changed() {
+            window.dispatchEvent(new Event('game-bg:change'));
         }
 
         function currentId() {
@@ -73,6 +80,22 @@
             });
         }
 
+        function syncMotion() {
+            var scene = Object.prototype.hasOwnProperty.call(config.scenes || {}, currentId());
+            var still = !!(reduced && reduced.matches);
+
+            motionSwitch.hidden = !scene;
+            motionSwitch.setAttribute('aria-checked', !still && doc.getAttribute('data-game-bg-motion') !== 'off' ? 'true' : 'false');
+
+            if (still) {
+                motionSwitch.setAttribute('aria-disabled', 'true');
+            } else {
+                motionSwitch.removeAttribute('aria-disabled');
+            }
+
+            motionNote.hidden = !(scene && still);
+        }
+
         function apply(id) {
             if (config.ids.indexOf(id) === -1) {
                 id = config.def;
@@ -80,7 +103,7 @@
 
             doc.setAttribute('data-game-bg', id);
 
-            if (id === 'plain' || prefersPlain()) {
+            if (id === 'plain' || (contrast && contrast.matches)) {
                 doc.removeAttribute('data-game-bg-active');
             } else {
                 doc.setAttribute('data-game-bg-active', '');
@@ -91,6 +114,8 @@
             } catch (error) {}
 
             mark(id);
+            syncMotion();
+            changed();
         }
 
         swatches.forEach(function (swatch) {
@@ -99,6 +124,42 @@
             });
         });
 
+        motionSwitch.addEventListener('click', function () {
+            if (reduced && reduced.matches) {
+                return;
+            }
+
+            var off = motionSwitch.getAttribute('aria-checked') === 'true';
+
+            if (off) {
+                doc.setAttribute('data-game-bg-motion', 'off');
+            } else {
+                doc.removeAttribute('data-game-bg-motion');
+            }
+
+            try {
+                if (off) {
+                    localStorage.setItem(motionKey, 'off');
+                } else {
+                    localStorage.removeItem(motionKey);
+                }
+            } catch (error) {}
+
+            syncMotion();
+            changed();
+        });
+
+        if (reduced && reduced.addEventListener) {
+            reduced.addEventListener('change', syncMotion);
+        }
+
+        root.addEventListener('keydown', function (event) {
+            if (/^(Arrow(Up|Down|Left|Right)|[adAD0-9]| |Enter)$/.test(event.key) || /^(Key[AD]|Digit\d|Numpad\d)$/.test(event.code)) {
+                event.stopPropagation();
+            }
+        });
+
         mark(currentId());
+        syncMotion();
     })();
 </script>

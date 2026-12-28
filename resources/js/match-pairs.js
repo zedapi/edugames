@@ -12,6 +12,7 @@ import flipSoundUrl from '../match-pairs/audio/card_flip.mp3';
 import successSoundUrl from '../match-pairs/audio/correct-word.mp3';
 import hoverSoundUrl from '../match-pairs/audio/mouse-hover.mp3';
 import './lib/play-record.js';
+import './game-background/index.js';
 
 window.addEventListener('load', () => {
     document.documentElement.classList.remove('match-pairs-loading');

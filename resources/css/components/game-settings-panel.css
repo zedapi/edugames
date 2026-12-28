@@ -386,6 +386,24 @@ html.dark .tug-audio-drawer--card {
   min-width: 0;
 }
 
+.view-controls--card .game-bg-picker .game-settings__row {
+  margin-top: 6px;
+}
+
+.view-controls--card .game-bg-picker .game-settings__tile svg {
+  width: 20px;
+  height: 20px;
+}
+
+.view-controls--card .game-bg-picker .game-settings__row[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.view-controls--card .game-bg-picker .game-settings__row[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
 .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
@@ -535,11 +553,70 @@ html.dark .tug-audio-drawer--card {
   .view-controls--card .view-group--background {
     grid-column: 1 / -1;
   }
+
+  .view-controls--card .view-group--background {
+    position: relative;
+    row-gap: 4px;
+  }
+
+  .view-controls--card .view-group--background > .game-settings__label {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .view-controls.view-controls--card .game-bg-picker--inline {
+    position: static;
+  }
+
+  .view-controls--card .game-bg-picker [data-game-bg-panel] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 12px;
+  }
+
+  .view-controls--card .game-bg-picker .game-bg-group {
+    margin: 0;
+  }
+
+  .view-controls--card .game-bg-picker .game-settings__row {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(50% - 12px);
+    margin: 0;
+  }
+
+  .view-controls--card .game-bg-picker .game-bg-motion-note {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 380px) and (min-aspect-ratio: 7/5) {
+  .view-controls.view-controls--card .view-controls-panel {
+    --settings-pad: 8px;
+    padding-inline: 12px;
+    row-gap: 0;
+  }
+
+  .view-controls--card .game-settings__head,
+  .view-controls--card .view-group,
+  .view-controls--card .game-settings__row,
+  .view-controls--card .view-group--background > .game-settings__label,
+  .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
+    min-height: 44px;
+  }
 }
 
 @media (orientation: landscape) and (min-width: 640px) and (max-width: 679.98px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
   .view-controls.view-controls--card .view-controls-panel {
     grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  }
+
+  .view-controls--card .game-bg-picker .game-settings__row {
+    width: calc((100% - 24px) / 2.17);
   }
 
   .view-controls--card .view-controls-panel .game-settings__tile,
