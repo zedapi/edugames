@@ -8,6 +8,7 @@
     $panelPrefix = $panelPrefix ?? 'hub-panel-';
     $allowGradeOther = $allowGradeOther ?? true;
     $withLanguage = isset($languageOptions);
+    $withSubject = $withSubject ?? true;
     $appliedLabels = $appliedLabels ?? [];
 
     $applied = array_filter([
@@ -79,9 +80,15 @@
 
     $fields = [
         ['key' => 'grade', 'icon' => 'layer-group', 'label' => __('games.fields.grade')],
-        ['key' => 'subject', 'icon' => 'book-open', 'label' => __('games.fields.subject')],
+        ...($withSubject ? [['key' => 'subject', 'icon' => 'book-open', 'label' => __('games.fields.subject')]] : []),
         ...($withLanguage ? [['key' => 'language', 'icon' => 'sparkles', 'label' => __('games.fields.language')]] : []),
     ];
+
+    [$rowClass, $buttonsClass] = match (true) {
+        $withLanguage => ['grid gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end', 'flex gap-2 sm:col-span-3 lg:col-span-1'],
+        $withSubject => ['grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end', 'flex gap-2 sm:col-span-2 lg:col-span-1'],
+        default => ['grid items-end gap-3 sm:grid-cols-2', 'flex gap-2'],
+    };
 @endphp
 
 <button
@@ -136,7 +143,9 @@
 @if ($allowGradeOther)
     <input type="hidden" name="grade_other" :value="grade === 'other' ? '1' : ''">
 @endif
+@if ($withSubject)
     <input type="hidden" name="subject" :value="subject">
+@endif
 @if ($withLanguage)
     <input type="hidden" name="language" :value="language">
 @endif
@@ -144,10 +153,10 @@
         <input type="hidden" name="{{ $name }}" value="{{ $value }}">
     @endforeach
 
-    <div class="{{ $withLanguage ? 'grid gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end' : 'grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end' }}">
+    <div class="{{ $rowClass }}">
         @include('pages.games.partials.hub-filter-pickers', ['fields' => $fields])
 
-        <div class="{{ $withLanguage ? 'flex gap-2 sm:col-span-3 lg:col-span-1' : 'flex gap-2 sm:col-span-2 lg:col-span-1' }}">
+        <div class="{{ $buttonsClass }}">
             <button
                 type="submit"
                 :disabled="!isDirty()"
