@@ -1,5 +1,6 @@
 const RESULT_DELAY_MS = 900;
 const SIDES = ["host", "guest"];
+const BOUND_TO_MATCH = ["game:answer:self", "game:answer:opponent", "game:tick", "game:ended"];
 const FORM_REFUSALS = ["name_too_short", "name_not_allowed", "rate_limited", "server_error", "offline", "timeout"];
 
 const noWatched = () => ({ host: null, guest: null, activeSide: "" });
@@ -25,6 +26,7 @@ const noRoom = () => ({
     pastMatches: [],
     mode: "",
     subjectName: "",
+    language: "",
     math: null,
     timeLimitSec: 0,
     remainingSec: 0,
@@ -172,6 +174,10 @@ function watchedOf(entry) {
     };
 }
 
+function isForeign(state, payload) {
+    return !!payload.matchId && !!state.matchId && payload.matchId !== state.matchId;
+}
+
 function changeMatch(state, matchId) {
     if (!matchId || matchId === state.matchId) {
         return state;
@@ -205,6 +211,7 @@ function applyRoom(state, room, at) {
         phase,
         mode: room.mode || "",
         subjectName: room.subject?.name || "",
+        language: room.subject?.language || "",
         math: room.math || null,
         timeLimitSec: Number(room.timeLimitSec || 0),
         remainingSec: Number(room.remainingSec || 0),
@@ -309,10 +316,23 @@ function applyJoin(state, answer, at) {
 }
 
 function applyQuestion(state, payload) {
-    if (!state.mySide || payload.side !== state.mySide || !["", "active"].includes(state.status)) {
+    if (!state.mySide || payload.side !== state.mySide) {
         return state;
     }
-    const next = changeMatch(state, payload.matchId);
+    const opens = !payload.exhausted && isForeign(state, payload);
+    if (!opens && (isForeign(state, payload) || !["", "active"].includes(state.status))) {
+        return state;
+    }
+    let next = changeMatch(state, payload.matchId);
+    if (opens) {
+        const mine = next.players[next.mySide];
+        next = {
+            ...next,
+            status: "active",
+            phase: "play",
+            players: mine ? { ...next.players, [next.mySide]: { ...mine, exhausted: false } } : next.players,
+        };
+    }
     const player = next.players[next.mySide];
     if (payload.exhausted) {
         const players = player ? { ...next.players, [next.mySide]: { ...player, exhausted: true } } : next.players;
@@ -395,7 +415,7 @@ function applyEnding(state, payload, at) {
 
 function applyCountdown(state, payload) {
     return {
-        ...state,
+        ...changeMatch(state, payload.matchId),
         ...noMatch(),
         status: "active",
         phase: payload.why === "tiebreak" ? "tiebreak" : "countdown",
@@ -423,6 +443,9 @@ function apply(state, type, payload, at) {
         return state;
     }
     if (payload.matchId && state.pastMatches.includes(payload.matchId)) {
+        return state;
+    }
+    if (BOUND_TO_MATCH.includes(type) && isForeign(state, payload)) {
         return state;
     }
     switch (type) {
@@ -503,6 +526,10 @@ export function canAnswer(state, serverNow) {
         (!state.startsAt || serverNow >= state.startsAt) &&
         (!state.endsAt || serverNow < state.endsAt)
     );
+}
+
+export function rightAnswers(player) {
+    return Math.max(0, (player?.answered || 0) - (player?.wrong || 0));
 }
 
 export function stepsAhead(state, side) {

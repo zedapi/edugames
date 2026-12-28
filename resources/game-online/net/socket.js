@@ -20,6 +20,13 @@ function defaultSchedule(callback, ms) {
     return () => clearTimeout(id);
 }
 
+function defaultRequestId() {
+    return (
+        globalThis.crypto?.randomUUID?.() ??
+        `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+    );
+}
+
 function refused(code) {
     return { ok: false, error_code: code, params: {} };
 }
@@ -36,9 +43,10 @@ export function createConnection({
     schedule = defaultSchedule,
     now = () => Date.now(),
     random = Math.random,
+    createId = defaultRequestId,
     onlineTarget = null,
     storage = null,
-    reload = () => {},
+    goToEntry = () => {},
 }) {
     let status = "idle";
     let socket = null;
@@ -58,7 +66,7 @@ export function createConnection({
     let rotationFailures = 0;
     let renewal = null;
     let wakeRenewal = null;
-    let uncertainCreate = false;
+    let openCreate = null;
     let cancelRetry = null;
     let cancelRotation = null;
     const waiters = new Set();
@@ -245,7 +253,7 @@ export function createConnection({
         }
     }
 
-    function reloadOnce() {
+    function leaveForEntryOnce() {
         try {
             if (!storage || storage.getItem(UPDATE_MARK_KEY)) {
                 return false;
@@ -254,7 +262,7 @@ export function createConnection({
         } catch (_) {
             return false;
         }
-        reload();
+        goToEntry();
         return true;
     }
 
@@ -264,7 +272,7 @@ export function createConnection({
         socket.disconnect();
         setStatus("updating");
         updateMisses += 1;
-        if (updateMisses > UPDATE_RETRIES && reloadOnce()) {
+        if (updateMisses > UPDATE_RETRIES && leaveForEntryOnce()) {
             return;
         }
         retryLater(connectNow, UPDATE_RETRY_MS);
@@ -440,18 +448,16 @@ export function createConnection({
     }
 
     async function createRoom(payload) {
-        if (uncertainCreate) {
-            const current = await request("room:sync", {});
-            if (!current.ok && current.error_code !== "not_in_room") {
-                return current;
-            }
-            if (current.ok && current.side === "host" && current.state?.status !== "finished") {
-                uncertainCreate = false;
-                return { ok: true, recovered: true, code: current.code, youSide: "host", state: current.state };
-            }
+        const press = JSON.stringify(payload);
+        if (openCreate?.press !== press) {
+            openCreate = { press, requestId: createId() };
         }
-        const answer = await request("room:create", payload);
-        uncertainCreate = !answer.ok && ["timeout", "offline"].includes(answer.error_code);
+        const { requestId } = openCreate;
+        const answer = await request("room:create", { ...payload, requestId });
+        const unknown = !answer.ok && ["timeout", "offline"].includes(answer.error_code);
+        if (!unknown && openCreate?.requestId === requestId) {
+            openCreate = null;
+        }
         return answer;
     }
 
