@@ -459,7 +459,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'menu' => 'Настройки',
             'panel' => 'Вопрос',
             'time_left' => 'Осталось времени',
-            'no_limit' => 'Время не ограничено',
+            'no_limit' => 'Без ограничения',
             'you' => 'Вы',
             'opponent' => 'Соперник',
             'blue' => 'Синяя команда',

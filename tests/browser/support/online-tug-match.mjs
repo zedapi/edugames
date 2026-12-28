@@ -49,6 +49,11 @@ export const QUESTIONS = {
     lost: { question: DRAWN, options: ['21', '16', '12', '11'], imageUrl: '', imageUnavailable: true },
 };
 
+const CONFIG = {
+    watchPageUrl: '/uz/games/online/watch',
+    localeOptions: [['uz', "O'zbekcha"], ['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español']].map(([code, label]) => ({ code, label })),
+};
+
 export const NAMES = { host: 'Aziza', guest: 'Bekzod' };
 export const LONG_NAMES = { host: 'Muhammadyusuf Abdurahmonov-Karim', guest: 'Konstantin Wolkenstein-Trostburg' };
 
@@ -69,6 +74,7 @@ ${notice ? FIXTURE.cookie : ''}
 import { createI18n } from '/resources/game-online/i18n.js';
 import { initialState, reduce } from '/resources/game-online/room/state.js';
 import { createMatchView } from '/resources/game-online/room/match.js';
+import { createResultView } from '/resources/game-online/room/result.js';
 import { createSound } from '/resources/game-online/room/sound.js';
 
 const root = document.querySelector('[data-view="match"]');
@@ -76,19 +82,41 @@ const i18n = createI18n({ messages: JSON.parse(document.querySelector('#messages
 const clock = { now: () => Date.now(), remaining: (at) => (at ? Math.max(0, at - Date.now()) : 0) };
 const said = [];
 const announce = { polite: (line) => said.push(line), assertive: (line) => said.push(line), note: (line) => said.push(line) };
-const sound = createSound({ baseUrl: '/sounds', tracks: [], createAudio: () => ({ play: async () => {}, pause() {} }) });
-const connection = { on() {}, request: async () => ({ ok: false }) };
-const actions = { answer: async () => ({ ok: true }), leave() {}, setLocale() {} };
-const view = createMatchView({ root, t: i18n.t, i18n, clock, config: {}, actions, announce, connection, sound, openOverlay: () => () => {} });
+const heard = [];
+const sound = createSound({ baseUrl: '/sounds', tracks: [], createAudio: (src) => ({ async play() { heard.push(src.split('/').pop()); }, pause() {} }) });
+const requests = [];
+const connection = { on() {}, request: async (event) => (requests.push(event), window.game.replies[event] || { ok: false }) };
+const pressed = [];
+const press = (name) => async (...given) => {
+    pressed.push([name, ...given]);
+    return window.game.replies[name] || { ok: true };
+};
+const actions = Object.fromEntries(['answer', 'leave', 'setLocale', 'offerRematch', 'acceptRematch', 'declineRematch', 'newGame', 'report', 'takeSeatBack'].map((name) => [name, press(name)]));
+const shared = { t: i18n.t, i18n, clock, config: ${JSON.stringify(CONFIG)}, actions, announce, connection, sound, openOverlay: () => () => {} };
+const view = createMatchView({ root, ...shared });
+const ending = document.querySelector('[data-view="result"]');
+const resultView = createResultView({ root: ending, ...shared });
 let state = initialState();
+view.render(state, null);
+resultView.render(state, null);
 window.game = {
+    sit(side) {
+        state = { ...state, mySide: side };
+    },
     said,
+    heard,
+    requests,
+    pressed,
+    replies: {},
+    sound,
     state: () => state,
     send(type, payload = {}) {
         const previous = state;
         state = reduce(state, { type, payload, at: clock.now() });
         root.hidden = !view.shows(state);
         view.render(state, previous);
+        ending.hidden = !resultView.screens.includes(state.screen);
+        resultView.render(state, previous);
         return state.screen;
     },
 };
@@ -174,6 +202,32 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 const state = room('active', 'play');
                 state.players[seat].exhausted = true;
                 return send('room:state', state);
+            },
+            after(over = {}, gone = '') {
+                const state = room('finished', null, { ...window.stage.ended, ...over });
+
+                Object.entries({ host: 1, guest: 3 }).forEach(([key, wrong]) => {
+                    state.players[key].wrong = wrong;
+                    state.players[key].answered += wrong;
+                });
+
+                if (gone) {
+                    state.players[gone].connected = false;
+                }
+
+                return send('room:state', state);
+            },
+            offer: (offeredBy, left = 18_000) => window.stage.after({ rematch: { offeredBy, expiresAt: Date.now() + left } }),
+            close(why, by, gone = '') {
+                window.stage.after({}, gone);
+
+                return send('room:rematch:closed', { why, by });
+            },
+            end({ winner = '', reason = 'rope', forfeitSide = '', mistakes = [], over = {}, ...rest } = {}) {
+                window.stage.ended = { winner, finishReason: reason, remainingSec: 95, endsAt: null, ...over };
+                window.stage.after();
+
+                return send('game:ended', { matchId: 'm1', winner, reason, forfeitSide, scores: { ...players }, mistakes, ...rest });
             },
             tiebreak(intro = true) {
                 return send('match:countdown', { startsAt: Date.now() + (intro ? 2000 : -1000), why: 'tiebreak', matchId: 'm1' });

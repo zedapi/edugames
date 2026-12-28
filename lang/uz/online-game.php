@@ -459,7 +459,7 @@ return [
             'menu' => 'Sozlamalar',
             'panel' => 'Savol',
             'time_left' => 'Qolgan vaqt',
-            'no_limit' => 'Vaqt cheklanmagan',
+            'no_limit' => 'Cheksiz',
             'you' => 'Siz',
             'opponent' => 'Raqib',
             'blue' => 'Ko\'k jamoa',

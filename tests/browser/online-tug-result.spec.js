@@ -1,0 +1,435 @@
+import { expect, test } from '@playwright/test';
+import { LONG_NAMES, openMatch, settled } from './support/online-tug-match.mjs';
+import { startStand } from './support/online-stand/stand.mjs';
+import { answer, openRoom, pair, sitDown, view, winByRope } from './support/online-tug-players.mjs';
+
+const SIZES = ['320x568', '360x640', '390x844', '768x1024', '740x360', '844x390', '1024x650', '1366x641', '1440x900', '1908x898'];
+const MISTAKES = Array.from({ length: 10 }, (_, index) => ({
+    question: index % 3 ? `${index} + 7 = ?` : 'Welche dieser Aussagen beschreibt am genauesten, warum Laubbäume im Herbst ihre Farbe verlieren?',
+    imageUrl: index === 1 ? '/pictures/scale.webp' : '',
+    chosen: index % 3 ? String(index + 8) : 'Die Blätter nehmen mehr Wasser auf',
+    right: index % 3 ? String(index + 7) : 'Das Chlorophyll wird abgebaut, andere Farbstoffe werden sichtbar',
+}));
+
+const ENDINGS = [
+    { name: 'rope', score: [7, 1], given: { winner: 'host' }, host: ['Siz yutdingiz!', "Arqonni 6 qadam o'zingizga tortdingiz"], guest: ['Bu safar Aziza kuchliroq chiqdi', "Arqon 6 qadam ko'k tomonga o'tdi"], viewer: ['Aziza yutdi', "Arqon 6 qadam ko'k tomonga o'tdi"], byAnswers: true },
+    { name: 'red rope', score: [1, 7], given: { winner: 'guest' }, host: ['Bu safar Bekzod kuchliroq chiqdi', "Arqon 6 qadam qizil tomonga o'tdi"], guest: ['Siz yutdingiz!', "Arqonni 6 qadam o'zingizga tortdingiz"], viewer: ['Bekzod yutdi', "Arqon 6 qadam qizil tomonga o'tdi"], byAnswers: true },
+    { name: 'time', score: [4, 2], given: { winner: 'host', reason: 'time' }, host: ['Siz yutdingiz!'], guest: ['Bu safar Aziza kuchliroq chiqdi'], viewer: ['Aziza yutdi'], byAnswers: true },
+    { name: 'time, draw', score: [2, 2], given: { winner: 'draw', reason: 'time' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
+    { name: 'questions', score: [9, 7], given: { winner: 'host', reason: 'questions' }, host: ['Siz yutdingiz!'], guest: ['Bu safar Aziza kuchliroq chiqdi'], viewer: ['Aziza yutdi'], byAnswers: true },
+    { name: 'decided', score: [8, 3], given: { winner: 'host', reason: 'decided' }, host: ['Siz yutdingiz!'], guest: ['Bu safar Aziza kuchliroq chiqdi'], viewer: ['Aziza yutdi'], byAnswers: true },
+    { name: 'tiebreak', score: [3, 3], given: { winner: 'guest', reason: 'tiebreak' }, host: ['Bu safar Bekzod kuchliroq chiqdi'], guest: ['Siz yutdingiz!'], viewer: ['Bekzod yutdi'], byAnswers: true },
+    { name: 'tiebreak, draw', score: [3, 3], given: { winner: 'draw', reason: 'tiebreak' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
+    { name: 'idle', score: [0, 0], given: { winner: 'draw', reason: 'idle' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
+    { name: 'forfeit', score: [0, 2], given: { winner: 'host', reason: 'forfeit', forfeitSide: 'guest' }, host: ['Siz yutdingiz!', /Bekzod/], guest: ['Bu safar Aziza kuchliroq chiqdi', "Siz o'yindan chiqdingiz"], viewer: ['Aziza yutdi', /Bekzod/] },
+    { name: 'disconnect', score: [2, 0], given: { winner: 'guest', reason: 'disconnect', forfeitSide: 'host' }, host: ['Bu safar Bekzod kuchliroq chiqdi', 'Ulanishingiz uzildi va vaqtida tiklanmadi'], guest: ['Siz yutdingiz!', /Aziza/], viewer: ['Bekzod yutdi', /Aziza/] },
+    { name: 'unfinished', score: [2, 1], given: { winner: '', reason: 'unfinished' }, host: ["O'yin tugamay qoldi", "Ikkala o'yinchining ham ulanishi uzildi"], guest: ["O'yin tugamay qoldi"], viewer: ["O'yin tugamay qoldi"] },
+];
+
+const result = (page) => page.locator('#ogResult');
+const action = (page, name) => page.locator(`#ogResult [data-${name}]`);
+const sized = (page, size) => page.setViewportSize({ width: Number(size.split('x')[0]), height: Number(size.split('x')[1]) });
+const opened = async (page) => {
+    await expect(result(page)).toBeVisible();
+    await page.waitForTimeout(650);
+};
+const end = (page, given, score = [7, 1]) => page.evaluate(([value, points]) => {
+    window.stage.play();
+    window.stage.score(...points);
+    window.stage.end(value);
+}, [given, score]);
+
+const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
+    const root = document.querySelector('#ogResult');
+    const box = root.querySelector('.game-result__window');
+    const seen = (node) => node.checkVisibility({ visibilityProperty: true }) && node.getClientRects().length > 0;
+    const rect = (node) => node.getBoundingClientRect();
+    const frame = rect(box);
+    const faults = [];
+    const say = (node) => (node.textContent.trim() || node.className).slice(0, 40);
+    const buttons = [...root.querySelectorAll('button')].filter(seen);
+    const parts = ['title', 'message', 'teams', 'facts', 'detail', 'choices'].map((name) => root.querySelector(`.game-result__${name}`)).filter(seen);
+    const art = root.querySelector('.game-result__art');
+    const side = rect(art).height > rect(box).height - 4;
+    const scrolls = box.scrollHeight > box.clientHeight + 1;
+
+    box.scrollTop = 0;
+
+    if (frame.left < 0 || frame.top < 0 || frame.right > innerWidth || frame.bottom > innerHeight) {
+        faults.push(`window outside: ${JSON.stringify(frame)}`);
+    }
+
+    if (box.scrollWidth > box.clientWidth + 1) {
+        faults.push(`window is wider than its frame: ${box.scrollWidth} in ${box.clientWidth}`);
+    }
+
+    if (scrolls && ! scrolling) {
+        faults.push(`window scrolls: ${box.scrollHeight} in ${box.clientHeight}`);
+    }
+
+    for (const button of buttons) {
+        const place = rect(button);
+        const over = document.elementFromPoint(place.left + place.width / 2, place.top + place.height / 2);
+
+        if (place.height < 43.9 || place.width < 43.9) {
+            faults.push(`small target ${say(button)} ${place.width}x${place.height}`);
+        }
+
+        if (place.bottom > frame.bottom || place.top < frame.top || ! button.contains(over)) {
+            faults.push(`out of reach ${say(button)}`);
+        }
+
+        if (button.scrollWidth > button.clientWidth + 1) {
+            faults.push(`cut ${say(button)}`);
+        }
+    }
+
+    parts.forEach((part, index) => {
+        const next = parts[index + 1];
+
+        if (scrolls && next === parts.at(-1)) {
+            box.scrollTop = box.scrollHeight;
+        }
+
+        if (next && rect(part).bottom > rect(next).top + 1) {
+            faults.push(`${part.className} over ${next.className}`);
+        }
+
+        box.scrollTop = 0;
+
+        if (side ? rect(part).left < rect(art).right : ! (scrolls && ! next) && rect(part).top < rect(art).bottom - 1) {
+            faults.push(`${part.className} over the picture`);
+        }
+    });
+
+    for (const node of root.querySelectorAll('*')) {
+        if (seen(node) && ! node.closest('.og-arena') && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())) {
+            if (parseFloat(getComputedStyle(node).fontSize) < 16) {
+                faults.push(`small text ${say(node)}`);
+            }
+
+            if (node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline') {
+                faults.push(`cut text ${say(node)}`);
+            }
+        }
+    }
+
+    if (rect(art).height < 80 || rect(art).width < 120) {
+        faults.push(`picture ${rect(art).width}x${rect(art).height}`);
+    }
+
+    return faults;
+}, scrolling);
+
+test('U-40: names every ending from the view of its reader', async ({ page }) => {
+    test.setTimeout(120_000);
+
+    for (const [who, side] of [['host', 'host'], ['guest', 'guest'], ['viewer', '']]) {
+        for (const ending of ENDINGS) {
+            const errors = await openMatch(page, { side: side || 'host' });
+
+            if (! side) {
+                await page.evaluate(() => window.game.sit(''));
+            }
+
+            await end(page, ending.given, ending.score);
+            await expect(result(page), `${ending.name}, ${who}`).toBeVisible();
+
+            await expect(result(page).locator('.og-arena')).toHaveAttribute('data-moment', { host: 'blue-win', guest: 'red-win' }[ending.given.winner] ?? 'scene');
+
+            const seen = await page.evaluate(() => ({
+                title: document.querySelector('[data-result-title]').textContent,
+                message: document.querySelector('[data-result-message]').textContent,
+                tone: document.querySelector('#ogResult').dataset.tone,
+                confetti: document.querySelectorAll('.game-result__confetti').length,
+                heard: window.game.heard.filter((name) => ['winner.mp3', 'game_over.mp3'].includes(name)),
+                scores: [1, 2].map((team) => document.querySelector(`[data-result-team-${team}-score]`).textContent),
+                facts: ['right', 'wrong', 'time'].map((name) => document.querySelector(`[data-result-fact="${name}"]`).textContent),
+            }));
+            const [title, message] = ending[who];
+            const winner = ending.given.winner;
+            const won = (['host', 'guest'].includes(winner) && [winner, ''].includes(side));
+            const lost = ['host', 'guest'].includes(winner) && ! won;
+
+            expect.soft(seen.title, `${ending.name}, ${who}`).toBe(title);
+            expect.soft(seen.message, `${ending.name}, ${who}`).not.toBe('');
+
+            if (message) {
+                expect.soft(seen.message, `${ending.name}, ${who}`).toMatch(message instanceof RegExp ? message : new RegExp(`^${message}$`));
+            }
+
+            expect.soft(seen.tone, `${ending.name}, ${who}`).toBe(won ? 'won' : lost ? 'lost' : 'finished');
+            expect.soft(seen.confetti, `${ending.name}, ${who}: confetti`).toBe(won && ending.byAnswers ? 1 : 0);
+            expect.soft(seen.heard, `${ending.name}, ${who}: sound`).toEqual(winner ? [lost ? 'game_over.mp3' : 'winner.mp3'] : []);
+            expect.soft(seen.scores).toEqual(ending.score.map(String));
+            expect.soft(seen.facts).toEqual([ending.score.join(' : '), '1 : 3', '1:25']);
+            expect(errors).toEqual([]);
+        }
+    }
+});
+
+test('@turn fits with long names, long texts and ten mistakes at every size', async ({ page }) => {
+    test.setTimeout(240_000);
+
+    for (const [locale, theme] of [['de', 'light'], ['ru', 'dark'], ['uz', 'light'], ['es', 'dark'], ['en', 'light']]) {
+        const errors = await openMatch(page, { locale, theme, names: LONG_NAMES, side: 'guest' });
+
+        await end(page, { winner: 'host', reason: 'rope', mistakes: MISTAKES, over: { visibility: 'public' } }, [12, 6]);
+        await expect(result(page)).toBeVisible();
+
+        for (const open of [false, true]) {
+            await page.locator('[data-mistakes]').evaluate((node, value) => {
+                node.open = value;
+            }, open);
+
+            for (const state of ['again', 'accept', 'waiting', 'left']) {
+                await page.evaluate((value) => ({
+                    again: () => window.stage.after(),
+                    accept: () => window.stage.offer('host'),
+                    waiting: () => window.stage.offer('guest'),
+                    left: () => window.stage.close('left', 'host', 'host'),
+                })[value](), state);
+
+                for (const size of SIZES) {
+                    await sized(page, size);
+                    await settled(page);
+                    expect.soft(await layout(page), `${size} ${locale} ${state}${open ? ', mistakes open' : ''}`).toEqual([]);
+                }
+            }
+        }
+
+        expect(errors).toEqual([]);
+    }
+});
+
+test('U-40: usual names stand in the window without a scroll', async ({ page }) => {
+    await openMatch(page, { side: 'guest' });
+    await end(page, { winner: 'host', reason: 'time', mistakes: MISTAKES.slice(0, 2) });
+    await expect(result(page)).toBeVisible();
+
+    for (const state of ['again', 'waiting', 'accept']) {
+        await page.evaluate((value) => ({ again: () => window.stage.after(), waiting: () => window.stage.offer('guest'), accept: () => window.stage.offer('host') })[value](), state);
+
+        for (const size of SIZES) {
+            await sized(page, size);
+            await settled(page);
+            expect.soft(await layout(page, false), `${size} ${state}`).toEqual([]);
+        }
+    }
+});
+
+test('opens 900 ms after the end, once, and never for the match before', async ({ page }) => {
+    await openMatch(page);
+    await page.evaluate(() => {
+        window.stage.ask({ question: '4 + 4 = ?', options: ['8', '7'] });
+        window.stage.choose(0);
+        window.stage.answer(0, 0);
+    });
+    await end(page, { winner: 'host' });
+    await page.waitForTimeout(500);
+    expect(await result(page).isVisible()).toBe(false);
+    await expect(view(page, 'match')).toBeVisible();
+    await expect(result(page)).toBeVisible({ timeout: 1500 });
+    await page.evaluate(() => {
+        window.game.send('game:ended', { matchId: 'm1', winner: 'host', reason: 'rope', scores: { host: 7, guest: 1 } });
+        window.stage.offer('guest');
+        window.stage.close('expired', 'guest');
+    });
+    expect(await page.evaluate(() => window.game.heard.filter((name) => name === 'winner.mp3').length)).toBe(1);
+    await expect(page.locator('.game-result__confetti')).toHaveCount(1);
+    await expect(page.locator('.game-result__confetti')).toHaveCount(0, { timeout: 6000 });
+
+    await page.evaluate(() => {
+        window.stage.play({ matchId: 'm2' });
+        window.game.send('game:ended', { matchId: 'm1', winner: 'host', reason: 'rope', scores: { host: 7, guest: 1 } });
+    });
+    await page.waitForTimeout(1300);
+    await expect(result(page)).toBeHidden();
+    await expect(view(page, 'match')).toBeVisible();
+});
+
+test('a page opened after the end shows the result without sound and confetti', async ({ page }) => {
+    await openMatch(page);
+    await page.evaluate(() => {
+        window.stage.score(7, 1);
+        window.stage.end({ winner: 'host', matchId: 'm9', over: { matchId: 'm9' } });
+    });
+    await expect(result(page)).toBeVisible();
+    await expect(page.locator('.game-result__confetti')).toHaveCount(0);
+    expect(await page.evaluate(() => window.game.heard)).toEqual([]);
+});
+
+test('a finger that was answering starts nothing in the window', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await expect(result(page)).toBeVisible();
+    await action(page, 'result-main').click({ timeout: 300 });
+    expect(await page.evaluate(() => window.game.pressed)).toEqual([]);
+    await page.waitForTimeout(650);
+    await action(page, 'result-main').click();
+    expect(await page.evaluate(() => window.game.pressed)).toEqual([['offerRematch']]);
+});
+
+test('the mistakes are folded, keep their state and name the right answer', async ({ page }) => {
+    await openMatch(page, { side: 'guest' });
+    await end(page, { winner: 'host', mistakes: MISTAKES.slice(0, 3) });
+    await expect(result(page)).toBeVisible();
+    await expect(page.locator('[data-mistakes-title]')).toHaveText('Xatolaringiz: 3');
+    await expect(page.locator('.og-mistake').first()).toBeHidden();
+    await page.locator('.og-mistakes__title').click();
+    await expect(page.locator('.og-mistake')).toHaveCount(3);
+    await expect(page.locator('.og-mistake').nth(1).locator('[data-mistake-chosen]')).toHaveText('Siz: 9');
+    await expect(page.locator('.og-mistake').nth(1).locator('[data-mistake-right]')).toHaveText("To'g'ri javob: 8");
+    await page.locator('.og-mistake').nth(1).scrollIntoViewIfNeeded();
+    await expect(page.locator('.og-mistake').nth(1).locator('img')).toHaveJSProperty('complete', true);
+    await expect(page.locator('.og-mistake').nth(1).locator('img')).toBeVisible();
+    await page.evaluate(() => window.stage.offer('host'));
+    await expect(page.locator('.og-mistake').first()).toBeVisible();
+
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await expect(result(page)).toBeVisible();
+    await expect(page.locator('[data-result-detail]')).toBeHidden();
+});
+
+test('S-10: an offer that comes too late leads to a new game', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await opened(page);
+    await page.evaluate(() => {
+        window.game.replies.offerRematch = { ok: false, error_code: 'not_in_room' };
+    });
+    await action(page, 'result-main').click();
+    await expect(action(page, 'result-main')).toHaveText(/Yangi o'yin/);
+    await expect(action(page, 'new-game')).toBeHidden();
+    await expect(page.locator('[data-line-text]')).toHaveText("Endi yangi o'yin oching");
+    await action(page, 'result-main').click();
+    expect(await page.evaluate(() => window.game.pressed.map(([name]) => name))).toEqual(['offerRematch', 'newGame']);
+});
+
+test('a report asks for the reason, waits for the answer and tells only a success', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host', over: { visibility: 'public' } });
+    await expect(result(page)).toBeVisible();
+    await page.waitForTimeout(650);
+    await action(page, 'report-open').click();
+    const dialog = page.locator('[data-report-dialog]');
+    const send = page.locator('[data-report-send]');
+
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('input:checked')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(result(page)).toBeVisible();
+    await expect(action(page, 'report-open')).toBeFocused();
+
+    await page.evaluate(() => {
+        window.game.replies.report = new Promise((resolve) => {
+            window.refuse = () => resolve({ ok: false, error_code: 'timeout' });
+        });
+    });
+    await action(page, 'report-open').click();
+    await dialog.locator('input[value="griefing"]').check();
+    await send.click();
+    await expect(send).toBeDisabled();
+    await page.evaluate(() => window.refuse());
+    await expect(send).toBeEnabled();
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => window.game.said)).not.toContain('Shikoyat yuborildi');
+
+    await page.evaluate(() => {
+        window.game.replies.report = { ok: true };
+    });
+    await send.click();
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => [window.game.pressed, window.game.said.length > 0])).toEqual([[['report', 'griefing'], ['report', 'griefing']], true]);
+
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await expect(result(page)).toBeVisible();
+    await expect(action(page, 'report-open')).toBeHidden();
+});
+
+test.describe('two players', () => {
+    let stand;
+
+    test.describe.configure({ timeout: 90_000 });
+    test.beforeAll(async () => {
+        test.setTimeout(150_000);
+        stand = await startStand({ env: { GAME_ONLINE_MATCH_GRACE_SECONDS: '3' } });
+    });
+    test.beforeEach(() => stand.restartRoomServer());
+    test.afterAll(() => stand?.stop());
+
+    test('S-10: offer, refusal, second offer, a new match with a countdown', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await answer(guest, false);
+            await winByRope(host);
+            await Promise.all([host, guest].map(opened));
+            await expect(host.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
+            await expect(guest.locator('[data-result-title]')).toHaveText('Bu safar Anvar kuchliroq chiqdi');
+            await expect(guest.locator('[data-mistakes-title]')).toHaveText('Xatolaringiz: 1');
+
+            await action(host, 'result-main').click();
+            await expect(action(host, 'result-main')).toHaveText(/Malika javobini kutyapmiz, 0:(20|1\d)/);
+            await expect(action(host, 'result-main')).toHaveAttribute('aria-disabled', 'true');
+            await expect(guest.locator('[data-rematch-line]')).toHaveText(/Anvar yana o'ynamoqchi, 0:(20|1\d)/);
+            await expect(action(guest, 'new-game')).toBeHidden();
+            await action(guest, 'decline').click();
+            await expect(host.locator('[data-line-text]')).toHaveText("Malika hozir o'ynay olmaydi");
+            await expect(action(guest, 'result-main')).toHaveText(/Qayta o'ynash/);
+
+            await action(guest, 'result-main').click();
+            await action(host, 'result-main').filter({ hasText: "Ha, o'ynaymiz" }).click();
+            await Promise.all([host, guest].map(async (page) => {
+                await expect(result(page)).toBeHidden();
+                await expect(page.locator('.og-count')).toBeVisible();
+                await expect(page.locator('[data-score]')).toHaveText(['0', '0']);
+            }));
+            await answer(guest, true);
+            await expect(host.locator('[data-score]')).toHaveText(['0', '1']);
+        });
+    });
+
+    test('S-10: who leaves after the end leaves no dead button behind', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await winByRope(host);
+            await Promise.all([host, guest].map(opened));
+            await action(guest, 'result-leave').click();
+            await guest.waitForURL(/\/uz\/games\/online$/);
+            await expect(action(host, 'result-main')).toHaveText(/Yangi o'yin/);
+            await expect(host.locator('[data-line-text]')).toHaveText("Malika o'yindan chiqdi");
+            await expect(action(host, 'new-game')).toBeHidden();
+            await action(host, 'result-main').click();
+            await host.waitForURL(/\/uz\/games\/online\/new$/);
+        });
+    });
+
+    test('G-12: leaving a running match is asked for and named to the other side', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await answer(host, true);
+            await guest.locator('[data-leave]').click();
+            await guest.locator('[data-dialog] [data-dialog-confirm]').click();
+            await guest.waitForURL(/\/uz\/games\/online$/);
+            await expect(host.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
+            await expect(host.locator('[data-result-message]')).toHaveText("Malika o'yindan chiqdi");
+            await expect(host.locator('.game-result__confetti')).toHaveCount(0);
+            await expect(action(host, 'result-main')).toHaveText(/Yangi o'yin/);
+        });
+    });
+
+    test('a player who does not come back loses by the connection', async ({ browser }) => {
+        const host = await openRoom(stand, browser);
+        const guest = await sitDown(stand, browser, host.code);
+
+        await host.page.locator('[data-lobby-main]').click();
+        await answer(host.page, true);
+        await guest.context.close();
+        await expect(host.page.locator('[data-notice-title]')).toHaveText('Malika qaytishini kutyapmiz');
+        await expect(result(host.page)).toBeVisible({ timeout: 15_000 });
+        await expect(host.page.locator('[data-result-message]')).toHaveText('Malika bilan aloqa uzildi');
+        await expect(action(host.page, 'result-main')).toHaveText(/Yangi o'yin/);
+        await host.context.close();
+        expect(host.errors).toEqual([]);
+    });
+});

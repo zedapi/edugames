@@ -55,7 +55,7 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         detail.setAttribute("aria-label", say("mistakes", { count: list.length }));
         find("mistakes-list").replaceChildren(
             ...list.map((mistake) => {
-                const item = template.content.cloneNode(true);
+                const item = root.ownerDocument.importNode(template.content, true);
                 const part = (name) => item.querySelector(`[data-mistake-${name}]`);
                 const spoken = state.language || locale();
                 part("question").textContent = mistake.question;
@@ -168,6 +168,11 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         }
     }
 
+    mistakes.addEventListener("toggle", () => {
+        if (mistakes.open) {
+            detail.scrollIntoView({ block: "start" });
+        }
+    });
     main.addEventListener("click", press);
     decline.addEventListener("click", () => actions.declineRematch());
     newGame.addEventListener("click", () => actions.newGame());
