@@ -243,6 +243,7 @@ it('refuses a plan that is not one', function (array $change, string $field): vo
     'format, a list' => [['format' => ['groups']], 'format'],
     'rounds as text' => [['rounds' => '9'], 'rounds'],
     'used, one number' => [['used' => [10]], 'used'],
+    'used, more than a thousand' => [['used' => [1001, 0]], 'used.0'],
     'used, below zero' => [['used' => [10, -1]], 'used.1'],
     'used, not a list' => [['used' => ['easy' => 1, 'medium' => 2]], 'used'],
     'a match too few' => [['matches' => array_slice(livePlan()['matches'], 1)], 'matches'],
@@ -398,6 +399,12 @@ it('goes on in the question file of the language', function (): void {
         ->and($play('uz', [1, 2]))->toBe([56, 51])
         ->and($play('uz', null))->toBe([57, 53])
         ->and($play('en', null))->toBe([5, 5]);
+});
+
+it('takes more used places than the matches could have asked for', function (): void {
+    liveShowReport(liveStartShow(), livePlan(['used' => [1000, 91]]))->assertOk();
+
+    expect(array_values(liveStartShow()->show_setup['cursor']))->toBe([1000, 91]);
 });
 
 it('keeps a plan that arrives while a command is under way', function (): void {

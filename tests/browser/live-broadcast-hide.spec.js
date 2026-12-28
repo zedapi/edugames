@@ -80,6 +80,7 @@ const settings = () => ({
     LIVE_BROADCAST_ENABLED: 'true',
     LIVE_BROADCAST_SECRET: SECRET,
     LIVE_INTERNAL_ALLOWLIST: '',
+    LIVE_SHOW_LOCALES: 'uz',
     LIVE_CONTROL_URL: `http://127.0.0.1:${CONTROL_PORT}`,
     GAME_ONLINE_PORT: String(GAME_PORT),
 });
@@ -124,7 +125,7 @@ function changeSession(change) {
 
 function startControl() {
     control = createServer(async (request, response) => {
-        if (hasSwitches && request.url === '/state') return signedAnswer(request, response, 'live-control:v2', { version: 2, sound: true, game: true, sound_switches: true });
+        if (hasSwitches && request.url === '/state') return signedAnswer(request, response, 'live-control:v2', { version: 2, sound: true, game: true, sound_switches: true, show: ['uz'] });
         if (request.url !== '/control') return response.writeHead(404).end();
 
         const { session: command } = JSON.parse(Buffer.concat(await request.toArray()).toString());
@@ -820,6 +821,76 @@ test.describe('in a real match broadcast', () => {
         await page.context().setOffline(false);
     });
 });
+
+const TOURNAMENT = 'Botlar turniri';
+const PLAN = {
+    version: '1-0123456789ab', format: 'knockout4', rounds: 9, used: [10, 8],
+    matches: [[90, 's', 'sage', 'swift', 21, 17], [230, 's', 'steady', 'hasty', 14, 0], [370, 'f', 'sage', 'steady', 19, 18]],
+    champion: 'sage', finalist: 'steady', half: ['swift', 'hasty'], final_second: 500, end_second: 576,
+};
+
+for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
+    test(`the bot tournament is started in the form and followed on the page at ${width}x${height}`, async ({ browser }) => {
+        test.setTimeout(60_000);
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height }, hasTouch: isPhone, isMobile: isPhone });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const show = page.locator('.admin-live-show');
+        const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        const report = async (begunAgo, more = {}) => {
+            const session = await stored();
+
+            await supervisor('report', {
+                session_id: session.id, revision: session.revision, phase: 'live', reason: null, shown: 'game', restarts: 0, supervisor_started_at: 1,
+                encoder: { fps: 30, speed: 1, dropped: 0, kbps: 6000 }, first_frame_at: Date.now() - begunAgo * 1000, show: { plan: PLAN }, ...more,
+            });
+        };
+
+        hasSwitches = true;
+        heard = null;
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).click();
+        await dialog.locator('select').last().selectOption('60');
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(dialog).toContainText('45 daqiqadan taxminan 42, 30 dan 24, 15 dan 11');
+        await expect(dialog.locator('select').last().locator('option')).toHaveText(['15 daqiqa', '30 daqiqa', '45 daqiqa']);
+        await expect(dialog.locator('select').last()).toHaveValue('30');
+        await expect(dialog.locator('select').first().locator('option')).toHaveCount(1);
+        expect(await fits()).toBe(true);
+        await dialog.locator('select').last().selectOption('45');
+        await dialog.getByRole('button', { name: 'Efirni boshlash' }).click();
+
+        await expect(show).toContainText('Turnir hali boshlanmadi');
+        await expect(page.locator('.admin-live-match')).toHaveCount(0);
+        expect(await stored()).toMatchObject({ source: 'show', locale: 'uz', picture_revision: 1, show: { plan: null, first_frame_at: null } });
+
+        await report(100);
+        await expect(show).toContainText("Yarim final: 1-o'yin, jami 3 ta", { timeout: 10_000 });
+        await expect(show).toContainText('Donishmand va Chaqqon');
+        await expect(show).toContainText("O'yin tugashiga");
+        await expect(show).not.toContainText(/Sabrli|21|17/);
+        expect(await fits()).toBe(true);
+
+        await page.getByRole('switch', { name: 'Efirda musiqa' }).click();
+        await expect(page.getByRole('switch', { name: 'Efirda musiqa' })).toHaveAttribute('aria-checked', 'false');
+        await expect(page.getByText('Hali tasdiqlanmagan')).toHaveCount(0);
+        expect(await stored()).toMatchObject({ revision: 2, picture_revision: 1, sound: { music: false, effects: true }, show: { plan: PLAN.version } });
+
+        await page.getByRole('button', { name: HIDE }).click();
+        await expect(show).toContainText('Yashirilgan paytda ham turnir davom etadi.');
+        await expect(page.getByRole('button', { name: SHOW })).toBeVisible();
+
+        await page.context().setOffline(true);
+        await expect(show.locator('.admin-live-stale')).toBeVisible();
+        await page.context().setOffline(false);
+        await expect(show.locator('.admin-live-stale')).toBeHidden({ timeout: 10_000 });
+
+        hasSwitches = false;
+        changeSession("source='demo', hidden=0");
+        await context.close();
+    });
+}
 
 test.describe('at 360x440, as the last case because it ends the broadcast', () => {
     test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });
