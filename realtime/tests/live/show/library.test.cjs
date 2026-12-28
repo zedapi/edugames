@@ -107,6 +107,7 @@ test("a damaged file stops the loading", () => {
     [questions, withJson((data) => data.easy[0].options.splice(1)), /damaged/],
     [questions, withJson((data) => (data.easy[0] = data.medium[0])), /twice/],
     [questions, withJson((data) => data.easy.splice(89)), /too few/],
+    [questions, withJson((data) => data.easy.slice(89).forEach((question, index) => (question.text = "1 + " + index + "?"))), /too few/],
     [characters, () => "[]", /damaged/],
     [characters, withJson((data) => data.reverse()), /damaged/],
     [characters, withJson((data) => (data[0].pace = "fast")), /damaged/],

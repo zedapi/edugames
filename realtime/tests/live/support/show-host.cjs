@@ -11,6 +11,7 @@ const { createLog } = require("../../../live/log.cjs");
 const { createSessionControl } = require("../../../live/session-control.cjs");
 const { loadShow } = require("../../../live/show/index.cjs");
 const { createShowPlayer } = require("../../../live/show-player.cjs");
+const { clipsFor } = require("../../../live/tape.cjs");
 const { createClock, gameFrame, settle } = require("./fakes.cjs");
 
 const CARD = Buffer.alloc(FRAME_BYTES, 1);
@@ -94,7 +95,7 @@ function createService(site, options = {}) {
       mix: (sound, wish, cut, names) => names.forEach((name) => effects.push({ name, at: clock.now(), on: Boolean(wish && wish.effects) })),
       heard: () => null,
     },
-    effectsAt: (tick) => broadcast.effectsAt(tick).map((name) => (options.clips ? options.clips[name] : name)),
+    effectsAt: (tick) => (options.clips ? clipsFor(broadcast.effectsAt(tick), options.clips) : broadcast.effectsAt(tick)),
     onWritten: (record) => broadcast.noteWritten(record),
   });
   broadcast = createBroadcast({

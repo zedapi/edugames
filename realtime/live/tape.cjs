@@ -88,6 +88,8 @@ async function loadEffects({ spawn, directory, log }) {
   return clips;
 }
 
+const clipsFor = (names, clips) => names.flatMap((name) => clips[name] || []);
+
 function toward(level, target, step) {
   return level < target ? Math.min(target, level + step) : Math.max(target, level - step);
 }
@@ -151,6 +153,7 @@ module.exports = {
   MUSIC_PERCENT,
   RAMP_SAMPLES,
   TAIL_SAMPLES,
+  clipsFor,
   createTape,
   joinEnds,
   levelClip,

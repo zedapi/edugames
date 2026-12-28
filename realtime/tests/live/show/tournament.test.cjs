@@ -102,6 +102,8 @@ test("everybody meets everybody in the group and the first of one group meets th
       ],
     );
     assert.ok(tables.every(({ rows }) => rows.map(({ through }) => through).join() === "true,true,false,false"));
+    const early = [0, 1, 10, 11].map((count) => tableAfter(tournament, count).groups.map(({ rows }) => rows.filter(({ through }) => through).length));
+    assert.deepEqual(early, [[0, 0], [0, 0], [0, 0], [2, 0]]);
   }
 });
 

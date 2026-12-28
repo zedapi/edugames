@@ -186,6 +186,6 @@ describe('questions of the bot tournament', () => {
         const refused = run(root);
 
         assert.notEqual(refused.status, 0);
-        assert.match(refused.stderr, /de easy: only 87 questions/);
+        assert.match(refused.stderr, /de easy: only \d\d questions besides bare sums/);
     }));
 });

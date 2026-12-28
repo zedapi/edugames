@@ -28,7 +28,7 @@ const { createShowPlayer } = require("./show-player.cjs");
 const { loadShow } = require("./show/index.cjs");
 const { createStageRig } = require("./stage-rig.cjs");
 const { createStateServer } = require("./state-server.cjs");
-const { createTape, loadEffects, loadTrack } = require("./tape.cjs");
+const { clipsFor, createTape, loadEffects, loadTrack } = require("./tape.cjs");
 
 const LOOPBACK = "127.0.0.1";
 const POOL_FRAMES = 6;
@@ -135,7 +135,7 @@ async function startSupervisor(options) {
     now,
     mono,
     view: () => broadcast.view(),
-    effectsAt: (tick) => broadcast.effectsAt(tick).flatMap((name) => clips[name] || []),
+    effectsAt: (tick) => clipsFor(broadcast.effectsAt(tick), clips),
     onHold: createHoldLog({ log, mono }),
     onWritten: (record) => {
       broadcast.noteWritten(record);
