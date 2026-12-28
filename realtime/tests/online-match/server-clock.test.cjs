@@ -168,8 +168,8 @@ test("8: two answers in the same tick at the end give one ending, one message an
   const match = await started(harness, { set: true, timeLimitSec: 60 });
   await match.turn("host", true);
   harness.elapse(match.state().endsAt + 100 - harness.clock.now);
-  const answers = await Promise.all([match.answer("guest", false), match.answer("guest", false).catch((error) => error)]);
-  assert.equal(answers[0].ok, true);
+  const answers = await Promise.all([match.answer("guest", false), match.answer("host", false)]);
+  assert.deepEqual(answers.map((reply) => reply.ok), [true, true]);
   harness.elapse(1000);
   await harness.settle();
   assert.equal(match.toRoom("game:ended").length, 1);
