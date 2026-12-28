@@ -459,7 +459,7 @@ class LiveBroadcast extends Page
                 })
                 ->requiresConfirmation()
                 ->modalHeading(__('admin.live_broadcast.confirm.start_title'))
-                ->modalDescription(fn (): string => __('admin.live_broadcast.confirm.start_body', [
+                ->modalDescription(fn (Action $action): string => __('admin.live_broadcast.confirm.'.(($action->getRawData()['source'] ?? null) === LiveSession::SOURCE_SHOW ? 'start_show' : 'start_body'), [
                     'channel' => (string) $this->broadcast()->channel()?->label,
                 ]))
                 ->modalSubmitAction($this->lockedAtFirst(self::CONFIRM_LOCK_MS))
@@ -1457,8 +1457,9 @@ class LiveBroadcast extends Page
 
     private function reason(): ?string
     {
-        $reason = (string) $this->session()?->reason;
-        $key = 'reasons.'.$reason;
+        $session = $this->session();
+        $reason = (string) $session?->reason;
+        $key = 'reasons.'.($session?->isCutShow() === true ? 'show_cut' : $reason);
 
         return $reason !== '' && Lang::has('admin.live_broadcast.'.$key) ? $this->words($key) : $reason;
     }

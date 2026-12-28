@@ -100,6 +100,8 @@ class LiveSession extends Model
 
     public const REASON_PICTURE_LOST = 'picture_lost';
 
+    public const REASON_SHOW_DONE = 'show_done';
+
     public const FRESH_REPORT_SECONDS = 10;
 
     public const SILENT_AFTER_SECONDS = 60;
@@ -404,6 +406,15 @@ class LiveSession extends Model
         if ($this->isShow() && $this->show_counted_at === null && $this->isFinalOver()) {
             $this->show_counted_at = now();
         }
+    }
+
+    public function isCutShow(): bool
+    {
+        return $this->isShow()
+            && ! $this->isActive()
+            && $this->reason === self::REASON_SHOW_DONE
+            && isset($this->show_plan['champion'])
+            && $this->show_counted_at === null;
     }
 
     private function isFinalOver(): bool

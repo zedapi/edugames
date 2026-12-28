@@ -78,6 +78,23 @@ class ReportLiveSessionRequest extends FormRequest
         }
     }
 
+    private function startsRise(string $attribute, mixed $value, Closure $fail): void
+    {
+        $before = -1;
+
+        foreach (is_array($value) ? $value : [] as $match) {
+            $start = is_array($match) ? $match[0] ?? null : null;
+
+            if (! is_int($start) || $start <= $before) {
+                $fail('The matches of :attribute do not follow each other.');
+
+                return;
+            }
+
+            $before = $start;
+        }
+    }
+
     /**
      * @return array<string, array<int, mixed>>
      */
@@ -95,7 +112,7 @@ class ReportLiveSessionRequest extends FormRequest
             'show.plan.rounds' => ['required', ...$count],
             'show.plan.used' => ['required', 'list', 'size:2'],
             'show.plan.used.*' => ['required', ...$count],
-            'show.plan.matches' => ['present', 'list', $matches === null ? 'max:'.max(LiveShow::MATCHES) : 'size:'.$matches],
+            'show.plan.matches' => ['present', 'list', $matches === null ? 'max:'.max(LiveShow::MATCHES) : 'size:'.$matches, $this->startsRise(...)],
             'show.plan.matches.*' => ['required', 'list', 'size:6'],
             'show.plan.matches.*.0' => ['required', ...$second],
             'show.plan.matches.*.1' => ['required', 'string', Rule::in(LiveShow::STAGES)],
@@ -107,8 +124,8 @@ class ReportLiveSessionRequest extends FormRequest
             'show.plan.finalist' => $isPlayed ? ['required', 'different:show.plan.champion', ...$character] : ['present', 'prohibited'],
             'show.plan.half' => ['present', 'list', $isPlayed ? 'size:2' : 'size:0'],
             'show.plan.half.*' => ['required', 'distinct', 'different:show.plan.champion', 'different:show.plan.finalist', ...$character],
-            'show.plan.final_second' => $isPlayed ? ['required', ...$second] : ['present', 'prohibited'],
-            'show.plan.end_second' => ['required', ...$second],
+            'show.plan.final_second' => $isPlayed ? ['required', ...$second, 'gt:show.plan.matches.'.max(0, (int) $matches - 1).'.0'] : ['present', 'prohibited'],
+            'show.plan.end_second' => ['required', ...$second, ...($isPlayed ? ['gte:show.plan.final_second'] : [])],
         ];
     }
 

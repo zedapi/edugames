@@ -867,7 +867,9 @@ for (const [width, height, isPhone] of [[1366, 768, false], [390, 844, true]]) {
         await openPage(page, 'Efirni boshlash');
         await page.getByRole('button', { name: 'Efirni boshlash' }).click();
         await dialog.locator('select').last().selectOption('60');
+        await expect(dialog).toContainText("Tanlangan vaqt tugagach, efir o'zi tugaydi.");
         await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(dialog).toContainText("Turnir tugagach, efir o'zi tugaydi.");
         await expect(dialog.locator('select').last().locator('option')).toHaveText([[15, 11], [30, 24], [45, 42]].map(([time, length]) => `${time} daqiqa (turnir taxminan ${length} daqiqa)`));
         await expect(dialog.getByRole('button', { name: 'Efirni boshlash' })).toBeInViewport({ ratio: 1 });
         await dialog.locator('.fi-modal-window').evaluate((part) => { part.scrollTop = 0; });

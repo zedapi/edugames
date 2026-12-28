@@ -1228,6 +1228,7 @@ return [
             'encoder_exit' => 'The program that prepares the picture closed unexpectedly',
             'picture_lost' => 'The picture of the game keeps breaking off, so viewers see the break picture',
             'show_done' => 'The tournament is over, the broadcast closed by itself',
+            'show_cut' => 'The tournament ended early, its result was not counted for the month',
         ],
         'preview' => [
             'description' => 'The picture is a few seconds late.',
@@ -1263,12 +1264,13 @@ return [
         'confirm' => [
             'start_title' => 'Start the broadcast?',
             'start_body' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself after the chosen time. Who can watch it is set in YouTube Studio.',
+            'start_show' => 'The picture will go to YouTube, to the channel ":channel". The broadcast ends by itself when the tournament is over. Who can watch it is set in YouTube Studio.',
             'stop_title' => 'End the broadcast?',
             'stop_body' => 'An ended broadcast cannot be continued, you can only start a new one.',
             'stop_show' => 'An ended broadcast cannot be continued. A tournament stopped before the end of the final does not count for the month.',
             'resume_title' => 'Show the game again?',
             'resume_body' => 'Viewers will see the game again instead of the break picture.',
-            'resume_show' => 'Viewers will see and hear the tournament instead of the break picture. It went on while it was hidden.',
+            'resume_show' => 'Viewers will see the tournament instead of the break picture. It went on while it was hidden.',
             'put_on_air_title' => 'Put this match on air?',
             'put_on_air_body' => 'The names and the questions will be seen publicly on YouTube.',
             'put_on_air_children' => 'A child\'s real name needs the written consent of a parent. Without it, let the player join again under a team name, for example "Blue team".',
@@ -1570,7 +1572,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'The final is over',
-                    'help' => 'The winner and the results of the month are being shown.',
+                    'help' => 'First the result of the final is shown, then the results of the month.',
                 ],
                 'over' => [
                     'title' => 'The tournament is over',
