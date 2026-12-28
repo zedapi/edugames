@@ -281,7 +281,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
     'screens' => [
         'entry' => [
             'title' => 'Tira y afloja en línea',
-            'subtitle' => 'Dos jugadores responden preguntas en dos dispositivos y cada acierto tira de la cuerda.',
+            'subtitle' => 'Dos jugadores, dos pantallas. Cada acierto tira de la cuerda.',
             'new_title' => 'Crear una partida nueva',
             'new_text' => 'Elige las preguntas, recibe un código de 6 cifras e invita a tu rival. Si estás solo, juega contra un bot.',
             'create' => 'Crear partida',
@@ -289,8 +289,9 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'code_title' => 'Entrar con un código',
             'code_text' => 'Escribe el código de 6 cifras que aparece en la pantalla de tu rival.',
             'code_label' => 'Código del juego',
-            'join' => 'Entrar en la partida',
+            'join' => 'Entrar',
             'scan' => 'Escanear un código QR',
+            'scan_short' => 'Código QR',
             'open_room' => 'Tienes una partida abierta: :code',
             'open_return' => 'Volver',
             'open_close' => 'Cerrar',

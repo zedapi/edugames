@@ -70,8 +70,8 @@ for (const [width, height] of SIZES) {
     });
 }
 
-test('@turn keeps the code field and both main buttons above the cookie notice on a phone', async ({ browser }) => {
-    for (const locale of ['uz', 'de']) {
+test('@turn keeps the children, the code field and both main buttons above the cookie notice on a phone', async ({ browser }) => {
+    for (const locale of ['uz', 'ru', 'en', 'de', 'es']) {
         const { page, context } = await open(browser, { size: [390, 844], locale });
         await page.evaluate(() => localStorage.removeItem('edugames:cookie-consent'));
         await page.reload();
@@ -81,8 +81,31 @@ test('@turn keeps the code field and both main buttons above the cookie notice o
             const at = await boxes(page);
             const top = (await notice.boundingBox()).y;
 
-            return Math.max(at.field.bottom, at.join.bottom, at.create.bottom) - top;
-        }).toBeLessThanOrEqual(0);
+            return Math.max(at.field.bottom, at.join.bottom, at.art.bottom, at.create.bottom) - top;
+        }, locale).toBeLessThanOrEqual(0);
+
+        const shown = await page.evaluate(() => {
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+            const subtitle = document.querySelector('.og-entry .dashboard-page-subtitle');
+            const art = box('.og-panel__art');
+            const children = box('.og-panel__art [data-frame="scene"]');
+            const join = box('[data-code-form] [type="submit"]');
+            const scan = box('[data-scan-open]');
+
+            return {
+                lines: Math.round(subtitle.getBoundingClientRect().height / parseFloat(getComputedStyle(subtitle).lineHeight)),
+                band: art.height,
+                whole: children.top >= art.top && children.bottom <= art.bottom && children.left >= art.left && children.right <= art.right,
+                first: art.bottom <= box('#onlineNewTitle').top,
+                oneRow: join.top === scan.top && join.height >= 48 && scan.height >= 48 && join.width > scan.width,
+            };
+        });
+
+        expect(shown.lines, locale).toBeLessThanOrEqual(2);
+        expect(shown.band, locale).toBeGreaterThanOrEqual(90);
+        expect(shown.band, locale).toBeLessThanOrEqual(110);
+        expect(shown, locale).toMatchObject({ whole: true, first: true, oneRow: true });
+        await expect(page.locator('[data-scan-open]')).toHaveAccessibleName(await page.locator('#onlineScanTitle').textContent());
         await context.close();
     }
 });

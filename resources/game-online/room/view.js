@@ -255,7 +255,11 @@ export function createRoomApp({
             }
             if (state.mySide) {
                 const answer = await giveUpSeat();
-                if (!answer.ok && state.status !== "finished") {
+                if (!answer.ok && UNREACHED.includes(answer.error_code)) {
+                    if (inMatch(state)) {
+                        openRoom.clear(state.code);
+                    }
+                } else if (!answer.ok && state.status !== "finished") {
                     guard.stay();
                     return refuse(answer);
                 }
