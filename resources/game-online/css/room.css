@@ -1,0 +1,46 @@
+#online-game {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100svh;
+}
+
+#online-game:fullscreen {
+    overflow: auto;
+    background: var(--color-gray-50);
+}
+
+.dark #online-game:fullscreen {
+    background: var(--color-gray-900);
+}
+
+#online-game > [data-view] {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.og-note {
+    position: fixed;
+    top: var(--og-bar, 4rem);
+    left: 50%;
+    z-index: 100110;
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.625rem 1rem;
+    border-radius: var(--radius-control);
+    background: var(--color-gray-900);
+    color: var(--color-white);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    text-align: center;
+    transform: translate(-50%, -50%);
+    box-shadow: var(--shadow-theme-lg);
+}
+
+.dark .og-note {
+    background: var(--color-gray-100);
+    color: var(--color-gray-900);
+}

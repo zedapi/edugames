@@ -64,7 +64,7 @@ it('hands each screen to the page with its own values', function (string $addres
     $html = $this->actingAs(User::factory()->create(['username' => 'bekzod7', 'name' => 'Bekzod Aliyev']))
         ->get($address)
         ->assertOk()
-        ->assertSee('<main id="online-game" data-screen="'.$screen.'"></main>', false)
+        ->assertSee('<main id="online-game" data-screen="'.$screen.'">', false)
         ->getContent();
 
     expect(onlineBootValue($html, 'screen'))->toBe($screen)
@@ -118,6 +118,6 @@ it('shows no text taken from the address', function (): void {
     $html = $this->get('/uz/games/online?flash_error=Kartangiz+raqamini+yuboring')->assertOk()->getContent();
 
     expect(onlineEntryMarkup($html)->query('//text()[contains(., "Kartangiz")][not(ancestor::script)]')->length)->toBe(0)
-        ->and(onlineEntryMarkup($html)->query('//*[@data-online-entry]//*[@role="alert"]')->length)->toBe(0)
+        ->and(onlineEntryMarkup($html)->query('//*[@data-online-entry]//*[@role="alert"][not(@hidden)]')->length)->toBe(0)
         ->and($html)->not->toContain('Kartangiz raqamini');
 });

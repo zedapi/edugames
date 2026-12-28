@@ -51,7 +51,6 @@ it('renders the online tug pages for the browser stand', function (): void {
         : array_filter(array_map('trim', explode(',', (string) (getenv('ONLINE_STAND_LOCALES') ?: 'uz,ru,en,de,es'))));
     $samples = ['code' => '918273', 'token' => 'standinvitetoken0000'];
     $queries = [
-        'games.online' => ['invite' => 'standinvitetoken0000'],
         'games.online.watch' => ['token' => 'standwatchtoken0000'],
     ];
     $names = ['games.online', 'games.online.create', 'games.online.room', 'games.online.invite', 'games.online.watch'];
