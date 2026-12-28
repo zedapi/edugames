@@ -131,6 +131,11 @@ class LessonCatalog
         return $this->enabled() && $this->publishedCount() >= self::SECTION_FROM;
     }
 
+    public function atSectionMinimum(): bool
+    {
+        return $this->enabled() && $this->countPublished() === self::SECTION_FROM;
+    }
+
     private function countPublished(): int
     {
         return Lesson::query()->forLanguage(self::LANGUAGE)->published()->count();

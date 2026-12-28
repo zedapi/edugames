@@ -45,6 +45,7 @@ return [
         ],
         'content' => [
             'title' => 'Materiallar, kutubxona va video',
+            'title_without_videos' => 'Materiallar va kutubxona',
             'items' => [
                 'materials' => [
                     'question' => 'Qanday materiallar tayyorlash mumkin?',

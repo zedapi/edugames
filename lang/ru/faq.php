@@ -45,6 +45,7 @@ return [
         ],
         'content' => [
             'title' => 'Материалы, библиотека и видео',
+            'title_without_videos' => 'Материалы и библиотека',
             'items' => [
                 'materials' => [
                     'question' => 'Какие материалы можно создать?',

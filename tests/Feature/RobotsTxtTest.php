@@ -76,7 +76,7 @@ function robotsSamplePath(string $uri): string
 it('blocks every registered game endpoint that ends in a JS-only suffix', function (): void {
     $endpoints = collect(app('router')->getRoutes()->getRoutes())
         ->map(fn (Route $route): string => robotsSamplePath($route->uri()))
-        ->filter(fn (string $path): bool => preg_match('#/(play-token|results|rounds|restart|check)$#', $path) === 1)
+        ->filter(fn (string $path): bool => preg_match('#/(play-token|results|rounds|restart|check)$|^/x/lessons/x/(event|rating)$#', $path) === 1)
         ->values();
 
     expect($endpoints)->not->toBeEmpty();
@@ -104,6 +104,10 @@ it('keeps question feeds, pages and look-alike slugs crawlable', function (strin
     '/uz/games/tug-of-war',
     '/uz/blog/check-your-english',
     '/en/videos/results-of-the-quiz',
+    '/uz/lessons/qoldiqli-bolish',
+    '/uz/lessons/event',
+    '/uz/lessons/rating',
+    '/uz/blog/event',
     '/uz/library/rounds-and-squares',
     '/uz',
 ]);

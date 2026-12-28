@@ -116,6 +116,7 @@ return [
             'publish_body' => 'Everybody will see the lesson on the site. Look through it to the end first.',
             'withdraw_title' => 'Withdraw this lesson?',
             'withdraw_body' => 'The lesson ":title" will no longer be shown on the site. You can publish it again later.',
+            'withdraw_closes_section' => 'Fewer than three lessons will stay open: the section also leaves the menu, the site search and Google.',
         ],
         'notifications' => [
             'published' => 'The lesson is published',

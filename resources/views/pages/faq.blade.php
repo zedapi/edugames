@@ -22,16 +22,20 @@
         return $rows;
     };
 
+    $hasVideos = \App\Support\VideoLessonSupport::hasPublished();
+
     $groups = [
         ['key' => 'platform', 'icon' => 'info', 'items' => $normalize(trans('home.faq.items'))],
         ['key' => 'games', 'icon' => 'game', 'items' => $normalize(trans('games.hub_faq.items'))],
         ['key' => 'account', 'icon' => 'lock', 'items' => $normalize(trans('faq.sections.account.items'))],
-        ['key' => 'content', 'icon' => 'sparkles', 'items' => $normalize(trans('faq.sections.content.items'))],
+        ['key' => 'content', 'icon' => 'sparkles', 'items' => $normalize(\Illuminate\Support\Arr::except((array) trans('faq.sections.content.items'), $hasVideos ? [] : ['videos']))],
         ['key' => 'billing', 'icon' => 'credit-card', 'items' => $normalize(trans('faq.sections.billing.items'))],
         ['key' => 'support', 'icon' => 'support', 'items' => $normalize(trans('faq.sections.support.items'))],
     ];
 
     $groups = array_values(array_filter($groups, static fn (array $group): bool => $group['items'] !== []));
+
+    $groupTitle = static fn (string $key): string => (string) __('faq.sections.'.$key.($key === 'content' && ! $hasVideos ? '.title_without_videos' : '.title'));
 
     $allItems = [];
 
@@ -83,7 +87,7 @@
             <nav aria-label="{{ __('faq.title') }}" class="mt-6 flex flex-wrap gap-2">
                 @foreach ($groups as $group)
                     <a href="#faq-{{ $group['key'] }}" class="inline-flex min-h-9 items-center rounded-full border border-gray-200 bg-gray-50 px-3.5 text-xs font-medium text-gray-700 transition hover:border-brand-200 hover:text-brand-700 dark:border-gray-800 dark:bg-white/[0.04] dark:text-gray-300 dark:hover:text-brand-200 sm:text-sm">
-                        {{ __('faq.sections.'.$group['key'].'.title') }}
+                        {{ $groupTitle($group['key']) }}
                     </a>
                 @endforeach
             </nav>
@@ -97,7 +101,7 @@
                             <span class="dashboard-page-icon">
                                 <x-menu.icon name="{{ $group['icon'] }}" class="h-6 w-6" aria-hidden="true" />
                             </span>
-                            <h2 id="faq-{{ $group['key'] }}-title" class="min-w-0 dashboard-page-title">{{ __('faq.sections.'.$group['key'].'.title') }}</h2>
+                            <h2 id="faq-{{ $group['key'] }}-title" class="min-w-0 dashboard-page-title">{{ $groupTitle($group['key']) }}</h2>
                         </div>
                     </div>
                 </div>

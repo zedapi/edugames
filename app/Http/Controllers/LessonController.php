@@ -79,7 +79,7 @@ class LessonController extends Controller
 
         $response = response()->view('pages.lessons.show', [
             'title' => $title,
-            'seo' => $this->seo($lesson, $card, $title, ! $catalog->opensSection()),
+            'seo' => $this->seo($lesson, $card, $title, ! $catalog->opensSection(), $card->slides <= $access->openSlides()),
             'lesson' => $lesson,
             'card' => $card,
             'full' => $full,
@@ -179,7 +179,7 @@ class LessonController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function seo(Lesson $lesson, LessonCard $card, string $title, bool $hidden): array
+    private function seo(Lesson $lesson, LessonCard $card, string $title, bool $hidden, bool $free): array
     {
         $address = Localization::configuredAbsoluteUrl($card->url());
         $image = $card->cover() === null ? null : Localization::configuredAbsoluteUrl($card->cover());
@@ -203,7 +203,7 @@ class LessonController extends Controller
                     'educationalLevel' => (string) __('lessons.page.grade', ['number' => $card->grade]),
                     'about' => $card->subjectName,
                     'timeRequired' => 'PT'.$lesson->minutes.'M',
-                    'isAccessibleForFree' => false,
+                    'isAccessibleForFree' => $free,
                     'datePublished' => $lesson->published_at?->toAtomString(),
                     'dateModified' => $lesson->published_at === null ? null : $lesson->updated_at?->toAtomString(),
                     'author' => $publisher,

@@ -230,7 +230,8 @@ class LessonsTable
             ->visible(fn (Lesson $record): bool => $record->status === Lesson::STATUS_PUBLISHED)
             ->requiresConfirmation()
             ->modalHeading(__('admin.lessons.confirm.withdraw_title'))
-            ->modalDescription(fn (Lesson $record): string => __('admin.lessons.confirm.withdraw_body', ['title' => $record->title]))
+            ->modalDescription(fn (Lesson $record): string => __('admin.lessons.confirm.withdraw_body', ['title' => $record->title])
+                .(app(LessonCatalog::class)->atSectionMinimum() ? ' '.__('admin.lessons.confirm.withdraw_closes_section') : ''))
             ->modalSubmitActionLabel(__('admin.lessons.actions.withdraw'))
             ->modalCancelActionLabel(__('admin.actions.cancel'))
             ->action(fn (Lesson $record) => self::attempt(

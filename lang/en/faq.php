@@ -45,6 +45,7 @@ return [
         ],
         'content' => [
             'title' => 'Materials, library and video',
+            'title_without_videos' => 'Materials and library',
             'items' => [
                 'materials' => [
                     'question' => 'What materials can I create?',
