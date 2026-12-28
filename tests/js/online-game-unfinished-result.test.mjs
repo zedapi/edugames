@@ -20,13 +20,6 @@ function node() {
     };
 }
 
-function endedHandlerSource() {
-    const start = source.indexOf('socket.on("game:ended", ') + 'socket.on("game:ended", '.length;
-    const end = source.indexOf('socket.on("room:closed"', start);
-
-    return source.slice(start, source.lastIndexOf(');', end));
-}
-
 function resolverSource() {
     const start = source.indexOf(': function (serverWinner') + 2;
 
@@ -54,6 +47,7 @@ function page({ side = 'host', spectatorMode = false } = {}) {
     };
     const known = {
         els,
+        broadcast: null,
         winnerWindow,
         state: { roomCode: '123456', roomState: null, lastFinishedSignature: '', winnerSide: '', spectatorMode },
         translateText: (text) => text,
@@ -74,7 +68,7 @@ function page({ side = 'host', spectatorMode = false } = {}) {
         known[name] = load(functionSource(source, name));
     }
 
-    return { els, videos, sounds, shown, winnerWindow, state: known.state, scope: known, onEnded: load(endedHandlerSource()), onState: known.handleRoomState };
+    return { els, videos, sounds, shown, winnerWindow, state: known.state, scope: known, onEnded: load(functionSource(source, 'handleGameEnded')), onState: known.handleRoomState };
 }
 
 function room(finishReason, winner) {

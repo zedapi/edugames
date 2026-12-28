@@ -10,6 +10,24 @@ LIVE_ROOT="${LIVE_HOST_ROOT:-}"
 LIVE_CHROMIUM_HOME="/opt/edugames-live"
 LIVE_CHROMIUM_DIR="$LIVE_CHROMIUM_HOME/chromium-$LIVE_CHROMIUM_REVISION"
 LIVE_COMMITTED_UNIT="deploy/systemd/edugames-live.service"
+LIVE_PAGE_HOSTS="cdn.edugames.uz"
+LIVE_CPU_LINES=(CPUQuota=300% CPUQuotaPeriodSec=1s)
+LIVE_CPU_MAX="3000000 1000000"
+LIVE_USER_SOUND_UNITS=(pulseaudio.service pulseaudio.socket)
+LIVE_SOUND_MODULES=(module-null-sink module-native-protocol-unix)
+LIVE_RELEASE_FILES=(
+    node_modules/dotenv/package.json
+    realtime/live-supervisor.cjs
+    realtime/live/supervisor.cjs
+    realtime/lib/live-signing.cjs
+    realtime/live/stage/frame-code.js
+    realtime/live/stage/room-strip.js
+    realtime/live/waiting/en.png
+    realtime/live/waiting/uz.png
+    realtime/live/waiting/ru.png
+    realtime/live/waiting/de.png
+    realtime/live/waiting/es.png
+)
 
 live_site() {
     case "$1" in
@@ -20,6 +38,7 @@ live_site() {
             LIVE_APP_URL="https://edugames.uz"
             LIVE_STAGE_PORT=3400
             LIVE_CONTROL_PORT=3401
+            LIVE_GAME_PORT=3100
             LIVE_DISPLAY=":97"
             ;;
         lara.edugames.uz)
@@ -29,6 +48,7 @@ live_site() {
             LIVE_APP_URL="https://lara.edugames.uz"
             LIVE_STAGE_PORT=3410
             LIVE_CONTROL_PORT=3411
+            LIVE_GAME_PORT=3110
             LIVE_DISPLAY=":98"
             ;;
         *) return 1 ;;
@@ -51,6 +71,13 @@ live_render_unit() {
         -e 's|edugames.uz (production)|lara.edugames.uz (staging)|' "$1" | sed '/./,$!d'
 }
 
+live_missing_cpu_lines() {
+    local line
+    for line in "${LIVE_CPU_LINES[@]}"; do
+        [ "$(grep "^${line%%=*}=" "$1" 2>/dev/null)" = "$line" ] || echo "$line"
+    done
+}
+
 live_managed_env() {
     cat <<ENV
 LIVE_APP_URL=$LIVE_APP_URL
@@ -58,13 +85,15 @@ LIVE_STAGE_PORT=$LIVE_STAGE_PORT
 LIVE_CONTROL_PORT=$LIVE_CONTROL_PORT
 LIVE_DISPLAY=$LIVE_DISPLAY
 LIVE_CHROMIUM_PATH=$LIVE_CHROMIUM_DIR/chrome
+LIVE_GAME_PORT=$LIVE_GAME_PORT
+LIVE_PAGE_HOSTS=$LIVE_PAGE_HOSTS
 ENV
 }
 
 live_foreign_lines() {
     awk '
         /^[[:space:]]*(#|$)/ { next }
-        /^LIVE_(BROADCAST_SECRET|APP_URL|STAGE_PORT|CONTROL_PORT|DISPLAY|CHROMIUM_PATH)=/ { next }
+        /^LIVE_(BROADCAST_SECRET|APP_URL|STAGE_PORT|CONTROL_PORT|DISPLAY|CHROMIUM_PATH|GAME_PORT|PAGE_HOSTS)=/ { next }
         match($0, /^[A-Z][A-Z0-9_]*=/) { print substr($0, 1, RLENGTH - 1); next }
         { print "line " NR }
     ' "$1"
@@ -105,6 +134,23 @@ live_tree_sha256() {
 
 live_unsafe_entries() {
     find "$1" \( -type l -o ! -user root -o -perm /022 -o -perm /6000 -o ! -type f ! -type d \) -print
+}
+
+live_missing_tools() {
+    local tool module
+    for tool in "$@"; do
+        command -v "$tool" >/dev/null 2>&1 || echo "$tool"
+    done
+    for module in "${LIVE_SOUND_MODULES[@]}"; do
+        compgen -G "$LIVE_ROOT/usr/lib/pulse-*/modules/$module.so" >/dev/null || echo "$module"
+    done
+}
+
+live_user_sound_off() {
+    local unit
+    for unit in "${LIVE_USER_SOUND_UNITS[@]}"; do
+        [ "$(systemctl --global is-enabled "$unit" 2>/dev/null)" = masked ] || return 1
+    done
 }
 
 live_missing_libraries() {

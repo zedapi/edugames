@@ -66,3 +66,13 @@ test("a report answers with its status", async () => {
   assert.equal(await client.report({ phase: "idle" }), 409);
   assert.equal(requests[0].body, '{"phase":"idle"}');
 });
+
+test("a room is read with its known fields and a broken one is no good answer", async () => {
+  const room = { choice: 2, mark: "a".repeat(32), people: "b".repeat(32), caption: "7-A" };
+  const read = (value, source = "room") => answering(200, { ...DESIRED, session: { ...SESSION, source, room: value } }).client.desired();
+  assert.deepEqual((await read({ ...room, pin: "123456" })).session.room, room);
+  assert.deepEqual((await read({ choice: 0 })).session.room, { choice: 0, mark: null, people: null, caption: null });
+  assert.equal("room" in (await read(room, "demo")).session, false);
+  const wrong = [null, undefined, {}, { ...room, choice: -1 }, { ...room, mark: null }, { ...room, people: "x" }, { ...room, caption: "x".repeat(61) }];
+  for (const value of wrong) await assert.rejects(read(value), /malformed/, JSON.stringify(value));
+});

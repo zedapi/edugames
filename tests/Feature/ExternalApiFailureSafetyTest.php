@@ -43,6 +43,8 @@ it('keeps an explicit inventory of application HTTP clients', function (): void 
         'app/Services/Geoip/GeoipDatabaseUpdater.php',
         'app/Services/Library/LibraryBookImporter.php',
         'app/Services/Library/LibraryCoverThumbnailService.php',
+        'app/Services/Live/LiveGameClient.php',
+        'app/Services/Live/LiveSignedCall.php',
         'app/Services/Live/LiveSupervisorClient.php',
         'app/Services/Mail/BrevoTransactionalMailService.php',
         'app/Services/Materials/OpenAiResponseService.php',
@@ -84,7 +86,8 @@ it('rejects raw external failure text outside narrow business-data reads', funct
         'app/Services/Auth/GoogleProfileAvatarService.php' => ['$binary = $response->body();'],
         'app/Services/Geoip/GeoipDatabaseUpdater.php' => ['$expected = strtolower((string) strtok(trim($response->body()'],
         'app/Services/Library/LibraryBookImporter.php' => ['$binary = $response->body();'],
-        'app/Services/Live/LiveSupervisorClient.php' => ['$binary = $response->body();'],
+        'app/Services/Live/LiveSignedCall.php' => ['hash(\'sha256\', $reply->body())'],
+        'app/Services/Live/LiveSupervisorClient.php' => ['$binary = $reply->body();'],
         'app/Console/Commands/SeedPlatformBlogPosts.php' => ['$binary = $response->body();'],
     ];
 

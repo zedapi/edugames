@@ -7,6 +7,7 @@ usage: scripts/install-live-host.sh --site=edugames.uz|lara.edugames.uz [--apply
 
 Prepares this host for the YouTube Live supervisor of one site: the system user,
 the pinned Chromium under /opt/edugames-live, the environment file and the unit.
+It also masks the PulseAudio units of ordinary users: only the service has sound.
 Without --apply it only prints what it would change.
 
   --chromium-from=<dir>  copy Chromium from this directory instead of downloading
@@ -51,19 +52,40 @@ change() {
 
 echo "YouTube Live host for $SITE ($([ "$APPLY" = 1 ] && echo apply || echo 'dry run, nothing is changed'))"
 
-MISSING=""
-for tool in Xvfb ffmpeg curl unzip runuser systemd-notify; do
-    command -v "$tool" >/dev/null 2>&1 || MISSING="$MISSING $tool"
-done
-[ -x "$LIVE_ROOT/usr/local/bin/node" ] || MISSING="$MISSING /usr/local/bin/node"
-[ -z "$MISSING" ] || die "missing on this host:$MISSING (Ubuntu packages: xvfb ffmpeg curl unzip); nothing was changed"
+MISSING="$(live_missing_tools Xvfb ffmpeg curl unzip runuser systemd-notify pulseaudio pactl parec)"
+[ -x "$LIVE_ROOT/usr/local/bin/node" ] || MISSING="$MISSING${MISSING:+$'\n'}/usr/local/bin/node"
+if [ -n "$MISSING" ]; then
+    PACKAGES="$(while IFS= read -r tool; do
+        case "$tool" in
+            Xvfb) echo xvfb ;;
+            ffmpeg|curl|unzip) echo "$tool" ;;
+            pulseaudio|module-*) echo pulseaudio ;;
+            pactl|parec) echo pulseaudio-utils ;;
+        esac
+    done <<< "$MISSING" | sort -u | tr '\n' ' ')"
+    if [ -n "$PACKAGES" ]; then
+        echo "Install the packages by hand, in this order:" >&2
+        [[ "$PACKAGES" != *pulseaudio* ]] || echo "  systemctl --global mask ${LIVE_USER_SOUND_UNITS[*]}" >&2
+        echo "  apt-get install --no-install-recommends ${PACKAGES% }" >&2
+    fi
+    die "missing on this host: ${MISSING//$'\n'/ }; nothing was changed"
+fi
 ENCODERS="$(ffmpeg -hide_banner -encoders 2>/dev/null)"
 for encoder in libx264 aac; do
     grep -qE "^ [A-Z.]+ $encoder " <<< "$ENCODERS" || die "ffmpeg has no $encoder encoder; nothing was changed"
 done
-say ok "Xvfb, ffmpeg with libx264 and aac, node"
+say ok "Xvfb, ffmpeg with libx264 and aac, PulseAudio, node"
 if [ ! -f "$LIVE_ROOT$LIVE_APP_BASE/current/realtime/live-supervisor.cjs" ]; then
     say note "$LIVE_APP_BASE/current carries no live supervisor yet; the unit cannot start before a release that does"
+fi
+
+if live_user_sound_off; then
+    say ok "PulseAudio is masked for ordinary users"
+else
+    if [ "$APPLY" = 1 ]; then
+        systemctl --global mask "${LIVE_USER_SOUND_UNITS[@]}" >/dev/null 2>&1 && live_user_sound_off || die "cannot mask PulseAudio for ordinary users"
+    fi
+    change "mask ${LIVE_USER_SOUND_UNITS[*]} for every ordinary user"
 fi
 
 if getent passwd "$LIVE_USER" >/dev/null; then
@@ -138,6 +160,8 @@ else
 fi
 
 live_render_unit "$REPO_DIR/$LIVE_COMMITTED_UNIT" > "$WORK/unit" || die "cannot render the unit"
+MISSING="$(live_missing_cpu_lines "$WORK/unit")"
+[ -z "$MISSING" ] || die "$LIVE_COMMITTED_UNIT lacks ${MISSING//$'\n'/ }, without which the sound of a broadcast has holes"
 if cmp -s "$WORK/unit" "$LIVE_UNIT_FILE"; then
     say ok "$LIVE_UNIT_FILE"
 else

@@ -4,6 +4,7 @@ import jsQR from "jsqr";
 import { resolveDisplayedWinner } from "./winner-display.js";
 import "../css/materials.css";
 import "./style.css";
+import "./broadcast.css";
 
 window.io = io;
 window.QRCode = QRCode;

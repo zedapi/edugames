@@ -26,7 +26,7 @@ function setup(fields = {}) {
       answer();
     }
   };
-  const command = (changes) => control.applyControl({ session_id: 12, revision: 5, desired: "on", hidden: false, ...changes });
+  const command = (changes) => control.applyControl({ ...session, ...changes });
   return { clock, control, session, answer, pass, command, view: control.view };
 }
 
@@ -58,7 +58,8 @@ test("the same revision may hide but may not show again", () => {
   const rig = setup();
   rig.answer();
   assert.equal(rig.view().mode, "game");
-  assert.equal(rig.command({ hidden: true }), true);
+  rig.answer({ hidden: true });
+  assert.equal(rig.view().mode, "card");
   rig.answer({ hidden: false });
   assert.equal(rig.view().mode, "card");
   assert.equal(rig.command({ revision: 6, hidden: false }), true);
@@ -68,7 +69,7 @@ test("the same revision may hide but may not show again", () => {
 test("a command for another session is refused", () => {
   const rig = setup();
   rig.answer();
-  assert.equal(rig.command({ session_id: 13, revision: 9, desired: "off" }), false);
+  assert.equal(rig.command({ id: 13, revision: 9, desired: "off" }), false);
   assert.equal(rig.view().phase, "starting");
 });
 
@@ -276,7 +277,7 @@ test("the switch turned off, a released session and a replaced one all stop", ()
 
 test("a source this version does not know fails without an encoder", () => {
   const rig = setup();
-  rig.answer({ source: "room" });
+  rig.answer({ source: "film" });
   assert.deepEqual([rig.view().phase, rig.view().reason], ["failed", "source_unsupported"]);
   assert.equal(rig.control.beginEncoder(), null);
 });
@@ -333,4 +334,67 @@ test("a first picture that comes after a stop does not bring the session back to
   rig.command({ revision: 6, desired: "off" });
   rig.control.encoderLive(ticket);
   assert.deepEqual([rig.view().phase, rig.view().firstFrameAt], ["stopping", null]);
+});
+
+const ROOM = { choice: 1, mark: "a".repeat(32), people: "b".repeat(32), caption: null };
+
+test("a room is shown as a room and every part of an order counts", () => {
+  const rig = setup({ source: "room", room: ROOM });
+  rig.answer();
+  assert.deepEqual([rig.view().mode, rig.view().source, rig.view().room], ["room", "room", ROOM]);
+  assert.equal(rig.command(), true);
+  const others = [
+    { hidden: true },
+    { desired: "off" },
+    { locale: "en" },
+    { source: "demo" },
+    { room: { ...ROOM, choice: 2 } },
+    { room: { ...ROOM, mark: "c".repeat(32) } },
+    { room: { ...ROOM, people: "c".repeat(32) } },
+    { room: { ...ROOM, caption: "Final" } },
+  ];
+  others.forEach((changes) => assert.equal(rig.command(changes), false, JSON.stringify(changes)));
+  assert.deepEqual([rig.view().mode, rig.view().room, rig.view().locale], ["room", ROOM, "uz"]);
+  assert.equal(rig.command({ revision: 6, room: { ...ROOM, choice: 2 } }), true);
+  assert.equal(rig.view().room.choice, 2);
+  rig.answer();
+  assert.equal(rig.view().room.choice, 2);
+});
+
+test("a command first and the poll with the same order after it change nothing twice", () => {
+  const rig = setup({ source: "room", room: ROOM });
+  rig.answer();
+  const next = { revision: 6, room: { ...ROOM, choice: 2 } };
+  assert.equal(rig.command(next), true);
+  rig.answer(next);
+  assert.equal(rig.command(next), true);
+  assert.deepEqual([rig.view().revision, rig.view().room.choice], [6, 2]);
+});
+
+test("a session never changes its kind", () => {
+  const rig = setup();
+  rig.answer();
+  assert.equal(rig.command({ revision: 6, source: "room", room: ROOM }), false);
+  rig.answer({ revision: 7, source: "room", room: ROOM });
+  assert.deepEqual([rig.view().mode, rig.view().revision], ["game", 5]);
+  rig.clock.pass(5000);
+  assert.equal(rig.view().mode, "card");
+});
+
+test("a stopped room shows the card for five seconds and has no end scene", () => {
+  const rig = setup({ source: "room", room: ROOM });
+  live(rig);
+  rig.command({ revision: 6, desired: "off" });
+  assert.deepEqual([rig.view().mode, rig.view().close], ["card", false]);
+  rig.clock.pass(4999);
+  assert.equal(rig.view().close, false);
+  rig.clock.pass(1);
+  assert.equal(rig.view().close, true);
+});
+
+test("a room without an answer for five seconds is the card", () => {
+  const rig = setup({ source: "room", room: ROOM });
+  rig.answer();
+  rig.clock.pass(5000);
+  assert.equal(rig.view().mode, "card");
 });

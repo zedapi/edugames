@@ -8,8 +8,18 @@ function isWholeNumber(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-function readSession(session) {
-  if (session === null) return null;
+const CODE = /^[0-9a-f]{32}$/;
+const MAX_CAPTION = 60;
+
+function readRoom(room) {
+  const { choice, mark = null, people = null, caption = null } = room || {};
+  const chosen = typeof mark === "string" && typeof people === "string" && CODE.test(mark) && CODE.test(people);
+  const text = caption === null || (typeof caption === "string" && Array.from(caption).length <= MAX_CAPTION);
+  if (!isWholeNumber(choice) || !text || !(chosen || (mark === null && people === null))) throw new Error("malformed");
+  return { choice, mark, people, caption };
+}
+
+function readOrder(session) {
   const valid =
     session &&
     typeof session === "object" &&
@@ -18,11 +28,18 @@ function readSession(session) {
     (session.desired === "on" || session.desired === "off") &&
     typeof session.hidden === "boolean" &&
     typeof session.source === "string" &&
-    LOCALES.includes(session.locale) &&
-    isWholeNumber(session.ends_at);
+    LOCALES.includes(session.locale);
   if (!valid) throw new Error("malformed");
-  const { id, revision, desired, hidden, source, locale, ends_at } = session;
-  return { id, revision, desired, hidden, source, locale, ends_at };
+  const { id, revision, desired, hidden, source, locale } = session;
+  const order = { id, revision, desired, hidden, source, locale };
+  return source === "room" ? { ...order, room: readRoom(session.room) } : order;
+}
+
+function readSession(session) {
+  if (session === null) return null;
+  const order = readOrder(session);
+  if (!isWholeNumber(session.ends_at)) throw new Error("malformed");
+  return { ...order, ends_at: session.ends_at };
 }
 
 function readDesired(body) {
@@ -88,4 +105,4 @@ function createLaravelClient(options) {
   };
 }
 
-module.exports = { LOCALES, isWholeNumber, createLaravelClient };
+module.exports = { LOCALES, readOrder, createLaravelClient };

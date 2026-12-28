@@ -2,17 +2,24 @@ export const COMMAND_LIMIT_MS = 5000;
 export const REFRESH_LIMIT_MS = 8000;
 export const REFRESH_SLACK_MS = 6000;
 
-const HEADER_ACTIONS = ['start', 'hide', 'resume', 'stop'];
+const CONFIRMED_ACTIONS = { start: 'start', hide: 'hide', resume: 'resume', stop: 'stop', putOnAir: 'put_on_air' };
+const DIRECT_ACTIONS = { hide: 'hide', takeOffAir: 'take_off_air' };
+const METHODS = { saveChannel: 'save_channel', saveCaption: 'save_caption' };
 
 export function commandOf(calls, mountedAction = null) {
     for (const { name, params = [] } of calls) {
-        if (name === 'saveChannel') return 'save_channel';
-        if (name === 'mountAction' && params[0] === 'hide') return 'hide';
-        if (name === 'callMountedAction' && HEADER_ACTIONS.includes(mountedAction)) return mountedAction;
+        const command = {
+            mountAction: DIRECT_ACTIONS[params[0]],
+            callMountedAction: CONFIRMED_ACTIONS[mountedAction],
+        }[name] ?? METHODS[name];
+
+        if (command) return command;
     }
 
     return null;
 }
+
+export const cleanCaption = (text) => (text ?? '').replace(/[\p{C}\s]+/gu, ' ').trim();
 
 export function isPress(calls) {
     return calls.some(({ name }) => name !== '$refresh');
@@ -34,6 +41,12 @@ export function isCarriedOut(command, before, after) {
             return !after.on || !after.hidden;
         case 'stop':
             return !after.on;
+        case 'put_on_air':
+            return !after.on || (after.match && after.choice !== before.choice);
+        case 'take_off_air':
+            return !after.on || !after.match;
+        case 'save_caption':
+            return !after.on || after.caption === before.sentCaption;
         case 'save_channel':
             return after.channel !== before.channel;
         default:
@@ -62,8 +75,8 @@ export function createLiveConnection({ view, facts, refreshEvery, now = () => Da
     }
 
     return {
-        sent(request, command = null, press = command !== null) {
-            pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: facts() });
+        sent(request, command = null, press = command !== null, sentCaption = '') {
+            pending.set(request, { command, limit: press ? COMMAND_LIMIT_MS : REFRESH_LIMIT_MS, at: now(), before: { ...facts(), sentCaption } });
         },
         failed(request, status = null) {
             lose(take(request), problemOf(status));

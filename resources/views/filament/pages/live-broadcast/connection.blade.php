@@ -6,7 +6,11 @@
             'resume' => __('admin.live_broadcast.actions.resume'),
             'stop' => __('admin.live_broadcast.actions.stop'),
             'save_channel' => __('admin.live_broadcast.actions.save_channel'),
+            'put_on_air' => __('admin.live_broadcast.actions.put_on_air'),
+            'take_off_air' => __('admin.live_broadcast.actions.take_off_air'),
+            'save_caption' => __('admin.live_broadcast.actions.save_caption'),
         ],
+        'about_match' => ['put_on_air', 'take_off_air'],
         'outdated' => __('admin.live_broadcast.connection.outdated'),
         'unsent' => __('admin.live_broadcast.connection.unsent'),
         'undone' => __('admin.live_broadcast.connection.undone'),
@@ -34,6 +38,7 @@
                 <p class="admin-live-alert__title" x-show="link.problem === 'expired'">{{ __('admin.live_broadcast.connection.expired_title') }}</p>
                 <p class="admin-live-alert__title" x-show="link.problem === 'error'">{{ __('admin.live_broadcast.connection.error_title') }}</p>
                 <p x-text="link.unsent.length > 0 ? texts.unsent.replace(':action', names(link.unsent)) : texts.outdated"></p>
+                <p x-show="link.unsent.some((command) => texts.about_match.includes(command))">{{ __('admin.live_broadcast.connection.match_unknown') }}</p>
                 <p class="admin-live-alert__links">
                     <a class="admin-live-link" href="{{ \App\Filament\Pages\LiveBroadcast::STUDIO_URL }}" target="_blank" rel="noopener noreferrer">{{ __('admin.live_broadcast.studio.check') }}</a>
                     <button type="button" class="admin-live-link" x-show="link.problem !== 'lost'" x-on:click="link.reload()">{{ __('admin.live_broadcast.connection.reload') }}</button>

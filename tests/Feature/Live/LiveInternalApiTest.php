@@ -72,6 +72,7 @@ it('answers the desired state in the contract shape', function (): void {
                 'source' => 'demo',
                 'locale' => 'uz',
                 'ends_at' => now()->addMinutes(30)->getTimestampMs(),
+                'room' => null,
             ],
         ]);
 
@@ -272,7 +273,8 @@ it('takes every report body the supervisor really sends', function (): void {
         'ended' => ['state' => 'ended', 'viewers' => 'nothing', 'first_frame' => $bodies['live']['first_frame_at'], 'active' => false],
         'failed' => ['state' => 'failed', 'viewers' => 'nothing', 'first_frame' => null, 'active' => false],
     ];
-    expect(array_keys($bodies))->toEqualCanonicalizing(['idle', ...array_keys($expected)]);
+    $rooms = ['on_air' => 'game', 'waiting' => 'waiting'];
+    expect(array_keys($bodies))->toEqualCanonicalizing(['idle', ...array_keys($expected), ...array_keys($rooms)]);
 
     foreach ($expected as $name => $want) {
         $name === 'stopping' && app(LiveBroadcastService::class)->stop(liveAdmin());
@@ -291,7 +293,21 @@ it('takes every report body the supervisor really sends', function (): void {
             ->and($fresh->encoder)->toEqual($bodies[$name]['encoder'])
             ->and($fresh->first_frame_at?->getTimestampMs())->toBe($want['first_frame'], $name)
             ->and($fresh->state())->toBe($want['state'], $name)
-            ->and($fresh->viewersSee())->toBe($want['viewers'], $name);
+            ->and($fresh->viewersSee())->toBe($want['viewers'], $name)
+            ->and($fresh->room_state)->toBeNull($name);
+    }
+
+    $session = liveRoomSession();
+    $session->forceFill(['room_choice' => $bodies['on_air']['room']['choice']])->save();
+
+    foreach ($rooms as $name => $viewers) {
+        $post($name, ['session_id' => $session->id]);
+
+        $fresh = $session->fresh();
+        expect($fresh->room_state)->toBe($bodies[$name]['room']['state'], $name)
+            ->and($fresh->shown)->toBe($bodies[$name]['shown'], $name)
+            ->and($fresh->viewersSee())->toBe($viewers, $name)
+            ->and($fresh->state())->toBe('on_air', $name);
     }
 });
 

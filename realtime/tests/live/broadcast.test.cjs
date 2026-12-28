@@ -18,6 +18,9 @@ const { createClock, gameFrame, settle } = require("./support/fakes.cjs");
 
 const KEY = "fixture-key-0000-1111";
 const CARD = Buffer.alloc(FRAME_BYTES, 1);
+const WAITING = { uz: Buffer.alloc(FRAME_BYTES, 2) };
+
+const command = (fields) => ({ id: 12, revision: 2, desired: "on", hidden: false, source: "demo", locale: "uz", ...fields });
 
 function setup(options = {}) {
   const clock = createClock();
@@ -55,6 +58,16 @@ function setup(options = {}) {
   const sent = [];
   const lines = [];
   const rig = { stuck: false, wanted: null, want: (value) => (rig.wanted = value), step() {}, generation: () => 1, idle: () => true };
+  const room = {
+    order: null,
+    busy: false,
+    state: "opening",
+    want: (order) => (room.order = order),
+    step() {},
+    generation: () => 7,
+    report: () => room.order && { choice: room.order.choice, state: room.state },
+    idle: () => !room.busy,
+  };
   const control = createSessionControl(clock);
   const pool = createFramePool(5);
   const log = createLog({ now: clock.now, write: (line) => lines.push(line) });
@@ -62,6 +75,8 @@ function setup(options = {}) {
   const pump = createFramePump({
     pool,
     card: CARD,
+    waiting: WAITING,
+    sound: options.sound && { take: () => Buffer.alloc(5880), skip() {}, fresh: () => true },
     now: clock.now,
     mono: clock.mono,
     view: () => broadcast.view(),
@@ -78,6 +93,8 @@ function setup(options = {}) {
     now: clock.now,
     pump,
     rig,
+    room,
+    launches: () => 7,
     forgetPreview() {},
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     startEncoder: (wiring) => {
@@ -86,8 +103,9 @@ function setup(options = {}) {
         finished: false,
         start: async () => {},
         write: (bytes, done) => {
-          sent.push(bytes === CARD ? "card" : "game");
-          if (!rig.stuck) done();
+          sent.push(bytes === CARD ? "card" : bytes === WAITING.uz ? "waiting" : "game");
+          if (rig.stuck) rig.release = () => ((rig.stuck = false), done());
+          else done();
         },
         steps: 0,
         step: () => {
@@ -117,7 +135,7 @@ function setup(options = {}) {
       pump.step();
     }
   };
-  return { clock, laravel, encoders, sent, lines, rig, broadcast, run };
+  return { clock, laravel, encoders, sent, lines, rig, room, broadcast, run };
 }
 
 test("a session starts on the card, goes live and forwards the game", async () => {
@@ -140,7 +158,7 @@ test("a late output answer after a stop never reaches an encoder", async () => {
   rig.laravel.output = () => new Promise((resolve) => (answer = resolve));
   await rig.run(200);
   rig.laravel.session = { ...rig.laravel.session, revision: 2, desired: "off" };
-  const stopped = rig.broadcast.control({ session_id: 12, revision: 2, desired: "off", hidden: false });
+  const stopped = rig.broadcast.control(command({ desired: "off" }));
   assert.deepEqual((await stopped).body.shown, "card");
   answer({ url: "rtmps://a.rtmps.youtube.com:443/live2", key: KEY });
   await rig.run(200);
@@ -237,7 +255,7 @@ test("hiding answers after the first card and a restart of the encoder stays hid
   rig.encoders[0].onLive();
   await rig.run(500, {});
   rig.laravel.session = { ...rig.laravel.session, revision: 2, hidden: true };
-  const answer = rig.broadcast.control({ session_id: 12, revision: 2, desired: "on", hidden: true });
+  const answer = rig.broadcast.control(command({ hidden: true }));
   const from = rig.sent.length;
   await rig.run(200, {});
   assert.deepEqual((await answer).body.applied, true);
@@ -252,11 +270,9 @@ test("hiding answers after the first card and a restart of the encoder stays hid
 test("a command that does not apply answers 409", async () => {
   const rig = setup();
   await rig.run(200);
-  const answer = await rig.broadcast.control({ session_id: 99, revision: 2, desired: "off", hidden: false });
+  const answer = await rig.broadcast.control(command({ id: 99, desired: "off" }));
   assert.deepEqual([answer.status, answer.body.applied], [409, false]);
 });
-
-const command = (fields) => ({ session_id: 12, revision: 2, desired: "on", hidden: false, ...fields });
 
 async function onAir(fields) {
   const rig = setup();
@@ -273,7 +289,46 @@ test("a hide that cannot reach the output within its time answers 504 with what 
   await rig.run(100, {});
   const answer = rig.broadcast.control(command({ hidden: true }));
   await rig.run(100, {});
-  assert.deepEqual(await answer, { status: 504, body: { applied: true, shown: "game", applied_at: null } });
+  assert.deepEqual(await answer, { status: 504, body: { version: 2, applied: true, shown: "game", revision: 1, applied_at: null } });
+});
+
+const picture = ({ revision, shown }) => [revision, shown];
+
+test("a report names the revision that was written, not the one that is still under way", async () => {
+  const rig = await onAir();
+  rig.rig.stuck = true;
+  await rig.run(100, {});
+  rig.laravel.session = { ...rig.laravel.session, revision: 3 };
+  await rig.run(4000, {});
+  assert.equal(rig.broadcast.view().revision, 3);
+  assert.deepEqual(picture(rig.laravel.reports.at(-1)), [1, "game"]);
+  rig.rig.release();
+  await rig.run(4000, {});
+  assert.deepEqual(picture(rig.laravel.reports.at(-1)), [3, "game"]);
+});
+
+test("a hide is not confirmed by a card that is older than the game under way", async () => {
+  const rig = await onAir({ hidden: true });
+  rig.laravel.session = { ...rig.laravel.session, revision: 2, hidden: false };
+  await rig.run(1000);
+  rig.rig.stuck = true;
+  await rig.run(200, {});
+  assert.equal(rig.sent.at(-1), "game");
+  rig.laravel.session = { ...rig.laravel.session, revision: 3, hidden: true };
+  await rig.run(4000, {});
+  assert.deepEqual(picture(rig.laravel.reports.at(-1)), [2, "card"]);
+  rig.rig.release();
+  await rig.run(4000, {});
+  assert.deepEqual(picture(rig.laravel.reports.at(-1)), [3, "card"]);
+});
+
+test("a resume is not answered by a game picture of the revision before it", async () => {
+  const rig = await onAir();
+  rig.rig.stuck = true;
+  await rig.run(100, {});
+  const answer = rig.broadcast.control(command({ revision: 3 }));
+  rig.rig.release();
+  assert.deepEqual(await answer, { status: 504, body: { version: 2, applied: true, shown: "card", revision: 3, applied_at: null } });
 });
 
 test("a resume answers 200 with the first game picture and 504 when none comes", async () => {
@@ -285,7 +340,7 @@ test("a resume answers 200 with the first game picture and 504 when none comes",
   const bad = await onAir({ hidden: true });
   const refused = bad.broadcast.control(command());
   await bad.run(200);
-  assert.deepEqual(await refused, { status: 504, body: { applied: true, shown: "card", applied_at: null } });
+  assert.deepEqual(await refused, { status: 504, body: { version: 2, applied: true, shown: "card", revision: 2, applied_at: null } });
 });
 
 test("a resume while Laravel is out of reach answers 504, because the card stays", async () => {
@@ -294,7 +349,7 @@ test("a resume while Laravel is out of reach answers 504, because the card stays
   await rig.run(6000, {});
   const answer = rig.broadcast.control(command());
   await rig.run(200, {});
-  assert.deepEqual(await answer, { status: 504, body: { applied: true, shown: "card", applied_at: null } });
+  assert.deepEqual(await answer, { status: 504, body: { version: 2, applied: true, shown: "card", revision: 2, applied_at: null } });
 });
 
 test("a resume before the encoder runs is applied at once and shows the card", async () => {
@@ -436,10 +491,87 @@ async function reportsOfEveryPhase() {
   rig.laravel.session = { ...session, id: 13 };
   await rig.run(36000);
   reports.failed = last("failed");
-  return reports;
+  return { ...reports, ...(await reportsOfRoom()) };
+}
+
+async function reportsOfRoom() {
+  const rig = setup({ stats: { fps: 30, speed: 0.98, dropped: 2, kbps: 8104 }, sound: true });
+  Object.assign(rig.laravel.session, { source: "room", room: ROOM });
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  rig.room.state = "on_air";
+  await rig.run(3000, roomPaint);
+  const onAir = rig.laravel.reports.at(-1);
+  rig.room.state = "page_lost";
+  await rig.run(4000);
+  return { on_air: onAir, waiting: rig.laravel.reports.at(-1) };
 }
 
 test("the reports of every phase are the ones Laravel is tested with", async () => {
   const shared = path.join(__dirname, "../../../tests/Fixtures/live/reports.json");
   assert.deepEqual(await reportsOfEveryPhase(), JSON.parse(fs.readFileSync(shared, "utf8")));
+});
+
+const ROOM = { choice: 1, mark: "a".repeat(32), people: "b".repeat(32), caption: null };
+const roomPaint = { generation: 7, revision: 1 };
+
+async function roomOnAir() {
+  const rig = setup({ sound: true });
+  Object.assign(rig.laravel.session, { source: "room", room: ROOM });
+  await rig.run(200);
+  rig.encoders[0].onLive();
+  await rig.run(300, roomPaint);
+  assert.equal(rig.sent.at(-1), "game");
+  return rig;
+}
+
+test("a room goes to its own rig, one rig runs at a time, and the report names both", async () => {
+  const rig = await roomOnAir();
+  assert.equal(rig.rig.wanted, false);
+  assert.deepEqual(rig.room.order, { ...ROOM, sessionId: 12, locale: "uz" });
+  await rig.run(2100, roomPaint);
+  const report = rig.laravel.reports.at(-1);
+  assert.deepEqual([report.version, report.shown, report.revision, report.room], [2, "game", 1, { choice: 1, state: "opening" }]);
+
+  const busy = setup();
+  busy.room.busy = true;
+  await busy.run(200);
+  assert.deepEqual([busy.rig.wanted, busy.room.order], [false, null]);
+  busy.room.busy = false;
+  await busy.run(100);
+  assert.equal(busy.rig.wanted, true);
+});
+
+test("a room command answers with the next frame, whatever it shows", async () => {
+  const rig = await roomOnAir();
+  const answer = async (fields, paint) => {
+    const session = { ...rig.laravel.session, ...fields };
+    rig.laravel.session = session;
+    const reply = rig.broadcast.control(session);
+    await rig.run(100, paint);
+    return reply;
+  };
+  const chosen = await answer({ revision: 2, room: { ...ROOM, choice: 2 } }, roomPaint);
+  assert.deepEqual([chosen.status, chosen.body.shown, chosen.body.revision], [200, "waiting", 2]);
+  const same = await rig.broadcast.control({ ...rig.laravel.session, room: { ...ROOM, choice: 5 } });
+  assert.deepEqual([same.status, same.body.applied, same.body.applied_at], [409, false, null]);
+  const hidden = await answer({ revision: 3, hidden: true }, roomPaint);
+  assert.equal(hidden.body.shown, "card");
+  assert.equal(rig.room.order.choice, 2);
+});
+
+test("a stop takes the room away at once and closes after the card", async () => {
+  const rig = await roomOnAir();
+  rig.laravel.session = { ...rig.laravel.session, revision: 2, desired: "off" };
+  await rig.run(1100, roomPaint);
+  assert.deepEqual([rig.room.order, rig.sent.at(-1), rig.encoders[0].finished], [null, "card", false]);
+  await rig.run(5000, roomPaint);
+  assert.equal(rig.encoders[0].finished, true);
+});
+
+test("a lost lease shows the card but leaves the page open", async () => {
+  const rig = await roomOnAir();
+  rig.laravel.down = true;
+  await rig.run(6000, roomPaint);
+  assert.deepEqual([rig.sent.at(-1), rig.room.order.choice], ["card", 1]);
 });

@@ -9,6 +9,8 @@ use App\Services\Live\LiveBroadcastService;
 use App\Services\Live\LiveSupervisorClient;
 use App\Services\Profile\AccountDeletionService;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -133,7 +135,6 @@ it('commits a hide before calling the supervisor and keeps it when the superviso
         $seen = [
             'level' => DB::transactionLevel() - $level,
             'stored' => DB::table('live_sessions')->where('id', $session->id)->value('hidden'),
-            'control' => $request->header('X-Live-Control')[0] ?? null,
             'url' => $request->url(),
             'body' => $request->data(),
         ];
@@ -146,17 +147,25 @@ it('commits a hide before calling the supervisor and keeps it when the superviso
     expect($seen)->toBe([
         'level' => 0,
         'stored' => 1,
-        'control' => hash_hmac('sha256', 'live-control:v1', LIVE_TEST_SECRET),
         'url' => 'http://127.0.0.1:3401/control',
-        'body' => ['session_id' => $session->id, 'revision' => 2, 'desired' => 'on', 'hidden' => true],
+        'body' => ['session' => [
+            'id' => $session->id,
+            'revision' => 2,
+            'desired' => 'on',
+            'hidden' => true,
+            'source' => 'demo',
+            'locale' => 'uz',
+            'ends_at' => $session->fresh()->ends_at->getTimestampMs(),
+            'room' => null,
+        ]],
     ])
         ->and($result->isHidden())->toBeTrue()
         ->and($result->isConfirmed())->toBeFalse();
 });
 
-it('confirms a hide only when the supervisor says the card is shown', function (array $answer, bool $confirmed): void {
+it('confirms a hide only when the supervisor says the card is shown', function (array $answer, bool $confirmed, bool $signed = true): void {
     liveSession();
-    Http::fake(['*' => Http::response($answer)]);
+    Http::fake(['*' => $signed ? liveSigned($answer) : Http::response($answer)]);
 
     expect(liveService()->hide(liveAdmin())->isConfirmed())->toBe($confirmed);
 })->with([
@@ -164,6 +173,8 @@ it('confirms a hide only when the supervisor says the card is shown', function (
     'game' => [['applied' => true, 'shown' => 'game'], false],
     'no picture named' => [['applied' => true], false],
     'not applied' => [['applied' => false, 'shown' => 'card'], false],
+    'another revision' => [['applied' => true, 'shown' => 'card', 'revision' => 1], false],
+    'not signed' => [['applied' => true, 'shown' => 'card', 'revision' => 2], false, false],
 ]);
 
 it('asks for a new confirmation of each hide and each showing', function (): void {
@@ -189,7 +200,7 @@ it('asks for a new confirmation of each hide and each showing', function (): voi
 it('confirms showing the game again only when the supervisor says the game is shown', function (array $answer, int $status, bool $confirmed): void {
     $session = liveSession();
     liveService()->report(liveReport($session));
-    Http::fake(['*' => Http::sequence()->push(['applied' => true, 'shown' => 'card'])->push($answer, $status)]);
+    Http::fake(['*' => liveInTurn(liveSigned(['applied' => true, 'shown' => 'card']), liveSigned($answer, $status))]);
     $admin = liveAdmin();
     liveService()->hide($admin);
 
@@ -392,17 +403,22 @@ it('leaves no audit row for a command that was never saved', function (): void {
         ->and(AdminAuditLog::query()->where('action', 'live.hidden')->exists())->toBeFalse();
 });
 
-it('sends the control port a derived value and never the shared secret', function (): void {
+it('signs every call to the control port anew and never sends the shared secret', function (): void {
     $sent = [];
     Http::fake(function (Request $request) use (&$sent) {
         $sent[] = [
             'line' => $request->method().' '.$request->url(),
-            'control' => $request->header('X-Live-Control'),
+            'nonce' => $request->header('X-Live-Nonce')[0],
+            'signature' => $request->header('X-Live-Signature')[0],
+            'expected' => hash_hmac('sha256', implode("\n", [
+                'req', $request->method(), parse_url($request->url(), PHP_URL_PATH), $request->header('X-Live-Time')[0],
+                $request->header('X-Live-Nonce')[0], hash('sha256', $request->body()),
+            ]), hash_hmac('sha256', 'live-control:v2', LIVE_TEST_SECRET, true)),
             'secret' => $request->hasHeader('X-Live-Secret'),
             'whole' => rawurldecode($request->url()).json_encode($request->headers(), JSON_UNESCAPED_SLASHES).$request->body(),
         ];
 
-        return Http::response(['applied' => true, 'shown' => 'card']);
+        return liveSigned(['applied' => true, 'shown' => 'card'])($request);
     });
     $admin = liveAdmin();
     liveSession();
@@ -418,20 +434,13 @@ it('sends the control port a derived value and never the shared secret', functio
     ]);
 
     foreach ($sent as $request) {
-        expect($request['control'])->toBe([hash_hmac('sha256', 'live-control:v1', LIVE_TEST_SECRET)])
+        expect($request['signature'])->toBe($request['expected'])
+            ->and($request['nonce'])->toMatch('/\A[0-9a-f]{32}\z/')
             ->and($request['secret'])->toBeFalse()
             ->and($request['whole'])->not->toContain(LIVE_TEST_SECRET);
     }
-});
 
-it('derives the control value of the contract', function (): void {
-    config()->set('live.secret', str_repeat('a', 32));
-    Http::fake();
-
-    app(LiveSupervisorClient::class)->preview();
-
-    Http::assertSent(fn (Request $request): bool => $request->header('X-Live-Control')
-        === ['f1ebed030f5336bebeb62026031833654547dd336192a46899777b718605fff7']);
+    expect(array_unique(array_column($sent, 'nonce')))->toHaveCount(4);
 });
 
 it('switches a session off once its time is over', function (): void {
@@ -590,6 +599,13 @@ it('finds the row it locks by the active slot on every path', function (): void 
     $admin = liveAdmin();
     $session = liveSession();
     $reads = [];
+    DB::connection()->setQueryGrammar(new class(DB::connection()) extends SQLiteGrammar
+    {
+        protected function compileLock(Builder $query, $value): string
+        {
+            return $value === true ? '/* for update */' : '';
+        }
+    });
     DB::listen(function (QueryExecuted $query) use (&$reads): void {
         if (DB::transactionLevel() > 1 && str_starts_with($query->sql, 'select * from "live_sessions"')) {
             $reads[] = $query->sql;
@@ -601,7 +617,7 @@ it('finds the row it locks by the active slot on every path', function (): void 
     liveService()->reconcile();
 
     expect($reads)->toHaveCount(4)
-        ->and(array_values(array_unique($reads)))->toBe(['select * from "live_sessions" where "active_slot" = ? limit 1']);
+        ->and(array_values(array_unique($reads)))->toBe(['select * from "live_sessions" where "active_slot" = ? limit 1 /* for update */']);
 });
 
 it('repeats a deadlocked write and counts it once', function (string $write): void {

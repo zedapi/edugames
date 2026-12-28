@@ -7,7 +7,16 @@ const END_WAIT_MS = 1500;
 const RESTART_DELAYS_MS = [2000, 4000, 8000];
 const RESTART_WINDOW_MS = 600000;
 const MAX_RESTARTS = 5;
-const SOURCES = ["demo"];
+const SOURCES = ["demo", "room"];
+const NO_ROOM = { choice: 0, mark: null, people: null, caption: null };
+
+function sameOrder(left, right) {
+  const [one, other] = [left.room || NO_ROOM, right.room || NO_ROOM];
+  return (
+    ["desired", "hidden", "source", "locale"].every((name) => left[name] === right[name]) &&
+    Object.keys(NO_ROOM).every((name) => one[name] === other[name])
+  );
+}
 
 function createSessionControl(options) {
   const { now, mono } = options;
@@ -38,10 +47,12 @@ function createSessionControl(options) {
     current = {
       id: session.id,
       revision: session.revision,
+      order: session,
       desired: session.desired,
       hidden: session.hidden,
       source: session.source,
       locale: session.locale,
+      room: session.room || NO_ROOM,
       endsAt: session.ends_at,
       deadline: mono() + (session.ends_at - now()),
       leaseAt: mono(),
@@ -60,19 +71,22 @@ function createSessionControl(options) {
   }
 
   function merge(command) {
-    if (command.revision < current.revision) return false;
+    if (command.revision < current.revision || command.source !== current.source) return false;
     const newer = command.revision > current.revision;
     current.revision = command.revision;
     current.hidden = newer ? command.hidden : current.hidden || command.hidden;
+    if (newer) {
+      current.order = command;
+      current.locale = command.locale;
+      current.room = command.room || NO_ROOM;
+    }
     if (command.desired === "off") requestStop("stopped");
     return true;
   }
 
   function mergeSession(session) {
-    const newer = session.revision > current.revision;
     if (!merge(session)) return;
     current.leaseAt = mono();
-    if (newer) current.locale = session.locale;
     current.endsAt = Math.min(current.endsAt, session.ends_at);
     current.deadline = Math.min(current.deadline, mono() + (session.ends_at - now()));
   }
@@ -92,12 +106,14 @@ function createSessionControl(options) {
     if (current.phase !== "stopping") return false;
     const elapsed = mono() - current.stop.at;
     if (!current.stop.withEnd || current.hidden) return true;
+    if (current.source === "room") return elapsed >= END_SCENE_MS;
     return elapsed >= END_SCENE_MS || (elapsed >= END_WAIT_MS && !current.stop.endShown);
   }
 
   function mode() {
     if (!current || isFinal() || current.hidden) return "card";
     if (mono() - current.leaseAt >= LEASE_CARD_MS) return "card";
+    if (current.source === "room") return current.phase === "stopping" ? "card" : "room";
     if (current.phase !== "stopping") return "game";
     return current.stop.withEnd ? "end" : "card";
   }
@@ -123,7 +139,8 @@ function createSessionControl(options) {
       tick();
     },
     applyControl(command) {
-      if (!current || isFinal() || command.session_id !== current.id) return false;
+      if (!current || isFinal() || command.id !== current.id) return false;
+      if (command.revision === current.revision) return sameOrder(command, current.order);
       return merge(command) && current.desired === command.desired;
     },
     tick,
@@ -135,6 +152,8 @@ function createSessionControl(options) {
         sessionId: current ? current.id : null,
         revision: current ? current.revision : 0,
         locale: current ? current.locale : null,
+        source: current ? current.source : null,
+        room: current ? current.room : NO_ROOM,
         hidden: Boolean(current && current.hidden),
         phase: current ? current.phase : "idle",
         reason: current ? current.reason : null,

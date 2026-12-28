@@ -402,7 +402,7 @@ describe('the tug of war problem', () => {
 describe('the online tug room question', () => {
     const slice = `function syncRoomUnavailable(els, state) {\n${block(
         'resources/game-online/script.js',
-        '    if (els.questionImageUnavailable) {',
+        '    if (els.questionImageUnavailable) {\n      els.questionImageUnavailable.classList.toggle(',
         '\n    if (els.questionText)',
     )}\n}`;
 

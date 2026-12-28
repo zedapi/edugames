@@ -42,6 +42,7 @@ RuntimeDirectory=edugames-live
 RuntimeDirectoryMode=0700
 
 CPUQuota=300%
+CPUQuotaPeriodSec=1s
 CPUWeight=50
 IOWeight=50
 MemoryMax=3G

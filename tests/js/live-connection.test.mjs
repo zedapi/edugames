@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+    cleanCaption,
     COMMAND_LIMIT_MS,
     commandOf,
     createLiveConnection,
@@ -12,7 +13,7 @@ import {
 } from '../../resources/js/lib/live-connection.js';
 
 const EVERY = 2000;
-const ON_AIR = { on: true, hidden: false, confirmed: true, channel: '10' };
+const ON_AIR = { on: true, hidden: false, confirmed: true, channel: '10', choice: 1, match: true, caption: '' };
 
 function setUp(first = ON_AIR) {
     const world = { at: 1000, facts: first };
@@ -210,6 +211,18 @@ test('knows from the page whether a command was carried out', () => {
         ['resume', hidden, ON_AIR, true],
         ['stop', ON_AIR, ON_AIR, false],
         ['stop', ON_AIR, off, true],
+        ['put_on_air', ON_AIR, ON_AIR, false],
+        ['put_on_air', ON_AIR, { ...ON_AIR, choice: 2 }, true],
+        ['put_on_air', ON_AIR, { ...ON_AIR, choice: 2, match: false }, false],
+        ['put_on_air', ON_AIR, off, true],
+        ['take_off_air', ON_AIR, ON_AIR, false],
+        ['take_off_air', ON_AIR, { ...ON_AIR, choice: 2, match: false }, true],
+        ['take_off_air', ON_AIR, off, true],
+        ['save_caption', ON_AIR, ON_AIR, false],
+        ['save_caption', { ...ON_AIR, sentCaption: 'Final' }, { ...ON_AIR, caption: 'Final' }, true],
+        ['save_caption', { ...ON_AIR, caption: 'Final', sentCaption: 'Final' }, { ...ON_AIR, caption: 'Final' }, true],
+        ['save_caption', { ...ON_AIR, sentCaption: 'Final' }, { ...ON_AIR, caption: 'Yarim final' }, false],
+        ['save_caption', ON_AIR, off, true],
         ['save_channel', off, off, false],
         ['save_channel', off, { ...off, channel: '11' }, true],
     ]) {
@@ -221,9 +234,13 @@ test('reads the command out of the Livewire calls', () => {
     assert.equal(commandOf([{ name: 'mountAction', params: ['hide'] }]), 'hide');
     assert.equal(commandOf([{ name: 'callMountedAction', params: [{}] }], 'stop'), 'stop');
     assert.equal(commandOf([{ name: 'saveChannel', params: ['typed'] }]), 'save_channel');
+    assert.equal(commandOf([{ name: 'callMountedAction', params: [{}] }], 'putOnAir'), 'put_on_air');
+    assert.equal(commandOf([{ name: 'mountAction', params: ['takeOffAir'] }]), 'take_off_air');
+    assert.equal(commandOf([{ name: 'saveCaption', params: [] }]), 'save_caption');
+    assert.equal(commandOf([{ name: 'findMatch', params: ['481516'] }]), null);
     assert.equal(commandOf([{ name: '$refresh' }]), null);
 
-    for (const dialog of ['start', 'resume', 'stop']) {
+    for (const dialog of ['start', 'resume', 'stop', 'putOnAir']) {
         assert.equal(commandOf([{ name: 'mountAction', params: [dialog] }]), null);
     }
 
@@ -231,4 +248,24 @@ test('reads the command out of the Livewire calls', () => {
     assert.equal(isPress([{ name: '$refresh' }]), false);
     assert.equal(isPress([]), false);
     assert.equal(commandOf([{ name: 'unmountAction', params: [] }], 'stop'), null);
+});
+
+test('judges a lost caption by the text that was sent', () => {
+    for (const [stored, sent, after, undone] of [
+        ['Final', ' Final ', 'Final', []],
+        ['', 'Yarim  final', 'Yarim final', []],
+        ['', 'Yarim final', 'Final', ['save_caption']],
+        ['Final', '', 'Final', ['save_caption']],
+    ]) {
+        const { world, view, connection, request } = setUp({ ...ON_AIR, caption: stored });
+        const save = request();
+        connection.sent(save, 'save_caption', true, cleanCaption(sent));
+        connection.failed(save);
+        world.facts = { ...ON_AIR, caption: after };
+        connection.refreshed();
+        assert.deepEqual(view.undone, undone, `${stored} / ${sent} / ${after}`);
+    }
+
+    assert.equal(cleanCaption('Fi\u202Enal\n\u0007'), 'Fi nal');
+    assert.equal(cleanCaption(null), '');
 });
