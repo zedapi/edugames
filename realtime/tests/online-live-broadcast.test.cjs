@@ -248,7 +248,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   assert.equal(live.last("room:state").status, "finished");
   await beats(live);
 
-  assert.equal((await back.ask("room:rematch")).ok, true);
+  assert.equal((await back.ask("room:rematch:offer")).ok, true);
+  assert.equal((await guest.ask("room:rematch:accept")).ok, true);
   await until(() => live.last("room:state").status === "active", "the rematch");
   await win(back);
   await until(() => live.of("game:ended").length === 2, "the second end");

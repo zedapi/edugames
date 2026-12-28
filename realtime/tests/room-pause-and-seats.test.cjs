@@ -89,23 +89,27 @@ async function finishedMatch(harness) {
 
 test("a second rematch request is refused while the first one waits", () =>
   withServer(async (harness) => {
-    const { host } = await finishedMatch(harness);
-    const [first, second] = await Promise.all([
-      host.call("room:rematch", {}),
-      host.call("room:rematch", {}),
-    ]);
-    assert.equal(first.ok, true);
-    assert.equal(second.ok, false);
-    assert.equal(second.error_code, "match_in_progress");
+    const { host, guest } = await finishedMatch(harness);
+    guest.mute();
+    assert.equal((await host.call("room:rematch:offer", {})).ok, true);
+    const first = guest.call("room:rematch:accept", {});
+    const second = await host.call("room:rematch:offer", {});
+    assert.deepEqual([second.ok, second.error_code], [false, "match_in_progress"]);
+    harness.elapse(2000);
+    assert.equal((await first).error_code, "opponent_offline");
   }));
 
 test("a rematch does not start when the guest leaves during the wait", () =>
   withServer(async (harness) => {
-    const { host, guest } = await finishedMatch(harness);
-    const pending = host.call("room:rematch", {});
+    const { host, guest, code } = await finishedMatch(harness);
+    host.mute();
+    assert.equal((await host.call("room:rematch:offer", {})).ok, true);
+    const pending = guest.call("room:rematch:accept", {});
     guest.drop();
+    harness.elapse(2000);
     assert.equal((await pending).ok, false);
-    assert.equal((await stateOf(host)).status, "finished");
+    const last = harness.emitted.filter((entry) => entry.to === code && entry.event === "room:state").at(-1);
+    assert.deepEqual([last.payload.status, last.payload.rematch], ["finished", null]);
   }));
 
 async function withSubjectFetch(run) {

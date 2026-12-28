@@ -48,6 +48,8 @@ const {
   NAME_MIN_LENGTH,
   NAME_MAX_LENGTH,
   ALIVE_MS,
+  GOODBYE_MS,
+  REMATCH_OFFER_MS,
 } = require("./lib/online-match/rules.cjs");
 const { refusal } = require("./lib/online-match/codes.cjs");
 const { buildQuestionPayload } = require("./lib/online-match/payload.cjs");
@@ -390,6 +392,8 @@ const cfg = {
     10,
     300,
   ),
+  pingIntervalMs: toInt(process.env.GAME_ONLINE_PING_INTERVAL_MS, 10000, 5000, 60000),
+  pingTimeoutMs: toInt(process.env.GAME_ONLINE_PING_TIMEOUT_MS, 8000, 4000, 60000),
   resultTtlSeconds: toInt(
     process.env.GAME_ONLINE_RESULT_TTL_SECONDS,
     300,
@@ -689,7 +693,7 @@ function buildFinishedMatchSnapshot(room) {
     startedAt: sqlDateTime(room.startedAt),
     endedAt: sqlDateTime(room.endedAt || Date.now()) || sqlDateTime(Date.now()),
     durationMs: 0,
-    matchesPlayed: toInt(room.completedMatchCount, 0, 0) + 1,
+    matchesPlayed: toInt(room.completedMatchCount, 0, 0),
   };
 
   if (
@@ -760,10 +764,7 @@ function buildRoomSnapshot(room, overrides) {
   };
 }
 
-async function upsertRoomSnapshot(connection, room, overrides) {
-  var snapshot = buildRoomSnapshot(room, overrides);
-  if (!snapshot) return;
-
+async function upsertRoomSnapshot(connection, snapshot) {
   await connection.execute(
     "INSERT INTO online_game_rooms (" +
       "room_code, mode, visibility, subject_id, subject_name, host_user_id, guest_user_id, " +
@@ -819,19 +820,49 @@ async function upsertRoomSnapshot(connection, room, overrides) {
   );
 }
 
-async function persistRoomSnapshot(room, overrides) {
-  if (!room) return;
+const writeChains = new Map();
 
-  var connection = null;
-  try {
-    await assertOnlineStatsTablesReady();
-    connection = await dbPool.getConnection();
-    await upsertRoomSnapshot(connection, room, overrides);
-  } finally {
-    if (connection) {
-      connection.release();
+function queueWrite(code, job) {
+  var run = (writeChains.get(code) || Promise.resolve()).then(job);
+  var tail = run
+    .catch(function () {})
+    .then(function () {
+      if (writeChains.get(code) === tail) writeChains.delete(code);
+    });
+  writeChains.set(code, tail);
+  return run;
+}
+
+async function codeStands(code) {
+  var result = await dbPool.execute("SELECT 1 FROM online_game_rooms WHERE room_code = ? LIMIT 1", [code]);
+  var rows = result && result[0];
+  return !!(rows && rows.length);
+}
+
+async function checkRoomCode(room) {
+  if (!room.codeUnchecked) return;
+  room.codeForeign = await codeStands(room.code);
+  room.codeUnchecked = false;
+}
+
+async function persistRoomSnapshot(room, overrides) {
+  var snapshot = room ? buildRoomSnapshot(room, overrides) : null;
+  if (!snapshot) return;
+
+  return queueWrite(room.code, async function () {
+    var connection = null;
+    try {
+      await assertOnlineStatsTablesReady();
+      await checkRoomCode(room);
+      if (room.codeForeign) return;
+      connection = await dbPool.getConnection();
+      await upsertRoomSnapshot(connection, snapshot);
+    } finally {
+      if (connection) {
+        connection.release();
+      }
     }
-  }
+  });
 }
 
 function buildGameResultPayload(room) {
@@ -897,50 +928,112 @@ function buildGameResultPayload(room) {
   };
 }
 
-async function persistFinishedMatch(room) {
-  if (!room) return;
-  if (room.resultPersisted) return;
-  if (room.status !== "finished") return;
-  if (room.persistPromise) return room.persistPromise;
+const UNSAVED_RESULTS_PATH = path.resolve(__dirname, "..", "storage", "logs", "online-game-unsaved.jsonl");
+const SAVE_RETRY_MS = [5000, 30000];
+const unsavedMatches = new Set();
 
-  var payload = buildGameResultPayload(room);
-  if (!payload) return;
-
-  room.persistPromise = (async function () {
-    var connection = null;
-
-    try {
-      await assertOnlineStatsTablesReady();
-      connection = await dbPool.getConnection();
-      await storeGameResult(connection, payload);
-      room.resultPersisted = true;
-      room.persistRetryCount = 0;
-      room.completedMatchCount = payload.matchesPlayed;
-      room.lastActivityAt = room.endedAt || Date.now();
-    } catch (err) {
-      room.resultPersisted = false;
-      throw err;
-    } finally {
-      room.persistPromise = null;
-      if (connection) {
-        connection.release();
-      }
-    }
-  })();
-
-  return room.persistPromise;
+function newMatch() {
+  return {
+    id: crypto.randomBytes(9).toString("base64url"),
+    room: null,
+    payload: null,
+    saved: false,
+    saving: false,
+    tries: 0,
+    deadLettered: false,
+    retryTimer: null,
+    settle: null,
+    done: null,
+  };
 }
 
-const UNSAVED_RESULTS_PATH = path.resolve(__dirname, "..", "storage", "logs", "online-game-unsaved.jsonl");
+function hasUnsavedMatch(code) {
+  return Array.from(unsavedMatches).some(function (match) {
+    return match.room.code === code;
+  });
+}
 
-function deadLetterMatch(room, reason) {
-  if (!room || room.status !== "finished" || room.resultPersisted === true) return;
-  if (room.deadLetteredEndedAt === room.endedAt) return;
-  var payload = buildGameResultPayload(room);
-  if (!payload) return;
+function saveMatch(room) {
+  var match = room.match;
+  match.room = room;
+  match.payload = buildGameResultPayload(room);
+  if (!match.payload) return;
+
+  match.saving = true;
+  unsavedMatches.add(match);
+  match.done = queueWrite(room.code, function () {
+    return new Promise(function (resolve) {
+      match.settle = resolve;
+      attemptSave(match);
+    });
+  });
+}
+
+function settleMatch(match) {
+  unsavedMatches.delete(match);
+  if (match.retryTimer) clearTimeout(match.retryTimer);
+  match.retryTimer = null;
+  match.saving = false;
+  if (match.settle) match.settle();
+}
+
+async function attemptSave(match) {
+  if (!unsavedMatches.has(match)) {
+    settleMatch(match);
+    return;
+  }
+
+  match.retryTimer = null;
+  match.saving = true;
+  match.tries += 1;
+  var connection = null;
+
+  try {
+    await assertOnlineStatsTablesReady();
+    await checkRoomCode(match.room);
+    if (match.room.codeForeign) {
+      giveUpSaving(match, "code_taken");
+      return;
+    }
+    connection = await dbPool.getConnection();
+    await storeGameResult(connection, match.payload);
+    match.saved = true;
+    settleMatch(match);
+  } catch (err) {
+    logServerError("persist-finished", err);
+    if (!unsavedMatches.has(match)) return;
+    var delayMs = SAVE_RETRY_MS[match.tries - 1];
+    if (delayMs === undefined) {
+      console.error(
+        "[online-game:persist] room=" + match.room.code + " result ABANDONED unsaved after " + match.tries + " tries",
+      );
+      giveUpSaving(match, "abandoned");
+      return;
+    }
+    match.saving = false;
+    match.retryTimer = setTimeout(function () {
+      attemptSave(match);
+    }, delayMs);
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+}
+
+function giveUpSaving(match, reason) {
+  deadLetterMatch(match, reason);
+  settleMatch(match);
+}
+
+function deadLetterMatch(match, reason) {
+  if (match.saved || match.deadLettered) return;
+  var room = match.room;
+  var payload =
+    room.codeForeign || room.codeUnchecked ? Object.assign({}, match.payload, { room: null }) : match.payload;
   try {
     appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payload);
-    room.deadLetteredEndedAt = room.endedAt;
+    match.deadLettered = true;
     console.error(
       "[online-game:unsaved] room=" +
         room.code +
@@ -960,6 +1053,12 @@ function deadLetterMatch(room, reason) {
         String(err && err.message ? err.message : err),
     );
   }
+}
+
+function giveUpAllSaving(reason) {
+  Array.from(unsavedMatches).forEach(function (match) {
+    giveUpSaving(match, reason);
+  });
 }
 
 function normalizeForwardedHeader(value) {
@@ -1059,12 +1158,16 @@ if (cfg.corsOrigins.length > 0) {
 }
 
 function roomsThatHoldARelease() {
-  return new Map(
+  var held = new Map(
     Array.from(rooms).filter(function (entry) {
       var room = entry[1];
       return !(isPreStartRoomStatus(room.status) && !room.players.host.connected);
     }),
   );
+  unsavedMatches.forEach(function (match) {
+    if (!held.has(match.room.code)) held.set(match.room.code, { code: match.room.code, status: "finished" });
+  });
+  return held;
 }
 
 const httpServer = http.createServer(function (req, res) {
@@ -1077,7 +1180,7 @@ const httpServer = http.createServer(function (req, res) {
         ok: true,
         service: "game-online",
         rooms: liveRoomCount(roomsThatHoldARelease(), function (room) {
-          return room.resultPersisted === true || buildFinishedMatchSnapshot(room) === null;
+          return !hasUnsavedMatch(room.code);
         }),
       }),
     );
@@ -1099,8 +1202,8 @@ const io = new Server(httpServer, {
   },
   transports: ["polling", "websocket"],
   allowEIO3: false,
-  pingInterval: 25000,
-  pingTimeout: 20000,
+  pingInterval: cfg.pingIntervalMs,
+  pingTimeout: cfg.pingTimeoutMs,
   maxHttpBufferSize: 64 * 1024,
 });
 
@@ -1507,7 +1610,9 @@ const socketEventRateLimits = {
   "room:join": { max: 10, windowMs: 10000 },
   "room:ready": { max: 20, windowMs: 10000 },
   "room:start": { max: 6, windowMs: 10000 },
-  "room:rematch": { max: 6, windowMs: 10000 },
+  "room:rematch:offer": { max: 6, windowMs: 10000 },
+  "room:rematch:accept": { max: 6, windowMs: 10000 },
+  "room:rematch:decline": { max: 6, windowMs: 10000 },
   "voice:toggle": { max: 20, windowMs: 10000 },
   "voice:signal": { max: 90, windowMs: 10000 },
   "game:answer": { max: 40, windowMs: 10000 },
@@ -2048,14 +2153,6 @@ function getRoomWaitRemainingSec(room, atMs) {
   return Math.ceil(diffMs / 1000);
 }
 
-function formatWaitTimeoutLabel(waitSeconds) {
-  var safeSeconds = toInt(waitSeconds, 900, 1, 86400);
-  if (safeSeconds % 60 === 0) {
-    return String(safeSeconds / 60) + " daqiqa";
-  }
-  return String(safeSeconds) + " soniya";
-}
-
 function isWaitOver(room, atMs) {
   var deadlineAt = Number(room.waitDeadlineAt || 0);
   return isPreStartRoomStatus(room.status) && deadlineAt > 0 && atMs >= deadlineAt;
@@ -2089,12 +2186,8 @@ function closeRoomByWaitTimeout(room) {
   markPreStartClose(liveRoom, CLOSE_WAIT_TIMEOUT);
   delistRoom(liveRoom);
   emitRoomEvent(liveRoom.code, "room:closed", {
-    reason: "waiting-timeout",
-    message:
-      formatWaitTimeoutLabel(roomWaitTimeoutSecondsFor(liveRoom)) +
-      " ichida o'yin boshlanmagani uchun room yopildi.",
+    code: CLOSE_WAIT_TIMEOUT,
     redirectToMain: true,
-    redirectUrl: "/game/online",
     waitTimeoutSec: roomWaitTimeoutSecondsFor(liveRoom),
   });
   destroyRoom(liveRoom.code);
@@ -2378,7 +2471,7 @@ function makeState(room, revealSpectatorAnswers) {
     pausedUntil: pausedUntilOf(room, Date.now()),
     lead: leadOf(host.score, guest.score),
     stepsToWin: STEPS_TO_WIN,
-    rematch: null,
+    rematch: room.rematch ? { offeredBy: room.rematch.offeredBy, expiresAt: room.rematch.expiresAt } : null,
     winner: room.winner,
     finishReason: room.finishReason,
     timeLimitSec: room.timeLimitSec,
@@ -2534,20 +2627,61 @@ function setDisconnectTimer(room, side, callback) {
   setRoomTimer(room, "absence:" + side, cfg.matchGraceSeconds * 1000, callback);
 }
 
+const CODE_LOOKUP_MS = 1500;
+const CODE_LOOKUP_TRIES = 5;
+const reservedCodes = new Set();
+
+function isCodeInUse(code) {
+  return rooms.has(code) || reservedCodes.has(code) || hasUnsavedMatch(code);
+}
+
 function generateUniqueRoomCode() {
   var attempts = 0;
   while (attempts < 2000) {
     attempts += 1;
     var code = randomCode(6);
-    if (!rooms.has(code)) return code;
+    if (!isCodeInUse(code)) return code;
   }
   var tick = 0;
   while (tick < 1000) {
     var fallbackCode = String((Date.now() + tick) % 1000000).padStart(6, "0");
-    if (!rooms.has(fallbackCode)) return fallbackCode;
+    if (!isCodeInUse(fallbackCode)) return fallbackCode;
     tick += 1;
   }
   return String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
+}
+
+function withinLimit(promise, limitMs) {
+  return new Promise(function (resolve, reject) {
+    var timer = setTimeout(function () {
+      reject(new Error("no answer within " + limitMs + " ms"));
+    }, limitMs);
+    promise.then(
+      function (value) {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      function (err) {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function reserveRoomCode() {
+  for (var tried = 0; tried < CODE_LOOKUP_TRIES; tried += 1) {
+    var code = generateUniqueRoomCode();
+    reservedCodes.add(code);
+    try {
+      if (!(await withinLimit(codeStands(code), CODE_LOOKUP_MS))) return { code: code, unchecked: false };
+    } catch (err) {
+      logServerError("room-code-lookup", err);
+      return { code: code, unchecked: true };
+    }
+    reservedCodes.delete(code);
+  }
+  return null;
 }
 function normalizeQuestionRows(rows) {
   var out = [];
@@ -2655,42 +2789,108 @@ function buildMathSubjectName(operations, difficulty) {
 
 function scheduleRoomCleanup(room) {
   setRoomTimer(room, "cleanup", cfg.resultTtlSeconds * 1000, function () {
-    var liveRoom = room;
+    cleanUpFinishedRoom(room);
+  });
+}
 
-    if (liveRoom.status === "finished" && !liveRoom.resultPersisted) {
-      persistFinishedMatch(liveRoom)
-        .then(function () {
-          liveRoom.persistRetryCount = 0;
-          destroyRoom(liveRoom.code);
-        })
-        .catch(function (err) {
-          liveRoom.resultPersisted = false;
-          liveRoom.persistRetryCount = toInt(
-            liveRoom.persistRetryCount,
-            0,
-            0,
-            10,
-          ) + 1;
-          logServerError("persist-finished-cleanup", err);
-          if (liveRoom.persistRetryCount < 3) {
-            scheduleRoomCleanup(liveRoom);
-            return;
-          }
-          console.error(
-            "[online-game:persist] room=" +
-              liveRoom.code +
-              " result ABANDONED unsaved after " +
-              liveRoom.persistRetryCount +
-              " cleanup retries",
-          );
-          deadLetterMatch(liveRoom, "abandoned");
-          destroyRoom(liveRoom.code);
-        });
+function cleanUpFinishedRoom(room) {
+  if (rooms.get(room.code) !== room || room.status !== "finished") return;
+  room.cleanupDue = true;
+  if (room.rematch) return;
+
+  var match = room.match;
+  if (unsavedMatches.has(match)) {
+    if (match.saving) {
+      match.done.then(function () {
+        if (room.match === match) cleanUpFinishedRoom(room);
+      });
+      return;
+    }
+    giveUpSaving(match, "abandoned");
+  }
+
+  destroyRoom(room.code);
+}
+
+function closeRematch(room, why, by) {
+  if (!room.rematch) return;
+  clearRoomTimer(room, "rematch");
+  room.rematch = null;
+  ["host", "guest"].forEach(function (side) {
+    emitToSide(room, side, "room:rematch:closed", { why: why, by: by });
+  });
+  emitRoomState(room);
+  if (room.cleanupDue) cleanUpFinishedRoom(room);
+}
+
+function expireRematchAfter(room, delayMs) {
+  var offer = room.rematch;
+  setRoomTimer(room, "rematch", delayMs, function () {
+    closeRematch(room, "expired", offer.offeredBy);
+  });
+}
+
+function offerRematch(room, side, reply) {
+  if (Date.now() >= room.endedAt + cfg.resultTtlSeconds * 1000) {
+    reply(refusal("rematch_expired"));
+    return;
+  }
+  var other = room.players[side === "host" ? "guest" : "host"];
+  if (!other.identityId || !other.connected) {
+    reply(refusal("guest_left"));
+    return;
+  }
+
+  room.rematch = { offeredBy: side, expiresAt: Date.now() + REMATCH_OFFER_MS };
+  room.rematchDeclined = false;
+  expireRematchAfter(room, REMATCH_OFFER_MS);
+  if (other.isBot) {
+    startRematch(room, reply);
+    return;
+  }
+  emitRoomState(room);
+  reply({ ok: true, state: makeState(room) });
+}
+
+function startRematch(room, reply) {
+  var offer = room.rematch;
+  var sockets = seatSockets(room);
+  clearRoomTimer(room, "rematch");
+  room.asking = true;
+  askAlive(room, ["host", "guest"], function (silent) {
+    room.asking = false;
+    if (rooms.get(room.code) !== room || room.status !== "finished") {
+      reply(refusal("rematch_expired"));
+      return;
+    }
+    if (silent.length) {
+      dropSilent(room, silent);
+      reply(refusal("opponent_offline"));
+      return;
+    }
+    if (room.rematch !== offer) {
+      reply(refusal("rematch_expired"));
+      return;
+    }
+    if (sockets !== seatSockets(room) || !room.players.host.connected || !room.players.guest.connected) {
+      expireRematchAfter(room, offer.expiresAt - Date.now());
+      reply(refusal("guest_left"));
       return;
     }
 
-    destroyRoom(liveRoom.code);
+    room.players.guest.ready = true;
+    delistRoom(room);
+    beginMatch(room, "rematch");
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError("persist-room-rematch", err);
+    });
+    reply({ ok: true, state: makeState(room) });
   });
+}
+
+function replayEnding(room, side) {
+  if (room.status !== "finished" || !room.ending || !room.players[side]) return;
+  emitToSide(room, side, "game:ended", Object.assign({ mistakes: room.players[side].mistakes, replay: true }, room.ending));
 }
 
 function freshMatchSeat() {
@@ -2773,6 +2973,7 @@ function finalizeGame(room, reason, stayed) {
   });
 
   clearRoomInviteTokens(room.code);
+  if (room.finishReason !== "unfinished") room.completedMatchCount += 1;
 
   emitRoomState(room);
   emitGameEnded(room, {
@@ -2794,15 +2995,12 @@ function finalizeGame(room, reason, stayed) {
   });
 
   if (room.finishReason === "unfinished") {
-    room.resultPersisted = true;
+    room.match.saved = true;
     persistRoomSnapshot(room).catch(function (err) {
       logServerError("persist-room-unfinished", err);
     });
   } else {
-    persistFinishedMatch(room).catch(function (err) {
-      room.resultPersisted = false;
-      logServerError("persist-finished-finalize", err);
-    });
+    saveMatch(room);
   }
 
   scheduleRoomCleanup(room);
@@ -2813,6 +3011,7 @@ function emitGameEnded(room, ending) {
     return !!room.players[side].socketId;
   });
   var forRoom = Object.assign({ matchId: room.match.id }, ending);
+  room.ending = forRoom;
   io.to(room.code)
     .except(
       seated.map(function (side) {
@@ -2891,11 +3090,14 @@ function updateWaitingStatus(room) {
 }
 
 function resetMatchState(room) {
-  deadLetterMatch(room, "reset");
   clearRoomTimers(room);
   clearRoomWatchTokens(room.code);
 
-  room.match = { id: crypto.randomBytes(9).toString("base64url") };
+  room.match = newMatch();
+  room.rematch = null;
+  room.rematchDeclined = false;
+  room.ending = null;
+  room.cleanupDue = false;
   room.winner = "";
   room.finishReason = "";
   room.endedAt = 0;
@@ -2914,7 +3116,6 @@ function resetMatchState(room) {
   room.remainingSec = room.timeLimitSec;
   room.rope.position = 0;
   room.spectatorQuestion = createEmptySpectatorQuestions();
-  room.persistRetryCount = 0;
 
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
@@ -2932,7 +3133,6 @@ function resetMatchState(room) {
 
   room.lastActivityAt = Date.now();
   room.pausedAt = 0;
-  room.resultPersisted = false;
 }
 
 function beginMatch(room, why) {
@@ -3636,8 +3836,6 @@ function destroyRoom(code) {
   var room = rooms.get(code);
   if (!room) return;
 
-  deadLetterMatch(room, "destroyed");
-
   delistRoom(room);
   room.lastActivityAt = Date.now();
   persistRoomSnapshot(room, {
@@ -3808,6 +4006,7 @@ function takeSeat(socket, room, side, identityId) {
   updateWaitingStatus(room);
   syncLobbyEntry(room);
   emitRoomSnapshotToSide(room, side);
+  replayEnding(room, side);
 }
 
 function recoverSocketFromRoomHint(socket, identityId) {
@@ -3943,6 +4142,7 @@ function leaveOtherRooms(socket, identityId, target) {
     clearIdentityPresenceLink(identityId, finished.code, presence.side);
     finished.players[presence.side].connected = false;
     finished.players[presence.side].socketId = "";
+    closeRematch(finished, "left", presence.side);
     emitRoomState(finished);
   }
 
@@ -3974,7 +4174,6 @@ function closeForHostLeaving(room) {
   delistRoom(room);
   emitRoomEvent(room.code, "room:closed", {
     code: CLOSE_HOST_LEFT,
-    message: "Host xonadan chiqdi.",
   });
   destroyRoom(room.code);
 }
@@ -5083,6 +5282,13 @@ io.on("connection", function (socket) {
         return;
       }
 
+      var reserved = await reserveRoomCode();
+      if (!reserved) {
+        reply(refusal("server_error"));
+        return;
+      }
+      reservedCodes.delete(reserved.code);
+
       if (!socket.connected) {
         reply(refusal("server_error"));
         return;
@@ -5093,7 +5299,7 @@ io.on("connection", function (socket) {
         return;
       }
 
-      var code = generateUniqueRoomCode();
+      var code = reserved.code;
       var createdAt = Date.now();
       var waitTimeoutSec =
         visibility === "public"
@@ -5109,7 +5315,12 @@ io.on("connection", function (socket) {
         waitDeadlineAt: createdAt + waitTimeoutSec * 1000,
         startedAt: 0,
         pausedAt: 0,
-        rematchPending: false,
+        codeUnchecked: reserved.unchecked,
+        codeForeign: false,
+        rematch: null,
+        rematchDeclined: false,
+        ending: null,
+        cleanupDue: false,
         requestId: readRequestId(payload),
         requestedBy: identityId,
         waitRenewed: false,
@@ -5125,15 +5336,12 @@ io.on("connection", function (socket) {
         deciding: false,
         tiebreakOpen: false,
         endedByClock: false,
-        persistPromise: null,
-        persistRetryCount: 0,
         completedMatchCount: 0,
         spectators: new Set(),
         spectatorQuestion: createEmptySpectatorQuestions(),
         status: "waiting",
         winner: "",
         finishReason: "",
-        resultPersisted: false,
         mode: createMode,
         visibility: visibility,
         language: roomLanguage,
@@ -5613,64 +5821,64 @@ io.on("connection", function (socket) {
       reply({ ok: true, state: makeState(room) });
     });
   });
-  on(socket, "room:rematch", async function (_payload, ack) {
-    var reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket, "room:rematch", reply)) return;
-    var info = ensureHostSocketInRoom(socket);
+  function onRematch(event, act) {
+    on(socket, event, function (_payload, ack) {
+      var reply = typeof ack === "function" ? ack : function () {};
+      if (hitRateLimit(socket, event, reply)) return;
+      var info = ensureSocketInRoom(socket);
+      if (!info) {
+        reply(refusal("not_in_room"));
+        return;
+      }
+      if (info.side !== "host" && info.side !== "guest") {
+        reply(refusal("players_only"));
+        return;
+      }
 
-    if (!info) {
-      reply(refusal("host_only"));
-      return;
-    }
-
-    var room = info.room;
-    if (room.status !== "finished") {
-      reply(refusal("match_not_finished"));
-      return;
-    }
-
-    var guest = room.players.guest;
-    if (!guest || !guest.identityId || !guest.connected) {
-      emitRoomState(room);
-      reply(refusal("guest_left"));
-      return;
-    }
-
-    if (room.rematchPending) {
-      reply(refusal("match_in_progress"));
-      return;
-    }
-
-    if (!guest.ready) {
-      guest.ready = true;
-    }
-
-    room.rematchPending = true;
-    try {
-      await persistFinishedMatch(room);
-    } catch (_) {
-      room.resultPersisted = false;
-    } finally {
-      room.rematchPending = false;
-    }
-
-    if (
-      rooms.get(room.code) !== room ||
-      room.status !== "finished" ||
-      !room.players.host.connected ||
-      !room.players.guest.connected
-    ) {
-      reply(refusal("guest_left"));
-      return;
-    }
-
-    delistRoom(room);
-    beginMatch(room, "rematch");
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-rematch", err);
+      var room = info.room;
+      if (room.status === "active" || room.status === "paused" || room.asking) {
+        reply(refusal("match_in_progress"));
+        return;
+      }
+      if (room.status !== "finished") {
+        reply(refusal("match_not_finished"));
+        return;
+      }
+      if (room.rematch && Date.now() >= room.rematch.expiresAt) {
+        closeRematch(room, "expired", room.rematch.offeredBy);
+      }
+      act(room, info.side, reply);
     });
-    reply({ ok: true, state: makeState(room) });
+  }
+
+  onRematch("room:rematch:offer", function (room, side, reply) {
+    if (!room.rematch) {
+      offerRematch(room, side, reply);
+    } else if (room.rematch.offeredBy === side) {
+      reply({ ok: true, state: makeState(room) });
+    } else {
+      startRematch(room, reply);
+    }
   });
+
+  onRematch("room:rematch:accept", function (room, side, reply) {
+    if (!room.rematch || room.rematch.offeredBy === side) {
+      reply(refusal(room.rematchDeclined ? "rematch_declined" : "rematch_expired"));
+      return;
+    }
+    startRematch(room, reply);
+  });
+
+  onRematch("room:rematch:decline", function (room, side, reply) {
+    if (!room.rematch) {
+      reply(refusal("rematch_expired"));
+      return;
+    }
+    room.rematchDeclined = true;
+    reply({ ok: true });
+    closeRematch(room, "declined", side);
+  });
+
   on(socket, "voice:toggle", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "voice:toggle", reply)) return;
@@ -5948,6 +6156,7 @@ io.on("connection", function (socket) {
     emitVoicePresence(room);
 
     if (room.status === "finished") {
+      closeRematch(room, "left", side);
       emitRoomState(room);
       reply({ ok: true });
       return;
@@ -6029,7 +6238,7 @@ io.on("connection", function (socket) {
       player.voiceEnabled = false;
     }
 
-    // Backward compatibility for older clients: close only current user's session.
+    closeRematch(room, "left", side);
     emitRoomState(room);
     emitVoicePresence(room);
     reply({ ok: true });
@@ -6068,6 +6277,7 @@ io.on("connection", function (socket) {
     player.disconnectedAt = Date.now();
     player.voiceEnabled = false;
     emitVoicePresence(room);
+    if (room.status === "finished") closeRematch(room, "left", side);
 
     if (room.status === "active" || room.status === "paused") {
       var closing =
@@ -6168,10 +6378,19 @@ async function start() {
   }
 }
 
+let closing = false;
+
 async function shutdown(signal) {
+  if (closing) return;
+  closing = true;
+  giveUpAllSaving("shutdown");
   rooms.forEach(function (room) {
-    deadLetterMatch(room, "shutdown");
+    emitRoomEvent(room.code, "room:closed", { code: "server_restart", redirectToMain: true });
   });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, GOODBYE_MS);
+  });
+  giveUpAllSaving("shutdown");
 
   try {
     io.close();
@@ -6207,19 +6426,21 @@ async function shutdown(signal) {
 }
 
 process.on("SIGINT", function () {
-  shutdown("SIGINT");
+  shutdown("SIGINT").catch(function (err) {
+    logServerError("shutdown", err);
+  });
 });
 
 process.on("SIGTERM", function () {
-  shutdown("SIGTERM");
+  shutdown("SIGTERM").catch(function (err) {
+    logServerError("shutdown", err);
+  });
 });
 
 process.on("uncaughtException", function (err) {
   try {
     logServerError("uncaughtException", err);
-    rooms.forEach(function (room) {
-      deadLetterMatch(room, "uncaught_exception");
-    });
+    giveUpAllSaving("uncaught_exception");
   } finally {
     process.exit(1);
   }

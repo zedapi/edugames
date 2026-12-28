@@ -48,8 +48,9 @@ function loadGameServer(options = {}) {
 
   const connection = {
     async execute(sql, params) {
+      const answer = options.db ? await options.db(sql, params || []) : undefined;
       writes.push({ sql, params: params || [] });
-      return [[]];
+      return answer || [[]];
     },
     async query() {
       return [[{ acquired: 1 }]];
@@ -65,8 +66,9 @@ function loadGameServer(options = {}) {
       writes.push({ sql, params: [] });
       return [[]];
     },
-    async execute(sql) {
-      return [options.rowsFor ? options.rowsFor(sql) : []];
+    async execute(sql, params) {
+      const answer = options.db ? await options.db(sql, params || []) : undefined;
+      return answer || [options.rowsFor ? options.rowsFor(sql) : []];
     },
     async getConnection() {
       if (options.connectionFails) throw new Error("connection refused");

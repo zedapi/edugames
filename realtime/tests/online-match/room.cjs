@@ -75,6 +75,11 @@ async function openMatch(harness, options = {}) {
   match.back = (side) => {
     clients[side] = harness.connect({ ...IDS[side], roomCodeHint: match.code });
   };
+  match.rematch = async () => {
+    assert.equal((await clients.host.call("room:rematch:offer", {})).ok, true);
+    const reply = await clients.guest.call("room:rematch:accept", {});
+    assert.equal(reply.ok, true, reply.error_code);
+  };
   match.start = async () => {
     assert.equal((await clients.host.call("room:start", {})).ok, true);
     harness.elapse(3000);
