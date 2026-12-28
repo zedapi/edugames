@@ -1285,11 +1285,14 @@ it('adds the sound columns to a half changed table and gives old rows both switc
     $migration = require database_path('migrations/2026_12_28_160000_add_sound_to_live_sessions_table.php');
     $old = collect(liveSession()->fresh()->getAttributes())->except(['id', 'active_slot', 'music_on', 'effects_on', 'sound_on_air'])->all();
     $migration->down();
-    $id = DB::table('live_sessions')->insertGetId($old);
+    $ids = [DB::table('live_sessions')->insertGetId($old)];
     $migration->up();
     DB::statement('alter table live_sessions drop column effects_on');
     $migration->up();
+    $ids[] = DB::table('live_sessions')->insertGetId($old);
 
-    expect(LiveSession::query()->findOrFail($id)->only(['music_on', 'effects_on', 'sound_on_air']))
-        ->toBe(['music_on' => true, 'effects_on' => true, 'sound_on_air' => null]);
+    foreach ($ids as $id) {
+        expect((array) DB::table('live_sessions')->where('id', $id)->first(['music_on', 'effects_on', 'sound_on_air']))
+            ->toBe(['music_on' => 1, 'effects_on' => 1, 'sound_on_air' => null]);
+    }
 });
