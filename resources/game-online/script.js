@@ -128,6 +128,8 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     zoomMaxPercent: 130,
     zoomAbsoluteMaxPercent: 130,
     zoomStepPercent: 5,
+    zoomChosen: false,
+    fittedWindow: "",
     volumePercent: 50,
     volumeMinPercent: 0,
     volumeMaxPercent: 100,
@@ -1025,11 +1027,31 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     }
   }
 
+  function measureRoomStage() {
+    var feedbackRow =
+      getYouSide() === "spectator" ? els.spectatorFeedbackRow : null;
+    var addRow = !!feedbackRow && feedbackRow.classList.contains("hidden");
+    if (addRow) {
+      els.spectatorFeedbackTag.textContent = "\u00a0";
+      feedbackRow.classList.remove("hidden");
+    }
+    var size = {
+      width: els.roomStage.offsetWidth || 0,
+      height: els.roomStage.offsetHeight || 0,
+    };
+    if (addRow) {
+      els.spectatorFeedbackTag.textContent = "";
+      feedbackRow.classList.add("hidden");
+    }
+    return size;
+  }
+
   function calculateRoomZoomCap() {
     if (!els.roomStage || !els.roomShell) return state.zoomAbsoluteMaxPercent;
 
-    var baseWidth = els.roomStage.offsetWidth || 0;
-    var baseHeight = els.roomStage.offsetHeight || 0;
+    var stageSize = measureRoomStage();
+    var baseWidth = stageSize.width;
+    var baseHeight = stageSize.height;
     if (!baseWidth || !baseHeight) return state.zoomAbsoluteMaxPercent;
 
     var viewport = window.visualViewport;
@@ -1046,7 +1068,14 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       ),
     );
     var shellTop = Math.max(0, els.roomShell.getBoundingClientRect().top);
-    var availableHeight = Math.max(1, viewportHeight - shellTop - 16);
+    var dockReserve =
+      isMobileViewport() && viewportHeight > viewportWidth
+        ? parseFloat(shellStyles.paddingBottom || "0")
+        : 0;
+    var availableHeight = Math.max(
+      1,
+      viewportHeight - shellTop - Math.max(16, dockReserve),
+    );
     var fitScale = Math.min(
       availableWidth / baseWidth,
       availableHeight / baseHeight,
@@ -1095,6 +1124,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var effectiveMin = Math.min(state.zoomMinPercent, state.zoomMaxPercent);
     var next = clamp(percent, effectiveMin, state.zoomMaxPercent);
     state.zoomPreferredPercent = next;
+    state.zoomChosen = true;
     applyRoomZoom();
     updateZoomControls();
     writeViewSettingsPatch({ zoomPercent: state.zoomPercent });
@@ -1105,10 +1135,47 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
   }
 
   function fitRoomZoomToViewport() {
+    if (state.zoomChosen) {
+      state.zoomMaxPercent = calculateRoomZoomCap();
+      updateZoomControls();
+      return;
+    }
     state.zoomPreferredPercent = calculateRoomZoomCap();
     applyRoomZoom();
     updateZoomControls();
     writeViewSettingsPatch({ zoomPercent: state.zoomPercent });
+  }
+
+  function isRoomShown() {
+    return !!els.roomShell && !els.roomShell.classList.contains("hidden");
+  }
+
+  function fitRoomToWindow() {
+    autoSizeQuestionContent();
+    if (!isRoomShown()) return;
+    syncRoomLayoutMetrics();
+    fitRoomZoomToViewport();
+  }
+
+  function refitRoomToNewWindow() {
+    state.zoomChosen = false;
+    state.fittedWindow = describeWindow();
+    fitRoomToWindow();
+    finishRoomTransitions();
+    fitRoomToWindow();
+  }
+
+  function finishRoomTransitions() {
+    if (!els.roomStage || typeof els.roomStage.getAnimations !== "function") return;
+    els.roomStage.getAnimations({ subtree: true }).forEach(function (animation) {
+      if (animation.transitionProperty) animation.finish();
+    });
+  }
+
+  function describeWindow() {
+    return isMobileViewport()
+      ? String(window.innerWidth)
+      : window.innerWidth + "x" + window.innerHeight;
   }
 
   function scheduleRoomFitZoom() {
@@ -1547,10 +1614,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     );
     var visibleShellHeight = Math.max(
       0,
-      Math.min(
-        Math.round(shellRect.height || 0) || viewportHeight,
-        viewportHeight - shellTopOffset - safe.bottom,
-      ),
+      viewportHeight - shellTopOffset - safe.bottom,
     );
     var minHeight =
       viewportWidth < 576
@@ -2076,18 +2140,26 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       }
     });
     document.addEventListener("fullscreenchange", function () {
-      applyRoomZoom();
-      updateZoomControls();
+      refitRoomToNewWindow();
+      scheduleRoomFitZoom();
       updateViewControlsAnchor();
       scheduleRoomLayoutSync();
     });
+    state.fittedWindow = describeWindow();
     var handleViewportChange = function () {
-      applyRoomZoom();
-      updateZoomControls();
+      if (state.fittedWindow !== describeWindow()) {
+        refitRoomToNewWindow();
+      } else if (!state.zoomChosen) {
+        applyRoomZoom();
+        updateZoomControls();
+      }
       updateViewControlsAnchor();
       syncInlineMenusPlacement();
       scheduleRoomLayoutSync();
     };
+    if (els.questionImage) {
+      els.questionImage.addEventListener("load", fitRoomToWindow);
+    }
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("orientationchange", handleViewportChange);
     if (window.visualViewport) {
@@ -3971,6 +4043,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
   }
 
   function showRoom() {
+    var entering = !isRoomShown();
     setRoomFocusMode(true);
     unsubscribeLobby();
     if (els.lobbyShell) els.lobbyShell.classList.add("hidden");
@@ -3991,7 +4064,10 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     // Auto-fit the stage to the viewport on room entry (create or join) so the
     // room is centered and sized to the largest zoom that fits — no manual
     // zooming, no content drifting to one side.
-    scheduleRoomFitZoom();
+    if (entering) {
+      state.zoomChosen = false;
+      scheduleRoomFitZoom();
+    }
   }
 
   function showBroadcastRoom() {
@@ -4335,7 +4411,13 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     else if (longestAnswer > 78) buttonMinHeight = 98;
     else if (longestAnswer > 42) buttonMinHeight = 88;
 
-    if (vpWidth < 768) {
+    if (
+      vpWidth >= 768 &&
+      els.questionImage &&
+      !els.questionImage.classList.contains("hidden")
+    ) {
+      buttonMinHeight = 58;
+    } else if (vpWidth < 768) {
       buttonMinHeight = Math.max(74, buttonMinHeight - 8);
     }
 
@@ -5659,10 +5741,10 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
     syncAnswerButtonsAvailability();
 
-    if (typeof window.requestAnimationFrame === "function") {
+    if (broadcast) {
       window.requestAnimationFrame(autoSizeQuestionContent);
     } else {
-      autoSizeQuestionContent();
+      fitRoomToWindow();
     }
     scheduleRoomLayoutSync();
   }
@@ -5762,7 +5844,6 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     if (nextStatus === "active" && prevStatus !== "active") {
       playSoundEffect("intro");
       ensureBackgroundMusicPlayback();
-      scheduleRoomFitZoom();
       if (side !== "spectator") {
         requestAutoFullscreen();
         armPlayerFullscreenGesture();
