@@ -49,6 +49,8 @@ let gameServer;
 let signedIn;
 let commands = [];
 let commandAt = null;
+let hasSwitches = false;
+let heard = null;
 
 const settings = () => ({
     ...process.env,
@@ -122,13 +124,14 @@ function changeSession(change) {
 
 function startControl() {
     control = createServer(async (request, response) => {
+        if (hasSwitches && request.url === '/state') return signedAnswer(request, response, 'live-control:v2', { version: 2, sound: true, game: true, sound_switches: true });
         if (request.url !== '/control') return response.writeHead(404).end();
 
         const { session: command } = JSON.parse(Buffer.concat(await request.toArray()).toString());
 
         commands.push(command.desired === 'off' ? 'stop' : command.hidden ? 'hide' : 'resume');
         commandAt = Date.now();
-        signedAnswer(request, response, 'live-control:v2', { version: 2, applied: true, shown: command.hidden ? 'card' : 'game', revision: command.revision, applied_at: Date.now() });
+        signedAnswer(request, response, 'live-control:v2', { version: 2, applied: true, shown: command.hidden ? 'card' : 'game', revision: command.revision, applied_at: Date.now(), sound: heard });
     });
 
     return new Promise((resolve, reject) => control.once('error', reject).listen(CONTROL_PORT, '127.0.0.1', resolve));
@@ -597,6 +600,47 @@ test.describe('in a real match broadcast', () => {
         await expect(alert(page)).toHaveText('', { timeout: 10_000 });
         changeSession('caption=null');
     });
+
+    for (const [width, height] of [[360, 740], [768, 1024], [1280, 900]]) {
+        test(`the sound switches say what is stored and what is on air at ${width}x${height}`, async ({ browser }) => {
+            const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
+            const page = await context.newPage();
+            const music = page.getByRole('switch', { name: 'Efirda musiqa' });
+            const effects = page.getByRole('switch', { name: 'Efirda effektlar' });
+            const status = page.locator('#live-sound-status');
+
+            changeSession(`${chosen}, music_on=1, effects_on=1, last_report_at=datetime('now', '+1 day')`);
+            await openPage(page, HIDE);
+            await expect(music).toBeDisabled();
+            await expect(status).toContainText('javob bermayapti');
+
+            hasSwitches = true;
+            await expect(music).toBeEnabled({ timeout: 10_000 });
+            await expect(music).toHaveAttribute('aria-checked', 'true');
+            heard = null;
+            await music.focus();
+            await page.keyboard.press('Space');
+            await expect(music).toHaveAttribute('aria-checked', 'false');
+            await expect(music).toBeFocused();
+            await expect(status).toHaveText('Saqlandi.');
+            expect((await stored()).sound).toEqual({ music: false, effects: true });
+
+            heard = { music: false, effects: false };
+            await effects.click();
+            await expect(effects).toHaveAttribute('aria-checked', 'false');
+            await expect(status).toHaveText('Efirda kuchga kirdi.');
+            for (const item of [music, effects]) {
+                const { x, width: wide, height: high } = await item.boundingBox();
+                expect(high).toBeGreaterThanOrEqual(44);
+                expect(x + wide).toBeLessThanOrEqual(width);
+            }
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+            hasSwitches = false;
+            changeSession("music_on=1, effects_on=1, sound_on_air=null, last_report_at=datetime('now')");
+            await context.close();
+        });
+    }
 
     test('a lost connection marks the match as old', async ({ page }) => {
         const mark = page.locator('.admin-live-match .admin-live-stale');

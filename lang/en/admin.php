@@ -919,6 +919,9 @@ return [
             'live_caption_saved' => 'The caption of the live broadcast was saved.',
             'live_caption_saved_refused' => 'Saving the caption of the live broadcast was refused.',
             'live_caption_saved_not_confirmed' => 'The caption of the live broadcast was saved, the picture is not confirmed yet.',
+            'live_sound_saved' => 'The sound of the live broadcast was saved.',
+            'live_sound_saved_refused' => 'Saving the sound of the live broadcast was refused.',
+            'live_sound_saved_not_confirmed' => 'The sound of the live broadcast was saved, but not confirmed.',
         ],
         'actions' => [
             'settings.updated' => 'Settings updated',
@@ -967,6 +970,7 @@ return [
             'live.off_air' => 'Match taken off air',
             'live.match_looked_up' => 'Match looked up for the broadcast',
             'live.caption_saved' => 'Caption on air saved',
+            'live.sound_saved' => 'Sound on air saved',
         ],
         'user_actions' => [
             'auth.login.success' => 'Signed in',
@@ -1284,6 +1288,7 @@ return [
             'put_on_air_hidden' => 'The match is chosen, it is hidden now',
             'take_off_air' => 'The match is off air',
             'save_caption' => 'The caption is saved',
+            'set_sound' => 'The sound on air was saved',
         ],
         'overtaken' => 'Another administrator gave a different command at the same moment. See the present state on this page.',
         'pending' => [
@@ -1314,6 +1319,9 @@ return [
             'no_guest' => 'There is no second player in the room.',
             'people_changed' => 'A player or a name has changed. Look at the new names.',
             'too_long' => 'The set has a question that does not fit on the screen.',
+            'sound_old' => 'The program that sends the broadcast is old. These switches work once it has been restarted on the server.',
+            'sound_silent' => 'The program that sends the broadcast is not answering now, so the sound cannot be changed.',
+            'invalid_sound' => 'Choose the kind of sound from the list.',
         ],
         'channel' => [
             'description' => 'Where the broadcast is sent.',
@@ -1472,6 +1480,15 @@ return [
             'caption' => 'Caption on air',
             'caption_help' => 'Shown above the match, for example "Semi-final". At most :count characters. To remove it, empty the field and save.',
             'caption_long' => 'The caption may have at most :count characters.',
+        ],
+        'sound' => [
+            'title' => 'Sound on air',
+            'music' => 'Music on air',
+            'effects' => 'Effects on air',
+            'help' => 'A player\'s own sound button does not change the broadcast.',
+            'saved' => 'Saved.',
+            'on_air' => 'In force on air.',
+            'late' => 'Saved, but not on air yet.',
         ],
         'connection' => [
             'lost_title' => 'No connection with the site',

@@ -11,6 +11,7 @@ use App\Services\Auth\AdminImpersonationService;
 use App\Services\Live\LiveBroadcastService;
 use App\Services\Live\LiveGameClient;
 use App\Services\Live\LiveMatch;
+use App\Services\Live\LiveSupervisorClient;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
@@ -50,6 +51,8 @@ class LiveBroadcast extends Page
     private const SEARCHES_A_MINUTE = 10;
 
     private const CAPTION_LENGTH = 60;
+
+    private const SOUND_LATE_SECONDS = 10;
 
     private const STREAM_KEY_PATTERN = '/\A[A-Za-z0-9_-]{8,128}\z/';
 
@@ -134,6 +137,12 @@ class LiveBroadcast extends Page
 
     public ?string $caption = null;
 
+    #[Locked]
+    public ?int $soundReadyFor = null;
+
+    #[Locked]
+    public ?int $soundUnheardSince = null;
+
     /**
      * @var list<array<string, mixed>>|null
      */
@@ -143,6 +152,11 @@ class LiveBroadcast extends Page
      * @var array<string, mixed>|null
      */
     private ?array $matchView = null;
+
+    /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $soundView = null;
 
     private bool $isGameAsked = false;
 
@@ -365,6 +379,10 @@ class LiveBroadcast extends Page
                             ->state(fn (): ?string => $this->broadcast()->channel()?->watch_url)
                             ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)
                             ->visible(fn (): bool => filled($this->broadcast()->channel()?->watch_url))
+                            ->columnSpanFull(),
+                        View::make('filament.pages.live-broadcast.sound')
+                            ->visible(fn (): bool => $this->isRoomBroadcast())
+                            ->viewData(fn (): array => $this->soundView ??= $this->soundView())
                             ->columnSpanFull(),
                     ]),
                 Section::make(__('admin.live_broadcast.sections.preview'))
@@ -608,6 +626,19 @@ class LiveBroadcast extends Page
 
         $this->caption = $caption;
         $this->perform('save_caption', fn (User $actor): LiveSession => $this->broadcast()->saveCaption($actor, $caption === '' ? null : $caption));
+    }
+
+    public function setSound(mixed $part = null, mixed $isOn = null): void
+    {
+        $this->authorizeCall('set_sound');
+
+        if (! $this->isRoomBroadcast() || ! in_array($part, LiveSession::SOUND_PARTS, true) || ! is_bool($isOn)) {
+            return;
+        }
+
+        $isSaved = $this->perform('set_sound', fn (User $actor): LiveSession => $this->broadcast()->setSound($actor, $part, $isOn));
+        $this->soundUnheardSince = null;
+        $this->soundReadyFor = $isSaved ? $this->soundReadyFor : null;
     }
 
     public function saveChannel(#[SensitiveParameter] mixed $streamKey = null): void
@@ -992,6 +1023,34 @@ class LiveBroadcast extends Page
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function soundView(): array
+    {
+        $session = $this->activeSession();
+        $refusal = $session === null || $this->soundReadyFor === $session->id ? null : app(LiveSupervisorClient::class)->soundRefusal();
+        $isOnAir = $session?->isSoundOnAir() === true;
+        $now = (int) now()->getTimestamp();
+
+        if ($refusal === null) {
+            $this->soundReadyFor = $session?->id;
+        }
+
+        $this->soundUnheardSince = $isOnAir ? null : ($this->soundUnheardSince ?? $now);
+
+        return [
+            'switches' => ['music' => $session?->music_on === true, 'effects' => $session?->effects_on === true],
+            'refusal' => $refusal,
+            'status' => match (true) {
+                $refusal !== null => null,
+                $isOnAir => 'on_air',
+                $now - $this->soundUnheardSince >= self::SOUND_LATE_SECONDS => 'late',
+                default => 'saved',
+            },
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     private function sourceTexts(string $group): array
@@ -1026,13 +1085,13 @@ class LiveBroadcast extends Page
 
         $this->closePendingNotice();
 
-        if ($action !== 'save_caption' && $result instanceof LiveSession && $result->isOvertaken()) {
+        if (! in_array($action, ['save_caption', 'set_sound'], true) && $result instanceof LiveSession && $result->isOvertaken()) {
             Notification::make()->warning()->title(__('admin.live_broadcast.overtaken'))->send();
 
             return true;
         }
 
-        $confirmed = in_array($action, ['start', 'save_caption'], true) || ! $result instanceof LiveSession || $result->isConfirmed();
+        $confirmed = in_array($action, ['start', 'save_caption', 'set_sound'], true) || ! $result instanceof LiveSession || $result->isConfirmed();
 
         $notice = Notification::make()
             ->status(match (true) {
@@ -1165,7 +1224,7 @@ class LiveBroadcast extends Page
     }
 
     /**
-     * @return array{on: bool, hidden: bool, confirmed: bool, channel: string, choice: int, match: bool, caption: string, every: int}
+     * @return array{on: bool, hidden: bool, confirmed: bool, channel: string, choice: int, match: bool, caption: string, music: bool, effects: bool, every: int}
      */
     private function connectionFacts(): array
     {
@@ -1179,6 +1238,8 @@ class LiveBroadcast extends Page
             'choice' => (int) $session?->room_choice,
             'match' => $session?->hasMatch() === true,
             'caption' => (string) $session?->caption,
+            'music' => $session?->music_on === true,
+            'effects' => $session?->effects_on === true,
             'every' => (int) $this->pollInterval() * 1000,
         ];
     }

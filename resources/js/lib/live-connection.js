@@ -4,7 +4,7 @@ export const REFRESH_SLACK_MS = 6000;
 
 const CONFIRMED_ACTIONS = { start: 'start', hide: 'hide', resume: 'resume', stop: 'stop', putOnAir: 'put_on_air' };
 const DIRECT_ACTIONS = { hide: 'hide', takeOffAir: 'take_off_air' };
-const METHODS = { saveChannel: 'save_channel', saveCaption: 'save_caption' };
+const METHODS = { saveChannel: 'save_channel', saveCaption: 'save_caption', setSound: 'set_sound' };
 
 export function commandOf(calls, mountedAction = null) {
     for (const { name, params = [] } of calls) {
@@ -47,6 +47,8 @@ export function isCarriedOut(command, before, after) {
             return !after.on || !after.match;
         case 'save_caption':
             return !after.on || after.caption === before.sentCaption;
+        case 'set_sound':
+            return !after.on || after.music !== before.music || after.effects !== before.effects;
         case 'save_channel':
             return after.channel !== before.channel;
         default:

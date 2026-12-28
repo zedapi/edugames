@@ -919,6 +919,9 @@ return [
             'live_caption_saved' => 'Jonli efirdagi yozuv saqlandi.',
             'live_caption_saved_refused' => 'Jonli efirdagi yozuvni saqlash rad etildi.',
             'live_caption_saved_not_confirmed' => 'Jonli efirdagi yozuv saqlandi, tasvir hali tasdiqlanmagan.',
+            'live_sound_saved' => 'Jonli efir ovozi sozlamasi saqlandi.',
+            'live_sound_saved_refused' => 'Jonli efir ovozi sozlamasini saqlash rad etildi.',
+            'live_sound_saved_not_confirmed' => 'Jonli efir ovozi sozlamasi saqlandi, lekin tasdiqlanmadi.',
         ],
         'actions' => [
             'settings.updated' => 'Sozlamalar yangilandi',
@@ -967,6 +970,7 @@ return [
             'live.off_air' => 'O\'yin efirdan olindi',
             'live.match_looked_up' => 'Jonli efir uchun o\'yin ko\'rildi',
             'live.caption_saved' => 'Efirdagi yozuv saqlandi',
+            'live.sound_saved' => 'Efir ovozi saqlandi',
         ],
         'user_actions' => [
             'auth.login.success' => 'Tizimga kirdi',
@@ -1284,6 +1288,7 @@ return [
             'put_on_air_hidden' => 'O\'yin tanlandi, hozir yashirilgan',
             'take_off_air' => 'O\'yin efirdan olindi',
             'save_caption' => 'Yozuv saqlandi',
+            'set_sound' => 'Efir ovozi saqlandi',
         ],
         'overtaken' => 'Shu paytda boshqa administrator boshqa buyruq berdi. Hozirgi holatni shu sahifada ko\'ring.',
         'pending' => [
@@ -1314,6 +1319,9 @@ return [
             'no_guest' => 'Xonada ikkinchi o\'yinchi yo\'q.',
             'people_changed' => 'O\'yinchi yoki ism o\'zgargan. Yangi ismlarni ko\'rib chiqing.',
             'too_long' => 'To\'plamda ekranga sig\'maydigan savol bor.',
+            'sound_old' => 'Efirni yuboruvchi dastur eski. Bu tugmalar u serverda qayta ishga tushirilgandan keyin ishlaydi.',
+            'sound_silent' => 'Efirni yuboruvchi dastur hozir javob bermayapti, shuning uchun ovozni o\'zgartirib bo\'lmaydi.',
+            'invalid_sound' => 'Ovoz turini ro\'yxatdan tanlang.',
         ],
         'channel' => [
             'description' => 'Efir yuboriladigan joy.',
@@ -1472,6 +1480,15 @@ return [
             'caption' => 'Efirdagi yozuv',
             'caption_help' => 'O\'yin ustida ko\'rinadi, masalan "Yarim final". Ko\'pi bilan :count belgi. Olib tashlash uchun maydonni bo\'shatib saqlang.',
             'caption_long' => 'Yozuv :count belgidan oshmasin.',
+        ],
+        'sound' => [
+            'title' => 'Efir ovozi',
+            'music' => 'Efirda musiqa',
+            'effects' => 'Efirda effektlar',
+            'help' => 'O\'yinchining o\'z ovoz tugmasi efirga ta\'sir qilmaydi.',
+            'saved' => 'Saqlandi.',
+            'on_air' => 'Efirda kuchga kirdi.',
+            'late' => 'Saqlandi, lekin hali efirda emas.',
         ],
         'connection' => [
             'lost_title' => 'Sayt bilan aloqa yo\'q',

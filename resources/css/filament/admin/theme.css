@@ -2211,6 +2211,43 @@
     color: var(--gray-400);
 }
 
+.admin-live-sound {
+    border-top: 1px solid var(--gray-200);
+    display: grid;
+    gap: 0.25rem;
+    padding-top: var(--admin-space-2);
+}
+
+.dark .admin-live-sound {
+    border-color: var(--gray-700);
+}
+
+.admin-live-switch {
+    align-items: center;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    display: flex;
+    font-size: 0.875rem;
+    gap: var(--admin-space-2);
+    justify-content: space-between;
+    min-height: 2.75rem;
+    text-align: start;
+}
+
+.admin-live-switch:focus-visible {
+    outline: 2px solid var(--primary-600);
+    outline-offset: 2px;
+}
+
+.admin-live-switch[aria-busy] {
+    opacity: 0.6;
+}
+
+.admin-live-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 .admin-live-preview {
     aspect-ratio: 16 / 9;
     background: rgba(148, 163, 184, 0.12);

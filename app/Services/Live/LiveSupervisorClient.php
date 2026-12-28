@@ -44,7 +44,7 @@ class LiveSupervisorClient
     }
 
     /**
-     * @return array{shown: string|null}|null
+     * @return array{shown: string|null, sound: mixed}|null
      */
     public function control(LiveSession $session): ?array
     {
@@ -56,7 +56,7 @@ class LiveSupervisorClient
 
         $shown = $reply->json('shown');
 
-        return ['shown' => in_array($shown, LiveSession::SHOWN, true) ? $shown : null];
+        return ['shown' => in_array($shown, LiveSession::SHOWN, true) ? $shown : null, 'sound' => $reply->json('sound')];
     }
 
     public function preview(): ?string
@@ -81,6 +81,17 @@ class LiveSupervisorClient
             $reply->json('version') !== self::VERSION => 'service_old',
             $reply->json('sound') !== true => 'sound_missing',
             $reply->json('game') !== true => 'game_unreachable',
+            default => null,
+        };
+    }
+
+    public function soundRefusal(): ?string
+    {
+        $reply = $this->call('GET', '/state', self::STATE_TIMEOUT_SECONDS);
+
+        return match (true) {
+            $reply === null || ! $reply->ok() => 'sound_silent',
+            $reply->json('sound_switches') !== true => 'sound_old',
             default => null,
         };
     }

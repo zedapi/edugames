@@ -13,7 +13,7 @@ import {
 } from '../../resources/js/lib/live-connection.js';
 
 const EVERY = 2000;
-const ON_AIR = { on: true, hidden: false, confirmed: true, channel: '10', choice: 1, match: true, caption: '' };
+const ON_AIR = { on: true, hidden: false, confirmed: true, channel: '10', choice: 1, match: true, caption: '', music: true, effects: true };
 
 function setUp(first = ON_AIR) {
     const world = { at: 1000, facts: first };
@@ -223,6 +223,10 @@ test('knows from the page whether a command was carried out', () => {
         ['save_caption', { ...ON_AIR, caption: 'Final', sentCaption: 'Final' }, { ...ON_AIR, caption: 'Final' }, true],
         ['save_caption', { ...ON_AIR, sentCaption: 'Final' }, { ...ON_AIR, caption: 'Yarim final' }, false],
         ['save_caption', ON_AIR, off, true],
+        ['set_sound', ON_AIR, ON_AIR, false],
+        ['set_sound', ON_AIR, { ...ON_AIR, music: false }, true],
+        ['set_sound', ON_AIR, { ...ON_AIR, effects: false }, true],
+        ['set_sound', ON_AIR, off, true],
         ['save_channel', off, off, false],
         ['save_channel', off, { ...off, channel: '11' }, true],
     ]) {
@@ -237,6 +241,7 @@ test('reads the command out of the Livewire calls', () => {
     assert.equal(commandOf([{ name: 'callMountedAction', params: [{}] }], 'putOnAir'), 'put_on_air');
     assert.equal(commandOf([{ name: 'mountAction', params: ['takeOffAir'] }]), 'take_off_air');
     assert.equal(commandOf([{ name: 'saveCaption', params: [] }]), 'save_caption');
+    assert.equal(commandOf([{ name: 'setSound', params: ['music', false] }]), 'set_sound');
     assert.equal(commandOf([{ name: 'findMatch', params: ['481516'] }]), null);
     assert.equal(commandOf([{ name: '$refresh' }]), null);
 
