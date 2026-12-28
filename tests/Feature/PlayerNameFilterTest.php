@@ -23,3 +23,10 @@ it('hands the inside mark to the browser with the list', function (): void {
         ->and($marks)->not->toHaveKey('Mol')
         ->and(array_column($entries, 'word'))->toContain('mol');
 });
+
+it('publishes no name made of invisible letters', function (): void {
+    $resolve = new ReflectionMethod(FreeGameLeaderboardService::class, 'resolveUsername');
+
+    expect($resolve->invoke(app(FreeGameLeaderboardService::class), null, "\u{3164}\u{FFA0}\u{115F}\u{1160}\u{200B}"))->toBe('')
+        ->and($resolve->invoke(app(FreeGameLeaderboardService::class), null, "Ka\u{3164}mola"))->toBe('Kamola');
+});

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use Normalizer;
 
 class FreeGameLeaderboardService
 {
@@ -1055,6 +1056,7 @@ class FreeGameLeaderboardService
         $value = trim(strip_tags($value));
         $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
         $value = preg_replace('/[^\p{L}\p{N} ._-]+/u', '', $value) ?? $value;
+        $value = preg_replace('/[\x{115F}\x{1160}\x{3164}\x{FFA0}]+/u', '', $value) ?? $value;
         $value = trim($value);
 
         if (mb_strlen($value) > 64) {
@@ -1098,7 +1100,10 @@ class FreeGameLeaderboardService
      */
     private function normalizeFilterValue(string $value): array
     {
-        $spaced = mb_strtolower(trim($value));
+        $spaced = preg_replace('/[\t\n\x0B\f\r]+/', ' ', $value) ?? $value;
+        $spaced = Normalizer::normalize($spaced, Normalizer::FORM_KC) ?: $spaced;
+        $spaced = preg_replace('/[\p{C}\x{2800}\x{3164}\x{FFA0}\x{115F}\x{1160}\x{034F}\x{FE00}-\x{FE0F}\x{180B}-\x{180F}\x{E0100}-\x{E01EF}]+/u', '', $spaced) ?? $spaced;
+        $spaced = mb_strtolower(trim($spaced));
         $spaced = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $spaced) ?? $spaced;
         $spaced = preg_replace('/\s+/u', ' ', $spaced) ?? $spaced;
         $spaced = trim($spaced);

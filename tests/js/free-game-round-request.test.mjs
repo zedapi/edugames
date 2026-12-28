@@ -186,7 +186,8 @@ describe('play token refresh', () => {
 });
 
 describe('player name', () => {
-    const refused = ['/', ',', '!!!?', '  ', '<b></b>', '😀', '@@@', '#$%', '<3 Ali', '<'];
+    const refused = [
+        '\u3164\uffa0\u115f\u1160','/', ',', '!!!?', '  ', '<b></b>', '😀', '@@@', '#$%', '<3 Ali', '<'];
     const accepted = [
         ['Ali', 'Ali'],
         ['abdurashid', 'abdurashid'],
