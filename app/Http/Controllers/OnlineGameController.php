@@ -267,7 +267,7 @@ class OnlineGameController extends Controller
             'roomCode' => $roomCode,
             'inviteToken' => $inviteToken,
             'isAuthenticated' => $request->user() !== null,
-            'chosenName' => (string) ($request->user()?->username ?? ''),
+            'chosenName' => (string) $request->user()?->username,
             ...$this->realtimeBoot($request),
         ]);
     }
