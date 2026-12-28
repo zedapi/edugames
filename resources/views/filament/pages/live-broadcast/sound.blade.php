@@ -62,5 +62,5 @@
         <span @class(['admin-live-sound__warning' => $status === 'late']) x-show="missed === null">{{ __('admin.live_broadcast.'.($refusal === null ? 'sound.'.$status : 'refusals.'.$refusal)) }}</span>
         <span class="admin-live-sound__warning" x-show="missed !== null" x-text="missed"></span>
     </p>
-    <p id="live-sound-help" class="admin-live-key__status">{{ __('admin.live_broadcast.sound.help') }}</p>
+    <p id="live-sound-help" class="admin-live-key__status">{{ __('admin.live_broadcast.sound.'.$help) }}</p>
 </div>
