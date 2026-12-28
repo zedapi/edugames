@@ -13,6 +13,8 @@ final class LiveShow
 
     public const MATCHES = ['groups' => 15, 'knockout8' => 7, 'knockout4' => 3, 'none' => 0];
 
+    public const LENGTHS = [15 => 11, 30 => 24, 45 => 42];
+
     public const PLAN_BYTES = 2048;
 
     private const PLACES = ['groups' => [5, 3, 1], 'knockout8' => [5, 3, 1], 'knockout4' => [3, 1, 0], 'none' => [0, 0, 0]];

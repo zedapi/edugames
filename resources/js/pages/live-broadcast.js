@@ -3,7 +3,7 @@ import { cleanCaption, commandOf, createLiveConnection, isPress, sentSoundOf } f
 const TICK_MS = 500;
 const DONE_EVENT = 'live-command-done';
 const FOCUS_EVENT = 'live-focus';
-const SITUATION = ['live-match-state', 'live-state-heading'];
+const SITUATION = ['live-match-state', 'live-show-state', 'live-state-heading'];
 const FOCUS_AFTER = { hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
 const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 4;
 
@@ -37,7 +37,7 @@ function openDialogsAtTheirTop() {
         const dialog = document.getElementById(detail.id);
 
         dialog?.addEventListener('focusin', () => afterFrames(1, () => {
-            dialog.querySelector('.fi-modal-window-ctn').scrollTop = 0;
+            dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
         }), { once: true });
     });
 }
@@ -51,8 +51,9 @@ function focusFirstOf(ids) {
 
         const { top } = target.getBoundingClientRect();
         const { scrollMarginTop } = window.getComputedStyle(target);
+        const isInView = ids === SITUATION ? target.parentElement.getBoundingClientRect().bottom <= window.innerHeight : top <= window.innerHeight / 2;
 
-        if (top < parseFloat(scrollMarginTop) || top > window.innerHeight / 2) target.scrollIntoView({ block: 'start' });
+        if (top < parseFloat(scrollMarginTop) || ! isInView) target.scrollIntoView({ block: 'start' });
     });
 }
 

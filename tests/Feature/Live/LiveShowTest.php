@@ -10,6 +10,7 @@ use App\Services\Live\LiveBroadcastService;
 use App\Services\Live\LiveShow;
 use App\Services\Live\LiveShowMoment;
 use Filament\Facades\Filament;
+use Filament\Infolists\Components\TextEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -523,10 +524,10 @@ it('offers the languages and durations of the chosen kind', function (): void {
 
     $page = Livewire::test(LiveBroadcast::class)->mountAction('start')->setActionData(['minutes' => 60]);
     $form = fn (): string => html_entity_decode(strip_tags((string) $page->instance()->getSchema('mountedActionSchema0')?->toHtml()), ENT_QUOTES);
-    expect($form())->toContain(__('admin.live_broadcast.source_help.show'))->not->toContain(__('admin.live_broadcast.show.duration_help'));
+    expect($form())->toContain(__('admin.live_broadcast.source_help.show'))->toContain('60 daqiqa')->not->toContain('turnir taxminan');
 
     $page->setActionData(['source' => 'show'])->assertActionDataSet(['locale' => 'en', 'minutes' => 30]);
-    expect($form())->toContain(__('admin.live_broadcast.show.duration_help'), __('admin.live_broadcast.show.locale_help'))
+    expect($form())->toContain('15 daqiqa (turnir taxminan 11 daqiqa)', '30 daqiqa (turnir taxminan 24 daqiqa)', '45 daqiqa (turnir taxminan 42 daqiqa)', __('admin.live_broadcast.show.locale_help'))
         ->not->toContain(__('admin.live_broadcast.refusals.show_locked'));
 
     $page->setActionData(['minutes' => 60, 'locale' => 'uz'])->callMountedAction()->assertHasActionErrors(['minutes', 'locale']);
@@ -558,6 +559,53 @@ it('tells where the tournament stands and no result before its time', function (
     $see(499, ["Final: 3-o'yin, jami 3 ta", 'Donishmand va Sabrli', '0:01'], ["oy hisobiga qo'shildi"]);
     $see(500, ['Final tugadi', "Turnir natijasi oy hisobiga qo'shildi.", '1:16'], ['Donishmand', 'Sabrli']);
     $see(576, ['Turnir tugadi']);
+});
+
+it('has one end on both clocks of the page', function (): void {
+    $session = liveStartShow(15);
+    $start = $session->starts_at->copy();
+    $left = function (float $second) use ($start): string {
+        test()->travelTo($start->copy()->addMilliseconds((int) ($second * 1000)));
+        $page = Livewire::test(LiveBroadcast::class);
+
+        return $page->instance()->getSchema('content')->getComponent(fn ($part): bool => $part instanceof TextEntry && $part->getName() === 'time_left')->getState();
+    };
+    expect($left(10))->toBe('00:14:50');
+
+    $this->travelTo($start->copy()->addSeconds(20));
+    liveShowReport($session, livePlan(), ['first_frame_at' => $start->getTimestampMs() + 20000])->assertOk();
+    expect($left(20))->toBe('00:09:36')
+        ->and($left(556.4))->toBe('00:00:40')
+        ->and(LiveShowMoment::of($session->fresh())->secondsLeft)->toBe(40)
+        ->and($left(700))->toBe('00:00:00');
+
+    $session->fresh()->update(['ends_at' => $start->copy()->addSeconds(300)]);
+    expect($left(200))->toBe('00:01:40');
+    $session->fresh()->update(['source' => 'demo', 'ends_at' => $start->copy()->addSeconds(900)]);
+    expect($left(200))->toBe('00:11:40');
+});
+
+it('offers every duration with the length that the engine fills', function (): void {
+    expect(array_keys(LiveShow::LENGTHS))->toBe(config('live.durations.show'));
+
+    foreach (liveFixture('show-plans') as ['minutes' => $minutes, 'plan' => $plan]) {
+        $plan['matches'] === [] || expect($plan['end_second'] / 60)->toEqualWithDelta(LiveShow::LENGTHS[$minutes], 2);
+    }
+});
+
+it('speaks of the tournament where a match could be meant, and only then', function (): void {
+    $session = liveStartShow();
+    liveShowReport($session, livePlan(), ['reason' => 'picture_lost'])->assertOk();
+    $own = ['Turnirni yashirish', 'Turnir tasviri uzilib-uzilib'];
+    $others = ["O'yinni yashirish", "O'yin tasviri uzilib-uzilib"];
+
+    $page = Livewire::test(LiveBroadcast::class)->assertSeeText($own)->assertDontSeeText($others)->callAction('hide');
+    $page->assertNotified('Turnir yashirilgani hali tasdiqlanmadi')->assertSeeText('Turnir yashirilmoqda, hali tasdiqlanmadi.');
+    liveShowReport($session, null, ['shown' => 'card'])->assertOk();
+    Livewire::test(LiveBroadcast::class)->assertSeeText("Turnirni ko'rsatish")->mountAction('resume')->assertMountedActionModalSee("Turnir yana ko'rsatilsinmi?");
+
+    $session->fresh()->update(['source' => 'demo', 'hidden' => false, 'reason' => 'picture_lost']);
+    Livewire::test(LiveBroadcast::class)->assertSeeText($others)->assertDontSeeText($own);
 });
 
 it('says when viewers do not see the tournament', function (): void {
@@ -610,6 +658,12 @@ it('has the sound switches and no match section on the page of the tournament', 
         ->assertDontSeeHtml('id="live-caption"')
         ->call('setSound', 'effects', false);
     expect($session->fresh()->only(['effects_on', 'picture_revision']))->toBe(['effects_on' => false, 'picture_revision' => 1]);
+
+    liveGame(null, state: Http::failedConnection());
+    Livewire::test(LiveBroadcast::class)
+        ->assertSeeText(__('admin.live_broadcast.refusals.sound_silent'))
+        ->assertDontSeeText([__('admin.live_broadcast.sound.help_show'), __('admin.live_broadcast.sound.help')])
+        ->assertDontSeeHtml('live-sound-help');
 });
 
 it('calls the characters and the stages as the picture does', function (string $locale): void {

@@ -1227,7 +1227,7 @@ return [
             'encoder_stalled' => 'The program that prepares the picture stood still for 15 seconds',
             'encoder_exit' => 'The program that prepares the picture closed unexpectedly',
             'picture_lost' => 'The picture of the game keeps breaking off, so viewers see the break picture',
-            'show_done' => 'The programme of the tournament is over, the broadcast closed by itself',
+            'show_done' => 'The tournament is over, the broadcast closed by itself',
         ],
         'preview' => [
             'description' => 'The picture is a few seconds late.',
@@ -1500,7 +1500,34 @@ return [
         'show' => [
             'title' => 'In the tournament now',
             'locale_help' => 'Only languages with approved questions.',
-            'duration_help' => 'The tournament ends a little before the chosen time: it fills about 42 of 45 minutes, 24 of 30 and 11 of 15.',
+            'minutes' => ':count minutes (tournament about :length minutes)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Hide the tournament',
+                    'resume' => 'Show the tournament',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Show the tournament again?',
+                ],
+                'done' => [
+                    'hide' => 'The tournament is hidden',
+                    'resume' => 'The tournament is shown again',
+                ],
+                'pending' => [
+                    'hide' => 'It is not confirmed yet that the tournament is hidden',
+                    'resume' => 'It is not confirmed yet that the tournament is shown',
+                ],
+                'state_help' => [
+                    'hidden' => 'The broadcast goes on, but the break picture replaces the tournament.',
+                    'hidden_pending' => 'The tournament is being hidden, not confirmed yet. Press the button again if needed.',
+                ],
+                'viewers' => [
+                    'game' => 'The tournament',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'The picture of the tournament keeps breaking off, so viewers see the break picture',
+                ],
+            ],
             'goes_on' => 'The tournament goes on while it is hidden.',
             'counted' => 'The result of the tournament is added to the month.',
             'stages' => [

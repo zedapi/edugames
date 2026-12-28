@@ -1227,7 +1227,7 @@ return [
             'encoder_stalled' => 'Tasvirni tayyorlovchi dastur 15 soniya to\'xtab qoldi',
             'encoder_exit' => 'Tasvirni tayyorlovchi dastur kutilmaganda yopildi',
             'picture_lost' => 'O\'yin tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
-            'show_done' => 'Turnir dasturi tugadi, efir o\'zi yopildi',
+            'show_done' => 'Turnir tugadi, efir o\'zi yopildi',
         ],
         'preview' => [
             'description' => 'Tasvir bir necha soniya kechikib ko\'rinadi.',
@@ -1500,7 +1500,34 @@ return [
         'show' => [
             'title' => 'Turnirda hozir',
             'locale_help' => 'Faqat savollari tasdiqlangan tillar.',
-            'duration_help' => 'Turnir tanlangan vaqtdan biroz oldin tugaydi: 45 daqiqalik efirda taxminan 42, 30 daqiqalikda 24, 15 daqiqalikda 11 daqiqa davom etadi.',
+            'minutes' => ':count daqiqa (turnir taxminan :length daqiqa)',
+            'words' => [
+                'actions' => [
+                    'hide' => 'Turnirni yashirish',
+                    'resume' => 'Turnirni ko\'rsatish',
+                ],
+                'confirm' => [
+                    'resume_title' => 'Turnir yana ko\'rsatilsinmi?',
+                ],
+                'done' => [
+                    'hide' => 'Turnir yashirildi',
+                    'resume' => 'Turnir yana ko\'rsatildi',
+                ],
+                'pending' => [
+                    'hide' => 'Turnir yashirilgani hali tasdiqlanmadi',
+                    'resume' => 'Turnir ko\'rsatilgani hali tasdiqlanmadi',
+                ],
+                'state_help' => [
+                    'hidden' => 'Efir davom etmoqda, lekin turnir o\'rnida tanaffus tasviri turibdi.',
+                    'hidden_pending' => 'Turnir yashirilmoqda, hali tasdiqlanmadi. Kerak bo\'lsa, tugmani yana bosing.',
+                ],
+                'viewers' => [
+                    'game' => 'Turnir',
+                ],
+                'reasons' => [
+                    'picture_lost' => 'Turnir tasviri uzilib-uzilib kelyapti, shuning uchun tomoshabinlar tanaffus tasvirini ko\'ryapti',
+                ],
+            ],
             'goes_on' => 'Yashirilgan paytda ham turnir davom etadi.',
             'counted' => 'Turnir natijasi oy hisobiga qo\'shildi.',
             'stages' => [

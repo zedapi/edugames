@@ -10,7 +10,7 @@
 
     <div wire:key="live-show-situation" class="admin-live-situation admin-live-situation--{{ $tone }}">
         <div role="status">
-            <p class="admin-live-situation__title">{{ $title }}</p>
+            <p id="live-show-state" class="admin-live-situation__title admin-live-heading" tabindex="-1">{{ $title }}</p>
             @if ($names !== null)
                 <p class="admin-live-situation__names">{{ $names }}</p>
             @endif
