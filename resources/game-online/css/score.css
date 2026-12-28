@@ -1,0 +1,202 @@
+.og-match-view {
+    --team-host: #1f56e0;
+    --team-guest: #d0251f;
+    --team-host-line: var(--team-host);
+    --team-guest-line: var(--team-guest);
+}
+
+.dark .og-match-view {
+    --team-host-line: color-mix(in srgb, var(--team-host) 72%, var(--color-white));
+    --team-guest-line: color-mix(in srgb, var(--team-guest) 78%, var(--color-white));
+}
+
+.og-scores {
+    position: absolute;
+    inset: 8px 8px auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.og-plate {
+    --team: var(--team-host);
+    --team-line: var(--team-host-line);
+    --plate-end: 14px;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(50% - 3px);
+    padding: 5px;
+    padding-inline-end: var(--plate-end);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--og-card) 90%, transparent);
+    color: var(--og-ink);
+}
+
+.og-plate[data-side='guest'] {
+    --team: var(--team-guest);
+    --team-line: var(--team-guest-line);
+
+    flex-direction: row-reverse;
+    padding-inline: var(--plate-end) 5px;
+    text-align: end;
+}
+
+.og-plate__number {
+    display: grid;
+    flex: none;
+    place-content: center;
+    justify-items: center;
+    min-width: var(--og-number);
+    height: var(--og-number);
+    border-radius: var(--radius-action);
+    background: var(--team);
+    color: var(--color-white);
+    font-size: calc(var(--og-number) * 0.6);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.og-plate__tag {
+    display: none;
+    padding-inline: 5px;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.og-plate__words {
+    display: block;
+    min-width: 0;
+}
+
+.og-plate__name,
+.og-plate__role {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.og-plate__name {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.og-plate__role {
+    color: var(--og-muted);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.og-plate__steps {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.og-plate[data-side='guest'] .og-plate__steps {
+    flex-direction: row-reverse;
+}
+
+.og-plate__steps i {
+    width: 16px;
+    height: 7px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--color-gray-400) 45%, transparent);
+}
+
+.og-plate__steps i[data-on] {
+    background: var(--team-line);
+}
+
+.og-stage[data-strip] .og-scores {
+    inset: 0;
+    align-items: center;
+}
+
+.og-stage[data-strip] .og-plate {
+    box-shadow: 0 0 0 1px var(--og-line);
+}
+
+@media (max-width: 639.98px) {
+    .og-plate__name {
+        font-size: 1rem;
+    }
+
+    .og-plate__role {
+        display: none;
+    }
+
+    .og-plate__tag:not([hidden]) {
+        display: block;
+    }
+
+    .og-plate {
+        --plate-end: 11px;
+
+        gap: 8px;
+    }
+
+    .og-plate__number:has(.og-plate__tag:not([hidden])) {
+        padding-top: 3px;
+        font-size: calc(var(--og-number) * 0.52);
+    }
+
+    .og-plate__number:has(.og-plate__tag:not([hidden])) [data-score] {
+        line-height: 0.92;
+    }
+
+    .og-plate__steps {
+        gap: 3px;
+    }
+
+    .og-plate__steps i {
+        width: 9px;
+    }
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+    .og-plate__name {
+        font-size: 1rem;
+    }
+
+    .og-plate__role {
+        display: none;
+    }
+
+    .og-plate__tag:not([hidden]) {
+        display: block;
+    }
+
+    .og-plate {
+        --plate-end: 11px;
+
+        gap: 8px;
+    }
+
+    .og-plate__number:has(.og-plate__tag:not([hidden])) {
+        padding-top: 1px;
+        font-size: calc(var(--og-number) * 0.52);
+    }
+
+    .og-plate__number:has(.og-plate__tag:not([hidden])) [data-score] {
+        line-height: 0.92;
+    }
+
+    .og-plate__steps {
+        gap: 3px;
+    }
+
+    .og-plate__steps i {
+        width: 9px;
+    }
+}
