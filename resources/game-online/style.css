@@ -2527,6 +2527,10 @@ body.gm-modal-open {
     grid-template-columns: 1fr;
   }
 
+  html:not([data-live-broadcast]) .play-area > * {
+    min-width: 0;
+  }
+
   .gm-footer {
     flex-wrap: wrap;
   }
@@ -3119,6 +3123,29 @@ html.dark .waiting-text,
 html.dark .result-tag,
 html.dark .spectator-feedback-tag {
   color: #f8fafc;
+}
+
+html.dark:not([data-live-broadcast]) :is(.arena-idle-pill, .room-status, .result-tag:is(.is-neutral, .is-pending), .spectator-feedback-tag) {
+  background: #1f2937;
+  border-color: #344054;
+  color: #e5e7eb;
+}
+
+html.dark:not([data-live-broadcast]) :is(.result-tag, .spectator-feedback-tag).is-info {
+  background: rgba(70, 95, 255, 0.16);
+  color: #c7d2fe;
+}
+
+html.dark:not([data-live-broadcast]) :is(.result-tag, .spectator-feedback-tag).is-correct {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+
+html.dark:not([data-live-broadcast]) :is(.result-tag, .spectator-feedback-tag).is-wrong {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #fee2e2;
 }
 
 html.dark .subject-tag {
