@@ -10,6 +10,7 @@ const { FRAME_BYTES } = require("../../live/frame-code.cjs");
 const { startSupervisor } = require("../../live/supervisor.cjs");
 const { createFakeLaravel } = require("./support/fake-laravel.cjs");
 const { createSpawn } = require("./support/fakes.cjs");
+const { signedCall } = require("./support/signed-call.cjs");
 
 const SECRET = "fixture-secret-not-real-0123456789";
 
@@ -55,12 +56,14 @@ test("the preview is made of what the encoder was given, and leaves with it", as
   const output = path.join(directory, "out.flv");
   const calls = createSpawn();
   const killed = [];
+  const lines = [];
   const spawn = (command, args, options) => {
     const child = calls(command, args, options);
     child.kill = () => {
       killed.push(child);
       if (!args.at(-1).startsWith(output)) child.leave(null);
     };
+    if (args.some((value) => value.endsWith("audio.mp3"))) setImmediate(() => child.leave(1));
     if (args.some((value) => value.endsWith("card.png"))) {
       child.stdout.on("end", () => child.leave(0));
       child.stdout.end(Buffer.alloc(FRAME_BYTES, 1));
@@ -68,6 +71,7 @@ test("the preview is made of what the encoder was given, and leaves with it", as
     return child;
   };
   const made = (target) => calls.calls.filter((call) => call.args.at(-1).startsWith(target)).map((call) => call.child);
+  const controlPort = await freePort();
   const supervisor = await startSupervisor({
     env: {
       LIVE_BROADCAST_SECRET: SECRET,
@@ -75,17 +79,20 @@ test("the preview is made of what the encoder was given, and leaves with it", as
       LIVE_CHROMIUM_PATH: process.execPath,
       LIVE_RUNTIME_DIR: directory,
       LIVE_STAGE_PORT: await freePort(),
-      LIVE_CONTROL_PORT: await freePort(),
+      LIVE_CONTROL_PORT: controlPort,
       LIVE_TEST_OUTPUT: output,
     },
     waitingDir: path.join(directory, "absent"),
     spawn,
-    write() {},
+    write: (line) => lines.push(line),
   });
+  assert.ok(lines.some((line) => line.includes('"tape_failed"')));
   t.after(() => {
     laravel.close();
     fs.rmSync(directory, { recursive: true, force: true });
   });
+  const state = await signedCall("http://127.0.0.1:" + controlPort, { secret: SECRET, path: "/state" });
+  assert.equal(state.json().sound_switches, true);
   laravel.set({ id: 12, revision: 1, desired: "on", hidden: true, source: "demo", locale: "uz", ends_at: Date.now() + 60000 });
   await until(() => made(file).length === 1);
   fs.writeFileSync(file, "picture");

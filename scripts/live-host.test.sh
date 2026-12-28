@@ -339,6 +339,10 @@ rm "$LIVE_HOST_ROOT/www/wwwroot/edugames/current/realtime/live/waiting/uz.png"
 run verify --site=edugames.uz
 check "verify: a release without a waiting picture fails" says "FAIL  the active release has no readable realtime/live/waiting/uz.png"
 touch "$LIVE_HOST_ROOT/www/wwwroot/edugames/current/realtime/live/waiting/uz.png"
+rm "$LIVE_HOST_ROOT/www/wwwroot/edugames/current/realtime/live/sound/audio.mp3"
+run verify --site=edugames.uz
+check "verify: a release without the waiting music fails" says "FAIL  the active release has no readable realtime/live/sound/audio.mp3"
+touch "$LIVE_HOST_ROOT/www/wwwroot/edugames/current/realtime/live/sound/audio.mp3"
 run verify --site=edugames.uz
 check "verify: and with everything back it passes" rc_is 0
 EXTRA_GROUP=www run verify --site=edugames.uz

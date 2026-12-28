@@ -106,7 +106,7 @@ test("a correct command is passed on with its known fields only and answered wit
   assert.deepEqual(answer.json(), { version: 2, applied: true, shown: "card", revision: 6, applied_at: 1 });
   const room = { choice: 3, mark: "a".repeat(32), people: "b".repeat(32), caption: "7-A \u2014 7-B" };
   await rig.send(JSON.stringify({ session: { ...ORDER, source: "room", room: { ...room, pin: 1 } } }));
-  assert.deepEqual(rig.commands, [ORDER, { ...ORDER, source: "room", room }]);
+  assert.deepEqual(rig.commands, [ORDER, { ...ORDER, source: "room", room, sound: { music: true, effects: true } }]);
 });
 
 test("malformed and oversized commands are refused", async (t) => {
@@ -126,6 +126,7 @@ test("malformed and oversized commands are refused", async (t) => {
     { source: "room", room: { ...room, mark: ["a".repeat(32)] } },
     { source: "room", room: { ...room, caption: "x".repeat(61) } },
     { source: "room", room: { ...room, caption: 5 } },
+    { source: "room", room, sound: { music: true } },
   ].map((fields) => JSON.stringify({ session: { ...ORDER, ...fields } }));
   for (const body of ["", "null", "{", "{}", JSON.stringify(ORDER), ...wrong]) assert.equal((await rig.send(body)).status, 422, body);
   assert.equal((await rig.send(JSON.stringify({ session: ORDER, pad: "x".repeat(4096) }))).status, 413);

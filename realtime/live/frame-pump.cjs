@@ -15,6 +15,7 @@ const ROOM_AGE_MS = 1000;
 const ROOM_DELAY_FRAMES = 2;
 const ROOM_SCENES = [1, 2];
 const SILENT = { take: () => Buffer.alloc(SOUND_BYTES), skip() {}, fresh: () => false };
+const NO_TAPE = { mix() {}, heard: () => null };
 
 function isFresh(code, now, limit = MAX_AGE_MS) {
   return (((now % 2 ** 32) - code.tick) >>> 0) < limit;
@@ -39,6 +40,7 @@ function createFramePump(options) {
   const { pool, card, now, mono, view } = options;
   const onWritten = options.onWritten || (() => {});
   const sound = options.sound || SILENT;
+  const tape = options.tape || NO_TAPE;
   const waiting = options.waiting || {};
   const onHold = options.onHold || (() => {});
   let held = null;
@@ -51,6 +53,7 @@ function createFramePump(options) {
   let burst = 0;
   let shown = "card";
   let writtenRevision = null;
+  let heard = null;
   let freshAt = null;
   let scene = null;
   let waiters = [];
@@ -157,10 +160,13 @@ function createFramePump(options) {
     else missing = { since: missing ? missing.since : mono(), until: mono() };
     if (gameOrder) {
       const end = !inRoom && held.code.scene === END_SCENE;
-      return { shown: "game", revision: state.revision, end, audible: inRoom, slot: held.slot, bytes: held.slot.bytes };
+      const page = { audible: inRoom, music: null, heard: (inRoom && state.heard) || null };
+      return { ...page, shown: "game", revision: state.revision, end, slot: held.slot, bytes: held.slot.bytes };
     }
-    const plain = { revision: state.revision, end: false, audible: false, slot: null };
-    if (state.mode === "room") return { ...plain, shown: "waiting", bytes: waiting[state.locale] || card };
+    const plain = { revision: state.revision, end: false, audible: false, music: null, heard: null, slot: null };
+    if (state.mode === "room") {
+      return { ...plain, shown: "waiting", music: state.resting ? state.sound : null, bytes: waiting[state.locale] || card };
+    }
     return { ...plain, shown: "card", bytes: card };
   }
 
@@ -169,7 +175,7 @@ function createFramePump(options) {
     waiters = [];
     pending.forEach((waiter) => {
       if (record.sequence < waiter.after || (waiter.shown && waiter.shown !== record.shown)) waiters.push(waiter);
-      else waiter.resolve({ shown: record.shown, revision: record.revision, at: record.at });
+      else waiter.resolve({ shown: record.shown, revision: record.revision, at: record.at, sound: record.sound });
     });
   }
 
@@ -185,6 +191,9 @@ function createFramePump(options) {
     burst -= 1;
     const sequence = accounted;
     busy = true;
+    const voice = sound.take(choice.audible, Math.max(0, owed()));
+    tape.mix(voice, choice.music, choice.shown === "card");
+    const audible = choice.music ? tape.heard() : choice.heard;
     const done = (error) => {
       if (choice.slot) pool.release(choice.slot);
       if (output !== target) return;
@@ -192,12 +201,13 @@ function createFramePump(options) {
       if (error) return;
       shown = choice.shown;
       writtenRevision = choice.revision;
-      const record = { shown, revision: choice.revision, end: choice.end, at: now(), sequence, bytes: choice.bytes };
+      heard = audible;
+      const record = { shown, sound: heard, revision: choice.revision, end: choice.end, at: now(), sequence, bytes: choice.bytes };
       settleWaiters(record);
       onWritten(record);
       advance();
     };
-    target.write(choice.bytes, done, sound.take(choice.audible, Math.max(0, owed())));
+    target.write(choice.bytes, done, voice);
   }
 
   function advance() {
@@ -224,9 +234,10 @@ function createFramePump(options) {
     busy = false;
     shown = "card";
     writtenRevision = null;
+    heard = null;
     const pending = waiters;
     waiters = [];
-    pending.forEach((waiter) => waiter.resolve({ shown, revision: view().revision, at: now() }));
+    pending.forEach((waiter) => waiter.resolve({ shown, revision: view().revision, at: now(), sound: null }));
   }
 
   return {
@@ -246,13 +257,14 @@ function createFramePump(options) {
       return Math.max(busy ? BUSY_WAIT_MS : 1, startedAt + (accounted * 1000) / FPS - mono());
     },
     settled(wanted) {
-      if (!output) return Promise.resolve({ shown: "card", revision: view().revision, at: now() });
+      if (!output) return Promise.resolve({ shown: "card", revision: view().revision, at: now(), sound: null });
       return new Promise((resolve) => {
         waiters.push({ after: accounted + 1, shown: wanted || null, resolve });
       });
     },
     shown: () => shown,
     writtenRevision: () => writtenRevision,
+    heard: () => heard,
     dropped: () => dropped,
     freshAt: () => freshAt,
     strip: () => ({ freshAt, scene }),

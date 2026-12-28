@@ -22,6 +22,7 @@ LIVE_RELEASE_FILES=(
     realtime/lib/live-signing.cjs
     realtime/live/stage/frame-code.js
     realtime/live/stage/room-strip.js
+    realtime/live/sound/audio.mp3
     realtime/live/waiting/en.png
     realtime/live/waiting/uz.png
     realtime/live/waiting/ru.png
