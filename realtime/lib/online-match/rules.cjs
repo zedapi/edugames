@@ -1,0 +1,51 @@
+"use strict";
+
+const PROTOCOL = 2;
+const STEPS_TO_WIN = 6;
+const ROPE_STEP = 50;
+const ROPE_LIMIT = STEPS_TO_WIN * ROPE_STEP;
+const RIGHT_HOLD_MS = 700;
+const WRONG_WAITS = Object.freeze([
+  Object.freeze({ upTo: 3, ms: 1000 }),
+  Object.freeze({ upTo: 5, ms: 2000 }),
+  Object.freeze({ upTo: Infinity, ms: 5000 }),
+]);
+const COUNTDOWN_MS = 3000;
+const TIEBREAK_INTRO_MS = 2000;
+const TIEBREAK_MS = 20000;
+const LATE_ANSWER_MS = 250;
+const IDLE_END_MS = 120000;
+const REMATCH_OFFER_MS = 20000;
+const ALIVE_MS = 2000;
+const GOODBYE_MS = 500;
+const TIME_LIMITS_SEC = Object.freeze([0, 60, 180, 300, 600]);
+const DEFAULT_TIME_LIMIT_SEC = 180;
+const REPEAT_DISTANCE = 10;
+const MIN_DISTINCT_QUESTIONS = 20;
+const MISTAKES_SHOWN = 10;
+const NAME_MIN_LENGTH = 2;
+const NAME_MAX_LENGTH = 32;
+
+module.exports = {
+  PROTOCOL,
+  STEPS_TO_WIN,
+  ROPE_STEP,
+  ROPE_LIMIT,
+  RIGHT_HOLD_MS,
+  WRONG_WAITS,
+  COUNTDOWN_MS,
+  TIEBREAK_INTRO_MS,
+  TIEBREAK_MS,
+  LATE_ANSWER_MS,
+  IDLE_END_MS,
+  REMATCH_OFFER_MS,
+  ALIVE_MS,
+  GOODBYE_MS,
+  TIME_LIMITS_SEC,
+  DEFAULT_TIME_LIMIT_SEC,
+  REPEAT_DISTANCE,
+  MIN_DISTINCT_QUESTIONS,
+  MISTAKES_SHOWN,
+  NAME_MIN_LENGTH,
+  NAME_MAX_LENGTH,
+};
