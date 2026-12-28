@@ -31,6 +31,39 @@
                     <x-menu.icon name="menu" class="h-6 w-6" aria-hidden="true" />
                 </button>
             </div>
+
+            <div class="view-controls view-controls--card is-collapsed og-menu" data-menu-cluster data-part="private">
+                <x-game.settings-card id="ogMenu" :title="$row('title')" :close-label="$row('close')">
+                    <x-game.settings-stepper data-row="sound" tone="sound" icon="volume-high" :label="$row('sound')" value="100%">
+                        <x-slot:lead>
+                            <button class="view-btn game-settings__sound" type="button" data-mute data-audio-state="on" aria-pressed="false" data-t-label="screens.settings.mute" aria-label="{{ $row('mute') }}">
+                                <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
+                                <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
+                            </button>
+                        </x-slot:lead>
+                        <x-slot:down data-by="-10" data-t-label="screens.settings.sound_down" aria-label="{{ $row('sound_down') }}"></x-slot:down>
+                        <x-slot:up data-by="10" data-t-label="screens.settings.sound_up" aria-label="{{ $row('sound_up') }}"></x-slot:up>
+                    </x-game.settings-stepper>
+
+                    <x-game.settings-switch data-row="full_screen" tone="screen" icon="fullscreen-enter" :label="$row('full_screen')" hidden />
+
+                    <x-game.settings-action data-row="music" tone="music" icon="music" :label="$row('music')" aria-expanded="false" aria-controls="ogTracks" />
+                    <div class="og-choices" id="ogTracks" role="radiogroup" data-choices="music" data-t-label="screens.settings.music" aria-label="{{ $row('music') }}" hidden>
+                        @foreach (['classic', 'dynamic'] as $track)
+                            <button class="og-choice" type="button" role="radio" aria-checked="false" data-track="{{ $track }}" data-t="screens.settings.track_{{ $track }}">{{ $row('track_'.$track) }}</button>
+                        @endforeach
+                    </div>
+
+                    <x-game.settings-action data-row="language" tone="ground" icon="globe" :label="$row('language')" aria-expanded="false" aria-controls="ogLanguages" />
+                    <div class="og-choices" id="ogLanguages" role="radiogroup" data-choices="language" data-t-label="screens.settings.language" aria-label="{{ $row('language') }}" hidden></div>
+
+                    <x-game.settings-switch data-row="voice" tone="sound" icon="microphone" icon-off="microphone-off" :label="$row('voice')" hidden />
+                    <p class="og-menu__note" role="status" data-voice-note hidden></p>
+
+                    <x-game.settings-action data-row="watch" tone="screen" icon="eye" :label="$row('watch')" hidden />
+                    <x-game.settings-action data-row="report" data-report-open tone="restart" icon="warning" :label="$row('report')" hidden />
+                </x-game.settings-card>
+            </div>
         </header>
 
         <div class="og-stage" data-stage>
@@ -106,38 +139,5 @@
                 </div>
             </div>
         </section>
-    </div>
-
-    <div class="view-controls view-controls--card is-collapsed og-menu" data-menu-cluster data-part="private">
-        <x-game.settings-card id="ogMenu" :title="$row('title')" :close-label="$row('close')">
-            <x-game.settings-stepper data-row="sound" tone="sound" icon="volume-high" :label="$row('sound')" value="100%">
-                <x-slot:lead>
-                    <button class="view-btn game-settings__sound" type="button" data-mute data-audio-state="on" aria-pressed="false" data-t-label="screens.settings.mute" aria-label="{{ $row('mute') }}">
-                        <x-menu.icon name="volume-high" class="audio-icon audio-icon--on" aria-hidden="true" />
-                        <x-menu.icon name="volume-off" class="audio-icon audio-icon--off" aria-hidden="true" />
-                    </button>
-                </x-slot:lead>
-                <x-slot:down data-by="-10" data-t-label="screens.settings.sound_down" aria-label="{{ $row('sound_down') }}"></x-slot:down>
-                <x-slot:up data-by="10" data-t-label="screens.settings.sound_up" aria-label="{{ $row('sound_up') }}"></x-slot:up>
-            </x-game.settings-stepper>
-
-            <x-game.settings-switch data-row="full_screen" tone="screen" icon="fullscreen-enter" :label="$row('full_screen')" hidden />
-
-            <x-game.settings-action data-row="music" tone="music" icon="music" :label="$row('music')" aria-expanded="false" aria-controls="ogTracks" />
-            <div class="og-choices" id="ogTracks" role="radiogroup" data-choices="music" data-t-label="screens.settings.music" aria-label="{{ $row('music') }}" hidden>
-                @foreach (['classic', 'dynamic'] as $track)
-                    <button class="og-choice" type="button" role="radio" aria-checked="false" data-track="{{ $track }}" data-t="screens.settings.track_{{ $track }}">{{ $row('track_'.$track) }}</button>
-                @endforeach
-            </div>
-
-            <x-game.settings-action data-row="language" tone="ground" icon="globe" :label="$row('language')" aria-expanded="false" aria-controls="ogLanguages" />
-            <div class="og-choices" id="ogLanguages" role="radiogroup" data-choices="language" data-t-label="screens.settings.language" aria-label="{{ $row('language') }}" hidden></div>
-
-            <x-game.settings-switch data-row="voice" tone="sound" icon="microphone" icon-off="microphone-off" :label="$row('voice')" hidden />
-            <p class="og-menu__note" role="status" data-voice-note hidden></p>
-
-            <x-game.settings-action data-row="watch" tone="screen" icon="eye" :label="$row('watch')" hidden />
-            <x-game.settings-action data-row="report" data-report-open tone="restart" icon="warning" :label="$row('report')" hidden />
-        </x-game.settings-card>
     </div>
 </section>

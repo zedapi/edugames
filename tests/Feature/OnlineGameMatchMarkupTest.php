@@ -55,7 +55,7 @@ it('marks every part the broadcast shows or hides', function (): void {
         expect(matchNodes($html, "//*[@data-part='{$part}']")->length)->toBe(1, $part);
     }
 
-    expect(matchNodes($html, "//header//button[not(@data-part='private')]")->length)->toBe(0)
+    expect(matchNodes($html, "//header//button[not(ancestor-or-self::*[@data-part='private'])]")->length)->toBe(0)
         ->and(matchNodes($html, "//*[@data-part='answers']//button[@data-answer]")->length)->toBe(4)
         ->and(matchNodes($html, "//*[@data-side]//i[@data-step]")->length)->toBe(12);
 });
@@ -78,7 +78,7 @@ it('gives every control and region of the match a name in the language of the pa
     }
 
     foreach (matchNodes($html, '//header//button') as $button) {
-        expect($button->getAttribute('aria-label'))->not->toBe('');
+        expect($button->getAttribute('aria-label') ?: trim($button->textContent))->not->toBe('');
     }
 })->with(MATCH_LOCALES);
 
