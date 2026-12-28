@@ -508,6 +508,16 @@ it('describes the lesson with true values', function (): void {
         ]);
 });
 
+it('calls a lesson free only when a guest sees all of its slides', function (int $open, string $free): void {
+    $lesson = ListedLesson::create('bir');
+    $document = $lesson->document;
+    $document['slides'] = array_slice($document['slides'], 0, 8);
+    $lesson->update(['document' => $document, 'slides_count' => 8]);
+    config(['edugames.lessons.open_slides' => $open]);
+
+    expect(lessonPagesHtml('/uz/lessons/bir'))->toMatch('/"isAccessibleForFree":\s*'.$free.'\b/');
+})->with(['one slide closed' => [7, 'false'], 'every slide open' => [8, 'true']]);
+
 it('links the lesson and its article to each other while both are published', function (): void {
     ListedLesson::create('bir', ['article' => 'sinov-mavzu']);
     $this->root = lessonPagesMaths('sinov-mavzu', true);

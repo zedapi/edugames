@@ -13,6 +13,8 @@ Disallow: /*/results$
 Disallow: /*/rounds$
 Disallow: /*/restart$
 Disallow: /*/check$
+Disallow: /*/lessons/*/event$
+Disallow: /*/lessons/*/rating$
 Disallow: /socket.io/
 # Reverb's websocket prefix: a GET there answers 101 or 502, never a page.
 Disallow: /app/
@@ -33,6 +35,8 @@ Disallow: /*/results$
 Disallow: /*/rounds$
 Disallow: /*/restart$
 Disallow: /*/check$
+Disallow: /*/lessons/*/event$
+Disallow: /*/lessons/*/rating$
 Disallow: /socket.io/
 Disallow: /app/
 

@@ -187,6 +187,16 @@ it('says what is missing when the game set is not on this host', function (): vo
         ->and($missing[0])->toContain(InventedLesson::GAME);
 });
 
+it('warns that the section closes only when the third open lesson is withdrawn', function (int $open, bool $warned): void {
+    $lessons = array_map(fn (int $number): Lesson => StoredLesson::published('ochiq-'.$number), range(1, $open));
+    lessonPanel();
+
+    $page = Livewire::test(ListLessons::class)->mountAction(TestAction::make('withdraw')->table($lessons[0]));
+    $warning = __('admin.lessons.confirm.withdraw_closes_section');
+
+    $warned ? $page->assertMountedActionModalSee($warning) : $page->assertMountedActionModalDontSee($warning);
+})->with([[2, false], [3, true], [4, false]]);
+
 it('withdraws an open lesson', function (): void {
     $lesson = StoredLesson::published('ochiq');
     lessonPanel();

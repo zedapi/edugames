@@ -26,7 +26,7 @@
         ['key' => 'platform', 'icon' => 'info', 'items' => $normalize(trans('home.faq.items'))],
         ['key' => 'games', 'icon' => 'game', 'items' => $normalize(trans('games.hub_faq.items'))],
         ['key' => 'account', 'icon' => 'lock', 'items' => $normalize(trans('faq.sections.account.items'))],
-        ['key' => 'content', 'icon' => 'sparkles', 'items' => $normalize(trans('faq.sections.content.items'))],
+        ['key' => 'content', 'icon' => 'sparkles', 'items' => $normalize(\Illuminate\Support\Arr::except((array) trans('faq.sections.content.items'), \App\Support\VideoLessonSupport::hasPublished() ? [] : ['videos']))],
         ['key' => 'billing', 'icon' => 'credit-card', 'items' => $normalize(trans('faq.sections.billing.items'))],
         ['key' => 'support', 'icon' => 'support', 'items' => $normalize(trans('faq.sections.support.items'))],
     ];

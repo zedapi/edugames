@@ -116,6 +116,7 @@ return [
             'publish_body' => 'Dars saytda hammaga ko\'rinadi. Avval uni oxirigacha ko\'rib chiqing.',
             'withdraw_title' => 'Dars olib qo\'yilsinmi?',
             'withdraw_body' => '":title" darsi saytda ko\'rinmay qoladi. Uni keyin yana ochish mumkin.',
+            'withdraw_closes_section' => 'Ochiq darslar uchtadan kam bo\'lib qoladi: bo\'lim menyudan, sayt qidiruvidan va Google\'dan ham chiqadi.',
         ],
         'notifications' => [
             'published' => 'Dars ochildi',
