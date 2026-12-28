@@ -12,19 +12,17 @@ function normalizeForFilter(value) {
     .replace(/\s+/g, " ")
     .trim();
 
-  return {
-    spaced,
-    compact: spaced.replace(/ /g, ""),
-    tokens: spaced ? spaced.split(" ") : [],
-  };
+  return { spaced, compact: spaced.replace(/ /g, "") };
 }
 
 function extractBadWords(payload) {
   if (!Array.isArray(payload)) return [];
   return payload
-    .map((item) => (item && typeof item === "object" ? String(item.word || "") : String(item || "")))
-    .map((word) => word.trim())
-    .filter(Boolean);
+    .map((item) => {
+      const entry = item && typeof item === "object" ? item : { word: item };
+      return { word: String(entry.word || "").trim(), inside: entry.inside === true };
+    })
+    .filter((entry) => entry.word !== "");
 }
 
 function loadBadWords(file = DEFAULT_PATH) {
@@ -47,17 +45,18 @@ function cachedBadWords() {
   return cache;
 }
 
-function containsBadWord(name, words) {
-  if (!Array.isArray(words) || words.length === 0) return false;
+function containsBadWord(name, entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return false;
 
   const normalized = normalizeForFilter(name);
   if (!normalized.compact) return false;
 
-  return words.some((word) => {
-    const bad = normalizeForFilter(word);
+  return entries.some((entry) => {
+    const listed = entry && typeof entry === "object" ? entry : { word: entry };
+    const bad = normalizeForFilter(listed.word);
     if (!bad.compact) return false;
-    if (bad.compact.length <= 2) return normalized.tokens.includes(bad.compact);
-    return normalized.compact.includes(bad.compact) || (bad.spaced !== "" && normalized.spaced.includes(bad.spaced));
+    if (listed.inside === true) return normalized.compact.includes(bad.compact);
+    return (" " + normalized.spaced + " ").includes(" " + bad.spaced + " ");
   });
 }
 

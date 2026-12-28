@@ -11,6 +11,7 @@ import { sendFreeGameRequest } from '../shared/round-request';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
 import { createStageLine, focusIfFree, noticeAside } from '../shared/stage.js';
 import { createFlagQueue, pickAnswers } from './core.js';
+import { containsBadWord, loadBadWords } from '../../js/lib/bad-words.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API
@@ -108,7 +109,6 @@ const serverRefusedNames = new Map();
 let resultRoundOnScreen = '';
 let devtoolsDetected = false;
 let badWordsList = null;
-let badWordsLoading = null;
 let serverBest = null;
 let soundEnabled = true;
 let playerNameValue = '';
@@ -271,105 +271,12 @@ function toggleSound() {
     setSwitch(soundToggleBtn, soundEnabled);
 }
 
-function normalizeForFilter(value) {
-    const raw = String(value || '').toLowerCase();
-    const spaced = raw.replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+function ensureBadWords() {
+    return loadBadWords(BAD_WORDS_ENDPOINT).then((entries) => {
+        badWordsList = entries;
 
-    if (!spaced) {
-        return {
-            spaced: '',
-            compact: '',
-            tokens: [],
-        };
-    }
-
-    return {
-        spaced,
-        compact: spaced.replace(/ /g, ''),
-        tokens: spaced.split(' '),
-    };
-}
-
-function extractBadWords(payload) {
-    if (!Array.isArray(payload)) {
-        return [];
-    }
-
-    return payload
-        .map((entry) => {
-            if (entry && typeof entry === 'object') {
-                return String(entry.word || '');
-            }
-
-            return String(entry || '');
-        })
-        .map((word) => word.trim())
-        .filter(Boolean);
-}
-
-function loadBadWords() {
-    if (Array.isArray(badWordsList)) {
-        return Promise.resolve(badWordsList);
-    }
-
-    if (badWordsLoading) {
-        return badWordsLoading;
-    }
-
-    badWordsLoading = fetch(BAD_WORDS_ENDPOINT, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-    })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((payload) => {
-            badWordsList = extractBadWords(payload);
-
-            return badWordsList;
-        })
-        .catch(() => {
-            badWordsList = [];
-
-            return badWordsList;
-        })
-        .finally(() => {
-            badWordsLoading = null;
-        });
-
-    return badWordsLoading;
-}
-
-function containsBadWord(name) {
-    if (!Array.isArray(badWordsList) || badWordsList.length === 0) {
-        return false;
-    }
-
-    const normalized = normalizeForFilter(name);
-
-    if (!normalized.compact) {
-        return false;
-    }
-
-    for (const word of badWordsList) {
-        const bad = normalizeForFilter(word);
-
-        if (!bad.compact) {
-            continue;
-        }
-
-        if (bad.compact.length <= 2) {
-            if (normalized.tokens.includes(bad.compact)) {
-                return true;
-            }
-
-            continue;
-        }
-
-        if (normalized.compact.includes(bad.compact) || (bad.spaced && normalized.spaced.includes(bad.spaced))) {
-            return true;
-        }
-    }
-
-    return false;
+        return entries;
+    });
 }
 
 function getPlayerName() {
@@ -467,7 +374,7 @@ function updateNameState(rawValue) {
         return false;
     }
 
-    if (!normalizePlayerName(value) || serverRefusedNames.has(value) || containsBadWord(value)) {
+    if (!normalizePlayerName(value) || serverRefusedNames.has(value) || containsBadWord(value, badWordsList)) {
         showNameForbidden(value);
         return false;
     }
@@ -491,7 +398,7 @@ function openNameModal({ focusInput = true } = {}) {
 
     syncNameModalDraft();
     nameModalUi?.openModal();
-    loadBadWords().then(() => {
+    ensureBadWords().then(() => {
         updateNameState(draftPlayerName());
     });
 
@@ -673,7 +580,7 @@ function buildLeaderboardUrl() {
     const url = new URL(LEADERBOARD_ENDPOINT, window.location.origin);
     const name = getIdentityName();
 
-    if (name && !containsBadWord(name)) {
+    if (name && !containsBadWord(name, badWordsList)) {
         url.searchParams.set('username', name);
     }
 

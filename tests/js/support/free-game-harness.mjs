@@ -199,7 +199,7 @@ export function loadFreeGame(game, { fetch, i18n = {}, config = {}, playerName =
 
     // This harness strips the game's imports, so the gate module, its rail helper and the stage are
     // concatenated into the same realm instead.
-    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}\n${strip('resources/free-games/shared/stage.js')}`;
+    const gate = `${strip('resources/js/lib/guest-gate.js')}\n${strip('resources/free-games/shared/guest-gate-rail.js')}\n${strip('resources/free-games/shared/stage.js')}\n${strip('resources/js/lib/bad-words.js')}`;
 
     const core = [
         ...['panels', 'match-stage', 'match-session', 'boards-setup'].map((name) => `resources/free-games/shared/${name}.js`),
