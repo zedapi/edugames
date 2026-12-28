@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EduGames</title>
+<link rel="icon" href="../art/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="show.css">
+<script type="module" src="show.js"></script>
+</head>
+<body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="bot" viewBox="0 0 48 48"><path d="M24 3v8M8 25H3v10h5M40 25h5v10h-5"/><rect x="8" y="12" width="32" height="30" rx="8"/><path d="M17 23v4M31 23v4M18 34h12"/></symbol>
+  <symbol id="right" viewBox="0 0 52 52"><circle class="mark-ground" cx="26" cy="26" r="26"/><path class="mark-line" d="M14 27l8 8 16-17"/></symbol>
+  <symbol id="wrong" viewBox="0 0 52 52"><rect class="mark-ground" width="52" height="52" rx="12"/><path class="mark-line" d="M16 16l20 20M36 16L16 36"/></symbol>
+  <symbol id="cup" viewBox="0 0 160 150"><path class="cup-line" d="M42 26H14c0 34 12 50 36 52M118 26h28c0 34-12 50-36 52"/><path d="M38 8h84v42c0 34-16 52-42 52S38 84 38 50z"/><path d="M72 98h16v22H72z"/><rect x="46" y="118" width="68" height="24" rx="8"/><path class="cup-star" d="M80 24l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/></symbol>
+</svg>
+
+<main id="stage" class="stage" data-scene="none">
+  <div class="walls" aria-hidden="true">
+    <div class="wall wall--left"></div>
+    <div class="wall wall--right"></div>
+    <div class="disc disc--left"></div>
+    <div class="disc disc--right"></div>
+  </div>
+
+  <header class="bar">
+    <img class="logo" src="../art/logo.svg" width="372" height="60" alt="edugames.uz" decoding="sync">
+    <p class="bar-title" data-text="bar.title"></p>
+    <p class="bar-side" data-text="bar.side"></p>
+  </header>
+
+  <section class="scene scene--opening">
+    <div class="intro" data-phase="intro">
+      <h1 class="intro-title" data-text="opening.title"></h1>
+      <p class="intro-lead" data-text="opening.lead"></p>
+      <p class="intro-teachers" data-text="opening.teachers"></p>
+      <ul class="lineup" data-part="lineup"></ul>
+    </div>
+    <div class="meet" data-phase="meet">
+      <div class="meet-disc"></div>
+      <div class="meet-robot" data-robot="hero"></div>
+      <div class="meet-words">
+        <p class="meet-label" data-text="opening.meet"></p>
+        <p class="who who--huge" data-who="hero"></p>
+        <p class="meet-temper" data-text="opening.temper"></p>
+      </div>
+      <ol class="faces" data-part="faces"></ol>
+    </div>
+    <div class="first" data-phase="first">
+      <p class="first-label" data-text="opening.firstPair"></p>
+      <p class="first-clock" data-text="opening.clock"></p>
+      <p class="first-start" data-text="opening.startsIn"></p>
+    </div>
+    <div class="notice"><svg class="notice-icon" width="60" height="60" aria-hidden="true"><use href="#bot"/></svg><span class="notice-text" data-text="opening.robots"></span><span class="notice-start"><span data-text="opening.noticeStart"></span><b data-text="opening.noticeClock"></b></span></div>
+  </section>
+
+  <div class="robot robot--left" data-robot="left"></div>
+  <div class="robot robot--right" data-robot="right"></div>
+
+  <div class="plate plate--left"><p class="who who--large" data-who="left"></p><p class="plate-temper" data-text="left.temper"></p><p class="plate-score" data-text="left.total"></p></div>
+  <div class="plate plate--right"><p class="who who--large" data-who="right"></p><p class="plate-temper" data-text="right.temper"></p><p class="plate-score" data-text="right.total"></p></div>
+
+  <section class="scene scene--pair">
+    <div class="card card--pair">
+      <p class="card-stage" data-text="pair.stage"></p>
+      <p class="card-match" data-text="pair.match"></p>
+      <p class="versus" aria-hidden="true">VS</p>
+      <div class="invite" data-invite></div>
+      <div class="track"><div class="fill" data-fill="pair"></div></div>
+    </div>
+  </section>
+
+  <section class="scene scene--round">
+    <div class="alcove alcove--left"></div>
+    <div class="alcove alcove--right"></div>
+    <div class="desk desk--left" data-desk="left">
+      <p class="who who--desk" data-who="left"></p>
+      <p class="desk-score"><span data-text="left.score"></span></p>
+      <p class="desk-status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><svg class="desk-tick" width="44" height="44" aria-hidden="true"><use href="#right"/></svg><span class="desk-words" data-text="left.status"></span></p>
+      <p class="desk-gain desk-gain--answer"><svg class="mark mark--right" width="44" height="44" aria-hidden="true"><use href="#right"/></svg><svg class="mark mark--wrong" width="44" height="44" aria-hidden="true"><use href="#wrong"/></svg><span class="desk-words" data-text="left.verdict"></span><b data-text="left.gained"></b></p>
+      <p class="desk-gain desk-gain--speed"><span class="desk-words" data-text="left.faster"></span><b>+1</b></p>
+    </div>
+    <div class="desk desk--right" data-desk="right">
+      <p class="who who--desk" data-who="right"></p>
+      <p class="desk-score"><span data-text="right.score"></span></p>
+      <p class="desk-status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><svg class="desk-tick" width="44" height="44" aria-hidden="true"><use href="#right"/></svg><span class="desk-words" data-text="right.status"></span></p>
+      <p class="desk-gain desk-gain--answer"><svg class="mark mark--right" width="44" height="44" aria-hidden="true"><use href="#right"/></svg><svg class="mark mark--wrong" width="44" height="44" aria-hidden="true"><use href="#wrong"/></svg><span class="desk-words" data-text="right.verdict"></span><b data-text="right.gained"></b></p>
+      <p class="desk-gain desk-gain--speed"><span class="desk-words" data-text="right.faster"></span><b>+1</b></p>
+    </div>
+
+    <div class="question">
+      <p class="question-text"><span data-text="question"></span></p>
+      <p class="question-note" data-text="note"></p>
+      <div class="track"><div class="fill" data-fill="reading"></div></div>
+    </div>
+    <ol class="answers" data-part="answers"></ol>
+
+    <div class="rope" data-part="rope" aria-hidden="true">
+      <div class="rope-lane">
+        <div class="rope-goal rope-goal--left"></div>
+        <div class="rope-goal rope-goal--right"></div>
+        <div class="rope-middle"></div>
+        <div class="rope-run" data-part="run">
+          <div class="rope-line"></div>
+          <svg class="rope-knot" viewBox="0 0 90 150" width="90" height="150"><path class="rope-flag" d="M45 8h38l-14 17 14 17H45z"/><path class="rope-pole" d="M45 6v76"/><rect x="25" y="78" width="40" height="38" rx="11"/><path d="M34 112l-10 34 18-9 3-25zM56 112l10 34-18-9-3-25z"/></svg>
+        </div>
+      </div>
+      <svg class="winch winch--left" viewBox="0 0 120 120" width="120" height="120"><circle class="winch-rim" cx="60" cy="60" r="56"/><g class="winch-wheel" data-part="wheel-left"><path d="M60 18v84M18 60h84M30 30l60 60M90 30L30 90"/></g><circle class="winch-hub" cx="60" cy="60" r="16"/></svg>
+      <svg class="winch winch--right" viewBox="0 0 120 120" width="120" height="120"><circle class="winch-rim" cx="60" cy="60" r="56"/><g class="winch-wheel" data-part="wheel-right"><path d="M60 18v84M18 60h84M30 30l60 60M90 30L30 90"/></g><circle class="winch-hub" cx="60" cy="60" r="16"/></svg>
+    </div>
+  </section>
+
+  <section class="scene scene--result">
+    <div class="confetti" data-part="confetti" aria-hidden="true"></div>
+    <div class="card card--result" data-part="result">
+      <svg class="cup" width="190" height="178" aria-hidden="true"><use href="#cup"/></svg>
+      <p class="result-label" data-text="result.label"></p>
+      <p class="who who--winner" data-who="winner"></p>
+      <p class="result-score"><span class="chip chip--left" data-text="result.left"></span><span class="chip chip--right" data-text="result.right"></span></p>
+      <p class="result-note" data-text="result.note"></p>
+      <p class="result-tie" data-text="result.tie"></p>
+    </div>
+  </section>
+
+  <section class="scene scene--table">
+    <div class="tables" data-part="tables"></div>
+    <aside class="card card--side">
+      <div class="next" data-part="next">
+        <p class="next-label" data-text="next.label"></p>
+        <p class="next-stage" data-text="next.stage"></p>
+        <div class="next-row next-row--left"><i class="face" data-face="nextLeft"></i><p class="who who--next" data-who="nextLeft"></p></div>
+        <div class="next-row next-row--right"><i class="face" data-face="nextRight"></i><p class="who who--next" data-who="nextRight"></p></div>
+      </div>
+      <div class="invite" data-invite></div>
+      <div class="track"><div class="fill" data-fill="table"></div></div>
+    </aside>
+  </section>
+
+  <section class="scene scene--closing">
+    <div class="crown" data-part="crown">
+      <div class="crown-disc"></div>
+      <div class="crown-robot" data-robot="champion"></div>
+      <svg class="crown-cup" width="190" height="178" aria-hidden="true"><use href="#cup"/></svg>
+      <p class="crown-label" data-text="closing.champion"></p>
+      <p class="who who--large" data-who="champion"></p>
+      <ol class="places" data-part="places"></ol>
+    </div>
+    <div class="goodbye" data-part="goodbye">
+      <p class="goodbye-title" data-text="closing.thanks"></p>
+      <ul class="lineup" data-part="goodbyeLineup"></ul>
+    </div>
+    <div class="month">
+      <h2 class="month-title" data-text="closing.month"></h2>
+      <ol class="month-rows" data-part="month"></ol>
+    </div>
+    <aside class="card card--side">
+      <p class="card-thanks" data-text="closing.sideThanks"></p>
+      <div class="invite" data-invite></div>
+    </aside>
+  </section>
+</main>
+<canvas id="frame-code" class="frame-code" width="1920" height="16" aria-hidden="true"></canvas>
+</body>
+</html>
