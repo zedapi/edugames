@@ -17,6 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const isCalculation = (value) => /^\d+ [+−×÷] \d+$/.test(value);
+const isBareSum = (text) => /^\D*\d+ [+−×·÷:] \d+\?$/.test(text);
 const length = (value) => [...value].length;
 
 export const questionId = (text, options) => digest(JSON.stringify([text, [...options].sort()])).slice(0, 12);
@@ -83,7 +84,9 @@ function assertSound(locale, level, questions) {
         throw new Error(`${locale} ${level}: ${reason}`);
     };
 
-    if (questions.length < LIMITS.least) refuse(`only ${questions.length} questions, a programme can need ${LIMITS.least}`);
+    const lasting = questions.filter(({ text }) => !isBareSum(text)).length;
+
+    if (lasting < LIMITS.least) refuse(`only ${lasting} questions besides bare sums, a programme can need ${LIMITS.least}`);
 
     questions.forEach(({ text, options, correct, source }, index) => {
         if (new Set(options).size !== options.length) refuse(`the same answer twice in "${text}"`);

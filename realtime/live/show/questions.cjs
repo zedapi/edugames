@@ -1,6 +1,6 @@
 "use strict";
 
-const { KINDS, makeCalculation } = require("./calculations.cjs");
+const { KINDS, makeCalculation, sumOf } = require("./calculations.cjs");
 
 const REDRAWS = 12;
 const READY_DIFFICULTY = { easy: -100, medium: 50 };
@@ -37,10 +37,22 @@ function createDealer({ easy, medium, cursor }) {
     throw new Error("no calculation is left");
   }
 
+  function nextReady(level) {
+    for (;;) {
+      const question = lists[level][(cursor[level] + taken[level]) % lists[level].length];
+      const sum = sumOf(question.text);
+      taken[level] += 1;
+      if (sum === null) return question;
+      if (!calculated.has(sum)) {
+        calculated.add(sum);
+        return question;
+      }
+    }
+  }
+
   function ready(mix, random) {
     const { level } = random.weighted(READY[mix]);
-    const { id, text, options, correct } = lists[level][(cursor[level] + taken[level]) % lists[level].length];
-    taken[level] += 1;
+    const { id, text, options, correct } = nextReady(level);
     const order = random.shuffled(options.map((_, index) => index));
     return {
       id,

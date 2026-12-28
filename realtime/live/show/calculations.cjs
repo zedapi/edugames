@@ -5,6 +5,8 @@ const { buildMathExpression } = require("../../lib/math-questions.cjs");
 const TRIES = 60;
 const OPTIONS = 4;
 const TYPICAL_OPTIONS = 2;
+const WRITTEN_SIGNS = { "+": "+", "−": "-", "×": "*", "·": "*", "÷": "/", ":": "/" };
+const BARE_SUM = /^\D*(\d+) ([+−×·÷:]) (\d+)\?$/;
 const SIGNS = { "+": "+", "-": "−", "*": "×", "/": "÷" };
 
 const carries = ({ op, a, b }) => (op === "+" ? (a % 10) + (b % 10) > 9 || a + b > 99 : a % 10 < b % 10);
@@ -25,6 +27,11 @@ const KINDS = [
   { skill: "table", difficulty: 150, builds: builds(["/"], 20, 99), fits: ({ answer }) => answer > 10 && answer % 10 > 0 },
   { skill: "table", difficulty: 250, builds: builds(["*"], 11, 99), fits: ({ a }) => a % 10 > 0 },
 ];
+
+function sumOf(text) {
+  const [, a, sign, b] = text.match(BARE_SUM) || [];
+  return sign ? a + WRITTEN_SIGNS[sign] + b : null;
+}
 
 function mistakes({ op, a, b, answer }) {
   const values = [answer - 1, answer + 1, answer - 10, answer + 10];
@@ -71,4 +78,4 @@ function makeCalculation(kind, used, random) {
   return null;
 }
 
-module.exports = { KINDS, makeCalculation };
+module.exports = { KINDS, makeCalculation, sumOf };

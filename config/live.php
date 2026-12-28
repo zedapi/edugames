@@ -9,7 +9,13 @@ return [
 
     'page_hosts' => env('LIVE_PAGE_HOSTS', 'cdn.edugames.uz'),
 
-    'durations' => [15, 30, 60],
+    'show_locales' => array_values(array_filter(array_map('trim', explode(',', (string) env('LIVE_SHOW_LOCALES', ''))))),
+
+    'durations' => [
+        'room' => [15, 30, 60],
+        'demo' => [15, 30, 60],
+        'show' => [15, 30, 45],
+    ],
     'default_duration' => 30,
 
     'ingest_urls' => [

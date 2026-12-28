@@ -11,6 +11,8 @@ use App\Services\Auth\AdminImpersonationService;
 use App\Services\Live\LiveBroadcastService;
 use App\Services\Live\LiveGameClient;
 use App\Services\Live\LiveMatch;
+use App\Services\Live\LiveShow;
+use App\Services\Live\LiveShowMoment;
 use App\Services\Live\LiveSupervisorClient;
 use Closure;
 use Filament\Actions\Action;
@@ -25,6 +27,8 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\UnorderedList;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -342,6 +346,9 @@ class LiveBroadcast extends Page
             View::make('filament.pages.live-broadcast.match')
                 ->visible(fn (): bool => $this->isRoomBroadcast())
                 ->viewData(fn (): array => $this->matchView ??= $this->matchView()),
+            View::make('filament.pages.live-broadcast.show')
+                ->visible(fn (): bool => $this->isRunning() && $this->activeSession()?->isShow() === true)
+                ->viewData(fn (): array => $this->showView()),
             Grid::make(['lg' => 2])->extraAttributes([
                 'class' => 'admin-live-watch',
                 'x-data' => '{}',
@@ -383,7 +390,7 @@ class LiveBroadcast extends Page
                             ->visible(fn (): bool => filled($this->broadcast()->channel()?->watch_url))
                             ->columnSpanFull(),
                         View::make('filament.pages.live-broadcast.sound')
-                            ->visible(fn (): bool => $this->isRoomBroadcast())
+                            ->visible(fn (): bool => $this->isSoundBroadcast())
                             ->viewData(fn (): array => $this->soundView ??= $this->soundView())
                             ->columnSpanFull(),
                     ]),
@@ -462,21 +469,36 @@ class LiveBroadcast extends Page
                     Radio::make('source')
                         ->label(__('admin.live_broadcast.fields.source'))
                         ->options(fn (): array => $this->sourceTexts('sources'))
-                        ->descriptions(fn (): array => $this->sourceTexts('source_help'))
+                        ->descriptions(fn (): array => [
+                            ...$this->sourceTexts('source_help'),
+                            ...(LiveShow::locales() === [] ? [LiveSession::SOURCE_SHOW => __('admin.live_broadcast.refusals.show_locked')] : []),
+                        ])
+                        ->disableOptionWhen(fn (string $value): bool => $value === LiveSession::SOURCE_SHOW && LiveShow::locales() === [])
                         ->default(LiveSession::SOURCE_ROOM)
+                        ->live()
+                        ->afterStateUpdated(function (Get $get, Set $set): void {
+                            $locales = array_keys($this->localeOptions($get('source')));
+
+                            if (! in_array($get('locale'), $locales, true)) {
+                                $set('locale', $locales[0] ?? null);
+                            }
+
+                            if (! in_array((int) $get('minutes'), $this->durations($get('source')), true)) {
+                                $set('minutes', (int) config('live.default_duration'));
+                            }
+                        })
                         ->required(),
                     Select::make('locale')
                         ->label(__('admin.live_broadcast.fields.locale'))
-                        ->options(fn (): array => array_map(
-                            fn (array $locale): string => (string) $locale['native'],
-                            (array) config('localization.enabled'),
-                        ))
+                        ->options(fn (Get $get): array => $this->localeOptions($get('source')))
+                        ->helperText(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.locale_help') : null)
                         ->default('uz')
                         ->selectablePlaceholder(false)
                         ->required(),
                     Select::make('minutes')
                         ->label(__('admin.live_broadcast.fields.duration'))
-                        ->options(fn (): array => collect((array) config('live.durations'))
+                        ->helperText(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.duration_help') : null)
+                        ->options(fn (Get $get): array => collect($this->durations($get('source')))
                             ->mapWithKeys(fn (int $minutes): array => [$minutes => __('admin.live_broadcast.minutes', ['count' => $minutes])])
                             ->all())
                         ->default(fn (): int => (int) config('live.default_duration'))
@@ -518,7 +540,7 @@ class LiveBroadcast extends Page
                 ->visible(fn (): bool => $this->activeSession()?->isOn() === true)
                 ->requiresConfirmation()
                 ->modalHeading(__('admin.live_broadcast.confirm.stop_title'))
-                ->modalDescription(__('admin.live_broadcast.confirm.stop_body'))
+                ->modalDescription(fn (): string => __('admin.live_broadcast.confirm.'.($this->isUncountedShow() ? 'stop_show' : 'stop_body')))
                 ->modalSubmitAction($this->lockedAtFirst(self::CONFIRM_LOCK_MS))
                 ->modalSubmitActionLabel(__('admin.live_broadcast.actions.stop'))
                 ->modalCancelActionLabel(__('admin.live_broadcast.actions.back'))
@@ -634,7 +656,7 @@ class LiveBroadcast extends Page
     {
         $this->authorizeCall('set_sound');
 
-        if (! $this->isRoomBroadcast() || ! in_array($part, LiveSession::SOUND_PARTS, true) || ! is_bool($isOn)) {
+        if (! $this->isSoundBroadcast() || ! in_array($part, LiveSession::SOUND_PARTS, true) || ! is_bool($isOn)) {
             return;
         }
 
@@ -706,11 +728,26 @@ class LiveBroadcast extends Page
         return app(LiveGameClient::class);
     }
 
+    private function isRunning(): bool
+    {
+        return LiveBroadcastService::enabled() && $this->activeSession()?->isOn() === true;
+    }
+
     private function isRoomBroadcast(): bool
     {
-        return LiveBroadcastService::enabled()
-            && $this->activeSession()?->isRoom() === true
-            && $this->activeSession()->isOn();
+        return $this->isRunning() && $this->activeSession()?->isRoom() === true;
+    }
+
+    private function isSoundBroadcast(): bool
+    {
+        return $this->isRunning() && $this->activeSession()?->hasSoundSwitches() === true;
+    }
+
+    private function isUncountedShow(): bool
+    {
+        $session = $this->activeSession();
+
+        return $session?->isShow() === true && $session->show_counted_at === null;
     }
 
     private function isOrderUnconfirmed(): bool
@@ -916,7 +953,7 @@ class LiveBroadcast extends Page
     private function resumeText(): string
     {
         if (! $this->isRoomBroadcast()) {
-            return __('admin.live_broadcast.confirm.resume_body');
+            return __('admin.live_broadcast.confirm.'.($this->activeSession()?->isShow() === true ? 'resume_show' : 'resume_body'));
         }
 
         if ($this->activeSession()?->hasMatch() !== true || ! $this->isOnItsWay()) {
@@ -1055,7 +1092,65 @@ class LiveBroadcast extends Page
             'refusal' => $refusal,
             'status' => $status === 'saved' && $now - $this->soundUnheardSince >= self::SOUND_LATE_SECONDS ? 'late' : $status,
             'pause' => self::SOUND_PAUSE_MS,
+            'help' => $session?->isShow() === true ? 'help_show' : 'help',
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function showView(): array
+    {
+        $session = $this->activeSession();
+        $moment = $session === null || $session->state() === 'unknown' ? null : LiveShowMoment::of($session);
+        $situation = $moment->situation ?? 'unknown';
+        $match = $moment?->match;
+        $sees = $session?->viewersSee();
+        $isHidden = $session?->isHidden() === true;
+        $isSeen = $sees === LiveSession::SHOWN_GAME || in_array($situation, ['preparing', 'unknown'], true);
+
+        return [
+            'title' => __('admin.live_broadcast.show.situations.'.$situation.'.title', [
+                'stage' => $match === null ? '' : __('admin.live_broadcast.show.stages.'.$match['stage']),
+                'number' => $match['number'] ?? 0,
+                'of' => $match['of'] ?? 0,
+            ]),
+            'names' => $match === null ? null : __('admin.live_broadcast.show.characters.'.$match['left'])
+                .' '.__('admin.live_broadcast.match.versus').' '.__('admin.live_broadcast.show.characters.'.$match['right']),
+            'sees' => $isSeen ? null : __('admin.live_broadcast.match.sees.'.$sees),
+            'help' => match (true) {
+                $situation === 'unknown' => __('admin.live_broadcast.match.situations.unknown.help'),
+                $isSeen => __('admin.live_broadcast.show.situations.'.$situation.'.help'),
+                $isHidden => __('admin.live_broadcast.show.goes_on'),
+                default => $this->situationHelp('not_reaching', false),
+            },
+            'tone' => match (true) {
+                $situation === 'unknown', ! $isSeen && ! $isHidden => 'warning',
+                $situation === 'preparing', $isHidden => 'calm',
+                default => 'good',
+            },
+            'isCounted' => $session?->show_counted_at !== null,
+            'leftLabel' => $moment?->secondsLeft === null ? null : __('admin.live_broadcast.show.left.'.$situation),
+            'left' => $moment?->secondsLeft === null ? null : sprintf('%d:%02d', intdiv($moment->secondsLeft, 60), $moment->secondsLeft % 60),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function localeOptions(mixed $source): array
+    {
+        $names = array_map(fn (array $locale): string => (string) $locale['native'], (array) config('localization.enabled'));
+
+        return $source === LiveSession::SOURCE_SHOW ? array_intersect_key($names, array_flip(LiveShow::locales())) : $names;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function durations(mixed $source): array
+    {
+        return (array) config('live.durations.'.(in_array($source, LiveSession::SOURCES, true) ? $source : LiveSession::SOURCE_ROOM));
     }
 
     /**

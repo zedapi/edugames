@@ -1,0 +1,1 @@
+{"plan": {"version": "1-0123456789ab", "format": "knockout4", "rounds": 9, "used": [10, 8], "matches": [[90, "s", "sage", "swift", 21, 17], [230, "s", "steady", "hasty", 14, 0], [370, "f", "sage", "steady", 19, 18]], "champion": "sage", "finalist": "steady", "half": ["swift", "hasty"], "final_second": 500, "end_second": 576}}
