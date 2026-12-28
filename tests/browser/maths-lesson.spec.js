@@ -13,6 +13,8 @@ const CONSENT_VERSION = /var consentVersion = "([^"]+)"/.exec(FIXTURE.frame)[1];
 const LISTS = Object.keys(FIXTURE.pages).filter((key) => key.startsWith('list'));
 const LESSONS = Object.keys(FIXTURE.pages).filter((key) => ! LISTS.includes(key));
 const STRIPS = 'img.maths-strip';
+const CUTS = Object.fromEntries(['qoldiqli-bolish', 'jadval-va-diagramma'].flatMap((topic) => Object.values(JSON.parse(readFileSync(path.join(ROOT, `resources/data/maths/uz/topics/${topic}.json`), 'utf8')).strips)
+    .map(({ file, scene }) => [file, scene.top])));
 const COVERS = '[data-maths-card] img';
 const SIZES = [[320, 640], [360, 740], [390, 844], [768, 1024], [1023, 768], [1024, 768], [1440, 900], [1920, 1000], [844, 390]];
 
@@ -111,7 +113,7 @@ for (const lesson of LESSONS) {
 
                 return [fontSize, fontWeight];
             }));
-            expect(sizes).toEqual([['18px', '600'], ['18px', '600'], ['22px', '700']]);
+            expect(sizes).toEqual([['18px', '600'], ['18px', '500'], ['22px', '700']]);
         }
     });
 
@@ -225,6 +227,30 @@ for (const lesson of ['remainder', 'charts']) {
                 expect(picture.fit).toBe('contain');
                 expect(header).toBeGreaterThan(0);
                 expect(picture.height).toBeLessThan(height - 16);
+            }
+        }
+    });
+
+    test(`${lesson}: every picture and strip fits a low window beside its header`, async ({ page }) => {
+        for (const [width, height] of [[844, 390], [667, 375], [1280, 500]]) {
+            await open(page, lesson, [width, height]);
+            const pictures = await page.locator(`.maths-img, ${STRIPS}`).evaluateAll((images) => {
+                const free = innerHeight - document.querySelector('.app-header').getBoundingClientRect().height;
+
+                return images.map((image) => {
+                    const { width: wide, height: tall } = image.getBoundingClientRect();
+                    const cut = image.matches('.maths-strip--left, .maths-strip--right') ? 16 / 9 : image.naturalWidth / image.naturalHeight || Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
+
+                    return { name: image.src.split('/').at(-1), strip: image.matches('.maths-strip'), over: tall - free, wide, bent: Math.abs(wide / tall - cut) };
+                });
+            });
+
+            expect(pictures.length).toBeGreaterThan(4);
+
+            for (const { name, strip, over, wide, bent } of pictures) {
+                expect(over, `${name} ${width}x${height}`).toBeLessThanOrEqual(0);
+                expect(wide, name).toBeGreaterThan(200);
+                expect(! strip || bent < 0.05, name).toBe(true);
             }
         }
     });
@@ -356,7 +382,13 @@ for (const lesson of ['remainder', 'charts']) {
     });
 
     test(`${lesson}: a strip shows its characters whole`, async ({ page }) => {
-        const people = { 'scene-teacher-v1.webp': [90, 720], 'scene-pair-v1.webp': [590, 1140], 'scene-thinking-v1.webp': [90, 520], 'scene-quiz-v1.webp': [60, 620] };
+        const people = {
+            'scene-teacher-v2.webp': [[60, 720], [14, 632]],
+            'scene-pair-v1.webp': [[590, 1140], [144, 626]],
+            'scene-thinking-v1.webp': [[90, 520], [184, 620]],
+            'scene-tug-v1.webp': [[0, 1200], [258, 574]],
+            'scene-quiz-v1.webp': [[60, 620], [96, 618]],
+        };
         await decide(page);
 
         for (const width of [390, 1024, 1440]) {
@@ -365,22 +397,106 @@ for (const lesson of ['remainder', 'charts']) {
                 image.loading = 'eager';
                 await image.decode();
                 const { width: wide, height: tall } = image.getBoundingClientRect();
-                const seen = Math.min(1, (wide / tall) / (image.naturalWidth / image.naturalHeight)) * image.naturalWidth;
-                const from = (image.naturalWidth - seen) * Number.parseFloat(getComputedStyle(image).objectPosition) / 100;
+                const scale = Math.max(wide / image.naturalWidth, tall / image.naturalHeight);
+                const places = getComputedStyle(image).objectPosition.split(' ').map((place) => Number.parseFloat(place) / 100);
 
-                return { name: image.src.split('/').at(-1), from, till: from + seen };
+                return {
+                    name: image.src.split('/').at(-1),
+                    seen: [[wide / scale, image.naturalWidth], [tall / scale, image.naturalHeight]].map(([part, whole], axis) => {
+                        const from = (whole - part) * places[axis];
+
+                        return [from, from + part];
+                    }),
+                };
             })));
 
             expect(strips.length).toBe(lesson === 'remainder' ? 4 : 1);
 
-            for (const { name, from, till } of strips) {
-                const [left, right] = people[name] ?? [0, 1200];
-                expect(from, name).toBeLessThanOrEqual(left + 1);
-                expect(till, name).toBeGreaterThanOrEqual(right - 1);
+            for (const { name, seen: [across, down] } of strips) {
+                const [[left, right], [head, feet]] = people[name];
+                expect(across[0], name).toBeLessThanOrEqual(left + 1);
+                expect(across[1], name).toBeGreaterThanOrEqual(right - 1);
+                expect(CUTS[name] + down[0], name).toBeLessThanOrEqual(head);
+                expect(CUTS[name] + down[1], name).toBeGreaterThanOrEqual(feet);
             }
         }
     });
 }
+
+test('the exercises stand in one column beside a strip and in two under a picture', async ({ page }) => {
+    await decide(page);
+    const measure = () => page.locator('#mashqlar').evaluate((part) => {
+        const box = (node) => node.getBoundingClientRect();
+        const image = box(part.querySelector('img'));
+        const tasks = [...part.querySelectorAll('.maths-tasks > li')].map(box);
+
+        return {
+            columns: new Set(tasks.map(({ left }) => Math.round(left))).size,
+            beside: tasks.every(({ right }) => right <= image.left),
+            below: tasks.every(({ top }) => top >= image.bottom),
+            gap: tasks[0].top - box(part.querySelector('.maths-row__rest > .maths-strong')).bottom,
+            image: [image.left, image.top - box(part).top, image.width, image.height].map(Math.round),
+        };
+    });
+
+    for (const width of [1023, 1024, 1440]) {
+        const wide = width >= 1024;
+        await open(page, 'remainder', [width, 900]);
+        const closed = await measure();
+        expect(closed, `${width}`).toMatchObject({ columns: 1, beside: wide, below: ! wide });
+        expect(closed.gap, `${width}`).toBeGreaterThan(8);
+        expect(closed.gap, `${width}`).toBeLessThanOrEqual(32);
+        await page.locator('#mashqlar details').evaluateAll((nodes) => nodes.forEach((node) => {
+            node.open = true;
+        }));
+        const { image, columns, beside } = await measure();
+        expect({ image, columns, beside }, `${width}`).toEqual({ image: closed.image, columns: 1, beside: wide });
+
+        await open(page, 'charts', [width, 900]);
+        await loadPictures(page);
+        expect(await measure(), `${width}`).toMatchObject({ columns: wide ? 2 : 1, beside: false, below: true });
+    }
+});
+
+for (const theme of ['light', 'dark']) {
+    test(`the note and the word over an older exercise are quieter than the text in ${theme}`, async ({ page }) => {
+        await decide(page, theme);
+        await open(page, 'charts');
+        const [text, ...quiet] = await page.evaluate(() => ['.maths-body', '.maths-note', '.maths-older'].map((selector) => {
+            const { color, fontSize } = getComputedStyle(document.querySelector(selector));
+
+            return [color, Number.parseFloat(fontSize)];
+        }));
+
+        for (const [color, size] of quiet) {
+            expect(color).toBe(quiet[0][0]);
+            expect(color).not.toBe(text[0]);
+            expect(size).toBeGreaterThanOrEqual(16);
+        }
+    });
+}
+
+test('the head of the list stands whole on a narrow phone and with doubled text', async ({ page }) => {
+    await decide(page);
+    const cut = (selector) => page.locator(`.dashboard-page-header ${selector}`).evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+
+        return { lost: [text.right - box.right, node.scrollHeight - node.clientHeight - 1].filter((over) => over > 0.5), edge: box.right <= innerWidth };
+    });
+
+    for (const width of [320, 360]) {
+        await open(page, 'list', [width, 740]);
+        expect(await cut('p'), `${width}`).toEqual({ lost: [], edge: true });
+    }
+
+    await open(page, 'list');
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    expect(await cut('h1')).toEqual({ lost: [], edge: true });
+    expect(await overflowing(page)).toEqual([]);
+});
 
 test('doubled text size does not push the lesson sideways', async ({ page }) => {
     for (const lesson of ['remainder', 'charts']) {
@@ -430,6 +546,9 @@ for (const lesson of ['remainder', 'charts']) {
         expect(mistake.height).toBeGreaterThan((6 / 2.54) * 96);
         expect(mistake.height).toBeLessThanOrEqual((6.8 / 2.54) * 96 + 0.5);
         expect(mistake.stretch).toBeLessThan(0.05);
+        const kept = await page.locator('#keyinroq > :is(.maths-row, p)').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).breakAfter));
+        expect(kept.length).toBeGreaterThan(0);
+        expect(kept).toEqual(kept.map(() => 'avoid'));
     });
 }
 
@@ -653,7 +772,7 @@ for (const [lesson, cover] of [['remainder', '.mobile-bottom-nav'], ['charts', '
     });
 }
 
-for (const lesson of ['remainder', 'with-lesson']) {
+for (const lesson of ['remainder', 'charts', 'with-lesson']) {
     test(`${lesson}: the solid button is free while the cookie notice is open`, async ({ page }) => {
         for (const size of [[360, 640], [390, 844]]) {
             await open(page, lesson, size);
@@ -663,7 +782,8 @@ for (const lesson of ['remainder', 'with-lesson']) {
                 const box = button.getBoundingClientRect();
                 const [x, middle] = [box.left + box.width / 2, box.top + box.height / 2];
 
-                return [box.top + 1, middle, box.bottom - 1].every((y) => button.contains(document.elementFromPoint(x, y)));
+                return [box.top + 1, middle, box.bottom - 1].every((y) => button.contains(document.elementFromPoint(x, y)))
+                    && document.querySelector('#cookieConsentBanner').getBoundingClientRect().top - box.bottom >= 16;
             }), size.join('x')).toBe(true);
         }
     });

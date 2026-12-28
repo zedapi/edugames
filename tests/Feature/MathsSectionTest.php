@@ -10,6 +10,7 @@ use App\Services\Maths\MathsContent;
 use App\Services\Maths\MathsGameButton;
 use App\Support\Localization;
 use App\Support\PlayCount;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Tests\Support\ListedLesson;
 
@@ -431,9 +433,9 @@ it('keeps the other sitemap entries when a lesson date is impossible', function 
 it('tells which exercise every answer button opens', function (): void {
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.show_answer')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
+    preg_match_all('#<summary[^>]*>\s*<span>'.preg_quote(e(__('maths.show_answer')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
 
-    expect($names[1])->toHaveCount(preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.show_answer')), '#').'#', $html))
+    expect($names[1])->toHaveCount(preg_match_all('#<summary[^>]*>\s*<span>'.preg_quote(e(__('maths.show_answer')), '#').'#', $html))
         ->toHaveCount(10)
         ->and(array_unique($names[1]))->toHaveCount(10)
         ->and($names[1])->toContain(e(__('maths.own')), e(__('maths.answer_of', ['section' => __('maths.exercises'), 'number' => 1])));
@@ -459,7 +461,7 @@ it('names all five table buttons when the example has no table', function (): vo
     app()->forgetScopedInstances();
     $html = (string) $this->get('/uz/matematika/birinchi')->assertOk()->getContent();
 
-    preg_match_all('#<summary[^>]*><span>'.preg_quote(e(__('maths.table_numbers')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
+    preg_match_all('#<summary[^>]*>\s*<span>'.preg_quote(e(__('maths.table_numbers')), '#').'<span class="sr-only">: ([^<]+)</span></span>#', $html, $names);
 
     expect($names[1])->toHaveCount(5)
         ->and(array_unique($names[1]))->toHaveCount(5);
@@ -484,17 +486,17 @@ it('puts a decorative strip first in its part and none in a lesson without strip
     $strips = [];
 
     foreach ($parts as $id) {
-        if (preg_match('#<img class="maths-strip( maths-strip--(left|right))?" src="[^"]+/(scene-[a-z-]+-v1\.webp)" width="1200" height="540" alt="" loading="lazy" decoding="async">#', $part($id), $strip) === 1) {
-            $strips[$id] = [$strip[2], $strip[3]];
+        if (preg_match('#<img class="maths-strip( maths-strip--(left|right))?" src="[^"]+/(scene-[a-z-]+-v\d\.webp)" width="1200" height="(540|675)" alt="" loading="lazy" decoding="async">#', $part($id), $strip) === 1) {
+            $strips[$id] = [$strip[2], $strip[3], (int) $strip[4]];
             expect(strpos($part($id), '</h2>'))->toBeLessThan(strpos($part($id), '<img'));
         }
     }
 
     expect($strips)->toBe([
-        'oxirgi-qadam' => ['right', 'scene-teacher-v1.webp'],
-        'ozingiz' => ['left', 'scene-pair-v1.webp'],
-        'mashqlar' => ['right', 'scene-thinking-v1.webp'],
-        'oyin' => ['', 'scene-tug-v1.webp'],
+        'oxirgi-qadam' => ['right', 'scene-teacher-v2.webp', 675],
+        'ozingiz' => ['left', 'scene-pair-v1.webp', 540],
+        'mashqlar' => ['right', 'scene-thinking-v1.webp', 540],
+        'oyin' => ['', 'scene-tug-v1.webp', 540],
     ])->and(substr_count($html, 'images/maths/scene-'))->toBe(4);
 
     foreach ($parts as $id) {
@@ -628,6 +630,62 @@ it('shows the questions and all plays of the first game, those of earlier days t
     }
 });
 
+it('adds the plays of today that only the counters of each game hold', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'ikkinchi' => true]);
+    mathsChange($this->root, 'ikkinchi', ['grades' => [4], 'games' => [[
+        'game' => 'jeopardy', 'source' => 'math-uz-picture-board-charts', 'questions' => 20, 'label' => 'Sinov',
+    ]]]);
+    $rope = mathsOfficialSet(['plays_count' => 40])->getKey();
+    $board = mathsBoardSet(['plays_count' => 7])->getKey();
+    $today = ["content_set|tug_of_war|{$rope}|{$rope}" => '3', "content_set|jeopardy|{$board}|{$board}" => '5'];
+    Redis::shouldReceive('hMget')->andReturnUsing(fn (string $key, array $fields): array => array_map(fn (string $field): string => str_ends_with($key, CarbonImmutable::today()->format('Ymd')) ? $today[$field] ?? '0' : '0', $fields));
+    $plays = fn (string $path): array => array_values(array_filter(
+        mathsChips((string) $this->get($path)->assertOk()->getContent()),
+        fn (string $chip): bool => in_array($chip, array_map(PlayCount::label(...), [7, 12, 40, 43]), true),
+    ));
+
+    expect($plays('/uz/matematika'))->toBe([PlayCount::label(43), PlayCount::label(12)])
+        ->and($plays('/uz/matematika/birinchi'))->toBe([PlayCount::label(43), PlayCount::label(12)])
+        ->and($plays('/uz/matematika/ikkinchi'))->toBe([PlayCount::label(12), PlayCount::label(43)]);
+});
+
+it('puts the games of the topic alone in the game part, none of a neighbour', function (): void {
+    mathsLessons($this->root, ['birinchi' => true, 'ikkinchi' => true, 'uchinchi' => true]);
+    $game = fn (string $source): array => ['source' => $source, 'questions' => 30, 'label' => 'Tugma '.$source];
+    $urls = [];
+
+    foreach (['oldingi', 'asosiy', 'keyingi'] as $source) {
+        $set = mathsOfficialSet();
+        $set->forceFill(['config' => array_replace($set->config, ['official_source' => $source])])->save();
+        $urls[$source] = route('games.tug-of-war.play', ['locale' => 'uz', 'contentSet' => $set]);
+    }
+
+    $board = mathsBoardSet();
+    mathsChange($this->root, 'birinchi', ['games' => [$game('oldingi')]]);
+    mathsChange($this->root, 'ikkinchi', ['games' => [$game('asosiy'), [
+        ...$game('math-uz-picture-board-charts'), 'game' => 'jeopardy', 'questions' => 20,
+    ]]]);
+    mathsChange($this->root, 'uchinchi', ['games' => [$game('keyingi')]]);
+
+    $part = Str::before(Str::after((string) $this->get('/uz/matematika/ikkinchi')->assertOk()->getContent(), 'id="oyin"'), '</section>');
+    preg_match_all('#<a href="([^"]+)"[^>]*>(.*?)</a>#s', $part, $links, PREG_SET_ORDER);
+
+    expect(array_map(fn (array $link): array => [$link[1], trim(strip_tags($link[2]))], $links))->toBe([
+        [$urls['asosiy'], 'Tugma asosiy'],
+        [route('games.jeopardy.play', ['locale' => 'uz', 'contentSet' => $board]), 'Tugma math-uz-picture-board-charts'],
+    ]);
+});
+
+it('marks a closed list and its public topic as a draft for an editor and for search engines', function (string $path): void {
+    mathsLessons($this->root, ['birinchi' => true], false);
+    $html = (string) $this->actingAs(mathsAdmin())->get($path)->assertOk()->getContent();
+    $head = Str::before(Str::after($html, '<div class="dashboard-surface-header'), '<div class="dashboard-surface-body');
+    preg_match_all('#<span data-maths-draft[^>]*>(.*?)</span>#s', $head, $chips);
+
+    expect($html)->toContain('<meta name="robots" content="noindex, nofollow">')
+        ->and(array_map(fn (string $chip): string => trim(strip_tags($chip)), $chips[1]))->toBe(['Qoralama']);
+})->with(['the list' => ['/uz/matematika'], 'a topic' => ['/uz/matematika/birinchi']]);
+
 it('names the general game on every button and shows no number when the set is missing', function (): void {
     $general = route('games.tug-of-war.demo.play', ['locale' => 'uz', 'slug' => 'math']);
 
@@ -746,6 +804,10 @@ it('leads the languages of the list to pages that answer', function (): void {
 
     expect($paths)->toHaveCount(count(Localization::enabledLocales()))->toContain('/uz/matematika', '/ru/games/tug-of-war/math')
         ->and($html)->not->toContain('hreflang="ru"');
+
+    foreach ($paths as $path) {
+        $this->get($path)->assertOk();
+    }
 });
 
 it('shows the way to the slides only while a published lesson belongs to the topic', function (): void {
