@@ -833,15 +833,49 @@ function queueWrite(code, job) {
   return run;
 }
 
-async function codeStands(code) {
-  var result = await dbPool.execute("SELECT 1 FROM online_game_rooms WHERE room_code = ? LIMIT 1", [code]);
+async function withDbConnection(limitMs, ready, work) {
+  var connection = null;
+  var late = false;
+  var isLate = function () {
+    return late;
+  };
+  var attempt = (async function () {
+    if (ready) await ready();
+    if (late) return undefined;
+    var opened = await dbPool.getConnection();
+    if (late) {
+      opened.release();
+      return undefined;
+    }
+    connection = opened;
+    return work(connection, isLate);
+  })();
+
+  try {
+    return await withinLimit(attempt, limitMs);
+  } catch (err) {
+    if (err.timedOut) {
+      late = true;
+      if (connection) connection.destroy();
+      connection = null;
+    }
+    throw err;
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
+async function codeStands(connection, code) {
+  var result = await connection.execute("SELECT 1 FROM online_game_rooms WHERE room_code = ? LIMIT 1", [code]);
   var rows = result && result[0];
   return !!(rows && rows.length);
 }
 
-async function checkRoomCode(room) {
+async function checkRoomCode(room, connection, isLate) {
   if (!room.codeUnchecked) return;
-  room.codeForeign = await codeStands(room.code);
+  var found = await codeStands(connection, room.code);
+  if (isLate()) return;
+  room.codeForeign = found;
   room.codeUnchecked = false;
 }
 
@@ -849,19 +883,12 @@ async function persistRoomSnapshot(room, overrides) {
   var snapshot = room ? buildRoomSnapshot(room, overrides) : null;
   if (!snapshot) return;
 
-  return queueWrite(room.code, async function () {
-    var connection = null;
-    try {
-      await assertOnlineStatsTablesReady();
-      await checkRoomCode(room);
-      if (room.codeForeign) return;
-      connection = await dbPool.getConnection();
+  return queueWrite(room.code, function () {
+    return withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
+      await checkRoomCode(room, connection, isLate);
+      if (isLate() || room.codeForeign) return;
       await upsertRoomSnapshot(connection, snapshot);
-    } finally {
-      if (connection) {
-        connection.release();
-      }
-    }
+    });
   });
 }
 
@@ -986,17 +1013,17 @@ async function attemptSave(match) {
   match.retryTimer = null;
   match.saving = true;
   match.tries += 1;
-  var connection = null;
 
   try {
-    await assertOnlineStatsTablesReady();
-    await checkRoomCode(match.room);
+    await withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
+      await checkRoomCode(match.room, connection, isLate);
+      if (isLate() || match.room.codeForeign) return;
+      await storeGameResult(connection, match.payload);
+    });
     if (match.room.codeForeign) {
       giveUpSaving(match, "code_taken");
       return;
     }
-    connection = await dbPool.getConnection();
-    await storeGameResult(connection, match.payload);
     match.saved = true;
     settleMatch(match);
   } catch (err) {
@@ -1014,10 +1041,6 @@ async function attemptSave(match) {
     match.retryTimer = setTimeout(function () {
       attemptSave(match);
     }, delayMs);
-  } finally {
-    if (connection) {
-      connection.release();
-    }
   }
 }
 
@@ -2628,6 +2651,7 @@ function setDisconnectTimer(room, side, callback) {
 }
 
 const CODE_LOOKUP_MS = 1500;
+const DB_ATTEMPT_MS = 10000;
 const CODE_LOOKUP_TRIES = 5;
 const reservedCodes = new Set();
 
@@ -2654,7 +2678,7 @@ function generateUniqueRoomCode() {
 function withinLimit(promise, limitMs) {
   return new Promise(function (resolve, reject) {
     var timer = setTimeout(function () {
-      reject(new Error("no answer within " + limitMs + " ms"));
+      reject(Object.assign(new Error("no answer within " + limitMs + " ms"), { timedOut: true }));
     }, limitMs);
     promise.then(
       function (value) {
@@ -2674,7 +2698,10 @@ async function reserveRoomCode() {
     var code = generateUniqueRoomCode();
     reservedCodes.add(code);
     try {
-      if (!(await withinLimit(codeStands(code), CODE_LOOKUP_MS))) return { code: code, unchecked: false };
+      var taken = await withDbConnection(CODE_LOOKUP_MS, null, function (connection) {
+        return codeStands(connection, code);
+      });
+      if (!taken) return { code: code, unchecked: false };
     } catch (err) {
       logServerError("room-code-lookup", err);
       return { code: code, unchecked: true };
@@ -2830,6 +2857,10 @@ function expireRematchAfter(room, delayMs) {
   });
 }
 
+function rematchAwayCode(askingSide) {
+  return askingSide === "guest" ? "opponent_offline" : "guest_left";
+}
+
 function offerRematch(room, side, reply) {
   if (Date.now() >= room.endedAt + cfg.resultTtlSeconds * 1000) {
     reply(refusal("rematch_expired"));
@@ -2837,7 +2868,7 @@ function offerRematch(room, side, reply) {
   }
   var other = room.players[side === "host" ? "guest" : "host"];
   if (!other.identityId || !other.connected) {
-    reply(refusal("guest_left"));
+    reply(refusal(rematchAwayCode(side)));
     return;
   }
 
@@ -2874,7 +2905,7 @@ function startRematch(room, reply) {
     }
     if (sockets !== seatSockets(room) || !room.players.host.connected || !room.players.guest.connected) {
       expireRematchAfter(room, offer.expiresAt - Date.now());
-      reply(refusal("guest_left"));
+      reply(refusal(rematchAwayCode(room.players.host.connected ? "host" : "guest")));
       return;
     }
 
@@ -6405,7 +6436,7 @@ async function shutdown(signal) {
   }
 
   try {
-    await dbPool.end();
+    await withinLimit(dbPool.end(), DB_ATTEMPT_MS);
   } catch (_) {
     // ignore
   }

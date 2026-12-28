@@ -11,7 +11,6 @@ function roomOpponentType(room) {
 }
 
 const CLOSE_WAIT_TIMEOUT = "wait_timeout";
-const CLOSE_HOST_DISCONNECT = "host_disconnect";
 const CLOSE_HOST_LEFT = "host_left";
 
 // Only the host can start a match, so a room that holds a guest and never starts was
@@ -29,7 +28,6 @@ module.exports = {
   OPPONENT_HUMAN,
   OPPONENT_BOT,
   CLOSE_WAIT_TIMEOUT,
-  CLOSE_HOST_DISCONNECT,
   CLOSE_HOST_LEFT,
   roomOpponentType,
   markPreStartClose,

@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { withHarness, finished, playToTheEnd, RESULT_INSERT } = require("./server-finished.cjs");
+const { withHarness, finished, playToTheEnd, pass, thirdAttemptHeld } = require("./server-finished.cjs");
 
 const call = (match, side, event, payload = {}) => match.clients[side].call(event, payload);
 const codeOf = async (match, side, event) => (await call(match, side, event)).error_code;
@@ -87,15 +87,14 @@ test("19: an offer at second 295 can still be accepted after second 300", run(as
   assert.equal(match.state().phase, "play");
 }));
 
-test("19: no new offer begins after the 300 s, also while the room still stands (rule 16)", () => {
-  let release;
-  const held = new Promise((resolve) => (release = resolve));
-  return withHarness({ db: (sql) => (sql.startsWith(RESULT_INSERT) ? held : undefined) }, async (harness) => {
+test("19: no new offer begins after the time of the room, also while it still stands (rule 16)", () => {
+  const db = thirdAttemptHeld();
+  return withHarness({ db: db.db, env: { GAME_ONLINE_RESULT_TTL_SECONDS: "40" } }, async (harness) => {
     const match = await finished(harness);
-    harness.elapse(300000);
+    for (const ms of [5000, 30000, 4500]) await pass(harness, ms);
     assert.equal(await codeOf(match, "host", "room:rematch:offer"), "rematch_expired");
     assert.equal(await gone(match), false);
-    release();
+    db.release();
     await harness.settle();
     assert.equal(await gone(match), true);
   });
@@ -142,4 +141,9 @@ test("a side that comes back to a finished room gets the ending again with its o
   assert.deepEqual(sent().map((entry) => entry.to), [match.clients.guest.id]);
   const { payload } = sent()[0];
   assert.deepEqual([payload.matchId, payload.reason, payload.mistakes], [match.state().matchId, "time", []]);
+}));
+
+test("19: an away host answers the guest with opponent_offline", run(async (harness, match) => {
+  match.drop("host");
+  assert.equal(await codeOf(match, "guest", "room:rematch:offer"), "opponent_offline");
 }));

@@ -34,8 +34,10 @@ async function withHarness(options, body) {
 }
 
 async function playToTheEnd(harness, match, winner = "host") {
+  await harness.settle();
   harness.elapse(3000);
   await match.turn(winner, true);
+  await harness.settle();
   harness.elapse(61000);
   await harness.settle();
   assert.equal(match.state().status, "finished");
@@ -49,6 +51,31 @@ async function finished(harness, options) {
   return match;
 }
 
+async function forfeitRematch(harness, match) {
+  await match.rematch();
+  harness.elapse(3000);
+  assert.equal((await match.clients.guest.call("room:leave", {})).ok, true);
+  await harness.settle();
+}
+
+async function pass(harness, ms) {
+  harness.elapse(ms);
+  await harness.settle();
+}
+
+function thirdAttemptHeld() {
+  const state = { attempts: 0 };
+  const waiting = new Promise((resolve) => (state.release = resolve));
+  state.db = async (sql) => {
+    if (!sql.startsWith(RESULT_INSERT)) return undefined;
+    state.attempts += 1;
+    if (state.attempts < 3) throw new Error("write refused");
+    await waiting;
+    return undefined;
+  };
+  return state;
+}
+
 const results = (harness) => harness.writes.filter((entry) => entry.sql.startsWith(RESULT_INSERT));
 
-module.exports = { RESULT_INSERT, withHarness, finished, playToTheEnd, results };
+module.exports = { RESULT_INSERT, withHarness, finished, playToTheEnd, forfeitRematch, pass, thirdAttemptHeld, results };

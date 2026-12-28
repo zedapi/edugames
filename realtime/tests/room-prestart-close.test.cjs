@@ -102,9 +102,6 @@ test(
   }),
 );
 
-// The production seam for the startedAt guard: the host's disconnect timer is scheduled
-// while the match is live and has no early return for a finished room, so a forfeit that
-// settles inside the grace period would be relabelled host_disconnect without it.
 test(
   "a forfeit that settles inside the host's grace period keeps its own reason",
   withServer(async (harness) => {
