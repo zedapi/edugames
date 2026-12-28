@@ -4371,6 +4371,17 @@ function kickedFrom(room, session, identityId) {
   });
 }
 
+function sendAwayKickedViewers(room) {
+  Array.from(room.spectators).forEach(function (socketId) {
+    var viewer = io.sockets.sockets.get(socketId);
+    if (!viewer || !kickedFrom(room, viewer.data.session, viewer.data.identityId)) return;
+    removeRoomSpectator(room, socketId);
+    socketPresence.delete(socketId);
+    emitSocketEvent(socketId, "room:closed", { code: "kicked" });
+    viewer.leave(room.code);
+  });
+}
+
 function scheduleDisconnectAction(room, side) {
   setDisconnectTimer(room, side, function () {
     var currentRoom = rooms.get(room.code);
@@ -5106,8 +5117,8 @@ io.on("connection", function (socket) {
     }
 
     var room = info.room;
-    if (room.status === "finished") {
-      reply(refusal("room_finished"));
+    if (room.status !== "active" && room.status !== "paused") {
+      reply(refusal("match_not_active"));
       return;
     }
 
@@ -5188,6 +5199,11 @@ io.on("connection", function (socket) {
     // layer: maskLiveSpectatorEntry).
     if (resolveReconnectSideBySession(room, session, identityId)) {
       reply(refusal("watch_own_match"));
+      return;
+    }
+
+    if (kickedFrom(room, session, identityId)) {
+      reply(refusal("kicked"));
       return;
     }
 
@@ -5921,6 +5937,8 @@ io.on("connection", function (socket) {
       guestSocket.data.roomCodeHint = "";
       guestSocket.leave(room.code);
     }
+    clearRoomWatchTokens(room.code);
+    sendAwayKickedViewers(room);
     clearGuestSeat(room);
     updateWaitingStatus(room);
     syncLobbyEntry(room);
