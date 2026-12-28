@@ -8,7 +8,7 @@ function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = ()
     const server = createFakeServer({ proto });
     const calls = [];
     const statuses = [];
-    let reloads = 0;
+    let departures = 0;
     let loads = 0;
     const connection = createConnection({
         url: "https://play.test",
@@ -34,12 +34,12 @@ function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = ()
         random: () => 0,
         onlineTarget,
         storage,
-        reload: () => {
-            reloads += 1;
+        goToEntry: () => {
+            departures += 1;
         },
     });
     connection.onStatus((status) => statuses.push(status));
-    return { timers, server, connection, calls, statuses, storage, reloads: () => reloads, loads: () => loads };
+    return { timers, server, connection, calls, statuses, storage, departures: () => departures, loads: () => loads };
 }
 
 async function online(view) {
@@ -155,33 +155,33 @@ test("31: a connection that stands gives the three renewals back", async () => {
     assert.equal(view.calls.length - before, 3);
 });
 
-test("31: no proto means three tries at 5 s, one reload and never a second", async () => {
+test("31: no proto means three tries at 5 s, one move to the entry page and never a second", async () => {
     const storage = createStorage();
     const first = page({ proto: 0, storage });
     first.connection.connect();
     await first.timers.advance(14999);
     assert.equal(first.connection.status(), "updating");
     assert.equal(first.server.auths.length, 3);
-    assert.equal(first.reloads(), 0);
+    assert.equal(first.departures(), 0);
     await first.timers.advance(1);
     assert.equal(first.server.auths.length, 4);
-    assert.equal(first.reloads(), 1);
+    assert.equal(first.departures(), 1);
 
     const second = page({ proto: 0, storage });
     second.connection.connect();
     await second.timers.advance(60000);
-    assert.equal(second.reloads(), 0);
+    assert.equal(second.departures(), 0);
     assert.equal(second.connection.status(), "updating");
     second.server.proto = 2;
     await second.timers.advance(5000);
     assert.equal(second.connection.status(), "online");
 });
 
-test("E-03: without a storage for the mark the page does not reload", async () => {
+test("E-03: without a storage for the mark the page stays", async () => {
     const view = page({ proto: 0, storage: null });
     view.connection.connect();
     await view.timers.advance(60000);
-    assert.equal(view.reloads(), 0);
+    assert.equal(view.departures(), 0);
 });
 
 test("S-02: room:alive is acknowledged", async () => {
@@ -285,29 +285,46 @@ test("the token is rotated a minute before it ends", async () => {
     assert.deepEqual(view.server.log.at(-1), ["session:refresh", { token: "rotated" }]);
 });
 
-test("S-11: create after a lost answer asks room:sync and takes the room that exists", async () => {
+const creations = (view) => view.server.log.filter(([type]) => type === "room:create").map(([, payload]) => payload);
+
+test("S-11: the same press repeats its requestId while the outcome is unknown", async () => {
     const view = page();
     await online(view);
     const lost = view.connection.createRoom({ mode: "math" });
     await view.timers.advance(8000);
     assert.equal((await lost).error_code, "timeout");
-    view.server.answers["room:sync"] = () => ({ ok: true, side: "host", code: "627248", state: { status: "waiting" } });
-    const again = await view.connection.createRoom({ mode: "math" });
-    assert.deepEqual([again.ok, again.recovered, again.code, again.youSide], [true, true, "627248", "host"]);
-    assert.equal(view.server.sent().filter((type) => type === "room:create").length, 1);
+    view.server.socket().drop();
+    assert.equal((await view.connection.createRoom({ mode: "math" })).error_code, "offline");
+    view.server.socket().connect();
+    await view.timers.advance(0);
+    view.server.answers["room:create"] = () => ({ ok: true, recovered: true, code: "627248", youSide: "host" });
+    const again = view.connection.createRoom({ mode: "math" });
+    await view.timers.advance(0);
+    assert.equal((await again).recovered, true);
+    const [first, second] = creations(view);
+    assert.equal(first.requestId, second.requestId);
+    assert.match(first.requestId, /^.{8,64}$/);
+    assert.equal(first.mode, "math");
+    assert.deepEqual(view.server.sent().slice(-2), ["room:sync", "room:create"]);
 });
 
-test("S-11: create is sent again when room:sync knows no room", async () => {
+test("S-11: a new requestId after a definite answer and for another press", async () => {
     const view = page();
     await online(view);
-    const lost = view.connection.createRoom({});
-    await view.timers.advance(8000);
-    await lost;
-    view.server.answers["room:create"] = () => ({ ok: true, code: "111111", youSide: "host" });
-    const again = view.connection.createRoom({});
-    await view.timers.advance(0);
-    assert.equal((await again).code, "111111");
-    assert.deepEqual(view.server.sent().slice(-2), ["room:sync", "room:create"]);
+    view.server.answers["room:create"] = () => ({ ok: false, error_code: "already_in_room" });
+    for (let index = 0; index < 2; index += 1) {
+        const answer = view.connection.createRoom({ mode: "math" });
+        await view.timers.advance(0);
+        await answer;
+    }
+    delete view.server.answers["room:create"];
+    for (const mode of ["math", "subject"]) {
+        const answer = view.connection.createRoom({ mode });
+        await view.timers.advance(8000);
+        await answer;
+    }
+    const ids = creations(view).map((payload) => payload.requestId);
+    assert.equal(new Set(ids).size, 4);
 });
 
 test("disconnect leaves no connection and no timer behind", async () => {

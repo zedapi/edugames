@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    initialState, reduce, myPlayer, otherPlayer, canAnswer, stepsAhead, outcomeFor,
+    initialState, reduce, myPlayer, otherPlayer, canAnswer, stepsAhead, outcomeFor, rightAnswers,
 } from "../../../resources/game-online/room/state.js";
 
 const player = (over = {}) => ({
@@ -243,6 +243,42 @@ test("30: a wrong answer to the deciding question shows no right one", () => {
 test("E-07: a maths match has no subject name, only the parameters", () => {
     const state = inRoom("ready", null, { math: { operations: ["*", "/"], difficulty: "2" } });
     assert.deepEqual([state.mode, state.subjectName, state.math], ["math", "", { operations: ["*", "/"], difficulty: "2" }]);
+});
+
+test("30: a foreign matchId the state has never seen changes nothing", () => {
+    const held = run(asked, selfAnswer());
+    const foreign = [
+        [asked, selfAnswer(1, { matchId: "m9" })],
+        [asked, event("game:answer:opponent", { side: "guest", isCorrect: true, matchId: "m9" })],
+        [asked, event("game:tick", { remainingSec: 3, matchId: "m9" })],
+        [asked, ended({ matchId: "m9" })],
+        [held, ended({ matchId: "m9" })],
+        [asked, event("game:question", { side: "host", exhausted: true, matchId: "m9" })],
+    ];
+    for (const [state, one] of foreign) {
+        assert.equal(reduce(state, one), state, one.type);
+    }
+    assert.equal(reduce(asked, event("game:tick", { remainingSec: 3, matchId: "m2" })).remainingSec, 3);
+});
+
+test("30: a countdown or a question with a new matchId opens a new match", () => {
+    const over = run(asked, selfAnswer(), ended());
+    const counted = reduce(over, event("match:countdown", { startsAt: 12000, why: "rematch", matchId: "m3" }));
+    assert.deepEqual([counted.screen, counted.matchId, counted.pastMatches, counted.ending], ["countdown", "m3", ["m2"], null]);
+    assert.equal(reduce(counted, ended()), counted);
+    const finished = run(inRoom("finished", null, { players: { host: player({ exhausted: true }), guest: player() } }));
+    const opened = reduce(finished, question(1, { matchId: "m3" }));
+    assert.deepEqual([opened.screen, opened.matchId, opened.ending, opened.resultAt], ["question", "m3", null, null]);
+});
+
+test("W-04: the language of the set comes from the subject", () => {
+    assert.equal(inRoom("ready", null, { subject: { name: "Ranglar", language: "ru" } }).language, "ru");
+    assert.equal(inRoom("ready").language, "");
+});
+
+test("right answers are the answered ones without the wrong ones, never the score", () => {
+    assert.equal(rightAnswers(player({ answered: 7, wrong: 2, score: 6 })), 5);
+    assert.equal(rightAnswers(null), 0);
 });
 
 test("own choice is kept until the answer and freed when the request fails", () => {
