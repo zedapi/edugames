@@ -79,6 +79,10 @@ const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
             faults.push(`out of reach ${say(button)}`);
         }
 
+        if (! button.hasAttribute('data-result-main') && button.textContent.trim().length < 16 && button.querySelector('span').getClientRects().length > 1) {
+            faults.push(`two lines ${say(button)}`);
+        }
+
         if (button.scrollWidth > button.clientWidth + 1) {
             faults.push(`cut ${say(button)}`);
         }

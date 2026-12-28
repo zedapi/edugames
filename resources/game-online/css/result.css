@@ -470,6 +470,25 @@
     }
 }
 
+@media (max-width: 359.98px) {
+    .og-result .game-result__actions {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .og-result__line,
+    .og-result .game-result__action--main {
+        flex: 1 1 100%;
+    }
+
+    .og-result .game-result__action:not(.game-result__action--main) {
+        flex: 1 1 auto;
+        gap: 6px;
+        padding-inline: 8px;
+        white-space: nowrap;
+    }
+}
+
 @media (min-height: 700px) {
     #online-game .og-result .game-result__detail:has([open]) {
         flex: 0 1 auto;
