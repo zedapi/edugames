@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BUILD_DIR, ROOT } from '../play-page.mjs';
 import { renderPages } from './pages.mjs';
+import { createProxy } from './proxy.mjs';
 import { pictureSvg, SETS } from './sets.mjs';
 
 const HOST = '127.0.0.1';
@@ -115,9 +116,9 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
     const internalSecret = randomBytes(24).toString('hex');
     const sessions = {};
     const contexts = new Set();
+    const proxy = createProxy(HOST);
     const control = { fail: false, delayMs: 0 };
     let url = '';
-    let socketUrl = '';
     let port = 0;
     let room = null;
     let stopped = false;
@@ -212,7 +213,7 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
 
         const replace = (text) => text
             .replaceAll('__STAND_ORIGIN__', url)
-            .replaceAll('__STAND_SOCKET__', socketUrl)
+            .replaceAll('__STAND_SOCKET__', url)
             .replaceAll('__STAND_NAME__', person.name)
             .replaceAll('918273', values.code ?? '918273')
             .replaceAll('standinvitetoken0000', clean(values.token ?? address.searchParams.get('invite')))
@@ -243,14 +244,18 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
             });
         }
 
-        if (request.method === 'POST' && tokenPaths.has(pathname)) {
-            const cookies = cookiesOf(request.headers.cookie);
+        const cookies = cookiesOf(request.headers.cookie);
 
+        if (pathname.startsWith('/socket.io/')) {
+            return proxy.polling(cookies.stand_browser ?? '', request, response);
+        }
+
+        if (request.method === 'POST' && tokenPaths.has(pathname)) {
             request.resume();
 
-            return cookies.stand_browser
+            return proxy.gate(cookies.stand_browser ?? '', request, response, () => (cookies.stand_browser
                 ? json(response, 200, { ok: true, token: mintToken(cookies.stand_user ?? 'visitor', cookies.stand_browser) })
-                : json(response, 419, { ok: false });
+                : json(response, 419, { ok: false })));
         }
 
         if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -293,6 +298,14 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
             handle(request, response);
         } catch (error) {
             send(response, 500, 'text/plain', String(error.message));
+        }
+    });
+
+    web.on('upgrade', (request, socket, head) => {
+        if (request.url.startsWith('/socket.io/')) {
+            proxy.websocket(cookiesOf(request.headers.cookie).stand_browser ?? '', request, socket, head);
+        } else {
+            socket.destroy();
         }
     });
 
@@ -368,6 +381,7 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
         stopped = true;
         await Promise.all([...contexts].map((context) => context.close().catch(() => {})));
         await stopRoomServer();
+        proxy.stop();
         web.closeAllConnections();
         await new Promise((resolve) => web.close(() => resolve()));
         rmSync(directory, { recursive: true, force: true });
@@ -385,7 +399,7 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
 
         for (let attempt = 1; ; attempt += 1) {
             port = await freePort();
-            socketUrl = `http://${HOST}:${port}`;
+            proxy.useUpstream(port);
 
             try {
                 await spawnRoomServer();
@@ -401,11 +415,7 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
         throw error;
     }
 
-    const open = async (browserOrContext, { as = 'visitor', path: target = '/games/online', size = [390, 844], locale = 'uz', theme = 'light', offline } = {}) => {
-        if (offline !== undefined && offline !== false) {
-            throw new Error('open({ offline }) is not implemented: its meaning is an open question of the stand brief.');
-        }
-
+    const open = async (browserOrContext, { as = 'visitor', path: target = '/games/online', size = [390, 844], locale = 'uz', theme = 'light', address } = {}) => {
         personOf(as);
 
         let context = browserOrContext;
@@ -416,20 +426,23 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
         }
 
         const known = await context.cookies(url);
-        const cookies = [{ name: 'stand_user', value: encodeURIComponent(as), url }];
+        const browser = known.find((cookie) => cookie.name === 'stand_browser')?.value ?? randomBytes(16).toString('hex');
 
-        if (! known.some((cookie) => cookie.name === 'stand_browser')) {
-            cookies.push({ name: 'stand_browser', value: randomBytes(16).toString('hex'), url });
+        if (address) {
+            proxy.useAddress(browser, address);
         }
 
-        await context.addCookies(cookies);
+        await context.addCookies([
+            { name: 'stand_user', value: encodeURIComponent(as), url },
+            { name: 'stand_browser', value: browser, url },
+        ]);
 
         const tab = await context.newPage();
         const errors = [];
 
         tab.on('pageerror', (error) => errors.push(error.message));
         tab.on('console', (message) => {
-            if (message.type() === 'error') {
+            if (message.type() === 'error' && ! message.text().includes('Viewport argument key "interactive-widget"')) {
                 errors.push(`${message.text()} (${message.location().url})`);
             }
         });
@@ -451,7 +464,7 @@ export async function startStand({ env = {}, publicRooms = false } = {}) {
 
         await tab.goto(url + (LOCALE_PATH.test(pathname) ? pathname : `/${locale}${pathname}`));
 
-        return { page: tab, context, errors };
+        return { page: tab, context, errors, connection: (mode) => proxy.set(browser, mode) };
     };
 
     const storedMatches = () => (existsSync(writes) ? readFileSync(writes, 'utf8') : '')
