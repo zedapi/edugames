@@ -219,7 +219,7 @@ class OnlineGameController extends Controller
             ]);
         }
 
-        $refused = $token !== '';
+        $refusal = $token !== '' ? 'invite_invalid' : null;
 
         foreach (['code', 'room'] as $key) {
             $value = trim(QueryParam::string($request, $key));
@@ -233,7 +233,7 @@ class OnlineGameController extends Controller
                 ]);
             }
 
-            $refused = $refused || $value !== '';
+            $refusal ??= $value !== '' ? 'room_code_invalid' : null;
         }
 
         if ($request->query->has('typed_code')) {
@@ -243,12 +243,12 @@ class OnlineGameController extends Controller
                 return redirect()->route('games.online.room', ['locale' => $locale, 'code' => $code]);
             }
 
-            $refused = true;
+            $refusal ??= 'room_code_invalid';
         }
 
-        return $refused
-            ? redirect()->route('games.online', ['locale' => $locale])->with('online_game_notice', 'room_code_invalid')
-            : null;
+        return $refusal === null
+            ? null
+            : redirect()->route('games.online', ['locale' => $locale])->with('online_game_notice', $refusal);
     }
 
     private function roomCode(string $value): ?string
