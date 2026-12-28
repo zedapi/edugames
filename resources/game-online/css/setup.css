@@ -2,9 +2,14 @@
 @import '../../css/components/game-steps.css';
 
 .og-setup {
+    --og-consent: 0px;
     display: flex;
     flex-direction: column;
     height: 100dvh;
+}
+
+#cookieConsentBanner:not([hidden]) ~ main .og-setup {
+    --og-consent: calc(var(--app-bottom-nav-height, 0px) + var(--app-cookie-consent-reserve, 0px));
 }
 
 .og-setup__shell {
@@ -13,7 +18,7 @@
     align-items: center;
     justify-content: center;
     min-height: 0;
-    padding: 16px 16px calc(16px + var(--app-cookie-consent-reserve, 0px));
+    padding: 16px 16px calc(16px + var(--og-consent));
 }
 
 .og-steps {
@@ -234,8 +239,8 @@
 }
 
 @media (max-width: 639.98px), (max-height: 479.98px) {
-    .og-setup__shell {
+.og-setup__shell {
         align-items: stretch;
-        padding: 0 env(safe-area-inset-right) var(--app-cookie-consent-reserve, 0px) env(safe-area-inset-left);
+        padding: 0 env(safe-area-inset-right) var(--og-consent) env(safe-area-inset-left);
     }
 }
