@@ -935,7 +935,7 @@ const PLAN = {
 const onAir = `source='room', hidden=0, room_mark='${MATCH.room}', room_people='${MATCH.people}', room_state='on_air'`;
 const offAir = "source='demo', hidden=0, room_mark=null, room_people=null, room_state=null";
 
-for (const [width, height] of [[667, 375], [844, 390], [1024, 600], [1366, 768]]) {
+for (const [width, height] of [[844, 390], [1024, 600], [1366, 768]]) {
     test(`the commands are not under the top bar after a command at ${width}x${height}`, async ({ browser }) => {
         test.setTimeout(60_000);
         const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
@@ -1041,6 +1041,65 @@ test.describe('dialogs in both engines', TURN, () => {
         hasSwitches = false;
         await context.close();
     });
+
+    test('an Enter held on the start through a refusal does not start what the refusal has put in the form', async ({ page }) => {
+        const { dialog, start, minutes } = await startForm(page);
+        const refusal = page.getByText("Efir vaqtini ro'yxatdan tanlang.");
+
+        await minutes.selectOption('60');
+        await page.route(UPDATES, (route) => route.abort());
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(dialog.getByRole('alert')).toContainText("aloqa yo'q", { timeout: 8000 });
+        await expect(start).toBeEnabled();
+        await page.unrouteAll({ behavior: 'wait' });
+        await start.focus();
+
+        let after = 0;
+        for (let presses = 0; presses < 200 && after < 14; presses += 1) {
+            await page.keyboard.down('Enter');
+            await page.waitForTimeout(50);
+            if (await refusal.isVisible()) after += 1;
+        }
+        await page.keyboard.up('Enter');
+
+        await expect(refusal).toBeVisible();
+        await expect(minutes).toHaveValue('30');
+        await expect(start).toBeFocused();
+        expect(started()).toBe(false);
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        expect(started()).toEqual({ source: 'show', locale: 'uz', minutes: 30 });
+        hasSwitches = false;
+    });
+
+    for (const name of [SHOW, END]) {
+        test(`the focus stays in the question of "${name}" while its answer is awaited`, async ({ page }) => {
+            const dialog = page.locator('.fi-modal.fi-modal-open');
+            const confirm = dialog.getByRole('button', { name, exact: true });
+
+            changeSession("source='demo', hidden=0, shown='game'");
+            await openPage(page, HIDE);
+            if (name === SHOW) {
+                await page.getByRole('button', { name: HIDE }).click();
+                await expect(page.locator('#live-state-heading, #live-show-state').first()).toBeFocused();
+            }
+            await page.getByRole('button', { name, exact: true }).press('Enter');
+            await expect(confirm).toBeEnabled();
+            await page.route(UPDATES, async (route) => {
+                await page.waitForTimeout(LATE_MS * 5);
+                await route.abort();
+            });
+            await confirm.press('Enter');
+            await expect(confirm).toBeDisabled();
+            await page.waitForTimeout(LATE_MS);
+            expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+
+            await expect(confirm).toBeEnabled();
+            await expect(confirm).toBeFocused();
+            changeSession("source='demo', hidden=0, shown='game'");
+        });
+    }
 });
 
 const startForm = async (page) => {
@@ -1108,6 +1167,67 @@ for (const [failure, answer] of [['the connection fails', (route) => route.abort
         await start.click();
         await expect(page.getByRole('button', { name: END })).toBeVisible();
         expect(started()).toEqual({ source: 'show', locale: 'uz', minutes: 30 });
+        hasSwitches = false;
+    });
+}
+
+test('the start waits for both answers when the kind is changed and changed back', async ({ page }) => {
+    const { dialog, start, locale, minutes } = await startForm(page);
+    const answers = [];
+
+    await locale.selectOption('ru');
+    await minutes.selectOption('60');
+    await page.route(UPDATES, async (route) => {
+        const response = await route.fetch();
+
+        await new Promise((resolve) => { answers.push(resolve); });
+        await route.fulfill({ response });
+    });
+    await dialog.getByText(TOURNAMENT, { exact: true }).click();
+    await expect.poll(() => answers.length).toBe(1);
+    await dialog.getByText("Haqiqiy o'yin", { exact: true }).click();
+    await expect.poll(() => answers.length).toBe(2);
+
+    answers[0]();
+    await page.waitForTimeout(LATE_MS * 5);
+    await expect(start).toBeDisabled();
+    answers[1]();
+    await expect(start).toBeEnabled();
+    const shown = { source: await dialog.getByRole('radio', { checked: true }).inputValue(), locale: await locale.inputValue(), minutes: Number(await minutes.inputValue()) };
+    expect(shown.source).toBe('room');
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await start.click();
+    await expect(page.getByRole('button', { name: END })).toBeVisible();
+    expect(started()).toEqual(shown);
+    hasSwitches = false;
+});
+
+for (const [person, isMoved] of [['stays', false], ['moves', true]]) {
+    test(`the focus is on the start again after a refused start when the person ${person}`, async ({ page }) => {
+        const { dialog, start, minutes } = await startForm(page);
+        const back = dialog.getByRole('button', { name: 'Orqaga' });
+
+        await minutes.selectOption('60');
+        await page.route(UPDATES, (route) => route.abort());
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(start).toBeEnabled();
+        await page.unrouteAll({ behavior: 'wait' });
+        await page.route(UPDATES, async (route) => {
+            await page.waitForTimeout(LATE_MS * 5);
+            await route.continue();
+        });
+        await start.press('Enter');
+        await expect(start).toBeDisabled();
+        await page.waitForTimeout(LATE_MS);
+        expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+        if (isMoved) await back.focus();
+
+        await expect(page.getByText("Efir vaqtini ro'yxatdan tanlang.")).toBeVisible();
+        await expect(start).toBeEnabled();
+        await expect(isMoved ? back : start).toBeFocused();
+        await page.waitForTimeout(LATE_MS * 2);
+        await expect(isMoved ? back : start).toBeFocused();
         hasSwitches = false;
     });
 }

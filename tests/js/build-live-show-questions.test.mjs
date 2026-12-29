@@ -13,6 +13,7 @@ const AMOUNTS = { uz: [164, 152], en: [260, 258], ru: [260, 256], de: [157, 148]
 const json = (...parts) => JSON.parse(readFileSync(join(...parts), 'utf8'));
 const run = (root, ...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
 const files = Object.fromEntries(LOCALES.map((locale) => [locale, json(resolve(questions), `${locale}.json`)]));
+const replaced = json(resolve(questions), 'replaced.json');
 const setsOf = (locale) => readdirSync(resolve(sets, locale)).filter((name) => name.endsWith('.json')).map((name) => json(resolve(sets, locale), name));
 
 const inCopy = (work) => {
@@ -45,12 +46,16 @@ describe('questions of the bot tournament', () => {
         });
     });
 
-    it('takes every question from a set of its level, unchanged, short and without a picture', () => {
+    it('takes every question from a set of its level, changed only where a new text is listed, short and without a picture', () => {
         LOCALES.forEach((locale) => {
             const known = new Map(setsOf(locale)
                 .filter(({ game_key: game }) => ['odd_one_out', 'tug_of_war'].includes(game))
                 .flatMap((set) => set.questions.filter(({ image, options }) => !image && options.every((option) => typeof option === 'string'))
-                    .map((question) => [`${set.level} ${JSON.stringify([question.prompt, question.options, question.correct_option])}`, set.game_key])));
+                    .map(({ prompt, options, correct_option: correct }) => {
+                        const text = replaced[locale]?.[questionId(prompt, options)] ?? prompt;
+
+                        return [`${set.level} ${JSON.stringify([text, options, correct])}`, set.game_key];
+                    })));
 
             ['easy', 'medium'].forEach((level) => files[locale][level].forEach(({ id, text, options, correct }) => {
                 const game = known.get(`${level} ${JSON.stringify([text, options, correct])}`);
@@ -178,6 +183,46 @@ describe('questions of the bot tournament', () => {
 
         assert.notEqual(refused.status, 0);
         assert.match(refused.stderr, /struck\.json names questions that do not exist: 000000000000/);
+    }));
+
+    it('shows a new text in the place of an old one, with a mark of its own', () => inCopy((root) => {
+        const [{ id, text, options, correct }] = files.en.medium;
+        const others = ['uz', 'ru', 'de', 'es'].map((locale) => readFileSync(join(root, questions, `${locale}.json`), 'utf8'));
+        const list = join(root, questions, 'replaced.json');
+
+        writeFileSync(list, JSON.stringify({ ...replaced, en: { [id]: 'x'.repeat(80) } }));
+        assert.equal(run(root).status, 0);
+
+        const { medium } = json(root, questions, 'en.json');
+
+        assert.deepEqual(medium.find((question) => question.text === 'x'.repeat(80)), { id: questionId('x'.repeat(80), options), text: 'x'.repeat(80), options, correct });
+        assert.ok(!medium.some((question) => question.id === id), text);
+        assert.deepEqual(['uz', 'ru', 'de', 'es'].map((locale) => readFileSync(join(root, questions, `${locale}.json`), 'utf8')), others);
+    }));
+
+    it('refuses a new text that belongs to no question, is empty, is too long or makes two questions equal', () => inCopy((root) => {
+        const [{ id }] = files.en.easy;
+        const set = join(root, sets, 'en/en-odd-one-out-easy-01.json');
+        const { questions: own, ...rest } = json(set);
+        const twin = { ...own[0], prompt: 'An older text' };
+
+        writeFileSync(set, JSON.stringify({ ...rest, questions: [...own, twin] }));
+
+        [
+            [{ en: { '000000000000': 'A text' } }, /replaced\.json, en: questions that do not exist: 000000000000/],
+            [{ fr: { [id]: 'A text' } }, /replaced\.json, fr: no such language/],
+            [{ en: { [id]: ' ' } }, new RegExp(`replaced\\.json, en: no text for ${id}`)],
+            [{ en: { [id]: 'x'.repeat(81) } }, new RegExp(`replaced\\.json, en: the text for ${id} is longer than 80`)],
+            [{ en: { [questionId(twin.prompt, twin.options)]: own[0].prompt } }, /replaced\.json, en: two equal questions/],
+        ].forEach(([texts, reason]) => {
+            writeFileSync(join(root, questions, 'replaced.json'), JSON.stringify(texts));
+
+            const refused = run(root);
+
+            assert.notEqual(refused.status, 0, reason.source);
+            assert.match(refused.stderr, reason);
+        });
+        assert.equal(readFileSync(join(root, questions, 'en.json'), 'utf8'), readFileSync(resolve(questions, 'en.json'), 'utf8'));
     }));
 
     it('stops when too few questions are left for one programme', () => inCopy((root) => {
