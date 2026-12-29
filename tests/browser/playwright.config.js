@@ -24,6 +24,6 @@ export default defineConfig({
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'webkit', testMatch: ['online-question-fit.spec.js', 'live-broadcast-hide.spec.js'], grep: /@turn/, use: { ...devices['Desktop Safari'] } },
+        { name: 'webkit', testMatch: ['online-question-fit.spec.js', 'live-broadcast-hide.spec.js', 'online-tug-*.spec.js'], grep: /@turn/, use: { ...devices['Desktop Safari'] } },
     ],
 });
