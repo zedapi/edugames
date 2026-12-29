@@ -6,12 +6,20 @@ const PICTURE = '/images/games/47988719-cbb8-56b1-83c8-d2563fad860d.webp';
 const NUMBERS = ['108', '36', '216', '48'];
 const SHORT = ['432 : 4 = ?', '1/8 + 6/8 = ?', '(12 + 8) : 4 = ?', '125 × 4 = ?', 'x + 125 = 432', '125+48=?'];
 const LONG = '(1 250 + 3 480) : 5 + 1/8 + 6/8 - 12 × 14 + 1 000 = ?';
+const ROWS = {
+    '125 + 348 + 99 + 1 250 = ?': [['1 250'], /^[+=]/],
+    '5, 10, 15, 20, 25, 30, 35, ?': [['10,', '35,'], /^[\d?]/],
+    '2 4 6 8 10 12 ?': [['10', '12'], /^\d/],
+    '2 4 6 8 10 12 14 16 18 20 ?': [['10', '20'], /^\d/],
+    '3,5, 1 250, 2 500, 10 + 5, 3 750, 1 1/8, ?': [['3,5,', '1 250,', '2 500,', '3 750,', '1 1/8,'], /^[\d+?]/],
+};
+const LEAST = { 320: 16, 390: 20 };
 const WHOLE = ['(1 250', '3 480)', '1/8', '6/8', '1 000'];
 const SENTENCES = [
     'Amir Temur davrida qaysi shahar davlat poytaxti bo\'lgan va u yerda qanday mashhur binolar qurilgan?',
     'Welche Wissenschaft untersucht die Oberfläche der Erde und die Entstehung ihrer Landschaften?',
 ];
-const ALL = [...SHORT, LONG, ...SENTENCES];
+const ALL = [...SHORT, LONG, ...Object.keys(ROWS), ...SENTENCES];
 const SIZES = [[320, 568], [360, 740], [390, 844], [412, 915], [844, 390], [768, 1024], [1440, 900]];
 
 const questions = (page) => page.locator('#leftProblemText, #rightProblemText').evaluateAll((nodes) => nodes.map((node) => {
@@ -50,7 +58,7 @@ const questions = (page) => page.locator('#leftProblemText, #rightProblemText').
     };
 }));
 
-const isCalculation = (text) => SHORT.includes(text) || text === LONG;
+const isCalculation = (text) => SHORT.includes(text) || text === LONG || text in ROWS;
 const textOf = (lines) => ALL.find((text) => text.replaceAll(' ', '') === lines.join('').replaceAll(' ', ''));
 
 const readAll = async (page) => {
@@ -83,7 +91,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     for (const [width, height] of SIZES) {
         test(`${name} breaks no calculation it can hold at ${width}x${height}`, async () => {
             test.skip(! existsSync(engine.executablePath()), `${name} is not installed`);
-            test.setTimeout(60_000);
+            test.setTimeout(90_000);
             const browser = await engine.launch();
 
             try {
@@ -94,6 +102,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                     if (SHORT.includes(text)) {
                         expect.soft(lines, text).toEqual([text]);
                         expect.soft(size, text).toBeGreaterThanOrEqual(16);
+                    } else if (text in ROWS) {
+                        const [parts, start] = ROWS[text];
+                        expect.soft(size, text).toBeGreaterThanOrEqual(LEAST[width] ?? 14);
+                        expect.soft(parts.filter((part) => ! lines.some((line) => line.includes(part))), text).toEqual([]);
+                        expect.soft(lines.slice(1).filter((line) => ! start.test(line)), text).toEqual([]);
                     } else {
                         expect.soft(lines.length, text).toBeGreaterThan(1);
                     }
