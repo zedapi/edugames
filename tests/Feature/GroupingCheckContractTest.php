@@ -384,6 +384,36 @@ it('keeps the day of a daily set in the revision and out of every other one', fu
     }
 });
 
+it('tells two days apart that happen to deal the same statements', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TICKETS, [
+        'questions' => array_map(fn (int $i): array => ['ticket' => 1, 'question' => 'QA-QUESTION-'.$i, 'answer' => 'QA-ANSWER-'.$i], range(1, 5)),
+    ])->fresh();
+    $projection = app(GameProjectionService::class);
+    $deals = [];
+    $revisions = [];
+
+    foreach (range(1, 200) as $offset) {
+        $this->travelTo(Carbon::parse('2026-12-25')->addDays($offset));
+        $deals[] = json_encode($projection->payloadFor($set, GameContentService::GAME_GROUPING, 'uz')['elements']);
+        $revisions[] = $projection->groupingState($set)->revision();
+    }
+
+    expect(count(array_unique($deals)))->toBeLessThan(200)
+        ->and(array_unique($revisions))->toHaveCount(200);
+});
+
+it('keeps the revision of a projected set whose questions were put in another order', function (string $kind): void {
+    $set = checkContractSet(User::factory()->create(), $kind);
+    $projection = app(GameProjectionService::class);
+    $before = $projection->payloadFor($set->fresh(), GameContentService::GAME_GROUPING, 'uz');
+    $revision = $projection->groupingState($set->fresh())->revision();
+    $set->items()->get()->each(fn (ContentItem $item): bool => $item->forceFill(['sort_order' => 100 - $item->sort_order])->save());
+    $after = $projection->payloadFor($set->fresh(), GameContentService::GAME_GROUPING, 'uz');
+
+    expect(array_column($after['elements'], 'id'))->toBe(array_reverse(array_column($before['elements'], 'id')))
+        ->and($projection->groupingState($set->fresh())->revision())->toBe($revision);
+})->with(['tickets', 'true and false']);
+
 it('accepts a page opened before midnight and names a closed day before a stale revision', function (): void {
     $owner = User::factory()->create();
     $set = checkContractSet($owner, 'daily statements');
