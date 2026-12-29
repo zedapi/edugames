@@ -289,6 +289,8 @@ for (const role of ['host', 'player']) {
         await expect(page.locator('#gameBgPage')).toBeHidden();
 
         await page.locator('[data-oq-view-settings]').click();
+        await expect(page.locator('[data-oq-view-panel] [data-settings-page]')).toBeVisible();
+        await expect(page.locator('#gameBgPage')).toBeHidden();
         await page.locator('[data-oq-view-panel] [data-settings-page]').click();
         await expect(page.locator('#gameBgPage [data-settings-back]')).toBeFocused();
         await page.locator('#gameBgPage [data-game-bg-value="ocean"]').click();

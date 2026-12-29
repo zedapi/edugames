@@ -471,8 +471,11 @@ test.describe('the settings card on a phone', () => {
                     const moving = await place();
                     expect(moving.row, locale).toBe(height < 500 ? 48 : 52);
 
+                    const firstTile = async () => (await page.locator('.game-bg-swatch:visible').first().boundingBox()).y;
+                    const top = await firstTile();
                     await tab(page, 'national').tap();
                     expect(await place(), `${locale} tab`).toEqual(moving);
+                    expect(await firstTile(), `${locale} tiles`).toBeCloseTo(top, 0);
                     await choose(page, 'plain');
                     expect(await place(), `${locale} still`).toEqual(moving);
                     await choose(page, 'tea');
