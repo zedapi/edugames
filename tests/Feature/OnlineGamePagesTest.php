@@ -65,6 +65,22 @@ it('opens the page for watching with the link and without a room or a seat', fun
     'no link' => ['', ''],
 ]);
 
+it('keeps the token of a link to itself: no canonical, language, sign-in or analytics address carries it', function (string $address): void {
+    config([
+        'edugames.analytics.enabled' => true,
+        'edugames.analytics.google_measurement_id' => 'G-TESTID0001',
+        'edugames.analytics.yandex_metrika_id' => '12345678',
+    ]);
+
+    $html = (string) $this->get($address)->assertOk()->assertDontSee('enabled: true', false)->getContent();
+
+    expect(substr_count($html, 'secret-token_1234'))->toBe(1)
+        ->and($html)->toMatch('/watchToken: "secret-token_1234"/');
+})->with([
+    'the link of today' => ['/uz/games/online/watch?token=secret-token_1234'],
+    'the older link' => ['/uz/games/online/watch?watch=secret-token_1234'],
+]);
+
 it('reads new, watch and invite as their own addresses and only six digits as a code', function (string $address): void {
     $this->get($address)->assertNotFound();
 })->with([
