@@ -500,6 +500,16 @@ it('reads the right of the head anew inside the act', function (string $act): vo
         ->and($request->refresh()->status)->toBe('pending');
 })->with(['suspend', 'remove', 'invite', 'approve']);
 
+it('refuses the acts of a head in a school stopped meanwhile', function (string $act): void {
+    $s = lockScene();
+    Organization::query()->whereKey($s['school']->id)->update(['status' => 'suspended']);
+
+    expect(fn () => $act === 'suspend'
+        ? app(SeatService::class)->change($s['member'], $s['owner'], null, 'suspend')
+        : app(SeatService::class)->remove($s['member'], $s['owner']))->toThrow(AuthorizationException::class)
+        ->and($s['member']->refresh()->hasLiveSeat())->toBeTrue();
+})->with(['suspend', 'remove']);
+
 it('closes the seats of a deleted account in the one order', function (): void {
     $s = lockScene();
     openInviteTo($s, $s['teacher']->email, OrganizationRole::Admin);

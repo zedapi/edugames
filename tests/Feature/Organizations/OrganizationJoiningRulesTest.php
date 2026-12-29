@@ -16,6 +16,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Auth\AdminUserManagementService;
 use App\Services\Auth\AuthCodeService;
 use App\Services\Notifications\TelegramBotApiClient;
 use App\Services\Organizations\InviteService;
@@ -26,6 +27,7 @@ use App\Services\Organizations\SeatService;
 use App\Services\Profile\AccountDeletionService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -110,7 +112,7 @@ it('acts in the school the form names and refuses a page that names none when th
     $send(['organization' => $foreign->uuid])->assertForbidden();
     $send(['organization' => 'no-such-school'])->assertNotFound();
     $send(['organization' => ['x']])->assertNotFound();
-    $this->actingAs($owner)->post('/uz/dashboard/organization/join-code/rotate', ['organization' => $foreign->uuid])->assertForbidden();
+    $this->withSession(recentLogin())->actingAs($owner)->post('/uz/dashboard/organization/join-code/rotate', ['organization' => $foreign->uuid])->assertForbidden();
     expect(OrganizationInvite::query()->count())->toBe(0)
         ->and($foreign->fresh()->join_code)->toBe($foreign->join_code);
 
@@ -402,6 +404,20 @@ it('withdraws the invitations of an address its owner gives up', function (): vo
         ->and($other['invite']->refresh()->status)->toBe('pending');
 });
 
+it('withdraws the invitations of an address the staff replace, and leaves an unproven one alone', function (bool $verified, string $left): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    [$owner, $school] = joiningSchool();
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    $teacher = User::factory()->create(['email' => 'old@school.test', 'email_verified_at' => $verified ? now() : null]);
+    $entry = invitationFor($school, $owner, 'old@school.test');
+
+    app(AdminUserManagementService::class)->updateAccountDetails($staff, $teacher, ['email' => 'new@school.test']);
+
+    expect($teacher->refresh()->email)->toBe('new@school.test')
+        ->and($entry['invite']->refresh()->status)->toBe($left);
+})->with([[true, 'revoked'], [false, 'pending']]);
+
 it('withdraws the invitations of a deleted account in every school', function (): void {
     [$owner, $school] = joiningSchool();
     $teacher = User::factory()->create();
@@ -477,6 +493,33 @@ it('renews for the others when a person cannot come back, and writes down who an
     $reasons = OrganizationAuditLog::query()->where('action', 'seat.restore_skipped')->get()
         ->mapWithKeys(fn (OrganizationAuditLog $row): array => [$row->context['member_id'] => $row->context['reason']])->all();
     expect($reasons)->toEqual([$lost->id => 'account_missing', $taken->id => 'already_seated', $late->id => 'no_free_seat']);
+});
+
+it('gives the one place to the owner though their seat ended last', function (): void {
+    [$owner, $school, $licence] = joiningSchool(1);
+    $teacher = OrganizationTestSupport::member($school, null, ['seat_released_reason' => 'licence_expired', 'seat_released_at' => now()->subHours(9)]);
+    $head = $school->members()->where('user_id', $owner->id)->sole();
+    $head->forceFill(['seat_released_reason' => 'licence_expired', 'seat_released_at' => now()->subHour()])->save();
+
+    app(OrganizationLicenceService::class)->restoreExpiredSeats($licence);
+
+    expect($head->refresh()->hasLiveSeat())->toBeTrue()->and($teacher->refresh()->hasLiveSeat())->toBeFalse();
+});
+
+it('goes on with the next person after an unexpected failure', function (): void {
+    [, $school, $licence] = joiningSchool(4);
+    $rows = collect([3, 2])->map(fn (int $hours): OrganizationMember => OrganizationTestSupport::member($school, null, [
+        'seat_released_reason' => 'licence_expired', 'seat_released_at' => now()->subHours($hours),
+    ]));
+    OrganizationMember::updating(function (OrganizationMember $member) use ($rows): void {
+        throw_if($member->id === $rows[0]->id, new RuntimeException('broken row'));
+    });
+
+    expect(app(OrganizationLicenceService::class)->restoreExpiredSeats($licence))->toBe(1)
+        ->and($rows[0]->refresh()->hasLiveSeat())->toBeFalse()
+        ->and($rows[1]->refresh()->hasLiveSeat())->toBeTrue()
+        ->and(OrganizationAuditLog::query()->where('action', 'seat.restore_skipped')->sole()->context)
+        ->toBe(['member_id' => $rows[0]->id, 'reason' => 'failed']);
 });
 
 it('counts wrong and dead codes for the address and never a valid one', function (): void {
