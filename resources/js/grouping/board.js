@@ -37,7 +37,7 @@ const nameBox = ({ width, height }, shape) => {
     const max = Math.max(16, Math.min(28, Math.round(width * 0.062)));
 
     if (shape === 'tiny') return { width: width - 24, most: Math.max(1, Math.min(2, Math.floor((height - 30) / line))), max: 16 };
-    if (shape === 'low') return { width: width - 70, most: Math.max(1, Math.min(2, Math.floor((height - 18) / line))), max: Math.min(max, 20) };
+    if (shape === 'low') return { width: width - (width < 200 ? 61 : 74), most: Math.max(1, Math.min(2, Math.floor((height - 18) / line))), max: Math.min(max, 20) };
 
     return { width: width - (shape === 'narrow' ? 34 : 86), most: height >= 180 ? 4 : 2, max };
 };
@@ -165,8 +165,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
         shelf.placed.forEach(({ row, x }, chip) => {
             chip.hidden = false;
-            chip.style.left = `${x}px`;
-            chip.style.bottom = `${row * (tray.line + CHIP_GAP)}px`;
+            chip.style.translate = `${x}px ${-row * (tray.line + CHIP_GAP)}px`;
         });
         shelf.hidden.forEach(([chip]) => {
             chip.hidden = true;
@@ -214,8 +213,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
     const lift = (tray, chip) => {
         chip.remove();
-        tray.shelf.remove(chip);
-        spread(tray);
+        arrange(tray);
     };
 
     const makeChip = (id) => {
@@ -299,7 +297,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
         ghost.hidden = false;
         ghost.classList.add('gg-ghost');
-        ghost.style.bottom = 'auto';
+        Object.assign(ghost.style, { bottom: 'auto', translate: 'none' });
         put(ghost, { x: from.left - board.left, y: from.top - board.top, width: Math.max(44, from.width) });
         host.append(ghost);
 
@@ -495,6 +493,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
                     if (where === 'right') sign(chip, 'ok');
                 });
                 showFlag(tray);
+                arrange(tray);
             });
             streak.hidden = true;
             board.refresh();

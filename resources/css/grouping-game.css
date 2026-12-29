@@ -38,6 +38,10 @@
     --gvc-gap: 8px;
 }
 
+.grouping-game:has(.is-idle, .is-ended) .view-controls.view-controls--card {
+    --gvc-offset-inline: calc(var(--gg-dock-x, 12px) + var(--gg-dock-shift, 0px));
+}
+
 .grouping-game .view-controls--card > .view-group:not(.view-controls-panel) {
     min-height: 0;
     gap: 8px;
@@ -266,6 +270,18 @@
     --badge: min(30px, 100cqh - 16px);
 }
 
+@container (max-width: 199.98px) {
+    .gg-tray[data-shape='low'] .gg-tray__head {
+        gap: 5px;
+        padding-inline: 11px 6px;
+    }
+
+    .gg-tray[data-shape='low'] .gg-tray__count {
+        --badge: 26px;
+        padding: 0;
+    }
+}
+
 .gg-tray[data-shape='tiny'] .gg-tray__head {
     min-height: 0;
     align-items: center;
@@ -306,6 +322,7 @@
     font-weight: 600;
     line-height: 1.2;
     padding: 0 clamp(10px, 2.6cqw, 17px);
+    transition: translate 0.18s ease-out;
 }
 
 .gg-chip > span {
@@ -340,6 +357,7 @@
 
 .gg-chip.is-coming {
     opacity: 0;
+    transition: none;
 }
 
 .gg-chip:is(.is-ok, .is-bad) {
@@ -513,24 +531,6 @@
     padding: 0 16px;
 }
 
-.gg-streak {
-    position: absolute;
-    z-index: 45;
-    top: calc(var(--card-top) - 14px);
-    left: 50%;
-    border-radius: 99px;
-    background: #ffc21a;
-    box-shadow: 0 2px 6px rgb(16 24 40 / 20%);
-    color: #3b2a00;
-    font-size: 16px;
-    font-weight: 800;
-    line-height: 1.2;
-    padding: 6px 14px;
-    pointer-events: none;
-    translate: -50% 0;
-    white-space: nowrap;
-}
-
 .gg-tools {
     z-index: 3;
     display: flex;
@@ -578,12 +578,12 @@
 
 .gg-plate {
     gap: 12px;
-    background: #d92d20;
+    background: #2340e6;
     color: var(--color-white);
 }
 
 .gg-board[data-team='2'] .gg-plate {
-    background: #2340e6;
+    background: #d92d20;
 }
 
 .gg-plate span {
@@ -876,6 +876,7 @@
 @media (prefers-reduced-motion: reduce) {
     .gg-card,
     .gg-card > *,
+    .gg-chip,
     .gg-tray::after {
         transition-duration: 0.01ms;
     }

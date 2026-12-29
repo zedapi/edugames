@@ -160,6 +160,23 @@ test('names of 40 characters are whole at 390x844 with two to four groups and 24
     }
 });
 
+test('a word that fits its tray is never broken', async ({ page }) => {
+    const list = ['Dushanba', 'Chorshanba', 'Hasharotlar', 'Payshanba', 'Sabzavotlar', 'Shirinliklar', 'Yakshanba', 'Antarktida'];
+
+    for (const [groups, width, height] of [[7, 568, 320], [8, 568, 320], [8, 667, 375], [7, 320, 568], [8, 390, 844], [5, 740, 360]]) {
+        await page.setViewportSize({ width, height });
+        await openBoard(page, sized(groups, 12, { names: list }));
+        expect(await page.locator('.gg-tray__name').evaluateAll((nodes) => nodes.filter((node) => {
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+
+            return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+        }).map((node) => node.textContent)), `${groups} groups ${width}x${height}`).toEqual([]);
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+});
+
 test('a name that cannot fit ends in "…", twins keep their ends, and the whole name is in the label and the list', async ({ page }) => {
     const wide = (end) => `${'W'.repeat(12)} `.repeat(9).trim() + ` ${end}`;
     const list = [wide('BIR'), wide('IKKI'), 'Qisqa', 'Kalta'];

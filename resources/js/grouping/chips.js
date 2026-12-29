@@ -46,30 +46,6 @@ export class ChipShelf {
         this.marked = true;
     }
 
-    remove(id) {
-        this.placed.delete(id);
-        this.hidden = this.hidden.filter(([other]) => other !== id);
-
-        while (this.hidden.length) {
-            const [back, width] = this.hidden.at(-1);
-
-            this.marked &&= this.hidden.length > 1;
-
-            const spot = this.free(width);
-
-            if (! spot) {
-                this.marked = this.marked || this.free(this.marker)?.x === 0;
-
-                return;
-            }
-
-            this.hidden.pop();
-            this.placed = new Map([[back, { ...spot, width }], ...this.placed]);
-        }
-
-        this.marked = false;
-    }
-
     free(width) {
         for (let row = 0; row < this.rows; row += 1) {
             const taken = [...this.placed.values()].filter((spot) => spot.row === row).sort((a, b) => a.x - b.x);

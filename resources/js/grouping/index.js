@@ -271,6 +271,7 @@ export class GroupingGame {
         this.root.classList.toggle('is-compact', plan.compact);
         this.root.style.setProperty('--gg-gap', `${plan.gap}px`);
         this.root.style.setProperty('--gg-dock-x', `${frame.left + plan.dock.x}px`);
+        this.root.style.setProperty('--gg-dock-shift', `${plan.inColumn ? plan.boards[0].tools.width / 2 + 4 : 0}px`);
         this.root.style.setProperty('--gg-dock-y', `${window.innerHeight - frame.top - plan.dock.y - BOARD.control}px`);
         stage.style.setProperty('--gg-cover', this.boards.length > 1 ? `${deck.y}px auto auto 0` : '0');
         stage.style.setProperty('--gg-cover-height', this.boards.length > 1 ? `${deck.height}px` : 'auto');

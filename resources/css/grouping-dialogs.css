@@ -1,6 +1,24 @@
 @import '../css/components/game-setup.css';
 @import '../css/components/game-result.css';
 
+.gg-streak {
+    position: absolute;
+    z-index: 45;
+    top: calc(var(--card-top) - 14px);
+    left: 50%;
+    border-radius: 99px;
+    background: #ffc21a;
+    box-shadow: 0 2px 6px rgb(16 24 40 / 20%);
+    color: #3b2a00;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 6px 14px;
+    pointer-events: none;
+    translate: -50% 0;
+    white-space: nowrap;
+}
+
 .gg-line {
     position: absolute;
     z-index: 9;
@@ -214,6 +232,34 @@
     height: 150px;
 }
 
+@media (max-height: 640px) and (orientation: portrait) {
+    .gg-result-art {
+        display: none;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .grouping-game .game-result__facts {
+        flex-wrap: nowrap;
+        gap: 4px;
+        padding-inline: 8px;
+    }
+
+    .grouping-game .game-result__fact dt {
+        font-size: 13px;
+    }
+
+    .grouping-game .game-result__fact dt svg {
+        display: none;
+    }
+}
+
+@media (max-width: 639.98px), (max-height: 479.98px) {
+    .game-setup.gg-sheet {
+        max-width: none;
+    }
+}
+
 .gg-print {
     display: none;
 }
@@ -278,5 +324,23 @@
         width: auto;
         height: 90px;
         margin-bottom: 4px;
+    }
+}
+
+@media (min-width: 640px) and (max-height: 479.98px) {
+    .game-setup.gg-setup > :first-child {
+        padding-block: 8px 0;
+    }
+
+    .game-setup.gg-setup > [data-modal-body] {
+        padding-block: 2px 8px;
+    }
+
+    .game-setup.gg-setup > [data-modal-actions] {
+        padding-block: 8px;
+    }
+
+    .gg-setup .game-setup__body {
+        row-gap: 8px;
     }
 }
