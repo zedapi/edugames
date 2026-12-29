@@ -302,6 +302,9 @@ test.describe('beside two players', () => {
             await host.locator('[data-choices="language"] button[lang="ru"]').click();
             await host.waitForURL(/\/ru\/games\/online\/\d{6}$/);
             await host.locator('[data-settings-close]').click();
+            await host.evaluate(() => {
+                window.copied = '';
+            });
             expect(await link(host)).toMatch(/^\/ru\/games\/online\/watch\?token=/);
         });
     });

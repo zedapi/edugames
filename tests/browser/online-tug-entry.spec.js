@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
-import { answer, asked, openRoom, startMatch, view } from './support/online-tug-players.mjs';
+import { answer, asked, startMatch, view } from './support/online-tug-players.mjs';
 
 let stand;
 
@@ -303,13 +303,19 @@ test('CR-13: entry, setup and room draw and a match is played where the browser 
     const entry = await stand.open(context, { as: 'host', path: '/games/online' });
 
     await entry.page.locator('[data-code-form] input').fill('12');
-    await entry.page.locator('[data-code-form] button').click();
+    await entry.page.locator('[data-code-form] button[type="submit"]').click();
     await expect(entry.page.locator('[data-code-error]')).toBeVisible();
     await expect(entry.page.locator('[data-scan-open]')).toBeVisible();
 
-    const host = await openRoom(stand, context, { opponent: 'bot' });
+    const host = await stand.open(context, { as: 'host', path: '/games/online/new' });
 
-    await host.page.locator('[data-lobby-main]').click();
+    await expect(host.page.locator('[data-sets-state="ready"]')).toHaveJSProperty('hidden', false);
+    await expect(host.page.locator('[x-show="loaded"]')).toBeHidden();
+    await host.page.locator('input[name="og-opponent"][value="bot"]').check({ force: true });
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-create-room]').click();
+    await host.page.waitForURL(/games\/online\/\d{6}$/);
     await expect(view(host.page, 'match')).toBeVisible();
     await answer(host.page, true);
     expect([...entry.errors, ...host.errors].filter((text) => ! CUT.test(text))).toEqual([]);

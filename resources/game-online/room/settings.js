@@ -170,16 +170,17 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         if (!state || !rowsFor(state).watch) {
             return "";
         }
+        const address = (token) => watchUrl(inLocale(config.watchPageUrl, i18n.locale()), token, window.location.href);
         if (link?.matchId === state.matchId && clock.remaining(link.expiresAt) > LINK_MARGIN_MS) {
-            return link.url;
+            return address(link.token);
         }
         const { matchId } = state;
         const answer = await connection.request("room:watch:create", {});
         if (!answer.ok) {
             return "";
         }
-        link = { matchId, expiresAt: answer.expiresAt, url: watchUrl(inLocale(config.watchPageUrl, i18n.locale()), answer.token, window.location.href) };
-        return link.url;
+        link = { matchId, expiresAt: answer.expiresAt, token: answer.token };
+        return address(link.token);
     }
 
     async function shared(url) {
