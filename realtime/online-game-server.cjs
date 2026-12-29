@@ -929,6 +929,7 @@ function newMatch() {
     saved: false,
     saving: false,
     tries: 0,
+    clockSeq: null,
     deadLettered: false,
     retryTimer: null,
     settle: null,
@@ -3104,9 +3105,15 @@ function emitGameEnded(room, ending) {
   live.event(room, "game:ended", ending);
 }
 
+function isLateForClock(room, side, seq) {
+  var last = room.match.clockSeq;
+  return !!last && seq > 0 && seq <= last[side] && isQuestionHidden(room);
+}
+
 function finishOnClock(room, reason) {
   if (room.phase !== "tiebreak" && tiebreakWanted(room, reason)) {
     room.leftMs = 0;
+    room.match.clockSeq = { host: room.players.host.seq, guest: room.players.guest.seq };
     startTiebreak(room);
     return;
   }
@@ -6246,6 +6253,11 @@ io.on("connection", function (socket) {
     var actionId = textOf(payload && payload.actionId).slice(0, 64);
     if (actionId && actionId === player.lastActionId) {
       reply({ ok: true, duplicate: true });
+      return;
+    }
+
+    if (isLateForClock(room, side, toInt(payload && payload.seq, 0, 0))) {
+      reply(refusal("time_over"));
       return;
     }
 

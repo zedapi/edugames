@@ -56,3 +56,34 @@ test("CR-03: the link ends with its own time and with the room", withServer(asyn
   harness.advance(link.ttlSec * 1000);
   assert.equal(await codeOf(harness.connect({ uid: 11 }), "room:watch:join", { token: link.token }), "watch_invalid");
 }));
+
+async function atTheIntro(harness) {
+  const match = await started(harness);
+  await match.answer("host", true);
+  await match.answer("guest", true);
+  match.next("host");
+  const { seq } = match.question("host");
+  harness.elapse(match.state().endsAt - harness.clock.now + 250);
+  assert.equal(match.state().phase, "tiebreak");
+  const late = () => codeOf(match.clients.host, "game:answer", { matchId: match.state().matchId, seq, optionIndex: 0 });
+  return { match, late };
+}
+
+test("CR-08: an answer after the time is time_over in the intro of the deciding question, paused or not", withServer(async (harness) => {
+  const { match, late } = await atTheIntro(harness);
+  assert.equal(await late(), "time_over");
+  match.drop("guest");
+  assert.equal(await late(), "time_over");
+  match.back("guest");
+  assert.equal(await late(), "time_over");
+}));
+
+test("CR-08: the deciding question keeps its own refusals", withServer(async (harness) => {
+  const { match, late } = await atTheIntro(harness);
+  harness.elapse(2000);
+  assert.equal(await late(), "question_stale");
+  const { seq } = match.question("host");
+  match.drop("guest");
+  match.back("guest");
+  assert.equal(await codeOf(match.clients.host, "game:answer", { matchId: match.state().matchId, seq, optionIndex: 0 }), "match_not_active");
+}));
