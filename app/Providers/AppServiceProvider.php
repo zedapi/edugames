@@ -593,6 +593,17 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        RateLimiter::for('games.grouping.check', function (Request $request) {
+            return array_map(function (Limit $limit): Limit {
+                $refuse = $limit->responseCallback;
+
+                return $limit->response(fn (Request $request, array $headers) => $refuse(
+                    $request,
+                    $headers + ['Cache-Control' => 'private, no-store, max-age=0'],
+                ));
+            }, $this->playSurfaceLimits($request, $this->playRouteKey($request), 240, 1200));
+        });
+
         RateLimiter::for('games.online.token', function (Request $request) {
             return $this->playSurfaceLimits($request, 'games.online.token');
         });
@@ -994,13 +1005,13 @@ class AppServiceProvider extends ServiceProvider
      *
      * @return array<int, Limit>
      */
-    private function playSurfaceLimits(Request $request, string $prefix): array
+    private function playSurfaceLimits(Request $request, string $prefix, int $identityAttempts = 120, int $ipAttempts = 600): array
     {
         if (! EnsureTrustedBrowserApiRequest::hasTrustedBrowserContext($request)) {
             return [$this->apiLimit($prefix.'|strict|'.($request->ip() ?: 'unknown'), 1, 60)];
         }
 
-        return $this->identityAndIpLimits($request, $prefix, 120, 600);
+        return $this->identityAndIpLimits($request, $prefix, $identityAttempts, $ipAttempts);
     }
 
     /**

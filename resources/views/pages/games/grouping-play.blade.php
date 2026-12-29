@@ -24,6 +24,8 @@
             $groupingPayload = [
                 'groups' => $grouping['groups'],
                 'elements' => $grouping['elements'],
+                'second_order' => $grouping['second_order'],
+                'play_revision' => $grouping['play_revision'],
                 'labels' => array_merge(
                     \Illuminate\Support\Arr::only((array) __('grouping.play_ui'), ['check', 'checking', 'check_stale', 'request_failed', 'correct_state', 'incorrect_state', 'card_number', 'complete_title']),
                     (array) __('grouping.round'),
