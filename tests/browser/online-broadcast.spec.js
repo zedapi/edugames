@@ -436,6 +436,9 @@ test('lets confetti fall for a win by answers, clears it before the next match a
         await expect(page.locator('#ogResult')).toBeVisible();
     };
 
+    const session = await page.context().newCDPSession(page);
+    await session.send('Page.enable');
+    await session.send('Page.addScriptToEvaluateOnNewDocument', { source: STRIP(7), worldName: 'strip', runImmediately: false });
     await openBroadcast(page, { first: playing(SUM) });
     await page.evaluate(() => {
         window.beats = [];
@@ -453,6 +456,16 @@ test('lets confetti fall for a win by answers, clears it before the next match a
     await settle(page, 2500);
     const beats = await page.evaluate(() => new Set(window.beats).size);
     expect(beats).toBeGreaterThanOrEqual(8);
+
+    await over('guest', 'time');
+    const read = [];
+    while (await confetti.count()) {
+        read.push(await readStrip(page));
+        await settle(page, 260);
+    }
+    expect(read.length).toBeGreaterThanOrEqual(3);
+    expect(read.map((mark) => [mark?.generation, mark?.scene, mark?.revision])).toEqual(read.map(() => [41, 2, 7]));
+    expect(read.every(({ tick }, index) => index === 0 || tick > read[index - 1].tick)).toBe(true);
 
     for (const [winner, reason] of [['host', 'forfeit'], ['guest', 'disconnect'], ['draw', 'time'], ['draw', 'tiebreak'], ['', 'unfinished']]) {
         await over(winner, reason);
