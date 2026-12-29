@@ -1,6 +1,7 @@
 import { copyText } from "../../js/lib/copy-link.js";
 import { choosePlural } from "../../js/lib/plural-choice.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
+import { clockText } from "../shared.js";
 
 const COPIED_MS = 2000;
 const WIDE = "(min-width: 1024px)";
@@ -12,11 +13,6 @@ const PRESS_GUARD_MS = 250;
 export const groupedCode = (code) => `${String(code).slice(0, 3)} ${String(code).slice(3)}`;
 
 export const seated = (player) => !!player && (player.connected || player.away);
-
-export function clockText(ms) {
-    const seconds = Math.ceil(Math.max(0, ms) / 1000);
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 export function untilNextWrite(ms) {
     if (ms <= SECONDS_FROM_MS) {
@@ -140,7 +136,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
         time.hidden = !due;
         if (due) {
             const key = isHost() && !seated(state.players.guest) ? "time_left" : "stands";
-            time.textContent = t(`screens.lobby.${key}`, { time: clockText(left) });
+            time.textContent = t(`screens.lobby.${key}`, { time: clockText(Math.ceil(left / 1000)) });
             timeTimer = setTimeout(writeTime, untilNextWrite(left));
         } else if (left > 0) {
             timeTimer = setTimeout(writeTime, left - SECONDS_FROM_MS);

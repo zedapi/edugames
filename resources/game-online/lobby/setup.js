@@ -4,8 +4,7 @@ import { createI18n } from "../i18n.js";
 import { createConnection } from "../net/socket.js";
 import { createRouting } from "../routing.js";
 import { createQuestionDialog } from "../room/view.js";
-
-export const SETUP_KEY = "edugames:online-tug:setup";
+import { SETUP_KEY, usableName } from "../shared.js";
 
 const OPPONENTS = ["human", "bot"];
 const MODES = ["math", "subject"];
@@ -23,11 +22,6 @@ export const BOT_LEVELS = {
 export function reactionDelays(percent) {
     const maxDelayMs = Math.round(5000 - (percent / 100) * 4200);
     return { minDelayMs: Math.round(maxDelayMs * 0.45), maxDelayMs };
-}
-
-export function usableName(value) {
-    const length = [...String(value || "").trim()].length;
-    return length >= 2 && length <= 32;
 }
 
 const oneOf = (value, list, fallback) => (list.includes(value) ? value : fallback);

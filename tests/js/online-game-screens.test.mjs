@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { createPayload, normalizeChoice, readChoice, usableName, widensNumbers, writeChoice, SETUP_KEY } from "../../resources/game-online/lobby/setup.js";
-import { clockText, groupedCode, matchLine, seated, telegramHref, untilNextWrite, withMode } from "../../resources/game-online/lobby/invite.js";
+import { createPayload, normalizeChoice, readChoice, widensNumbers, writeChoice } from "../../resources/game-online/lobby/setup.js";
+import { groupedCode, matchLine, seated, telegramHref, untilNextWrite, withMode } from "../../resources/game-online/lobby/invite.js";
+import { clockText, SETUP_KEY, usableName } from "../../resources/game-online/shared.js";
 import { joinCard } from "../../resources/game-online/lobby/join.js";
 
 const memory = (initial = {}) => {
@@ -83,8 +85,8 @@ test("the widened line stands only for a chosen operation at the chosen digits",
 
 test("the code, the time and the share links are written as the lobby shows them", () => {
     assert.equal(groupedCode("627248"), "627 248");
-    assert.equal(clockText(760000), "12:40");
-    assert.equal(clockText(9000), "0:09");
+    assert.equal(clockText(760), "12:40");
+    assert.equal(clockText(9), "0:09");
     assert.equal(withMode("https://a/uz/games/online/1", "math"), "https://a/uz/games/online/1?m=math");
     assert.equal(telegramHref("https://a/?m=math", "O'yin 627 248"), "https://t.me/share/url?url=https%3A%2F%2Fa%2F%3Fm%3Dmath&text=O'yin%20627%20248");
 });
@@ -183,4 +185,14 @@ test("the form stays for a refused name and comes back when the seat is free", (
     assert.equal(freed.kind, "form");
     assert.equal(freed.error, "");
     assert.equal(joinCard({ screen: "join", offer: { ...offer, visibility: "public" }, refusal: null }, { signedIn: true }).kind, "form");
+});
+
+test("the room page takes the name rule, the code and the clock from the shared module and not from the setup", () => {
+    const read = (path) => readFileSync(new URL(`../../resources/game-online/${path}`, import.meta.url), "utf8");
+    for (const path of ["lobby/join.js", "lobby/invite.js", "room/match.js", "room/result.js", "routing.js"]) {
+        assert.doesNotMatch(read(path), /from "\.\/setup\.js"/, path);
+    }
+    for (const path of ["routing.js", "entry-lobby.js", "lobby/scan.js", "lobby/join.js"]) {
+        assert.doesNotMatch(read(path), /\/\^\[0-9\]\{6\}\$\//, path);
+    }
 });

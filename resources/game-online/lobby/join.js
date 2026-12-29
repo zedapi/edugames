@@ -1,4 +1,4 @@
-import { usableName } from "./setup.js";
+import { CODE_PATTERN, SETUP_KEY, usableName } from "../shared.js";
 import { matchLine } from "./invite.js";
 import { inMatch } from "../room/view.js";
 
@@ -7,7 +7,6 @@ const FULL = ["room_full", "match_in_progress"];
 const AWAY = ["offline", "timeout", "server_error", "rate_limited"];
 const SIGNED_OUT = ["sign_in_required", "unauthorized"];
 const OVER_THE_ROOM = ["replaced", "updating", "session_ended"];
-const SETUP_KEY = "edugames:online-tug:setup";
 
 const WATCH_REFUSALS = {
     watch_invalid: "screens.watch.expired",
@@ -210,7 +209,7 @@ export function createJoinView({ root, t, actions, config, routing, i18n, announ
     codeForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const code = codeField.value.replace(/[\s\p{Pd}]+/gu, "");
-        if (!/^[0-9]{6}$/.test(code)) {
+        if (!CODE_PATTERN.test(code)) {
             text("[data-join-code-error]", t("errors.room_code_invalid"));
             codeField.focus();
             return;

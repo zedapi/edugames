@@ -1,11 +1,9 @@
+import { clockText } from "../shared.js";
+
 const DANGER_SECONDS = 10;
 
 export function secondsLeft(at, now) {
     return at ? Math.max(0, Math.ceil((at - now) / 1000)) : 0;
-}
-
-export function clockText(seconds) {
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export function matchSeconds(state, now) {

@@ -10,7 +10,8 @@ import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
 import { musicPlays } from "./sound.js";
 import { canAnswer, otherPlayer } from "./state.js";
-import { clockText, createTicker, createTimer } from "./timer.js";
+import { clockText } from "../shared.js";
+import { createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 import { createFollow, missedNow } from "./watch.js";
 
