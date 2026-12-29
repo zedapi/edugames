@@ -73,6 +73,17 @@ test('UI-01: a control that goes with the friend leaves the focus on the title',
     await close(host, guest);
 });
 
+test('UI-01: the guest hears that the room owner is gone and back', async ({ browser }) => {
+    const host = await openRoom(browser);
+    const guest = await sitDown(browser, host.code);
+
+    host.connection('off');
+    await expect(said(guest.page)).toContainText('Xona egasi hozir ulanmagan');
+    host.connection('on');
+    await expect(said(guest.page)).toContainText('Xona egasi qaytdi', { timeout: 30_000 });
+    await close(host, guest);
+});
+
 const outside = (page) => page.evaluate(() => {
     const view = document.querySelector('#online-game [data-view]:not([hidden])');
     const card = view.querySelector('.og-join__card')?.getBoundingClientRect();
