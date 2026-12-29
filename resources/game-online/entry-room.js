@@ -1,6 +1,7 @@
 import "./arena/arena.css";
 import "./css/lobby.css";
 import "./css/room.css";
+import { takeBroadcastOrder } from "./broadcast-order.js";
 import { createI18n } from "./i18n.js";
 import { createConnection } from "./net/socket.js";
 import { createOpenRoom } from "./open-room.js";
@@ -22,23 +23,26 @@ const factories = Object.fromEntries(
 
 const config = window.__GAME_ONLINE__ || {};
 const root = document.getElementById("online-game");
+const order = takeBroadcastOrder();
 
-if (root) {
-    let app = null;
-    const routing = createRouting({ config, history: window.history, location: window.location, storage: window.sessionStorage });
-    const connection = createConnection({
+function connectPlayers(routing, roomCode) {
+    return createConnection({
         url: config.socketUrl,
         path: config.socketPath,
         token: config.authToken,
         tokenRefreshUrl: config.tokenRefreshUrl,
         csrfToken: config.csrfToken,
-        roomCode: () => app.roomCode(),
+        roomCode,
         onlineTarget: window,
         storage: window.sessionStorage,
         goToEntry: () => window.location.replace(routing.entryUrl()),
     });
+}
 
-    const sound = createSound({ baseUrl: config.soundBaseUrl, tracks: config.musicTracks });
+function start(routing, air) {
+    let app = null;
+    const connection = air ? air.connection : connectPlayers(routing, () => app.roomCode());
+    const sound = air ? air.sound : createSound({ baseUrl: config.soundBaseUrl, tracks: config.musicTracks });
 
     app = createRoomApp({
         root,
@@ -46,7 +50,7 @@ if (root) {
         sound,
         routing,
         i18n: createI18n({ messages: config.messages, locale: config.currentLocale, loadUrlTemplate: config.translationsUrlTemplate }),
-        config,
+        config: { ...config, air },
         factories,
         announce: createAnnouncer(root),
         openDialog: (options) => createQuestionDialog(root.querySelector("[data-dialog]"), options),
@@ -59,4 +63,14 @@ if (root) {
     window.addEventListener("popstate", () => app.guard.handlePopState());
     bindPressFeedback(root, "button, a[data-press]");
     app.start();
+}
+
+if (root) {
+    const routing = createRouting({ config, history: window.history, location: window.location, storage: window.sessionStorage });
+
+    if (order && routing.screen === "watch") {
+        import("./room/air.js").then(({ createAir }) => start(routing, createAir({ order, config, root })));
+    } else {
+        start(routing, null);
+    }
 }

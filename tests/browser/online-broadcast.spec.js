@@ -8,7 +8,8 @@ import { gamePages } from './support/game-pages.mjs';
 import { ROOT } from './support/play-page.mjs';
 
 const require = createRequire(import.meta.url);
-const { fitsBroadcast } = require('../../realtime/lib/live-fit.cjs');
+const { fitsBroadcast, LIMITS } = require('../../realtime/lib/live-fit.cjs');
+const { broadcastState } = require('../../realtime/lib/live-view.cjs');
 const { decodeCode } = require('../../realtime/live/frame-code.cjs');
 
 const TICKET = 'tkt_8f1c2d7e90ab4c55';
@@ -39,7 +40,6 @@ const watchPage = (locale) => {
         const html = readFileSync(path.join(gamePages(), `online.${locale}.html`), 'utf8');
 
         relay.pages.set(locale, html
-            .replace(/spectatorMode: false/, 'spectatorMode: true')
             .replace(/socketUrl: [^\n]*,\n/, `socketUrl: ${JSON.stringify(relay.origin)},\n`)
             .replace(/watchToken: [^\n]*,\n/, 'watchToken: "watch",\n')
             .replace(/bootError: [^\n]*,\n/, 'bootError: "",\n'));
@@ -53,13 +53,13 @@ test.beforeAll(async () => {
     gamePages();
     relay.http = createServer((request, response) => {
         const { pathname } = new URL(request.url, 'http://relay');
-        const page = /^\/(\w\w)\/games\/online(\/watch)?$/.exec(pathname);
+        const page = /^\/(\w\w)\/games\/online\/(watch|483920)$/.exec(pathname);
         const file = path.join(ROOT, 'public', pathname);
 
         if (page) {
             const html = watchPage(page[1]);
             response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            response.end(page[2] ? html : html.replace('spectatorMode: true', 'spectatorMode: false'));
+            response.end(page[2] === 'watch' ? html : html.replace('screen: "watch"', 'screen: "room"').replace('roomCode: ""', `roomCode: "${page[2]}"`));
         } else if (! pathname.includes('..') && ! file.endsWith('.php') && existsSync(file) && statSync(file).isFile()) {
             sendFile(request, response, file);
         } else {
@@ -101,13 +101,14 @@ const entry = (side, seq, question, more = {}) => ({
 });
 const SUM = { text: '7 + 5 = ?', options: ['11', '12', '13', '14'] };
 
-const roomState = ({ status = 'active', scores = [4, 3], names = ['Anvar', 'Malika'], guest = {}, host = null, guestQuestion = null, winner = '', finishReason = '', rope = -40, mode = 'math', subject = 'Matematika' } = {}) => ({
-    mode, status, winner, finishReason, timeLimitSec: 300, remainingSec: 187, ropePosition: rope, ropeLimit: 300, canStart: false,
+const roomState = ({ status = 'active', phase = status === 'active' ? 'play' : null, startsAt = null, endsAt = null, scores = [4, 3], names = ['Anvar', 'Malika'], guest = {}, host = null, guestQuestion = null, winner = '', finishReason = '', mode = 'math', subject = 'Matematika' } = {}) => broadcastState({
+    mode, status, phase, startsAt, endsAt, winner, finishReason, timeLimitSec: 300, remainingSec: 187, serverNow: Date.now(), lead: scores[0] - scores[1], stepsToWin: 6, ropePosition: (scores[1] - scores[0]) * 50, ropeLimit: 300, canStart: false,
+    code: '483920', matchId: 'secret-match', attemptUsed: null,
     subject: { name: subject }, math: null, opponentType: 'human', bot: null,
     spectatorQuestion: host ?? guestQuestion,
     spectatorQuestions: { activeSide: host ? 'host' : guestQuestion ? 'guest' : '', host, guest: guestQuestion },
     players: {
-        host: { name: names[0], score: scores[0], connected: true, ready: true, exhausted: false, voiceEnabled: false },
+        host: { name: names[0], score: scores[0], connected: true, ready: true, exhausted: false, voiceEnabled: false, isBot: false },
         guest: { name: names[1], score: scores[1], connected: true, ready: true, exhausted: false, voiceEnabled: false, isBot: false, ...guest },
     },
 });
@@ -226,10 +227,10 @@ const readStrip = async (page) => {
 };
 
 const layout = (page) => page.evaluate(() => {
-    const shell = document.getElementById('roomShell');
+    const shell = document.getElementById('online-game');
     const seen = (node) => node.checkVisibility({ visibilityProperty: true });
     const own = (node) => [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '');
-    const texts = [...document.body.querySelectorAll('*')].filter((node) => seen(node) && own(node) && ! node.classList.contains('a11y-live'));
+    const texts = [...document.body.querySelectorAll('*')].filter((node) => seen(node) && own(node) && ! node.closest('.sr-only'));
     const cut = (node) => {
         const box = node.getBoundingClientRect();
 
@@ -247,11 +248,11 @@ const layout = (page) => page.evaluate(() => {
 
     return {
         scrolls: document.documentElement.scrollHeight > 1080 || document.documentElement.scrollWidth > 1920 || window.scrollY !== 0,
-        width: document.querySelector('.play-area').getBoundingClientRect().width,
+        width: document.querySelector('[data-panel]').getBoundingClientRect().width,
         outside: [...document.body.querySelectorAll('*')].filter((node) => seen(node) && ! node.closest('.game-result__confetti') && ! node.contains(shell) && node.getBoundingClientRect().bottom > 1064.5).map((node) => node.id || node.className),
         small: texts.filter((node) => parseFloat(getComputedStyle(node).fontSize) < 22).map((node) => node.textContent.trim()),
         cut: texts.filter(cut).map((node) => node.textContent.trim().slice(0, 40)),
-        controls: [...document.querySelectorAll('button, a, input, select, [role="button"]')].filter((node) => seen(node) && ! node.matches('.answer-btn:disabled')).map((node) => node.id || node.textContent.trim()),
+        controls: [...document.querySelectorAll('button, a, input, select, [role="button"]')].filter(seen).map((node) => node.id || node.textContent.trim()),
     };
 });
 const CLEAN = { scrolls: false, width: 1880, outside: [], small: [], cut: [], controls: [] };
@@ -267,7 +268,7 @@ test('shows the room alone, from its first state, without a trace of the ticket'
     expect(await page.evaluate(() => '__LIVE_BROADCAST__' in window)).toBe(false);
     expect(await layout(page)).toEqual(CLEAN);
     await expect(page.locator('.live-caption')).toHaveText('Bahor kubogi, yarim final');
-    await expect(page.locator('#roomCodeBox, #viewControls, #connectionPill, #spectatorBadge, #leaveBtn, .edugames-cookie-consent').filter({ visible: true })).toHaveCount(0);
+    await expect(page.locator('[data-part="private"], .edugames-cookie-consent').filter({ visible: true })).toHaveCount(0);
     expect(await page.evaluate(() => [document.documentElement.classList.contains('dark'), document.documentElement.style.colorScheme])).toEqual([false, 'light']);
     await page.evaluate(() => document.documentElement.classList.add('dark'));
     await expect(page.locator('html')).not.toHaveClass(/dark/);
@@ -282,12 +283,90 @@ test('shows the room alone, from its first state, without a trace of the ticket'
     expect(errors).toEqual([]);
 });
 
-test('runs the rope video without a colour filter, and blurs it only before the match', async ({ page }) => {
-    await openBroadcast(page, { first: roomState({ status: 'waiting' }) });
-    const video = page.locator('#arenaMainVideo');
-    await expect(video).toHaveCSS('filter', /blur/);
-    emit('room:state', playing());
-    await expect(video).toHaveCSS('filter', 'none');
+test('draws the rope with pictures, moves it with the lead and loads no film', async ({ page }) => {
+    const { requests } = await openBroadcast(page, { first: playing(SUM, { scores: [3, 3] }) });
+    const middle = () => page.evaluate(() => {
+        const { left, width } = document.querySelector('[data-stage] .og-arena__travel').getBoundingClientRect();
+
+        return Math.round(left + width / 2);
+    });
+
+    await expect(page.locator('[data-stage] .og-arena__frame').first()).toBeVisible();
+    expect(await middle()).toBe(960);
+    emit('room:state', playing(SUM, { scores: [7, 3] }));
+    await expect.poll(middle).toBeLessThan(900);
+    emit('room:state', playing(SUM, { scores: [7, 11] }));
+    await expect.poll(middle).toBeGreaterThan(1020);
+    await expect(page.locator('video')).toHaveCount(0);
+    expect(requests.filter((url) => url.includes('.mp4'))).toEqual([]);
+});
+
+test('shows the countdown, the pause and the deciding question of a match on air, each whole', async ({ page }) => {
+    await openBroadcast(page, { first: roomState({ status: 'ready', scores: [0, 0] }) });
+    const title = page.locator('[data-notice-title]');
+    const count = page.locator('.og-count');
+    const steps = [
+        [roomState({ phase: 'countdown', startsAt: Date.now() + 2800, scores: [0, 0] }), "O'yin boshlanmoqda", /^[123]$/],
+        [playing(SUM), null, null],
+        [playing(SUM, { status: 'paused', guest: { connected: false } }), 'Malika qaytishini kutyapmiz', null],
+        [() => roomState({ phase: 'countdown', startsAt: Date.now() + 2800 }), "Davom etamiz", /^[123]$/],
+        [() => roomState({ phase: 'tiebreak', scores: [3, 3], startsAt: Date.now() + 1200 }), 'Hal qiluvchi savol', null],
+    ];
+
+    for (const [state, text, number] of steps) {
+        emit('room:state', typeof state === 'function' ? state() : state);
+
+        if (text === null) {
+            await expect(page.locator('[data-question-text]')).toHaveText(SUM.text);
+            continue;
+        }
+
+        await expect(title).toHaveText(text);
+        if (number) await expect(count).toHaveText(number);
+        else await expect(count).toBeHidden();
+        await expect(page.locator('[data-question-text]')).toBeHidden();
+        expect(await layout(page), text).toEqual(CLEAN);
+    }
+
+    emit('room:state', roomState({ phase: 'tiebreak', scores: [3, 3], startsAt: Date.now() - 100, host: entry('host', 9, PICTURE), guestQuestion: entry('guest', 9, PICTURE) }));
+    await expect(page.locator('[data-question-text]')).toHaveText(PICTURE.text);
+    expect(await layout(page)).toEqual(CLEAN);
+});
+
+test('tells right and wrong on air, but which option was right only when the match is over', async ({ page }) => {
+    await openBroadcast(page, { first: playing(SUM) });
+    const turn = page.locator('[data-turn]');
+    const marked = page.locator('[data-answer][data-mark]:not([data-mark=""])');
+
+    await expect(turn).toHaveText(/Anvar/);
+    const plain = await page.locator('[data-answers]').innerHTML();
+    emit('game:answer:spectator', entry('host', 8, SUM, { answered: true, isCorrect: true }));
+    await expect(turn).toHaveAttribute('data-outcome', 'right');
+    expect(await page.locator('[data-answers]').innerHTML()).toBe(plain);
+    emit('room:state', playing(SUM, { host: null, guestQuestion: entry('guest', 9, SUM) }));
+    emit('game:answer:spectator', entry('guest', 9, SUM, { answered: true, isCorrect: false }));
+    await expect(turn).toHaveAttribute('data-outcome', 'wrong');
+    expect(await page.locator('[data-answers]').innerHTML()).toBe(plain);
+    await expect(marked).toHaveCount(0);
+    expect(await layout(page)).toEqual(CLEAN);
+    emit('room:state', finished('host', { scores: [9, 3], host: entry('host', 10, SUM, { answered: true, isCorrect: true, selectedIndex: 1, correctIndex: 1 }) }));
+    await expect(page.locator('[data-mark="right"]')).toHaveText(/12/);
+    await expect(page.locator('#ogResult')).toBeVisible();
+});
+
+test('hides every private part by one rule, even one that a script opens', async ({ page }) => {
+    await openBroadcast(page);
+    const parts = page.locator('[data-part="private"]');
+    expect(await parts.count()).toBeGreaterThan(10);
+    await page.evaluate(() => document.querySelectorAll('[data-part="private"]').forEach((node) => {
+        node.hidden = false;
+        node.style.display = 'grid';
+    }));
+    await expect(parts.filter({ visible: true })).toHaveCount(0);
+    expect(await layout(page)).toEqual(CLEAN);
+    const css = readFileSync(path.join(ROOT, 'resources/game-online/broadcast.css'), 'utf8');
+    expect(css.match(/!important/g)).toHaveLength(1);
+    expect(css.match(/'private'/g)).toHaveLength(1);
 });
 
 test('takes the caption from the service and changes it by the event', async ({ page }) => {
@@ -309,7 +388,7 @@ for (const [name, address, order] of [
     ['an address and storage', `/games/online/watch?__LIVE_BROADCAST__=1&live=1&ticket=${TICKET}&version=2#live-broadcast`, null],
     ['another version', '/games/online/watch', { version: 1, ticket: TICKET, caption: '' }],
     ['an order without a ticket', '/games/online/watch', { version: 2, ticket: '', caption: '' }],
-    ["the players' page", '/games/online', { version: 2, ticket: TICKET, caption: '' }],
+    ["the players' page", '/games/online/483920', { version: 2, ticket: TICKET, caption: '' }],
 ]) {
     test(`stays an ordinary page with ${name}`, async ({ page }) => {
         await page.addInitScript((ticket) => {
@@ -320,12 +399,13 @@ for (const [name, address, order] of [
                 sessionStorage.setItem(key, value);
             });
         }, TICKET);
-        await openBroadcast(page, { address, order, first: null });
+        const { requests } = await openBroadcast(page, { address, order, first: null });
         await expect.poll(() => page.evaluate(() => '__LIVE_BROADCAST__' in window)).toBe(false);
         await expect.poll(() => relay.plain).toBeGreaterThan(0);
         expect(relay.tickets).toEqual([]);
         expect(Object.keys(await marks(page)).filter((key) => key.startsWith('live'))).toEqual([]);
-        await expect(page.locator('.live-caption')).toHaveCount(0);
+        await expect(page.locator('.live-caption, .live-brand')).toHaveCount(0);
+        expect(requests.filter((url) => /assets\/(broadcast-[\w-]+\.css|broadcast-fit|air-)/.test(url))).toEqual([]);
     });
 }
 
@@ -344,13 +424,13 @@ test('runs the scenes of a match, its result and a rematch inside the eight seco
     expect(await scene()).toBe('1');
     end('host');
     await expect.poll(scene).toBe('2');
-    await expect(page.locator('#winnerModalTitle')).toHaveText('Anvar');
+    await expect(page.locator('[data-result-title]')).toHaveText('Anvar yutdi');
     expect(await layout(page)).toEqual({ ...CLEAN, cut: expect.any(Array) });
 
     await page.waitForTimeout(3000);
     emit('room:state', playing());
     await expect.poll(scene).toBe('1');
-    await expect(page.locator('#winnerModal')).toBeHidden();
+    await expect(page.locator('#ogResult')).toBeHidden();
     await page.waitForTimeout(6000);
     expect(await scene()).toBe('1');
 
@@ -390,7 +470,7 @@ test('moves the beat only with live:beat and tells how it was closed', async ({ 
     emit('game:question:spectator', entry('guest', 4, SUM));
     await settle(page, 700);
     expect(await beat()).toBe(last);
-    await expect(page.locator('#timeValue')).toHaveText('03:07');
+    await expect(page.locator('[data-clock-value]')).toHaveText('3:07');
 
     emit('live:closed', { reason: 'people_changed' });
     await expect.poll(async () => (await marks(page)).liveClosed).toBe('people_changed');
@@ -405,12 +485,12 @@ test('moves the beat only with live:beat and tells how it was closed', async ({ 
 test('neither counts the waiting time down nor leaves the room when it is over', async ({ page }) => {
     const waiting = { ...roomState({ status: 'waiting', guest: { connected: false } }), waitDeadlineAt: Date.now() + 2500, waitRemainingSec: 2 };
     await openBroadcast(page, { first: waiting });
-    await expect(page.locator('#timeValue')).toHaveText('03:07');
-    await expect(page.locator('#stateValue')).toHaveText('Kutilmoqda');
+    await expect(page.locator('[data-clock-value]')).toHaveText('3:07');
+    await expect(page.locator('[data-notice-title]')).toHaveText("Ikkinchi o'yinchini kutyapmiz");
     await settle(page, 3500);
     emit('room:state', waiting);
     await settle(page, 1200);
-    await expect(page.locator('#timeValue')).toHaveText('03:07');
+    await expect(page.locator('[data-clock-value]')).toHaveText('3:07');
     expect(new URL(page.url()).pathname).toBe('/uz/games/online/watch');
 });
 
@@ -498,14 +578,14 @@ test('plays the music when it opens in the middle of a match', async ({ page }) 
     expect(await started(page)).toEqual(['audio']);
 });
 
-for (const [winner, title] of [['guest', 'Malika'], ['draw', 'Durang']]) {
+for (const [winner, title] of [['guest', 'Malika yutdi'], ['draw', 'Durang']]) {
     test(`fades the winner's sound out inside the eight seconds: ${winner}`, async ({ page }) => {
         await recordSound(page);
         await openBroadcast(page);
         await settle(page, 300);
         await hush(page);
         end(winner, winner === 'draw' ? [6, 6] : [3, 9]);
-        await expect(page.locator('#winnerModalTitle')).toHaveText(title);
+        await expect(page.locator('[data-result-title]')).toHaveText(title);
         await page.waitForTimeout(8400);
         const { sounds, levels } = await page.evaluate(() => ({ sounds: window.sounds, levels: window.levels }));
         const win = sounds.filter(({ name }) => name.startsWith('winner'));
@@ -616,12 +696,13 @@ test('fades a running effect although it sets its own level, and starts no new o
     await expect.poll(() => page.evaluate(() => window.levels.slice(-20).some(({ peak }) => peak > 0.05))).toBe(true);
 });
 
-test('names the owner of the room in Uzbek and shows the name beside it whole', async ({ page }) => {
+test('names the teams in the language of the page and shows both names whole', async ({ page }) => {
     const name = 'Abdurahmon Abdullayev';
     await openBroadcast(page, { first: roomState({ status: 'ready', names: [name, name], scores: [0, 0] }) });
-    const shown = await page.evaluate(() => document.getElementById('roomShell').innerText);
-    expect(shown).toMatch(/xona egasi/i);
-    expect(shown).not.toMatch(/owner/i);
+    const shown = await page.evaluate(() => document.getElementById('online-game').innerText);
+    expect(shown).toContain("Ko'k jamoa");
+    expect(shown).toContain('Qizil jamoa');
+    expect(shown).not.toMatch(/owner|host|guest/i);
     expect(shown.split(name).length).toBeGreaterThan(2);
     expect(await layout(page)).toEqual(CLEAN);
     emit('room:state', playing(SUM, { names: [name, name] }));
@@ -758,7 +839,7 @@ test('lets every sound be heard over the music, at once, and leaves the limiter 
 
 const PICTURE = { text: 'Bu rasmda qaysi hayvon tasvirlangan?', options: ['Tipratikan', 'Quyon', 'Olmaxon', "Bo'rsiq"], imageUrl: '/images/maths/scene-thinking-v1.webp' };
 const shownPicture = (page) => page.evaluate(() => {
-    const image = document.getElementById('questionImage');
+    const image = document.querySelector('[data-picture-image]');
 
     return image.checkVisibility() && image.complete && image.naturalWidth > 0 ? Math.round(image.getBoundingClientRect().height) : 0;
 });
@@ -772,52 +853,37 @@ test('shows the picture of a question first, after an answer, after a late openi
     emit('game:question:spectator', entry('host', 9, PICTURE));
     await expect.poll(() => shownPicture(page)).toBeGreaterThanOrEqual(260);
     emit('game:answer:spectator', entry('host', 9, PICTURE, { answered: true, isCorrect: true }));
-    await expect(page.locator('#hostAnswerPill')).toHaveClass(/is-correct/);
+    await expect(page.locator('[data-turn]')).toHaveAttribute('data-outcome', 'right');
     await expect.poll(() => shownPicture(page)).toBeGreaterThanOrEqual(260);
     emit('game:question:spectator', entry('host', 10, { ...SUM, imageUnavailable: true }));
-    await expect(page.locator('#questionImageUnavailable')).toBeVisible();
+    await expect(page.locator('[data-picture-missing]')).toBeVisible();
     expect(await layout(page)).toEqual(CLEAN);
     emit('room:state', roomState());
-    await expect(page.locator('#questionImageUnavailable')).toBeHidden();
+    await expect(page.locator('[data-picture-missing]')).toBeHidden();
 });
 
-test('keeps the subject whole beside an answer, and ends it with dots only when it cannot fit', async ({ page }) => {
+test('keeps the name of the set whole on two lines, ends it with dots only when it cannot fit, and the answer line whole beside it', async ({ page }) => {
     const names = ['Ali', 'Shahzoda Abdurahmonova-Yusupova'];
-    const subject = "Adabiyot va ona tili fanidan umumiy takrorlash savollari to'plami";
+    const longer = "Adabiyot va ona tili fanidan umumiy takrorlash savollari to'plami, sakkizinchi sinf uchun ikkinchi chorak";
     const head = () => page.evaluate(() => {
-        const tag = document.getElementById('subjectName');
-        const answer = document.getElementById('spectatorFeedbackTag');
-        const [label, pill] = [tag, answer].map((node) => node.getBoundingClientRect());
-        const text = document.createRange();
-        text.selectNodeContents(tag);
+        const [set, turn, clock] = ['[data-set-name]', '[data-turn]', '[data-clock]'].map((name) => document.querySelector(name));
+        const [name, middle] = [set, clock].map((node) => node.getBoundingClientRect());
 
         return {
-            width: Math.round(label.width),
-            whole: tag.scrollWidth <= tag.clientWidth && text.getBoundingClientRect().right <= label.right,
-            dots: getComputedStyle(tag).display === 'block' && getComputedStyle(tag).textOverflow === 'ellipsis',
-            room: pill.width > 0 ? Math.round(pill.left - label.right) : null,
-            pill: answer.scrollWidth <= answer.clientWidth,
-            line: pill.width > 0 ? Math.abs(pill.top - label.top) <= 1 : null,
+            whole: set.scrollHeight <= set.clientHeight + 1,
+            inBar: name.top >= 0 && name.bottom <= document.querySelector('[data-stage]').getBoundingClientRect().top,
+            room: Math.round(name.left - middle.right) >= 14,
+            turn: turn.checkVisibility() && [turn, ...turn.querySelectorAll('span, bdi')].every((node) => getComputedStyle(node).display === 'inline' || node.scrollWidth <= node.clientWidth),
         };
     });
-    const answered = async (side, name, isCorrect) => {
-        emit('game:answer:spectator', entry(side, 8, SUM, { answered: true, isCorrect, playerName: name }));
-        await expect(page.locator('#spectatorFeedbackTag')).toContainText(name);
 
-        return head();
-    };
+    for (const [subject, whole] of [['Matematik savollar', true], ["Rasmli va uzun savollar to'plami", true], [longer.slice(0, 62), true], [longer, false]]) {
+        await openBroadcast(page, { first: playing(SUM, { names, subject, mode: 'subject' }) });
 
-    for (const [name, besideShort, besideLong] of [['Matematik savollar', true, true], ["Rasmli va uzun savollar to'plami", true, false], [subject, false, false]]) {
-        await openBroadcast(page, { first: playing(SUM, { names, subject: name, mode: 'subject' }) });
-        const alone = await head();
-        expect(alone).toMatchObject({ whole: true, room: null });
-
-        for (const [side, player, fits] of [['host', names[0], besideShort], ['guest', names[1], besideLong], ['host', names[0], besideShort]]) {
-            const now = await answered(side, player, fits);
-            expect(now, `${name} beside ${player}`).toMatchObject({ whole: fits, dots: true, pill: true, line: true });
-            if (fits) expect(now.width).toBe(alone.width);
-            if (fits) expect(now.room).toBeGreaterThanOrEqual(14);
-            else expect(now.room).toBe(14);
+        for (const [side, name, isCorrect] of [['host', names[0], true], ['guest', names[1], false]]) {
+            emit('game:answer:spectator', entry(side, 8, SUM, { answered: true, isCorrect, playerName: name }));
+            await expect(page.locator('[data-turn-text]')).toContainText(name);
+            expect(await head(), `${subject} beside ${name}`).toEqual({ whole, inBar: true, room: true, turn: true });
         }
     }
 });
@@ -828,17 +894,20 @@ test('stays whole with the longest names, subject and caption in every state', a
     await openBroadcast(page, { first: roomState({ status: 'ready', ...more }), order: { version: 2, ticket: TICKET, caption: 'W'.repeat(60) } });
     expect(await layout(page)).toEqual(CLEAN);
     emit('room:state', playing(PICTURE, more));
-    await expect(page.locator('#questionText')).toBeVisible();
+    await expect(page.locator('[data-question-text]')).toBeVisible();
     await settle(page);
     expect(await layout(page)).toEqual(CLEAN);
     emit('room:state', playing(PICTURE, { ...more, status: 'paused' }));
     await settle(page);
     expect(await layout(page)).toEqual(CLEAN);
     emit('game:answer:spectator', entry('host', 8, PICTURE, { answered: true, isCorrect: false, playerName: names[0] }));
-    await expect(page.locator('#spectatorFeedbackTag')).toBeVisible();
-    expect(await layout(page)).toEqual({ ...CLEAN, cut: [expect.stringContaining('Adabiyot'), expect.stringContaining('WWW')] });
+    await expect(page.locator('[data-notice-title]')).toBeVisible();
+    emit('room:state', playing(PICTURE, more));
+    emit('game:answer:spectator', entry('host', 8, PICTURE, { answered: true, isCorrect: false, playerName: names[0] }));
+    await expect(page.locator('[data-turn-text]')).toContainText('WWW');
+    expect(await layout(page)).toEqual(CLEAN);
     end('host', [100, 99]);
-    await expect(page.locator('#winnerModal')).toBeVisible();
+    await expect(page.locator('#ogResult')).toBeVisible();
     await settle(page, 500);
     const { left, top, right, bottom } = await page.locator('.game-result__window').evaluate((node) => node.getBoundingClientRect().toJSON());
     expect([left >= 0, top >= 0, right <= 1920, bottom <= 1064]).toEqual([true, true, true, true]);
@@ -897,6 +966,7 @@ const write = (name, length) => {
 
     return text.repeat(Math.ceil(length / text.length)).slice(0, length).trim();
 };
+const TWO_ROWS = ['Birinchi javob varianti', 'Ikkinchi javob varianti', 'Uchinchi javob varianti', "To'rtinchi javob varianti"];
 const longest = (build, top) => {
     let [low, high] = [0, top + 1];
 
@@ -909,17 +979,18 @@ const longest = (build, top) => {
     return low;
 };
 const whole = (page) => page.evaluate(() => {
-    const card = document.getElementById('questionCard').getBoundingClientRect();
-    const boxes = [...document.querySelectorAll('#questionText, #questionImage:not(.hidden), .answer-value')];
+    const card = document.querySelector('[data-panel]').getBoundingClientRect();
+    const image = document.querySelector('[data-picture-image]');
+    const boxes = [...document.querySelectorAll('[data-question-text], [data-answer]:not([hidden]), [data-answer]:not([hidden]) [data-answer-text]')].concat(image.hidden ? [] : image);
 
     return {
-        smallest: Math.min(...boxes.map((node) => (node.id === 'questionImage' ? Infinity : parseFloat(getComputedStyle(node).fontSize)))),
+        smallest: Math.min(...boxes.map((node) => (node === image ? Infinity : parseFloat(getComputedStyle(node).fontSize)))),
         cut: boxes.map((node) => {
             const box = node.getBoundingClientRect();
 
-            return [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight - 1, card.left - box.left, box.right - card.right, box.bottom - card.bottom + 24];
+            return [node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight - 1, card.left - box.left, box.right - card.right, card.top + 33 - box.top, box.bottom - card.bottom + 21];
         }).filter((over) => over.some((pixels) => pixels > 0)),
-        picture: document.getElementById('questionImage').classList.contains('hidden') ? null : document.getElementById('questionImage').offsetHeight,
+        picture: image.hidden ? null : image.parentElement.offsetHeight,
     };
 });
 
@@ -943,7 +1014,7 @@ for (const hasImage of [false, true]) {
         }, SCRIPTS);
         test.info().annotations.push({ type: 'no font', description: Object.keys(SCRIPTS).filter((name) => ! drawn.includes(name)).join(', ') });
         const cases = [...Object.keys(WORDS), ...drawn].flatMap((name) => [
-            [`${name}: question`, 1000, (length) => ({ text: write(name, length) || '?', options: ['A', 'B', 'C', 'D'], hasImage })],
+            [`${name}: question`, 1000, (length) => ({ text: write(name, length) || '?', options: TWO_ROWS, hasImage })],
             [`${name}: options`, 500, (length) => ({ text: write(name, 90), options: Array(4).fill(write(name, length) || '1'), hasImage })],
             [`${name}: one option`, 500, (length) => ({ text: write(name, WORDS[name] ? 200 : 100), options: ['1', '2', '3', write(name, length) || '4'], hasImage })],
             [`${name}: both`, 500, (length) => ({ text: write(name, length * 2) || '?', options: Array(4).fill(write(name, length) || '1'), hasImage })],
@@ -953,9 +1024,9 @@ for (const hasImage of [false, true]) {
         for (const [name, top, build] of cases) {
             const length = longest(build, top);
             const show = async (question) => {
-                await page.evaluate(() => document.getElementById('questionText').replaceChildren());
+                await page.evaluate(() => document.querySelector('[data-question-text]').replaceChildren());
                 emit('room:state', playing({ ...question, imageUrl }));
-                await expect(page.locator('#questionText')).not.toBeEmpty();
+                await expect(page.locator('[data-question-text]')).not.toBeEmpty();
                 await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
                 return whole(page);
@@ -968,7 +1039,7 @@ for (const hasImage of [false, true]) {
             if (hasImage) expect(accepted.picture, name).toBeGreaterThanOrEqual(260);
 
             if (length < top) {
-                const beyond = Math.min(top, Math.ceil(length * 1.35) + 8);
+                const beyond = Math.min(top, Math.ceil(length * 1.4) + 8);
                 expect(fitsBroadcast(build(length + 1)), name).toBe(false);
                 if (WORDS[name.split(':')[0]] && beyond > length * 1.2) refused.push([name, (await show(build(beyond))).cut.length]);
             }
@@ -979,20 +1050,64 @@ for (const hasImage of [false, true]) {
     });
 }
 
-test('keeps the size of a long picture question and the padding of its answers', async ({ page }) => {
+test('measures the room of a question as the length rule counts it', async ({ page }) => {
+    const long = write('uz', 60);
+    const measured = async (question) => {
+        emit('room:state', playing(question));
+        await settle(page);
+
+        return page.evaluate(() => {
+            const match = document.querySelector('[data-match]');
+            match.style.setProperty('--live-question', '22px');
+            match.style.setProperty('--live-option', '22px');
+            const [card, text, box, ...answers] = ['[data-body]', '[data-question-text]', '[data-answers]', '[data-answer="0"]', '[data-answer="1"]', '[data-answer="2"]'].map((name) => document.querySelector(name));
+            const edges = (node) => node.getBoundingClientRect();
+            const style = getComputedStyle(card);
+            const words = answers[0].querySelector('[data-answer-text]');
+
+            return {
+                HEIGHT: Math.floor(card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)),
+                GAP: Math.round(edges(box).top - edges(text).bottom),
+                question: Math.floor(edges(text).width),
+                option: Math.floor(edges(words).width),
+                OPTION_GAP: Math.round(edges(answers[2]).top - edges(answers[0]).bottom),
+                least: edges(answers[1]).height,
+                line: parseFloat(getComputedStyle(words).lineHeight),
+                padding: edges(answers[0]).height - edges(words).height,
+                rows: Math.round(edges(words).height / parseFloat(getComputedStyle(words).lineHeight)),
+            };
+        });
+    };
+    await openBroadcast(page);
+    const { HEIGHT, GAP, ALONE, BESIDE_PICTURE, OPTION_GAP, OPTION_MIN, OPTION_PADDING, LINE } = LIMITS;
+
+    for (const [imageUrl, width] of [['', ALONE], [PICTURE.imageUrl, BESIDE_PICTURE]]) {
+        const short = await measured({ text: long, options: [long, '1', '2', '3'], imageUrl });
+        const tall = await measured({ text: long, options: [write('uz', 300), '1', '2', '3'], imageUrl });
+        expect(short, imageUrl).toMatchObject({ HEIGHT, GAP, OPTION_GAP, line: LINE, ...width });
+        expect(short.rows === 1 ? short.least : OPTION_MIN).toBeCloseTo(OPTION_MIN, 1);
+        expect(tall.rows, imageUrl).toBeGreaterThan(2);
+        expect(tall.padding, imageUrl).toBeCloseTo(OPTION_PADDING, 1);
+    }
+});
+
+test('puts a long picture question beside its picture in letters read from afar', async ({ page }) => {
     const question = { text: `${'Bu rasmda qaysi hayvon tasvirlangan va u qayerda yashaydi? '.repeat(3).trim()}`, options: PICTURE.options, imageUrl: PICTURE.imageUrl };
     await openBroadcast(page, { first: playing(question) });
     await expect.poll(() => shownPicture(page)).toBeGreaterThan(0);
     await settle(page);
 
-    expect(await page.evaluate(() => ({
-        question: getComputedStyle(document.querySelector('#questionText')).fontSize,
-        answer: getComputedStyle(document.querySelector('.answer-value')).fontSize,
-        padding: getComputedStyle(document.querySelector('.answer-btn')).padding,
-        height: document.querySelector('.answer-btn').offsetHeight,
-        picture: [document.querySelector('#questionImage').offsetWidth, document.querySelector('#questionImage').offsetHeight],
-        columns: getComputedStyle(document.querySelector('#answersGrid')).gridTemplateColumns.split(' ').length,
-    }))).toEqual({ question: '34px', answer: '24px', padding: '11px 16px', height: 79, picture: [994, 263], columns: 2 });
+    expect(await page.evaluate(() => {
+        const [picture, text, answers] = ['[data-picture-box]', '[data-question-text]', '[data-answers]'].map((name) => document.querySelector(name).getBoundingClientRect());
+
+        return {
+            beside: picture.right < text.left && picture.right < answers.left,
+            pictureHeight: Math.round(picture.height),
+            question: getComputedStyle(document.querySelector('[data-question-text]')).fontSize,
+            answer: getComputedStyle(document.querySelector('[data-answer-text]')).fontSize,
+            columns: getComputedStyle(document.querySelector('[data-answers]')).gridTemplateColumns.split(' ').length,
+        };
+    })).toEqual({ beside: true, pictureHeight: 446, question: '46px', answer: '33px', columns: 2 });
 });
 
 test('lets an ordinary question of every script on air, with a picture too', () => {

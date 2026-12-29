@@ -52,7 +52,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     const score = createScore({ root, t, locale });
     const timer = createTimer({ root, clock });
     const answers = createAnswers({ root, t });
-    const question = createQuestion({ root, answers });
+    const question = createQuestion({ root, answers, fitOnAir: config.air?.fit });
     const noticeTicker = createTicker({ clock });
     const speaker = createSpeaker({ t, announce, clock });
     const settings = createSettings({ root, frame, t, actions, clock, config, i18n, announce, connection, sound, openOverlay });
@@ -212,7 +212,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     }
 
     function noticeFor(watched) {
-        const offers = state.screen === "countdown" && state.why === "start" && fullScreen.wanted();
+        const offers = !!state.mySide && state.screen === "countdown" && state.why === "start" && fullScreen.wanted();
         if (state.screen !== "countdown") {
             fullScreen.passed();
         }
@@ -263,7 +263,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     notice.action.addEventListener("click", runNotice);
     part("leave").addEventListener("click", () => actions.leave());
     page.addEventListener("keydown", pressKey);
-    root.ownerDocument.fonts?.ready.then(fit);
+    page.fonts?.ready.then(fit);
+    page.fonts?.addEventListener("loadingdone", fit);
 
     const api = {
         screens: [...PLAYING, ...TAKEN_OVER],
@@ -314,6 +315,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         },
         destroy() {
             page.removeEventListener("keydown", pressKey);
+            page.fonts?.removeEventListener("loadingdone", fit);
             clearTimeout(finishTimer);
             speaker.stop();
             settings.destroy();

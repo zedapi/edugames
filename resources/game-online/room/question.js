@@ -29,7 +29,7 @@ export function shapeOf(question) {
     };
 }
 
-export function createQuestion({ root, answers }) {
+export function createQuestion({ root, answers, fitOnAir = null }) {
     const match = root.querySelector("[data-match]");
     const stage = root.querySelector("[data-stage]");
     const panel = root.querySelector("[data-panel]");
@@ -98,6 +98,10 @@ export function createQuestion({ root, answers }) {
         if (!match.clientHeight) {
             return;
         }
+        if (fitOnAir) {
+            fitOnAir(match);
+            return;
+        }
         if (shape.options !== "long" && answers.brokenWords()) {
             match.dataset.options = "long";
         }
@@ -130,6 +134,9 @@ export function createQuestion({ root, answers }) {
         measure() {
             answers.showVerdict(0);
             measure();
+            if (fitOnAir) {
+                return;
+            }
             const [asked, given, frame] = [text, answers.box, body].map((node) => node.getBoundingClientRect());
             const above = given.right > asked.left && given.left < asked.right && given.top - asked.bottom >= VERDICT_ROOM;
             const free = above ? given.top - asked.bottom : frame.bottom - given.bottom;
