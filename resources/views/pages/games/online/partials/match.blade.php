@@ -1,10 +1,12 @@
 @php
+    $viewer = ($screen ?? '') === 'watch';
     $say = static fn (string $key): string => __('online-game.screens.match.'.$key);
     $row = static fn (string $key): string => __('online-game.screens.settings.'.$key);
+    $field = $viewer ? 'div' : 'button';
 @endphp
 
 <section class="og-match-view" data-view="match" hidden>
-    <div class="og-match" data-match>
+    <div class="og-match" data-match @if ($viewer) data-viewer @endif>
         <header class="og-bar" data-part="bar">
             <div class="og-bar__start">
                 <button class="og-tool" type="button" data-part="private" data-leave data-t-label="screens.match.leave" aria-label="{{ $say('leave') }}">
@@ -21,6 +23,20 @@
                     <span class="sr-only" data-t="screens.match.no_limit">{{ $say('no_limit') }}</span>
                 </span>
             </div>
+
+            @if ($viewer)
+                <div class="og-follow" data-part="private" role="radiogroup" aria-labelledby="ogFollow">
+                    <span class="og-follow__label" id="ogFollow" data-t="screens.watch.follow">{{ __('online-game.screens.watch.follow') }}</span>
+                    <div class="og-follow__choices">
+                        @foreach (['auto', 'host', 'guest'] as $choice)
+                            <label class="og-follow__choice" data-side="{{ $choice }}">
+                                <input class="sr-only" type="radio" name="og-follow" value="{{ $choice }}" data-follow @checked($choice === 'auto')>
+                                <span data-t="screens.watch.follow_{{ $choice }}">{{ __('online-game.screens.watch.follow_'.$choice) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <div class="og-bar__end">
                 <button class="og-tool" type="button" data-part="private" data-sound aria-pressed="true" data-t-label="screens.match.sound" aria-label="{{ $say('sound') }}">
@@ -75,6 +91,9 @@
                         <span class="og-plate__number">
                             <span data-score>0</span>
                             <span class="og-plate__plus" data-plus aria-hidden="true" hidden>+1</span>
+                            @if ($viewer)
+                                <span class="og-plate__plus og-plate__plus--miss" data-miss aria-hidden="true" hidden><x-menu.icon name="x" class="h-5 w-5" /></span>
+                            @endif
                             <span class="og-plate__tag" data-tag aria-hidden="true" hidden></span>
                         </span>
                         <span class="og-plate__words">
@@ -107,18 +126,25 @@
                 </div>
 
                 <div class="og-side" data-side-box>
+                    @if ($viewer)
+                        <p class="og-turn" data-turn hidden>
+                            <x-menu.icon name="check" class="og-turn__right h-5 w-5" aria-hidden="true" />
+                            <x-menu.icon name="x" class="og-turn__wrong h-5 w-5" aria-hidden="true" />
+                            <span class="og-turn__text" data-turn-text></span>
+                        </p>
+                    @endif
                     <h2 class="og-question" id="ogQuestion" data-question-text></h2>
 
                     <div class="og-answers" data-part="answers" data-answers role="group" data-t-label="screens.match.answers" aria-label="{{ $say('answers') }}">
                         @foreach (['A', 'B', 'C', 'D'] as $index => $letter)
-                            <button class="og-answer" type="button" data-answer="{{ $index }}">
+                            <{{ $field }} class="og-answer" @if (! $viewer) type="button" @endif data-answer="{{ $index }}">
                                 <span class="og-answer__badge" aria-hidden="true">
                                     <span class="og-answer__letter">{{ $letter }}</span>
                                     <x-menu.icon name="check" class="og-answer__right h-5 w-5" />
                                     <x-menu.icon name="x" class="og-answer__wrong h-5 w-5" />
                                 </span>
                                 <span class="og-answer__text" data-answer-text></span>
-                            </button>
+                            </{{ $field }}>
                         @endforeach
                         <p class="og-verdict" data-verdict aria-hidden="true" hidden></p>
                     </div>

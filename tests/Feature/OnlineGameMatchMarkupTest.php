@@ -4,11 +4,11 @@ use Illuminate\Support\Arr;
 
 const MATCH_LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 
-function matchMarkup(string $locale, string $part = 'match'): string
+function matchMarkup(string $locale, string $part = 'match', string $screen = 'room'): string
 {
     app()->setLocale($locale);
 
-    return str_replace(rtrim(url('/'), '/').'/', '/', view("pages.games.online.partials.{$part}")->render());
+    return str_replace(rtrim(url('/'), '/').'/', '/', view("pages.games.online.partials.{$part}", ['screen' => $screen])->render());
 }
 
 function matchNodes(string $html, string $query): DOMNodeList
@@ -30,9 +30,10 @@ function matchFixture(): array
 
     foreach (MATCH_LOCALES as $locale) {
         $fixture['match'][$locale] = matchMarkup($locale);
+        $fixture['watch'][$locale] = matchMarkup($locale, screen: 'watch');
         $fixture['result'][$locale] = matchMarkup($locale, 'result');
         $fixture['messages'][$locale] = [
-            'screens' => collect(['match', 'result', 'settings'])
+            'screens' => collect(['match', 'result', 'watch', 'settings'])
                 ->mapWithKeys(fn (string $screen): array => [$screen => __("online-game.screens.{$screen}", [], $locale)])
                 ->all(),
             'reasons' => __('online-game.reasons', [], $locale),
@@ -61,7 +62,7 @@ it('marks every part the broadcast shows or hides', function (): void {
 });
 
 it('gives every control and region of the match a name in the language of the page', function (string $locale): void {
-    $html = matchMarkup($locale).matchMarkup($locale, 'result');
+    $html = matchMarkup($locale).matchMarkup($locale, screen: 'watch').matchMarkup($locale, 'result');
 
     expect($html)->not->toContain('online-game.screens');
 
@@ -82,8 +83,19 @@ it('gives every control and region of the match a name in the language of the pa
     }
 })->with(MATCH_LOCALES);
 
+it('gives a viewer fields to read instead of buttons, and one named choice whose questions he sees', function (): void {
+    $html = matchMarkup('uz', screen: 'watch');
+
+    expect(matchNodes($html, "//*[@data-part='answers']//*[@data-answer]")->length)->toBe(4)
+        ->and(matchNodes($html, "//*[@data-part='answers']//button")->length)->toBe(0)
+        ->and(matchNodes($html, "//header//input[@type='radio'][@data-follow]")->length)->toBe(3)
+        ->and(matchNodes($html, "//header//*[@role='radiogroup'][@aria-labelledby='ogFollow'][@data-part='private']")->length)->toBe(1)
+        ->and(matchNodes($html, "//*[@data-turn]")->length)->toBe(1)
+        ->and(matchNodes(matchMarkup('uz'), '//*[@data-follow] | //*[@data-turn] | //*[@data-viewer]')->length)->toBe(0);
+});
+
 it('has the same texts and the same places for names in five languages', function (): void {
-    $texts = collect(MATCH_LOCALES)->mapWithKeys(fn (string $locale): array => [$locale => collect(['match', 'result', 'settings'])
+    $texts = collect(MATCH_LOCALES)->mapWithKeys(fn (string $locale): array => [$locale => collect(['match', 'result', 'watch', 'settings'])
         ->flatMap(fn (string $screen): array => Arr::prependKeysWith(__("online-game.screens.{$screen}", [], $locale), "{$screen}."))
         ->all()]);
     $places = static fn (string $text): array => collect(preg_match_all('/:[a-z]+/', $text, $found) ? $found[0] : [])->unique()->sort()->values()->all();

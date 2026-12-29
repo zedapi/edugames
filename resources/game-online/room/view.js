@@ -7,6 +7,11 @@ export const NOTE_MS = 4000;
 const MATCH_STATUSES = ["active", "paused", "finished"];
 const OPEN_STATUSES = ["waiting", "ready", "active", "paused"];
 const UNREACHED = ["offline", "timeout"];
+const DOORS = {
+    room: (routing) => ["room:resolve", { code: routing.code }],
+    invite: (routing) => ["invite:resolve", { token: routing.inviteToken }],
+    watch: (routing) => ["room:watch:join", { token: routing.watchToken }],
+};
 
 export function inMatch(state) {
     return MATCH_STATUSES.includes(state.status);
@@ -109,10 +114,13 @@ export function createRoomApp({
 }) {
     let state = initialState({ screen: "checking" });
     let resolving = false;
+    let watching = false;
     let addressed = "";
     let lost = false;
     let overlay = null;
     const views = [];
+    const viewer = routing.screen === "watch";
+    const [door, ticket] = (DOORS[routing.screen] || DOORS.room)(routing);
     const clock = connection.clock;
     const t = (key, params) => i18n.t(key, params);
 
@@ -184,22 +192,29 @@ export function createRoomApp({
         resolve();
     }
 
+    function seeks() {
+        return viewer
+            ? !watching && !["refused", "closed", "result"].includes(state.screen)
+            : !state.status && state.screen === "checking";
+    }
+
     async function resolve() {
-        if (resolving || state.status || state.screen !== "checking" || connection.status() !== "online") {
+        if (resolving || !seeks() || connection.status() !== "online") {
             return;
         }
-        const invited = routing.screen === "invite";
-        const type = invited ? "invite:resolve" : "room:resolve";
         resolving = true;
-        const answer = await connection.request(type, invited ? { token: routing.inviteToken } : { code: routing.code });
+        const answer = await connection.request(door, ticket);
         resolving = false;
-        dispatch(type, answer);
+        watching = viewer && answer.ok;
+        if (!state.status || answer.error_code !== "offline") {
+            dispatch(door, answer);
+        }
     }
 
     async function connect() {
         const answer = await connection.connect();
         if (!answer.ok && state.screen === "checking") {
-            dispatch(routing.screen === "invite" ? "invite:resolve" : "room:resolve", answer);
+            dispatch(door, answer);
         }
         return answer;
     }
@@ -339,8 +354,13 @@ export function createRoomApp({
 
     function start() {
         mount();
-        connection.onEvent((type, payload) => dispatch(type, payload));
+        connection.onEvent((type, payload) => {
+            if (!viewer || type !== "room:sync") {
+                dispatch(type, payload);
+            }
+        });
         connection.onStatus((status) => {
+            watching = watching && status === "online";
             if (status === "reconnecting" && !lost) {
                 lost = true;
                 announce.assertive(t("screens.messages.reconnecting"));

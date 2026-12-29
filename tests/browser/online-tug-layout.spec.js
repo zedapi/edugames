@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { audit } from './support/online-tug-fit.mjs';
+import { audit, weak } from './support/online-tug-fit.mjs';
 import { ask, LOCALES, LONG_NAMES, openMatch, QUESTIONS, settled, turn } from './support/online-tug-match.mjs';
 
 const SIZES = ['320x568', '360x640', '390x844', '390x664', '768x1024', '844x390', '667x375', '1024x650', '1280x720', '1366x641', '1440x900', '1908x898'];
@@ -409,68 +409,4 @@ test('keeps the four buttons for the whole match and shows a comparison as three
     await ask(page, QUESTIONS.compare);
     await expect(page.locator('[data-answer]:visible [data-answer-text]')).toHaveText(['<', '=', '>']);
     expect(await page.evaluate(() => [...document.querySelectorAll('[data-answer]')].every((button, index) => button === window.buttons[index]))).toBe(true);
-});
-
-const weak = (page) => page.evaluate(() => {
-    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const paint = (color, below = [255, 255, 255]) => {
-        pen.fillStyle = `rgb(${below.join()})`;
-        pen.fillRect(0, 0, 1, 1);
-        pen.fillStyle = color;
-        pen.fillRect(0, 0, 1, 1);
-
-        return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    };
-    const light = (color) => {
-        const [red, green, blue] = color.map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
-
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
-    const ground = (node) => {
-        const layers = [];
-
-        for (let parent = node; parent; parent = parent.parentElement) {
-            layers.unshift(getComputedStyle(parent).backgroundColor);
-        }
-
-        return layers.reduce((below, color) => paint(color, below), [255, 255, 255]);
-    };
-    const shown = (node) => node.checkVisibility({ visibilityProperty: true }) && !node.closest('[data-mark="pale"]');
-    const found = [];
-
-    for (const node of document.querySelectorAll('[data-clock-value], [data-set-name], [data-score], [data-tag], [data-name], [data-role], [data-question-text], .og-answer__letter, [data-answer-text], [data-verdict], [data-notice-title], [data-notice-text], [data-notice-time], [data-notice-action]')) {
-        if (shown(node) && node.textContent.trim()) {
-            const back = ground(node);
-            const value = contrast(paint(getComputedStyle(node).color, back), back);
-
-            if (value < 4.5) {
-                found.push(`${node.className || Object.keys(node.dataset)} text ${value.toFixed(2)}`);
-            }
-        }
-    }
-
-    for (const node of document.querySelectorAll('.og-tool, .og-answer')) {
-        if (shown(node)) {
-            const back = ground(node.parentElement);
-            const value = contrast(paint(getComputedStyle(node).borderTopColor, back), back);
-
-            if (value < 3) {
-                found.push(`${node.className} border ${value.toFixed(2)}`);
-            }
-        }
-    }
-
-    for (const node of document.querySelectorAll('.og-answer__badge svg, .og-notice__icon svg, .og-tool svg')) {
-        if (shown(node) && node.getBoundingClientRect().width) {
-            const back = ground(node);
-            const value = contrast(paint(getComputedStyle(node).color, back), back);
-
-            if (value < 3) {
-                found.push(`${node.parentElement.className} icon ${value.toFixed(2)}`);
-            }
-        }
-    }
-
-    return found;
 });

@@ -7,7 +7,7 @@ export const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 
 const FIXTURE = JSON.parse(read('tests/browser/support/online-tug-match.fixture.json'));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
-const STYLES = ['css/lobby.css', 'css/room.css', 'arena/arena.css', 'css/panel.css', 'css/score.css', 'css/result.css'];
+const STYLES = ['css/lobby.css', 'css/room.css', 'arena/arena.css', 'css/panel.css', 'css/score.css', 'css/watch.css', 'css/result.css'];
 
 const svg = (width, height) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#ffe7ae"/><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 3}" fill="#465fff"/></svg>`;
 
@@ -54,10 +54,11 @@ const CONFIG = {
     localeOptions: [['uz', "O'zbekcha"], ['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español']].map(([code, label]) => ({ code, label })),
 };
 
+export const SPECTATOR = 'spectator';
 export const NAMES = { host: 'Aziza', guest: 'Bekzod' };
 export const LONG_NAMES = { host: 'Muhammadyusuf Abdurahmonov-Karim', guest: 'Konstantin Wolkenstein-Trostburg' };
 
-const document = ({ locale, theme, scale, notice }) => `<!doctype html>
+const document = ({ locale, theme, scale, side, notice }) => `<!doctype html>
 <html lang="${locale}" class="${theme === 'dark' ? 'dark' : ''}">
 <head>
 <meta charset="utf-8">
@@ -68,7 +69,7 @@ ${scale === 1 ? '' : `<style>html{font-size:${scale * 100}%!important}</style>`}
 </head>
 <body>
 ${notice ? FIXTURE.cookie : ''}
-<main id="online-game">${FIXTURE.match[locale]}${FIXTURE.result[locale]}${FIXTURE.notes}</main>
+<main id="online-game">${FIXTURE[side === SPECTATOR ? 'watch' : 'match'][locale]}${FIXTURE.result[locale]}${FIXTURE.notes}</main>
 <script type="application/json" id="messages">${JSON.stringify(FIXTURE.messages[locale]).replaceAll('<', '\\u003c')}</script>
 <script type="module">
 import { createI18n } from '/resources/game-online/i18n.js';
@@ -135,7 +136,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
         const { pathname } = new URL(request.url());
 
         if (pathname === '/') {
-            return route.fulfill({ contentType: 'text/html', body: document({ locale, theme, scale, notice }) });
+            return route.fulfill({ contentType: 'text/html', body: document({ locale, theme, scale, side, notice }) });
         }
 
         if (PICTURES[pathname]) {
@@ -166,8 +167,27 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
             players: { host: person('host'), guest: person('guest') }, ...over,
         });
         const { send } = window.game;
+        const here = seat === 'guest' ? 'guest' : 'host';
+        const watched = { activeSide: '', host: null, guest: null };
+        const uncovered = (side) => watched[side] && { ...watched[side], ...watched[side].key };
+        const seen = (event, side, entry) => {
+            watched[side] = { side, answered: false, selectedIndex: -1, correctIndex: -1, isCorrect: false, playerName: given[side], ...entry };
+            watched.activeSide = side;
+            return send(event, watched[side]);
+        };
 
         window.stage = {
+            watch(side, question) {
+                seq += 1;
+                return seen('game:question:spectator', side, { seq, ...question });
+            },
+            outcome(side, isCorrect, key = { selectedIndex: 0, correctIndex: isCorrect ? 0 : 1 }) {
+                players[side] += Number(isCorrect);
+                seen('game:answer:spectator', side, { ...watched[side], answered: true, isCorrect, key });
+                return window.stage.play({ spectatorQuestions: watched });
+            },
+            clear: () => window.stage.play({ spectatorQuestions: { activeSide: '', host: null, guest: null } }),
+            wait: (status = 'waiting') => send('room:state', room(status, null)),
             score(host, guest) {
                 Object.assign(players, { host, guest });
             },
@@ -187,8 +207,8 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
             }),
             pause(left = 38_000, both = false) {
                 const state = room('paused', null, { pausedUntil: Date.now() + left });
-                state.players[seat === 'host' ? 'guest' : 'host'].away = true;
-                state.players[seat].away = both;
+                state.players[here === 'host' ? 'guest' : 'host'].away = true;
+                state.players[here].away = both;
                 return send('room:state', state);
             },
             unanswered(waitMs = 60_000) {
@@ -205,7 +225,8 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 return send('room:state', state);
             },
             after(over = {}, gone = '') {
-                const state = room('finished', null, { ...window.stage.ended, ...over });
+                const spectatorQuestions = seat === 'spectator' ? { activeSide: watched.activeSide, host: uncovered('host'), guest: uncovered('guest') } : null;
+                const state = room('finished', null, { spectatorQuestions, ...window.stage.ended, ...over });
 
                 Object.entries({ host: 1, guest: 3 }).forEach(([key, wrong]) => {
                     state.players[key].wrong = wrong;

@@ -6,6 +6,7 @@ const INVITE_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;
 export function readAddress(config = {}) {
     const code = CODE_PATTERN.test(String(config.roomCode || "")) ? String(config.roomCode) : "";
     const inviteToken = INVITE_PATTERN.test(String(config.inviteToken || "")) ? String(config.inviteToken) : "";
+    const watchToken = String(config.watchToken || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 96);
     let screen = "entry";
     if (config.screen === "create") {
         screen = "create";
@@ -13,8 +14,10 @@ export function readAddress(config = {}) {
         screen = "room";
     } else if (config.screen === "invite" && inviteToken) {
         screen = "invite";
+    } else if (config.screen === "watch") {
+        screen = "watch";
     }
-    return { screen, code, inviteToken };
+    return { screen, code, inviteToken, watchToken };
 }
 
 export function createRouting({ config, history, location, storage = null }) {

@@ -22,13 +22,14 @@ export function createScore({ root, t, locale }) {
             role: part("role"),
             ahead: part("ahead"),
             plus: part("plus"),
+            miss: part("miss"),
             steps: [...plate.querySelectorAll("[data-step]")],
         };
     });
 
     return {
-        rise(side) {
-            const { plus } = plates.find((plate) => plate.side === side);
+        rise(side, mark = "plus") {
+            const plus = plates.find((plate) => plate.side === side)[mark];
             if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
                 return;
             }

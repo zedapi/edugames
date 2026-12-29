@@ -1,6 +1,7 @@
 import "../arena/arena.css";
 import "../css/panel.css";
 import "../css/score.css";
+import "../css/watch.css";
 import { createArena } from "../arena/arena.js";
 import { createAnswers } from "./answer.js";
 import { createSpeaker, noticeOf } from "./messages.js";
@@ -10,6 +11,7 @@ import { createFullScreenOffer, createReport, createSettings } from "./settings.
 import { canAnswer } from "./state.js";
 import { clockText, createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
+import { createFollow, missedNow } from "./watch.js";
 
 const PLAYING = ["countdown", "question", "hold", "paused", "finished_waiting", "tiebreak", "result"];
 const TAKEN_OVER = ["replaced", "updating", "session_ended"];
@@ -31,6 +33,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     const part = (name) => root.querySelector(`[data-${name}]`);
     const locale = () => i18n?.locale() || root.ownerDocument.documentElement.lang;
     const match = part("match");
+    const viewer = match.hasAttribute("data-viewer");
     const notice = {
         box: part("notice-box"),
         title: part("notice-title"),
@@ -53,6 +56,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     const noticeTicker = createTicker({ clock });
     const speaker = createSpeaker({ t, announce, clock });
     const settings = createSettings({ root, frame, t, actions, clock, config, i18n, announce, connection, sound, openOverlay });
+    const follow = createFollow({ root, t, onChange: () => state && api.render(state, state) });
     const report = createReport({ frame, t, actions, announce, openOverlay });
     const fullScreen = createFullScreenOffer({ target: frame });
     const panel = part("panel");
@@ -138,9 +142,11 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         Object.entries(TEAMS).forEach(([side, team]) => {
             if ((state.players[side]?.score || 0) > (previous.players[side]?.score || 0)) {
                 arena.answer(team);
-                if (side === state.mySide) {
+                if (viewer || side === state.mySide) {
                     score.rise(side);
                 }
+            } else if (viewer && missedNow(previous.watched[side], state.watched[side])) {
+                score.rise(side, "miss");
             }
         });
     }
@@ -166,7 +172,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
 
     function keepFocus(covered, previous) {
         const held = page.activeElement;
-        const lost = !held || held === page.body || (held !== panel && !!held.closest("[hidden]"));
+        const nowhere = !held || held === page.body;
+        const lost = nowhere ? !viewer : held !== panel && !!held.closest("[hidden]");
         const waited = !!previous?.answer && !previous.answer.isCorrect && !state.answer;
         if (!state.ending && (lost || (answers.box.contains(held) && (covered || waited)))) {
             panel.focus({ preventScroll: true });
@@ -204,16 +211,18 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         }
     }
 
-    function noticeFor() {
+    function noticeFor(watched) {
         const offers = state.screen === "countdown" && state.why === "start" && fullScreen.wanted();
         if (state.screen !== "countdown") {
             fullScreen.passed();
         }
-        return noticeOf(state, { offersFullScreen: offers });
+        return noticeOf(state, { offersFullScreen: offers, watched });
     }
 
     const shows = (state) =>
-        PLAYING.includes(state.screen) || (TAKEN_OVER.includes(state.screen) && inMatch(state));
+        PLAYING.includes(state.screen) ||
+        (TAKEN_OVER.includes(state.screen) && inMatch(state)) ||
+        (viewer && state.screen === "lobby");
 
     function fit() {
         question.measure();
@@ -256,16 +265,18 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     page.addEventListener("keydown", pressKey);
     root.ownerDocument.fonts?.ready.then(fit);
 
-    return {
+    const api = {
         screens: [...PLAYING, ...TAKEN_OVER],
         shows,
         render(next, previous) {
             state = next;
             const shownNow = shows(state);
-            const current = shownNow ? noticeFor() : null;
-            const asked = shownNow && !current && WITH_QUESTION.includes(state.screen) ? state.question : null;
+            const seen = viewer ? follow.view(state) : state;
+            const current = shownNow ? noticeFor(viewer ? seen.question : undefined) : null;
+            const asked = shownNow && !current && WITH_QUESTION.includes(state.screen) ? seen.question : null;
+            const turn = asked && seen.turn;
             settings.render(state, previous);
-            speaker.render(state, previous, { question: asked, notice: current });
+            speaker.render(state, previous, { question: asked, notice: current, turn });
             makeSounds(previous);
             stepAside(shownNow && !state.ending);
             if (!shownNow || state.ending) {
@@ -282,7 +293,10 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             score.render(state);
             timer.render(state);
             showArena(state, previous);
-            answers.render(state, asked, { open: !current && canAnswer(state, clock.now()), language: state.language || locale() });
+            if (viewer) {
+                follow.render(turn);
+            }
+            answers.render(seen, asked, { open: !current && canAnswer(state, clock.now()), language: state.language || locale() });
             question.render(asked, state.language || locale());
             showNotice(current);
             showWait(state, !!current && current.title !== "next");
@@ -311,4 +325,5 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             arena.destroy();
         },
     };
+    return api;
 }

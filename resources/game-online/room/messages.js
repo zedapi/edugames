@@ -4,7 +4,19 @@ const LAST_SECONDS = [30, 10];
 const LETTERS = ["A", "B", "C", "D"];
 const SPOKEN_ELSEWHERE = ["reconnecting", "next"];
 
-export function noticeOf(state, { offersFullScreen = false } = {}) {
+function viewerNotice(state, watched) {
+    if (state.screen === "lobby") {
+        return state.status === "ready" ? { title: "both_ready", icon: "play" } : { title: "waiting_opponent", icon: "hourglass" };
+    }
+    if (watched) {
+        return null;
+    }
+    return state.screen === "tiebreak"
+        ? { title: "tiebreak", icon: "question-circle", text: "tiebreak_rule" }
+        : { title: "next", icon: "hourglass" };
+}
+
+export function noticeOf(state, { offersFullScreen = false, watched } = {}) {
     if (state.screen === "replaced") {
         return { title: "replaced", icon: "external-link", action: "take_back" };
     }
@@ -41,7 +53,10 @@ export function noticeOf(state, { offersFullScreen = false } = {}) {
     if (state.screen === "finished_waiting") {
         return { title: "finished", icon: "check", text: "finished_text", name: otherPlayer(state)?.name || "" };
     }
-    if (state.question || !state.mySide) {
+    if (!state.mySide) {
+        return watched === undefined ? null : viewerNotice(state, watched);
+    }
+    if (state.question) {
         return null;
     }
     if (state.screen === "tiebreak") {
@@ -69,6 +84,7 @@ export function createSpeaker({ t, announce, clock, schedule = (callback, ms) =>
     let timers = [];
     let asked = "";
     let noticed = "";
+    let turned = "";
 
     function stop() {
         timers.forEach(cancel);
@@ -92,9 +108,14 @@ export function createSpeaker({ t, announce, clock, schedule = (callback, ms) =>
     }
 
     return {
-        render(state, previous, { question, notice }) {
+        render(state, previous, { question, notice, turn = null }) {
             watchClock(state);
             const lines = [];
+            const outcome = turn && turn.outcome !== "thinking" ? `${state.matchId}:${turn.seq}` : "";
+            if (previous && outcome && outcome !== turned) {
+                lines.push(t(`screens.watch.${turn.outcome}`, { name: turn.name }));
+            }
+            turned = outcome || turned;
             if (previous && state.answer && !previous.answer) {
                 lines.push(answerLine(state, t));
             }

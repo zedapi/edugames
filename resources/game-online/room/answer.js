@@ -24,7 +24,9 @@ export function createAnswers({ root, t }) {
                 const mark = question ? markOf(index, state) : "";
                 button.hidden = question ? index >= options.length : false;
                 button.dataset.mark = mark;
-                button.setAttribute("aria-disabled", String(!open));
+                if (button.tagName === "BUTTON") {
+                    button.setAttribute("aria-disabled", String(!open));
+                }
                 if (texts[index].textContent !== (options[index] ?? "")) {
                     texts[index].textContent = options[index] ?? "";
                 }
