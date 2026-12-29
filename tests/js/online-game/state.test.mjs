@@ -6,7 +6,7 @@ import {
 
 const player = (over = {}) => ({
     name: "Ali", score: 0, connected: true, ready: true, exhausted: false, voiceEnabled: false,
-    isBot: false, nextAt: null, wrong: 0, answered: 0, total: 20, away: false, ...over,
+    isBot: false, nextAt: null, wrong: 0, answered: 0, total: 20, away: false, left: false, ...over,
 });
 
 const room = (status, phase = null, over = {}) => ({
@@ -203,6 +203,17 @@ test("30: a viewer follows both sides and never gets a player question", () => {
     assert.equal(state.watched.guest.text, "3+3");
     assert.equal(state.watched.host.isCorrect, true);
     assert.equal(state.watched.activeSide, "host");
+});
+
+test("U-50: a viewer gets the first question of a second match after one that nobody answered", () => {
+    const first = (text, matchId) => event("game:question:spectator", { side: "host", seq: 1, question: text, options: ["6"], selectedIndex: -1, correctIndex: -1, matchId });
+    const over = run(initialState(), event("room:you", { side: "spectator", code: "627248" }), event("room:state", room("active", "play")),
+        first("3+3", "m2"), ended({ winner: "", reason: "unfinished" }), event("room:state", room("finished", null, { winner: "", finishReason: "unfinished" })));
+    assert.equal(over.screen, "result");
+    const counted = run(over, event("match:countdown", { startsAt: 12000, why: "rematch", matchId: "m3" }), event("room:state", room("active", "countdown", { matchId: "m3", startsAt: 12000 })));
+    assert.deepEqual([counted.screen, counted.watched.host], ["countdown", null]);
+    const next = run(counted, event("room:state", room("active", "play", { matchId: "m3" })), first("4+2", "m3"));
+    assert.deepEqual([next.screen, next.watched.host.text, next.watched.activeSide], ["question", "4+2", "host"]);
 });
 
 test("30: the answer of a resolve and of a join", () => {

@@ -140,6 +140,7 @@ function playerOf(player) {
         answered: Number(player.answered || 0),
         total: Number(player.total || 0),
         away: !!player.away,
+        left: !!player.left,
     };
 }
 

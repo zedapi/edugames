@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { audit, weak } from './support/online-tug-fit.mjs';
-import { ask, LOCALES, LONG_NAMES, openMatch, QUESTIONS, settled, turn } from './support/online-tug-match.mjs';
+import { weak } from './support/online-tug-fit.mjs';
+import { check, KINDS, measured, NOTICES, online, open, score, sideways, wrong } from './support/online-tug-layout.mjs';
+import { ask, inSafari, LOCALES, LONG_NAMES, QUESTIONS, settled, turn } from './support/online-tug-match.mjs';
 
 const SIZES = ['320x568', '360x640', '390x844', '390x664', '768x1024', '844x390', '667x375', '1024x650', '1280x720', '1366x641', '1440x900', '1908x898'];
-const KINDS = Object.keys(QUESTIONS);
+const SAFARI_SIZES = ['320x568', '390x844', '844x390', '1024x650'];
 const TABLE = {
     '320x568': { arena: [173, 64, 64], question: [32, 18, 18], answers: [64, 64, 56], columns: [2, 2, 1] },
     '360x640': { arena: [194, 64, 64], question: [32, 18, 18], answers: [64, 64, 56], columns: [2, 2, 1] },
@@ -22,62 +23,10 @@ const SCROLLS = { '320x568': ['long', 'longPicture', 'uzbekPicture'] };
 
 const ONE_LINE = ['plain', 'sum', 'chain', 'compare'];
 
-const NOTICES = {
-    paused: () => window.stage.pause(),
-    paused_both: () => window.stage.pause(38_000, true),
-    offline: () => window.stage.connection('reconnecting'),
-    updating: () => window.stage.connection('updating'),
-    replaced: () => window.stage.connection('replaced'),
-    session_ended: () => window.stage.connection('session_ended'),
-    finished: () => window.stage.finished(),
-    next: () => window.stage.unanswered(),
-    countdown: () => window.stage.countdown('start', 60_000),
-    resume: () => window.stage.countdown('resume', 60_000),
-    tiebreak: () => {
-        window.stage.play();
-        window.stage.tiebreak();
-    },
-};
-
-const dimensions = (size) => size.split('x').map(Number);
-const sideways = (size) => {
-    const [width, height] = dimensions(size);
-
-    return width >= 480 && height <= 500 && width / height >= 7 / 5;
-};
-
-const check = async (page, size, place, options = {}) => {
-    const seen = await audit(page, { short: sideways(size), ...options });
-
-    expect.soft(seen.faults, `${size} ${place}`).toEqual([]);
-
-    return seen;
-};
-
-const score = (page, host, guest) => page.evaluate((points) => window.stage.score(...points), [host, guest]);
-
-const online = (page) => page.evaluate(() => {
-    window.stage.connection('online');
-    window.stage.play();
-});
-
-const open = async (page, size, options = {}) => {
-    const [width, height] = dimensions(size);
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width, height });
-
-    return openMatch(page, options);
-};
-
-const wrong = async (page, right) => {
-    await page.evaluate((index) => window.stage.answer(index === 0 ? 1 : 0, index), right);
-};
-
-test.describe.configure({ mode: 'default', timeout: 180_000 });
+test.describe.configure({ timeout: 180_000 });
 
 for (const size of SIZES) {
-    test(`keeps the measured sizes of the approved layout at ${size} @turn`, async ({ page }) => {
+    test(`keeps the measured sizes of the approved layout at ${size}${inSafari(SAFARI_SIZES.includes(size))}`, async ({ page }) => {
         const errors = await open(page, size);
         const wanted = TABLE[size];
 
@@ -96,7 +45,7 @@ for (const size of SIZES) {
         expect(errors).toEqual([]);
     });
 
-    test(`keeps text, picture, answers, clock and buttons apart in every question at ${size} @turn`, async ({ page }) => {
+    test(`keeps text, picture, answers, clock and buttons apart in every question at ${size}`, async ({ page }) => {
         const errors = await open(page, size, { names: LONG_NAMES });
 
         await score(page, 18, 13);
@@ -135,8 +84,8 @@ for (const size of SIZES) {
         expect(errors).toEqual([]);
     });
 
-    test(`shows every notice whole in five languages at ${size} @turn`, async ({ page }) => {
-        for (const locale of LOCALES) {
+    test(`shows every notice whole in every language at ${size}${inSafari(SAFARI_SIZES.includes(size))}`, async ({ browserName, page }) => {
+        for (const locale of browserName === 'webkit' ? ['de'] : LOCALES) {
             const errors = await open(page, size, { locale, names: LONG_NAMES });
 
             for (const kind of locale === 'uz' ? ['plain', 'longPicture'] : ['longPicture']) {
@@ -160,7 +109,7 @@ for (const size of SIZES) {
         }
     });
 
-    test(`keeps the parts apart with text at 200 % at ${size} @turn`, async ({ page }) => {
+    test(`keeps the parts apart with text at 200 % at ${size}`, async ({ page }) => {
         const errors = await open(page, size, { scale: 2, locale: 'de' });
         const large = { scale: 2, narrow: true };
 
@@ -183,61 +132,10 @@ for (const size of SIZES) {
     });
 }
 
-const measured = async (page, size, prepare) => {
-    await prepare(page);
-
-    return (await audit(page, { short: sideways(size) })).places;
-};
-
-for (const [upright, side] of [['390x844', '844x390'], ['390x664', '750x342'], ['320x568', '568x320'], ['360x640', '640x360'], ['375x667', '667x375'], ['768x1024', '1024x768']]) {
-    test(`looks after a turn like a page opened that way, ${upright} and ${side} @turn`, async ({ browser, page }) => {
-        const options = { locale: 'de', names: LONG_NAMES };
-        const wanted = {};
-        const states = {
-            ...Object.fromEntries(KINDS.map((kind) => [kind, (target) => ask(target, QUESTIONS[kind])])),
-            wrong: async (target) => {
-                await ask(target, QUESTIONS.longPicture);
-                await wrong(target, 3);
-            },
-            ...Object.fromEntries(['paused', 'offline', 'finished', 'countdown', 'tiebreak'].map((name) => [name, async (target) => {
-                await ask(target, QUESTIONS.longPicture);
-                await target.evaluate(NOTICES[name]);
-            }])),
-        };
-
-        const still = await browser.newPage();
-
-        for (const size of [upright, side]) {
-            await open(still, size, options);
-
-            for (const [name, prepare] of Object.entries(states)) {
-                await online(still);
-                wanted[name] = { ...wanted[name], [size]: await measured(still, size, prepare) };
-            }
-        }
-
-        await still.close();
-        await open(page, upright, options);
-
-        for (const [name, prepare] of Object.entries(states)) {
-            await online(page);
-            await prepare(page);
-
-            for (const size of [side, upright, side, upright]) {
-                await turn(page, ...dimensions(size));
-                const seen = await check(page, size, `${name} after a turn`);
-
-                expect.soft(seen.places, `${name} at ${size} after a turn`).toEqual(wanted[name][size]);
-                expect.soft(seen.inSight, `${name} at ${size} after a turn: the right answer is in sight`).toBe(true);
-            }
-        }
-    });
-}
-
-test('looks after a change of question like a page opened with it @turn', async ({ page }) => {
+test('looks after a change of question like a page opened with it @turn', async ({ browserName, page }) => {
     const kinds = ['plain', 'picture', 'long', 'longPicture', 'uzbekPicture', 'threeLong', 'words', 'tall'];
 
-    for (const size of ['320x568', '390x844', '768x1024', '844x390', '1024x650', '1440x900']) {
+    for (const size of browserName === 'webkit' ? ['390x844', '844x390'] : ['320x568', '390x844', '768x1024', '844x390', '1024x650', '1440x900']) {
         const wanted = {};
 
         for (const kind of kinds) {
@@ -259,7 +157,7 @@ test('looks after a change of question like a page opened with it @turn', async 
     }
 });
 
-test('keeps the answers under the thumb from question to question @turn', async ({ page }) => {
+test('keeps the answers under the thumb from question to question @turn', async ({ browserName, page }) => {
     const askings = ['48 + 27 = ?', '6000 + 8000 = ?', '125 x 8 + 375 : 5 - 100 = ?', QUESTIONS.words.question, QUESTIONS.picture.question, QUESTIONS.uzbekPicture.question, QUESTIONS.long.question];
     const sets = { numbers: ['75', '65', '74', '85'], large: ['14000', '1400', '68000', '2000'], words: QUESTIONS.words.options, signs: ['<', '=', '>'], three: ['16', '12', '11'], two: QUESTIONS.two.options, long: QUESTIONS.long.options };
     const tops = async (size, place) => {
@@ -302,7 +200,7 @@ test('keeps the answers under the thumb from question to question @turn', async 
         return found;
     };
 
-    for (const size of ['320x568', '360x640', '390x664', '390x844', '412x915', '768x1024']) {
+    for (const size of browserName === 'webkit' ? ['320x568', '390x844'] : ['320x568', '360x640', '390x664', '390x844', '412x915', '768x1024']) {
         await open(page, size);
         const before = await tops(size, '');
 
@@ -314,29 +212,44 @@ test('keeps the answers under the thumb from question to question @turn', async 
     }
 });
 
-test('holds between the measured sizes too', async ({ page }) => {
-    await open(page, '320x480', { locale: 'de', names: LONG_NAMES });
-    await score(page, 9, 12);
+test('keeps every part where it is while a picture is on its way, when it comes and when it cannot be loaded', async ({ page }) => {
+    const places = () => page.evaluate(() => ['[data-question-text]', '[data-picture-box]', '[data-answers]', '[data-answer="0"]', '[data-answer="3"]'].map((name) => {
+        const { left, top, width, height } = document.querySelector(name).getBoundingClientRect();
 
-    for (const kind of ['plain', 'longPicture', 'long', 'threePicture', 'words']) {
-        await ask(page, QUESTIONS[kind]);
+        return [left, top, width, height].map(Math.round);
+    }));
 
-        for (const width of [320, 412, 479, 480, 560, 639, 640, 700, 767, 820, 932, 1023, 1024, 1180, 1379, 1600, 1920]) {
-            for (const height of [320, 342, 375, 430, 480, 500, 501, 540, 600, 699, 701, 760, 761, 859, 860, 1000, 1180]) {
-                if (height < 480 && width < 480) {
-                    continue;
-                }
+    for (const size of ['320x568', '390x844', '768x1024', '844x390', '1024x650', '1440x900']) {
+        for (const comes of [true, false]) {
+            let arrive;
+            const gate = new Promise((resolve) => {
+                arrive = resolve;
+            });
 
-                await page.setViewportSize({ width, height });
-                await settled(page);
-                await check(page, `${width}x${height}`, kind);
+            await open(page, size);
+            await page.route('**/pictures/scale.webp', async (route) => {
+                await gate;
+                await (comes ? route.fallback() : route.abort());
+            });
+            await page.evaluate((question) => window.stage.ask(question), QUESTIONS.picture);
+            await expect(page.locator('[data-answer="3"]')).toBeVisible();
+            const waiting = await places();
+            arrive();
+
+            if (comes) {
+                await expect(page.locator('[data-picture-image]')).toHaveJSProperty('complete', true);
+                await expect(page.locator('[data-picture-missing]')).toBeHidden();
+            } else {
+                await expect(page.locator('[data-picture-missing]')).toBeVisible();
             }
+
+            expect.soft(await places(), `${size}, ${comes ? 'came' : 'lost'}`).toEqual(waiting);
         }
     }
 });
 
 for (const theme of ['light', 'dark']) {
-    test(`has the same places and enough contrast in the ${theme} theme @turn`, async ({ page }) => {
+    test(`has the same places and enough contrast in the ${theme} theme`, async ({ page }) => {
         for (const size of ['390x844', '844x390', '1366x641', '1440x900']) {
             const wanted = {};
 

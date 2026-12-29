@@ -22,13 +22,10 @@
         'reasons' => $group('reasons'),
         'closed' => $group('closed'),
     ];
-    $flagMap = ['uz' => 'uz', 'ru' => 'ru', 'en' => 'gb', 'de' => 'de', 'es' => 'es', 'fr' => 'fr', 'ar' => 'sa', 'zh' => 'cn', 'pt' => 'pt'];
     $localeOptions = collect(config('localization.enabled', []))
         ->map(fn (array $language, string $code): array => [
             'code' => $code,
             'label' => $language['native'] ?? strtoupper($code),
-            'flag' => $flagMap[$code] ?? $code,
-            'url' => \App\Support\Localization::currentUrlFor($code),
         ])
         ->values()
         ->all();
@@ -39,14 +36,10 @@
     $bootTokenRefreshUrl = route('games.online.token', ['locale' => $locale]);
     $bootTranslationsUrlTemplate = route('games.online.translations', ['locale' => '__LOCALE__']);
     $bootCsrfToken = csrf_token();
-    $bootPublicRooms = $group('public_rooms');
-    $bootSetVisibilityUrl = route('games.tug-of-war.hub', ['locale' => $locale, 'tab' => 'me']);
     $bootRoomUrlTemplate = str_replace('000000', '__CODE__', route('games.online.room', ['locale' => $locale, 'code' => '000000']));
     $bootInviteUrlTemplate = str_replace('__token__', '__TOKEN__', route('games.online.invite', ['locale' => $locale, 'token' => '__token__']));
     $bootWatchPageUrl = route('games.online.watch', ['locale' => $locale]);
-    $bootBadWordsUrl = route('games.free.bad-words', ['locale' => $locale]);
     $bootSoundBaseUrl = asset('assets/game-online/sound');
-    $bootTranslations = $group('js');
 @endphp
 
 <script nonce="{{ $cspNonce }}">
@@ -66,23 +59,15 @@
         chosenName: @json($chosenName, \App\Support\Json::SCRIPT),
         loginUrl: @json($loginUrl, \App\Support\Json::SCRIPT),
         publicRoomsEnabled: @json($publicRoomsEnabled),
-@if ($publicRoomsEnabled)
-        publicRooms: @json($bootPublicRooms, \App\Support\Json::SCRIPT),
-        setVisibilityUrl: @json($bootSetVisibilityUrl, \App\Support\Json::SCRIPT),
-@endif
         entryUrl: @json($entryUrl, \App\Support\Json::SCRIPT),
         createUrl: @json($createUrl, \App\Support\Json::SCRIPT),
         roomUrlTemplate: @json($bootRoomUrlTemplate, \App\Support\Json::SCRIPT),
         inviteUrlTemplate: @json($bootInviteUrlTemplate, \App\Support\Json::SCRIPT),
-        mainUrl: @json($entryUrl, \App\Support\Json::SCRIPT),
-        backUrl: @json($entryUrl, \App\Support\Json::SCRIPT),
         watchPageUrl: @json($bootWatchPageUrl, \App\Support\Json::SCRIPT),
-        badWordsUrl: @json($bootBadWordsUrl, \App\Support\Json::SCRIPT),
         soundBaseUrl: @json($bootSoundBaseUrl, \App\Support\Json::SCRIPT),
         musicTracks: @json($musicTracks, \App\Support\Json::SCRIPT),
         localeOptions: @json($localeOptions, \App\Support\Json::SCRIPT),
         currentLocale: @json($locale, \App\Support\Json::SCRIPT),
-        translations: @json($bootTranslations, \App\Support\Json::SCRIPT),
         messages: @json($messages, \App\Support\Json::SCRIPT),
     };
 </script>

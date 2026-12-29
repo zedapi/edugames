@@ -77,7 +77,11 @@ export function createAir({ order, config, root }) {
             close("lost");
             return { ok: true };
         }
-        const { io } = await import("socket.io-client");
+        const { io } = await import("socket.io-client").catch(() => ({}));
+        if (!io) {
+            close("lost");
+            return { ok: true };
+        }
         socket = io(`${config.socketUrl.replace(/\/+$/, "")}/live-broadcast`, {
             path: config.socketPath || "/socket.io",
             transports: ["websocket"],

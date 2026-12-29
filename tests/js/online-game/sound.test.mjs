@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSound, SETTINGS_KEY } from "../../../resources/game-online/room/sound.js";
+import { createSound, musicPlays, SETTINGS_KEY } from "../../../resources/game-online/room/sound.js";
 import { createStorage } from "./fakes.mjs";
 
 const tracks = [
@@ -64,6 +64,12 @@ test("C-06: nothing is made before a sound is due, one element per effect with t
         ["/s/intro.mp3", 0.6, "none"],
     ]);
     assert.equal(view.made[1].plays, 2);
+});
+
+test("a pause stops the music of a player, not the music on air", () => {
+    const playing = (onAir) => ["waiting", "ready", "active", "paused", "active", "finished"].map((status) => musicPlays(status, onAir));
+    assert.deepEqual(playing(false), [false, false, true, false, true, false]);
+    assert.deepEqual(playing(true), [false, false, true, true, true, false]);
 });
 
 test("the opening sound waits for the first press", () => {

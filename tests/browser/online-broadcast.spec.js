@@ -14,6 +14,7 @@ const { decodeCode } = require('../../realtime/live/frame-code.cjs');
 
 const TICKET = 'tkt_8f1c2d7e90ab4c55';
 const RESULT_MS = 8000;
+const SECRETS = { code: '739158', invite: 'airInvitation0815', watch: 'airWatching4711', account: 'Zulfizar Kapturova' };
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 test.use({ viewport: { width: 1920, height: 1080 }, launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
@@ -41,7 +42,9 @@ const watchPage = (locale) => {
 
         relay.pages.set(locale, html
             .replace(/socketUrl: [^\n]*,\n/, `socketUrl: ${JSON.stringify(relay.origin)},\n`)
-            .replace(/watchToken: [^\n]*,\n/, 'watchToken: "watch",\n')
+            .replace(/watchToken: [^\n]*,\n/, `watchToken: "${SECRETS.watch}",\n`)
+            .replace(/inviteToken: [^\n]*,\n/, `inviteToken: "${SECRETS.invite}",\n`)
+            .replace(/chosenName: [^\n]*,\n/, `chosenName: "${SECRETS.account}",\n`)
             .replace(/bootError: [^\n]*,\n/, 'bootError: "",\n'));
     }
 
@@ -59,7 +62,7 @@ test.beforeAll(async () => {
         if (page) {
             const html = watchPage(page[1]);
             response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            response.end(page[2] === 'watch' ? html : html.replace('screen: "watch"', 'screen: "room"').replace('roomCode: ""', `roomCode: "${page[2]}"`));
+            response.end(page[2] === 'watch' ? html.replace('roomCode: ""', `roomCode: "${SECRETS.code}"`) : html.replace('screen: "watch"', 'screen: "room"').replace('roomCode: ""', `roomCode: "${page[2]}"`));
         } else if (! pathname.includes('..') && ! file.endsWith('.php') && existsSync(file) && statSync(file).isFile()) {
             sendFile(request, response, file);
         } else {
@@ -103,7 +106,7 @@ const SUM = { text: '7 + 5 = ?', options: ['11', '12', '13', '14'] };
 
 const roomState = ({ status = 'active', phase = status === 'active' ? 'play' : null, startsAt = null, endsAt = null, scores = [4, 3], names = ['Anvar', 'Malika'], guest = {}, host = null, guestQuestion = null, winner = '', finishReason = '', mode = 'math', subject = 'Matematika', serverNow = Date.now() } = {}) => broadcastState({
     mode, status, phase, startsAt, endsAt, winner, finishReason, timeLimitSec: 300, remainingSec: 187, serverNow, lead: scores[0] - scores[1], stepsToWin: 6, ropePosition: (scores[1] - scores[0]) * 50, ropeLimit: 300, canStart: false,
-    code: '483920', matchId: 'secret-match', attemptUsed: null,
+    code: SECRETS.code, matchId: 'secret-match', attemptUsed: null,
     subject: { name: subject }, math: null, opponentType: 'human', bot: null,
     spectatorQuestion: host ?? guestQuestion,
     spectatorQuestions: { activeSide: host ? 'host' : guestQuestion ? 'guest' : '', host, guest: guestQuestion },
@@ -366,6 +369,111 @@ test('tells right and wrong on air, but which option was right only when the mat
     await expect(page.locator('[data-result-fact-item]').filter({ visible: true })).toHaveText([/Vaqt\s*1:53/]);
 });
 
+const onAir = (page) => page.evaluate(() => {
+    const seen = (node) => node.checkVisibility({ visibilityProperty: true });
+    const own = (node) => [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.data.trim()).join(' ').trim();
+    const attributes = ['src', 'href', 'title', 'aria-label', 'alt', 'placeholder', 'value'];
+    const nodes = [...document.querySelectorAll('html, body *')].filter((node) => seen(node) && ! node.closest('script, style, template'));
+
+    return {
+        words: nodes.flatMap((node) => [own(node), node.value ?? '', ...attributes.map((name) => node.getAttribute(name) ?? '')]).map(String).filter(Boolean),
+        controls: nodes.filter((node) => node.matches('a, button, input, select, textarea, form, [href]')).map((node) => node.outerHTML.slice(0, 80)),
+        labelled: nodes.filter((node) => (node.title || node.ariaLabel) && ! node.matches('[data-part="arena"], [data-panel], [data-answers], [data-set-name], .og-plate__name, .game-result__team')).map((node) => node.outerHTML.slice(0, 120)),
+    };
+});
+
+test('puts no room code, invitation, watch link or account name on air, in any state', async ({ page }) => {
+    const states = {
+        waiting: () => roomState({ status: 'waiting', scores: [0, 0], names: ['Anvar', ''], guest: { connected: false } }),
+        ready: () => roomState({ status: 'ready', scores: [0, 0] }),
+        countdown: () => roomState({ phase: 'countdown', startsAt: Date.now() + 2800, scores: [0, 0] }),
+        question: () => playing(SUM),
+        picture: () => playing(PICTURE),
+        missing: () => playing({ ...PICTURE, imageUrl: '', imageUnavailable: true }),
+        answered: () => playing(SUM, { host: entry('host', 9, SUM, { answered: true, isCorrect: true }) }),
+        next: () => roomState({}),
+        paused: () => playing(SUM, { status: 'paused', guest: { connected: false } }),
+        resumed: () => roomState({ phase: 'countdown', startsAt: Date.now() + 2800 }),
+        tiebreak: () => roomState({ phase: 'tiebreak', scores: [3, 3], startsAt: Date.now() + 2000 }),
+        result: () => finished('host', { scores: [9, 3] }),
+        rematch: () => roomState({ status: 'ready', scores: [0, 0] }),
+        draw: () => finished('draw', { scores: [3, 3], finishReason: 'time' }),
+        unfinished: () => finished(''),
+    };
+    const clean = async (name) => {
+        const { words, controls, labelled } = await onAir(page);
+
+        expect(words.length, name).toBeGreaterThan(5);
+        for (const [what, secret] of Object.entries(SECRETS)) {
+            expect(words.filter((word) => word.includes(secret)), `${what} in ${name}`).toEqual([]);
+        }
+        expect({ controls, labelled }, name).toEqual({ controls: [], labelled: [] });
+    };
+
+    await openBroadcast(page, { first: states.waiting() });
+    expect(await page.evaluate(() => { const { roomCode, inviteToken, watchToken, chosenName } = window.__GAME_ONLINE__; return [roomCode, inviteToken, watchToken, chosenName]; })).toEqual(Object.values(SECRETS));
+
+    for (const [name, state] of Object.entries(states)) {
+        emit('room:state', state());
+        await settle(page, 200);
+        await clean(name);
+    }
+
+    await page.evaluate(() => document.querySelectorAll('#online-game [hidden]').forEach((node) => {
+        node.hidden = false;
+    }));
+    await clean('everything opened');
+    expect(await page.locator('#onlineJoinName').inputValue()).toBe(SECRETS.account);
+});
+
+test('lets confetti fall for a win by answers, clears it before the next match and keeps the beat', async ({ page }) => {
+    const confetti = page.locator('.game-result__confetti');
+    const over = async (winner, finishReason) => {
+        emit('room:state', playing(SUM));
+        await expect(page.locator('#ogResult')).toBeHidden();
+        await expect(confetti).toHaveCount(0);
+        emit('room:state', finished(winner, { finishReason, scores: winner === 'draw' ? [4, 4] : [9, 3] }));
+        await expect(page.locator('#ogResult')).toBeVisible();
+    };
+
+    const session = await page.context().newCDPSession(page);
+    await session.send('Page.enable');
+    await session.send('Page.addScriptToEvaluateOnNewDocument', { source: STRIP(7), worldName: 'strip', runImmediately: false });
+    await openBroadcast(page, { first: playing(SUM) });
+    await page.evaluate(() => {
+        window.beats = [];
+        new MutationObserver(() => window.beats.push(document.documentElement.dataset.liveBeat)).observe(document.documentElement, { attributeFilter: ['data-live-beat'] });
+    });
+
+    for (const reason of ['rope', 'time', 'questions', 'decided', 'tiebreak']) {
+        await over('host', reason);
+        await expect(confetti, reason).toHaveCount(1);
+    }
+
+    await page.evaluate(() => {
+        window.beats = [];
+    });
+    await settle(page, 2500);
+    const beats = await page.evaluate(() => new Set(window.beats).size);
+    expect(beats).toBeGreaterThanOrEqual(8);
+
+    await over('guest', 'time');
+    const read = [];
+    while (await confetti.count()) {
+        read.push(await readStrip(page));
+        await settle(page, 260);
+    }
+    expect(read.length).toBeGreaterThanOrEqual(3);
+    expect(read.map((mark) => [mark?.generation, mark?.scene, mark?.revision])).toEqual(read.map(() => [41, 2, 7]));
+    expect(read.every(({ tick }, index) => index === 0 || tick > read[index - 1].tick)).toBe(true);
+
+    for (const [winner, reason] of [['host', 'forfeit'], ['guest', 'disconnect'], ['draw', 'time'], ['draw', 'tiebreak'], ['', 'unfinished']]) {
+        await over(winner, reason);
+        await settle(page, 200);
+        await expect(confetti, `${winner} ${reason}`).toHaveCount(0);
+    }
+});
+
 test('hides every private part by one rule, even one that a script opens', async ({ page }) => {
     await openBroadcast(page);
     const parts = page.locator('[data-part="private"]');
@@ -527,6 +635,18 @@ for (const [name, ticket] of [['a lost connection', TICKET], ['a refused ticket'
     });
 }
 
+for (const [name, chunk] of [['the part for the air', 'resources/game-online/room/air.js'], ['the socket', 'node_modules/socket.io-client/build/esm/index.js']]) {
+    test(`tells the service at once that ${name} did not load`, async ({ page }) => {
+        const { file } = JSON.parse(readFileSync(path.join(ROOT, 'public/build/manifest.json'), 'utf8'))[chunk];
+        await page.route(`**/build/${file}`, (route) => route.abort());
+        const { errors } = await openBroadcast(page, { first: null });
+        await expect.poll(async () => (await marks(page)).liveClosed).toBe('lost');
+        expect((await marks(page)).liveBeat).toBeUndefined();
+        expect(relay.tickets).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+}
+
 test('plays the sounds of a match once each and lets two answers overlap', async ({ page }) => {
     await recordSound(page);
     await openBroadcast(page, { first: roomState({ status: 'waiting', guest: { connected: false } }) });
@@ -559,14 +679,18 @@ test('plays the sounds of a match once each and lets two answers overlap', async
     expect(first[1].at - first[0].at).toBeGreaterThan(1200);
 
     await hush(page);
+    const music = () => page.evaluate(() => window.sounds.filter(({ name }) => name.startsWith('audio')).map(({ what }) => what));
     emit('room:state', playing(SUM, { status: 'paused' }));
-    await settle(page);
-    expect(await page.evaluate(() => window.sounds.map(({ what, name }) => `${what} ${name.split('#')[0]}`))).toContain('pause audio');
+    await settle(page, 400);
+    emit('room:state', roomState({ phase: 'countdown', startsAt: Date.now() + 600 }));
+    await settle(page, 700);
     emit('room:state', playing());
     await settle(page);
     emit('game:answer:spectator', right);
     await settle(page);
-    expect(await started(page)).toEqual(['intro', 'audio']);
+    expect(await music()).toEqual([]);
+    expect(await page.evaluate(() => window.levels.every(({ peak }) => peak > 0))).toBe(true);
+    expect(await started(page)).toEqual(['intro']);
 
     await hush(page);
     end('');

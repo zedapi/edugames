@@ -161,7 +161,7 @@
                     <strong class="og-notice__title" data-notice-title></strong>
                     <span class="og-notice__text" data-notice-text hidden></span>
                     <span class="og-notice__time" data-notice-time hidden></span>
-                    <button class="og-notice__action" type="button" data-notice-action hidden></button>
+                    <button class="og-notice__action" type="button" data-part="private" data-notice-action hidden></button>
                 </div>
             </div>
         </section>

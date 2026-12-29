@@ -4,6 +4,7 @@ import { ROOT, read, viteTags } from './play-page.mjs';
 
 export const ORIGIN = 'https://online-tug-match.test';
 export const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
+export const inSafari = (chosen) => (chosen ? ' @turn' : '');
 
 const FIXTURE = JSON.parse(read('tests/browser/support/online-tug-match.fixture.json'));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -224,7 +225,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 state.players[seat].exhausted = true;
                 return send('room:state', state);
             },
-            after(over = {}, gone = '') {
+            after(over = {}, gone = '', left = false) {
                 const spectatorQuestions = seat === 'spectator' ? { activeSide: watched.activeSide, host: uncovered('host'), guest: uncovered('guest') } : null;
                 const state = room('finished', null, { spectatorQuestions, ...window.stage.ended, ...over });
 
@@ -234,14 +235,14 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 });
 
                 if (gone) {
-                    state.players[gone].connected = false;
+                    Object.assign(state.players[gone], { connected: false, away: true, left });
                 }
 
                 return send('room:state', state);
             },
             offer: (offeredBy, left = 18_000) => window.stage.after({ rematch: { offeredBy, expiresAt: Date.now() + left } }),
             close(why, by, gone = '') {
-                window.stage.after({}, gone);
+                window.stage.after({}, gone, why === 'left');
 
                 return send('room:rematch:closed', { why, by });
             },

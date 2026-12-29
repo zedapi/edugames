@@ -9,7 +9,7 @@ import { clockText, createTicker } from "./timer.js";
 const TOO_LATE = ["rematch_expired", "not_in_room", "room_not_found"];
 const PRESS_GUARD_MS = 600;
 const LABELS = { again: "again", waiting: "waiting", accept: "accept", new: "new_game" };
-const LINES = { left: "reasons.forfeit" };
+const LINES = { left: "reasons.forfeit", lost: "reasons.disconnect" };
 const SIDES = ["host", "guest"];
 
 export function createResultView({ root, t, actions, clock, config, i18n, sound }) {
@@ -137,7 +137,7 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     }
 
     function draw() {
-        const ending = endingOf(state, t, locale());
+        const ending = endingOf(state, t, locale(), !!config?.air);
         const seconds = playedSeconds(state);
         drawMistakes();
         drawActions();

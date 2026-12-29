@@ -205,7 +205,6 @@ export default defineConfig({
                 'resources/js/odd-one-out.js',
                 'resources/js/game-projection-note.js',
                 'resources/js/games-formula.js',
-                'resources/game-online/entry.js',
                 'resources/game-online/entry-lobby.js',
                 'resources/game-online/entry-room.js',
                 'resources/game-online/css/setup.css',

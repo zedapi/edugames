@@ -56,17 +56,17 @@ test("every operation and level has a name in every locale", async () => {
 
 test("the shared terms are the ones the site already uses", () => {
   const terms = {
-    correct: "To'g'ri!",
-    incorrect: "Noto'g'ri",
-    draw: "Durang",
-    winner: "G'olib",
-    bot: "Bot",
+    correct: ["To'g'ri", "online-game"],
+    incorrect: ["Noto'g'ri", "true_false"],
+    draw: ["Durang", "online-game"],
+    winner: ["G'olib", "tug_of_war"],
+    bot: ["Bot", "online-game"],
   };
-  const site = fs.readFileSync(path.join(__dirname, "../../../lang/uz/online-game.php"), "utf8").replaceAll("\\'", "'");
   const words = read("uz");
-  for (const [key, term] of Object.entries(terms)) {
-    assert.ok(site.includes(`'${term}'`), term);
-    assert.equal(words[key], term.replace("!", ""), key);
+  for (const [key, [term, file]] of Object.entries(terms)) {
+    const site = fs.readFileSync(path.join(__dirname, `../../../lang/uz/${file}.php`), "utf8").replaceAll("\\'", "'");
+    assert.ok([`'${term}'`, `"${term}"`].some((written) => site.includes(written)), term);
+    assert.equal(words[key], term, key);
   }
 });
 

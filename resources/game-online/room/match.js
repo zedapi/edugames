@@ -8,6 +8,7 @@ import { createSpeaker, noticeOf } from "./messages.js";
 import { createQuestion } from "./question.js";
 import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
+import { musicPlays } from "./sound.js";
 import { canAnswer } from "./state.js";
 import { clockText, createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
@@ -152,7 +153,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     }
 
     function makeSounds(previous) {
-        sound.match(state.status === "active");
+        sound.match(musicPlays(state.status, !!config.air));
         if (!previous) {
             return;
         }

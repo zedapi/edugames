@@ -188,8 +188,18 @@ export function createRoomApp({
             guard.arm();
         }
         remember();
+        if (leavable(previous) !== leavable(state)) {
+            dialog.close();
+        }
         paint(previous);
         resolve();
+    }
+
+    function leavable(seated) {
+        if (!seated.mySide || !OPEN_STATUSES.includes(seated.status)) {
+            return "";
+        }
+        return inMatch(seated) ? "match" : "lobby";
     }
 
     function seeks() {
@@ -267,9 +277,9 @@ export function createRoomApp({
         invite: () => connection.request("room:invite:create", {}),
         kick: () => send("room:kick"),
         async leave() {
-            if (state.mySide && OPEN_STATUSES.includes(state.status)) {
-                const playing = inMatch(state);
-                const kind = playing ? "match" : state.mySide === "host" ? "host" : "guest";
+            const place = leavable(state);
+            if (place) {
+                const kind = place === "match" ? place : state.mySide;
                 const agreed = await dialog.ask({
                     title: t(`screens.dialogs.leave_${kind}_title`),
                     text: t(`screens.dialogs.leave_${kind}_text`),

@@ -126,15 +126,14 @@ test('serves the test sets to the room server, pictures included, in German', as
 
     await expect(guest.page.locator('html')).toHaveAttribute('lang', 'de');
     expect(await host.page.evaluate(async () => {
-        const { badWordsUrl, translationsUrlTemplate, tokenRefreshUrl } = window.__GAME_ONLINE__;
+        const { translationsUrlTemplate, tokenRefreshUrl } = window.__GAME_ONLINE__;
         const read = async (url, options) => (await fetch(url, options)).json();
 
         return [
-            (await read(badWordsUrl)).length > 0,
             (await read(translationsUrlTemplate.replace('__LOCALE__', 'ru'))).locale,
             (await read(tokenRefreshUrl, { method: 'POST' })).token.split('.').length,
         ];
-    })).toEqual([true, 'ru', 2]);
+    })).toEqual(['ru', 2]);
     expect(host.errors).toEqual([]);
     expect(guest.errors).toEqual([]);
 });
