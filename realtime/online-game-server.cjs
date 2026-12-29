@@ -3170,7 +3170,6 @@ function updateWaitingStatus(room) {
 
 function resetMatchState(room) {
   clearRoomTimers(room);
-  clearRoomWatchTokens(room.code);
 
   room.match = newMatch();
   room.rematch = null;
@@ -5316,12 +5315,6 @@ io.on("connection", function (socket) {
       reply(refusal("room_not_found"));
       return;
     }
-    if (room.status === "finished") {
-      removeWatchToken(token);
-      reply(refusal("watch_ended"));
-      return;
-    }
-
     // Defence in depth (first layer): a player of this room must never enter it
     // as a spectator. The spectator feed still shows the opponent's question
     // text and live correctness, which is a smaller but real edge. This check
