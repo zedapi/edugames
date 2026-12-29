@@ -210,9 +210,9 @@
 }
 
 .og-bar__start > .og-watchers {
-    margin-inline: 4px;
-    padding-inline-end: 12px;
-    border-inline-end: 1px solid var(--og-edge);
+    margin-inline: 4px 12px;
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--og-edge);
 }
 
 .og-clock {
@@ -825,7 +825,7 @@
 
     .og-bar__start > .og-watchers {
         margin-inline: 0;
-        padding-inline-end: 0;
+        padding-inline-start: 0;
         border: 0;
         font-size: min(1rem, 20px);
     }
