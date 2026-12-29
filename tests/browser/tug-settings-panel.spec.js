@@ -393,6 +393,10 @@ test.describe('the settings card on a phone', () => {
         await expect(tab(page, 'national')).toHaveAttribute('aria-selected', 'true');
         await expect(tile(page, 'khiva')).toBeVisible();
         await expect(tile(page, 'ocean')).toBeHidden();
+        await tab(page, 'general').tap();
+        await page.locator(BACK).tap();
+        await openBackgrounds(page);
+        await expect(tab(page, 'national')).toHaveAttribute('aria-selected', 'true');
 
         await choose(page, 'ocean');
         await expect(name).toHaveText(WORDS.uz.options.ocean);
