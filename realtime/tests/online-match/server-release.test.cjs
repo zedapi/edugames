@@ -157,3 +157,29 @@ function signed(secret) {
   const part = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return part + "." + crypto.createHmac("sha256", secret).update(part).digest("hex");
 }
+
+test("SR-08: a failed query at the identity check is server_error and the sweep keeps everybody", async () => {
+  const secret = "k".repeat(40);
+  let broken = true;
+  const harness = loadGameServer({
+    env: { GAME_ONLINE_TOKEN_SECRET: secret },
+    async db(sql) {
+      if (broken && sql.includes("FROM sessions")) throw new Error("database gone");
+      return undefined;
+    },
+  });
+  try {
+    assert.equal((await harness.handshake({ token: signed(secret) })).message, "server_error");
+    const client = harness.connect({ uid: 7, sid: "s".repeat(64) });
+    harness.tick(30000);
+    await harness.settle();
+    assert.equal(client.connected(), true);
+    assert.equal(await codeOf(client, "session:refresh", { token: signed(secret) }), "server_error");
+    broken = false;
+    harness.tick(30000);
+    await harness.settle();
+    assert.equal(client.connected(), false);
+  } finally {
+    harness.dispose();
+  }
+});

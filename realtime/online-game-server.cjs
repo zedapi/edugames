@@ -4847,8 +4847,9 @@ io.use(function (socket, next) {
       socket.data.proto = auth.proto === PROTOCOL ? PROTOCOL : 0;
       next();
     })
-    .catch(function () {
-      next(new Error("unauthorized"));
+    .catch(function (err) {
+      logServerError("auth", err);
+      next(new Error("server_error"));
     });
 });
 
@@ -4866,8 +4867,8 @@ const realtimeAuthSweep = setInterval(function () {
       .then(function (active) {
         if (!active && socket.connected) socket.disconnect(true);
       })
-      .catch(function () {
-        if (socket.connected) socket.disconnect(true);
+      .catch(function (err) {
+        logServerError("auth-sweep", err);
       });
   });
 }, 30000);
@@ -4938,8 +4939,9 @@ io.on("connection", function (socket) {
         session.supportAdmin = verified.session.supportAdmin;
         reply({ ok: true, expiresAt: session.exp });
       })
-      .catch(function () {
-        reply(refusal("unauthorized"));
+      .catch(function (err) {
+        logServerError("auth-refresh", err);
+        reply(refusal("server_error"));
       });
   });
 
