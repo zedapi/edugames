@@ -13409,11 +13409,13 @@ body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-r
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check,
-body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check svg {
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check svg,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check svg * {
   color: var(--oq-white) !important;
 }
 
 body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle,
-body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle svg {
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle svg,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle svg * {
   color: var(--color-brand-600, #3641f5) !important;
 }

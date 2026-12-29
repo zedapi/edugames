@@ -262,6 +262,14 @@ for (const role of ['host', 'player']) {
         expect(boxes).toHaveLength(8);
         expect(boxes.filter(([width, height]) => width < 44 || height < 44)).toEqual([]);
 
+        for (const icon of ['check', 'shuffle']) {
+            const inks = await row.locator(`.game-bg-swatch__${icon}:visible`).evaluate((node) => [node, ...node.querySelectorAll('svg, svg *')]
+                .map((part) => getComputedStyle(part).color));
+
+            expect(inks.length).toBeGreaterThan(2);
+            expect(new Set(inks).size, `${icon} ${inks}`).toBe(1);
+        }
+
         await row.locator('[data-game-bg-group="national"]').click();
         await row.locator('[data-game-bg-value="khiva"]').click();
         await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'khiva');
