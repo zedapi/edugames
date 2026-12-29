@@ -4271,8 +4271,9 @@ function isSeatedElsewhere(room, side) {
 }
 
 function rematchSeatRefusal(room, askingSide) {
-  var taken = isSeatedElsewhere(room, "host") || isSeatedElsewhere(room, "guest");
-  return taken ? rematchAwayCode(askingSide) : "";
+  if (isSeatedElsewhere(room, askingSide)) return "already_in_room";
+
+  return isSeatedElsewhere(room, askingSide === "guest" ? "host" : "guest") ? rematchAwayCode(askingSide) : "";
 }
 
 function alreadyInRoom(room) {

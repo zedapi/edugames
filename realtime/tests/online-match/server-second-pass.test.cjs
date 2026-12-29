@@ -53,7 +53,7 @@ test("SEC-R1: with a new room in another tab the rematch is refused and no seat 
   const created = await other.call("room:create", MATH);
   assert.equal(created.ok, true);
   assert.equal(await codeOf(match.clients.guest, "room:rematch:offer"), "opponent_offline");
-  assert.equal(await codeOf(match.clients.host, "room:rematch:offer"), "guest_left");
+  assert.equal(await codeOf(match.clients.host, "room:rematch:offer"), "already_in_room");
   match.back("host");
   assert.equal((await other.call("room:sync", {})).code, created.code);
   assert.equal(match.state().status, "finished");
