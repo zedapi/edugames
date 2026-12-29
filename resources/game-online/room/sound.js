@@ -24,6 +24,10 @@ function defaultStorage() {
     }
 }
 
+export function musicPlays(status, onAir = false) {
+    return status === "active" || (onAir && status === "paused");
+}
+
 export function createSound({
     baseUrl,
     tracks = [],

@@ -56,6 +56,14 @@ test("U-40: every reason is told from the view of its reader", () => {
     table.forEach(([given, expected]) => assert.equal(seen(given), expected, JSON.stringify(given)));
 });
 
+test("on air a win by answers is celebrated, a match that was left, drawn or broken off is not", () => {
+    const celebrated = (given) => endingOf(ended({ side: "", ...given }), t, "uz", true).celebrate;
+    ["rope", "time", "questions", "decided", "tiebreak"].forEach((reason) => assert.equal(celebrated({ reason }), true, reason));
+    ["forfeit", "disconnect"].forEach((reason) => assert.equal(celebrated({ reason, forfeitSide: "guest" }), false, reason));
+    ["time", "tiebreak", "idle"].forEach((reason) => assert.equal(celebrated({ reason, winner: "draw", host: 2, guest: 2 }), false, `draw, ${reason}`));
+    assert.equal(celebrated({ reason: "unfinished", winner: "" }), false);
+});
+
 test("a page that only knows the room, without the end message, names the side that left", () => {
     const state = reduce(initialState({ mySide: "host" }), {
         type: "room:state",
@@ -73,6 +81,8 @@ test("the time of the match is what the clock has spent, and unknown without a l
 test("S-10: the buttons follow the offer from both sides", () => {
     const offer = { offeredBy: "host", expiresAt: 21000 };
     const away = { players: { host: player("Aziza", 7), guest: player("Bekzod", 1, { connected: false, away: true }) } };
+    const gone = { players: { ...away.players, guest: { ...away.players.guest, left: true } } };
+    const back = { type: "room:state", payload: { code: "1", status: "finished", matchId: "m1", players: { host: player("Aziza", 7), guest: player("Bekzod", 1) } }, at: 2 };
     const closed = (state, why, by) => reduce(state, { type: "room:rematch:closed", payload: { why, by }, at: 2 });
 
     assert.deepEqual(rematchOf(ended()), { main: "again" });
@@ -82,7 +92,9 @@ test("S-10: the buttons follow the offer from both sides", () => {
     assert.deepEqual(rematchOf(closed(ended({ side: "guest" }), "declined", "guest")), { main: "again" });
     assert.deepEqual(rematchOf(closed(ended(), "expired", "host")), { main: "again", line: "expired", name: "Bekzod" });
     assert.deepEqual(rematchOf(closed(ended({ side: "guest" }), "expired", "host")), { main: "again", line: "missed", name: "Aziza" });
-    assert.deepEqual(rematchOf(ended({ over: away })), { main: "new", line: "left", name: "Bekzod" });
+    assert.deepEqual(rematchOf(ended({ over: away })), { main: "new", line: "lost", name: "Bekzod" });
+    assert.deepEqual(rematchOf(ended({ over: gone })), { main: "new", line: "left", name: "Bekzod" });
+    assert.deepEqual(rematchOf(reduce(ended({ over: away }), back)), { main: "again" });
     assert.deepEqual(rematchOf(ended({ reason: "forfeit", forfeitSide: "guest", over: away })), { main: "new", line: "", name: "Bekzod" });
     assert.deepEqual(rematchOf(ended(), true), { main: "new", line: "over" });
     assert.deepEqual(rematchOf(ended({ side: "" })), { main: "new" });

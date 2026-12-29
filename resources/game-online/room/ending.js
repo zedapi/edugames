@@ -24,7 +24,7 @@ function reasonOf(state, t, locale) {
     return t(reason === "tiebreak" && winner === "draw" ? "reasons.tiebreak_draw" : `reasons.${reason}`);
 }
 
-export function endingOf(state, t, locale = "") {
+export function endingOf(state, t, locale = "", onAir = false) {
     const { winner, reason } = state.ending;
     const outcome = outcomeFor(state, state.mySide);
     const known = !!winner && reason !== "unfinished";
@@ -38,7 +38,7 @@ export function endingOf(state, t, locale = "") {
         title: t(`screens.result.${title}`, { name: nameOf(state, winner) }),
         message: reasonOf(state, t, locale),
         moment: (known && MOMENTS[winner]) || "scene",
-        celebrate: title === "won" && !WALKOVERS.includes(reason),
+        celebrate: (title === "won" || (onAir && title === "winner")) && !WALKOVERS.includes(reason),
     };
 }
 
@@ -62,7 +62,7 @@ export function rematchOf(state, late = false) {
             : { main: "accept", line: "offered", name, until: offer.expiresAt };
     }
     if (!other?.connected) {
-        return { main: "new", line: WALKOVERS.includes(state.ending?.reason) ? "" : "left", name };
+        return { main: "new", line: WALKOVERS.includes(state.ending?.reason) ? "" : other?.left ? "left" : "lost", name };
     }
     if (late) {
         return { main: "new", line: "over" };

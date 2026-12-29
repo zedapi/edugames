@@ -69,7 +69,11 @@ if (root) {
     const routing = createRouting({ config, history: window.history, location: window.location, storage: window.sessionStorage });
 
     if (order && routing.screen === "watch") {
-        import("./room/air.js").then(({ createAir }) => start(routing, createAir({ order, config, root })));
+        import("./room/air.js")
+            .then(({ createAir }) => start(routing, createAir({ order, config, root })))
+            .catch(() => {
+                document.documentElement.dataset.liveClosed ??= "lost";
+            });
     } else {
         start(routing, null);
     }

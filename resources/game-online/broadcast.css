@@ -10,6 +10,7 @@ html[data-live-broadcast] body {
 }
 
 html[data-live-broadcast] body *:not(:has(#online-game), #online-game, #online-game *),
+html[data-live-broadcast] #online-game [data-result-detail],
 html[data-live-broadcast] [data-part='private'] {
   display: none !important;
 }
