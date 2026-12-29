@@ -10,7 +10,7 @@ import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
 import { musicPlays } from "./sound.js";
 import { canAnswer, otherPlayer } from "./state.js";
-import { clockText } from "../shared.js";
+import { clockText, returnRefusal } from "../shared.js";
 import { createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 import { createFollow, missedNow } from "./watch.js";
@@ -250,8 +250,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             return;
         }
         const answer = await actions.takeSeatBack();
-        if (!answer.ok) {
-            announce.note(i18n.refusalText(answer));
+        if (!answer.ok && state.screen === "replaced") {
+            announce.note(i18n.refusalText(returnRefusal(answer)));
         }
     }
 

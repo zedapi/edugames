@@ -318,3 +318,18 @@ test("selectors", () => {
     assert.equal(outcomeFor(run(asked, ended({ winner: "draw" })), "guest"), "draw");
     assert.equal(outcomeFor(run(asked, ended({ winner: "" })), "guest"), "");
 });
+
+test("CR-06: a return that is refused keeps the card while the seat may still be there, and leaves it when the room is gone", () => {
+    const halted = run(asked, event("seat:replaced"), event("connection", { status: "replaced" }));
+    const answered = (error_code) => reduce(halted, event("room:return", { ok: false, error_code }));
+
+    for (const code of ["offline", "timeout", "rate_limited", "server_error", "already_in_room", "replaced"]) {
+        const next = answered(code);
+        assert.deepEqual([next.screen, next.status, next.mySide, next.refusal.error_code], ["replaced", "active", "host", code]);
+        assert.equal(reduce(next, incoming["room:return"]).screen, "paused");
+    }
+    for (const code of ["room_not_found", "not_in_room", "kicked", "room_finished", "room_full", "match_in_progress"]) {
+        const next = answered(code);
+        assert.deepEqual([next.screen, next.status, next.code, next.mySide, next.refusal.error_code], ["refused", "", "", "", code]);
+    }
+});

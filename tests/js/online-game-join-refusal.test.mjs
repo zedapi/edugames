@@ -58,3 +58,34 @@ for (const [screen, call] of [["room", "join"], ["invite", "takeInvite"]]) {
         assert.equal(answer.title, "General text");
     });
 }
+
+test("CR-06: the reason is said while the card stays, and is not said beside the card that names it", async () => {
+    const returned = async (error_code) => {
+        const root = fakeNode();
+        const said = [];
+        const texts = createI18n({ messages: { errors: { rate_limited: "Too fast", timeout: "No answer", offline: "Goes on by itself", room_not_found: "Room closed" } } });
+        let state = [["room:you", { side: "host", code: "111111" }], ["room:state", { code: "111111", status: "waiting", players: {} }], ["seat:replaced", {}]]
+            .reduce((next, [type, payload]) => reduce(next, { type, payload, at: 1 }), initialState());
+        const view = createJoinView({
+            root, t: texts.t, i18n: texts, config: {}, routing: { screen: "room", code: "111111" },
+            announce: { polite() {}, note: (line) => said.push(line) },
+            actions: {
+                async takeSeatBack() {
+                    const answer = { ok: false, error_code };
+                    state = reduce(state, { type: "room:return", payload: answer, at: 1 });
+                    view.render(state, state);
+                    return answer;
+                },
+            },
+        });
+        view.render(state, null);
+        root.querySelector("[data-join-primary]").fire("click");
+        await new Promise((resolve) => setImmediate(resolve));
+        return [state.screen, root.querySelector("[data-join-title]").textContent, root.querySelector("[data-join-primary]").disabled, ...said];
+    };
+    const card = "screens.join.replaced";
+
+    assert.deepEqual(await returned("rate_limited"), ["replaced", card, false, "Too fast"]);
+    assert.deepEqual(await returned("offline"), ["replaced", card, false, "No answer"]);
+    assert.deepEqual(await returned("room_not_found"), ["refused", "Room closed", false]);
+});

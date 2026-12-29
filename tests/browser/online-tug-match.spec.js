@@ -423,6 +423,27 @@ test('CR-05: the music stops over a seat taken in another window and a closed ro
     expect(heard).toEqual([true, false, true, false, false]);
 });
 
+test('CR-06: a seat that could not be taken back during a match is told in words that are true for a page that stands', async ({ page }) => {
+    await openMatch(page);
+    const press = (answer, event) => page.evaluate(async ([given, type]) => {
+        window.game.replies.takeSeatBack = given;
+        window.game.send('seat:replaced');
+        window.game.said.length = 0;
+        document.querySelector('[data-notice-action]').click();
+
+        if (type) {
+            window.game.send(type, given);
+        }
+
+        await new Promise((resolve) => setTimeout(resolve));
+        return [window.game.state().screen, ...window.game.said];
+    }, [answer, event]);
+
+    expect(await press({ ok: false, error_code: 'offline', params: {} })).toEqual(['replaced', "O'yin serveri javob bermayapti. Qayta urinib ko'ring."]);
+    expect(await press({ ok: false, error_code: 'rate_limited', params: {} })).toEqual(['replaced', "Juda tez bosyapsiz. Biroz kutib, qayta urinib ko'ring."]);
+    expect(await press({ ok: false, error_code: 'room_not_found', params: {} }, 'room:return')).toEqual(['refused']);
+});
+
 test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
     await page.addInitScript(() => {
         window.shared = [];

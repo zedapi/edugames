@@ -210,6 +210,30 @@ async function scriptedLobby(browser) {
     return { ...host, control };
 }
 
+test('(scripted server) CR-06: a seat that is not given back says why, and a room that is gone takes its card away', async ({ browser }) => {
+    const { page, context, control } = await scriptedLobby(browser);
+    const action = page.locator('[data-join-primary]');
+    const note = page.locator('[data-announce="note"]');
+
+    control.answers['room:return'] = { ok: false, error_code: 'rate_limited' };
+    control.emit('seat:replaced', {});
+    await refused(page, "O'yin boshqa oynada ochildi.", ['Shu yerda davom etish']);
+    await action.click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText("Juda tez bosyapsiz. Biroz kutib, qayta urinib ko'ring.");
+    await expect(action).toBeEnabled();
+    await refused(page, "O'yin boshqa oynada ochildi.", ['Shu yerda davom etish']);
+
+    control.answers['room:return'] = { ok: false, error_code: 'room_not_found' };
+    await action.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.");
+    await expect(action).toBeHidden();
+    await expect(page.locator('#onlineJoinCode')).toBeVisible();
+    await expect(page.locator('[data-join-title]')).toBeFocused();
+    await context.close();
+});
+
 test('(scripted server) an ended session takes the place of the lobby, and its button brings the lobby back', async ({ browser }) => {
     const { page, context, control } = await scriptedLobby(browser);
     const token = /\/api\/game-online\/token/;
