@@ -77,7 +77,6 @@ test("6: one attempt each, the first right answer wins, otherwise a draw", () =>
   assert.equal(tiebreakResult({ host: fresh, guest: fresh }), "");
   assert.equal(tiebreakResult({ host: used, guest: fresh }), "");
   assert.equal(tiebreakResult({ host: used, guest: used }), "draw");
-  assert.equal(tiebreakResult({ host: fresh, guest: fresh, timedOut: true }), "draw");
   assert.equal(tiebreakResult({ host: used, guest: used, rightSide: "guest" }), "guest");
 });
 

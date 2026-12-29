@@ -52,9 +52,9 @@ function mayAnswer(player) {
   return !player.tiebreakUsed && !player.gone;
 }
 
-function tiebreakResult({ rightSide, host, guest, timedOut }) {
+function tiebreakResult({ rightSide, host, guest }) {
   if (rightSide) return rightSide;
-  if (timedOut || (!mayAnswer(host) && !mayAnswer(guest))) return "draw";
+  if (!mayAnswer(host) && !mayAnswer(guest)) return "draw";
   return "";
 }
 
