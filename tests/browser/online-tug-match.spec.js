@@ -295,6 +295,7 @@ const withVoice = async (page) => {
         MediaDevices.prototype.getUserMedia = async () => {
             if (window.askFirst) {
                 await new Promise((resolve) => {
+                    window.asked = true;
                     window.grant = resolve;
                 });
             }
@@ -378,6 +379,57 @@ test('CR-01: a module that did not arrive is told, and the next press asks for i
     await row.click();
     await expect(note).toHaveText('Raqibni kutyapmiz');
     expect(await tracks()).toEqual(['live']);
+});
+
+for (const [name, over, back] of [
+    ['the end of the match', () => window.stage.end({ winner: 'host', over: { voiceAllowed: true } }), () => window.stage.countdown('rematch')],
+    ['a seat taken in another window', () => window.game.send('seat:replaced'), () => window.stage.back()],
+]) {
+    test(`SEC-16: a module that arrives after ${name} opens no microphone, and the wish is forgotten`, async ({ page }) => {
+        for (const again of [false, true]) {
+            const { row, note, tracks } = await withVoice(page);
+            const open = await hold(page, '**/room/voice.js');
+
+            await row.click();
+            await expect(note).toHaveText('Yoqilmoqda...');
+            await page.evaluate(over);
+            if (again) {
+                await page.evaluate(back);
+                await page.evaluate(() => window.stage.play({ voiceAllowed: true }));
+            }
+            const loaded = page.waitForResponse('**/room/voice.js');
+            open();
+            await loaded;
+            await page.waitForTimeout(400);
+            expect(await tracks(), `again: ${again}`).toEqual([]);
+            await page.evaluate(back);
+            await page.evaluate(() => window.stage.play({ voiceAllowed: true }));
+            await page.waitForTimeout(200);
+            expect(await tracks(), `in the next match, again: ${again}`).toEqual([]);
+            await expect(row).toHaveAttribute('aria-checked', 'false');
+        }
+    });
+}
+
+test('SEC-16: a permission given after the end of the match leaves no live microphone, also in the rematch', async ({ page }) => {
+    for (const again of [false, true]) {
+        const { row, note, tracks } = await withVoice(page);
+
+        await page.evaluate(() => {
+            window.askFirst = true;
+        });
+        await row.click();
+        await expect(note).toHaveText('Yoqilmoqda...');
+        await page.waitForFunction(() => window.asked);
+        await page.evaluate(() => window.stage.end({ winner: 'host', over: { voiceAllowed: true } }));
+        if (again) {
+            await page.evaluate(() => window.stage.countdown('rematch'));
+            await page.evaluate(() => window.stage.play({ voiceAllowed: true }));
+        }
+        await page.evaluate(() => window.grant());
+        await expect.poll(tracks, `again: ${again}`).toEqual(['ended']);
+        await expect(row).toHaveAttribute('aria-checked', 'false');
+    }
 });
 
 test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the deciding question', async ({ page }) => {
