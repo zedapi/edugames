@@ -24,12 +24,11 @@ const open = async (page, options = {}) => {
     return errors;
 };
 
-test('U-50: the viewer page holds at every size @turn', async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-
-    for (const [locale, theme, names] of [['uz', 'light', undefined], ['ru', 'dark', LONG_NAMES], ['de', 'light', LONG_NAMES]]) {
-        const errors = await open(page, { locale, theme, ...(names ? { names } : {}) });
+for (const [locale, theme, names, tag] of [['uz', 'light', {}, ''], ['ru', 'dark', { names: LONG_NAMES }, ' @turn'], ['de', 'light', { names: LONG_NAMES }, '']]) {
+    test(`U-50: the viewer page holds at every size: ${locale}${tag}`, async ({ page }) => {
+        test.setTimeout(180_000);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const errors = await open(page, { locale, theme, ...names });
         const states = {
             thinking: () => watch(page, 'host', QUESTIONS.plain),
             wrong: () => page.evaluate(() => window.stage.outcome('host', false)),
@@ -50,15 +49,15 @@ test('U-50: the viewer page holds at every size @turn', async ({ page }) => {
                 await turn(page, width, height);
                 const { faults } = await audit(page, { narrow: width < 360, short: height < 500 });
 
-                expect.soft(faults, `${name} ${size} ${locale}`).toEqual([]);
+                expect.soft(faults, `${name} ${size}`).toEqual([]);
             }
 
-            expect.soft(await weak(page), `${name} ${locale} ${theme}`).toEqual([]);
+            expect.soft(await weak(page), `${name} ${theme}`).toEqual([]);
         }
 
         expect(errors).toEqual([]);
-    }
-});
+    });
+}
 
 test('U-50: answers are fields to read, right or wrong is told, and never which one until the end', async ({ page }) => {
     const errors = await open(page);
@@ -113,6 +112,36 @@ test('U-50: the viewer chooses whom to follow with a finger and with the arrows'
     await expect(page.locator('[data-follow][value="auto"]')).toBeChecked();
     await watch(page, 'host', QUESTIONS.chain);
     await expect(question(page)).toHaveText(QUESTIONS.chain.question);
+});
+
+test('U-50: an answer moves nothing under the eyes of a viewer, and the choice stays within reach after a turn @turn', async ({ page }) => {
+    await open(page);
+
+    for (const [width, height] of [[360, 640], [375, 667]]) {
+        await turn(page, width, height);
+        await turn(page, height, width);
+        await follow(page, 'Qizil');
+        await expect(page.locator('[data-follow][value="guest"]')).toBeChecked();
+        await follow(page, 'Avto');
+        await turn(page, width, height);
+        await follow(page, "Ko'k");
+        await expect(page.locator('[data-follow][value="host"]')).toBeChecked();
+        await follow(page, 'Avto');
+    }
+
+    for (const [width, height] of [[320, 568], [667, 375]]) {
+        await turn(page, width, height);
+        await watch(page, 'host', QUESTIONS.longPicture);
+        await page.evaluate(() => document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]').forEach((node) => {
+            node.scrollTop = 60;
+        }));
+        const places = () => page.evaluate(() => ['[data-question-text]', '[data-answer="0"]', '[data-answer="3"]'].map((name) => Math.round(document.querySelector(name).getBoundingClientRect().top)));
+        const before = await places();
+
+        await page.evaluate(() => window.stage.outcome('host', false));
+        await expect(line(page)).toHaveText('Aziza xato javob berdi');
+        expect(await places()).toEqual(before);
+    }
 });
 
 test('U-50: a state without a question is named', async ({ page }) => {

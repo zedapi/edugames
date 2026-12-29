@@ -176,10 +176,9 @@ test('U-40: names every ending from the view of its reader', async ({ page }) =>
     }
 });
 
-test('@turn fits with long names, long texts and ten mistakes at every size', async ({ page }) => {
-    test.setTimeout(240_000);
-
-    for (const [locale, theme] of [['de', 'light'], ['ru', 'dark'], ['uz', 'light'], ['es', 'dark'], ['en', 'light']]) {
+for (const [locale, theme, tag] of [['de', 'light', ''], ['ru', 'dark', ' @turn'], ['uz', 'light', ''], ['es', 'dark', ''], ['en', 'light', '']]) {
+    test(`fits with long names, long texts and ten mistakes at every size: ${locale}${tag}`, async ({ page }) => {
+        test.setTimeout(120_000);
         const errors = await openMatch(page, { locale, theme, names: LONG_NAMES, side: 'guest' });
 
         await end(page, { winner: 'host', reason: 'rope', mistakes: MISTAKES, over: { visibility: 'public' } }, [12, 6]);
@@ -201,14 +200,14 @@ test('@turn fits with long names, long texts and ten mistakes at every size', as
                 for (const size of SIZES) {
                     await sized(page, size);
                     await settled(page);
-                    expect.soft(await layout(page, false), `${size} ${locale} ${state}${open ? ', mistakes open' : ''}`).toEqual([]);
+                    expect.soft(await layout(page, false), `${size} ${state}${open ? ', mistakes open' : ''}`).toEqual([]);
                 }
             }
         }
 
         expect(errors).toEqual([]);
-    }
-});
+    });
+}
 
 test('U-40: usual names stand in the window without a scroll', async ({ page }) => {
     await openMatch(page, { side: 'guest' });
