@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrganizationSubscriptionStatus;
+use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -148,6 +149,6 @@ class OrganizationSubscription extends Model
 
     public function seatsAvailable(): int
     {
-        return max(0, (int) $this->seats_paid - (int) $this->seats_used);
+        return app(SeatCapacityService::class)->numbers($this)['free'];
     }
 }

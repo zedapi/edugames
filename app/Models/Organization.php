@@ -43,6 +43,8 @@ class Organization extends Model
 {
     use SoftDeletes;
 
+    public const STATUS_CLOSED = 'closed';
+
     protected $fillable = [
         'uuid',
         'name',
@@ -158,6 +160,11 @@ class Organization extends Model
 
     public function isSuspended(): bool
     {
-        return $this->status === 'suspended';
+        return $this->status === 'suspended' || $this->isClosed();
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
     }
 }

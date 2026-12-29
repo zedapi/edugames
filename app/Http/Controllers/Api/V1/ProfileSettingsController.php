@@ -21,6 +21,7 @@ use App\Services\Auth\PlaceholderEmailReminderService;
 use App\Services\Auth\UserAuthService;
 use App\Services\Auth\UsernameService;
 use App\Services\Mail\Auth\EmailRebindAlertService;
+use App\Services\Organizations\InviteService;
 use App\Services\Profile\AccountDeletionService;
 use App\Services\Profile\ProfileSettingsService;
 use App\Support\ApiResponse;
@@ -293,10 +294,12 @@ class ProfileSettingsController extends Controller
         VerifyEmailChangeRequest $request,
         EmailRebindAlertService $alerts,
         PlaceholderEmailReminderService $placeholderEmails,
+        InviteService $invites,
     ): JsonResponse {
         $user = $request->user();
         $pendingEmail = $this->pendingEmail($request);
         $previousEmail = (string) $user->getAttribute('email');
+        $previousVerified = $user->email_verified_at !== null;
 
         if (! $pendingEmail) {
             $this->logEmailChangeEvent($request, 'profile.email_change.session_expired');
@@ -339,6 +342,10 @@ class ProfileSettingsController extends Controller
         }
 
         $request->session()->forget('profile.email_change');
+
+        if ($previousVerified) {
+            rescue(fn () => $invites->withdrawAddress($previousEmail));
+        }
 
         if (PlaceholderEmail::isPlaceholder($previousEmail)) {
             $placeholderEmails->dismiss($user);

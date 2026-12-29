@@ -16,9 +16,12 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class OrganizationLicenceService
 {
@@ -321,12 +324,18 @@ class OrganizationLicenceService
         $graceDays = max(0, (int) config('organizations.licence_grace_days', 30));
         $anchor = $licence->current_period_starts_at ?: now();
         $graceUntil = $anchor->copy()->subDays($graceDays);
+        $ownerId = (int) Organization::query()->whereKey($licence->organization_id)->value('owner_user_id');
 
         $candidates = OrganizationMember::query()
+            ->with('user:id')
             ->where('organization_id', $licence->organization_id)
             ->where('seat_status', SeatStatus::Removed->value)
-            ->where('seat_released_reason', OrganizationMember::RELEASE_LICENCE_EXPIRED)
+            ->whereIn('seat_released_reason', [
+                OrganizationMember::RELEASE_LICENCE_EXPIRED,
+                OrganizationMember::RELEASE_LICENCE_REVERSED,
+            ])
             ->where('seat_released_at', '>=', $graceUntil)
+            ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$ownerId])
             ->orderBy('seat_released_at')
             ->orderBy('id')
             ->get();
@@ -336,19 +345,38 @@ class OrganizationLicenceService
         foreach ($candidates as $member) {
             $licence->refresh();
 
-            if ($licence->seats_used >= $licence->seats_paid) {
-                break;
+            try {
+                $refusal = match (true) {
+                    ! $member->user instanceof User => 'account_missing',
+                    $licence->seats_used >= $licence->seats_paid => SeatConflictException::NO_FREE_SEAT,
+                    default => null,
+                };
+
+                if ($refusal === null) {
+                    $this->seats->activate($member, forfeitPersonal: false, ignoreCooldown: true);
+                    $restored++;
+                }
+            } catch (SeatConflictException $exception) {
+                $refusal = $exception->reason;
+            } catch (Throwable $exception) {
+                throw_if($exception instanceof DeadlockException, $exception);
+                report($exception);
+                $refusal = 'failed';
             }
 
-            try {
-                $this->seats->activate($member, forfeitPersonal: false, ignoreCooldown: true);
-                $restored++;
-            } catch (SeatConflictException $exception) {
-                Log::warning('organization.seat.restore_failed', [
-                    'organization_id' => (int) $licence->organization_id,
-                    'reason' => $exception->reason,
-                ]);
+            if ($refusal === null) {
+                continue;
             }
+
+            $this->audit->record((int) $licence->organization_id, 'seat.restore_skipped', null, (int) $member->user_id, [
+                'member_id' => (int) $member->getKey(),
+                'reason' => $refusal,
+            ]);
+
+            Log::warning('organization.seat.restore_failed', [
+                'organization_id' => (int) $licence->organization_id,
+                'reason' => $refusal,
+            ]);
         }
 
         return $restored;
@@ -662,11 +690,29 @@ class OrganizationLicenceService
 
         try {
             $this->seats->activate($owner, forfeitPersonal: false, ignoreCooldown: true);
+
+            return;
         } catch (SeatConflictException $exception) {
-            Log::warning('organization.seat.owner_activation_failed', [
-                'organization_id' => (int) $licence->organization_id,
-                'reason' => $exception->reason,
+            $refusal = $exception->reason;
+        } catch (Throwable $exception) {
+            throw_if($exception instanceof DeadlockException, $exception);
+            $refusal = $exception instanceof ModelNotFoundException ? 'account_missing' : 'failed';
+
+            if ($refusal === 'failed') {
+                report($exception);
+            }
+        }
+
+        if (! $owner->endedWithLicence()) {
+            $this->audit->record((int) $licence->organization_id, 'seat.restore_skipped', null, (int) $owner->user_id, [
+                'member_id' => (int) $owner->getKey(),
+                'reason' => $refusal,
             ]);
         }
+
+        Log::warning('organization.seat.owner_activation_failed', [
+            'organization_id' => (int) $licence->organization_id,
+            'reason' => $refusal,
+        ]);
     }
 }

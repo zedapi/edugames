@@ -725,7 +725,11 @@ class AppServiceProvider extends ServiceProvider
             $scope = (string) $request->attributes->get($attribute, '');
 
             if ($scope === '') {
+                $named = $request->route('organization') ?? $request->input('organization');
+                $uuid = $named instanceof Organization ? $named->uuid : (is_string($named) ? $named : '');
                 $organizationId = (string) (OrganizationMember::query()
+                    ->when($uuid !== '', fn ($memberships) => $memberships
+                        ->whereHas('organization', fn ($school) => $school->where('uuid', $uuid)))
                     ->forConsole($user->getAuthIdentifier())
                     ->value('organization_id') ?: '');
 
@@ -746,13 +750,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('org.join', function (Request $request) {
-            $ip = $request->ip() ?: 'unknown';
             $userKey = (string) (optional($request->user())->getAuthIdentifier() ?: 'guest');
 
-            return [
-                $this->apiLimit('org.join.ip|'.$ip, 1, 5),
-                $this->apiLimit('org.join.user|'.$userKey, 60, 20),
-            ];
+            return $this->apiLimit('org.join.user|'.$userKey, 60, 20);
         });
 
         RateLimiter::for('org.lead', function (Request $request) {

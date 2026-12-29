@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\OrganizationRole;
+use App\Models\Organization;
 use App\Models\OrganizationMember;
 use App\Models\User;
 use App\Policies\Concerns\ChecksAdminAccess;
@@ -109,6 +110,7 @@ class OrganizationMemberPolicy
         return OrganizationMember::query()
             ->where('organization_id', $member->organization_id)
             ->where('user_id', $user->getKey())
+            ->whereHas('organization', fn ($organization) => $organization->where('status', '!=', Organization::STATUS_CLOSED))
             ->first();
     }
 }
