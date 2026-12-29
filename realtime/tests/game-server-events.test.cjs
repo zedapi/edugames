@@ -54,10 +54,24 @@ function samplesFor(room) {
   };
 }
 
+async function watchedMatch(harness) {
+  const host = harness.connect({ uid: 21 });
+  const created = await host.call("room:create", {
+    mode: "math",
+    teamName: "Other",
+    timeLimitSec: 60,
+    math: { operations: ["+"], difficulty: "1" },
+  });
+  const guest = harness.connect({ uid: 22 });
+  assert.equal((await guest.call("room:join", { code: created.code, teamName: "Rival" })).ok, true);
+  assert.equal((await host.call("room:start", {})).ok, true);
+  return (await host.call("room:watch:create", {})).token;
+}
+
 async function openRoom(harness) {
   const { host, code } = await waitingRoom(harness);
   const invite = (await host.call("room:invite:create", {})).token;
-  const watch = (await host.call("room:watch:create", {})).token;
+  const watch = await watchedMatch(harness);
   return { host, code, invite, watch, samples: samplesFor({ code, invite, watch }) };
 }
 

@@ -5,7 +5,7 @@ const path = require("path");
 
 const DEFAULT_PATH = path.resolve(__dirname, "../../resources/data/bad_words.json");
 
-const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F]+/gu;
+const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F\u17B4\u17B5]+/gu;
 const VARIATION = /[\uFE00-\uFE0F\u180B-\u180F\u{E0100}-\u{E01EF}]+/gu;
 
 function cleanName(value) {

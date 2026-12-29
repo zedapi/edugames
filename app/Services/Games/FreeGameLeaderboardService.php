@@ -1102,7 +1102,7 @@ class FreeGameLeaderboardService
     {
         $spaced = preg_replace('/[\t\n\x0B\f\r]+/', ' ', $value) ?? $value;
         $spaced = Normalizer::normalize($spaced, Normalizer::FORM_KC) ?: $spaced;
-        $spaced = preg_replace('/[\p{C}\x{2800}\x{3164}\x{FFA0}\x{115F}\x{1160}\x{034F}\x{FE00}-\x{FE0F}\x{180B}-\x{180F}\x{E0100}-\x{E01EF}]+/u', '', $spaced) ?? $spaced;
+        $spaced = preg_replace('/[\p{C}\x{2800}\x{3164}\x{FFA0}\x{115F}\x{1160}\x{034F}\x{17B4}\x{17B5}\x{FE00}-\x{FE0F}\x{180B}-\x{180F}\x{E0100}-\x{E01EF}]+/u', '', $spaced) ?? $spaced;
         $spaced = mb_strtolower(trim($spaced));
         $spaced = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $spaced) ?? $spaced;
         $spaced = preg_replace('/\s+/u', ' ', $spaced) ?? $spaced;
