@@ -493,6 +493,7 @@ class LiveBroadcast extends Page
                     Select::make('locale')
                         ->label(__('admin.live_broadcast.fields.locale'))
                         ->options(fn (Get $get): array => $this->localeOptions($get('source')))
+                        ->dynamicOptions(false)
                         ->hint(fn (Get $get): ?string => $get('source') === LiveSession::SOURCE_SHOW ? __('admin.live_broadcast.show.locale_help') : null)
                         ->default('uz')
                         ->selectablePlaceholder(false)
@@ -502,6 +503,7 @@ class LiveBroadcast extends Page
                         ->options(fn (Get $get): array => collect($this->durations($get('source')))
                             ->mapWithKeys(fn (int $minutes): array => [$minutes => $this->durationLabel($minutes, $get('source'))])
                             ->all())
+                        ->dynamicOptions(false)
                         ->default(fn (): int => (int) config('live.default_duration'))
                         ->selectablePlaceholder(false)
                         ->required(),
