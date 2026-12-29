@@ -101,8 +101,8 @@ const entry = (side, seq, question, more = {}) => ({
 });
 const SUM = { text: '7 + 5 = ?', options: ['11', '12', '13', '14'] };
 
-const roomState = ({ status = 'active', phase = status === 'active' ? 'play' : null, startsAt = null, endsAt = null, scores = [4, 3], names = ['Anvar', 'Malika'], guest = {}, host = null, guestQuestion = null, winner = '', finishReason = '', mode = 'math', subject = 'Matematika' } = {}) => broadcastState({
-    mode, status, phase, startsAt, endsAt, winner, finishReason, timeLimitSec: 300, remainingSec: 187, serverNow: Date.now(), lead: scores[0] - scores[1], stepsToWin: 6, ropePosition: (scores[1] - scores[0]) * 50, ropeLimit: 300, canStart: false,
+const roomState = ({ status = 'active', phase = status === 'active' ? 'play' : null, startsAt = null, endsAt = null, scores = [4, 3], names = ['Anvar', 'Malika'], guest = {}, host = null, guestQuestion = null, winner = '', finishReason = '', mode = 'math', subject = 'Matematika', serverNow = Date.now() } = {}) => broadcastState({
+    mode, status, phase, startsAt, endsAt, winner, finishReason, timeLimitSec: 300, remainingSec: 187, serverNow, lead: scores[0] - scores[1], stepsToWin: 6, ropePosition: (scores[1] - scores[0]) * 50, ropeLimit: 300, canStart: false,
     code: '483920', matchId: 'secret-match', attemptUsed: null,
     subject: { name: subject }, math: null, opponentType: 'human', bot: null,
     spectatorQuestion: host ?? guestQuestion,
@@ -333,6 +333,17 @@ test('shows the countdown, the pause and the deciding question of a match on air
     expect(await layout(page)).toEqual(CLEAN);
 });
 
+test('runs the time of a match and the countdown by the clock of the server', async ({ page }) => {
+    const ahead = () => Date.now() + 3_600_000;
+    await openBroadcast(page, { first: playing(SUM, { serverNow: ahead(), endsAt: ahead() + 125_000 }) });
+    await expect(page.locator('[data-clock-value]')).toHaveText(/^2:0[0-5]$/);
+    const first = await page.locator('[data-clock-value]').textContent();
+    await expect(page.locator('[data-clock-value]')).not.toHaveText(first);
+    emit('room:state', roomState({ phase: 'countdown', serverNow: ahead(), startsAt: ahead() + 2800 }));
+    await expect(page.locator('.og-count')).toHaveText(/^[23]$/);
+    await expect(page.locator('.og-count')).toHaveText('1');
+});
+
 test('tells right and wrong on air, but which option was right only when the match is over', async ({ page }) => {
     await openBroadcast(page, { first: playing(SUM) });
     const turn = page.locator('[data-turn]');
@@ -352,6 +363,7 @@ test('tells right and wrong on air, but which option was right only when the mat
     emit('room:state', finished('host', { scores: [9, 3], host: entry('host', 10, SUM, { answered: true, isCorrect: true, selectedIndex: 1, correctIndex: 1 }) }));
     await expect(page.locator('[data-mark="right"]')).toHaveText(/12/);
     await expect(page.locator('#ogResult')).toBeVisible();
+    await expect(page.locator('[data-result-fact-item]').filter({ visible: true })).toHaveText([/Vaqt\s*1:53/]);
 });
 
 test('hides every private part by one rule, even one that a script opens', async ({ page }) => {

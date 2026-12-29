@@ -132,16 +132,21 @@ test('S-08: the same question after a pause is a fresh one: guard, marks, scroll
     const chosen = () => page.evaluate(() => window.game.pressed.filter(([name]) => name === 'answer').length);
     const spoken = () => page.evaluate(() => window.game.said.filter((line) => line.includes(window.game.state().question?.text ?? '-')).length);
     const scrolled = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]')].map((node) => node.scrollTop)));
+    const scrollDown = async () => {
+        await page.evaluate(() => document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]').forEach((node) => {
+            node.scrollTop = 500;
+        }));
+        expect(await scrolled()).toBeGreaterThan(0);
+    };
 
     await ask(page, QUESTIONS.longPicture);
     expect(await spoken()).toBe(1);
-    await page.evaluate(() => {
-        window.stage.choose(1);
-        document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]').forEach((node) => {
-            node.scrollTop = 500;
-        });
-    });
-    expect(await scrolled()).toBeGreaterThan(0);
+    await scrollDown();
+    await ask(page, QUESTIONS.longPicture);
+    expect(await scrolled()).toBe(0);
+    expect(await spoken()).toBe(2);
+    await page.evaluate(() => window.stage.choose(1));
+    await scrollDown();
     await expect(page.locator('[data-answer][data-mark="chosen"]')).toHaveCount(1);
 
     const early = await page.evaluate((question) => {
@@ -157,7 +162,7 @@ test('S-08: the same question after a pause is a fresh one: guard, marks, scroll
     expect(early).toBe(0);
     await expect(page.locator('[data-answer]:not([data-mark=""])')).toHaveCount(0);
     expect(await scrolled()).toBe(0);
-    expect(await spoken()).toBe(2);
+    expect(await spoken()).toBe(3);
     await expect.poll(async () => {
         await page.locator('[data-answer="1"]').evaluate((node) => node.click());
 
