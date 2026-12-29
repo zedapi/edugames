@@ -230,8 +230,8 @@ export function createRoomApp({
         const answer = await connection.request(door, ticket);
         resolving = false;
         watching = viewer && answer.ok;
-        const unheard = answer.error_code === "offline" || (state.screen === "result" && UNREACHED.includes(answer.error_code));
-        if (!state.status || !unheard) {
+        const kept = state.screen === "result" && !answer.ok;
+        if (!kept && (!state.status || answer.error_code !== "offline")) {
             dispatch(door, answer);
         }
     }
@@ -266,7 +266,11 @@ export function createRoomApp({
     });
 
     function toPage(url) {
-        location.assign(url);
+        if (state.screen === "result") {
+            location.replace(url);
+        } else {
+            location.assign(url);
+        }
         return { ok: true };
     }
 

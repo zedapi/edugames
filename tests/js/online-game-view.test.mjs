@@ -479,7 +479,7 @@ test("CR-09: a new game opens the setup page of the chosen language", async () =
     const h = harness({ seat: { side: "host", state: room("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
     await h.app.start();
     await h.app.actions.newGame();
-    assert.deepEqual(h.seen.assigned, ["/ru/games/online/new"]);
+    assert.deepEqual([h.seen.assigned, h.seen.replaced], [[], ["/ru/games/online/new"]]);
 });
 
 test("QA-07: Back on the result replaces the address, so it does not go round", async () => {
@@ -534,4 +534,31 @@ test("QA-10: a press that crossed the end of the match is silent", async () => {
 
     await h.app.actions.answer(0);
     assert.deepEqual([h.app.state().screen, h.seen.notes], ["result", []]);
+});
+
+test("REG-01: a viewer keeps the result whatever the server says when he asks again", async () => {
+    for (const error_code of ["room_not_found", "watch_invalid", "kicked", "rate_limited"]) {
+        const answers = [won(), { ok: false, error_code }];
+        const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
+        await h.app.start();
+        await settle();
+        h.setStatus("reconnecting");
+        h.setStatus("online");
+        await settle();
+        assert.deepEqual([asks(h).length, h.app.state().screen], [2, "result"], error_code);
+    }
+});
+
+test("REG-06: Leave on the result replaces the address, so Back does not bring the finished room", async () => {
+    const h = harness({ seat: { side: "host", state: room("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
+    await h.app.start();
+    await settle();
+    await h.app.actions.leave();
+    assert.deepEqual([h.seen.assigned, h.seen.replaced], [[], ["/uz/games/online"]]);
+
+    const lobby = harness({ seat: { side: "host", state: room("waiting") } });
+    await lobby.app.start();
+    await settle();
+    await lobby.app.actions.leave();
+    assert.deepEqual([lobby.seen.assigned, lobby.seen.replaced], [["/uz/games/online"], []]);
 });
