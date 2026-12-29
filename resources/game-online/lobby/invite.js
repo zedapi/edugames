@@ -240,8 +240,8 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
         }
         main.dataset.kind = kind;
         find("[data-lobby-main-label]").textContent = t(`screens.lobby.${present ? "start" : linkCopied ? "copied_link" : "send"}`);
-        const lost = state.connection !== "online";
-        main.disabled = busy || (present && (!state.canStart || lost));
+        const lost = state.connection === "reconnecting";
+        main.disabled = busy || (present && (!state.canStart || state.connection !== "online"));
         offline.hidden = !lost;
         offline.textContent = lost ? t("screens.match.reconnecting") : "";
         main.setAttribute("aria-describedby", lost ? "ogLobbyOffline ogLobbyTitle" : "ogLobbyTitle");

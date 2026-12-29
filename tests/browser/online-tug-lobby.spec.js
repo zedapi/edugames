@@ -251,6 +251,7 @@ for (const [width, height] of [[1024, 650], [1366, 641], [1440, 900]]) {
         const host = await openRoom(browser, { size: [width, height] });
         await expect(host.page.locator('[data-qr-inline]')).toBeVisible();
         await expect(host.page.locator('[data-lobby-time]')).toBeVisible();
+        await expect(host.page.locator('[data-lobby-offline]')).toBeHidden();
         const measure = () => host.page.evaluate(() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect();
             const stage = document.querySelector('.og-lobby__stage');
