@@ -8,9 +8,11 @@ import { clockText, createTicker } from "./timer.js";
 
 const TOO_LATE = ["rematch_expired", "not_in_room", "room_not_found"];
 const PRESS_GUARD_MS = 600;
+const CHANGE_GUARD_MS = 250;
 const LABELS = { again: "again", waiting: "waiting", accept: "accept", new: "new_game" };
 const LINES = { left: "reasons.forfeit", lost: "reasons.disconnect" };
 const SIDES = ["host", "guest"];
+const NAME_STEPS = ["beside", "small", "rows"];
 
 export function createResultView({ root, t, actions, clock, config, i18n, sound }) {
     const find = (name) => root.querySelector(`[data-${name}]`);
@@ -27,11 +29,13 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     const newGame = find("new-game");
     const leave = find("result-leave");
     const report = find("report-open");
+    const guarded = [main, decline, newGame, leave];
     const detail = root.querySelector("[data-result-detail]");
     const mistakes = find("mistakes");
     const template = find("mistake");
     const icons = [...root.querySelectorAll("[data-main-icon]")];
     const teams = [...root.querySelectorAll(".game-result__team")];
+    const names = [...root.querySelectorAll(".game-result__team-name")];
     const you = root.ownerDocument.createElement("span");
     const behind = root.parentElement.querySelector('[data-view="match"]');
     const arena = createArena(root.querySelector('[data-part="arena"]'));
@@ -49,6 +53,7 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     let lastCall = null;
     let listed = null;
     let run = "";
+    let guardTimer = null;
 
     function fact(value) {
         return SIDES.map((side) => value(state.players[side])).join(" : ");
@@ -56,14 +61,18 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
 
     function drawMistakes() {
         const { mistakes: list } = state.ending;
+        const count = list.filter((mistake) => !mistake.deciding).length;
+        const heading = count ? say("mistakes", { count }) : t("screens.match.tiebreak");
         detail.hidden = !list.length;
-        find("mistakes-title").textContent = say("mistakes", { count: list.length });
-        detail.setAttribute("aria-label", say("mistakes", { count: list.length }));
+        find("mistakes-title").textContent = heading;
+        detail.setAttribute("aria-label", heading);
         find("mistakes-list").replaceChildren(
             ...list.map((mistake) => {
                 const item = root.ownerDocument.importNode(template.content, true);
                 const part = (name) => item.querySelector(`[data-mistake-${name}]`);
                 const spoken = state.language || locale();
+                part("deciding").hidden = !mistake.deciding || !count;
+                part("deciding").textContent = t("screens.match.tiebreak");
                 part("question").textContent = mistake.question;
                 part("question").lang = spoken;
                 part("chosen").textContent = say("your_answer", { answer: mistake.chosen });
@@ -96,10 +105,30 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
         });
     }
 
+    const cut = (node) => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
+
+    function fitNames() {
+        delete element.dataset.names;
+        for (let step = 0; step < NAME_STEPS.length && !config?.air; step += 1) {
+            element.dataset.names = NAME_STEPS[step];
+            if (!names.some(cut)) {
+                return;
+            }
+        }
+    }
+
     function fit() {
         delete element.dataset.tight;
-        for (let step = 1; step <= 3 && frame.scrollHeight > frame.clientHeight + 1; step += 1) {
+        fitNames();
+        for (let step = 1; step <= 3 && frame.scrollHeight > frame.clientHeight; step += 1) {
             element.dataset.tight = step;
+        }
+    }
+
+    function unguard() {
+        guarded.forEach((button) => button.removeAttribute("aria-disabled"));
+        if (run === "waiting") {
+            main.setAttribute("aria-disabled", "true");
         }
     }
 
@@ -110,8 +139,18 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
         lastCall = over || !state.rematchUntil ? null : setTimeout(drawActions, clock.remaining(state.rematchUntil));
         const text = say(LABELS[next.main], { name: next.name });
         const said = next.line ? t(LINES[next.line] || `screens.result.${next.line}`, { name: next.name }) : "";
-        run = next.main;
-        main.setAttribute("aria-disabled", String(run === "waiting"));
+        if (run !== next.main) {
+            const changed = !!run;
+            run = next.main;
+            clearTimeout(guardTimer);
+            if (changed) {
+                guarded.forEach((button) => button.setAttribute("aria-disabled", "true"));
+                guardTimer = setTimeout(unguard, CHANGE_GUARD_MS);
+            } else {
+                unguard();
+            }
+        }
+        main.dataset.run = run;
         main.setAttribute("aria-label", text);
         icons.forEach((icon) => icon.toggleAttribute("hidden", icon.dataset.mainIcon !== run));
         decline.hidden = run !== "accept";
@@ -188,9 +227,21 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
         }
     }
 
+    function startAnew() {
+        return config?.isAuthenticated ? actions.newGame() : actions.leave();
+    }
+
+    function steady(act) {
+        return ({ currentTarget }) => {
+            if (currentTarget.getAttribute("aria-disabled") !== "true") {
+                act();
+            }
+        };
+    }
+
     async function press() {
         if (run === "new") {
-            actions.newGame();
+            startAnew();
         } else if (run === "accept") {
             actions.acceptRematch();
         } else if (run === "again") {
@@ -205,10 +256,10 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     mistakes.addEventListener("toggle", fit);
-    main.addEventListener("click", press);
-    decline.addEventListener("click", () => actions.declineRematch());
-    newGame.addEventListener("click", () => actions.newGame());
-    leave.addEventListener("click", () => actions.leave());
+    main.addEventListener("click", steady(press));
+    decline.addEventListener("click", steady(() => actions.declineRematch()));
+    newGame.addEventListener("click", steady(startAnew));
+    leave.addEventListener("click", steady(() => actions.leave()));
 
     return {
         screens: ["result"],
@@ -231,6 +282,7 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
         },
         destroy() {
             close();
+            clearTimeout(guardTimer);
             observer.disconnect();
             arena.destroy();
         },
