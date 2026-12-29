@@ -183,3 +183,8 @@ test("SR-08: a failed query at the identity check is server_error and the sweep 
     harness.dispose();
   }
 });
+
+test("SR-11: a created room carries no notice beside its visibility", withServer(async (harness) => {
+  const match = await openMatch(harness);
+  assert.equal("visibilityNotice" in match.created, false);
+}));

@@ -5505,7 +5505,6 @@ io.on("connection", function (socket) {
       code: room.code,
       youSide: "host",
       visibility: room.visibility,
-      visibilityNotice: "",
       recovered: true,
       state: makeState(room, false, "host"),
     });
@@ -5525,7 +5524,6 @@ io.on("connection", function (socket) {
 
     var createMode = normalizeRoomMode(payload && payload.mode);
     var visibility = normalizeRoomVisibility(payload && payload.visibility);
-    var visibilityNotice = "";
     var roomLanguage = normalizeContentLanguage(payload && payload.language);
     var subjectId = toInt(payload && payload.subjectId, 0, 0);
     var timeLimitSec = readTimeLimit(payload && payload.timeLimitSec);
@@ -5547,8 +5545,6 @@ io.on("connection", function (socket) {
       // The flag is resolved before any directory work, never after.
       if (!cfg.publicRoomsEnabled) {
         visibility = "private";
-        visibilityNotice =
-          "Ochiq roomlar hozircha yoqilmagan, room yopiq yaratildi.";
       } else if (opponentType === "bot") {
         // A bot fills the guest seat at creation, so a bot room can never be
         // waiting for the opponent a public room advertises.
@@ -5556,8 +5552,6 @@ io.on("connection", function (socket) {
         return;
       } else if (lobby.isFull(lobbyDirectory)) {
         visibility = "private";
-        visibilityNotice =
-          "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi.";
       }
     }
 
@@ -5772,10 +5766,6 @@ io.on("connection", function (socket) {
           room.visibility = "private";
           room.waitDeadlineAt =
             room.createdAt + cfg.roomWaitTimeoutSeconds * 1000;
-          visibilityNotice =
-            published.reason === "full"
-              ? "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi."
-              : "Room ro'yxatga qo'shilmadi, room yopiq yaratildi.";
         }
       }
 
@@ -5795,7 +5785,6 @@ io.on("connection", function (socket) {
         code: code,
         youSide: "host",
         visibility: room.visibility,
-        visibilityNotice: visibilityNotice,
         state: makeState(room, false, "host"),
       });
     } catch (err) {
