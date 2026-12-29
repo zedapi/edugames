@@ -1,4 +1,4 @@
-import { CODE_PATTERN, SETUP_KEY, usableName } from "../shared.js";
+import { CODE_PATTERN, SETUP_KEY, returnRefusal, usableName } from "../shared.js";
 import { matchLine } from "./invite.js";
 import { inMatch } from "../room/view.js";
 
@@ -180,9 +180,12 @@ export function createJoinView({ root, t, actions, config, routing, i18n, announ
         } else if (name === "take-back") {
             busy = true;
             draw();
-            await actions.takeSeatBack();
+            const answer = await actions.takeSeatBack();
             busy = false;
             draw();
+            if (!answer.ok && state.screen === "replaced") {
+                announce.note(i18n.refusalText(returnRefusal(answer)));
+            }
         } else if (name === "join-leaving") {
             sit({ leaveOpenRoom: true });
         } else if (name === "go-room") {

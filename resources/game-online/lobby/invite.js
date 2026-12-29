@@ -1,6 +1,7 @@
 import { copyText } from "../../js/lib/copy-link.js";
 import { choosePlural } from "../../js/lib/plural-choice.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
+import { loadModule } from "../net/load-module.js";
 import { clockText } from "../shared.js";
 
 const COPIED_MS = 2000;
@@ -73,19 +74,40 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
     const link = () => new URL(withMode(routing.roomUrl(state.code), state.mode), window.location.href).toString();
     const invitable = () => !!state && state.screen === "lobby" && isHost() && !seated(state.players.guest);
 
-    async function draw(canvas, url) {
+    function markQr(box, failed) {
+        const line = box.querySelector("[data-qr-line]");
+        const key = `screens.lobby.${failed ? "qr_failed" : "qr_hint"}`;
+        if (line.dataset.t === key) {
+            return;
+        }
+        line.dataset.t = key;
+        line.textContent = t(key);
+        box.querySelector("canvas").hidden = failed;
+        if (failed) {
+            announce.polite(line.textContent);
+        }
+    }
+
+    async function draw(box, url) {
+        const canvas = box.querySelector("canvas");
         if (drawn.get(canvas) === url) {
             return;
         }
         drawn.set(canvas, url);
-        const { toCanvas } = await import("qrcode");
-        await toCanvas(canvas, url, { width: 280, margin: 1 });
-        canvas.removeAttribute("style");
+        try {
+            const { toCanvas } = await loadModule(() => import("qrcode"));
+            await toCanvas(canvas, url, { width: 280, margin: 1 });
+            canvas.removeAttribute("style");
+            markQr(box, false);
+        } catch (_) {
+            drawn.delete(canvas);
+            markQr(box, true);
+        }
     }
 
     async function qr() {
         clearTimeout(inviteTimer);
-        const shown = [inline, dialog].filter((node) => !node.hidden).map((node) => node.querySelector("canvas"));
+        const shown = [inline, dialog].filter((node) => !node.hidden);
         if (!invitable() || !shown.length || state.connection !== "online") {
             return;
         }
@@ -106,7 +128,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
         const url = invite.token
             ? new URL(withMode(routing.inviteUrl(invite.token), state.mode), window.location.href).toString()
             : link();
-        shown.forEach((canvas) => draw(canvas, url));
+        shown.forEach((box) => draw(box, url));
         inviteTimer = setTimeout(qr, Math.max(INVITE_MARGIN_MS, invite.expiresAt - clock.now()));
     }
 

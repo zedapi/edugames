@@ -288,6 +288,162 @@ test('U-23: the card holds its rows in the order of the site and hides what does
     expect(await rows()).toEqual(['sound', 'full_screen', 'music', 'language']);
 });
 
+const withVoice = async (page) => {
+    await page.addInitScript(() => {
+        window.tracks = [];
+        window.grant = () => {};
+        MediaDevices.prototype.getUserMedia = async () => {
+            if (window.askFirst) {
+                await new Promise((resolve) => {
+                    window.grant = resolve;
+                });
+            }
+
+            const stream = new MediaStream([new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0]]);
+
+            window.tracks.push(...stream.getTracks());
+            return stream;
+        };
+    });
+    await openMatch(page);
+    await page.evaluate(() => {
+        window.game.replies['voice:toggle'] = { ok: true };
+        window.stage.play({ voiceAllowed: true });
+    });
+    await page.locator('[data-menu]').click();
+    return { row: page.locator('[data-row="voice"]'), note: page.locator('[data-voice-note]'), tracks: () => page.evaluate(() => window.tracks.map((track) => track.readyState)) };
+};
+const hold = async (page, pattern) => {
+    let open;
+    const opened = new Promise((resolve) => {
+        open = resolve;
+    });
+    await page.route(pattern, async (route) => {
+        await opened;
+        await route.fallback();
+    });
+    return open;
+};
+
+test('CR-01: presses while the module is still on its way make one microphone at most, and off ends it', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const open = await hold(page, '**/room/voice.js');
+
+    await row.click();
+    await expect(note).toHaveText('Yoqilmoqda...');
+    await expect(row).toHaveAttribute('aria-checked', 'true');
+    await row.click();
+    await expect(note).toBeHidden();
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    await row.click();
+    open();
+    await expect(note).toHaveText('Raqibni kutyapmiz');
+    expect(await tracks()).toEqual(['live']);
+    await row.click();
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(await tracks()).toEqual(['ended']);
+});
+
+test('CR-01: voice turned off while the module or the permission is awaited leaves no live microphone', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const open = await hold(page, '**/room/voice.js');
+
+    await row.click();
+    await row.click();
+    const loaded = page.waitForResponse('**/room/voice.js');
+    open();
+    await loaded;
+    await expect(note).toBeHidden();
+    await page.evaluate(() => {
+        window.askFirst = true;
+    });
+    await row.click();
+    await expect(note).toHaveText('Yoqilmoqda...');
+    await row.click();
+    await expect(note).toBeHidden();
+    await page.evaluate(() => window.grant());
+    await expect.poll(tracks).toEqual(['ended']);
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+});
+
+test('CR-01: a module that did not arrive is told, and the next press asks for it again', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const away = (route) => route.abort();
+
+    await page.route('**/*', away);
+    await row.click();
+    await expect(note).toHaveText('Yoqilmadi');
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    await page.unroute('**/*', away);
+    await row.click();
+    await expect(note).toHaveText('Raqibni kutyapmiz');
+    expect(await tracks()).toEqual(['live']);
+});
+
+test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the deciding question', async ({ page }) => {
+    await openMatch(page);
+    const value = page.locator('[data-clock-value]');
+
+    await page.evaluate(() => {
+        window.stage.pause();
+    });
+    await expect(value).toHaveText('2:42');
+    await page.evaluate(() => {
+        window.stage.play({ endsAt: null, remainingSec: 0, status: 'paused', phase: null, pausedUntil: Date.now() + 30_000 });
+    });
+    await expect(value).toHaveText('0:00');
+    await page.evaluate(() => {
+        window.stage.end({ winner: 'host', reason: 'time', over: { remainingSec: 0 } });
+    });
+    await expect(value).toHaveText('0:00');
+});
+
+test('CR-05: the music stops over a seat taken in another window and a closed room, and returns with the seat', async ({ page }) => {
+    await openMatch(page);
+    const heard = await page.evaluate(() => {
+        const calls = [];
+        const last = () => calls.at(-1);
+
+        window.game.sound.match = (active) => calls.push(active);
+        window.stage.play();
+        const steps = [last()];
+
+        window.game.send('seat:replaced');
+        steps.push(last());
+        window.stage.back();
+        steps.push(last());
+        window.stage.connection('session_ended');
+        steps.push(last());
+        window.stage.back();
+        window.game.send('room:closed', { code: 'server_restart' });
+        steps.push(last());
+        return steps;
+    });
+
+    expect(heard).toEqual([true, false, true, false, false]);
+});
+
+test('CR-06: a seat that could not be taken back during a match is told in words that are true for a page that stands', async ({ page }) => {
+    await openMatch(page);
+    const press = (answer, event) => page.evaluate(async ([given, type]) => {
+        window.game.replies.takeSeatBack = given;
+        window.game.send('seat:replaced');
+        window.game.said.length = 0;
+        document.querySelector('[data-notice-action]').click();
+
+        if (type) {
+            window.game.send(type, given);
+        }
+
+        await new Promise((resolve) => setTimeout(resolve));
+        return [window.game.state().screen, ...window.game.said];
+    }, [answer, event]);
+
+    expect(await press({ ok: false, error_code: 'offline', params: {} })).toEqual(['replaced', "O'yin serveri javob bermayapti. Qayta urinib ko'ring."]);
+    expect(await press({ ok: false, error_code: 'rate_limited', params: {} })).toEqual(['replaced', "Juda tez bosyapsiz. Biroz kutib, qayta urinib ko'ring."]);
+    expect(await press({ ok: false, error_code: 'room_not_found', params: {} }, 'room:return')).toEqual(['refused']);
+});
+
 test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
     await page.addInitScript(() => {
         window.shared = [];
@@ -420,6 +576,12 @@ test('U-23: the card stays in the window at every size and in every language', a
                 if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || box.top < bar.bottom) {
                     list.push(`card ${JSON.stringify(box)}`);
                 }
+
+                panel.querySelectorAll('#ogLanguages .og-choice').forEach((node) => {
+                    if (node.getBoundingClientRect().height < 44) {
+                        list.push(`low: ${node.textContent} ${node.getBoundingClientRect().height}`);
+                    }
+                });
 
                 for (const node of panel.querySelectorAll('.game-settings__label, .og-choice, .view-label')) {
                     if (node.checkVisibility() && (node.scrollWidth > node.clientWidth + 1 || parseFloat(getComputedStyle(node).fontSize) < 16)) {

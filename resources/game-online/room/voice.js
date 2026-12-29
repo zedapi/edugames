@@ -301,10 +301,7 @@ export function createVoice({
     }
 
     function toggle() {
-        if (busy) {
-            return Promise.resolve();
-        }
-        if (enabled) {
+        if (busy || enabled) {
             stop(true);
             tell();
             return Promise.resolve();

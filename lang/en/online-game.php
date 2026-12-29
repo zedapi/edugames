@@ -179,6 +179,7 @@ return [
             'qr' => 'QR code',
             'qr_alt' => 'QR code of the invitation',
             'qr_hint' => 'Let your opponent scan it with a phone camera.',
+            'qr_failed' => 'The QR code did not open. Tell your opponent the game code.',
             'close' => 'Close',
             'leave_app' => 'You can switch to another app to send the invitation, the game waits for you.',
             'rule' => 'A right answer pulls the rope. A wrong one leaves it where it is and makes you wait a little.',

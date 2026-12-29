@@ -2,6 +2,7 @@ import "./arena/arena.css";
 import "./css/lobby.css";
 import { createOpenRoom } from "./open-room.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { loadModule } from "./net/load-module.js";
 import { CODE_PATTERN, storageOf } from "./shared.js";
 
 const BOT_CHOICE_KEY = "edugames:online-tug:opponent";
@@ -112,22 +113,38 @@ function mountOpenRoom(root) {
 
 function mountScanner(root) {
     const button = root.querySelector("[data-scan-open]");
+    const error = root.querySelector("[data-code-error]");
+    const dialog = document.querySelector("[data-scan]");
+    const failed = dialog.querySelector('[data-scan-state="failed"]').textContent;
     let scanner = null;
+
+    async function prepare() {
+        const { addressFromScan, createScanner } = await loadModule(() => import("./lobby/scan.js"));
+        return createScanner({
+            dialog,
+            onText: (text) => {
+                const address = addressFromScan(text, { origin: window.location.origin, roomUrl: roomUrlOf(root) });
+                if (address) {
+                    window.location.assign(address);
+                }
+                return !!address;
+            },
+        });
+    }
+
     button.hidden = false;
     button.addEventListener("click", async () => {
-        scanner ??= import("./lobby/scan.js").then(({ addressFromScan, createScanner }) =>
-            createScanner({
-                dialog: document.querySelector("[data-scan]"),
-                onText: (text) => {
-                    const address = addressFromScan(text, { origin: window.location.origin, roomUrl: roomUrlOf(root) });
-                    if (address) {
-                        window.location.assign(address);
-                    }
-                    return !!address;
-                },
-            }),
-        );
-        (await scanner).start();
+        if (error.textContent === failed) {
+            error.hidden = true;
+        }
+        scanner ??= prepare();
+        try {
+            (await scanner).start();
+        } catch (_) {
+            scanner = null;
+            error.textContent = failed;
+            error.hidden = false;
+        }
     });
 }
 

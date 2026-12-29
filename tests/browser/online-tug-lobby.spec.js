@@ -146,6 +146,34 @@ test('draws the QR code in the lobby of a wide screen', async ({ browser }) => {
     await host.context.close();
 });
 
+test('CR-11: a QR picture that did not load says so, and the next opening draws it', async ({ browser }) => {
+    const { page, context, errors } = await openRoom(browser);
+    const away = (route) => route.abort();
+    const box = (name) => page.locator(`[data-qr-${name}]`);
+    const failed = "QR kod ochilmadi. Raqibingizga o'yin kodini ayting.";
+    const drawn = (name) => box(name).locator('canvas').evaluate((canvas) => canvas.width > 200 && canvas.checkVisibility() && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 0 && value === 0));
+
+    await page.route('**/build/**', away);
+    await page.locator('[data-share-qr]').click();
+    await expect(box('dialog').locator('[data-qr-line]')).toHaveText(failed);
+    await expect(box('dialog').locator('canvas')).toBeHidden();
+    await expect(page.locator('[data-announce="polite"]')).toHaveText(failed);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(box('inline').locator('[data-qr-line]')).toHaveText(failed);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.unroute('**/build/**', away);
+    await page.locator('[data-share-qr]').click();
+    await expect.poll(() => drawn('dialog')).toBe(true);
+    await expect(box('dialog').locator('[data-qr-line]')).toHaveText('Raqibingiz uni telefon kamerasi bilan skanerlasin.');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(() => drawn('inline')).toBe(true);
+    expect(errors.filter((line) => !line.startsWith('Failed to load resource'))).toEqual([]);
+    await context.close();
+});
+
 test('blocks the start while the opponent is gone and the title says why', async ({ browser }) => {
     const host = await openRoom(browser);
     const guest = await sitDown(browser, host.code);
@@ -205,6 +233,30 @@ async function scriptedLobby(browser) {
 
     return { ...host, control };
 }
+
+test('(scripted server) CR-06: a seat that is not given back says why, and a room that is gone takes its card away', async ({ browser }) => {
+    const { page, context, control } = await scriptedLobby(browser);
+    const action = page.locator('[data-join-primary]');
+    const note = page.locator('[data-announce="note"]');
+
+    control.answers['room:return'] = { ok: false, error_code: 'rate_limited' };
+    control.emit('seat:replaced', {});
+    await refused(page, "O'yin boshqa oynada ochildi.", ['Shu yerda davom etish']);
+    await action.click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveText("Juda tez bosyapsiz. Biroz kutib, qayta urinib ko'ring.");
+    await expect(action).toBeEnabled();
+    await refused(page, "O'yin boshqa oynada ochildi.", ['Shu yerda davom etish']);
+
+    control.answers['room:return'] = { ok: false, error_code: 'room_not_found' };
+    await action.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-join-title]')).toHaveText("Bu o'yin yopilgan yoki kod noto'g'ri.");
+    await expect(action).toBeHidden();
+    await expect(page.locator('#onlineJoinCode')).toBeVisible();
+    await expect(page.locator('[data-join-title]')).toBeFocused();
+    await context.close();
+});
 
 test('(scripted server) an ended session takes the place of the lobby, and its button brings the lobby back', async ({ browser }) => {
     const { page, context, control } = await scriptedLobby(browser);

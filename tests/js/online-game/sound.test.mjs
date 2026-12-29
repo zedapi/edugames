@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSound, musicPlays, SETTINGS_KEY } from "../../../resources/game-online/room/sound.js";
+import { initialState, reduce } from "../../../resources/game-online/room/state.js";
 import { createStorage } from "./fakes.mjs";
 
 const tracks = [
@@ -67,9 +68,21 @@ test("C-06: nothing is made before a sound is due, one element per effect with t
 });
 
 test("a pause stops the music of a player, not the music on air", () => {
-    const playing = (onAir) => ["waiting", "ready", "active", "paused", "active", "finished"].map((status) => musicPlays(status, onAir));
+    const playing = (onAir) => ["waiting", "ready", "active", "paused", "active", "finished"].map((status) => musicPlays({ status }, onAir));
     assert.deepEqual(playing(false), [false, false, true, false, true, false]);
     assert.deepEqual(playing(true), [false, false, true, true, true, false]);
+});
+
+test("CR-05: a room that was left by this page is silent, and the music returns with the seat", () => {
+    const state = { code: "627248", status: "active", phase: "play", players: {} };
+    const after = (from, type, payload = {}) => reduce(from, { type, payload, at: 1 });
+    const plays = after(after(initialState({ mySide: "host" }), "connection", { status: "online" }), "room:state", state);
+    const replaced = after(plays, "seat:replaced");
+
+    assert.equal(musicPlays(plays), true);
+    assert.deepEqual([replaced, after(plays, "room:closed", { code: "server_restart" }), after(plays, "connection", { status: "session_ended" })].map((next) => [next.status, musicPlays(next)]), Array(3).fill(["active", false]));
+    assert.equal(musicPlays(after(replaced, "room:return", { ok: true, youSide: "host", code: "627248", state })), true);
+    assert.equal(musicPlays(after(replaced, "room:return", { ok: true, youSide: "host", code: "627248", state: { ...state, status: "paused", phase: null } })), false);
 });
 
 test("the opening sound waits for the first press", () => {

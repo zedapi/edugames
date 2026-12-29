@@ -178,6 +178,7 @@ return [
             'qr' => 'QR kod',
             'qr_alt' => 'O\'yinga taklif QR kodi',
             'qr_hint' => 'Raqibingiz uni telefon kamerasi bilan skanerlasin.',
+            'qr_failed' => 'QR kod ochilmadi. Raqibingizga o\'yin kodini ayting.',
             'close' => 'Yopish',
             'leave_app' => 'Taklif yuborish uchun boshqa ilovaga o\'tsangiz ham o\'yin sizni kutadi.',
             'rule' => 'To\'g\'ri javob arqonni tortadi. Xato javobda arqon joyida qoladi va biroz kutasiz.',

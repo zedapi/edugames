@@ -114,6 +114,29 @@ test("a refused microphone and a browser without one are named", async () => {
     assert.deepEqual(none.log, []);
 });
 
+test("CR-01: the switch pressed again before the permission comes leaves no live track, and voice can start anew", async () => {
+    const grants = [];
+    const view = setup({ microphone: () => new Promise((resolve) => grants.push(resolve)) });
+    view.voice.roomChanged(room());
+    const first = view.voice.toggle();
+    await flush();
+    assert.equal(view.voice.state().status, "busy");
+    await view.voice.toggle();
+    assert.equal(view.voice.state().status, "off");
+    grants[0]();
+    await first;
+    assert.deepEqual([view.track.stopped, view.voice.state().enabled, view.peers.length], [true, false, 0]);
+
+    view.track.stopped = false;
+    const second = view.voice.toggle();
+    await flush();
+    grants[1]();
+    await second;
+    assert.deepEqual([view.track.stopped, view.voice.state().status], [false, "waiting"]);
+    await view.voice.toggle();
+    assert.equal(view.track.stopped, true);
+});
+
 test("a seat that changes while the microphone is being granted turns it off again", async () => {
     let view;
     view = setup({ microphone: async () => view.voice.roomChanged(room({ voiceAllowed: false })) });

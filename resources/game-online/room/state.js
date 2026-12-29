@@ -1,6 +1,7 @@
 const RESULT_DELAY_MS = 900;
 const SIDES = ["host", "guest"];
 const BOUND_TO_MATCH = ["game:answer:self", "game:answer:opponent", "game:tick", "game:ended"];
+const SEAT_GONE = ["room_not_found", "not_in_room", "kicked", "room_finished", "room_full", "match_in_progress"];
 const FORM_REFUSALS = ["name_too_short", "name_not_allowed", "rate_limited", "server_error", "offline", "timeout"];
 
 const noWatched = () => ({ host: null, guest: null, activeSide: "" });
@@ -393,6 +394,16 @@ function applyWatched(state, payload) {
     return { ...state, watched: { ...state.watched, [payload.side]: watchedOf(payload), activeSide: payload.side } };
 }
 
+function applyReturn(state, answer, at) {
+    if (answer.ok) {
+        return applySeat({ ...state, closed: null }, answer, at);
+    }
+    const refusal = refusalOf(answer);
+    return state.replaced && SEAT_GONE.includes(refusal.error_code)
+        ? { ...state, ...noRoom(), mySide: "", replaced: false, entry: "refused", refusal }
+        : { ...state, refusal };
+}
+
 function applyEnding(state, payload, at) {
     const next = changeMatch(state, payload.matchId);
     const scores = {
@@ -457,7 +468,7 @@ function apply(state, type, payload, at) {
         case "seat:replaced":
             return { ...state, replaced: true };
         case "room:return":
-            return payload.ok ? applySeat({ ...state, closed: null }, payload, at) : { ...state, refusal: refusalOf(payload) };
+            return applyReturn(state, payload, at);
         default:
             break;
     }

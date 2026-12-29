@@ -17,3 +17,5 @@ export function storageOf(name) {
         return null;
     }
 }
+
+export const returnRefusal = (answer) => (answer.error_code === "offline" ? { ...answer, error_code: "timeout" } : answer);

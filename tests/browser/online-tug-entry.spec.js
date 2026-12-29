@@ -334,3 +334,49 @@ test('CR-13: entry, setup and room draw and a match is played where the browser 
     expect([...entry.errors, ...host.errors].filter((text) => ! CUT.test(text))).toEqual([]);
     await context.close();
 });
+
+const cut = async (page) => {
+    const away = (route) => route.abort();
+
+    await page.route('**/build/**', away);
+
+    return () => page.unroute('**/build/**', away);
+};
+
+test('CR-11: a scanner that did not load says to type the code, and the next press loads it', async ({ browser }) => {
+    const { page, context, camera, button, dialog, errors } = await scanning(browser);
+    const notice = page.locator('#onlineCodeNotice');
+    const restore = await cut(page);
+
+    await button.click();
+    await expect(notice).toHaveText('Kamera ochilmadi. Kodni yozib kiriting.');
+    await expect(notice).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await restore();
+    await button.click();
+    await expect(dialog).toBeVisible();
+    await expect(notice).toBeHidden();
+    await expect.poll(async () => (await camera()).asked).toBe(1);
+    expect(errors.filter((line) => !line.startsWith('Failed to load resource'))).toEqual([]);
+    await context.close();
+});
+
+test('CR-11: a reader of codes that did not load is asked for again when the scanner is opened anew', async ({ browser }) => {
+    const { page, context, camera, button } = await scanning(browser);
+    const failed = page.locator('[data-scan-state="failed"]');
+
+    await button.click();
+    await expect.poll(async () => (await camera()).asked).toBe(1);
+    const restore = await cut(page);
+    await page.evaluate(() => window.__camera.grant());
+    await expect(failed).toBeVisible();
+    await page.locator('[data-scan-dismiss]').click();
+    await restore();
+
+    await button.click();
+    await expect.poll(async () => (await camera()).asked).toBe(2);
+    await page.evaluate(() => window.__camera.grant());
+    await expect(page.locator('[data-scan-state="starting"]')).toBeHidden();
+    await expect(failed).toBeHidden();
+    await context.close();
+});
