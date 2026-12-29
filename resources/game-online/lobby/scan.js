@@ -1,4 +1,5 @@
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
+import { CODE_PATTERN } from "../shared.js";
 
 const SCAN_EVERY_MS = 200;
 const GAME_PATH = /^\/(?:(?:uz|ru|en|de|es)\/)?(?:games\/online|game\/online|game-online)(?:\/[0-9]{6}|\/invite\/[A-Za-z0-9_-]{8,80})?\/?$/;
@@ -6,7 +7,7 @@ const GAME_PATH = /^\/(?:(?:uz|ru|en|de|es)\/)?(?:games\/online|game\/online|gam
 export function addressFromScan(text, { origin, roomUrl }) {
     const value = String(text || "").trim();
     const digits = value.replace(/[\s-]+/g, "");
-    if (/^[0-9]{6}$/.test(digits)) {
+    if (CODE_PATTERN.test(digits)) {
         return roomUrl(digits);
     }
     try {

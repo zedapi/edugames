@@ -2,9 +2,9 @@ import "./arena/arena.css";
 import "./css/lobby.css";
 import { createOpenRoom } from "./open-room.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
+import { CODE_PATTERN } from "./shared.js";
 
 const BOT_CHOICE_KEY = "edugames:online-tug:opponent";
-const CODE_PATTERN = /^[0-9]{6}$/;
 
 const roomUrlOf = (root) => (code) => root.dataset.roomUrl.replace("__CODE__", encodeURIComponent(code));
 
@@ -27,6 +27,7 @@ async function createEntryConnection(root, code = "") {
         roomCode: () => code,
         onlineTarget: window,
         storage: window.sessionStorage,
+        goToEntry: () => window.location.reload(),
     });
 }
 

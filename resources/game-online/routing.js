@@ -1,6 +1,7 @@
+import { CODE_PATTERN } from "./shared.js";
+
 export const NOTICE_KEY = "online_game_notice";
 
-const CODE_PATTERN = /^[0-9]{6}$/;
 const INVITE_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;
 
 export function readAddress(config = {}) {

@@ -165,7 +165,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
         const room = (status, phase, over = {}) => ({
             code: '627248', mode: 'subject', status, phase, matchId: 'm1', winner: '', finishReason: '', timeLimitSec: limit,
             remainingSec: limit && 162, startsAt: null, endsAt: status === 'active' && phase === 'play' && limit ? Date.now() + 162_000 : null,
-            pausedUntil: null, lead: players.host - players.guest, stepsToWin: 6, rematch: null, subject: { name: setName, language: 'uz' },
+            pausedUntil: null, absenceMs: 45_000, lead: players.host - players.guest, stepsToWin: 6, rematch: null, subject: { name: setName, language: 'uz' },
             players: { host: person('host'), guest: person('guest') }, ...over,
         });
         const { send } = window.game;

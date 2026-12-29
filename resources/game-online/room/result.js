@@ -4,7 +4,8 @@ import { createArena } from "../arena/arena.js";
 import { createResultWindow } from "../../js/lib/result-window.js";
 import { endingOf, playedSeconds, rematchIsOver, rematchOf } from "./ending.js";
 import { rightAnswers } from "./state.js";
-import { clockText, createTicker } from "./timer.js";
+import { clockText } from "../shared.js";
+import { createTicker } from "./timer.js";
 
 const TOO_LATE = ["rematch_expired", "not_in_room", "room_not_found"];
 const PRESS_GUARD_MS = 600;

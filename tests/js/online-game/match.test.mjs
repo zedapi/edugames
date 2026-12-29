@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABSENCE_MS, answerLine, createSpeaker, noticeOf, questionLine } from "../../../resources/game-online/room/messages.js";
+import { answerLine, createSpeaker, noticeOf, questionLine } from "../../../resources/game-online/room/messages.js";
 import { rowsFor, watchUrl } from "../../../resources/game-online/room/settings.js";
 import { canAnswer, initialState, reduce } from "../../../resources/game-online/room/state.js";
 
@@ -132,27 +132,26 @@ const cut = (state, at = 1000) => reduce(state, { type: "connection", payload: {
 const told = (state, now = 1000) => noticeOf(state, { now }).text;
 const seats = (host = {}, guest = {}) => ({ players: { host: seat(host), guest: seat({ name: "Bekzod", ...guest }) } });
 
-test("UI-05: the own lost connection names what it costs, only where it costs something", () => {
-    const running = (over, phase = "play", status = "active") => cut(follow(playing(), ["room:state", room(status, phase, over)]));
+const running = (over = {}, phase = "play", status = "active") =>
+    follow(playing(), ["room:state", room(status, phase, { absenceMs: 45000, ...over })]);
 
-    assert.equal(told(running({})), "lost_soon");
-    assert.equal(told(running({}, "countdown")), "lost_soon");
-    assert.equal(told(running(seats({}, { away: true }), null, "paused")), "lost_soon");
-    assert.equal(told(running(seats({ exhausted: true }))), "");
-    assert.equal(told(running(seats({}, { exhausted: true }))), "");
-    assert.equal(told(running(seats({ exhausted: true }, { exhausted: true }), "tiebreak")), "lost_soon");
-    assert.equal(told(running({ attemptUsed: true }, "tiebreak")), "");
-    assert.equal(told(cut(follow(initialState({ mySide: "host" }), ["room:state", room("ready", null)]))), "");
-    assert.equal(told(cut(follow(initialState(), ["room:state", room("active", "play")]))), "");
+test("UI-05: the own lost connection names what it costs, only while the server says it costs something", () => {
+    assert.equal(told(cut(running())), "lost_soon");
+    assert.equal(told(cut(running({}, null, "paused"))), "lost_soon");
+    assert.equal(told(cut(running({ absenceMs: null }))), "");
+    assert.equal(told(cut(running({ absenceMs: null })), 999999), "");
+    assert.equal(told(cut(running({ absenceMs: undefined }))), "");
+    assert.equal(told(cut(running({ ...seats({ exhausted: true }) }))), "lost_soon");
+    assert.equal(told(cut(follow(initialState({ mySide: "host" }), ["room:state", room("ready", null, { absenceMs: 45000 })]))), "");
 });
 
-test("UI-05: after the time the server waits, the match may be over, counted from the first moment of the loss", () => {
-    const lost = cut(playing(), 1000);
-    const again = reduce(lost, { type: "connection", payload: { status: "connecting" }, at: 30000 });
+test("UI-05: after the time the server gave, the match may be over, counted from the first moment of the loss", () => {
+    const lost = cut(running({ absenceMs: 12000 }), 1000);
+    const again = reduce(lost, { type: "connection", payload: { status: "connecting" }, at: 9000 });
 
-    assert.equal(told(again, 1000 + ABSENCE_MS - 1), "lost_soon");
-    assert.equal(told(again, 1000 + ABSENCE_MS), "lost_long");
-    assert.equal(told(cut(follow(playing(), ["room:state", room("active", "play", seats({ exhausted: true }))])), 1000 + ABSENCE_MS), "lost_long");
+    assert.equal(told(again, 12999), "lost_soon");
+    assert.equal(told(again, 13000), "lost_long");
+    assert.equal(told(cut(running({ absenceMs: 0 })), 1000), "lost_long");
 
     const back = reduce(again, { type: "connection", payload: { status: "online" }, at: 90000 });
     assert.equal(back.lostAt, null);

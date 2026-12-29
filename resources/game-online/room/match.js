@@ -4,13 +4,14 @@ import "../css/score.css";
 import "../css/watch.css";
 import { createArena } from "../arena/arena.js";
 import { createAnswers } from "./answer.js";
-import { ABSENCE_MS, attemptSpent, createSpeaker, noticeOf } from "./messages.js";
+import { attemptSpent, createSpeaker, noticeOf } from "./messages.js";
 import { createQuestion } from "./question.js";
 import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
 import { musicPlays } from "./sound.js";
 import { canAnswer, otherPlayer } from "./state.js";
-import { clockText, createTicker, createTimer } from "./timer.js";
+import { clockText } from "../shared.js";
+import { createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 import { createFollow, missedNow } from "./watch.js";
 
@@ -155,7 +156,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
 
     function watchAbsence() {
         clearTimeout(absenceTimer);
-        const left = state.lostAt && state.mySide ? clock.remaining(state.lostAt + ABSENCE_MS) : 0;
+        const left = state.lostAt && state.absenceMs !== null ? clock.remaining(state.lostAt + state.absenceMs) : 0;
         if (left > 0) {
             absenceTimer = setTimeout(() => api.render(state, state), left);
         }
