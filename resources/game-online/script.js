@@ -1034,6 +1034,8 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
     var feedbackRow =
       getYouSide() === "spectator" ? els.spectatorFeedbackRow : null;
     var addRow = !!feedbackRow && feedbackRow.classList.contains("hidden");
+    var scroller = addRow ? getRoomScroller() : null;
+    if (scroller) scroller.style.overflowAnchor = "none";
     if (addRow) {
       els.spectatorFeedbackTag.textContent = "\u00a0";
       feedbackRow.classList.remove("hidden");
@@ -1046,6 +1048,7 @@ import { fitBroadcastQuestion } from "./broadcast-fit.js";
       els.spectatorFeedbackTag.textContent = "";
       feedbackRow.classList.add("hidden");
     }
+    if (scroller) scroller.style.overflowAnchor = "";
     return size;
   }
 

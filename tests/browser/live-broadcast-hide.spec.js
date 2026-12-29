@@ -41,6 +41,7 @@ const OTHER = {
 const GAPS_MS = [200, 500, 1000];
 const TAP_EVERY_MS = 500;
 const LATE_MS = 150;
+const TURN = { tag: '@turn' };
 
 let home;
 let application;
@@ -171,6 +172,20 @@ async function delayTimers(page) {
         window.setTimeout = (callback, wait = 0, ...rest) => setTimeout(callback, Math.max(wait, late), ...rest);
     }, LATE_MS);
 }
+
+async function watchFirstFrame(page, selector) {
+    await page.evaluate((shown) => {
+        window.shownAt = new Promise((resolve) => {
+            new MutationObserver((changes, observer) => {
+                if (! document.querySelector(shown)) return;
+                observer.disconnect();
+                window.requestAnimationFrame(() => resolve(window.scrollY));
+            }).observe(document.body, { childList: true, subtree: true });
+        });
+    }, selector);
+}
+
+const scrolledIn = (dialog) => dialog.evaluate((element) => Math.max(...[...element.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window')].map((part) => part.scrollTop)));
 
 async function middleOf(button) {
     const { x, y, width, height } = await button.boundingBox();
@@ -342,6 +357,24 @@ test.describe('at 360x370', () => {
     });
 });
 
+test.describe('at 360x440', () => {
+    test.use({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true });
+
+    test('Hide moves a scrolled page in the step in which its buttons change', async ({ page }) => {
+        await openPage(page, HIDE);
+        await page.evaluate(() => window.scrollTo(0, 700));
+        await watchFirstFrame(page, '[wire\\:click*="resume"]');
+        await page.getByRole('button', { name: HIDE }).tap();
+        await expect(page.locator('#live-state-heading')).toBeFocused();
+        await page.waitForTimeout(500);
+
+        const scrolled = await page.evaluate(() => window.scrollY);
+        expect(scrolled).toBeLessThan(700);
+        expect(await page.evaluate(() => window.shownAt)).toBe(scrolled);
+        await showTheGame(page);
+    });
+});
+
 test('a lost connection does not put a carried out command in doubt', async ({ page }) => {
     const alert = page.locator('.admin-live-bar [role="alert"]');
 
@@ -507,15 +540,7 @@ test.describe('in a real match broadcast', () => {
     test('the page has moved to the found match before its button can be pressed', async ({ page }) => {
         changeSession('room_mark=null, room_people=null, room_state=null');
         await openPage(page, HIDE);
-        await page.evaluate(() => {
-            window.shownAt = new Promise((resolve) => {
-                new MutationObserver((changes, observer) => {
-                    if (! document.getElementById('live-found-heading')) return;
-                    observer.disconnect();
-                    window.requestAnimationFrame(() => resolve(window.scrollY));
-                }).observe(document.body, { childList: true, subtree: true });
-            });
-        });
+        await watchFirstFrame(page, '#live-found-heading');
 
         await page.locator('#live-room-pin').fill('123456');
         await page.locator('#live-room-pin').press('Enter');
@@ -895,6 +920,77 @@ const PLAN = {
     champion: 'sage', finalist: 'steady', half: ['swift', 'hasty'], final_second: 500, end_second: 576,
 };
 
+test.describe('dialogs in both engines', TURN, () => {
+    test.describe.configure({ mode: 'default' });
+
+    test('the question before a match goes on air opens at its top on a phone held sideways', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+
+        changeSession(`source='room', hidden=0, room_mark='${MATCH.room}', room_people='${MATCH.people}', room_state='on_air'`);
+        await openPage(page, HIDE);
+        await page.locator('.admin-live-room').tap();
+        await page.getByRole('button', { name: PUT_ON_AIR }).tap();
+        await expect(dialog.getByRole('button', { name: 'Orqaga' })).toBeFocused();
+        await page.waitForTimeout(LATE_MS * 5);
+
+        await expect(dialog.getByText("Shu o'yin efirga chiqsinmi?", { exact: true })).toBeInViewport({ ratio: 1 });
+        expect(await scrolledIn(dialog)).toBe(0);
+        changeSession("source='demo', room_mark=null, room_people=null, room_state=null");
+        await context.close();
+    });
+
+    test('the length chosen before the answer to the kind keeps the focus and is the one that is sent', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 1280, height: 800 } });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const minutes = dialog.locator('select').last();
+
+        hasSwitches = true;
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+        await expect(dialog.getByRole('radio').first()).toBeFocused();
+        await page.route(UPDATES, async (route) => {
+            await page.waitForTimeout(LATE_MS * 5);
+            await route.continue();
+        });
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('ArrowDown');
+        await expect(minutes).toHaveValue('60');
+
+        await expect(minutes.locator('option')).toHaveText([/15 daqiqa/, /30 daqiqa/, /45 daqiqa/]);
+        await expect(minutes).toBeFocused();
+        const shown = await minutes.inputValue();
+        await expect.poll(() => page.evaluate(() => String(window.Livewire.all().map(({ ephemeral }) => ephemeral?.mountedActions?.at(-1)?.data?.minutes).find(Boolean)))).toBe(shown);
+
+        await page.unrouteAll({ behavior: 'wait' });
+        await dialog.getByRole('button', { name: 'Efirni boshlash' }).click();
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        hasSwitches = false;
+        await context.close();
+    });
+});
+
+test('a turn of the wheel right after the start form opened is not undone', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 480 } });
+    const page = await context.newPage();
+    const dialog = page.locator('.fi-modal.fi-modal-open');
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.mouse.move(180, 150);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect.poll(() => dialog.locator(':focus').count(), { intervals: [10] }).toBe(1);
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(LATE_MS * 5);
+    expect(await scrolledIn(dialog)).toBeGreaterThan(0);
+    await context.close();
+});
+
 for (const [width, height] of [[1280, 600], [360, 640]]) {
     test(`the focused field of the start form is not behind its buttons at ${width}x${height}`, async ({ browser }) => {
         const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
@@ -930,6 +1026,82 @@ for (const [width, height] of [[1280, 600], [360, 640]]) {
             }
         }
         await context.close();
+    });
+}
+
+test('a field reached by Tab right after the start form opened stays in view, however late the next frame', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 640 } });
+    const page = await context.newPage();
+    const locale = page.locator('.fi-modal.fi-modal-open select').first();
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.evaluate((late) => {
+        document.addEventListener('focusin', ({ target }) => {
+            if (window.isDialogFocused || ! target.closest('.fi-modal')) return;
+            const { requestAnimationFrame } = window;
+
+            window.requestAnimationFrame = (callback) => window.setTimeout(() => requestAnimationFrame(callback), late);
+            window.isDialogFocused = true;
+        }, true);
+    }, LATE_MS * 5);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect.poll(() => page.evaluate(() => window.isDialogFocused)).toBe(true);
+
+    for (let press = 0; press < 4 && ! await locale.evaluate((field) => field === document.activeElement); press += 1) await page.keyboard.press('Tab');
+    await expect(locale).toBeFocused();
+    await page.waitForTimeout(LATE_MS * 8);
+
+    const { y, height } = await locale.boundingBox();
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y + height).toBeLessThanOrEqual((await page.locator('.fi-modal.fi-modal-open .fi-modal-footer').boundingBox()).y);
+    await context.close();
+});
+
+test('a press in the start form that comes before its first focus is not lost', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 640 } });
+    const page = await context.newPage();
+    const kind = page.locator('.fi-modal.fi-modal-open').getByText(TOURNAMENT, { exact: true });
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.evaluate((late) => {
+        const { setTimeout } = window;
+
+        document.addEventListener('x-modal-opened', () => {
+            window.setTimeout = (callback, wait = 0, ...rest) => setTimeout(callback, Math.max(wait, late), ...rest);
+        });
+    }, LATE_MS * 20);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect(kind).toBeVisible();
+    await page.waitForTimeout(500);
+    await kind.evaluate((text) => text.scrollIntoView({ block: 'start' }));
+    await expect(page.locator('.fi-modal.fi-modal-open :focus')).toHaveCount(0);
+    await page.mouse.move(...await middleOf(kind));
+    await page.mouse.down();
+    await page.waitForTimeout(LATE_MS);
+    await page.mouse.up();
+    await expect(page.getByRole('radio', { name: TOURNAMENT })).toBeChecked();
+    await context.close();
+});
+
+for (const [kind, situation] of [["Haqiqiy o'yin", '#live-match-state'], [TOURNAMENT, '#live-show-state'], ["Botlar o'yini", '#live-state-heading']]) {
+    test(`the focus goes to the situation after the start, ${kind}`, async ({ page }) => {
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const start = dialog.getByRole('button', { name: 'Efirni boshlash' });
+
+        hasSwitches = true;
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+        await dialog.getByText(kind, { exact: true }).click();
+        await expect(start).toBeEnabled();
+        await delayTimers(page);
+        await start.press('Enter');
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        await page.waitForTimeout(LATE_MS * 5);
+        await expect(page.locator(situation)).toBeFocused();
+        hasSwitches = false;
     });
 }
 
