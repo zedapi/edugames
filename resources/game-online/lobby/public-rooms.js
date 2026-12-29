@@ -11,6 +11,7 @@ export function createPublicRooms({ section, connection, roomUrl }) {
     const rooms = new Map();
     let cursor = "";
     let total = 0;
+    let run = 0;
 
     const filters = () => Object.fromEntries(selects.map((select) => [select.dataset.publicFilter, select.value]));
     const filtered = () => selects.some((select) => select.value !== "");
@@ -63,10 +64,15 @@ export function createPublicRooms({ section, connection, roomUrl }) {
     }
 
     async function load() {
+        run += 1;
+        const own = run;
         rooms.clear();
         cursor = "";
         say("loading");
         const answer = await connection.request("lobby:subscribe", { filters: filters() });
+        if (own !== run) {
+            return;
+        }
         if (answer.ok) {
             take(answer);
         } else {
@@ -76,8 +82,9 @@ export function createPublicRooms({ section, connection, roomUrl }) {
 
     selects.forEach((select) => select.addEventListener("change", load));
     more.addEventListener("click", async () => {
+        const own = run;
         const answer = await connection.request("lobby:page", { filters: filters(), cursor });
-        if (answer.ok) {
+        if (answer.ok && own === run) {
             take(answer);
         }
     });
