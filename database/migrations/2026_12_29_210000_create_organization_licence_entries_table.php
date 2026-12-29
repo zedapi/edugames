@@ -21,6 +21,7 @@ return new class extends Migration
             $table->unsignedBigInteger('organization_invoice_id')->nullable();
             $table->unsignedBigInteger('granted_by_admin_id')->nullable();
             $table->string('grant_key', 64)->nullable();
+            $table->string('received_via', 16)->nullable();
             $table->unsignedSmallInteger('seats');
             $table->unsignedSmallInteger('months')->nullable();
             $table->unsignedBigInteger('unit_price_minor')->default(0);

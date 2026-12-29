@@ -14,6 +14,7 @@ class ViewOrganization extends ViewRecord
     {
         return [
             OrganizationResource::grantLicenceAction(),
+            OrganizationResource::enterPaymentAction(),
             OrganizationResource::toggleSuspensionAction(),
             EditAction::make()->icon('heroicon-o-pencil-square'),
         ];

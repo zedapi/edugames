@@ -11,6 +11,7 @@ use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\ReceivedMoney;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -169,6 +170,14 @@ function moneyAct(string $name): Closure
             return fn () => $invoices->markPaid($invoice, $staff, 'MT-940');
         })(),
         'grant' => fn () => $licences->grantByAdmin($school, $plan, 6, 12, $staff, 'window'),
+        'grant paid off the site' => fn () => $licences->grantByAdmin($school, $plan, 6, 12, $staff, 'window', ReceivedMoney::entered(1000, 'cash', now()->toDateString(), null)),
+        'enter money for a licence' => (function () use ($licences, $licence, $school, $staff): Closure {
+            $licence->forceFill(['granted_by_admin_id' => $staff->getKey()])->save();
+            test()->artisan('organizations:record-licence-entries', ['--write' => true])->run();
+            $entry = $licence->entries()->sole();
+
+            return fn () => $licences->enterPaymentFor($school, $entry->getKey(), ReceivedMoney::entered(1000, 'cash', now()->toDateString(), null), $staff);
+        })(),
         'grant after the end' => (function () use ($licences, $licence, $school, $plan, $staff): Closure {
             $licences->expire(OrganizationTestSupport::runOut($licence));
 
@@ -256,6 +265,8 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['pay what must be held', 'payment order school licence rows'],
     ['confirm a bank transfer', 'invoice school licence rows invitations members subscriptions'],
     ['grant', 'school licence rows invitations members subscriptions'],
+    ['grant paid off the site', 'school licence rows invitations members subscriptions'],
+    ['enter money for a licence', 'school licence rows'],
     ['grant after the end', 'school licence rows invitations members users subscriptions'],
     ['end by the job', 'school licence rows invitations members users subscriptions'],
     ['begin the next year by the job', 'school licence rows invitations members subscriptions'],

@@ -3,10 +3,13 @@
 namespace App\Services\Organizations;
 
 use App\Enums\OrganizationSubscriptionStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Organization;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationSubscription;
+use App\Models\Payment;
 use App\Models\Plan;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use WeakMap;
@@ -85,13 +88,65 @@ class OrganizationLicenceLedger
         );
     }
 
-    public function adopt(OrganizationSubscription $locked): ?OrganizationLicenceEntry
+    /**
+     * `$returned` is a payment being refunded by the caller: its row is written with it, so
+     * the refund finds what to take back.
+     */
+    public function adopt(OrganizationSubscription $locked, ?Payment $returned = null): ?OrganizationLicenceEntry
     {
-        $uncovered = $this->applied($locked)->first(fn (OrganizationLicenceEntry $entry): bool => ! $entry->exists);
-        $uncovered?->save();
+        $uncovered = $this->unwritten($locked);
+
+        if ($uncovered !== null) {
+            $uncovered->payment_id = $this->paymentOfGrant($locked, $uncovered, $returned)?->getKey();
+            $uncovered->save();
+        }
+
         $locked->unsetRelation('entries');
 
         return $uncovered;
+    }
+
+    public function unwritten(OrganizationSubscription $licence): ?OrganizationLicenceEntry
+    {
+        return $this->applied($licence)->first(fn (OrganizationLicenceEntry $entry): bool => ! $entry->exists);
+    }
+
+    /**
+     * Money entered by hand for a licence before it had rows, and held by no row yet.
+     *
+     * @return Collection<int, Payment>
+     */
+    public function paymentsWithoutRow(OrganizationSubscription $licence, ?Payment $returned = null): Collection
+    {
+        return Payment::query()
+            ->where('organization_subscription_id', $licence->getKey())
+            ->where('note', Payment::LICENCE_GRANT_NOTE_PREFIX.$licence->getKey())
+            ->where(fn (Builder $payments) => $payments
+                ->where('status', PaymentStatus::Paid->value)
+                ->when($returned !== null, fn (Builder $either) => $either->orWhere('id', $returned?->getKey())))
+            ->whereDoesntHave('licenceEntries')
+            ->orderBy('id')
+            ->get()
+            ->toBase();
+    }
+
+    /**
+     * The one payment of the first period our staff gave. Two of them, or more money than
+     * the row costs, is for a person to look at, so none is taken.
+     */
+    public function paymentOfGrant(OrganizationSubscription $licence, OrganizationLicenceEntry $first, ?Payment $returned = null): ?Payment
+    {
+        if ($first->granted_by_admin_id === null
+            || $licence->entries()->where('status', '!=', OrganizationLicenceEntry::STATUS_DEFERRED)->exists()) {
+            return null;
+        }
+
+        $payments = $this->paymentsWithoutRow($licence, $returned);
+        $payment = $payments->first();
+
+        return $payments->count() === 1 && (int) $payment?->amount_minor <= $first->priceMinor($licence->plan?->duration_months)
+            ? $payment
+            : null;
     }
 
     /**

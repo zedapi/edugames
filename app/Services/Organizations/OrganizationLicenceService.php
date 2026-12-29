@@ -18,15 +18,18 @@ use App\Models\PaymentIntent;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogService;
 use App\Services\Billing\PaymentReceiptService;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class OrganizationLicenceService
@@ -53,6 +56,8 @@ class OrganizationLicenceService
         private readonly OrganizationAuditService $audit,
         private readonly OrganizationLicenceLedger $ledger,
         private readonly SeatCapacityService $capacity,
+        private readonly LicencePaymentWriter $payments,
+        private readonly AdminAuditLogService $adminAudit,
     ) {}
 
     /**
@@ -111,14 +116,28 @@ class OrganizationLicenceService
      * Admin-granted licence, for a school that arranged the deal off-platform. The
      * price is still quoted from the ladder so the seat total the admin sees is the
      * one the invoice would have charged, and the grant is attributed for audit. The
-     * same grant number gives nothing a second time.
+     * same grant number gives nothing a second time, which `$repeated` tells the caller.
+     * Money taken for it outside the site is written with it or not at all.
      */
-    public function grantByAdmin(Organization $organization, Plan $plan, int $seats, ?int $durationMonths, User $admin, ?string $grantKey = null): OrganizationSubscription
-    {
+    public function grantByAdmin(
+        Organization $organization,
+        Plan $plan,
+        int $seats,
+        ?int $durationMonths,
+        User $admin,
+        ?string $grantKey = null,
+        ?ReceivedMoney $received = null,
+        bool &$repeated = false,
+    ): OrganizationSubscription {
+        if ($received !== null) {
+            Gate::forUser($admin)->authorize('enterLicencePayment', $organization);
+        }
+
         $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
         $quote['duration_months'] = $durationMonths ?: (int) $plan->duration_months;
 
-        return DB::transaction(function () use ($organization, $plan, $quote, $admin, $grantKey): OrganizationSubscription {
+        return DB::transaction(function () use ($organization, $plan, $quote, $admin, $grantKey, $received, &$repeated): OrganizationSubscription {
+            $repeated = false;
             Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
 
             $granted = $grantKey === null
@@ -126,16 +145,145 @@ class OrganizationLicenceService
                 : OrganizationLicenceEntry::query()->where('grant_key', $grantKey)->first()?->licence;
 
             if ($granted instanceof OrganizationSubscription) {
+                $repeated = true;
+
                 return $granted;
             }
 
             $locked = $this->lock($this->createPending($organization, $plan, $quote, 'admin'));
 
-            return $this->applyPeriod(
+            $licence = $this->applyPeriod(
                 $locked,
                 LicenceOrder::period($quote, (int) $plan->duration_months, (int) $admin->getKey(), $grantKey),
             );
+
+            if ($received !== null) {
+                $entry = $this->givenWithoutPayment($licence)->latest('id')->firstOrFail();
+                $this->enterPayment($licence, $entry, $received, $admin, (int) $plan->duration_months);
+            }
+
+            return $licence;
         }, 3);
+    }
+
+    /**
+     * What the window of a grant may take at most: the price of the months it gives.
+     */
+    public function grantPriceMinor(Plan $plan, int $seats, int $months): int
+    {
+        $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
+
+        return (new OrganizationLicenceEntry([
+            'total_price_minor' => $quote['total_gross_minor'],
+            'months' => $months,
+        ]))->priceMinor((int) $plan->duration_months);
+    }
+
+    /**
+     * Rows of a running licence money can still be entered for.
+     *
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    public function entriesWithoutPayment(Organization $organization): Collection
+    {
+        $licence = $organization->currentLicence();
+
+        return $licence?->isUsable() === true
+            ? $this->givenWithoutPayment($licence)->with('licence.plan')->orderBy('starts_at')->orderBy('id')->get()->toBase()
+            : collect();
+    }
+
+    /**
+     * Money that already stands beside the first period, and could not be attached to its
+     * row, keeps that row closed to a second payment.
+     *
+     * @return Builder<OrganizationLicenceEntry>
+     */
+    private function givenWithoutPayment(OrganizationSubscription $licence): Builder
+    {
+        return OrganizationLicenceEntry::query()
+            ->givenWithoutPayment()
+            ->where('organization_subscription_id', $licence->getKey())
+            ->when($this->ledger->paymentsWithoutRow($licence)->isNotEmpty(), fn (Builder $entries) => $entries
+                ->where(fn (Builder $later) => $later
+                    ->whereNull('reason')
+                    ->orWhere('reason', '!=', OrganizationLicenceEntry::REASON_ADOPTED)));
+    }
+
+    /**
+     * Enters money taken outside the site for a licence that is already on: no seat, no
+     * date and no status moves. Null when the row already carries a payment.
+     */
+    public function enterPaymentFor(Organization $organization, int $entryId, ReceivedMoney $received, User $admin): ?Payment
+    {
+        Gate::forUser($admin)->authorize('enterLicencePayment', $organization);
+
+        return DB::transaction(function () use ($organization, $entryId, $received, $admin): ?Payment {
+            [, $licence] = $this->capacity->lockSchoolAndLicence((int) $organization->getKey());
+            $entry = $licence?->isUsable() === true
+                ? OrganizationLicenceEntry::query()
+                    ->where('organization_subscription_id', $licence->getKey())
+                    ->whereKey($entryId)
+                    ->lockForUpdate()
+                    ->first()
+                : null;
+
+            if ($entry?->payment?->isEnteredByHand() === true) {
+                return null;
+            }
+
+            if ($licence === null || $entry === null || ! $this->givenWithoutPayment($licence)->whereKey($entry->getKey())->exists()) {
+                throw ValidationException::withMessages(['entry_id' => __('admin.organizations.received_entry_unavailable')]);
+            }
+
+            return $this->enterPayment($licence, $entry, $received, $admin, (int) $licence->plan?->duration_months);
+        }, 3);
+    }
+
+    private function enterPayment(
+        OrganizationSubscription $locked,
+        OrganizationLicenceEntry $entry,
+        ReceivedMoney $received,
+        User $admin,
+        int $planMonths,
+    ): Payment {
+        $received->assertFits($locked, $entry, $entry->priceMinor($planMonths));
+
+        $organization = Organization::query()->with('owner')->findOrFail($locked->organization_id);
+        $key = Payment::LICENCE_ENTRY_NOTE_PREFIX.$entry->getKey();
+        $payment = $this->payments->write(
+            $locked,
+            $organization,
+            $key,
+            $key.'|'.$received->reference,
+            (int) $entry->seats,
+            $received->amountMinor,
+            (string) $locked->currency,
+            $received->receivedAt,
+        );
+
+        $entry->forceFill(['payment_id' => $payment?->getKey(), 'received_via' => $received->via])->save();
+
+        $this->adminAudit->record(
+            $admin,
+            $organization->owner,
+            'payment.entered_by_hand',
+            __('admin.audit.summaries.payment_entered_by_hand'),
+            after: [
+                'organization_id' => (int) $organization->getKey(),
+                'licence_id' => (int) $locked->getKey(),
+                'licence_entry_id' => (int) $entry->getKey(),
+                'payment_id' => $payment?->displayReference(),
+                'payment_amount_minor' => $received->amountMinor,
+                'received_on' => $received->receivedAt->copy()->setTimezone(ReceivedMoney::TIMEZONE)->toDateString(),
+                'received_via' => $received->via,
+            ],
+        );
+        $this->audit->record($organization, 'licence.payment_entered', (int) $admin->getKey(), null, [
+            'licence_id' => (int) $locked->getKey(),
+        ]);
+
+        return $payment;
     }
 
     /**
@@ -691,6 +839,10 @@ class OrganizationLicenceService
         }
 
         $licence = $this->lock($licence);
+
+        if ($payment->isEnteredByHand()) {
+            $this->ledger->adopt($licence, $payment);
+        }
 
         $entries = OrganizationLicenceEntry::query()
             ->where('payment_id', $payment->getKey())

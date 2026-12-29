@@ -10,7 +10,6 @@ use App\Models\OrganizationAuditLog;
 use App\Models\OrganizationInvoice;
 use App\Models\OrganizationSubscription;
 use App\Models\Payment;
-use App\Models\PaymentProvider;
 use App\Models\User;
 use App\Support\Localization;
 use App\Support\Money;
@@ -26,7 +25,7 @@ class OrganizationInvoiceService
 {
     public const DOCUMENTS = ['contract', 'invoice', 'act'];
 
-    public const PROVIDER_CODE = 'bank_transfer';
+    public const PROVIDER_CODE = LicencePaymentWriter::PROVIDER_CODE;
 
     public const OVERDUE_ACTION = 'invoice.overdue';
 
@@ -38,6 +37,7 @@ class OrganizationInvoiceService
         private readonly OrganizationNotificationService $notifications,
         private readonly OrganizationInvoiceAvailability $availability,
         private readonly SeatCapacityService $capacity,
+        private readonly LicencePaymentWriter $payments,
     ) {}
 
     /**
@@ -412,44 +412,15 @@ class OrganizationInvoiceService
 
     private function recordPayment(OrganizationInvoice $invoice, OrganizationSubscription $licence): ?Payment
     {
-        $existing = Payment::query()
-            ->where('organization_subscription_id', $licence->getKey())
-            ->where('note', $this->paymentNote($invoice))
-            ->first();
-
-        if ($existing instanceof Payment) {
-            return $existing;
-        }
-
-        $organization = $invoice->organization ?: Organization::query()->find($invoice->organization_id);
-
-        if (! $organization instanceof Organization) {
-            return null;
-        }
-
-        // `billing:open-rail` is the one writer that opens a rail; a lazily created row stays
-        // closed like every other, since `is_active` alone renders a checkout card.
-        $provider = PaymentProvider::query()->firstOrCreate(
-            ['code' => self::PROVIDER_CODE],
-            ['name' => 'Bank Transfer', 'is_active' => false],
+        return $this->payments->write(
+            $licence,
+            $invoice->organization ?: Organization::query()->find($invoice->organization_id),
+            $this->paymentNote($invoice),
+            $invoice->number.'|'.$invoice->payment_reference,
+            (int) $invoice->seats,
+            (int) $invoice->total_minor,
+            (string) $invoice->currency,
         );
-
-        return Payment::query()->create([
-            'public_id' => (string) Str::ulid(),
-            'user_id' => $organization->owner_user_id,
-            'plan_id' => $licence->plan_id,
-            'organization_subscription_id' => $licence->getKey(),
-            'seats' => (int) $invoice->seats,
-            'provider_id' => $provider->getKey(),
-            'amount_minor' => (int) $invoice->total_minor,
-            'currency' => (string) $invoice->currency,
-            'status' => 'paid',
-            // A bank transfer is real revenue, unlike the zero-amount admin grants
-            // is_synthetic was introduced for.
-            'is_synthetic' => false,
-            'external_transaction_id' => mb_substr($invoice->number.'|'.$invoice->payment_reference, 0, 255),
-            'note' => $this->paymentNote($invoice),
-        ]);
     }
 
     private function paymentNote(OrganizationInvoice $invoice): string
@@ -458,16 +429,18 @@ class OrganizationInvoiceService
     }
 
     /**
-     * The stored transaction id is unique per provider, so it opens with the invoice number;
-     * a person reads the bank reference alone.
+     * The stored transaction id is unique per provider, so it opens with the invoice number
+     * or with the row of the licence; a person reads the bank reference alone.
      */
     public static function typedReference(Payment $payment): string
     {
         $reference = (string) $payment->external_transaction_id;
         $note = (string) $payment->note;
 
-        return str_starts_with($note, self::PAYMENT_NOTE_PREFIX)
-            ? Str::chopStart($reference, substr($note, strlen(self::PAYMENT_NOTE_PREFIX)).'|')
-            : $reference;
+        return match (true) {
+            str_starts_with($note, self::PAYMENT_NOTE_PREFIX) => Str::chopStart($reference, substr($note, strlen(self::PAYMENT_NOTE_PREFIX)).'|'),
+            $payment->isEnteredByHand() => Str::after($reference, '|'),
+            default => $reference,
+        };
     }
 }

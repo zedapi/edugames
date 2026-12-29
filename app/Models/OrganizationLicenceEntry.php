@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $organization_invoice_id
  * @property int|null $granted_by_admin_id
  * @property string|null $grant_key
+ * @property string|null $received_via
  * @property int $seats
  * @property int|null $months
  * @property int $unit_price_minor
@@ -61,6 +62,7 @@ class OrganizationLicenceEntry extends Model
         'organization_invoice_id',
         'granted_by_admin_id',
         'grant_key',
+        'received_via',
         'seats',
         'months',
         'unit_price_minor',
@@ -107,6 +109,29 @@ class OrganizationLicenceEntry extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(OrganizationInvoice::class, 'organization_invoice_id');
+    }
+
+    /**
+     * Periods our staff gave and nobody paid for on the site: money taken elsewhere can
+     * still be entered for them.
+     *
+     * @param  Builder<OrganizationLicenceEntry>  $query
+     */
+    public function scopeGivenWithoutPayment(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('kind'), self::KIND_PERIOD)
+            ->where($query->qualifyColumn('status'), self::STATUS_APPLIED)
+            ->whereNotNull($query->qualifyColumn('granted_by_admin_id'))
+            ->whereNull($query->qualifyColumn('payment_id'))
+            ->whereNull($query->qualifyColumn('organization_invoice_id'));
+    }
+
+    /**
+     * The stored price is the price of one plan period, whatever the row's own length.
+     */
+    public function priceMinor(?int $planMonths): int
+    {
+        return intdiv((int) $this->total_price_minor * max(1, (int) $this->months), max(1, (int) ($planMonths ?: $this->months)));
     }
 
     /**

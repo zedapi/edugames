@@ -2,6 +2,13 @@
 
 namespace App\Filament\Resources\Organizations;
 
+use Illuminate\Validation\ValidationException;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\DatePicker;
+use Closure;
+use App\Support\Money;
+use App\Services\Organizations\ReceivedMoney;
+use App\Models\OrganizationLicenceEntry;
 use App\Enums\OrganizationSubscriptionStatus;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Filament\Resources\Organizations\Pages\CreateOrganization;
@@ -174,6 +181,7 @@ class OrganizationResource extends Resource
                         'min' => self::seatBand($get('plan_id'))[0],
                         'max' => self::seatBand($get('plan_id'))[1],
                     ]))
+                    ->live(onBlur: true)
                     ->required(),
                 TextInput::make('duration_months')
                     ->label(__('admin.fields.duration_months'))
@@ -190,15 +198,18 @@ class OrganizationResource extends Resource
                     ->accepted(),
                 Hidden::make('grant_key')
                     ->default(fn (): string => (string) Str::uuid()),
+                ...self::receivedMoneyFields(fn (Get $get): ?int => self::grantPrice($get)),
             ])
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
-            ->action(function (Organization $record, array $data): void {
+            ->action(function (Organization $record, array $data, Action $action): void {
                 $admin = Auth::user();
                 $plan = Plan::query()->find($data['plan_id']);
 
                 if (! $admin instanceof User || ! $plan instanceof Plan) {
                     return;
                 }
+
+                $repeated = false;
 
                 try {
                     app(OrganizationLicenceService::class)->grantByAdmin(
@@ -208,7 +219,13 @@ class OrganizationResource extends Resource
                         (int) $data['duration_months'],
                         $admin,
                         filled($data['grant_key'] ?? null) ? mb_substr((string) $data['grant_key'], 0, 64) : null,
+                        self::receivedMoney($data),
+                        $repeated,
                     );
+                } catch (ValidationException $exception) {
+                    self::refuse($action, __('admin.organizations.licence_not_granted'), $exception);
+
+                    return;
                 } catch (SeatConflictException $exception) {
                     Notification::make()
                         ->danger()
@@ -219,11 +236,163 @@ class OrganizationResource extends Resource
                     return;
                 }
 
-                Notification::make()
-                    ->success()
-                    ->title(__('admin.organizations.licence_granted'))
-                    ->send();
+                $repeated
+                    ? Notification::make()->warning()->title(__('admin.organizations.licence_already_granted'))->send()
+                    : Notification::make()->success()->title(__('admin.organizations.licence_granted'))->send();
             });
+    }
+
+    /**
+     * Money taken outside the site for a licence that is already on. Offered only while a
+     * period given by our staff carries no payment.
+     */
+    public static function enterPaymentAction(): Action
+    {
+        return Action::make('enterPayment')
+            ->label(__('admin.organizations.enter_payment'))
+            ->icon('heroicon-o-banknotes')
+            ->requiresConfirmation()
+            ->modalHeading(__('admin.organizations.enter_payment_heading'))
+            ->modalDescription(__('admin.organizations.enter_payment_description'))
+            ->authorize(fn (Organization $record): bool => Auth::user()?->can('enterLicencePayment', $record) === true)
+            ->visible(fn (Organization $record): bool => app(OrganizationLicenceService::class)->entriesWithoutPayment($record)->isNotEmpty())
+            ->schema([
+                Select::make('entry_id')
+                    ->label(__('admin.organizations.received_entry'))
+                    ->options(fn (Organization $record): array => app(OrganizationLicenceService::class)->entriesWithoutPayment($record)
+                        ->mapWithKeys(fn (OrganizationLicenceEntry $entry): array => [
+                            (int) $entry->getKey() => __('admin.organizations.received_entry_option', [
+                                'seats' => $entry->seats,
+                                'from' => $entry->starts_at?->format('d.m.Y') ?? '—',
+                                'until' => $entry->ends_at?->format('d.m.Y') ?? '—',
+                            ]),
+                        ])->all())
+                    ->default(function (Organization $record): ?int {
+                        $entries = app(OrganizationLicenceService::class)->entriesWithoutPayment($record);
+
+                        return $entries->count() === 1 ? (int) $entries->firstOrFail()->getKey() : null;
+                    })
+                    ->required()
+                    ->live()
+                    ->native(false),
+                ...self::receivedMoneyFields(function (Organization $record, Get $get): ?int {
+                    $entry = app(OrganizationLicenceService::class)->entriesWithoutPayment($record)
+                        ->first(fn (OrganizationLicenceEntry $entry): bool => (int) $entry->getKey() === (int) $get('entry_id'));
+
+                    return $entry?->priceMinor($entry->licence?->plan?->duration_months);
+                }),
+            ])
+            ->action(function (Organization $record, array $data, Action $action): void {
+                $admin = Auth::user();
+
+                if (! $admin instanceof User) {
+                    return;
+                }
+
+                try {
+                    $received = self::receivedMoney($data);
+
+                    if ($received === null) {
+                        Notification::make()->warning()->title(__('admin.organizations.received_sum_empty'))->send();
+
+                        return;
+                    }
+
+                    $payment = app(OrganizationLicenceService::class)->enterPaymentFor($record, (int) $data['entry_id'], $received, $admin);
+                } catch (ValidationException $exception) {
+                    self::refuse($action, __('admin.organizations.payment_not_entered'), $exception);
+
+                    return;
+                }
+
+                $payment === null
+                    ? Notification::make()->warning()->title(__('admin.organizations.payment_already_entered'))->send()
+                    : Notification::make()->success()->title(__('admin.organizations.payment_entered'))->send();
+            });
+    }
+
+    /**
+     * @param  Closure(mixed...): (int|null)  $priceMinor
+     * @return array<int, Section>
+     */
+    private static function receivedMoneyFields(Closure $priceMinor): array
+    {
+        return [
+            Section::make(__('admin.organizations.received_heading'))
+                ->visible(fn (Organization $record): bool => Auth::user()?->can('enterLicencePayment', $record) === true)
+                ->schema([
+                    TextInput::make('received_sum')
+                        ->label(__('admin.organizations.received_sum'))
+                        ->suffix(__('pricing.currency_label'))
+                        ->numeric()
+                        ->minValue(0)
+                        ->step('1')
+                        ->live(onBlur: true)
+                        ->helperText(function (TextInput $component) use ($priceMinor): string {
+                            $price = $component->evaluate($priceMinor);
+
+                            return $price === null
+                                ? __('admin.organizations.received_sum_help_unknown')
+                                : __('admin.organizations.received_sum_help', ['max' => Money::formatLocalized($price)]);
+                        }),
+                    Select::make('received_via')
+                        ->label(__('admin.organizations.received_via'))
+                        ->options([
+                            ReceivedMoney::VIA_BANK => __('admin.organizations.received_via_bank'),
+                            ReceivedMoney::VIA_CASH => __('admin.organizations.received_via_cash'),
+                        ])
+                        ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0)
+                        ->required()
+                        ->live()
+                        ->native(false),
+                    DatePicker::make('received_on')
+                        ->label(__('admin.organizations.received_on'))
+                        ->helperText(__('admin.organizations.received_on_help'))
+                        ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0)
+                        ->maxDate(fn (): string => now(ReceivedMoney::TIMEZONE)->toDateString())
+                        ->required()
+                        ->native(false),
+                    TextInput::make('received_reference')
+                        ->label(__('admin.organizations.received_reference'))
+                        ->helperText(__('admin.organizations.received_reference_help'))
+                        ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0 && $get('received_via') === ReceivedMoney::VIA_BANK)
+                        ->maxLength(ReceivedMoney::REFERENCE_MAX_LENGTH),
+                ]),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function receivedMoney(array $data): ?ReceivedMoney
+    {
+        return ReceivedMoney::entered(
+            $data['received_sum'] ?? null,
+            $data['received_via'] ?? null,
+            $data['received_on'] ?? null,
+            $data['received_reference'] ?? null,
+        );
+    }
+
+    private static function grantPrice(Get $get): ?int
+    {
+        $plan = Plan::query()->find($get('plan_id'));
+        [$min, $max] = self::seatBand($get('plan_id'));
+        $seats = (int) $get('seats');
+
+        return ! $plan instanceof Plan || $seats < $min || $seats > $max || (int) $get('duration_months') < 1
+            ? null
+            : app(OrganizationLicenceService::class)->grantPriceMinor($plan, $seats, (int) $get('duration_months'));
+    }
+
+    private static function refuse(Action $action, string $title, ValidationException $exception): void
+    {
+        Notification::make()
+            ->danger()
+            ->title($title)
+            ->body((string) collect($exception->errors())->flatten()->first())
+            ->send();
+        $action->halt();
     }
 
     public static function seatsOf(OrganizationSubscription $licence): string

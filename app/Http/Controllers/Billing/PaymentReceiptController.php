@@ -19,7 +19,7 @@ class PaymentReceiptController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
 
-        abort_unless($record->status === PaymentStatus::Paid, 404);
+        abort_unless($record->status === PaymentStatus::Paid && ! $record->isEnteredByHand(), 404);
 
         $receipt = $receipts->generate($record);
 

@@ -327,6 +327,47 @@ class PaymentsTable
 
                         ($refund->status === RefundGatewayResult::REFUNDED ? $notification->success() : $notification->warning())->send();
                     }),
+                Action::make('settle_licence_refund')
+                    ->label(__('admin.refund_requests.settle'))
+                    ->icon('heroicon-o-banknotes')
+                    ->color('warning')
+                    ->authorize(fn (Payment $record): bool => Gate::allows('refund', $record))
+                    ->visible(fn (Payment $record): bool => self::settleableLicenceRefund($record) instanceof PaymentTransaction)
+                    ->requiresConfirmation()
+                    ->modalHeading(__('admin.refund_requests.settle_heading'))
+                    ->modalDescription(__('admin.payments.settle_licence_refund_description'))
+                    ->modalSubmitActionLabel(__('admin.refund_requests.settle'))
+                    ->modalCancelActionLabel(__('admin.actions.cancel'))
+                    ->form([
+                        TextInput::make('reference')
+                            ->label(__('admin.refund_requests.settle_reference'))
+                            ->helperText(__('admin.refund_requests.settle_reference_help'))
+                            ->required()
+                            ->maxLength(191),
+                    ])
+                    ->action(function (Payment $record, array $data): void {
+                        $refund = self::settleableLicenceRefund($record);
+
+                        if (! $refund instanceof PaymentTransaction) {
+                            Notification::make()->danger()->title(__('admin.payments.errors.refund_not_pending_review'))->send();
+
+                            return;
+                        }
+
+                        try {
+                            app(RefundService::class)->settleManually($refund, (string) ($data['reference'] ?? ''));
+                        } catch (ValidationException $exception) {
+                            Notification::make()->danger()->title((string) collect($exception->errors())->flatten()->first())->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('admin.refund_requests.settled_title'))
+                            ->body(__('admin.payments.licence_refund_settled_body'))
+                            ->send();
+                    }),
                 Action::make('confirm_stale_refund')
                     ->label(__('admin.actions.confirm_stale_refund'))
                     ->icon('heroicon-o-check-badge')
@@ -510,6 +551,19 @@ class PaymentsTable
         return $refund instanceof PaymentTransaction && data_get($refund->payload, 'stale_processing') === null
             ? $refund
             : null;
+    }
+
+    /**
+     * A school's payment by bank or by hand has no provider to return it and no refund
+     * request to be settled from, so the hand transfer is recorded here.
+     */
+    private static function settleableLicenceRefund(Payment $payment): ?PaymentTransaction
+    {
+        if ($payment->organization_subscription_id === null || $payment->provider?->code !== OrganizationInvoiceService::PROVIDER_CODE) {
+            return null;
+        }
+
+        return self::staleRefund($payment) instanceof PaymentTransaction ? null : self::pendingRefund($payment);
     }
 
     private static function abandonableRefund(Payment $payment): ?PaymentTransaction
