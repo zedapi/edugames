@@ -292,7 +292,7 @@ const withVoice = async (page) => {
     await page.addInitScript(() => {
         window.tracks = [];
         window.grant = () => {};
-        navigator.mediaDevices.getUserMedia = async () => {
+        MediaDevices.prototype.getUserMedia = async () => {
             if (window.askFirst) {
                 await new Promise((resolve) => {
                     window.grant = resolve;
