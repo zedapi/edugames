@@ -33,6 +33,7 @@ test.describe('our pictures in the builder', () => {
         await expect(page.locator('[data-picture-dialog] [role="tab"][aria-selected="true"]')).toBeFocused();
         await page.keyboard.press('ArrowRight');
         await expect(page.locator('[data-picture-dialog] [data-tab-key="seasons"]')).toBeFocused();
+        await expect(panel(page)).toHaveAttribute('id', 'groupPictures-seasons');
         await page.keyboard.press('Tab');
         await expect(tile(page, '')).toBeFocused();
         await page.keyboard.press('Tab');

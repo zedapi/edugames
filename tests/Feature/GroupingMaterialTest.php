@@ -230,9 +230,14 @@ it('refuses an unknown ground and ignores the field in another game', function (
         ->post('/uz/games', materialPayload(['ground' => 'url(https://evil.example)']))
         ->assertSessionHasErrors('ground');
 
-    $pairs = GameSetFactory::create($this->owner, GameContentService::GAME_MATCH_PAIRS, ['ground' => 'ocean']);
+    $posted = GameSetFactory::create($this->owner, GameContentService::GAME_MATCH_PAIRS, ['ground' => 'ocean']);
+    $served = app(GameContentService::class)->create(
+        $this->owner,
+        GameSetFactory::payload(GameContentService::GAME_MATCH_PAIRS, ['ground' => 'ocean']),
+    );
 
-    expect($pairs->config)->not->toHaveKey('ground');
+    expect($posted->config)->not->toHaveKey('ground')
+        ->and($served->config)->not->toHaveKey('ground');
 });
 
 it('gives the ground of the set to the play page and nothing once it is gone or unknown', function (): void {
