@@ -5,26 +5,37 @@ const path = require("path");
 
 const DEFAULT_PATH = path.resolve(__dirname, "../../resources/data/bad_words.json");
 
+const INVISIBLE = /[\p{C}\u2800\u3164\uFFA0\u115F\u1160\u034F\u17B4\u17B5]+/gu;
+const VARIATION = /[\uFE00-\uFE0F\u180B-\u180F\u{E0100}-\u{E01EF}]+/gu;
+
+function cleanName(value) {
+  return String(value == null ? "" : value)
+    .replace(/[\t\n\v\f\r]+/g, " ")
+    .split("\u00B4")
+    .map((part) => part.normalize("NFKC"))
+    .join("\u00B4")
+    .replace(INVISIBLE, "");
+}
+
 function normalizeForFilter(value) {
-  const spaced = String(value == null ? "" : value)
+  const spaced = cleanName(value)
+    .replace(VARIATION, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 
-  return {
-    spaced,
-    compact: spaced.replace(/ /g, ""),
-    tokens: spaced ? spaced.split(" ") : [],
-  };
+  return { spaced, compact: spaced.replace(/ /g, "") };
 }
 
 function extractBadWords(payload) {
   if (!Array.isArray(payload)) return [];
   return payload
-    .map((item) => (item && typeof item === "object" ? String(item.word || "") : String(item || "")))
-    .map((word) => word.trim())
-    .filter(Boolean);
+    .map((item) => {
+      const entry = item && typeof item === "object" ? item : { word: item };
+      return { word: String(entry.word || "").trim(), inside: entry.inside === true };
+    })
+    .filter((entry) => entry.word !== "");
 }
 
 function loadBadWords(file = DEFAULT_PATH) {
@@ -47,18 +58,19 @@ function cachedBadWords() {
   return cache;
 }
 
-function containsBadWord(name, words) {
-  if (!Array.isArray(words) || words.length === 0) return false;
+function containsBadWord(name, entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return false;
 
   const normalized = normalizeForFilter(name);
   if (!normalized.compact) return false;
 
-  return words.some((word) => {
-    const bad = normalizeForFilter(word);
+  return entries.some((entry) => {
+    const listed = entry && typeof entry === "object" ? entry : { word: entry };
+    const bad = normalizeForFilter(listed.word);
     if (!bad.compact) return false;
-    if (bad.compact.length <= 2) return normalized.tokens.includes(bad.compact);
-    return normalized.compact.includes(bad.compact) || (bad.spaced !== "" && normalized.spaced.includes(bad.spaced));
+    if (listed.inside === true) return normalized.compact.includes(bad.compact);
+    return (" " + normalized.spaced + " ").includes(" " + bad.spaced + " ");
   });
 }
 
-module.exports = { DEFAULT_PATH, loadBadWords, cachedBadWords, containsBadWord };
+module.exports = { DEFAULT_PATH, loadBadWords, cachedBadWords, cleanName, containsBadWord };

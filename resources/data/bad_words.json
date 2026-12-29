@@ -22,32 +22,38 @@
   {
     "id": 319,
     "word": "Blyat",
-    "severity": 50
+    "severity": 50,
+    "inside": true
   },
   {
     "id": 340,
     "word": "Buvini ami",
-    "severity": 81
+    "severity": 81,
+    "inside": true
   },
   {
     "id": 170,
     "word": "Cho'choq",
-    "severity": 45
+    "severity": 45,
+    "inside": true
   },
   {
     "id": 196,
     "word": "Dalban",
-    "severity": 70
+    "severity": 70,
+    "inside": true
   },
   {
     "id": 3,
     "word": "Dalbayob",
-    "severity": 68
+    "severity": 68,
+    "inside": true
   },
   {
     "id": 238,
     "word": "Dalbayop",
-    "severity": 67
+    "severity": 67,
+    "inside": true
   },
   {
     "id": 127,
@@ -67,12 +73,14 @@
   {
     "id": 272,
     "word": "Foxisha",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 63,
     "word": "Fuck",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 152,
@@ -82,7 +90,8 @@
   {
     "id": 209,
     "word": "Gandon",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 296,
@@ -117,12 +126,14 @@
   {
     "id": 1,
     "word": "Jalab",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 367,
     "word": "Jalap",
-    "severity": 85
+    "severity": 85,
+    "inside": true
   },
   {
     "id": 214,
@@ -132,12 +143,14 @@
   {
     "id": 345,
     "word": "Jallab",
-    "severity": 36
+    "severity": 36,
+    "inside": true
   },
   {
     "id": 151,
     "word": "Jallap",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 56,
@@ -182,7 +195,8 @@
   {
     "id": 190,
     "word": "Manjalaqi",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 271,
@@ -202,7 +216,8 @@
   {
     "id": 318,
     "word": "Onangni sikay",
-    "severity": 100
+    "severity": 100,
+    "inside": true
   },
   {
     "id": 317,
@@ -222,7 +237,8 @@
   {
     "id": 5,
     "word": "Pidaraz",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 295,
@@ -237,17 +253,20 @@
   {
     "id": 213,
     "word": "Pizdes",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 115,
     "word": "Poxuy",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 114,
     "word": "Poxxuy",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 325,
@@ -267,7 +286,8 @@
   {
     "id": 269,
     "word": "Qanchiq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 270,
@@ -277,7 +297,8 @@
   {
     "id": 189,
     "word": "Qanjiq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 211,
@@ -287,12 +308,14 @@
   {
     "id": 358,
     "word": "Qo'taq",
-    "severity": 100
+    "severity": 100,
+    "inside": true
   },
   {
     "id": 172,
     "word": "Qotaqxor",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 257,
@@ -302,17 +325,20 @@
   {
     "id": 169,
     "word": "Qotoq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 25,
     "word": "Qotoqbosh",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 210,
     "word": "Qo’toq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 351,
@@ -332,17 +358,20 @@
   {
     "id": 215,
     "word": "Sikaman",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 352,
     "word": "Sikay",
-    "severity": 54
+    "severity": 54,
+    "inside": true
   },
   {
     "id": 113,
     "word": "Sikdim",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 371,
@@ -367,12 +396,14 @@
   {
     "id": 218,
     "word": "Tashoq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 217,
     "word": "Tashshoq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 316,
@@ -417,7 +448,8 @@
   {
     "id": 62,
     "word": "Yebanutiy",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 373,
@@ -492,7 +524,8 @@
   {
     "id": 93,
     "word": "bitch",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 99,
@@ -522,7 +555,8 @@
   {
     "id": 9,
     "word": "buvini ami",
-    "severity": 100
+    "severity": 100,
+    "inside": true
   },
   {
     "id": 10,
@@ -537,7 +571,8 @@
   {
     "id": 368,
     "word": "cho'choq",
-    "severity": 50
+    "severity": 50,
+    "inside": true
   },
   {
     "id": 280,
@@ -552,12 +587,14 @@
   {
     "id": 370,
     "word": "dalban",
-    "severity": 50
+    "severity": 50,
+    "inside": true
   },
   {
     "id": 107,
     "word": "dalbayob",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 278,
@@ -567,7 +604,8 @@
   {
     "id": 84,
     "word": "dinnaxuy",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 8,
@@ -577,7 +615,8 @@
   {
     "id": 110,
     "word": "fuck",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 324,
@@ -587,12 +626,14 @@
   {
     "id": 111,
     "word": "fucking",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 160,
     "word": "gandon",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 361,
@@ -627,7 +668,8 @@
   {
     "id": 334,
     "word": "idi naxuy",
-    "severity": 90
+    "severity": 90,
+    "inside": true
   },
   {
     "id": 357,
@@ -662,12 +704,14 @@
   {
     "id": 76,
     "word": "jalab",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 158,
     "word": "jalap",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 88,
@@ -677,7 +721,8 @@
   {
     "id": 89,
     "word": "jallap",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 374,
@@ -717,12 +762,14 @@
   {
     "id": 199,
     "word": "nigga",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 83,
     "word": "nigger",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 23,
@@ -737,12 +784,14 @@
   {
     "id": 327,
     "word": "onangni ami",
-    "severity": 100
+    "severity": 100,
+    "inside": true
   },
   {
     "id": 341,
     "word": "onangni sikay",
-    "severity": 50
+    "severity": 50,
+    "inside": true
   },
   {
     "id": 365,
@@ -762,22 +811,26 @@
   {
     "id": 12,
     "word": "p1zdes",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 333,
     "word": "pashol na xuy",
-    "severity": 100
+    "severity": 100,
+    "inside": true
   },
   {
     "id": 75,
     "word": "pidaras",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 74,
     "word": "pidaraz",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 97,
@@ -787,32 +840,38 @@
   {
     "id": 86,
     "word": "pizda",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 11,
     "word": "pizdes",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 92,
     "word": "qanjiq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 85,
     "word": "qo'toq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 28,
     "word": "qo'toqbosh",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 116,
     "word": "qotaq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 234,
@@ -822,12 +881,14 @@
   {
     "id": 72,
     "word": "qotoq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 282,
     "word": "qutoq",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 31,
@@ -857,7 +918,8 @@
   {
     "id": 109,
     "word": "sikay",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 134,
@@ -867,17 +929,20 @@
   {
     "id": 18,
     "word": "sikish",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 20,
     "word": "siktim",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 17,
     "word": "sikvoti",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 73,
@@ -942,17 +1007,20 @@
   {
     "id": 140,
     "word": "xuyeplet",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 139,
     "word": "xuyesos",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 141,
     "word": "xuyila",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 19,
@@ -967,7 +1035,8 @@
   {
     "id": 148,
     "word": "yebanashka",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 287,
@@ -977,12 +1046,14 @@
   {
     "id": 91,
     "word": "yebbat",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   },
   {
     "id": 364,
     "word": "yeblan",
-    "severity": 44
+    "severity": 44,
+    "inside": true
   },
   {
     "id": 145,
@@ -1012,6 +1083,7 @@
   {
     "id": 283,
     "word": "yibanat",
-    "severity": 1
+    "severity": 1,
+    "inside": true
   }
 ]

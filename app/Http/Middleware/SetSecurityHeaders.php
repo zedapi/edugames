@@ -25,7 +25,7 @@ class SetSecurityHeaders
 
         $permissionsPolicy = 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()';
 
-        if ($request->routeIs('games.online', 'games.online.watch')) {
+        if ($request->routeIs('games.online', 'games.online.create', 'games.online.room', 'games.online.invite', 'games.online.watch')) {
             $permissionsPolicy = 'accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=(), browsing-topics=()';
         }
 

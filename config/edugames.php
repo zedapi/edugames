@@ -87,6 +87,9 @@ return [
             'email.unsubscribe',
             'email.unsubscribe.confirm',
             'email.resubscribe',
+            'games.online.create',
+            'games.online.room',
+            'games.online.invite',
             'games.online.watch',
             // The quiz hub and its `/subjects` twin list the signed-in author's own subjects and
             // send a guest to login; the room is a near-copy of the live page with nothing of its

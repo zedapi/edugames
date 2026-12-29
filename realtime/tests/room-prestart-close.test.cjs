@@ -48,19 +48,20 @@ test(
 );
 
 test(
-  "a host whose socket stays gone is told apart from a host who left",
+  "a host whose socket stays gone keeps the room until the wait limit (S-01)",
   withServer(async (harness) => {
     const { host } = await joinedRoom(harness);
 
     host.drop();
     harness.flushTimeouts();
     await harness.settle();
+    assert.notEqual(harness.lastRoomUpsert().status, "closed");
 
-    const room = harness.lastRoomUpsert();
+    harness.advance(901 * 1000);
+    harness.tick(1000);
+    await harness.settle();
 
-    assert.equal(room.status, "closed");
-    assert.equal(room.started_at, null);
-    assert.equal(room.finish_reason, "host_disconnect");
+    assert.equal(harness.lastRoomUpsert().finish_reason, "wait_timeout");
   }),
 );
 
@@ -91,25 +92,16 @@ test(
     await harness.settle();
     seen.push(harness.lastRoomUpsert().finish_reason);
 
-    const dropped = await joinedRoom(harness);
-    dropped.host.drop();
-    harness.flushTimeouts();
-    await harness.settle();
-    seen.push(harness.lastRoomUpsert().finish_reason);
-
     await joinedRoom(harness);
     harness.advance(901 * 1000);
     harness.tick(1000);
     await harness.settle();
     seen.push(harness.lastRoomUpsert().finish_reason);
 
-    assert.deepEqual(seen, ["host_left", "host_disconnect", "wait_timeout"]);
+    assert.deepEqual(seen, ["host_left", "wait_timeout"]);
   }),
 );
 
-// The production seam for the startedAt guard: the host's disconnect timer is scheduled
-// while the match is live and has no early return for a finished room, so a forfeit that
-// settles inside the grace period would be relabelled host_disconnect without it.
 test(
   "a forfeit that settles inside the host's grace period keeps its own reason",
   withServer(async (harness) => {

@@ -16,6 +16,11 @@ var { textOf } = require("./client-text.cjs");
 var MIN_ABS_DELAY_MS = 400;
 var MAX_ABS_DELAY_MS = 20000;
 
+var READ_FREE_CHARS = 20;
+var READ_MS_PER_CHAR = 40;
+var READ_PICTURE_MS = 1000;
+var READ_MAX_MS = 4000;
+
 var DIFFICULTY_ORDER = ["easy", "medium", "hard"];
 
 // Preset behaviour: easy is slower + less accurate + hesitates more; hard is
@@ -23,26 +28,26 @@ var DIFFICULTY_ORDER = ["easy", "medium", "hard"];
 // unless an explicit override raises accuracy).
 var DIFFICULTY_PRESETS = {
   easy: {
-    minDelayMs: 2200,
-    maxDelayMs: 4800,
-    accuracy: 0.55,
+    minDelayMs: 4000,
+    maxDelayMs: 7000,
+    accuracy: 0.65,
     jitterMs: 1000,
     hesitationChance: 0.35,
     streakRecovery: 0.08,
   },
   medium: {
-    minDelayMs: 1400,
-    maxDelayMs: 3000,
-    accuracy: 0.75,
-    jitterMs: 650,
+    minDelayMs: 2600,
+    maxDelayMs: 4600,
+    accuracy: 0.78,
+    jitterMs: 700,
     hesitationChance: 0.2,
     streakRecovery: 0.06,
   },
   hard: {
-    minDelayMs: 700,
-    maxDelayMs: 1700,
+    minDelayMs: 1700,
+    maxDelayMs: 3100,
     accuracy: 0.9,
-    jitterMs: 400,
+    jitterMs: 500,
     hesitationChance: 0.1,
     streakRecovery: 0.04,
   },
@@ -141,6 +146,14 @@ function computeBotDelayMs(bot, rng) {
   return delay;
 }
 
+function readingTimeMs(question) {
+  var source = question || {};
+  var text = textOf(source.question || source.text);
+  var ms = Math.max(0, Array.from(text).length - READ_FREE_CHARS) * READ_MS_PER_CHAR;
+  if (source.imageUrl) ms += READ_PICTURE_MS;
+  return Math.min(READ_MAX_MS, ms);
+}
+
 // Decides which option index the bot picks for the guest's current question.
 // Returns { optionIndex, isCorrect, wrongStreak } where wrongStreak is the new
 // consecutive-mistake counter (fed back in on the next call to drive optional
@@ -197,5 +210,6 @@ module.exports = {
   normalizeBotDifficulty: normalizeBotDifficulty,
   buildBotConfig: buildBotConfig,
   computeBotDelayMs: computeBotDelayMs,
+  readingTimeMs: readingTimeMs,
   chooseBotAnswer: chooseBotAnswer,
 };

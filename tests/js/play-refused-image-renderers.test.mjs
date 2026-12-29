@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
 
@@ -399,48 +400,9 @@ describe('the tug of war problem', () => {
     });
 });
 
-describe('the online tug room question', () => {
-    const slice = `function syncRoomUnavailable(els, state) {\n${block(
-        'resources/game-online/script.js',
-        '    if (els.questionImageUnavailable) {\n      els.questionImageUnavailable.classList.toggle(',
-        '\n    if (els.questionText)',
-    )}\n}`;
-
-    const sync = (currentQuestion) => {
-        const document = fakeDocument();
-        const note = document.make('p');
-        note.classList.add('hidden');
-        const context = { document };
-
-        vm.runInNewContext(slice, context);
-        context.syncRoomUnavailable({ questionImageUnavailable: note }, { currentQuestion });
-
-        return note;
-    };
-
-    it('un-hides the note for a question whose picture cannot be served', () => {
-        assert.equal(sync({ imageUnavailable: true }).classList.contains('hidden'), false);
-    });
-
-    it('keeps it hidden for a question whose picture is served', () => {
-        assert.equal(sync({ imageUnavailable: false }).classList.contains('hidden'), true);
-    });
-});
-
 describe('the online tug relay', () => {
-    const slice = block(
-        'realtime/online-game-server.cjs',
-        'function buildQuestionPayload(question, seq) {',
-        '\nfunction allQuestionsExhausted(room) {',
-    );
-
-    const build = (question) => {
-        const context = { Math, shuffleInPlace: () => {} };
-
-        vm.runInNewContext(slice, context);
-
-        return context.buildQuestionPayload({ options: ['1', '2', '3', '4'], correct: '1', ...question }, 1);
-    };
+    const { buildQuestionPayload } = createRequire(import.meta.url)('../../realtime/lib/online-match/payload.cjs');
+    const build = (question) => buildQuestionPayload({ options: ['1', '2', '3', '4'], correct: '1', ...question }, 1, () => {});
 
     it('carries the flag the question row set', () => {
         assert.equal(build({ imageUnavailable: true }).imageUnavailable, true);

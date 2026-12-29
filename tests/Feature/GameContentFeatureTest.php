@@ -228,19 +228,23 @@ it('renders free game pages inside the shared app layout', function () {
         ->assertSee('images/games/d622881f-09d9-5ce2-ae0d-9b575a7bf957.webp');
 });
 
-it('renders the online game page and issues socket tokens', function () {
+it('renders the online game pages and issues socket tokens', function () {
     $this->get('/uz/games/online')
         ->assertOk()
-        ->assertSee('window.__GAME_ONLINE__', false)
-        ->assertSee('tokenRefreshUrl', false)
-        ->assertSee('api/game-online/token', false);
+        ->assertSee('data-token-url="'.url('/api/game-online/token'), false);
 
     $this->post('/api/game-online/token')
         ->assertOk()
         ->assertJsonPath('ok', true);
 
-    $response = $this->actingAs(User::factory()->create())
-        ->post('/api/game-online/token');
+    $this->actingAs(User::factory()->create())
+        ->get('/uz/games/online/new')
+        ->assertOk()
+        ->assertSee('window.__GAME_ONLINE__', false)
+        ->assertSee('tokenRefreshUrl', false)
+        ->assertSee('api/game-online/token', false);
+
+    $response = $this->post('/api/game-online/token');
 
     $response->assertOk()
         ->assertJsonPath('ok', true);

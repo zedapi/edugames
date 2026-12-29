@@ -2,13 +2,12 @@
 
 const FONT = 22;
 const LINE = 28.6;
-const HEIGHT = 642;
+const HEIGHT = 446;
 const GAP = 16;
-const PICTURE = 260;
-const QUESTION_WIDTH = 994;
-const OPTION_WIDTH = 397;
-const OPTION_PADDING = 24;
-const OPTION_MIN = LINE + 48;
+const ALONE = { question: 1814, option: 799 };
+const BESIDE_PICTURE = { question: 1173, option: 478 };
+const OPTION_PADDING = 30;
+const OPTION_MIN = 74;
 const OPTION_GAP = 12;
 
 const HUNDREDTHS = [
@@ -160,10 +159,11 @@ function fitsBroadcast({ text, options, hasImage }) {
     .slice(0, 4)
     .map((option) => String(option ?? "").trim())
     .filter(Boolean);
+  const width = hasImage ? BESIDE_PICTURE : ALONE;
   const heights = answers.map((option) =>
-    Math.max(OPTION_MIN, countLines(option, OPTION_WIDTH) * LINE + OPTION_PADDING),
+    Math.max(OPTION_MIN, countLines(option, width.option) * LINE + OPTION_PADDING),
   );
-  let used = countLines(String(text ?? ""), QUESTION_WIDTH) * LINE + GAP + (hasImage ? PICTURE + GAP : 0);
+  let used = countLines(String(text ?? ""), width.question) * LINE + GAP;
 
   for (let row = 0; row < heights.length; row += 2) {
     used += Math.max(...heights.slice(row, row + 2)) + (row > 0 ? OPTION_GAP : 0);
@@ -172,4 +172,7 @@ function fitsBroadcast({ text, options, hasImage }) {
   return used <= HEIGHT;
 }
 
-module.exports = { fitsBroadcast };
+module.exports = {
+  fitsBroadcast,
+  LIMITS: { FONT, LINE, HEIGHT, GAP, ALONE, BESIDE_PICTURE, OPTION_PADDING, OPTION_MIN, OPTION_GAP },
+};

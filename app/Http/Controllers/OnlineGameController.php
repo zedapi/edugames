@@ -9,6 +9,7 @@ use App\Services\Games\OnlineGameService;
 use App\Support\QueryParam;
 use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\View\View;
@@ -20,16 +21,50 @@ class OnlineGameController extends Controller
         private readonly OnlineGameService $onlineGames,
     ) {}
 
-    public function show(Request $request, DailyAnalyticsService $analytics): View
+    public function show(Request $request, string $locale): View|RedirectResponse
     {
-        $this->recordInviteOpened($request, $analytics);
-
-        return $this->renderPage($request, false);
+        return $this->oldLinkRedirect($request, $locale) ?? view('pages.games.online.index', [
+            'title' => __('games.online_title'),
+            'seo' => [
+                'json_ld' => StructuredData::gameBreadcrumbs(
+                    (string) __('games.online_title'),
+                    route('games.online', ['locale' => $locale]),
+                ),
+            ],
+        ]);
     }
 
-    public function watch(Request $request): View
+    public function create(Request $request, string $locale): View|RedirectResponse
     {
-        return $this->renderPage($request, true);
+        if ($request->user() === null) {
+            return redirect()->route('games.guest-gate.login', [
+                'locale' => $locale,
+                'path' => route('games.online.create', ['locale' => $locale], false),
+            ]);
+        }
+
+        return $this->renderScreen($request, 'pages.games.online.create', 'create');
+    }
+
+    public function room(Request $request, string $locale, string $code, DailyAnalyticsService $analytics): View
+    {
+        $this->recordInviteOpened($request, $analytics, 'code');
+
+        return $this->renderScreen($request, 'pages.games.online.room', 'room', roomCode: $code);
+    }
+
+    public function invite(Request $request, string $locale, string $token, DailyAnalyticsService $analytics): View
+    {
+        $this->recordInviteOpened($request, $analytics, 'invite');
+
+        return $this->renderScreen($request, 'pages.games.online.room', 'invite', inviteToken: $token);
+    }
+
+    public function watch(Request $request, string $locale): View
+    {
+        $token = QueryParam::string($request, 'token', QueryParam::string($request, 'watch'));
+
+        return $this->renderScreen($request, 'pages.games.online.watch', 'watch', watchToken: $token);
     }
 
     public function token(Request $request): JsonResponse
@@ -83,7 +118,8 @@ class OnlineGameController extends Controller
         if (! $user) {
             return response()->json([
                 'ok' => false,
-                'error' => OnlineGameService::clientRefusal('online-game.errors.user_not_found'),
+                'error' => OnlineGameService::clientRefusal('online-game.internal.user_not_found'),
+                'error_code' => 'user_not_found',
             ], 404);
         }
 
@@ -101,7 +137,8 @@ class OnlineGameController extends Controller
         if (! $user) {
             return response()->json([
                 'ok' => false,
-                'error' => OnlineGameService::clientRefusal('online-game.errors.user_not_found'),
+                'error' => OnlineGameService::clientRefusal('online-game.internal.user_not_found'),
+                'error_code' => 'user_not_found',
             ], 404);
         }
 
@@ -135,93 +172,118 @@ class OnlineGameController extends Controller
 
     /**
      * The invited guest arriving on the page, which is the one room-funnel stage no column
-     * carries: it separates a link the host never shared from a link that was opened and
-     * not acted on. The host has two share surfaces and the context tells them apart.
-     * Neither the invite token nor the room code is recorded.
+     * carries. Shared links carry `m` and the page drops it afterwards, so a reload is not
+     * counted. Neither the invite token nor the room code is recorded.
      */
-    private function recordInviteOpened(Request $request, DailyAnalyticsService $analytics): void
+    private function recordInviteOpened(Request $request, DailyAnalyticsService $analytics, string $link): void
     {
-        $link = $this->sharedLinkKind($request);
-
-        if ($link === '') {
+        if (! $request->query->has('m') || RecordVisitorAnalytics::isBotAgent($request->userAgent())) {
             return;
         }
-
-        if (RecordVisitorAnalytics::isBotAgent($request->userAgent())) {
-            return;
-        }
-
-        $mode = strtolower(trim(QueryParam::string($request, 'm')));
 
         $analytics->recordUserEvent(
             DailyAnalyticsService::EVENT_ONLINE_ROOM_INVITE_OPENED,
             $request->user(),
-            (in_array($mode, DailyAnalyticsService::ONLINE_ROOM_MODES, true)
-                ? $mode
-                : DailyAnalyticsService::ONLINE_ROOM_MODE_UNKNOWN).':'.$link,
+            $this->sharedMode($request).':'.$link,
         );
     }
 
-    /**
-     * `invite` is the QR modal's one-time token, `code` the durable room-code link the
-     * Share button builds, also reachable through the legacy `room` parameter. A request
-     * carrying both is the token surface: that is the link the guest actually followed.
-     */
-    private function sharedLinkKind(Request $request): string
+    private function sharedMode(Request $request): string
     {
-        if (trim(QueryParam::string($request, 'invite')) !== '') {
-            return 'invite';
-        }
+        $mode = strtolower(trim(QueryParam::string($request, 'm')));
 
-        foreach (['code', 'room'] as $key) {
-            if (trim(QueryParam::string($request, $key)) !== '') {
-                return 'code';
-            }
-        }
-
-        return '';
+        return in_array($mode, DailyAnalyticsService::ONLINE_ROOM_MODES, true)
+            ? $mode
+            : DailyAnalyticsService::ONLINE_ROOM_MODE_UNKNOWN;
     }
 
-    private function renderPage(Request $request, bool $spectatorMode): View
+    private function oldLinkRedirect(Request $request, string $locale): ?RedirectResponse
     {
-        $user = $request->user();
-        $wsAuthToken = '';
-        $wsSocketUrl = '';
-        $wsSocketPath = '/socket.io';
-        $bootError = '';
+        $token = trim(QueryParam::string($request, 'invite'));
+
+        if (preg_match('/\A[A-Za-z0-9_-]{8,80}\z/', $token) === 1) {
+            return redirect()->route('games.online.invite', [
+                'locale' => $locale,
+                'token' => $token,
+                'm' => $this->sharedMode($request),
+            ]);
+        }
+
+        $refusal = $token !== '' ? 'invite_invalid' : null;
+
+        foreach (['code', 'room'] as $key) {
+            $value = trim(QueryParam::string($request, $key));
+            $code = $this->roomCode($value);
+
+            if ($code !== null) {
+                return redirect()->route('games.online.room', [
+                    'locale' => $locale,
+                    'code' => $code,
+                    'm' => $this->sharedMode($request),
+                ]);
+            }
+
+            $refusal ??= $value !== '' ? 'room_code_invalid' : null;
+        }
+
+        if ($request->query->has('typed_code')) {
+            $code = $this->roomCode(QueryParam::string($request, 'typed_code'));
+
+            if ($code !== null) {
+                return redirect()->route('games.online.room', ['locale' => $locale, 'code' => $code]);
+            }
+
+            $refusal ??= 'room_code_invalid';
+        }
+
+        return $refusal === null
+            ? null
+            : redirect()->route('games.online', ['locale' => $locale])->with('online_game_notice', $refusal);
+    }
+
+    private function roomCode(string $value): ?string
+    {
+        $digits = (string) preg_replace('/[\s\p{Pd}]+/u', '', $value);
+
+        return preg_match('/\A[0-9]{6}\z/', $digits) === 1 ? $digits : null;
+    }
+
+    private function renderScreen(Request $request, string $view, string $screen, string $roomCode = '', string $inviteToken = '', string $watchToken = ''): View
+    {
+        return view($view, [
+            'title' => __('games.online_title'),
+            'seo' => [],
+            'screen' => $screen,
+            'roomCode' => $roomCode,
+            'inviteToken' => $inviteToken,
+            'watchToken' => $watchToken,
+            'isAuthenticated' => $request->user() !== null,
+            'chosenName' => (string) $request->user()?->username,
+            ...$this->realtimeBoot($request),
+        ]);
+    }
+
+    /**
+     * @return array{wsAuthToken: string, wsSocketUrl: string, wsSocketPath: string, bootError: string}
+     */
+    private function realtimeBoot(Request $request): array
+    {
+        $boot = ['wsAuthToken' => '', 'wsSocketUrl' => '', 'wsSocketPath' => '/socket.io', 'bootError' => ''];
 
         try {
-            $wsAuthToken = $this->onlineGames->buildSocketToken($request, $user);
-            $wsSocketUrl = $this->onlineGames->socketUrl();
-            $wsSocketPath = $this->onlineGames->socketPath();
+            $boot['wsAuthToken'] = $this->onlineGames->buildSocketToken($request, $request->user());
+            $boot['wsSocketUrl'] = $this->onlineGames->socketUrl();
+            $boot['wsSocketPath'] = $this->onlineGames->socketPath();
 
-            if (trim($wsSocketUrl) === '') {
+            if (trim($boot['wsSocketUrl']) === '') {
                 throw new \RuntimeException('Online game socket url is not configured.');
             }
         } catch (Throwable $e) {
             report($e);
-            $bootError = __('online-game.errors.server_unavailable');
+            $boot['bootError'] = (string) __('online-game.errors.server_unavailable');
         }
 
-        return view('pages.games.online', [
-            'title' => __('games.online_title'),
-            'seo' => $spectatorMode ? [] : [
-                'json_ld' => StructuredData::gameBreadcrumbs(
-                    (string) __('games.online_title'),
-                    route('games.online', ['locale' => app()->getLocale()]),
-                ),
-            ],
-            'currentUser' => $user ? [
-                'id' => (int) $user->getAuthIdentifier(),
-                'name' => (string) $user->name,
-                'username' => (string) ($user->username ?: $user->name),
-            ] : null,
-            'wsAuthToken' => $wsAuthToken,
-            'wsSocketUrl' => $wsSocketUrl,
-            'wsSocketPath' => $wsSocketPath,
-            'spectatorMode' => $spectatorMode,
-            'bootError' => $bootError,
-        ]);
+        return $boot;
     }
 
     private function resolveInternalUser(Request $request): ?User

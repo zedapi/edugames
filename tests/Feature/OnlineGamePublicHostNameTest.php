@@ -4,22 +4,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * O-88: the public-room lobby publishes the handle, never the account name. Two
- * writers resolve it and both read `username ?: name` —
- * `OnlineGameService::buildSocketToken():51`, whose `uname` claim becomes
- * `session.username` and then `room:create`'s default host name, and
- * `OnlineGameController::renderPage():133`, which prefills the create form.
- *
- * The owner ruled the `name` arm unreachable on the data (0 of 36 494 accounts
- * hold an empty `username`), so ARCH-02 owes a case rather than a change. These
- * cases are that record: they construct the account shape the arm needs, show
- * the schema permits it, and name which value each writer then publishes.
- *
- * The Node half is stated, not asserted: `room:create` takes
- * `session.username || "Foydalanuvchi"`, so a `uname` of `''` would publish the
- * placeholder and a `uname` carrying `name` publishes the account name.
- */
 uses(RefreshDatabase::class);
 
 const PUBLIC_HOST_NAME_TOKEN_SECRET = 'test-token-secret-public-host-name';
@@ -57,7 +41,7 @@ function publicHostNamePagePrefill(string $html): string
 
     expect($start)->not->toBeFalse();
     expect(preg_match(
-        '/\busername:\s*(".*?"|null)/s',
+        '/\bchosenName:\s*(".*?"|null)/s',
         substr($html, (int) $start),
         $match,
     ))->toBe(1);
@@ -77,7 +61,7 @@ it('permits the empty-username account shape the unreachable arm needs', functio
     expect((string) $host->fresh()->name)->toBe('Nodira Karimova');
 });
 
-it('publishes the account name from both writers when the handle is empty', function (): void {
+it('never prefills the account name, even where the handle is empty', function (): void {
     $host = User::factory()->create(['username' => '', 'name' => 'Nodira Karimova']);
 
     $claims = publicHostNameTokenClaims((string) $this->actingAs($host)
@@ -86,16 +70,12 @@ it('publishes the account name from both writers when the handle is empty', func
         ->json('token'));
 
     $prefill = publicHostNamePagePrefill((string) $this->actingAs($host)
-        ->get('/uz/games/online')
+        ->get('/uz/games/online/627248')
         ->assertOk()
         ->getContent());
 
-    // Both writers take the `name` arm together, which is what O-88 requires of
-    // them: a fix to one that left the other reading `name` would show here as a
-    // disagreement, not as a passing half.
     expect($claims['uname'])->toBe('Nodira Karimova');
-    expect($prefill)->toBe('Nodira Karimova');
-    expect($claims['uname'])->toBe($prefill);
+    expect($prefill)->toBe('');
 });
 
 it('publishes the handle from both writers for every account that exists today', function (): void {
@@ -107,7 +87,7 @@ it('publishes the handle from both writers for every account that exists today',
         ->json('token'));
 
     $prefill = publicHostNamePagePrefill((string) $this->actingAs($host)
-        ->get('/uz/games/online')
+        ->get('/uz/games/online/627248')
         ->assertOk()
         ->getContent());
 
@@ -121,7 +101,7 @@ it('publishes nothing for a visitor with no account', function (): void {
         ->assertOk()
         ->json('token'));
 
-    $prefill = publicHostNamePagePrefill((string) $this->get('/uz/games/online')
+    $prefill = publicHostNamePagePrefill((string) $this->get('/uz/games/online/627248')
         ->assertOk()
         ->getContent());
 

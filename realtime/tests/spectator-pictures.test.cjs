@@ -26,7 +26,7 @@ function pictureOf(question) {
 function entriesOf(transcript) {
   return transcript
     .filter(([name]) => name === "room:state")
-    .flatMap(([, state]) => [state.spectatorQuestion, state.spectatorQuestions.host, state.spectatorQuestions.guest])
+    .flatMap(([, state]) => [state.spectatorQuestion, state.spectatorQuestions?.host, state.spectatorQuestions?.guest])
     .filter(Boolean);
 }
 
@@ -36,7 +36,7 @@ test("each question a viewer gets carries its picture, before and after the answ
   assert.ok(entries.some((entry) => entry.answered) && entries.some((entry) => !entry.answered));
   assert.ok(entries.some((entry) => entry.imageUnavailable) && entries.some((entry) => entry.imageUrl));
 
-  for (const entry of [...entries, ...entriesOf(host)]) {
+  for (const entry of entries) {
     assert.deepEqual(Object.keys(entry).sort(), ENTRY);
     const { imageUrl, imageUnavailable } = entry;
     assert.deepEqual({ imageUrl, imageUnavailable }, pictureOf(entry.question));
@@ -45,9 +45,9 @@ test("each question a viewer gets carries its picture, before and after the answ
     const { imageUrl, imageUnavailable } = entry;
     assert.deepEqual({ imageUrl, imageUnavailable }, pictureOf(entry.question), name);
   }
-  for (const entry of entriesOf(host)) {
-    assert.deepEqual([entry.correctIndex, entry.selectedIndex, entry.isCorrect], [-1, -1, false]);
-  }
+  const played = host.filter(([name]) => name === "room:state").map(([, state]) => state);
+  assert.ok(played.length > 0);
+  for (const state of played) assert.deepEqual([state.spectatorQuestion, state.spectatorQuestions], [null, null]);
 });
 
 test("players and viewers receive the same messages with and without a broadcast", async (t) => {

@@ -11,6 +11,12 @@ const STATE_FIELDS = [
   "ropeLimit",
   "canStart",
   "opponentType",
+  "phase",
+  "startsAt",
+  "endsAt",
+  "serverNow",
+  "lead",
+  "stepsToWin",
 ];
 const PLAYER_FIELDS = ["name", "score", "connected", "ready", "exhausted", "voiceEnabled", "isBot"];
 const QUESTION_FIELDS = [
