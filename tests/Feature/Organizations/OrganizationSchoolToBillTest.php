@@ -102,6 +102,21 @@ it('sells a teacher of one school the licence of their own school and leaves the
         ->and($untouched())->toBe($before);
 })->with(['the page names the school' => true, 'an old page without the field' => false]);
 
+it('lets an administrator pay for a school of another owner while they teach elsewhere', function (): void {
+    $person = User::factory()->create();
+    $works = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($works, 6);
+    app(SeatService::class)->activate(OrganizationTestSupport::member($works, $person));
+    $runs = OrganizationTestSupport::organization();
+    OrganizationTestSupport::member($runs, $person, ['role' => OrganizationRole::Admin->value]);
+
+    $this->actingAs($person)->get('/uz/checkout/team')->assertOk()
+        ->assertViewHas('organization', fn (Organization $school): bool => $school->is($runs));
+    $this->actingAs($person)->post('/uz/checkout/team', purchaseOf(null))->assertSessionHasNoErrors();
+
+    expect(PaymentIntent::query()->sole()->organization_subscription_id)->toBe($runs->licences()->sole()->getKey());
+});
+
 it('issues the bank invoice for the school the page names', function (): void {
     OrganizationTestSupport::openInvoices();
     ['person' => $person, 'own' => $own] = teacherWithOwnSchool();
@@ -142,6 +157,7 @@ it('refuses a purchase that names a school the person may not pay for', function
     $stranger = OrganizationTestSupport::organization();
 
     foreach ([$works, $stranger] as $school) {
+        $this->actingAs($person)->get('/uz/checkout/team?organization='.$school->uuid)->assertForbidden();
         $this->actingAs($person)->post('/uz/checkout/team', purchaseOf($school))->assertForbidden();
         $this->actingAs($person)->post('/uz/dashboard/organization/seats', [
             'organization' => $school->uuid, 'added_seats' => 1, 'payment_method' => 'click',
@@ -288,9 +304,8 @@ it('never opens a closed school from the panel and asks no question about approv
 
     expect($closed->fresh()->status)->toBe(Organization::STATUS_CLOSED);
 
-    $page = Livewire::test(ListOrganizations::class)->mountAction(TestAction::make('toggleSuspension')->table($open));
     Organization::query()->whereKey($open->getKey())->update(['status' => Organization::STATUS_CLOSED]);
-    $page->callMountedAction();
+    OrganizationResource::toggleSuspensionAction()->record($open)->call();
 
     expect($open->fresh()->status)->toBe(Organization::STATUS_CLOSED);
 });
