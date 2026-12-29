@@ -17,10 +17,6 @@ const ready = async (page, groups, { cards = 12, size = [1280, 640], rules = nul
     return requests;
 };
 
-const pointer = (page, type, target, x, y, { id = 7, kind = 'touch' } = {}) => page.evaluate(([name, selector, clientX, clientY, pointerId, pointerType]) => {
-    document.querySelector(selector).dispatchEvent(new PointerEvent(name, { bubbles: true, cancelable: true, clientX, clientY, pointerId, pointerType, isPrimary: pointerId === 7, button: name === 'pointermove' ? -1 : 0, buttons: name === 'pointerup' ? 0 : 1 }));
-}, [type, target, x, y, id, kind]);
-
 test('a held card moves by exactly the way of the pointer from the first pixels @engines', async ({ page }) => {
     await ready(page, 2);
 
@@ -144,7 +140,14 @@ for (const [name, act] of [
     ['Escape', async (page) => page.keyboard.press('Escape')],
     ['a window that loses focus', async (page) => page.evaluate(() => window.dispatchEvent(new Event('blur')))],
     ['a turned screen', async (page) => page.setViewportSize({ width: 640, height: 1000 })],
-    ['a lost pointer', async (page) => page.evaluate(() => document.querySelector('.gg-card.is-held').dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true })))],
+    ['a lost pointer', async (page) => {
+        await page.evaluate(() => {
+            const node = document.querySelector('.gg-card.is-held');
+
+            [0, 1].filter((id) => node.hasPointerCapture(id)).forEach((id) => node.releasePointerCapture(id));
+        });
+        await page.mouse.move(2, 300);
+    }],
 ]) {
     test(`${name} returns the held card and sends nothing @engines`, async ({ page }) => {
         const requests = await ready(page, 4);

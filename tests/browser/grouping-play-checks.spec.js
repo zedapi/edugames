@@ -265,18 +265,21 @@ test('a restart drops a late answer and keeps no card of the old round', async (
     });
 
     await ready(page, 2, { cards: 4, reply: async ({ accept, index }) => {
-        if (index === 0) await held;
+        await (index === 0 ? held : new Promise(() => {}));
         await accept().catch(() => {});
     } });
     await press(page, 2);
     await page.locator('[data-view-settings]').click();
     await page.locator('[data-restart]').click();
     await expect(does(page, 'start')).toBeFocused();
+    await expect(pill(page, 'left')).toHaveText('4');
+    await expect(chips(page)).toHaveCount(0);
+    await start(page);
+    await press(page, 2, { right: false });
     let_go();
     await page.waitForTimeout(400);
     await expect(pill(page, 'score')).toHaveText('0');
-    await expect(pill(page, 'left')).toHaveText('4');
-    await expect(chips(page)).toHaveCount(0);
+    await expect(page.locator('.gg-chip.is-ok')).toHaveCount(0);
 });
 
 test('at the end: one request with every card, right ones stay, wrong ones return, the first check counts @engines', async ({ page }) => {
@@ -301,6 +304,26 @@ test('at the end: one request with every card, right ones stay, wrong ones retur
     expect(requests).toHaveLength(2);
     expect(requests[1].body.placements).toHaveLength(6);
     await expect(windowOf(page)).toContainText('4 / 6');
+});
+
+test('at the end: a press on "Check" the moment it appears does nothing, a later one sends once', async ({ page }) => {
+    const requests = await ready(page, 2, { cards: 2, rules: { check: 'end' } });
+
+    await page.evaluate(() => new MutationObserver((_, watcher) => {
+        const button = document.querySelector('[data-do="check"]');
+
+        if (! button) return;
+
+        watcher.disconnect();
+        button.click();
+        document.body.dataset.early = '1';
+    }).observe(document.querySelector('.gg-stage'), { childList: true, subtree: true }));
+    await playAll(page, 2);
+    await expect(page.locator('body')).toHaveAttribute('data-early', '1');
+    expect(requests).toHaveLength(0);
+    await does(page, 'check').click();
+    await expect(windowOf(page)).toBeVisible();
+    expect(requests).toHaveLength(1);
 });
 
 test('at the end: "Back" returns the last card and the list any card', async ({ page }) => {

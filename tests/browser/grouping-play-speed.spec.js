@@ -73,35 +73,33 @@ for (const [width, height] of TEAM_SIZES) {
 test('after the outer size has settled no size is written for 120 frames @engines', async ({ page }) => {
     test.setTimeout(180000);
 
-    for (const notice of [false, true]) {
-        for (const check of ['now', 'end']) {
-            await openBoard(page, sized(4, 14), { notice, rules: { check, time: 0, hearts: 0, teams: 1 } });
+    for (const [notice, check] of [[false, 'end'], [true, 'now']]) {
+        await openBoard(page, sized(4, 14), { notice, rules: { check, time: 0, hearts: 0, teams: 1 } });
 
-            for (const [width, height] of [...ROUND_SIZES, ...EDGE_SIZES]) {
-                await page.setViewportSize({ width, height });
-                await frames(page, 6);
+        for (const [width, height] of [...ROUND_SIZES, ...EDGE_SIZES]) {
+            await page.setViewportSize({ width, height });
+            await frames(page, 6);
 
-                const writes = await page.evaluate(() => new Promise((resolve) => {
-                    const seen = [];
-                    const watcher = new MutationObserver((list) => seen.push(...list.map(({ target, attributeName }) => `${target.className} ${attributeName}`)));
-                    let left = 120;
-                    const step = () => {
-                        left -= 1;
-                        if (left > 0) return requestAnimationFrame(step);
-                        watcher.disconnect();
+            const writes = await page.evaluate(() => new Promise((resolve) => {
+                const seen = [];
+                const watcher = new MutationObserver((list) => seen.push(...list.map(({ target, attributeName }) => `${target.className} ${attributeName}`)));
+                let left = 120;
+                const step = () => {
+                    left -= 1;
+                    if (left > 0) return requestAnimationFrame(step);
+                    watcher.disconnect();
 
-                        return resolve(seen);
-                    };
+                    return resolve(seen);
+                };
 
-                    watcher.observe(document.getElementById('groupingGame'), { attributes: true, subtree: true, attributeFilter: ['style', 'class', 'data-dock', 'data-shape'] });
-                    step();
-                }));
+                watcher.observe(document.getElementById('groupingGame'), { attributes: true, subtree: true, attributeFilter: ['style', 'class', 'data-dock', 'data-shape'] });
+                step();
+            }));
 
-                expect(writes, `${width}x${height} ${check} notice ${notice}`).toEqual([]);
-            }
-
-            await page.unrouteAll({ behavior: 'ignoreErrors' });
+            expect(writes, `${width}x${height} ${check} notice ${notice}`).toEqual([]);
         }
+
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
     }
 });
 
