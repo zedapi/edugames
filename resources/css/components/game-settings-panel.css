@@ -896,7 +896,8 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
     grid-column: 1 / -1;
   }
 
-  .view-controls--card .game-settings__head {
+  .view-controls--card .game-settings__head,
+  .view-controls--card .view-group--background {
     grid-column: 1 / -1;
   }
 }
