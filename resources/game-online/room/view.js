@@ -270,9 +270,11 @@ export function createRoomApp({
             if (state.mySide && OPEN_STATUSES.includes(state.status)) {
                 const playing = inMatch(state);
                 const kind = playing ? "match" : state.mySide === "host" ? "host" : "guest";
+                const friend = state.players?.guest;
+                const named = kind === "host" && state.opponentType !== "bot" && (friend?.connected || friend?.away);
                 const agreed = await dialog.ask({
                     title: t(`screens.dialogs.leave_${kind}_title`),
-                    text: t(`screens.dialogs.leave_${kind}_text`),
+                    text: named ? t("screens.dialogs.leave_host_text_friend", { name: friend.name }) : t(`screens.dialogs.leave_${kind}_text`),
                     confirm: t("screens.dialogs.leave"),
                     cancel: t("screens.dialogs.stay"),
                 });

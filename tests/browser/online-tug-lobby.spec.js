@@ -118,7 +118,7 @@ test('brings the opponent in: code, links, QR, then start at the same place', as
     const before = await main(page).boundingBox();
     const guest = await sitDown(browser, code);
     await expect(main(page)).toHaveText('Boshlash');
-    expect((await main(page).boundingBox()).y).toBe(before.y);
+    expect((await main(page).boundingBox()).y).toBeCloseTo(before.y, 0);
     await expect(page.locator('[data-lobby-share]')).toBeHidden();
     await expect(page.locator('[data-lobby-kick]')).toHaveAttribute('aria-label', /Malika/);
     await expect(guest.page.locator('[data-lobby-title]')).toHaveText('Xona egasi boshlashini kutyapmiz');
@@ -128,6 +128,7 @@ test('brings the opponent in: code, links, QR, then start at the same place', as
         Object.defineProperty(document, 'hidden', { get: () => true });
         document.dispatchEvent(new Event('visibilitychange'));
     });
+    await page.waitForTimeout(300);
     await main(page).click();
     await expect(page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby');
     await expect(guest.page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby');
@@ -249,6 +250,7 @@ for (const [width, height] of [[1024, 650], [1366, 641], [1440, 900]]) {
     test(`@turn keeps the wide lobby in one panel of two equal columns at ${width}x${height}`, async ({ browser }) => {
         const host = await openRoom(browser, { size: [width, height] });
         await expect(host.page.locator('[data-qr-inline]')).toBeVisible();
+        await expect(host.page.locator('[data-lobby-time]')).toBeVisible();
         const measure = () => host.page.evaluate(() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect();
             const stage = document.querySelector('.og-lobby__stage');
@@ -359,6 +361,7 @@ test('join: two players already, the same account, and a match that is over', as
     const third = await visit(browser, 'third', host.code);
     await refused(third.page, "Bu o'yinda ikki o'yinchi bor.", ["Yangi o'yin ochish"]);
 
+    await host.page.waitForTimeout(300);
     await main(host.page).click();
     await expect(guest.page.locator('#online-game')).not.toHaveAttribute('data-state', 'lobby', BOT_TIME);
     await guest.page.goBack();

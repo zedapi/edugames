@@ -1,3 +1,4 @@
+import { choosePlural } from "../../js/lib/plural-choice.js";
 import { createSetupSteps } from "../../js/lib/setup-steps.js";
 import { createI18n } from "../i18n.js";
 import { createConnection } from "../net/socket.js";
@@ -153,10 +154,13 @@ export function mountSetup({
     });
 
     function problem(step) {
-        if (step === "questions" && choice.mode === "math" && !choice.operations.length) {
-            return t("pick_operation");
+        if (step === "opponent") {
+            return usableName(choice.name) ? "" : i18n.t("errors.name_too_short");
         }
-        return "";
+        if (choice.mode === "math") {
+            return step === "questions" && !choice.operations.length ? t("pick_operation") : "";
+        }
+        return !choice.setId && setsState === "ready" ? i18n.t("errors.set_required") : "";
     }
 
     function check(name, value) {
@@ -209,7 +213,7 @@ export function mountSetup({
                 input.value = String(set.id);
                 input.disabled = set.questionCount < 2;
                 row.querySelector(".og-set__name").textContent = set.name;
-                row.querySelector(".og-set__count").textContent = t(input.disabled ? "set_small" : "set_count", { count: set.questionCount });
+                row.querySelector(".og-set__count").textContent = choosePlural(t(input.disabled ? "set_small" : "set_count", { count: set.questionCount }), set.questionCount, config.currentLocale);
                 return row;
             }),
         );
@@ -327,14 +331,12 @@ export function mountSetup({
             return;
         }
         choice.name = nameField.value;
-        if (!usableName(choice.name)) {
-            show("opponent", i18n.t("errors.name_too_short"));
-            nameField.focus();
-            return;
-        }
         const step = STEPS.find((key) => problem(key));
         if (step) {
             show(step, problem(step));
+            if (step === "opponent") {
+                nameField.focus();
+            }
             return;
         }
         if (choice.mode === "subject" && !choice.setId) {
@@ -387,7 +389,7 @@ export function mountSetup({
     });
     nameField.addEventListener("input", () => {
         choice.name = nameField.value;
-        steps.say("");
+        render();
     });
     search.addEventListener("input", renderSets);
     accuracy.addEventListener("input", () => {

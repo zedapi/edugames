@@ -25,7 +25,7 @@
                     <span class="og-join__bone og-join__bone--button" aria-hidden="true"></span>
                 </div>
 
-                <h2 class="og-join__title" data-join-title hidden></h2>
+                <h2 class="og-join__title" tabindex="-1" data-join-title hidden></h2>
                 <p class="og-join__text" data-join-match hidden></p>
                 <p class="og-join__text" data-join-note hidden></p>
 
@@ -51,6 +51,7 @@
 
                 <button type="button" class="og-button og-button--solid" data-join-primary data-press hidden></button>
                 <button type="button" class="og-button og-button--quiet" data-join-secondary data-press hidden></button>
+                <p class="og-join__text" data-join-visitor hidden></p>
             </div>
         </div>
     </div>

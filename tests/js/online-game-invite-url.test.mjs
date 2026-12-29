@@ -23,11 +23,12 @@ function canvas() {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 async function lobby(mode) {
-    globalThis.window = { matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
+    globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
     const root = fakeNode();
     const drawn = canvas();
     root.querySelector("[data-qr-inline]").querySelector = () => drawn;
     root.querySelector("[data-qr-dialog]").hidden = true;
+    root.querySelector("[data-lobby-head]").style = {};
     const config = {
         roomUrlTemplate: "https://edugames.uz/uz/games/online/__CODE__",
         inviteUrlTemplate: "https://edugames.uz/uz/games/online/invite/__TOKEN__",
