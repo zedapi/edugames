@@ -14,7 +14,7 @@ return [
     'options' => [
         'plain' => 'Plain',
         'classroom' => 'Classroom',
-        'meadow' => 'Green meadow',
+        'meadow' => 'Meadow',
         'ocean' => 'Under the sea',
         'space' => 'Space',
         'forest' => 'Forest',
