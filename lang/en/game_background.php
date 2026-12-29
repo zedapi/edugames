@@ -2,12 +2,15 @@
 
 return [
     'title' => 'Background',
+    'back' => 'Back',
+    'mix' => 'New every time',
     'groups' => [
         'general' => 'General',
         'national' => 'National',
     ],
     'motion' => 'Moving background',
     'motion_system' => 'Motion is turned off on this device',
+    'motion_none' => 'This one does not move',
     'options' => [
         'plain' => 'Plain',
         'classroom' => 'Classroom',

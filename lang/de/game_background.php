@@ -2,12 +2,15 @@
 
 return [
     'title' => 'Hintergrund',
+    'back' => 'Zurück',
+    'mix' => 'Jedes Mal neu',
     'groups' => [
         'general' => 'Allgemein',
         'national' => 'National',
     ],
     'motion' => 'Bewegung',
     'motion_system' => 'Auf diesem Gerät ist Bewegung ausgeschaltet',
+    'motion_none' => 'Dieses Bild steht still',
     'options' => [
         'plain' => 'Schlicht',
         'classroom' => 'Klassenzimmer',

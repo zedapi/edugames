@@ -68,6 +68,37 @@ class GameBackground
         return $scenes;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public static function words(string $locale): array
+    {
+        $say = static fn (string $key): string => (string) trans($key, [], $locale);
+        $options = [];
+
+        foreach (self::ids() as $id) {
+            $options[$id] = $say('game_background.options.'.$id);
+        }
+
+        $options['mix'] = $say('game_background.mix');
+        $groups = [];
+
+        foreach (array_keys(self::groups()) as $group) {
+            $groups[$group] = $say('game_background.groups.'.$group);
+        }
+
+        return [
+            'title' => $say('game_background.title'),
+            'back' => $say('game_background.back'),
+            'close' => $say('game_shell.settings_close'),
+            'options' => $options,
+            'groups' => $groups,
+            'motion' => $say('game_background.motion'),
+            'motionSystem' => $say('game_background.motion_system'),
+            'motionNone' => $say('game_background.motion_none'),
+        ];
+    }
+
     public static function default(): string
     {
         $default = (string) config('games.backgrounds.default', 'plain');
