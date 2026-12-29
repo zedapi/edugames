@@ -4,7 +4,7 @@ import { createI18n } from "../i18n.js";
 import { createConnection } from "../net/socket.js";
 import { createRouting } from "../routing.js";
 import { createQuestionDialog } from "../room/view.js";
-import { SETUP_KEY, usableName } from "../shared.js";
+import { SETUP_KEY, storageOf, usableName } from "../shared.js";
 
 const OPPONENTS = ["human", "bot"];
 const MODES = ["math", "subject"];
