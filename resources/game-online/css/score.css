@@ -212,3 +212,62 @@
         width: 9px;
     }
 }
+
+@media (min-width: 1600px) and (min-height: 860px) {
+    .og-match {
+        --og-number: max(104px, 3.75rem);
+    }
+
+    .og-stage {
+        --arena-head: calc(var(--og-number) + 44px);
+    }
+
+    .og-plate {
+        --plate-end: 28px;
+
+        gap: 20px;
+        padding-block: 8px;
+        padding-inline-start: 8px;
+    }
+
+    .og-plate[data-side='guest'] {
+        padding-inline: var(--plate-end) 8px;
+    }
+
+    .og-plate__number {
+        font-size: max(76px, calc(var(--og-number) * 0.6));
+    }
+
+    .og-plate__plus {
+        right: -22px;
+        bottom: -16px;
+        padding: 6px 14px;
+        font-size: max(32px, 1rem);
+    }
+
+    .og-plate[data-side='guest'] .og-plate__plus {
+        left: -22px;
+    }
+
+    .og-plate__name {
+        font-size: max(32px, 1.125rem);
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .og-plate__role {
+        font-size: max(24px, 1rem);
+    }
+
+    .og-plate__steps {
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    .og-plate__steps i {
+        width: 34px;
+        height: 12px;
+        border-radius: 6px;
+    }
+}
