@@ -1,6 +1,7 @@
 import { copyText } from "../../js/lib/copy-link.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
 import { bindFullscreenSwitch, createSettingsCard, setSwitch } from "../../js/lib/settings-card.js";
+import { loadModule } from "../net/load-module.js";
 
 const COPIED_MS = 2000;
 const RUNNING = ["active", "paused"];
@@ -141,6 +142,9 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
     const locales = config.localeOptions || [];
     let state = null;
     let voice = null;
+    let voiceLoading = null;
+    let voiceWanted = false;
+    let voiceLost = false;
     let link = null;
     let copied = null;
     let unguard = null;
@@ -204,23 +208,52 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         }, COPIED_MS);
     }
 
+    function voiceNow() {
+        if (voice) {
+            return voice.state();
+        }
+        if (voiceWanted) {
+            return { status: "busy" };
+        }
+        return { status: voiceLost ? "failed" : "off" };
+    }
+
     function drawVoice() {
-        const now = voice?.state() || { status: "off" };
+        const now = voiceNow();
         setSwitch(row("voice"), now.enabled || now.status === "busy");
         voiceNote.hidden = row("voice").hidden || now.status === "off";
         voiceNote.textContent = now.status === "failed" && now.error ? t(`errors.${now.error}`) : say(`voice_${now.status}`);
     }
 
-    async function pressVoice() {
-        if (!voice) {
-            const { createVoice } = await import("./voice.js");
-            voice = createVoice({ connection, mySide: () => state.mySide, audioElement: new Audio(), onChange: drawVoice });
-            connection.on("voice:presence", voice.presence);
-            connection.on("voice:signal", voice.signal);
-            voice.roomChanged(state);
+    async function loadVoice() {
+        const { createVoice } = await loadModule(() => import("./voice.js"));
+        voice = createVoice({ connection, mySide: () => state.mySide, audioElement: new Audio(), onChange: drawVoice });
+        connection.on("voice:presence", voice.presence);
+        connection.on("voice:signal", voice.signal);
+        voice.roomChanged(state);
+        if (voiceWanted) {
+            await voice.toggle();
         }
-        await voice.toggle();
+    }
+
+    async function pressVoice() {
+        if (voice) {
+            await voice.toggle();
+            drawVoice();
+            return;
+        }
+        voiceWanted = !voiceWanted;
+        voiceLost = false;
         drawVoice();
+        voiceLoading ??= loadVoice()
+            .catch(() => {
+                voiceLost = voiceWanted;
+                voiceWanted = false;
+            })
+            .finally(() => {
+                voiceLoading = null;
+                drawVoice();
+            });
     }
 
     function drawSound() {
@@ -309,6 +342,7 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
             clearTimeout(copied);
             card.setOpen(false);
             forget();
+            voiceWanted = false;
             voice?.destroy();
         },
     };

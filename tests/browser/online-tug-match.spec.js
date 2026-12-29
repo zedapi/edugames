@@ -288,6 +288,98 @@ test('U-23: the card holds its rows in the order of the site and hides what does
     expect(await rows()).toEqual(['sound', 'full_screen', 'music', 'language']);
 });
 
+const withVoice = async (page) => {
+    await page.addInitScript(() => {
+        window.tracks = [];
+        window.grant = () => {};
+        navigator.mediaDevices.getUserMedia = async () => {
+            if (window.askFirst) {
+                await new Promise((resolve) => {
+                    window.grant = resolve;
+                });
+            }
+
+            const stream = new MediaStream([new AudioContext().createMediaStreamDestination().stream.getAudioTracks()[0]]);
+
+            window.tracks.push(...stream.getTracks());
+            return stream;
+        };
+    });
+    await openMatch(page);
+    await page.evaluate(() => {
+        window.game.replies['voice:toggle'] = { ok: true };
+        window.stage.play({ voiceAllowed: true });
+    });
+    await page.locator('[data-menu]').click();
+    return { row: page.locator('[data-row="voice"]'), note: page.locator('[data-voice-note]'), tracks: () => page.evaluate(() => window.tracks.map((track) => track.readyState)) };
+};
+const hold = async (page, pattern) => {
+    let open;
+    const opened = new Promise((resolve) => {
+        open = resolve;
+    });
+    await page.route(pattern, async (route) => {
+        await opened;
+        await route.fallback();
+    });
+    return open;
+};
+
+test('CR-01: presses while the module is still on its way make one microphone at most, and off ends it', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const open = await hold(page, '**/room/voice.js');
+
+    await row.click();
+    await expect(note).toHaveText('Yoqilmoqda...');
+    await expect(row).toHaveAttribute('aria-checked', 'true');
+    await row.click();
+    await expect(note).toBeHidden();
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    await row.click();
+    open();
+    await expect(note).toHaveText('Raqibni kutyapmiz');
+    expect(await tracks()).toEqual(['live']);
+    await row.click();
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    expect(await tracks()).toEqual(['ended']);
+});
+
+test('CR-01: voice turned off while the module or the permission is awaited leaves no live microphone', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const open = await hold(page, '**/room/voice.js');
+
+    await row.click();
+    await row.click();
+    const loaded = page.waitForResponse('**/room/voice.js');
+    open();
+    await loaded;
+    await expect(note).toBeHidden();
+    await page.evaluate(() => {
+        window.askFirst = true;
+    });
+    await row.click();
+    await expect(note).toHaveText('Yoqilmoqda...');
+    await row.click();
+    await expect(note).toBeHidden();
+    await page.evaluate(() => window.grant());
+    await expect.poll(tracks).toEqual(['ended']);
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+});
+
+test('CR-01: a module that did not arrive is told, and the next press asks for it again', async ({ page }) => {
+    const { row, note, tracks } = await withVoice(page);
+    const away = (route) => route.abort();
+
+    await page.route('**/*', away);
+    await row.click();
+    await expect(note).toHaveText('Yoqilmadi');
+    await expect(row).toHaveAttribute('aria-checked', 'false');
+    await page.unroute('**/*', away);
+    await row.click();
+    await expect(note).toHaveText('Raqibni kutyapmiz');
+    expect(await tracks()).toEqual(['live']);
+});
+
 test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
     await page.addInitScript(() => {
         window.shared = [];
