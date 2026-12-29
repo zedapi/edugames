@@ -87,3 +87,16 @@ test("CR-08: the deciding question keeps its own refusals", withServer(async (ha
   match.back("guest");
   assert.equal(await codeOf(match.clients.host, "game:answer", { matchId: match.state().matchId, seq, optionIndex: 0 }), "match_not_active");
 }));
+
+test("CR-15: the codes nothing sends are gone", () => {
+  const { tiebreakResult } = require("../../lib/online-match/tiebreak.cjs");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.resolve(__dirname, "../../..");
+  const files = ["realtime/lib/online-match/codes.cjs", ...["en", "uz", "ru", "de", "es"].map((locale) => "lang/" + locale + "/online-game.php")];
+  for (const file of files) {
+    assert.equal(/public_full|public_not_listed/.test(fs.readFileSync(path.join(root, file), "utf8")), false, file);
+  }
+  const fresh = { tiebreakUsed: false, gone: false };
+  assert.equal(tiebreakResult({ host: fresh, guest: fresh, timedOut: true }), "");
+});
