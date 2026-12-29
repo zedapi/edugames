@@ -3297,6 +3297,7 @@ class CheckoutService
                 $subscription = $this->activateSubscription($locked, $activation, (bool) $taken);
             } else {
                 $this->activateOrganizationLicence($locked, $payment);
+                $activation = $this->licenceActivation($payment);
                 $licenceDeferred = filled(data_get($locked->metadata, 'licence_activation_error'));
             }
 
@@ -4661,6 +4662,23 @@ class CheckoutService
     }
 
     /**
+     * What a school's payment bought, read from the rows it wrote, as the receipt does.
+     *
+     * @return array{mode: string, starts_at: \Illuminate\Support\Carbon|null, ends_at: \Illuminate\Support\Carbon|null, previous_ends_at: null}
+     */
+    private function licenceActivation(Payment $payment): array
+    {
+        $given = $payment->licenceEntries()->whereNotNull('applied_at')->get();
+
+        return [
+            'mode' => 'started',
+            'starts_at' => $given->min('starts_at'),
+            'ends_at' => $given->max('ends_at'),
+            'previous_ends_at' => null,
+        ];
+    }
+
+    /**
      * $activation reports which branch ran, so the buyer is told the period was started
      * or extended rather than the two guesses at once.
      *
@@ -5545,7 +5563,8 @@ class CheckoutService
         App::setLocale($locale);
 
         try {
-            $subscription = Subscription::query()
+            // A school's payment never bought the payer's own subscription, so it has no fallback.
+            $subscription = $intent->organization_subscription_id !== null ? null : Subscription::query()
                 ->where('user_id', $user->getKey())
                 ->whereIn('status', SubscriptionStatus::accessGrantingValues())
                 ->latest('current_period_ends_at')
