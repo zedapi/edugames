@@ -54,7 +54,11 @@ class OrganizationInfolist
                         ->label(__('admin.sections.seats'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : $licence->seats_used.' / '.$licence->seats_paid),
+                            : $licence->seats_used.' / '.$licence->seats_paid)
+                        ->helperText(fn (Organization $record): ?string => ($licence = $record->currentLicence()) !== null
+                            && $licence->seats_used > $licence->seats_paid
+                                ? __('admin.organizations.licence_over_used', ['count' => $licence->seats_used - $licence->seats_paid])
+                                : null),
                     TextEntry::make('licence_period')
                         ->label(__('organization.console.billing.period'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null

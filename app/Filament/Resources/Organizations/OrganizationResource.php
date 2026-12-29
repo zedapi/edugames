@@ -3,10 +3,12 @@
 namespace App\Filament\Resources\Organizations;
 
 use App\Enums\OrganizationSubscriptionStatus;
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Filament\Resources\Organizations\Pages\CreateOrganization;
 use App\Filament\Resources\Organizations\Pages\EditOrganization;
 use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use App\Filament\Resources\Organizations\RelationManagers\LicenceReviewsRelationManager;
 use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\Organizations\Schemas\OrganizationForm;
 use App\Filament\Resources\Organizations\Schemas\OrganizationInfolist;
@@ -19,6 +21,8 @@ use App\Support\AdminIcon;
 use App\Support\OrganizationSupport;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -31,6 +35,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class OrganizationResource extends Resource
 {
@@ -174,7 +179,15 @@ class OrganizationResource extends Resource
                     ->minValue(1)
                     ->maxValue(120)
                     ->default(12)
+                    ->live()
                     ->required(),
+                Checkbox::make('extend')
+                    ->label(__('admin.organizations.extend_licence'))
+                    ->helperText(fn (Organization $record, Get $get): string => self::runningLicenceNote($record, (int) $get('duration_months')))
+                    ->visible(fn (Organization $record): bool => $record->currentLicence()?->isUsable() === true)
+                    ->accepted(),
+                Hidden::make('grant_key')
+                    ->default(fn (): string => (string) Str::uuid()),
             ])
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
             ->action(function (Organization $record, array $data): void {
@@ -185,19 +198,42 @@ class OrganizationResource extends Resource
                     return;
                 }
 
-                app(OrganizationLicenceService::class)->grantByAdmin(
-                    $record,
-                    $plan,
-                    (int) $data['seats'],
-                    (int) $data['duration_months'],
-                    $admin,
-                );
+                try {
+                    app(OrganizationLicenceService::class)->grantByAdmin(
+                        $record,
+                        $plan,
+                        (int) $data['seats'],
+                        (int) $data['duration_months'],
+                        $admin,
+                        filled($data['grant_key'] ?? null) ? mb_substr((string) $data['grant_key'], 0, 64) : null,
+                    );
+                } catch (SeatConflictException $exception) {
+                    Notification::make()
+                        ->danger()
+                        ->title(__('admin.organizations.licence_not_granted'))
+                        ->body($exception->translatedMessage())
+                        ->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->success()
                     ->title(__('admin.organizations.licence_granted'))
                     ->send();
             });
+    }
+
+    private static function runningLicenceNote(Organization $organization, int $months): string
+    {
+        $licence = $organization->currentLicence();
+        $endsAt = $licence?->current_period_ends_at;
+
+        return __('admin.organizations.licence_running', [
+            'seats' => (int) $licence?->seats_paid,
+            'date' => $endsAt?->format('d.m.Y') ?? '—',
+            'until' => $endsAt?->copy()->addMonthsNoOverflow(max(1, $months))->format('d.m.Y') ?? '—',
+        ]);
     }
 
     /**
@@ -246,6 +282,7 @@ class OrganizationResource extends Resource
     public static function getRelations(): array
     {
         return [
+            LicenceReviewsRelationManager::class,
             MembersRelationManager::class,
         ];
     }
