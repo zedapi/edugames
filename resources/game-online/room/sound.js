@@ -8,6 +8,7 @@ const EFFECTS = {
     lose: ["game_over.mp3", 0.72],
     start: ["intro.mp3", 0.6],
 };
+const SILENT_SCREENS = ["closed", "replaced", "session_ended"];
 const DEFAULT_MUSIC = 50;
 const DEFAULT_EFFECTS = 100;
 
@@ -24,8 +25,8 @@ function defaultStorage() {
     }
 }
 
-export function musicPlays(status, onAir = false) {
-    return status === "active" || (onAir && status === "paused");
+export function musicPlays({ status, screen }, onAir = false) {
+    return !SILENT_SCREENS.includes(screen) && (status === "active" || (onAir && status === "paused"));
 }
 
 export function createSound({

@@ -196,7 +196,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     }
 
     function makeSounds(previous) {
-        sound.match(musicPlays(state.status, !!config.air));
+        sound.match(musicPlays(state, !!config.air));
         if (!previous) {
             return;
         }

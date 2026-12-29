@@ -398,6 +398,31 @@ test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the 
     await expect(value).toHaveText('0:00');
 });
 
+test('CR-05: the music stops over a seat taken in another window and a closed room, and returns with the seat', async ({ page }) => {
+    await openMatch(page);
+    const heard = await page.evaluate(() => {
+        const calls = [];
+        const last = () => calls.at(-1);
+
+        window.game.sound.match = (active) => calls.push(active);
+        window.stage.play();
+        const steps = [last()];
+
+        window.game.send('seat:replaced');
+        steps.push(last());
+        window.stage.back();
+        steps.push(last());
+        window.stage.connection('session_ended');
+        steps.push(last());
+        window.stage.back();
+        window.game.send('room:closed', { code: 'server_restart' });
+        steps.push(last());
+        return steps;
+    });
+
+    expect(heard).toEqual([true, false, true, false, false]);
+});
+
 test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
     await page.addInitScript(() => {
         window.shared = [];
