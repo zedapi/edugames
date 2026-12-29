@@ -127,6 +127,9 @@ it('gives a subject demo the texts its page prints in the other languages', func
         $page['audio']['energy']['description'],
         $page['background']['title'],
         $page['background']['options'],
+        $page['background']['groups'],
+        $page['background']['motion'],
+        $page['background']['motionSystem'],
         $gate['copy']['soft']['title'],
         $gate['copy']['soft']['body'],
         $gate['copy']['hard']['title'],
@@ -155,7 +158,7 @@ it('gives a subject demo the texts its page prints in the other languages', func
     'uz' => ['uz', [
         'Arqon tortish: Kimyo - EduGames.uz', 'Kimyo', 'Rasm mavjud emas',
         'Andijon polkasi', "Dars uchun an'anaviy fon kuyi.", 'Ritm', 'Faol raundlar uchun ritmik kuy.',
-        'Fon', ['plain' => 'Oddiy', 'classroom' => 'Sinfxona', 'sky' => 'Osmon', 'mint' => 'Yalpiz', 'sunrise' => 'Tong', 'lavender' => 'Lavanda', 'slate' => 'Kulrang'],
+        'Fon', ['plain' => 'Oddiy', 'classroom' => 'Sinfxona', 'meadow' => 'Yashil maydon', 'ocean' => 'Dengiz osti', 'space' => 'Kosmos', 'forest' => "O'rmon", 'tulips' => "Tog' va lolalar", 'samarkand' => 'Samarqand', 'courtyard' => "O'zbek hovlisi", 'khiva' => 'Xiva oqshomi', 'peacock' => "Tovus bog'i", 'steppe' => "Dasht va o'tov", 'canyon' => 'Katta kanyon', 'tea' => 'Choy tepaliklari'], ['general' => 'Umumiy', 'national' => 'Milliy'], 'Fon harakati', "Qurilmangizda harakat o'chirilgan",
         "Akkaunt bilan ko'proq o'yin bepul", "Akkaunt kunlik chekni olib tashlaydi va reyting natijangiz shu brauzerga emas, akkauntga bog'lanadi.",
         "Bugungi bepul o'yinlar tugadi", "Akkaunt kunlik chekni olib tashlaydi va reyting natijangiz shu brauzerga emas, akkauntga bog'lanadi.",
         "Mehmon o'yini uchun cookie kerak", "Bu brauzer hisobga oladigan hech narsa saqlamayapti, shuning uchun mehmon raundlarini kuzatib bo'lmaydi. Akkaunt bilan kunlik chek bo'lmaydi.",
@@ -165,7 +168,7 @@ it('gives a subject demo the texts its page prints in the other languages', func
     'ru' => ['ru', [
         'Перетягивание каната: Химия - EduGames.uz', 'Химия', 'Изображение недоступно',
         'Андижан полькаси', 'Традиционная фоновая мелодия для урока.', 'Ритм', 'Ритмичная дорожка для активных раундов.',
-        'Фон', ['plain' => 'Обычный', 'classroom' => 'Класс', 'sky' => 'Небо', 'mint' => 'Мята', 'sunrise' => 'Рассвет', 'lavender' => 'Лаванда', 'slate' => 'Графит'],
+        'Фон', ['plain' => 'Обычный', 'classroom' => 'Класс', 'meadow' => 'Зелёный луг', 'ocean' => 'Подводный мир', 'space' => 'Космос', 'forest' => 'Лес', 'tulips' => 'Горы и тюльпаны', 'samarkand' => 'Самарканд', 'courtyard' => 'Узбекский дворик', 'khiva' => 'Вечер в Хиве', 'peacock' => 'Сад с павлином', 'steppe' => 'Степь и юрта', 'canyon' => 'Большой каньон', 'tea' => 'Чайные холмы'], ['general' => 'Общие', 'national' => 'Национальные'], 'Движение фона', 'На вашем устройстве движение отключено',
         'С аккаунтом бесплатных игр больше', 'Аккаунт снимает дневной лимит, а ваш результат в таблице закрепляется за аккаунтом, а не за этим браузером.',
         'Бесплатные игры на сегодня закончились', 'Аккаунт снимает дневной лимит, а ваш результат в таблице закрепляется за аккаунтом, а не за этим браузером.',
         'Для гостевой игры нужны cookie', 'Этот браузер не сохраняет ничего, что можно учесть, поэтому гостевые раунды не отслеживаются. С аккаунтом дневного лимита нет.',
@@ -175,7 +178,7 @@ it('gives a subject demo the texts its page prints in the other languages', func
     'en' => ['en', [
         'Tug of War: Chemistry - EduGames.uz', 'Chemistry', 'Image unavailable',
         'Andijon Polkasi', 'Traditional classroom background melody.', 'Rhythm', 'Faster rhythmic track for active rounds.',
-        'Background', ['plain' => 'Plain', 'classroom' => 'Classroom', 'sky' => 'Sky', 'mint' => 'Mint', 'sunrise' => 'Sunrise', 'lavender' => 'Lavender', 'slate' => 'Slate'],
+        'Background', ['plain' => 'Plain', 'classroom' => 'Classroom', 'meadow' => 'Green meadow', 'ocean' => 'Under the sea', 'space' => 'Space', 'forest' => 'Forest', 'tulips' => 'Mountains and tulips', 'samarkand' => 'Samarkand', 'courtyard' => 'Uzbek courtyard', 'khiva' => 'Khiva evening', 'peacock' => 'Peacock garden', 'steppe' => 'Steppe and yurt', 'canyon' => 'Grand Canyon', 'tea' => 'Tea hills'], ['general' => 'General', 'national' => 'National'], 'Moving background', 'Motion is turned off on this device',
         'More games are free with an account', 'An account lifts the daily limit, and your leaderboard score follows the account instead of this browser.',
         "Today's free games are used up", 'An account lifts the daily limit, and your leaderboard score follows the account instead of this browser.',
         'Playing as a guest needs cookies', 'This browser stores nothing we can count, so guest rounds cannot be tracked. An account plays without a daily limit on any device.',
@@ -185,7 +188,7 @@ it('gives a subject demo the texts its page prints in the other languages', func
     'de' => ['de', [
         'Tauziehen: Chemie - EduGames.uz', 'Chemie', 'Bild nicht verfügbar',
         'Andijon Polkasi', 'Traditionelle Hintergrundmelodie für den Unterricht.', 'Rhythmus', 'Rhythmischer Track für aktive Runden.',
-        'Hintergrund', ['plain' => 'Schlicht', 'classroom' => 'Klassenzimmer', 'sky' => 'Himmel', 'mint' => 'Minze', 'sunrise' => 'Sonnenaufgang', 'lavender' => 'Lavendel', 'slate' => 'Schiefer'],
+        'Hintergrund', ['plain' => 'Schlicht', 'classroom' => 'Klassenzimmer', 'meadow' => 'Grüne Wiese', 'ocean' => 'Unterwasserwelt', 'space' => 'Weltraum', 'forest' => 'Wald', 'tulips' => 'Berge und Tulpen', 'samarkand' => 'Samarkand', 'courtyard' => 'Usbekischer Innenhof', 'khiva' => 'Abend in Chiwa', 'peacock' => 'Pfauengarten', 'steppe' => 'Steppe und Jurte', 'canyon' => 'Grand Canyon', 'tea' => 'Teehügel'], ['general' => 'Allgemein', 'national' => 'National'], 'Bewegung', 'Auf diesem Gerät ist Bewegung ausgeschaltet',
         'Mit einem Konto sind mehr Spiele kostenlos', 'Ein Konto hebt das Tageslimit auf, und Ihr Ergebnis in der Rangliste gehört dann zum Konto statt zu diesem Browser.',
         'Die kostenlosen Spiele für heute sind aufgebraucht', 'Ein Konto hebt das Tageslimit auf, und Ihr Ergebnis in der Rangliste gehört dann zum Konto statt zu diesem Browser.',
         'Für das Gastspiel sind Cookies nötig', 'Dieser Browser speichert nichts, was sich zählen lässt, daher lassen sich Gastrunden nicht erfassen. Mit einem Konto gibt es kein Tageslimit.',
@@ -195,7 +198,7 @@ it('gives a subject demo the texts its page prints in the other languages', func
     'es' => ['es', [
         'Tira y afloja: Química - EduGames.uz', 'Química', 'Imagen no disponible',
         'Andijon polkasi', 'Melodía tradicional de fondo para clase.', 'Ritmo', 'Pista rítmica para rondas activas.',
-        'Fondo', ['plain' => 'Sencillo', 'classroom' => 'Aula', 'sky' => 'Cielo', 'mint' => 'Menta', 'sunrise' => 'Amanecer', 'lavender' => 'Lavanda', 'slate' => 'Pizarra'],
+        'Fondo', ['plain' => 'Sencillo', 'classroom' => 'Aula', 'meadow' => 'Prado verde', 'ocean' => 'Mundo submarino', 'space' => 'Espacio', 'forest' => 'Bosque', 'tulips' => 'Montañas y tulipanes', 'samarkand' => 'Samarcanda', 'courtyard' => 'Patio uzbeko', 'khiva' => 'Atardecer en Jiva', 'peacock' => 'Jardín del pavo real', 'steppe' => 'Estepa y yurta', 'canyon' => 'Gran Cañón', 'tea' => 'Colinas de té'], ['general' => 'Generales', 'national' => 'Nacionales'], 'Fondo en movimiento', 'El movimiento está desactivado en este dispositivo',
         'Con una cuenta hay más juegos gratuitos', 'Una cuenta quita el límite diario y tu resultado en la tabla queda ligado a la cuenta en lugar de a este navegador.',
         'Los juegos gratuitos de hoy se han agotado', 'Una cuenta quita el límite diario y tu resultado en la tabla queda ligado a la cuenta en lugar de a este navegador.',
         'Para jugar como invitado hacen falta cookies', 'Este navegador no guarda nada que se pueda contar, así que las rondas de invitado no se registran. Con una cuenta no hay límite diario.',

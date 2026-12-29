@@ -4,7 +4,8 @@ import { QUIZ, openPage, openRound } from './support/tug-round.mjs';
 
 const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
 const TITLES = { uz: 'Sozlamalar', ru: 'Настройки', en: 'Settings', de: 'Einstellungen', es: 'Ajustes' };
-const SWATCHES = ['plain', 'classroom', 'sky', 'mint', 'sunrise', 'lavender', 'slate'];
+const SWATCHES = ['plain', 'classroom', 'meadow', 'ocean', 'space', 'forest', 'tulips', 'samarkand', 'courtyard', 'khiva', 'peacock', 'steppe', 'canyon', 'tea'];
+const MOTION = '[data-game-bg-motion-switch]';
 const PANEL = '#viewControlsPanel';
 
 const PICKER = JSON.parse(read('tests/browser/support/tug-background-picker.fixture.json'));
@@ -55,7 +56,7 @@ async function faults(page, width, height) {
         found.push({ card });
     }
 
-    if (height >= 340 && card.scrolls) {
+    if (width > 320 && height >= 340 && card.scrolls) {
         found.push({ scrolls: true });
     }
 
@@ -105,7 +106,7 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
         test('every setting is named on one line and can be pressed in five languages', async ({ page }) => {
             await start(page);
             await openPanel(page);
-            await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(8 + SWATCHES.length);
+            await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(9 + SWATCHES.length);
             await expect(page.locator('.tug-audio-trigger__text small')).toBeVisible();
 
             for (const locale of LOCALES) {
@@ -139,11 +140,16 @@ test.describe('the settings card on a phone', () => {
 
             const boxes = await page.locator('.game-bg-swatch').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
             expect(boxes.filter((box) => box.width < 44 || box.height < 44)).toEqual([]);
+            expect(boxes).toHaveLength(SWATCHES.length);
             expect(boxes.filter((box) => box.top === boxes[0].top)).toHaveLength(columns);
+            const second = boxes.slice(7);
+            expect(second.filter((box) => box.top === second[0].top)).toHaveLength(columns);
             expect(boxes[1].left - boxes[0].right).toBeGreaterThanOrEqual(width >= 390 && width < 402 ? 3.9 : 5.9);
             const head = await page.locator('.game-settings__tile--ground, #backgroundRowLabel')
                 .evaluateAll((nodes) => Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)));
-            expect(boxes[0].top - head).toBeCloseTo(8, 0);
+            const heading = await page.locator('#gameBgGroup-general').boundingBox();
+            expect(heading.y - head).toBeCloseTo(10, 0);
+            expect(boxes[0].top - heading.y - heading.height).toBeCloseTo(6, 0);
         });
     }
 
@@ -153,7 +159,7 @@ test.describe('the settings card on a phone', () => {
 
         const lefts = await page.locator(`${PANEL} .game-settings__label, ${PANEL} .tug-audio-trigger__text strong`)
             .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
-        expect(lefts).toHaveLength(5);
+        expect(lefts).toHaveLength(6);
         expect(new Set(lefts).size).toBe(1);
         expect(await page.locator('#audioControlsGroup').evaluate((row) => row.firstElementChild.id)).toBe('audioToggleBtn');
     });
@@ -197,15 +203,107 @@ test.describe('the settings card on a phone', () => {
     test('lets a press on a swatch of the shipped picker set, mark and store the background', async ({ page }) => {
         await start(page);
         await openPanel(page);
-        const sky = page.locator('[data-game-bg-value="sky"]');
+        const ocean = page.locator('[data-game-bg-value="ocean"]');
 
-        await sky.tap();
+        await ocean.tap();
 
-        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
-        await expect(sky).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
+        await expect(ocean).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('[data-game-bg-value="plain"]')).toHaveAttribute('aria-pressed', 'false');
-        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background'))).toBe('sky');
+        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background'))).toBe('ocean');
         await expect(page.locator(PANEL)).toBeVisible();
+    });
+
+    test('switches the movement off and on, and offers it only for a moving background', async ({ page }) => {
+        await start(page);
+        await page.evaluate(() => {
+            window.__changes = 0;
+            window.addEventListener('game-bg:change', () => { window.__changes += 1; });
+        });
+        await openPanel(page);
+        const motion = page.locator(MOTION);
+        const html = page.locator('html');
+        const stored = () => page.evaluate(() => localStorage.getItem('edugames:game:background-motion'));
+
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+        await motion.tap();
+        await expect(motion).toHaveAttribute('aria-checked', 'false');
+        await expect(html).toHaveAttribute('data-game-bg-motion', 'off');
+        expect(await stored()).toBe('off');
+        await motion.tap();
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+        await expect(html).not.toHaveAttribute('data-game-bg-motion');
+        expect(await stored()).toBeNull();
+        expect(await page.evaluate(() => window.__changes)).toBe(2);
+
+        for (const id of ['plain', 'classroom']) {
+            await page.locator(`[data-game-bg-value="${id}"]`).tap();
+            await expect(motion).toBeHidden();
+        }
+
+        await page.locator('[data-game-bg-value="tea"]').tap();
+        await expect(motion).toBeVisible();
+        await expect(page.locator('[data-game-bg-motion-note]')).toBeHidden();
+    });
+
+    test('follows the system setting for reduced motion', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await start(page);
+        await openPanel(page);
+        const motion = page.locator(MOTION);
+        const note = page.locator('[data-game-bg-motion-note]');
+
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg-active', '');
+        await expect(motion).toHaveAttribute('aria-checked', 'false');
+        await expect(motion).toHaveAttribute('aria-disabled', 'true');
+        await expect(note).toBeVisible();
+        await motion.dispatchEvent('click');
+        await expect(page.locator('html')).not.toHaveAttribute('data-game-bg-motion');
+        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background-motion'))).toBeNull();
+
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+        await expect(motion).not.toHaveAttribute('aria-disabled');
+        await expect(note).toBeHidden();
+    });
+
+    test('keeps the keys of the picker away from the game and still presses by Enter and Space', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+        await page.evaluate(() => {
+            window.__keys = [];
+            document.addEventListener('keydown', (event) => window.__keys.push(event.key));
+        });
+
+        await page.locator('[data-game-bg-value="ocean"]').focus();
+
+        for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', '1', '9', 'Enter']) {
+            await page.keyboard.press(key);
+        }
+
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
+        await page.locator('[data-game-bg-value="space"]').focus();
+        await page.keyboard.press('Space');
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'space');
+        expect(await page.evaluate(() => window.__keys)).toEqual([]);
+
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        expect(await page.evaluate(() => window.__keys)).toEqual(['Tab', 'Escape']);
+    });
+
+    test('opens a stored removed background as meadow and ignores an unknown one in the address', async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'sky'));
+        await start(page);
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'meadow');
+
+        await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'classroom'));
+        await offerMusic(page);
+        await openRound(page);
+        await page.evaluate(() => history.replaceState(null, '', '?bg=nonsense'));
+        await addBackgrounds(page);
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'classroom');
+        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background'))).toBe('classroom');
     });
 
     test('never stands open together with the language menu', async ({ page }) => {

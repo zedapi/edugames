@@ -4,838 +4,966 @@
 @import '../css/components/game-settings-panel.css';
 @import '../css/components/game-result.css';
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        *:focus-visible {
-            outline: 3px solid var(--primary-green);
-            outline-offset: 2px;
-        }
-
-        :root {
-            --primary-green: #0088cc;
-            --light-green: #81d8db;
-            --card-bg: #f8fef9;
-            --card-shadow: rgba(0, 0, 0, 0.12);
-            --white: #ffffff;
-            --tf-on-brand: #ffffff;
-            --text-dark: #2c3e50;
-            --border-radius: 20px;
-            --transition-speed: 450ms;
-            --error-red: #f44336;
-            --error-red-bg: rgba(244, 67, 54, 0.9);
-            --success-green: #8bc34a;
-            --button-green: #8bc34a;
-            --button-red: #ff5252;
-
-            --tf-navbar-block: var(--game-play-topbar-block);
-
-            --tf-zoom: 1;
-            --tf-stage-pad-y: 16px;
-            --tf-stage-w: calc(100vw / var(--tf-zoom));
-            --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--app-cookie-consent-reserve, 0px)) / var(--tf-zoom));
-            --tf-card-w: 860px;
-            --tf-card-h: 680px;
-            --tf-card-bg: var(--white);
-            --tf-answer-icon: 44px;
-            --tf-swipe-icon: 58px;
-
-            --tf-flash-correct: rgba(139, 195, 74, 0.55);
-            --tf-flash-wrong: rgba(244, 67, 54, 0.5);
-            --tf-flash-duration: 240ms;
-            --tf-swipe-duration: 420ms;
-        }
-
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #f5f7fa 0%, #e8f5e9 100%);
-            min-height: 100svh;
-            /* The stage is counter-sized against the zoom factor, so a zoomed-out
-               page keeps a taller layout box than it paints; clip it instead of
-               offering an empty scroll area. */
-            overflow: hidden;
-            user-select: none;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            -webkit-touch-callout: none;
-        }
-
-        .sr-only {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
-
-        * {
-            -webkit-user-drag: none;
-            -khtml-user-drag: none;
-            -moz-user-drag: none;
-            -o-user-drag: none;
-            user-drag: none;
-        }
-
-        /* The origin must be the corner the counter-sized box starts at: scaling a
-           100vw/z box by z about its left edge lands on exactly 0..100vw at every
-           level. About the centre it only works while the box is narrower than the
-           viewport, so zooming out pushed the card off-screen. */
-        .zoom-wrapper {
-            width: var(--tf-stage-w);
-            height: var(--tf-stage-h);
-            transform: scale(var(--tf-zoom));
-            transform-origin: top left;
-        }
-
-        .game-container {
-            padding: var(--tf-stage-pad-y) 20px;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-            overflow: hidden;
-        }
-
-        .game-wrapper {
-            width: 100%;
-            max-width: 1040px;
-            margin: 0 auto;
-            padding: 0 16px;
-            flex: 1;
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 0;
-        }
-
-        /* Sized against the zoom-counter-scaled stage, never against the raw
-           viewport: the wrapper is scaled by --tf-zoom, so a card measured in raw
-           vw/svh would render --tf-zoom times larger than the screen. */
-        .question-card {
-            background: var(--tf-card-bg);
-            border-radius: 24px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-            padding: 0;
-            width: min(calc(var(--tf-stage-w) * 0.96), var(--tf-card-w));
-            height: min(calc(var(--tf-stage-h) - var(--tf-stage-pad-y) * 2), var(--tf-card-h));
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-between;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            transition: background-color 0.3s ease, opacity 0.24s ease;
-            cursor: grab;
-            touch-action: none;
-            user-select: none;
-            border: 1px solid rgba(0, 0, 0, 0.06);
-            overflow: hidden;
-        }
-
-        .question-card::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            background: var(--tf-flash-bg, transparent);
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .question-card:active {
-            cursor: grabbing;
-        }
-
-        .question-card[data-index='0'] {
-            z-index: 30;
-            transform: translate(-50%, -50%);
-            opacity: 1;
-            will-change: transform;
-        }
-
-        .question-card[data-index='1'] {
-            z-index: 20;
-            transform: translate(-50%, -50%) translateY(8px) scale(0.96);
-            opacity: 0.7;
-        }
-
-        .question-card[data-index='2'] {
-            z-index: 10;
-            transform: translate(-50%, -50%) translateY(16px) scale(0.92);
-            opacity: 0.4;
-        }
-
-        #cardStack.answering .question-card[data-index='1'],
-        #cardStack.answering .question-card[data-index='2'] {
-            opacity: 0;
-        }
-
-        .question-card.dragging {
-            cursor: grabbing;
-            transition: none !important;
-        }
-
-        .swipe-indicator {
-            position: absolute;
-            top: 35px;
-            transform: translateY(0);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-            pointer-events: none;
-            z-index: 1;
-        }
-
-        .swipe-indicator.left {
-            left: 35px;
-            color: var(--error-red);
-        }
-
-        .swipe-indicator.right {
-            right: 35px;
-            color: var(--primary-green);
-        }
-
-        .swipe-indicator svg {
-            width: var(--tf-swipe-icon);
-            height: var(--tf-swipe-icon);
-            flex: none;
-            filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25));
-        }
-
-        .swipe-indicator span {
-            font-size: 18px;
-            font-weight: 700;
-            text-transform: uppercase;
-            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
-            letter-spacing: 0.5px;
-        }
-
-        @keyframes swipeIndicatorPulse {
-
-            0%,
-            100% {
-                transform: translateY(0) scale(1);
-            }
-
-            50% {
-                transform: translateY(0) scale(1.15);
-            }
-        }
-
-        /* One declarative timeline per answer: the tint runs on the card's overlay
-           layer and the exit runs on the card itself, so the two never contend for
-           the same `animation` property. The exit keyframe has no `from`, so it
-           starts from wherever a drag left the card instead of snapping to centre. */
-        .question-card.swipe-left {
-            --tf-swipe-x: -140%;
-            --tf-swipe-rotate: -16deg;
-        }
-
-        .question-card.swipe-right {
-            --tf-swipe-x: 140%;
-            --tf-swipe-rotate: 16deg;
-        }
-
-        .question-card.is-correct {
-            --tf-flash-bg: var(--tf-flash-correct);
-        }
-
-        .question-card.is-wrong {
-            --tf-flash-bg: var(--tf-flash-wrong);
-        }
-
-        .question-card.is-answered::before {
-            animation: tfFlashIn var(--tf-flash-duration) ease-out both;
-        }
-
-        .question-card.is-answered {
-            animation: tfSwipeOut var(--tf-swipe-duration) cubic-bezier(0.22, 0.61, 0.36, 1) var(--tf-flash-duration) forwards;
-        }
-
-        @keyframes tfFlashIn {
-            to {
-                opacity: 1;
-            }
-        }
-
-        @keyframes tfSwipeOut {
-            to {
-                transform:
-                    translate(-50%, -50%)
-                    translateX(var(--tf-swipe-x, 0%))
-                    rotate(var(--tf-swipe-rotate, 0deg))
-                    scale(var(--tf-swipe-scale, 0.9));
-                opacity: 0;
-            }
-        }
-
-        /* The round still resolves on the same animation name, so the script keeps
-           one `animationend` contract; only the flourish is dropped. */
-        @media (prefers-reduced-motion: reduce) {
-            .question-card.swipe-left,
-            .question-card.swipe-right {
-                --tf-swipe-x: 0%;
-                --tf-swipe-rotate: 0deg;
-                --tf-swipe-scale: 1;
-                --tf-flash-duration: 100ms;
-                --tf-swipe-duration: 160ms;
-            }
-
-            .question-card.is-answered {
-                animation-timing-function: linear;
-            }
-
-            /* Kept spinning, only slower: it is the sole signal that the answer is
-               still being graded, so removing it would remove the information. */
-            .answer-btn.is-pending::after {
-                animation-duration: 1.6s;
-            }
-        }
-
-        /* Card Content Area */
-        .question-content-wrapper {
-            flex: 1 1 auto;
-            min-height: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 40px 30px 18px 30px;
-            width: 100%;
-            position: relative;
-            z-index: 5;
-            overflow: hidden;
-        }
-
-        .question-content {
-            width: 100%;
-            max-width: 100%;
-            margin: 0 auto;
-            display: block;
-            font-size: clamp(22px, calc(var(--tf-stage-w) * 0.042), 44px);
-            font-weight: 700;
-            color: var(--text-dark);
-            text-align: center;
-            overflow: hidden;
-            overflow-wrap: anywhere;
-            word-break: break-word;
-            hyphens: auto;
-            line-height: 1.18;
-            z-index: 5;
-            position: relative;
-            animation: contentFadeIn 0.4s ease-out;
-        }
-
-        .question-content.is-scrollable {
-            max-height: 100%;
-            overflow-y: auto;
-            padding-right: 8px;
-            -webkit-overflow-scrolling: touch;
-            touch-action: pan-y;
-        }
-
-        .question-content.is-scrollable::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        .question-content.is-scrollable::-webkit-scrollbar-thumb {
-            background: rgba(44, 62, 80, 0.18);
-            border-radius: 999px;
-        }
-
-        @keyframes contentFadeIn {
-            from {
-                opacity: 0;
-                transform: scale(0.9);
-            }
-
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-
-        .question-content img {
-            max-width: 100%;
-            max-height: 280px;
-            object-fit: contain;
-            border-radius: 12px;
-            margin: 16px 0;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-            pointer-events: none;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-            -webkit-user-drag: none;
-            -khtml-user-drag: none;
-            -moz-user-drag: none;
-            -o-user-drag: none;
-            user-drag: none;
-        }
-
-        .question-content--image {
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 14px;
-        }
-
-        .question-content--image.is-scrollable {
-            justify-content: flex-start;
-        }
-
-        .question-content--image img {
-            flex: 0 1 auto;
-            min-height: 96px;
-            margin: 0;
-        }
-
-        .question-caption {
-            --tf-caption-min: 28;
-            flex: 0 0 auto;
-            width: 100%;
-            font-size: 32px;
-            line-height: 1.2;
-        }
-
-        @media (max-width: 640px), (max-height: 479.98px) {
-            .question-content--image {
-                gap: 10px;
-            }
-
-            .question-content--image img {
-                min-height: 56px;
-            }
-
-            .question-caption {
-                --tf-caption-min: 20;
-                font-size: 22px;
-            }
-        }
-
-    
-        .button-container {
-            display: flex;
-            gap: 84px;
-            padding: 18px 24px 22px;
-            width: 100%;
-            justify-content: center;
-            align-items: center;
-            flex-shrink: 0;
-            z-index: 15;
-            position: relative;
-        }
-
-        .answer-btn {
-            background: var(--button-green);
-            color: var(--tf-on-brand);
-            border: none;
-            width: 118px;
-            height: 72px;
-            padding: 0;
-            border-radius: 999px;
-            font-size: 18px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-            flex: 0 0 118px;
-            min-width: 118px;
-            max-width: 118px;
-            position: relative;
-            overflow: hidden;
-            text-transform: capitalize;
-            letter-spacing: 0.3px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0;
-        }
-
-        .answer-btn svg {
-            width: var(--tf-answer-icon);
-            height: var(--tf-answer-icon);
-            flex: none;
-        }
-
-        .answer-btn::before {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 0;
-            height: 0;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.25);
-            transform: translate(-50%, -50%);
-            transition: width 0.5s, height 0.5s;
-        }
-
-        .answer-btn:hover::before {
-            width: 280px;
-            height: 280px;
-        }
-
-        .answer-btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-        }
-
-        .answer-btn:active {
-            transform: translateY(-1px) scale(0.98);
-            transition: all 0.1s ease;
-        }
-
-        .answer-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .answer-btn.is-pending:disabled {
-            opacity: 1;
-            cursor: progress;
-        }
-
-        .answer-btn.is-pending > * {
-            opacity: 0;
-        }
-
-        .answer-btn.is-pending::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 26px;
-            height: 26px;
-            margin: -13px 0 0 -13px;
-            border: 3px solid rgba(255, 255, 255, 0.35);
-            border-top-color: var(--tf-on-brand);
-            border-radius: 50%;
-            animation: tfPending 0.7s linear infinite;
-        }
-
-        @keyframes tfPending {
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        .answer-btn:disabled:hover {
-            transform: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-        }
-
-        .answer-btn.active {
-            animation: btnActivePulse 0.3s ease;
-        }
-
-        @keyframes btnActivePulse {
-
-            0%,
-            100% {
-                transform: scale(1);
-            }
-
-            50% {
-                transform: scale(1.08);
-            }
-        }
-
-        .no-btn {
-            background: var(--button-red);
-        }
-
-        .no-btn:hover {
-            background: #e53935;
-        }
-
-        .yes-btn {
-            background: var(--button-green);
-        }
-
-        .yes-btn:hover {
-            background: #7cb342;
-        }
-
-        /* Responsive Design */
-        @media (max-width: 1280px) {
-            :root {
-                --tf-card-w: 800px;
-            }
-
-            .question-content {
-                font-size: 40px;
-            }
-
-            .answer-btn {
-                width: 112px;
-                height: 70px;
-                min-width: 112px;
-                max-width: 112px;
-                flex-basis: 112px;
-            }
-        }
-
-        @media (max-width: 1024px) {
-            :root {
-                --tf-card-w: 700px;
-            }
-
-            .question-content {
-                font-size: 36px;
-            }
-
-            .answer-btn {
-                width: 106px;
-                height: 68px;
-                min-width: 106px;
-                max-width: 106px;
-                flex-basis: 106px;
-            }
-        }
-
-        @media (max-width: 768px) {
-            :root {
-                --tf-card-w: 580px;
-                --tf-answer-icon: 36px;
-                --tf-swipe-icon: 55px;
-            }
-
-            .question-content-wrapper {
-                padding: 35px 25px 15px 25px;
-            }
-
-            .question-content {
-                font-size: 32px;
-            }
-
-            .button-container {
-                padding: 16px 20px;
-                gap: 64px;
-            }
-
-            .answer-btn {
-                width: 96px;
-                height: 62px;
-                min-width: 96px;
-                max-width: 96px;
-                flex-basis: 96px;
-            }
-
-            .swipe-indicator span {
-                font-size: 18px;
-            }
-
-            .swipe-indicator.left {
-                left: 20px;
-                top: 20px;
-            }
-
-            .swipe-indicator.right {
-                right: 20px;
-                top: 20px;
-            }
-
-        }
-
-        @media (max-width: 640px) {
-            :root {
-                --tf-stage-pad-y: 14px;
-                --tf-card-w: 520px;
-                --tf-answer-icon: 33px;
-                --tf-swipe-icon: 38px;
-            }
-
-            .game-container {
-                position: relative;
-                justify-content: flex-start;
-            }
-
-            .question-content-wrapper {
-                padding: 30px 20px 12px 20px;
-            }
-
-            .question-content {
-                font-size: 28px;
-            }
-
-            .question-content img {
-                max-height: 220px;
-            }
-
-            .button-container {
-                padding: 14px 18px;
-                gap: 48px;
-            }
-
-            .answer-btn {
-                width: 88px;
-                height: 58px;
-                min-width: 88px;
-                max-width: 88px;
-                flex-basis: 88px;
-            }
-
-            .swipe-indicator span {
-                font-size: 14px;
-            }
-
-            .swipe-indicator.left {
-                left: 15px;
-                top: 15px;
-            }
-
-            .swipe-indicator.right {
-                right: 15px;
-                top: 15px;
-            }
-        }
-
-        @media (max-width: 480px) {
-            :root {
-                --tf-card-w: 430px;
-                --tf-answer-icon: 30px;
-                --tf-swipe-icon: 33px;
-            }
-
-            .question-content-wrapper {
-                padding: 28px 18px 10px 18px;
-            }
-
-            .question-content {
-                font-size: 24px;
-            }
-
-            .question-content img {
-                max-height: 200px;
-            }
-
-            .button-container {
-                padding: 12px 16px;
-                gap: 36px;
-            }
-
-            .answer-btn {
-                width: 82px;
-                height: 54px;
-                min-width: 82px;
-                max-width: 82px;
-                flex-basis: 82px;
-            }
-
-            .swipe-indicator span {
-                font-size: 12px;
-            }
-
-            .swipe-indicator.left {
-                left: 10px;
-                top: 10px;
-            }
-
-            .swipe-indicator.right {
-                right: 10px;
-                top: 10px;
-            }
-
-        }
-
-        @media (max-width: 360px) {
-            :root {
-                --tf-card-w: 340px;
-                --tf-answer-icon: 28px;
-            }
-
-            .question-content {
-                font-size: 22px;
-            }
-
-            .answer-btn {
-                width: 76px;
-                height: 50px;
-                min-width: 76px;
-                max-width: 76px;
-                flex-basis: 76px;
-            }
-        }
-
-        /* On square (4:3/5:4) and portrait screens the 680px height cap leaves a
-           large dead band. Raise the cap for tablet-and-up square/portrait
-           viewports so the card fills the taller box; phones keep their sizing. */
-        @media (min-width: 768px) and (max-aspect-ratio: 7/5) {
-            :root {
-                --tf-card-w: 800px;
-                --tf-card-h: 820px;
-            }
-        }
-
-        @media (min-width: 768px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 7/5) and (min-height: 860px) {
-            :root {
-                --tf-card-h: 900px;
-            }
-        }
-
-        @media (orientation: portrait) and (min-width: 768px) {
-            :root {
-                --tf-card-w: 680px;
-                --tf-card-h: 880px;
-            }
-        }
-
-        @media (max-height: 479.98px) {
-            .question-content-wrapper {
-                padding-block: 10px 6px;
-            }
-
-            .question-content-wrapper + .button-container {
-                padding-block: 8px 12px;
-            }
-
-            .question-content-wrapper + .button-container .answer-btn {
-                max-height: max(calc(44px / var(--tf-zoom)), calc(var(--tf-stage-h) * 0.26));
-            }
-
-            .question-content--image img {
-                min-height: 40px;
-            }
-        }
-
-        @media (max-height: 339.98px) {
-            .question-content-wrapper {
-                padding-block: 6px 2px;
-            }
-
-            .question-content--image {
-                gap: 6px;
-            }
-
-            .question-content-wrapper + .button-container {
-                padding-block: 4px 8px;
-            }
-
-            .question-content-wrapper + .button-container .answer-btn {
-                height: 48px;
-            }
-        }
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+*:focus-visible {
+    outline: 3px solid var(--primary-green);
+    outline-offset: 2px;
+}
+
+:root {
+    --primary-green: #465fff;
+    --tf-navbar-block: var(--game-play-topbar-block);
+    --tf-zoom: 1;
+    --tf-stage-w: calc(100vw / var(--tf-zoom));
+    --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--app-cookie-consent-reserve, 0px)) / var(--tf-zoom));
+    --tf-card: #ffffff;
+    --tf-ink: #101828;
+    --tf-soft: #475467;
+    --tf-track: #e4e7ec;
+    --tf-rim: #ffffff;
+    --tf-no: #e5383b;
+    --tf-yes: #1f9d4d;
+    --tf-shadow: 0 2px 4px rgba(16, 24, 40, 0.1), 0 18px 40px rgba(16, 24, 40, 0.22);
+    --tf-flash-duration: 240ms;
+    --tf-swipe-duration: 420ms;
+}
+
+body {
+    font-family: Onest, system-ui, sans-serif;
+    color: var(--tf-ink);
+    background: linear-gradient(135deg, #f5f7fa 0%, #e8f5e9 100%);
+    min-height: 100svh;
+    /* The stage is counter-sized against the zoom factor, so a zoomed-out
+       page keeps a taller layout box than it paints; clip it instead of
+       offering an empty scroll area. */
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+* {
+    -webkit-user-drag: none;
+    user-drag: none;
+}
+
+/* The origin must be the corner the counter-sized box starts at: scaling a
+   100vw/z box by z about its left edge lands on exactly 0..100vw at every
+   level. About the centre it only works while the box is narrower than the
+   viewport, so zooming out pushed the card off-screen. */
+.zoom-wrapper {
+    width: var(--tf-stage-w);
+    height: var(--tf-stage-h);
+    transform: scale(var(--tf-zoom));
+    transform-origin: top left;
+}
+
+.game-container {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    container: tf-stage / size;
+}
+
+.tf-board {
+    --tf-d: clamp(74px, 15.5cqh, 122px);
+    --tf-b: clamp(84px, 17cqh, 128px);
+    display: grid;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+        "hud hud hud"
+        "no card yes";
+    align-items: center;
+    gap: clamp(8px, 2cqh, 18px) clamp(16px, 3cqw, 48px);
+    padding: clamp(10px, 2.4cqh, 22px) clamp(12px, 2cqw, 28px) clamp(16px, 5cqh, 56px);
+}
+
+.tf-hud {
+    grid-area: hud;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+}
+
+.tf-disc {
+    --c: #465fff;
+    position: relative;
+    display: grid;
+    justify-self: start;
+    place-content: center;
+    justify-items: center;
+    gap: 1px;
+    width: var(--tf-d);
+    height: var(--tf-d);
+    border-radius: 999px;
+    background: var(--tf-card);
+    box-shadow: var(--tf-shadow);
+}
+
+.tf-disc--round {
+    --c: #0f9bd7;
+    justify-self: center;
+}
+
+.tf-disc--score {
+    --c: #f5a300;
+    justify-self: end;
+}
+
+.tf-disc__ring {
+    position: absolute;
+    inset: 5px;
+    width: calc(100% - 10px);
+    height: calc(100% - 10px);
+    transform: rotate(-90deg);
+}
+
+.tf-disc__ring circle {
+    fill: none;
+    stroke: var(--tf-track);
+    stroke-width: 7;
+}
+
+.tf-disc__ring circle + circle {
+    stroke: var(--c);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: var(--o, 100);
+    transition: stroke-dashoffset 0.45s ease;
+}
+
+.tf-disc__icon {
+    width: calc(var(--tf-d) * 0.21);
+    height: calc(var(--tf-d) * 0.21);
+    color: var(--c);
+}
+
+.tf-disc strong {
+    font-size: max(14px, calc(var(--tf-d) * 0.215));
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.tf-disc__of,
+.tf-disc__of + span {
+    color: var(--tf-soft);
+    font-size: max(14px, 0.78em);
+}
+
+.tf-disc.pop {
+    animation: tfPop 0.45s ease;
+}
+
+.tf-streak,
+.tf-gain {
+    position: absolute;
+    z-index: 5;
+    white-space: nowrap;
+    border-radius: 999px;
+    font-weight: 800;
+}
+
+.tf-streak {
+    top: 50%;
+    left: 100%;
+    translate: 10px -50%;
+    padding: 4px 14px;
+    background: #f5a300;
+    color: #2b1a00;
+    font-size: 16px;
+}
+
+.tf-streak[hidden] {
+    display: none;
+}
+
+.tf-gain {
+    top: 100%;
+    left: 50%;
+    translate: -50% 6px;
+    padding: 2px 14px;
+    background: var(--tf-yes);
+    color: #fff;
+    font-size: 22px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.tf-disc.pop .tf-gain {
+    animation: tfGain 1s ease;
+}
+
+@keyframes tfPop {
+    40% {
+        scale: 1.12;
+    }
+}
+
+@keyframes tfGain {
+    15%,
+    70% {
+        opacity: 1;
+        translate: -50% 10px;
+    }
+
+    100% {
+        opacity: 0;
+        translate: -50% -8px;
+    }
+}
+
+.game-wrapper {
+    grid-area: card;
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+}
+
+.game-wrapper:has(.tf-under) {
+    padding-bottom: 14px;
+}
+
+.question-card {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: fit-content;
+    min-width: min(460px, 100%);
+    max-width: min(760px, 100%);
+    min-height: min(max(90px, calc(90px / var(--tf-zoom))), 100%);
+    max-height: 100%;
+    border-radius: 32px;
+    background: var(--tf-card);
+    box-shadow: var(--tf-shadow);
+    cursor: grab;
+    touch-action: none;
+    animation: tfCardIn 0.32s ease;
+}
+
+@container tf-stage (min-width: 1501px) {
+    .question-card {
+        max-width: min(1000px, 100%);
+    }
+}
+
+.question-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 6px solid var(--tf-hit, transparent);
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.question-card.dragging {
+    cursor: grabbing;
+    transition: none !important;
+}
+
+.tf-verdict {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: var(--tf-hit);
+    color: #fff;
+    translate: -50% 50%;
+    animation: tfPop 0.3s ease;
+}
+
+.tf-verdict svg {
+    width: 26px;
+    height: 26px;
+}
+
+.tf-under {
+    position: absolute;
+    left: 50%;
+    height: 52px;
+    translate: -50% 0;
+    border-radius: 32px;
+    background: var(--tf-card);
+    box-shadow: var(--tf-shadow);
+    opacity: 0.62;
+}
+
+.tf-under[hidden] {
+    display: none;
+}
+
+@keyframes tfCardIn {
+    from {
+        opacity: 0;
+        scale: 0.92;
+    }
+}
+
+.question-card.swipe-left {
+    --tf-swipe-x: -140%;
+    --tf-swipe-rotate: -16deg;
+}
+
+.question-card.swipe-right {
+    --tf-swipe-x: 140%;
+    --tf-swipe-rotate: 16deg;
+}
+
+.question-card.is-correct {
+    --tf-hit: var(--tf-yes);
+}
+
+.question-card.is-wrong {
+    --tf-hit: var(--tf-no);
+}
+
+.question-card.is-answered::after {
+    animation: tfFlashIn 0.12s ease-out both;
+}
+
+.question-card.is-answered {
+    animation: tfSwipeOut var(--tf-swipe-duration) cubic-bezier(0.22, 0.61, 0.36, 1) var(--tf-flash-duration) forwards;
+}
+
+@keyframes tfFlashIn {
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes tfSwipeOut {
+    to {
+        translate: var(--tf-swipe-x, 0%) 0;
+        rotate: var(--tf-swipe-rotate, 0deg);
+        opacity: 0;
+    }
+}
+
+.question-content-wrapper {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    padding: clamp(30px, 6.4cqh, 58px) clamp(26px, 4cqw, 60px);
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.has-picture .question-content-wrapper {
+    padding: clamp(16px, 2.6cqh, 24px) clamp(16px, 2.6cqh, 24px) clamp(18px, 3cqh, 28px);
+}
+
+.question-content {
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding-block: 0.06em;
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.16;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+
+.question-content.is-scrollable {
+    overflow-y: auto;
+    padding-right: 8px;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+}
+
+.question-content.is-scrollable::-webkit-scrollbar {
+    width: 8px;
+}
+
+.question-content.is-scrollable::-webkit-scrollbar-thumb {
+    background: rgba(102, 112, 133, 0.4);
+    border-radius: 999px;
+}
+
+.question-content--image {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(8px, 2.2cqh, 20px);
+    padding-block: 0;
+}
+
+.question-content--image img {
+    display: block;
+    flex: none;
+    max-width: 100%;
+    border-radius: 18px;
+    box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.12);
+    pointer-events: none;
+}
+
+.question-content--side {
+    flex-direction: row;
+    align-items: safe center;
+    gap: clamp(20px, 3cqw, 40px);
+    text-align: start;
+}
+
+.question-caption {
+    --tf-caption-min: 28;
+    flex: none;
+    width: 100%;
+    max-width: 34ch;
+    font-size: 30px;
+    line-height: 1.2;
+}
+
+.question-content--side .question-caption {
+    flex: 1 1 200px;
+    width: auto;
+    min-width: 0;
+}
+
+@media (max-width: 640px), (max-height: 479.98px) {
+    .question-caption {
+        --tf-caption-min: 20;
+        font-size: 22px;
+    }
+}
+
+.question-image-unavailable {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+    font-style: italic;
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.answer-btn {
+    --k: var(--tf-yes);
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.no-btn {
+    --k: var(--tf-no);
+    grid-area: no;
+}
+
+.yes-btn {
+    grid-area: yes;
+}
+
+.no-btn,
+.yes-btn {
+    justify-self: center;
+    margin-inline: clamp(0px, 2cqw, 56px);
+}
+
+.answer-btn__disc {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--tf-b);
+    height: var(--tf-b);
+    border: 6px solid var(--tf-rim);
+    border-radius: 999px;
+    background: var(--k);
+    color: #fff;
+    box-shadow: var(--tf-shadow);
+    transition: scale 0.15s;
+}
+
+.answer-btn__disc svg {
+    width: 56%;
+    height: 56%;
+}
+
+.answer-btn__disc svg path {
+    stroke-width: 3;
+}
+
+.answer-btn__word {
+    padding: 4px 16px;
+    border-radius: 999px;
+    background: var(--tf-card);
+    box-shadow: 0 2px 8px rgba(16, 24, 40, 0.18);
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.answer-btn:focus-visible {
+    outline: 0;
+}
+
+.answer-btn:focus-visible .answer-btn__disc {
+    outline: 4px solid var(--primary-green);
+    outline-offset: 3px;
+}
+
+.answer-btn:hover:not(:disabled) .answer-btn__disc {
+    scale: 1.05;
+}
+
+.answer-btn:active:not(:disabled) .answer-btn__disc {
+    scale: 0.95;
+}
+
+.answer-btn.is-aimed .answer-btn__disc,
+.answer-btn.is-chosen .answer-btn__disc {
+    scale: 1.1;
+}
+
+.answer-btn:disabled {
+    cursor: not-allowed;
+}
+
+.answer-btn:disabled:not(.is-pending, .is-chosen) {
+    opacity: 0.55;
+}
+
+.answer-btn.is-pending:disabled {
+    cursor: progress;
+}
+
+.answer-btn.is-pending .answer-btn__disc svg {
+    opacity: 0;
+}
+
+.answer-btn.is-pending .answer-btn__disc::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: tfPending 0.7s linear infinite;
+}
+
+@keyframes tfPending {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.tf-stars {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+@container tf-stage (min-width: 1501px) and (min-height: 861px) {
+    .tf-board {
+        --tf-d: clamp(122px, 15.5cqh, 156px);
+        --tf-b: clamp(128px, 17cqh, 172px);
+    }
+
+    .answer-btn__word {
+        font-size: 24px;
+    }
+
+    .tf-streak {
+        font-size: 22px;
+    }
+
+    .tf-gain {
+        font-size: 28px;
+    }
+}
+
+@container tf-stage (max-width: 820px) or (max-height: 480px) {
+    .tf-verdict {
+        width: 36px;
+        height: 36px;
+        border-width: 3px;
+    }
+
+    .tf-verdict svg {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+@container tf-stage (max-height: 480px) {
+    .tf-verdict {
+        right: 0;
+        bottom: 50%;
+        left: auto;
+        translate: 50% 50%;
+    }
+}
+
+@container tf-stage (max-width: 820px) {
+    .tf-board {
+        --tf-d: clamp(58px, 11cqh, 92px);
+        --tf-b: clamp(60px, 13cqh, 104px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "hud hud"
+            "card card"
+            "no yes";
+        gap: clamp(10px, 2cqh, 18px) 16px;
+        padding: 10px 16px 14px;
+    }
+
+    .no-btn,
+    .yes-btn {
+        margin-inline: 0;
+    }
+
+    .question-content-wrapper {
+        padding-block: clamp(20px, 5cqh, 48px);
+        padding-inline: 22px;
+    }
+
+    .has-picture .question-content-wrapper {
+        padding: 16px;
+    }
+
+    .question-card {
+        min-width: min(300px, 100%);
+    }
+
+    .tf-streak {
+        top: 100%;
+        left: 50%;
+        translate: -50% 6px;
+    }
+}
+
+@container tf-stage (max-width: 820px) and (max-height: 419.98px) and (max-aspect-ratio: 1399/1000) {
+    .tf-board {
+        gap: 8px 12px;
+        padding: 8px 12px 10px;
+    }
+
+    .tf-disc {
+        gap: 0;
+        width: auto;
+        min-width: 58px;
+        height: 34px;
+        padding-inline: 10px;
+    }
+
+    .tf-disc__ring,
+    .tf-disc__icon {
+        display: none;
+    }
+
+    .tf-disc strong {
+        font-size: 16px;
+    }
+
+    .tf-disc--score {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .tf-disc--score .tf-disc__icon {
+        display: block;
+        width: 14px;
+        height: 14px;
+    }
+
+    .question-content-wrapper,
+    .has-picture .question-content-wrapper {
+        padding: 10px 16px;
+    }
+
+    .answer-btn {
+        gap: 4px;
+    }
+
+    .answer-btn__word {
+        padding-block: 1px;
+        font-size: 16px;
+    }
+}
+
+@container tf-stage (max-width: 820px) and (max-height: 219.98px) and (max-aspect-ratio: 1399/1000) {
+    .tf-board {
+        --tf-b: calc(48px / min(1, var(--tf-zoom)));
+        gap: 6px 12px;
+        padding-block: 4px 6px;
+    }
+
+    .answer-btn__word {
+        display: none;
+    }
+
+    .answer-btn__disc {
+        border-width: 3px;
+    }
+}
+
+@container tf-stage (max-height: 480px) and (min-aspect-ratio: 7/5) {
+    .tf-board {
+        --tf-d: clamp(40px, 20cqh, 66px);
+        --tf-b: clamp(calc(44px / var(--tf-zoom)), 24cqh, max(76px, calc(44px / var(--tf-zoom))));
+        --tf-home: calc(58px / var(--tf-zoom));
+        grid-template-columns: var(--tf-d) var(--tf-d) minmax(0, 1fr) var(--tf-d) var(--tf-d);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+            "time round card score score"
+            "no no card yes yes";
+        gap: 6px 8px;
+        padding: 8px 12px 0;
+    }
+
+    .tf-hud {
+        display: contents;
+    }
+
+    .tf-disc {
+        justify-self: center;
+    }
+
+    .tf-disc--time {
+        grid-area: time;
+    }
+
+    .tf-disc--round {
+        grid-area: round;
+    }
+
+    .tf-disc--score {
+        grid-area: score;
+    }
+
+    .no-btn,
+    .yes-btn {
+        align-self: center;
+        margin: 0 0 var(--tf-home);
+        gap: 4px;
+    }
+
+    .game-wrapper,
+    .game-wrapper:has(.tf-under) {
+        margin-block-end: 8px;
+        padding-bottom: 0;
+    }
+
+    .tf-under {
+        display: none;
+    }
+
+    .question-card {
+        min-width: min(340px, 100%);
+    }
+
+    .question-content-wrapper,
+    .has-picture .question-content-wrapper {
+        padding: clamp(10px, 5cqh, 24px) clamp(14px, 3cqw, 28px);
+    }
+
+    .answer-btn__word {
+        padding: 2px 12px;
+        font-size: 16px;
+    }
+
+    .tf-streak {
+        top: 0;
+        left: 100%;
+        translate: 6px -4px;
+    }
+}
+
+@container tf-stage (max-height: 329.98px) and (min-aspect-ratio: 7/5) {
+    .tf-board {
+        grid-template-columns: repeat(2, minmax(62px, max-content)) minmax(0, 1fr) repeat(2, minmax(62px, max-content));
+        padding-top: 6px;
+    }
+
+    .tf-disc {
+        gap: 0;
+        width: auto;
+        min-width: 58px;
+        height: 34px;
+        padding-inline: 6px;
+    }
+
+    .tf-disc__ring,
+    .tf-disc__icon {
+        display: none;
+    }
+
+    .tf-disc strong {
+        font-size: 16px;
+    }
+
+    .tf-disc--score {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .tf-disc--score .tf-disc__icon {
+        display: block;
+        width: 14px;
+        height: 14px;
+    }
+
+    .question-content-wrapper,
+    .has-picture .question-content-wrapper {
+        padding: 10px 14px;
+    }
+}
+
+@container tf-stage (max-height: 219.98px) and (min-aspect-ratio: 7/5) {
+    .tf-board {
+        --tf-home: calc(56px / var(--tf-zoom));
+        gap: 2px 8px;
+        padding-top: 2px;
+    }
+
+    .answer-btn__word {
+        display: none;
+    }
+
+    .answer-btn__disc {
+        border-width: 3px;
+    }
+}
+
+@container tf-stage (max-width: 479.98px) and (min-aspect-ratio: 7/5) {
+    .tf-board {
+        --tf-b: calc(48px / min(1, var(--tf-zoom)));
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "hud hud hud"
+            "no card yes";
+        gap: 4px 8px;
+        padding: 4px 8px;
+    }
+
+    .tf-hud {
+        display: grid;
+        grid-area: hud;
+    }
+
+    .tf-disc,
+    .tf-disc--time {
+        grid-area: auto;
+        justify-self: start;
+    }
+
+    .tf-disc--round {
+        justify-self: center;
+    }
+
+    .tf-disc--score {
+        justify-self: end;
+    }
+
+    .no-btn,
+    .yes-btn {
+        margin: 0;
+    }
+
+    .game-wrapper {
+        margin-block-end: 0;
+    }
+
+    .question-card {
+        min-width: 100%;
+    }
+
+    .tf-streak {
+        top: 100%;
+        left: 50%;
+        translate: -50% 4px;
+    }
+}
+
+/* Kept spinning, only slower: it is the sole signal that the answer is
+   still being graded, so removing it would remove the information. */
+@media (prefers-reduced-motion: reduce) {
+    .question-card {
+        animation: none;
+    }
+
+    .question-card.swipe-left,
+    .question-card.swipe-right {
+        --tf-swipe-x: 0%;
+        --tf-swipe-rotate: 0deg;
+        --tf-flash-duration: 500ms;
+        --tf-swipe-duration: 160ms;
+    }
+
+    .question-card.is-answered {
+        animation: tfSwipeOut var(--tf-swipe-duration) linear var(--tf-flash-duration) forwards;
+    }
+
+    .tf-disc.pop {
+        animation: none;
+    }
+
+    .answer-btn__disc,
+    .tf-disc__ring circle {
+        transition: none;
+    }
+
+    .answer-btn.is-pending .answer-btn__disc::after {
+        animation-duration: 1.6s;
+    }
+}
 
         .check-status {
             position: fixed;
@@ -885,61 +1013,32 @@
             outline-color: #fff;
         }
 
-        @media (max-width: 639.98px) {
-            :root {
-                --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--gvc-reserve)) / var(--tf-zoom));
-            }
-        }
+@media (max-width: 639.98px) {
+    :root {
+        --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--gvc-reserve)) / var(--tf-zoom));
+    }
+}
 
-        .view-controls {
-            --gvc-z: 999;
-        }
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
+    :root {
+        --tf-stage-h: calc((100svh - var(--tf-navbar-block) - var(--app-cookie-consent-reserve, 0px)) / var(--tf-zoom));
+    }
+}
 
-        /* Dark theme: the play surface follows the global theme choice applied by
-           partials.theme-boot. */
-        html.dark {
-            --card-bg: #16233b;
-            --white: #0f1b30;
-            --text-dark: #e6eefc;
-            --card-shadow: rgba(0, 0, 0, 0.5);
-            --tf-flash-correct: rgba(139, 195, 74, 0.4);
-            --tf-flash-wrong: rgba(244, 67, 54, 0.4);
-        }
+.view-controls {
+    --gvc-z: 999;
+}
 
-        html.dark body {
-            background: linear-gradient(135deg, #0b1220 0%, #0f1b30 100%);
-            color: var(--text-dark);
-        }
+html.dark {
+    --tf-card: #121c33;
+    --tf-ink: #f5f7ff;
+    --tf-soft: #b9c3da;
+    --tf-track: #2c3855;
+    --tf-rim: #e8edff;
+    --tf-shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.5);
+    --primary-green: #8fa0ff;
+}
 
-        /* Only when a backdrop is actually painted: over the plain gradient an
-           opaque card is the correct surface. The alpha is held high enough that
-           the statement keeps AA contrast over the darkest curated photo. */
-        html[data-game-bg-active] .question-card {
-            --tf-card-bg: rgba(255, 255, 255, 0.8);
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
-            border-color: rgba(255, 255, 255, 0.5);
-        }
-
-        html.dark[data-game-bg-active] .question-card {
-            --tf-card-bg: rgba(15, 27, 48, 0.82);
-            border-color: rgba(148, 163, 184, 0.28);
-        }
-
-        /* Re-blurring the backdrop on every frame of the exit is the one thing that
-           can make it stutter on a low-end device; the tint alone carries it. */
-        html[data-game-bg-active] .question-card.is-answered {
-            -webkit-backdrop-filter: none;
-            backdrop-filter: none;
-        }
-
-.question-image-unavailable {
-    align-items: center;
-    display: flex;
-    font-size: 1rem;
-    font-style: italic;
-    justify-content: center;
-    overflow-wrap: anywhere;
-    padding: 1rem;
-    text-align: center;
+html.dark body {
+    background: linear-gradient(135deg, #0b1220 0%, #0f1b30 100%);
 }

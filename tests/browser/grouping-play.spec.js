@@ -760,7 +760,7 @@ test.describe('the rendered page', () => {
         await expect(page.locator('.gg-card.is-correct')).toHaveCount(0);
 
         await openCard();
-        await expect(page.locator('[data-view-panel]').locator('.game-settings__row, .view-group--background').locator('.game-settings__label')).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon']);
+        await expect(page.locator('[data-view-panel]').locator('.game-settings__row, .view-group--background').locator('.game-settings__label')).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon', 'Fon harakati']);
         await expect(sound).toHaveAttribute('aria-checked', 'true');
         await sound.click();
         await expect(sound).toHaveAttribute('aria-checked', 'false');
@@ -768,8 +768,8 @@ test.describe('the rendered page', () => {
         await expect(screen).toHaveAttribute('aria-checked', 'true');
         await screen.click();
         await expect(screen).toHaveAttribute('aria-checked', 'false');
-        await page.locator('[data-view-panel] [data-game-bg-value="sky"]').click();
-        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+        await page.locator('[data-view-panel] [data-game-bg-value="ocean"]').click();
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
         await page.locator('[data-settings-close]').click();
         await expect(page.locator('[data-view-panel]')).toBeHidden();
 

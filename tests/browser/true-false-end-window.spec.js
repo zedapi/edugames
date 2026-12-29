@@ -225,7 +225,7 @@ test.describe('true or false: the settings card', () => {
 
         for (const close of [
             () => page.locator(`${PANEL} [data-settings-close]`).click(),
-            () => page.mouse.click(1300, 400),
+            () => page.mouse.click(683, 740),
             () => page.keyboard.press('Escape'),
         ]) {
             await card(page);
@@ -251,8 +251,8 @@ test.describe('true or false: the settings card', () => {
         await screen.click();
         await expect(screen).toHaveAttribute('aria-checked', 'false');
 
-        await page.locator(`${PANEL} [data-game-bg-value="sky"]`).click();
-        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+        await page.locator(`${PANEL} [data-game-bg-value="ocean"]`).click();
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
     });
 
     test('takes the dark ground where the page pins it without a dark theme', async ({ page }) => {
