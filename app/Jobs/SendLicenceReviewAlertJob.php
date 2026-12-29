@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Organization;
 use App\Services\Notifications\TelegramBotApiClient;
 use App\Support\AdminSupport;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -38,7 +39,7 @@ class SendLicenceReviewAlertJob implements ShouldQueue
             'id' => $this->organizationId,
             'payment' => $this->paymentId ?? '—',
             'reason' => $this->reason,
-            'url' => AdminSupport::panelUrl('organizations/'.$this->organizationId),
+            'url' => AdminSupport::panelUrl('organizations/'.Organization::query()->whereKey($this->organizationId)->value('uuid')),
         ], config('app.locale')));
 
         if ($sent) {

@@ -686,3 +686,34 @@ it('renders the receipt anew and mails it once our staff applied the payment', f
     Bus::assertDispatchedTimes(App\Jobs\SendPaymentReceiptEmailJob::class, 1);
     expect($receipts->data($intent->payment->fresh(), 'uz')['receipt']['end_date'])->not->toBeEmpty();
 });
+
+it('counts added seats that still run when the next year is bought again', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $year = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    ledgerPay(ledgerSeatsOrder($owner, $licence, 1));
+    ledgerReturn($year);
+
+    $again = ledgerPay(ledgerPeriodOrder($owner, $licence, 99));
+
+    expect(data_get($again->metadata, 'licence_activation_error'))->toBe(SeatConflictException::SEATS_OVER_LIMIT)
+        ->and((int) $licence->refresh()->seats_paid)->toBe(7);
+});
+
+it('sends our staff to the page of the school without naming it', function (): void {
+    [, $licence] = ledgerSchool(6);
+    config()->set('edugames.contact.telegram_chat_id', '100');
+    $sent = '';
+    $client = Mockery::mock(App\Services\Notifications\TelegramBotApiClient::class);
+    $client->shouldReceive('sendMessage')->once()->andReturnUsing(function (string $chat, string $text) use (&$sent): bool {
+        $sent = $text;
+
+        return true;
+    });
+
+    (new SendLicenceReviewAlertJob((int) $licence->organization_id, 5, SeatConflictException::NEXT_YEAR_PAID))->handle($client);
+
+    preg_match('#https?://\S+#', $sent, $link);
+    expect($sent)->not->toContain($licence->organization->name);
+
+    $this->actingAs(ledgerStaff(), 'admin')->get($link[0])->assertOk();
+});
