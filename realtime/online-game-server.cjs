@@ -915,7 +915,7 @@ function buildGameResultPayload(room) {
 }
 
 const UNSAVED_RESULTS_PATH = path.resolve(__dirname, "..", "storage", "logs", "online-game-unsaved.jsonl");
-const SAVE_RETRY_MS = [5000, 30000];
+const SAVE_RETRY_MS = [5000, 30000, 60000, 120000];
 const unsavedMatches = new Set();
 
 function newMatch() {
@@ -947,12 +947,10 @@ function saveMatch(room) {
 
   match.saving = true;
   unsavedMatches.add(match);
-  match.done = queueWrite(room.code, function () {
-    return new Promise(function (resolve) {
-      match.settle = resolve;
-      attemptSave(match);
-    });
+  match.done = new Promise(function (resolve) {
+    match.settle = resolve;
   });
+  attemptSave(match);
 }
 
 function settleMatch(match) {
@@ -974,11 +972,15 @@ async function attemptSave(match) {
   match.tries += 1;
 
   try {
-    await withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
-      await checkRoomCode(match.room, connection, isLate);
-      if (isLate() || match.room.codeForeign) return;
-      await storeGameResult(connection, match.payload);
+    await queueWrite(match.room.code, function () {
+      if (!unsavedMatches.has(match)) return;
+      return withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
+        await checkRoomCode(match.room, connection, isLate);
+        if (isLate() || match.room.codeForeign) return;
+        await storeGameResult(connection, match.payload);
+      });
     });
+    if (!unsavedMatches.has(match)) return;
     if (match.room.codeForeign) {
       giveUpSaving(match, "code_taken");
       return;
