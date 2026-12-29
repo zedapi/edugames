@@ -283,3 +283,22 @@ test("SR-14: joining by code refuses in the order of joining by link", withServe
   assert.equal(await codeOf(third, "room:join", { code: "000000", teamName: "x" }), "room_not_found");
   assert.equal(await codeOf(third, "room:join", { code: "ab", teamName: "x" }), "room_code_invalid");
 }));
+
+test("SR-16: the rope of the show never goes back", () => {
+  let wrong = 0;
+  for (let index = 0; index < 6; index += 1) {
+    let seed = index + 1;
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    const demo = createDemoMatch({ index, at: 0, random });
+    for (let at = 500; at < 200000 && demo.finishedAt() === null; at += 500) {
+      demo.advance(at);
+      const { rope, sides } = demo.view(at);
+      const { left, right } = sides;
+      if (left.question?.isCorrect === false || right.question?.isCorrect === false) wrong += 1;
+      const lead = right.score - left.score;
+      assert.equal(Math.sign(rope.position), Math.sign(lead));
+      if (!lead) assert.equal(rope.position, 0);
+    }
+  }
+  assert.ok(wrong > 0);
+});
