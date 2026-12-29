@@ -177,8 +177,7 @@ function sanitizeTeamName(input, fallback) {
   var text = visibleText(input);
 
   if (!text) text = String(fallback || "Foydalanuvchi");
-  if (text.length > 32) text = text.slice(0, 32);
-  return text;
+  return Array.from(text).slice(0, 32).join("");
 }
 
 function readPlayerName(input) {

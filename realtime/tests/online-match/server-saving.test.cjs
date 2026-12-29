@@ -129,6 +129,19 @@ test("a rematch is stored without waiting for the retries of the match before it
   });
 });
 
+test("a name of 32 emoji is stored whole", () => {
+  const name = "Ab" + "\u{1F600}".repeat(30);
+  return withHarness({}, async (harness) => {
+    const match = await openMatch(harness);
+    match.clients.guest = harness.connect({ uid: 9, sid: "guest-session" });
+    assert.equal((await match.clients.guest.call("room:join", { code: match.code, teamName: name })).ok, true);
+    await match.start();
+    await match.clients.guest.call("room:leave", {});
+    await harness.settle();
+    assert.equal(results(harness)[0].params[8], name);
+  });
+});
+
 test("the clean-up waits for a running write", () => {
   const db = thirdAttemptHeld();
   return withHarness({ db: db.db, health: true, env: { GAME_ONLINE_RESULT_TTL_SECONDS: "40" } }, async (harness) => {
