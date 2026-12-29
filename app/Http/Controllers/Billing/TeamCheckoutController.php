@@ -15,6 +15,7 @@ use App\Models\Plan;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PublicPricingCatalogService;
+use App\Services\Organizations\OrganizationInvoiceAvailability;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
@@ -38,10 +39,15 @@ class TeamCheckoutController extends Controller
         private readonly OrganizationService $organizations,
         private readonly OrganizationLicenceService $licences,
         private readonly OrganizationInvoiceService $invoices,
+        private readonly OrganizationInvoiceAvailability $invoiceAvailability,
     ) {}
 
-    public function select(StoreTeamSelectionRequest $request): RedirectResponse
+    public function select(StoreTeamSelectionRequest $request): RedirectResponse|JsonResponse
     {
+        if ($request->input('channel') === OrganizationQuoteService::CHANNEL_INVOICE && ! $this->invoiceAvailability->isOpen()) {
+            return $this->invoiceAvailability->closedResponse($request);
+        }
+
         $plan = $this->requireTeamPlan();
         $quote = $this->quotes->quote($plan, (int) $request->integer('seats'), (string) $request->input('channel', 'card'));
 
@@ -53,11 +59,18 @@ class TeamCheckoutController extends Controller
         return redirect()->to(Localization::path('/checkout/team'));
     }
 
-    public function index(Request $request, CheckoutService $checkout): View
+    public function index(Request $request, CheckoutService $checkout): View|RedirectResponse|JsonResponse
     {
         $plan = $this->requireTeamPlan();
         $selection = (array) $request->session()->get(self::SESSION_KEY, []);
         $channel = (string) ($selection['channel'] ?? OrganizationQuoteService::CHANNEL_CARD);
+
+        if ($channel === OrganizationQuoteService::CHANNEL_INVOICE && ! $this->invoiceAvailability->isOpen()) {
+            $request->session()->forget(self::SESSION_KEY);
+
+            return $this->invoiceAvailability->closedResponse($request);
+        }
+
         // The submit resolves the same school this page does, so a member without
         // billing authority is refused here with the reason. Rendering the plain
         // first-purchase form instead was a dead end: every submit re-resolved their
@@ -66,13 +79,12 @@ class TeamCheckoutController extends Controller
 
         $existing = $this->authorizedOrganization($request);
 
-        // A renewal defaults to what the school already holds. Seeding `seat_min`
-        // instead turned the default submit into `deferReduction()`, which saves
-        // seats_next, takes no payment and never renews.
+        // A renewal defaults to the number planned for the next period, or to what the
+        // school already holds, and never to fewer places than are used today.
         $licence = $existing?->currentLicence();
         $default = $licence === null
             ? (int) $plan->seat_min
-            : (int) ($licence->seats_next ?? $licence->seats_paid);
+            : min($this->quotes->maxOnlineSeats($plan), max((int) $licence->seats_used, (int) ($licence->seats_next ?? $licence->seats_paid)));
 
         $seats = max((int) $plan->seat_min, (int) ($selection['seats'] ?? $default));
 
@@ -85,8 +97,12 @@ class TeamCheckoutController extends Controller
             'channel' => $channel,
             'organization' => $existing,
             'organizationTypes' => (array) config('organizations.types', []),
-            'providerOptions' => $checkout->oneTimeProviderOptions(),
-            'defaultProvider' => $checkout->defaultProvider(null),
+            'providerOptions' => $checkout->licenceProviderOptions(),
+            'defaultProvider' => $checkout->defaultLicenceProvider(),
+            'purchaseRefusal' => $this->licences
+                ->purchaseRefusal($existing?->latestLicence(), null, (int) $plan->duration_months)
+                ?->translatedMessage(),
+            'nextPeriodStartsAt' => $licence?->isUsable() === true ? $licence->current_period_ends_at : null,
             'referenceCountryIds' => $this->referenceCountryIds(),
         ]);
     }
@@ -96,12 +112,8 @@ class TeamCheckoutController extends Controller
         $plan = $this->requireTeamPlan();
         $user = $request->user();
         $seats = (int) $request->integer('seats');
-
-        if (($deferred = $this->deferReduction($request, $seats)) !== null) {
-            return $deferred;
-        }
-
         $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_CARD);
+        $this->assertPeriodPurchasable($request, $plan, $seats);
 
         // A rail refused here leaves nothing behind; refused after the write below it leaves a
         // school and a pending licence with no payment and no reversal.
@@ -139,12 +151,8 @@ class TeamCheckoutController extends Controller
         $plan = $this->requireTeamPlan();
         $user = $request->user();
         $seats = (int) $request->integer('seats');
-
-        if (($deferred = $this->deferReduction($request, $seats)) !== null) {
-            return $deferred;
-        }
-
         $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
+        $this->assertPeriodPurchasable($request, $plan, $seats);
 
         $invoice = DB::transaction(function () use ($request, $user, $plan, $quote) {
             $organization = $this->resolveOrCreateOrganization($request, $user, $request->validated());
@@ -303,48 +311,19 @@ class TeamCheckoutController extends Controller
     }
 
     /**
-     * A live licence cannot shrink mid-period: `renew()` clamps the capacity up, so
-     * charging the smaller figure would hand the school the larger one for a full new
-     * period at the lower price. The reduction is recorded for the period boundary and
-     * no payment is taken.
+     * A running licence buys the next period, so what cannot be bought is refused before
+     * anything is written or charged.
      */
-    private function deferReduction(Request $request, int $seats): RedirectResponse|JsonResponse|null
+    private function assertPeriodPurchasable(Request $request, Plan $plan, int $seats): void
     {
-        // Cutting next period's seats is a billing mutation, so it is gated like one.
-        $licence = $this->authorizedOrganization($request)?->currentLicence();
+        $refusal = $this->licences->purchaseRefusal(
+            $this->authorizedOrganization($request)?->latestLicence(),
+            $seats,
+            (int) $plan->duration_months,
+        );
 
-        if ($licence === null || ! $licence->isUsable() || $seats >= (int) $licence->seats_paid) {
-            return null;
+        if ($refusal !== null) {
+            throw ValidationException::withMessages(['seats' => $refusal->translatedMessage()]);
         }
-
-        // The reduction the school already recorded is not deferred a second time: the
-        // form defaults to that figure, so re-saving it took no payment and redirected
-        // back to the same default, and the renewal could never be bought. `renew()`
-        // applies exactly this figure. A count that has since fallen below the seats in
-        // use is re-clamped by `setSeatsNext()` and offered again on the next default.
-        if ($seats === (int) $licence->seats_next && $seats >= (int) $licence->seats_used) {
-            return null;
-        }
-
-        $saved = $this->licences->setSeatsNext($licence, $seats);
-        $request->session()->forget(self::SESSION_KEY);
-
-        $status = __('organization.flash.seats_next_saved', [
-            'seats' => (int) $saved->seats_next,
-            'date' => $saved->current_period_ends_at?->format('d.m.Y') ?: '—',
-        ]);
-        $target = Localization::path('/dashboard/organization/billing');
-
-        // Null is the callers' "not deferred, go on and charge" signal, so the JSON
-        // branch must answer with its own response: the browser submits by XHR, and
-        // returning null here saved seats_next and still took the smaller payment
-        // while renew() clamped the capacity back up.
-        if ($request->expectsJson()) {
-            $request->session()->flash('status', $status);
-
-            return response()->json(['redirect' => $target]);
-        }
-
-        return redirect()->to($target)->with('status', $status);
     }
 }

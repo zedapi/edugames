@@ -125,6 +125,18 @@
                     </span>
                 </div>
 
+                @if ($purchaseRefusal !== null)
+                    <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200" data-purchase-refused>
+                        <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0">{{ $purchaseRefusal }}</span>
+                    </div>
+                @elseif ($nextPeriodStartsAt !== null)
+                    <p class="mb-5 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300" data-next-period>
+                        <x-menu.icon name="calendar" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                        <span class="min-w-0">{{ __('organization.checkout.next_period_note', ['date' => $nextPeriodStartsAt->format('d.m.Y')]) }}</span>
+                    </p>
+                @endif
+
                 <form method="POST" action="{{ $action }}" class="space-y-6"
                     @submit.prevent="submit"
                     @input="clearFieldError($event.target.name)">
@@ -374,6 +386,10 @@
                                 @endforeach
                             </div>
 
+                            @if ($providerOptions === [])
+                                <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('organization.checkout.no_provider') }}</p>
+                            @endif
+
                             <p id="org-payment-method-error" aria-live="polite"
                                 class="items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('payment_method') flex @else hidden @enderror"
                                 :class="fieldErrorClass('payment_method')">
@@ -383,13 +399,22 @@
                         </fieldset>
                     @endif
 
-                    <div class="flex justify-end border-t border-gray-100 pt-5 dark:border-gray-800">
+                    <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+                        @if ($isInvoice)
+                            <span></span>
+                        @else
+                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
+                                {{ __('organization.pricing.invoice_enquiry') }}
+                            </a>
+                        @endif
+                        @if ($purchaseRefusal === null && ($isInvoice || $providerOptions !== []))
                         <button type="submit" :disabled="submitting"
                             class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
                             <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
                             <x-menu.icon :name="$isInvoice ? 'article' : 'credit-card'" class="h-4 w-4" x-show="! submitting" aria-hidden="true" />
                             <span x-text="submitting ? @js(__('organization.checkout.saving')) : @js($isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card'))">{{ $isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card') }}</span>
                         </button>
+                        @endif
                     </div>
                 </form>
             </div>

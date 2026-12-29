@@ -505,4 +505,5 @@ return [
         'local_period_unused' => "Joriy to'langan davringiz hali tugamagan. Avtomatik uzayadigan to'lov usuliga o'tishdan oldin u tugashi kerak; ungacha boshqa to'lov usulini tanlang.",
     ],
     'provider_cancel_alert' => "#:id obuna provayderda bekor qilinmadi\n:url",
+    'licence_review_alert' => "Maktab #:id: #:payment to'lov bo'yicha qaror kerak (:reason)\n:url",
 ];

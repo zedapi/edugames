@@ -505,4 +505,5 @@ return [
         'local_period_unused' => 'Your current paid period is still running. It must end before you switch to a payment method that renews automatically; until then, choose another payment method.',
     ],
     'provider_cancel_alert' => "Subscription #:id was not cancelled at the provider\n:url",
+    'licence_review_alert' => "School #:id: payment #:payment needs a decision (:reason)\n:url",
 ];

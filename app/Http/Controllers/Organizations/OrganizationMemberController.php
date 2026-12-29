@@ -16,7 +16,6 @@ use App\Models\OrganizationMember;
 use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationLicenceService;
-use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +31,6 @@ class OrganizationMemberController extends Controller
         private readonly InviteService $invites,
         private readonly OrganizationService $organizations,
         private readonly OrganizationLicenceService $licences,
-        private readonly OrganizationQuoteService $quotes,
     ) {}
 
     public function invite(StoreOrganizationInvitesRequest $request): RedirectResponse
@@ -268,9 +266,8 @@ class OrganizationMemberController extends Controller
         $licence = $organization->currentLicence();
         abort_unless($licence !== null, 404);
 
-        // An absent or lapsed licence is zero seats, never chargeable ones: `addSeats()`
-        // refuses after the provider has already captured, and `confirmPaid()` swallows
-        // that refusal into a reconciliation log rather than a refund.
+        // An absent or lapsed licence is zero seats, never chargeable ones: a payment taken
+        // for it could only be held for our staff.
         abort_unless($licence->isUsable(), 409, __('organization.errors.licence_inactive'));
 
         if ($request->filled('seats_next')) {
@@ -285,13 +282,7 @@ class OrganizationMemberController extends Controller
         $plan = $licence->plan;
         abort_unless($plan !== null, 404);
 
-        $quote = $this->quotes->addSeatsQuote(
-            $plan,
-            (int) $licence->seats_paid,
-            (int) $request->integer('added_seats'),
-            $licence->current_period_starts_at ?: now(),
-            $licence->current_period_ends_at ?: now()->addMonthNoOverflow(),
-        );
+        $quote = $this->licences->seatsQuote($licence, $plan, (int) $request->integer('added_seats'));
 
         $result = app(CheckoutService::class)->createOrganizationIntent(
             $request->user(),

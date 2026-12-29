@@ -10,7 +10,7 @@ use App\Http\Requests\Organizations\UpdateOrganizationMemberRequest;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
 use App\Services\Organizations\InviteService;
-use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationUsageService;
 use App\Services\Organizations\SeatService;
 use App\Support\ApiResponse;
@@ -23,7 +23,7 @@ class OrganizationMemberApiController extends Controller
 {
     public function __construct(
         private readonly OrganizationUsageService $usage,
-        private readonly OrganizationQuoteService $quotes,
+        private readonly OrganizationLicenceService $licences,
     ) {}
 
     public function index(Request $request, Organization $organization): JsonResponse
@@ -70,13 +70,11 @@ class OrganizationMemberApiController extends Controller
             return ApiResponse::error('licence_inactive', 'organization.errors.licence_inactive', 409);
         }
 
-        $quote = $this->quotes->addSeatsQuote(
-            $licence->plan,
-            (int) $licence->seats_paid,
-            max(1, (int) $request->integer('seats')),
-            $licence->current_period_starts_at ?: now(),
-            $licence->current_period_ends_at ?: now()->addMonthNoOverflow(),
-        );
+        try {
+            $quote = $this->licences->seatsQuote($licence, $licence->plan, max(1, (int) $request->integer('seats')));
+        } catch (SeatConflictException $exception) {
+            return ApiResponse::error($exception->reason, 'organization.errors.'.$exception->reason, 409, replace: $exception->context);
+        }
 
         return ApiResponse::success('seat_quote', 'organization.quote_ready', [
             'added_seats' => $quote['added_seats'],

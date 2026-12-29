@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationJoinRequest;
+use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Services\Billing\CheckoutService;
@@ -140,9 +141,11 @@ class OrganizationDashboardController extends Controller
             // The renewal figure can never drop below the seats already in use:
             // `setSeatsNext()` clamps there, so the field states the same floor.
             'minNextSeats' => max(1, (int) $plan?->seat_min, (int) ($licence->seats_used ?? 0)),
-            // A seat top-up is bought once, so the form offers the same one-time rails the
-            // team purchase page does and never lets an empty field pick the default rail.
-            'providerOptions' => $checkout->oneTimeProviderOptions(),
+            // The same rails the team purchase page offers; an empty field never picks one.
+            'providerOptions' => $checkout->licenceProviderOptions(),
+            'defaultProvider' => $checkout->defaultLicenceProvider(),
+            'seatsAwaitReview' => $licence instanceof OrganizationSubscription
+                && $this->licences->awaitsReview($licence, OrganizationLicenceEntry::KIND_SEATS),
         ]);
     }
 

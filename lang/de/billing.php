@@ -505,4 +505,5 @@ return [
         'local_period_unused' => 'Ihr aktueller bezahlter Zeitraum läuft noch. Er muss enden, bevor Sie zu einer Zahlungsart mit automatischer Verlängerung wechseln; wählen Sie bis dahin eine andere Zahlungsart.',
     ],
     'provider_cancel_alert' => "Abonnement #:id wurde beim Anbieter nicht gekündigt\n:url",
+    'licence_review_alert' => "Schule #:id: Zahlung #:payment braucht eine Entscheidung (:reason)\n:url",
 ];
