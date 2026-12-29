@@ -2345,6 +2345,22 @@ body:has(.admin-live-page) .fi-no.fi-vertical-align-start {
     justify-content: flex-end;
 }
 
+.admin-live-page [data-live-waits]::before {
+    animation: spin 1s linear infinite;
+    border: 2px solid currentcolor;
+    border-inline-start-color: transparent;
+    border-radius: 50%;
+    content: '';
+    height: 1rem;
+    width: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-live-page [data-live-waits]::before {
+        animation-duration: 4s;
+    }
+}
+
 .admin-live-page .fi-modal-has-sticky-footer .fi-modal-window {
     scroll-padding-bottom: 10rem;
 }

@@ -8,8 +8,11 @@ const FOCUS_AFTER = { start: SITUATION, hide: SITUATION, resume: SITUATION, stop
 const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 2;
 const TOP_IS_HELD_MS = 500;
 const PERSON_ACTS = ['pointerdown', 'keydown', 'wheel'];
+const KIND_FIELD = /^mountedActions(\.\d+(\.data(\.source)?)?)?$/;
+const GAP_BELOW_TOP_BAR = 8;
 
 let isDialogChanging = false;
+let kind;
 
 const page = () => document.querySelector('.admin-live-page');
 const bar = () => document.querySelector('[data-live-facts]');
@@ -48,7 +51,7 @@ function openDialogsAtTheirTop() {
             dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
         };
 
-        PERSON_ACTS.forEach((act) => document.addEventListener(act, () => opening.abort(), { capture: true, passive: true, signal }));
+        PERSON_ACTS.forEach((act) => document.addEventListener(act, ({ repeat }) => repeat || opening.abort(), { capture: true, passive: true, signal }));
         dialog.addEventListener('focusin', () => {
             window.queueMicrotask(moveToTop);
             dialog.addEventListener('scroll', moveToTop, { capture: true, signal });
@@ -58,9 +61,35 @@ function openDialogsAtTheirTop() {
 }
 
 function storeWhatFieldsShow() {
-    window.Alpine.nextTick(() => {
-        document.querySelectorAll('.admin-live-page .fi-modal-open select').forEach((field) => field.dispatchEvent(new Event('change')));
+    document.querySelectorAll('.admin-live-page .fi-modal-open select').forEach((field) => field.dispatchEvent(new Event('change')));
+}
+
+function lockStartUntilKindIsAnswered(confirm) {
+    const questions = new Set();
+    const ask = (question) => {
+        questions.add(question);
+        confirm.waiting = true;
+    };
+    const settle = (question) => {
+        questions.delete(question);
+        confirm.waiting = questions.size > 0;
+    };
+
+    document.addEventListener('change', ({ target }) => {
+        if (target.matches('.admin-live-page .fi-modal-open input[type="radio"]')) ask('choice');
+    }, true);
+    document.addEventListener('x-modal-opened', () => {
+        questions.clear();
+        confirm.waiting = false;
     });
+
+    return {
+        sent(message, updates) {
+            if (Object.keys(updates).some((field) => KIND_FIELD.test(field))) ask(message);
+            settle('choice');
+        },
+        settle,
+    };
 }
 
 function watchDialogs() {
@@ -89,6 +118,17 @@ function whenFocusIsFree(callback) {
     window.queueMicrotask(() => (isDialogChanging ? afterDialogReturnsFocus(callback) : callback()));
 }
 
+function freeCommandsOfTopBar(target) {
+    const command = [...document.querySelectorAll('.admin-live-bar button')].find((button) => button.offsetParent);
+    if (! command) return;
+
+    const freeFrom = document.querySelector('.fi-topbar').getBoundingClientRect().bottom + GAP_BELOW_TOP_BAR;
+    const hidden = freeFrom - command.getBoundingClientRect().top;
+    const { top, bottom } = target.getBoundingClientRect();
+
+    if (hidden > 0) window.scrollBy(0, bottom + hidden <= window.innerHeight ? -hidden : top - freeFrom);
+}
+
 function focusFirstOf(ids) {
     whenFocusIsFree(() => {
         const target = ids.map((id) => document.getElementById(id)).find((element) => element?.offsetParent);
@@ -101,12 +141,14 @@ function focusFirstOf(ids) {
         const isInView = ids === SITUATION ? target.parentElement.getBoundingClientRect().bottom <= window.innerHeight : top <= window.innerHeight / 2;
 
         if (top < parseFloat(scrollMarginTop) || ! isInView) target.scrollIntoView({ block: 'start' });
+        if (ids === SITUATION) freeCommandsOfTopBar(target);
     });
 }
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.store('liveConfirm', { locked: false });
+    window.Alpine.store('liveConfirm', { locked: false, waiting: false });
     lockConfirmationsAtFirst(window.Alpine.store('liveConfirm'));
+    kind = lockStartUntilKindIsAnswered(window.Alpine.store('liveConfirm'));
     openDialogsAtTheirTop();
     watchDialogs();
 
@@ -148,15 +190,23 @@ document.addEventListener('livewire:init', () => {
             onSuccess(() => connection.succeeded(request));
         });
 
-        window.Livewire.interceptMessage(({ message, onSuccess, onSkipped }) => {
+        window.Livewire.interceptMessage(({ message, onSend, onSuccess, onSkipped, onFinish }) => {
             if (! isPage(message)) return;
 
+            let isAnswered = false;
+
+            onSend(({ payload }) => kind.sent(message, payload.updates));
+            onFinish(() => isAnswered || kind.settle(message));
             onSuccess(({ onRender }) => {
                 const wasInMatch = document.activeElement?.closest('.admin-live-found');
 
+                isAnswered = true;
                 onRender(() => {
                     connection.refreshed();
-                    storeWhatFieldsShow();
+                    window.Alpine.nextTick(() => {
+                        storeWhatFieldsShow();
+                        kind.settle(message);
+                    });
                     if (wasInMatch && document.activeElement === document.body) focusFirstOf(['live-match-notice', 'live-found-heading', 'live-match-state']);
                 });
             });
