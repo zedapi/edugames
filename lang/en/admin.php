@@ -1058,6 +1058,8 @@ return [
         'received_sum' => 'Sum received',
         'received_sum_help' => 'At most :max. A smaller sum is accepted for a discount. Empty means no payment is recorded.',
         'received_sum_help_unknown' => 'Choose the number of seats and months first. Empty means no payment is recorded.',
+        'received_sum_help_required' => 'At most :max. A smaller sum is accepted for a discount.',
+        'received_sum_help_period' => 'Choose the licence period first.',
         'received_via' => 'How it came',
         'received_via_bank' => 'Bank transfer',
         'received_via_cash' => 'Cash',

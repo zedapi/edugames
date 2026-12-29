@@ -214,12 +214,12 @@ it('tells of places used beyond the paid ones on every page of the school', func
     foreach (['', '/members', '/billing'] as $page) {
         $notice = Str::before(Str::after(pagesRead($school, '/dashboard/organization'.$page), 'data-seats-over-used'), '</div>');
 
-        expect($notice)->toContain(pagesText('console.billing.over_used', ['count' => 2]))
+        expect($notice)->toContain(e(trans_choice('organization.console.billing.over_used', 2, [], 'uz')))
             ->and(str_contains($notice, '/dashboard/organization/billing?organization='.$school->uuid))->toBe($page !== '/billing');
     }
 });
 
-it('counts the places in German and names the way out in every language', function (string $locale, string $way): void {
+it('counts the places and names the way out in every language', function (string $locale, string $way): void {
     app()->setLocale($locale);
 
     expect(trans_choice('organization.console.billing.over_used', 1))->toContain($way)->not->toContain('|')
@@ -239,7 +239,6 @@ it('shows the ways out before a refusal and offers no invitation that cannot wor
 
     expect($html)->toContain('data-seat-ways-out')
         ->toContain(pagesText('errors.no_free_seat'))
-        ->toContain('href="#members-list"')
         ->toContain(pagesText('console.members.invite_admin_only'))
         ->not->toContain('<option value="teacher"')
         ->toContain('<option value="admin"');
@@ -330,6 +329,10 @@ it('asks for the sum only where a payment is entered, and says what is missing i
     $enter = fn (array $money) => Livewire::test(ViewOrganization::class, ['record' => $school->getRouteKey()])
         ->callAction('enterPayment', data: ['entry_id' => $entry->getKey()] + $money);
 
+    Livewire::test(ViewOrganization::class, ['record' => $school->getRouteKey()])
+        ->mountAction('enterPayment')
+        ->assertMountedActionModalSee(__('admin.organizations.received_sum_help_required', ['max' => Money::formatLocalized($entry->priceMinor(12))]))
+        ->assertMountedActionModalDontSee("Bo'sh qolsa");
     $enter([])->assertHasFormErrors(['received_sum' => __('admin.organizations.received_sum_missing')]);
     $enter(['received_sum' => 1_000_000])->assertHasFormErrors([
         'received_via' => __('admin.organizations.received_via_missing'),

@@ -333,17 +333,17 @@ class OrganizationResource extends Resource
                         ->label(__('admin.organizations.received_sum'))
                         ->suffix(__('pricing.currency_label'))
                         ->numeric()
-                        ->minValue($required ? 1 : 0)
+                        ->minValue(0)
                         ->required($required)
                         ->validationMessages(['required' => __('admin.organizations.received_sum_missing')])
                         ->step('1')
                         ->live(onBlur: true)
-                        ->helperText(function (TextInput $component) use ($priceMinor): string {
+                        ->helperText(function (TextInput $component) use ($priceMinor, $required): string {
                             $price = $component->evaluate($priceMinor);
 
                             return $price === null
-                                ? __('admin.organizations.received_sum_help_unknown')
-                                : __('admin.organizations.received_sum_help', ['max' => Money::formatLocalized($price)]);
+                                ? __('admin.organizations.'.($required ? 'received_sum_help_period' : 'received_sum_help_unknown'))
+                                : __('admin.organizations.'.($required ? 'received_sum_help_required' : 'received_sum_help'), ['max' => Money::formatLocalized($price)]);
                         }),
                     Select::make('received_via')
                         ->label(__('admin.organizations.received_via'))

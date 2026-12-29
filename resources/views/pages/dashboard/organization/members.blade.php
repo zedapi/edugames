@@ -127,17 +127,10 @@
                         <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                         {{ __('organization.console.billing.add_seats') }}
                     </a>
-                    @if ($pendingInvites->isNotEmpty())
-                        <a href="#pending-invites" class="{{ $actionBase }} {{ $actionNeutral }}">
-                            <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('organization.console.members.revoke_confirm_title') }}
-                        </a>
-                    @else
-                        <a href="#members-list" class="{{ $actionBase }} {{ $actionNeutral }}">
-                            <x-menu.icon name="user-minus" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('organization.console.members.free_teacher_seat') }}
-                        </a>
-                    @endif
+                    <a href="#pending-invites" class="{{ $actionBase }} {{ $actionNeutral }}">
+                        <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('organization.console.members.revoke_confirm_title') }}
+                    </a>
                 </div>
             @endif
 
@@ -184,7 +177,6 @@
             </form>
             @endif
 
-            <div id="members-list" class="scroll-mt-24">
             @if ($memberRows->isEmpty())
                 <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 px-6 py-12 text-center dark:border-gray-700">
                     <span class="inline-flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-white/[0.06] dark:text-gray-300">
@@ -415,7 +407,6 @@
                     </div>
                 @endif
             @endif
-            </div>
 
             <div class="mt-8 grid gap-6 lg:grid-cols-2">
                 <div id="pending-invites" class="scroll-mt-24">

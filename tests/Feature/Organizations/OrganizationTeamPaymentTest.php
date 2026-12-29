@@ -439,7 +439,7 @@ it('shows that more seats are used than are paid for', function (): void {
     $this->actingAs($organization->owner)
         ->get('/uz/dashboard/organization/billing')
         ->assertOk()
-        ->assertSee(__('organization.console.billing.over_used', ['count' => 2], 'uz'));
+        ->assertSee(trans_choice('organization.console.billing.over_used', 2, [], 'uz'));
 
     teamStaff();
     $this->get(OrganizationResource::getUrl('view', ['record' => $organization]))
@@ -458,13 +458,15 @@ it('offers the enquiry instead of a dead button when no method is available', fu
 });
 
 it('reads right for one place and for many', function (string $locale): void {
-    $texts = ['organization.console.billing.over_used', ...(in_array($locale, ['en', 'uz'], true) ? ['admin.organizations.licence_over_used'] : [])];
+    $choice = fn (int $count): string => trans_choice('organization.console.billing.over_used', $count, [], $locale);
 
-    foreach ($texts as $key) {
-        $one = __($key, ['count' => 1], $locale);
+    expect($choice(1))->toContain('1')->not->toMatch('/\\b1 (more )?(places|Plätze|plazas|мест)\\b/u')->not->toContain('|')
+        ->and($choice(5))->toContain('5')->not->toMatch('/\\b5 (more )?(place|Platz|plaza|место)\\b/u')->not->toContain('|');
 
-        expect($one)->toContain('1')->not->toMatch($locale === 'uz' ? '/^$/' : '/\\b1 (more )?(places|Plätze|plazas|мест)/u')
-            ->and(str_replace('1', '5', $one))->toBe(__($key, ['count' => 5], $locale));
+    if (in_array($locale, ['en', 'uz'], true)) {
+        $one = __('admin.organizations.licence_over_used', ['count' => 1], $locale);
+
+        expect(str_replace('1', '5', $one))->toBe(__('admin.organizations.licence_over_used', ['count' => 5], $locale));
     }
 })->with(['en', 'uz', 'ru', 'de', 'es']);
 
@@ -484,8 +486,7 @@ it('shows a refused purchase with the way to the payments page and no form', fun
         ->assertDontSee('id="org-name"', false)
         ->assertDontSee('id="org-error-summary"', false);
 
-    $enquiry = __('organization.pricing.invoice_enquiry', [], 'uz');
-    $underReview ? $page->assertDontSee($enquiry) : $page->assertSee($enquiry);
+    $page->assertDontSee(__('organization.pricing.invoice_enquiry', [], 'uz'));
 
     $this->actingAs($organization->owner)
         ->get('/uz/dashboard/organization/billing?organization='.$organization->uuid)

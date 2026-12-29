@@ -252,7 +252,6 @@ return [
             'invite' => 'Einladen',
             'invite_placeholder' => 'Eine E-Mail-Adresse pro Zeile',
             'invite_hint' => 'Geben Sie eine E-Mail-Adresse pro Zeile ein, um mehrere Lehrkräfte auf einmal einzuladen.',
-            'free_teacher_seat' => 'Platz einer Lehrkraft freigeben',
             'invite_admin_only' => 'Jetzt kann nur jemand eingeladen werden, der bereits einen Platz hat, und zwar als Administration.',
             'seats_left' => 'Freie Plätze: :count',
             'seats_reserved' => 'Plätze für offene Einladungen: :count',

@@ -1058,6 +1058,8 @@ return [
         'received_sum' => 'Olingan summa',
         'received_sum_help' => "Ko'pi bilan :max. Chegirma bo'lsa, kamroq yozish mumkin. Bo'sh qolsa, to'lov yozilmaydi.",
         'received_sum_help_unknown' => "Avval o'rinlar soni va oylarni tanlang. Bo'sh qolsa, to'lov yozilmaydi.",
+        'received_sum_help_required' => "Ko'pi bilan :max. Chegirma bo'lsa, kamroq yozish mumkin.",
+        'received_sum_help_period' => "Avval to'lov qaysi davr uchunligini tanlang.",
         'received_via' => 'Pul qanday kelgan',
         'received_via_bank' => "Bank o'tkazmasi",
         'received_via_cash' => 'Naqd pul',
