@@ -34,8 +34,9 @@ function node(extra = {}) {
         },
         contains: () => false,
         querySelector: () => null,
-        focus() {
+        focus(options) {
             this.focused = true;
+            this.focusOptions = options;
         },
         ...extra,
     };
@@ -60,17 +61,35 @@ function load() {
 
 function card(options = {}) {
     const page = load();
-    const close = node();
+    const only = (name, extra = {}) => {
+        const found = node({ ...extra, closest: (selector) => (selector === name ? found : null) });
+
+        return found;
+    };
+    const close = only('[data-settings-close]');
+    const pageClose = only('[data-settings-close]');
+    const back = only('[data-settings-back]');
+    const row = only('[data-settings-page]', { getAttribute: () => 'gameBgPage' });
+    row.setAttribute('aria-expanded', 'false');
+    const target = node({ querySelector: (selector) => (selector === '[data-settings-back]' ? back : null) });
     const inside = node();
     const cluster = node();
     const toggle = node();
-    const panel = node({ querySelector: (selector) => (selector === '[data-settings-close]' ? close : null), contains: (target) => target === inside });
-    cluster.contains = (target) => [toggle, panel, inside, close].includes(target);
+    const panel = node({
+        querySelector: (selector) => (selector === '#gameBgPage' ? target : null),
+        contains: (element) => element === inside,
+        removeAttribute(name) { delete this.attributes[name]; },
+    });
+    cluster.contains = (element) => [toggle, panel, inside, close, row, back, pageClose].includes(element);
+    const press = (element) => panel.fire('click', { target: element });
     const changes = [];
     const settings = page.createSettingsCard({ cluster, toggle, panel, onOpenChange: (open) => changes.push(open), ...options });
     const outside = (matches = []) => ({ target: { closest: (selector) => (matches.includes(selector) ? {} : null) } });
 
-    return { ...page, close, inside, cluster, toggle, panel, changes, settings, outside };
+    const view = () => [panel.attributes['data-settings-view'], target.hidden, row.attributes['aria-expanded']];
+    const forget = () => [row, back, toggle].forEach((element) => { element.focused = false; });
+
+    return { ...page, close, pageClose, back, row, target, press, view, forget, inside, cluster, toggle, panel, changes, settings, outside };
 }
 
 describe('the settings card', () => {
@@ -118,10 +137,10 @@ describe('the settings card', () => {
     });
 
     it('closes by its button, a press outside and Escape in the capture phase', () => {
-        const { close, settings, document, outside, inside } = card();
+        const { close, press, settings, document, outside, inside } = card();
 
         settings.setOpen(true);
-        close.fire('click');
+        press(close);
         assert.equal(settings.isOpen, false);
 
         settings.setOpen(true);
@@ -159,6 +178,74 @@ describe('the settings card', () => {
         document.activeElement = inside;
         settings.setOpen(false);
         assert.equal(toggle.focused, true);
+    });
+
+    it('opens the page of a row, puts the focus on its back button and returns it to the row', () => {
+        const { settings, press, row, back, view } = card();
+        settings.setOpen(true);
+
+        press(row);
+        assert.deepEqual(view(), ['page', false, 'true']);
+        assert.equal(back.focused, true);
+        assert.equal(back.focusOptions.preventScroll, true);
+        assert.notEqual(row.focused, true);
+
+        press(back);
+        assert.deepEqual(view(), [undefined, true, 'false']);
+        assert.equal(row.focused, true);
+        assert.equal(settings.isOpen, true);
+    });
+
+    it('goes back to the rows on the first Escape and closes on the second', () => {
+        const { settings, press, row, view, document, inside, toggle } = card();
+        settings.setOpen(true);
+        press(row);
+        document.activeElement = inside;
+
+        const first = document.fire('keydown', { key: 'Escape' });
+        assert.deepEqual([settings.isOpen, first.defaultPrevented, ...view()], [true, true, undefined, true, 'false']);
+        assert.equal(row.focused, true);
+        assert.notEqual(toggle.focused, true);
+
+        const second = document.fire('keydown', { key: 'Escape' });
+        assert.deepEqual([settings.isOpen, second.defaultPrevented], [false, true]);
+        assert.equal(toggle.focused, true);
+    });
+
+    it('keeps the page while something holds Escape', () => {
+        const { settings, press, row, view, document } = card({ holdsOpen: () => true });
+        settings.setOpen(true);
+        press(row);
+
+        document.fire('keydown', { key: 'Escape' });
+        assert.deepEqual(view(), ['page', false, 'true']);
+    });
+
+    it('closes from the close button of a page and starts at the rows again, moving no focus there', () => {
+        const { settings, press, row, back, pageClose, view, forget, inside, document, toggle } = card();
+        settings.setOpen(true);
+        press(row);
+        document.activeElement = inside;
+
+        press(pageClose);
+        assert.equal(settings.isOpen, false);
+        assert.equal(toggle.focused, true);
+
+        forget();
+        settings.setOpen(true);
+        assert.deepEqual(view(), [undefined, true, 'false']);
+        assert.deepEqual([row.focused, back.focused], [false, false]);
+    });
+
+    it('puts a page away on request without moving the focus', () => {
+        const { settings, press, row, view, forget, back } = card();
+        settings.setOpen(true);
+        press(row);
+        forget();
+
+        settings.closePage();
+        assert.deepEqual(view(), [undefined, true, 'false']);
+        assert.deepEqual([row.focused, back.focused, settings.isOpen], [false, false, true]);
     });
 
     it('does nothing on a page without one', () => {

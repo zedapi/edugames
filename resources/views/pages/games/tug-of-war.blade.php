@@ -81,6 +81,7 @@
         };
         window.__TUG_AUDIO_PANEL__ = @json($audioConfig, \App\Support\Json::SCRIPT);
         window.__TUG_I18N__ = @json($tugI18n, \App\Support\Json::SCRIPT);
+        window.__TUG_GROUND_I18N__ = @json($groundI18n, \App\Support\Json::SCRIPT);
 @isset($demoAboutI18n)
         window.__TUG_DEMO_I18N__ = @json($demoAboutI18n, \App\Support\Json::SCRIPT);
 @endisset

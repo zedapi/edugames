@@ -13380,77 +13380,42 @@ body .online-quiz-app .oq-settings-card .oq-room-ground .game-settings__tile {
   color: var(--settings-tone) !important;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker--inline {
-  display: block;
-  flex: 0 0 100%;
-  min-width: 0;
+.oq-settings-card .oq-room-ground [data-settings-page],
+.oq-settings-card .oq-room-ground [data-settings-back],
+.oq-settings-card .oq-room-ground .game-bg-page [data-settings-close] {
+  display: none;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch {
-  display: block;
-  height: 44px;
+.oq-settings-card .oq-room-ground .game-bg-page__head {
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-control, 12px);
-  background: transparent;
-  box-shadow: none;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__preview {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  border: 1px solid var(--settings-line);
+.oq-settings-card .oq-room-ground .game-bg-tabs {
+  margin: 4px 0 6px;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch.is-selected {
-  box-shadow: 0 0 0 2px var(--color-brand-500, #465fff);
+.oq-settings-card .oq-room-ground .game-bg-lists {
+  overflow: visible;
+  margin: 0;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch:focus-visible,
-.oq-settings-card .oq-room-ground .game-settings__row:focus-visible {
-  outline: 3px solid var(--settings-ring);
-  outline-offset: 2px;
+.oq-settings-card .oq-room-ground .game-bg-page__foot {
+  padding: 6px 0 0;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-tab[aria-selected="true"],
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch.is-selected .game-bg-swatch__label {
+  color: var(--settings-tone-ground) !important;
 }
 
-.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check {
-  top: 4px;
-  right: 4px;
-}
-
-.oq-settings-card .oq-room-ground .game-bg-picker .game-settings__row {
-  position: static;
-  grid-column: 1 / -1;
-  width: 100%;
-}
-
-body .online-quiz-app .oq-settings-card .oq-room-ground .game-bg-swatch__check {
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check svg,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check svg * {
   color: var(--oq-white) !important;
 }
 
-@media (min-width: 390px) and (max-width: 401.98px) {
-  .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
-    gap: 4px;
-  }
-}
-
-@media (max-width: 389.98px) {
-  .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle svg,
+body.oq-live-room-active .online-quiz-app.is-room-active .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__shuffle svg * {
+  color: var(--color-brand-600, #3641f5) !important;
 }

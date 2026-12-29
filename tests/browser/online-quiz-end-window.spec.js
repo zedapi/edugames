@@ -46,10 +46,12 @@ test('the card opens, each row does its work and it closes', async ({ page }) =>
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('edugames:online-quiz:prefs')).muted)).toBe(true);
 
     const ground = page.locator(`${CARD} [data-game-bg-value]`).nth(2);
+    await page.locator(`${CARD} [data-settings-page]`).click();
     await ground.click();
     await expect(ground).toHaveAttribute('aria-pressed', 'true');
+    await page.locator(`${CARD} [data-settings-back]`).click();
 
-    await page.locator(`${CARD} [data-settings-close]`).click();
+    await page.locator(`${CARD} .game-settings__head [data-settings-close]`).click();
     await expect(page.locator(CARD)).toBeHidden();
     await expect(page.locator(GEAR)).toBeFocused();
     expect(errors).toEqual([]);
