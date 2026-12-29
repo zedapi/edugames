@@ -2518,6 +2518,14 @@ function attemptUsedBy(room, side) {
   return !!room.deciding && !!player && player.tiebreakUsed === true;
 }
 
+function absenceMsOf(room, side) {
+  if (!side || (room.status !== "active" && room.status !== "paused")) return null;
+  if (!isNeeded(room, side) || isOut(room, side === "host" ? "guest" : "host")) return null;
+  var player = room.players[side];
+  var budgetLeftMs = Math.max(0, pauseBudgetMs() - pauseUsedMs(player, Date.now()));
+  return Math.min(graceLeftMs(room, player), budgetLeftMs);
+}
+
 function makeState(room, revealSpectatorAnswers, ownSide) {
   var host = room.players.host;
   var guest = room.players.guest;
@@ -2538,6 +2546,7 @@ function makeState(room, revealSpectatorAnswers, ownSide) {
     rematch: room.rematch ? { offeredBy: room.rematch.offeredBy, expiresAt: room.rematch.expiresAt } : null,
     rematchUntil: room.status === "finished" && !spectatorView ? rematchUntilOf(room) : null,
     attemptUsed: spectatorView ? null : attemptUsedBy(room, ownSide),
+    absenceMs: spectatorView ? null : absenceMsOf(room, ownSide),
     winner: room.winner,
     finishReason: room.finishReason,
     timeLimitSec: room.timeLimitSec,
@@ -2596,14 +2605,14 @@ function emitRoomState(room) {
   // opponent nor a self-spectator on a watch link can read the key to a
   // shared-bank question that is still ahead.
   var watching = room.spectators instanceof Set ? Array.from(room.spectators) : [];
-  var spent = ["host", "guest"].filter(function (side) {
-    return attemptUsedBy(room, side) && !!room.players[side].socketId;
+  var seated = ["host", "guest"].filter(function (side) {
+    return !!room.players[side].socketId;
   });
-  var apart = watching.concat(spent.map(function (side) {
+  var apart = watching.concat(seated.map(function (side) {
     return room.players[side].socketId;
   }));
   io.to(room.code).except(apart).emit("room:state", makeState(room, false));
-  spent.forEach(function (side) {
+  seated.forEach(function (side) {
     emitToSide(room, side, "room:state", makeState(room, false, side));
   });
 
@@ -2948,7 +2957,7 @@ function offerRematch(room, side, reply) {
     return;
   }
   emitRoomState(room);
-  reply({ ok: true, state: makeState(room) });
+  reply({ ok: true, state: makeState(room, false, side) });
 }
 
 function startRematch(room, askingSide, reply) {
@@ -2991,7 +3000,7 @@ function startRematch(room, askingSide, reply) {
     persistRoomSnapshot(room).catch(function (err) {
       logServerError("persist-room-rematch", err);
     });
-    reply({ ok: true, state: makeState(room) });
+    reply({ ok: true, state: makeState(room, false, askingSide) });
   });
 }
 
@@ -5785,7 +5794,7 @@ io.on("connection", function (socket) {
         youSide: "host",
         visibility: room.visibility,
         visibilityNotice: visibilityNotice,
-        state: makeState(room),
+        state: makeState(room, false, "host"),
       });
     } catch (err) {
       logServerError("room:create", err);
@@ -5895,7 +5904,7 @@ io.on("connection", function (socket) {
       ok: true,
       code: room.code,
       youSide: "guest",
-      state: makeState(room),
+      state: makeState(room, false, "guest"),
     });
   });
 
@@ -6000,7 +6009,7 @@ io.on("connection", function (socket) {
       ok: true,
       code: room.code,
       youSide: "guest",
-      state: makeState(room),
+      state: makeState(room, false, "guest"),
     });
   });
 
@@ -6159,7 +6168,7 @@ io.on("connection", function (socket) {
       persistRoomSnapshot(room).catch(function (err) {
         logServerError("persist-room-started", err);
       });
-      reply({ ok: true, state: makeState(room) });
+      reply({ ok: true, state: makeState(room, false, "host") });
     });
   });
   function onRematch(event, act) {
@@ -6196,7 +6205,7 @@ io.on("connection", function (socket) {
     if (!room.rematch) {
       offerRematch(room, side, reply);
     } else if (room.rematch.offeredBy === side) {
-      reply({ ok: true, state: makeState(room) });
+      reply({ ok: true, state: makeState(room, false, side) });
     } else {
       startRematch(room, side, reply);
     }

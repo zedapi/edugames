@@ -51,6 +51,20 @@ test("SR-05: a rematch before its first question starts again with why start", w
   assert.equal(countdown(match).why, "start");
 }));
 
+test("SR-05: the time away before the first question adds up to 45 seconds at most", withServer(async (harness) => {
+  const match = await openMatch(harness, { timeLimitSec: 600 });
+  await match.join();
+  await match.clients.host.call("room:start", {});
+  away(harness, match, "guest", 30000);
+  assert.equal(await absence(match, "guest"), 15000);
+  match.drop("guest");
+  assert.equal(match.state().pausedUntil, harness.clock.now + 15000);
+  harness.elapse(14999);
+  assert.equal(match.state().status, "paused");
+  harness.elapse(1);
+  assert.deepEqual([match.state().status, match.state().finishReason, match.state().winner], ["finished", "disconnect", "host"]);
+}));
+
 test("SEC-12: an offer survives a replaced silent socket only until its twenty seconds", withServer(async (harness) => {
   const match = await started(harness);
   await match.answer("host", true);
@@ -97,3 +111,49 @@ test("SEC-13: a socket that dropped while its requestId waited takes no seat", a
     harness.dispose();
   }
 });
+
+test("SR-09: each seat is told how long it may be away, a viewer and a waiting room nothing", withServer(async (harness) => {
+  const match = await openMatch(harness, { timeLimitSec: 600 });
+  assert.equal(match.created.state.absenceMs, null);
+  await match.join();
+  const reply = await match.clients.host.call("room:start", {});
+  assert.equal(reply.state.absenceMs, 45000);
+  harness.elapse(3000);
+  assert.deepEqual([own(match, "host").absenceMs, own(match, "guest").absenceMs, match.state().absenceMs], [45000, 45000, null]);
+  const { token } = await match.clients.host.call("room:watch:create", {});
+  const viewer = harness.connect({ uid: 11 });
+  assert.equal((await viewer.call("room:watch:join", { token })).state.absenceMs, null);
+  for (let drop = 0; drop < 3; drop += 1) {
+    away(harness, match, "guest", 40000);
+    harness.elapse(3000);
+  }
+  assert.equal(await absence(match, "guest"), 135000 - 3 * 43000);
+  assert.equal(await absence(match, "host"), 45000);
+}));
+
+test("SR-09: nothing once a drop cannot lose the match", withServer(async (harness) => {
+  const match = await started(harness, { set: true, timeLimitSec: 600 });
+  for (let question = 0; question < 5; question += 1) await match.turn("host", true);
+  assert.equal(await absence(match, "host"), null);
+  assert.equal(await absence(match, "guest"), 45000);
+  await match.clients.host.call("room:leave", {});
+  assert.equal(await absence(match, "guest"), null);
+}, { size: 5 }));
+
+test("SR-09: nothing in the deciding question after the attempt", withServer(async (harness) => {
+  const match = await started(harness);
+  await match.answer("host", true);
+  await match.answer("guest", true);
+  harness.elapse(match.state().endsAt - harness.clock.now + 250);
+  harness.elapse(2000);
+  await match.answer("host", false);
+  assert.equal(await absence(match, "host"), null);
+  assert.equal(await absence(match, "guest"), 45000);
+}));
+
+function signed(secret) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { uid: 7, uname: "a", role: "user", support_admin: false, sid: "s".repeat(64), gid: "", iat: now, exp: now + 300, nonce: "n".repeat(16), aud: "online-game", purpose: "socket-auth" };
+  const part = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return part + "." + crypto.createHmac("sha256", secret).update(part).digest("hex");
+}
