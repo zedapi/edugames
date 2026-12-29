@@ -47,6 +47,7 @@ use Illuminate\Support\Str;
  * @property-read Plan|null $plan
  * @property-read Subscription|null $subscription
  * @property-read PaymentIntent|null $intent
+ * @property-read OrganizationSubscription|null $organizationSubscription
  * @property-read PaymentProvider|null $provider
  * @property-read \Illuminate\Database\Eloquent\Collection<int, OrganizationLicenceEntry> $licenceEntries
  */
