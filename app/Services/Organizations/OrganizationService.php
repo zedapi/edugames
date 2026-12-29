@@ -4,12 +4,17 @@ namespace App\Services\Organizations;
 
 use App\Enums\OrganizationRole;
 use App\Enums\SeatStatus;
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
+use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class OrganizationService
 {
@@ -19,10 +24,15 @@ class OrganizationService
      */
     private const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+    private const HOURS_AFTER_REFUSAL = 24;
+
     public function __construct(
         private readonly OrganizationAddressResolver $addresses,
         private readonly OrganizationAuditService $audit,
         private readonly InviteService $invites,
+        private readonly SeatService $seats,
+        private readonly SeatCapacityService $capacity,
+        private readonly OrganizationNotificationService $notifications,
     ) {}
 
     /**
@@ -86,7 +96,15 @@ class OrganizationService
         }
 
         DB::transaction(function () use ($organization, $ownerId, $previousOwnerId): void {
+            $this->capacity->lockSchoolAndLicence((int) $organization->getKey());
             $this->revokePendingAdminInvites($organization);
+
+            OrganizationMember::query()
+                ->where('organization_id', $organization->getKey())
+                ->whereIn('user_id', array_filter([$ownerId, (int) $previousOwnerId]))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
 
             if ($previousOwnerId !== null && $previousOwnerId !== 0) {
                 OrganizationMember::query()
@@ -111,11 +129,11 @@ class OrganizationService
             if (OrganizationRole::normalize($member->role) !== OrganizationRole::Owner) {
                 $member->forceFill(['role' => OrganizationRole::Owner->value])->save();
             }
-        });
 
-        $this->audit->record($organization, 'organization.owner_transferred', null, $ownerId, [
-            'previous_owner_user_id' => $previousOwnerId,
-        ]);
+            $this->audit->record($organization, 'organization.owner_transferred', null, $ownerId, [
+                'previous_owner_user_id' => $previousOwnerId,
+            ]);
+        }, 3);
     }
 
     private function revokePendingAdminInvites(Organization $organization): void
@@ -124,6 +142,7 @@ class OrganizationService
             ->where('organization_id', $organization->getKey())
             ->where('status', OrganizationInvite::STATUS_PENDING)
             ->where('role', OrganizationRole::Admin->value)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->each(function (OrganizationInvite $invite): void {
@@ -198,6 +217,151 @@ class OrganizationService
                     ->orWhere('join_code_expires_at', '>', now());
             })
             ->first();
+    }
+
+    /**
+     * @return bool false when the person already manages the school and has nothing to ask
+     */
+    public function requestToJoin(Organization $organization, User $user): bool
+    {
+        return DB::transaction(function () use ($organization, $user): bool {
+            $school = Organization::query()->whereKey($organization->getKey())->lockForUpdate()->first();
+
+            if (! $school instanceof Organization || $school->status !== 'active') {
+                throw ValidationException::withMessages(['join_code' => __('organization.errors.join_code_invalid')]);
+            }
+
+            $request = OrganizationJoinRequest::query()
+                ->where('organization_id', $school->getKey())
+                ->where('user_id', $user->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            // A manager of this school has nothing to request, and queuing one exposes their
+            // membership row to the rejection path's cleanup.
+            if ($this->memberFor($school, $user)?->managesOrganization() === true) {
+                return false;
+            }
+
+            if ($request?->status === OrganizationJoinRequest::STATUS_PENDING) {
+                return true;
+            }
+
+            $askAgainAt = $request?->status === OrganizationJoinRequest::STATUS_REJECTED
+                ? ($request->decided_at ?? $request->updated_at)?->copy()->addHours(self::HOURS_AFTER_REFUSAL)
+                : null;
+
+            if ($askAgainAt?->isFuture() === true) {
+                throw ValidationException::withMessages(['join_code' => __('organization.errors.join_refused_recently', [
+                    'date' => $askAgainAt->format('d.m.Y H:i'),
+                ])]);
+            }
+
+            // No membership row until the request is approved: `OrganizationPolicy::view`
+            // grants on row existence, so creating one here hands the school console to
+            // anyone who guessed the code, and a rejection would not take it back.
+            ($request ?? new OrganizationJoinRequest([
+                'organization_id' => $school->getKey(),
+                'user_id' => $user->getKey(),
+            ]))->fill([
+                'status' => OrganizationJoinRequest::STATUS_PENDING,
+                'decided_by_user_id' => null,
+                'decided_at' => null,
+            ])->save();
+
+            foreach ($this->notifications->managers($school) as $admin) {
+                $this->notifications->joinRequested($admin, $school, $user);
+            }
+
+            return true;
+        }, 3);
+    }
+
+    /**
+     * @throws SeatConflictException
+     */
+    public function decideJoinRequest(OrganizationJoinRequest $joinRequest, User $actor, bool $approve, ?int $version): void
+    {
+        DB::transaction(function () use ($joinRequest, $actor, $approve, $version): void {
+            [$organization] = $this->capacity->lockSchoolAndLicence((int) $joinRequest->organization_id);
+            abort_unless($organization instanceof Organization, 404);
+            Gate::forUser($actor)->authorize('manage', $organization);
+
+            $userId = (int) $joinRequest->user_id;
+            $open = $this->invites->lockOpenAround((int) $organization->getKey(), $userId);
+            $request = OrganizationJoinRequest::query()->whereKey($joinRequest->getKey())->lockForUpdate()->firstOrFail();
+
+            abort_unless($request->status === OrganizationJoinRequest::STATUS_PENDING, 404);
+
+            $isShownRequest = $version === null
+                ? $request->created_at?->equalTo($request->updated_at) === true
+                : $request->updated_at?->getTimestamp() === $version;
+
+            if (! $isShownRequest) {
+                throw ValidationException::withMessages(['decision' => __('organization.errors.page_outdated')]);
+            }
+
+            $request->forceFill([
+                'status' => $approve ? OrganizationJoinRequest::STATUS_APPROVED : OrganizationJoinRequest::STATUS_REJECTED,
+                'decided_by_user_id' => $actor->getKey(),
+                'decided_at' => now(),
+            ])->save();
+
+            $approve
+                ? $this->seatRequester($organization, $userId, $open, $actor)
+                : $this->refuseRequester($organization, $userId, $actor);
+        }, 3);
+    }
+
+    /**
+     * @param  Collection<int, OrganizationInvite>  $open
+     */
+    private function seatRequester(Organization $organization, int $userId, Collection $open, User $actor): void
+    {
+        $this->invites->withdrawTeacherInvites($userId, $open, $actor);
+
+        $member = OrganizationMember::query()->firstOrCreate(
+            [
+                'organization_id' => $organization->getKey(),
+                'user_id' => $userId,
+            ],
+            [
+                'role' => OrganizationRole::Teacher->value,
+                'seat_status' => SeatStatus::Removed->value,
+                'joined_via' => 'join_code',
+            ],
+        );
+
+        $this->seats->activate($member, countPromised: true);
+    }
+
+    private function refuseRequester(Organization $organization, int $userId, User $actor): void
+    {
+        // `OrganizationPolicy::view` grants on row existence, so the seatless row
+        // goes; a release that carries a rejoin cooldown or a suspension predates the
+        // request and stays, or the rejection would reset it and the mirror's bucket.
+        OrganizationMember::query()
+            ->where('organization_id', $organization->getKey())
+            ->where('user_id', $userId)
+            ->whereNotIn('seat_status', SeatStatus::seatConsumingValues())
+            // An owner row is seatless by construction and an admin row survives its
+            // seat, so an unfiltered delete lets one manager strip another of the only
+            // row every policy reads, with no path that rebuilds it.
+            ->whereNotIn('role', OrganizationRole::managerValues())
+            ->whereNot(fn ($released) => $released
+                ->whereNotNull('seat_released_at')
+                ->whereIn('seat_released_reason', [
+                    OrganizationMember::RELEASE_ADMIN_REMOVED,
+                    OrganizationMember::RELEASE_MEMBER_LEFT,
+                    OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED,
+                ]))
+            ->delete();
+
+        $requester = User::query()->find($userId);
+
+        if ($requester instanceof User) {
+            $this->notifications->joinRefused($requester, $organization, $actor);
+        }
     }
 
     public function memberFor(Organization $organization, User|int $user): ?OrganizationMember

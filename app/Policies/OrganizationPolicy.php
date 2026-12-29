@@ -112,6 +112,10 @@ class OrganizationPolicy
 
     private function membership(User $user, Organization $organization): ?OrganizationMember
     {
+        if ($organization->isClosed()) {
+            return null;
+        }
+
         return OrganizationMember::query()
             ->where('organization_id', $organization->getKey())
             ->where('user_id', $user->getKey())

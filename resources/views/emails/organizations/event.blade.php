@@ -6,7 +6,7 @@
     </h1>
 
     <p style="margin:0 0 20px; font-size:16px; line-height:1.75; color:#374151;">
-        {{ $intro }}
+        {!! nl2br(e($intro)) !!}
     </p>
 
     <p style="margin:0 0 18px; text-align:center;">

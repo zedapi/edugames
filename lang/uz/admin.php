@@ -1626,6 +1626,7 @@ return [
         ],
     ],
     'organization_leads' => [
+        'telegram_alert' => "Yangi maktab so'rovi #:id\n:url",
         'contact' => 'Aloqa shaxsi',
         'job_title' => 'Lavozimi',
         'teacher_count' => 'So\'ralgan o\'qituvchilar',

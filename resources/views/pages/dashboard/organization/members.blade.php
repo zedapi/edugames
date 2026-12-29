@@ -41,7 +41,7 @@
             'update_url' => Localization::path('/dashboard/organization/members/'.$row->id),
             'can_suspend' => ! $isOwner && $outranks && $status === SeatStatus::Active,
             'can_resume' => $awaitsResume && ($isOwner ? $row->user_id === $member->user_id : $outranks),
-            'can_remove' => ! $isOwner && $shownStatus !== SeatStatus::Removed
+            'can_remove' => ! $isOwner && ($shownStatus !== SeatStatus::Removed || $row->endedWithLicence())
                 && ($outranks || ($row->user_id === $member->user_id && ! $awaitsResume)),
             'can_readd' => ! $isOwner && $status === SeatStatus::Removed && ! $awaitsResume && $email !== '',
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
@@ -110,8 +110,22 @@
                 </div>
             @endif
 
+            @if (in_array(__('organization.errors.no_free_seat'), $errors->all(), true))
+                <div class="mb-5 flex flex-wrap gap-2" data-seat-ways-out>
+                    <a href="{{ Localization::path('/dashboard/organization/billing') }}" class="{{ $actionBase }} {{ $actionNeutral }}">
+                        <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('organization.console.billing.add_seats') }}
+                    </a>
+                    <a href="#pending-invites" class="{{ $actionBase }} {{ $actionNeutral }}">
+                        <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                        {{ __('organization.console.members.revoke_confirm_title') }}
+                    </a>
+                </div>
+            @endif
+
             <form method="POST" action="{{ Localization::path('/dashboard/organization/invites') }}" class="mb-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03] sm:p-5" x-data>
                 @csrf
+                <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                 <label for="invite-emails" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.members.invite') }}<span class="text-error-500">*</span></label>
                 <textarea id="invite-emails" name="emails_raw" rows="3" placeholder="{{ __('organization.console.members.invite_placeholder') }}"
                     aria-describedby="invite-emails-hint"
@@ -141,6 +155,9 @@
                             <x-menu.icon name="users" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             {{ __('organization.console.members.seats_left', ['count' => $seatSummary['available']]) }}
                         </span>
+                        @if ($seatSummary['reserved'] > 0)
+                            <span>{{ __('organization.console.members.seats_reserved', ['count' => $seatSummary['reserved']]) }}</span>
+                        @endif
                     </div>
                 </div>
             </form>
@@ -377,7 +394,7 @@
             @endif
 
             <div class="mt-8 grid gap-6 lg:grid-cols-2">
-                <div>
+                <div id="pending-invites" class="scroll-mt-24">
                     <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('organization.console.members.pending_invites') }}</h2>
 
                     @if ($pendingInvites->isEmpty())
@@ -438,6 +455,8 @@
                                     <div class="flex shrink-0 gap-2">
                                         <form method="POST" action="{{ Localization::path('/dashboard/organization/join-requests/'.$request->id.'/decide') }}">
                                             @csrf
+                                            <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
+                                            <input type="hidden" name="version" value="{{ $request->updated_at?->getTimestamp() }}" />
                                             <input type="hidden" name="decision" value="approve" />
                                             <button type="submit"
                                                 @disabled($impersonating)
@@ -450,7 +469,9 @@
 
                                         <form method="POST" action="{{ Localization::path('/dashboard/organization/join-requests/'.$request->id.'/decide') }}">
                                             @csrf
-                                            <input type="hidden" name="decision" value="reject" />
+                                            <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
+                                            <input type="hidden" name="version" value="{{ $request->updated_at?->getTimestamp() }}" />
+                                            <input type="hidden" name="decision" value="refuse" />
                                             <button type="submit"
                                                 @disabled($impersonating)
                                                 @if ($impersonating) aria-disabled="true" title="{{ $blockedHint }}" @endif
@@ -524,6 +545,7 @@
                 </button>
                 <form method="POST" x-bind:action="revokeAction" class="w-full">
                     @csrf
+                    <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                     @method('DELETE')
                     <button
                         type="submit"

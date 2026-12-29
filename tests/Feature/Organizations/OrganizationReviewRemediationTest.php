@@ -166,8 +166,8 @@ it('rolls the role change back when the json seat action is refused', function (
 
 // CR-04. A seat conflict left a bare membership row that `OrganizationPolicy::view`
 // grants on.
-it('leaves no membership row behind when joining by code cannot take a seat', function (): void {
-    $organization = OrganizationTestSupport::organization(null, ['join_requires_approval' => false]);
+it('leaves no membership row behind when a request by code cannot take a seat', function (): void {
+    $organization = OrganizationTestSupport::organization(null, ['join_code' => 'ABCD2345']);
     $licence = OrganizationTestSupport::licence($organization, 1);
 
     app(SeatService::class)->activate(OrganizationTestSupport::member($organization));
@@ -178,7 +178,10 @@ it('leaves no membership row behind when joining by code cannot take a seat', fu
 
     $this->actingAs($teacher)
         ->post('/uz/organizations/join', ['join_code' => $organization->fresh()->join_code])
-        ->assertRedirect();
+        ->assertSessionHasNoErrors();
+    $this->actingAs($organization->owner)
+        ->post('/uz/dashboard/organization/join-requests/'.$organization->joinRequests()->sole()->getKey().'/decide', ['decision' => 'approve'])
+        ->assertSessionHasErrors('seats');
 
     expect(OrganizationMember::query()
         ->where('organization_id', $organization->getKey())
@@ -186,8 +189,7 @@ it('leaves no membership row behind when joining by code cannot take a seat', fu
         ->exists())->toBeFalse();
 });
 
-// CR-10. Pending invites hold no seat, so a capacity check against seatsAvailable()
-// alone lets batch after batch be issued against the same free seat.
+// CR-10. An open invitation reserves a seat, so a second batch does not fit the same one.
 it('counts outstanding pending invites against the free seats', function (): void {
     $organization = OrganizationTestSupport::organization();
     OrganizationTestSupport::licence($organization, 2);

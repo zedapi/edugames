@@ -22,6 +22,7 @@ use App\Services\Mail\Auth\EmailRebindAlertService;
 use App\Services\Notifications\EmailAudienceResolver;
 use App\Services\Profile\AccountDeletionService;
 use App\Services\Notifications\TelegramLinkService;
+use App\Services\Organizations\InviteService;
 use App\Services\Profile\AccountRestoreService;
 use App\Support\SafeExternalFailure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -333,6 +334,10 @@ class AdminUserManagementService
                 $newEmail = (string) $after['email'];
 
                 DB::afterCommit(fn () => app(EmailRebindAlertService::class)->alertPreviousAddress($target, $previousEmail, $newEmail));
+
+                if ($previousVerifiedAt !== null) {
+                    DB::afterCommit(fn () => rescue(fn () => app(InviteService::class)->withdrawAddress($previousEmail)));
+                }
             }
 
             $this->audit->record(

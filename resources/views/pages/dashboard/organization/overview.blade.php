@@ -97,6 +97,7 @@
                             <p class="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{{ __('organization.console.overview.join_code_hint') }}</p>
                             <form method="POST" action="{{ Localization::path('/dashboard/organization/join-code/rotate') }}" class="mt-3">
                                 @csrf
+                                <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                                 <button type="submit" class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                     <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
                                     {{ __('organization.console.overview.rotate_code') }}

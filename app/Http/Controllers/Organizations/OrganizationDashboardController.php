@@ -14,6 +14,7 @@ use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationUsageService;
+use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,7 @@ class OrganizationDashboardController extends Controller
         private readonly OrganizationUsageService $usage,
         private readonly OrganizationQuoteService $quotes,
         private readonly OrganizationLicenceService $licences,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     public function overview(Request $request): View
@@ -41,7 +43,7 @@ class OrganizationDashboardController extends Controller
             'member' => $member,
             'licence' => $licence,
             'canManage' => $member->managesOrganization(),
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
             'renewalAwaitsReview' => $member->managesOrganization() && $this->renewalAwaitsReview($organization, $licence),
             'recentAudit' => $member->managesOrganization()
                 ? $organization->auditLogs()->with('actor:id,name')->limit(10)->get()
@@ -60,7 +62,7 @@ class OrganizationDashboardController extends Controller
             'member' => $member,
             'licence' => $licence,
             'canManage' => true,
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
             'members' => OrganizationMember::query()
                 ->with(['user:id,name,email,is_verified,last_login_at'])
                 ->where('organization_id', $organization->getKey())
@@ -126,7 +128,7 @@ class OrganizationDashboardController extends Controller
             'member' => $member,
             'licence' => $licence,
             'canManage' => true,
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
             'renewalAwaitsReview' => $this->renewalAwaitsReview($organization, $licence),
             'invoices' => $organization->invoices()
                 ->orderByDesc('id')
@@ -180,18 +182,18 @@ class OrganizationDashboardController extends Controller
     }
 
     /**
-     * @return array{paid:int, used:int, available:int, percent:int}
+     * @return array{paid:int, used:int, reserved:int, available:int, percent:int}
      */
-    private function seatSummary(Organization $organization, ?OrganizationSubscription $licence): array
+    private function seatSummary(?OrganizationSubscription $licence): array
     {
-        $paid = (int) ($licence->seats_paid ?? 0);
-        $used = (int) ($licence->seats_used ?? 0);
+        $numbers = $this->capacity->numbers($licence);
 
         return [
-            'paid' => $paid,
-            'used' => $used,
-            'available' => max(0, $paid - $used),
-            'percent' => $paid > 0 ? (int) min(100, round($used / $paid * 100)) : 0,
+            'paid' => $numbers['paid'],
+            'used' => $numbers['used'],
+            'reserved' => $numbers['reserved'],
+            'available' => $numbers['free'],
+            'percent' => $numbers['paid'] > 0 ? (int) min(100, round($numbers['used'] / $numbers['paid'] * 100)) : 0,
         ];
     }
 }

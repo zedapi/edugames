@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Enums\OrganizationRole;
-use App\Enums\SeatStatus;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Organizations\DecideJoinRequestRequest;
 use App\Http\Requests\Organizations\StoreOrganizationInvitesRequest;
 use App\Http\Requests\Organizations\StoreOrganizationSeatsRequest;
 use App\Http\Requests\Organizations\UpdateOrganizationMemberRequest;
@@ -20,7 +20,6 @@ use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -104,50 +103,21 @@ class OrganizationMemberController extends Controller
      */
     public function update(UpdateOrganizationMemberRequest $request, string $locale, OrganizationMember $member): RedirectResponse
     {
-        $this->assertSameOrganization($request, $member);
-
         // One unit of work: a refused seat action must not leave the role change
         // applied while the response reports failure.
-        DB::transaction(function () use ($request, $member): void {
-            if ($request->filled('role')) {
-                Gate::authorize('changeRole', $member);
-                $member->forceFill(['role' => OrganizationRole::normalize($request->input('role'))->value])->save();
-                $this->invites->revokeOutrankedBy($member, $request->user());
-            }
-
-            $action = (string) $request->input('seat_action', '');
-
-            if ($action === '') {
-                return;
-            }
-
-            Gate::authorize('manage', $member);
-
-            // Each seat service call no-ops outside its own state, so the state has to
-            // be resolved here; otherwise a rejected action still flashes success.
-            $status = SeatStatus::normalize($member->seat_status);
-
-            if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
-                Gate::authorize('suspendOrResume', $member);
-            }
-
-            match (true) {
-                $action === 'suspend' && $status === SeatStatus::Active => $this->seats->suspend($member),
-                $action === 'resume' && $member->awaitsResume() => $this->seats->resume($member),
-                $action === 'resume' && $status === SeatStatus::Removed => $this->seats->activate($member),
-                default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
-            };
-        });
+        $this->seats->change(
+            $member,
+            $request->user(),
+            $request->filled('role') ? OrganizationRole::normalize($request->input('role')) : null,
+            (string) $request->input('seat_action', ''),
+        );
 
         return back()->with('status', __('organization.flash.member_updated'));
     }
 
     public function destroy(Request $request, string $locale, OrganizationMember $member): RedirectResponse
     {
-        $this->assertSameOrganization($request, $member);
-        Gate::authorize('delete', $member);
-
-        $this->seats->release($member, OrganizationMember::RELEASE_ADMIN_REMOVED);
+        $this->seats->remove($member, $request->user());
 
         return back()->with('status', __('organization.flash.member_removed'));
     }
@@ -157,28 +127,17 @@ class OrganizationMemberController extends Controller
         // A membership that no longer holds a seat must still be leavable. Releasing is
         // idempotent, and refusing it strands the teacher: the console is closed to a
         // seatless row, so a 404 here leaves them unable to leave or to join anywhere.
-        $query = OrganizationMember::query()->where('user_id', $request->user()->getKey());
+        // The scope by `user_id` keeps the posted id from naming somebody else's
+        // membership, and a page that names none is never guessed for.
+        $memberships = OrganizationMember::query()
+            ->where('user_id', $request->user()->getKey())
+            ->when($request->filled('member'), fn ($named) => $named->whereKey((int) $request->input('member')))
+            ->limit(2)
+            ->get();
 
-        // The form names the membership it was rendered for. Without it a teacher who
-        // belongs to two schools has the cooldown and the role revocation applied to
-        // whichever row this ordering happens to reach first. The scope by `user_id`
-        // above is what keeps the posted id from naming somebody else's membership.
-        $memberId = (int) $request->input('member');
+        abort_unless($memberships->count() === 1, 404);
 
-        if ($memberId > 0) {
-            $query->whereKey($memberId);
-        } else {
-            $query
-                ->orderByRaw('CASE WHEN held_seat_user_id IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('id');
-        }
-
-        $member = $query->first();
-
-        abort_unless($member instanceof OrganizationMember, 404);
-        Gate::authorize('leave', $member);
-
-        $this->seats->release($member, OrganizationMember::RELEASE_MEMBER_LEFT);
+        $this->seats->leave($memberships->first(), $request->user());
 
         return back()->with('status', __('organization.flash.left_organization'));
     }
@@ -191,67 +150,13 @@ class OrganizationMemberController extends Controller
         return back()->with('status', __('organization.flash.join_code_rotated'));
     }
 
-    public function decideJoinRequest(Request $request, string $locale, OrganizationJoinRequest $joinRequest): RedirectResponse
+    public function decideJoinRequest(DecideJoinRequestRequest $request, string $locale, OrganizationJoinRequest $joinRequest): RedirectResponse
     {
         $organization = $this->managedOrganization($request);
         abort_unless((int) $joinRequest->organization_id === (int) $organization->getKey(), 404);
 
-        $approve = $request->input('decision') === 'approve';
-
-        // The decision and the seat are one unit of work: an approval that cannot take
-        // a seat must leave the request pending rather than approved-but-unseated.
-        DB::transaction(function () use ($approve, $joinRequest, $organization, $request): void {
-            $locked = OrganizationJoinRequest::query()
-                ->whereKey($joinRequest->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            abort_unless($locked->status === OrganizationJoinRequest::STATUS_PENDING, 404);
-
-            $locked->forceFill([
-                'status' => $approve ? OrganizationJoinRequest::STATUS_APPROVED : OrganizationJoinRequest::STATUS_REJECTED,
-                'decided_by_user_id' => $request->user()->getKey(),
-                'decided_at' => now(),
-            ])->save();
-
-            if (! $approve) {
-                // `OrganizationPolicy::view` grants on row existence, so the seatless row
-                // goes; a release that carries a rejoin cooldown or a suspension predates the
-                // request and stays, or the rejection would reset it and the mirror's bucket.
-                OrganizationMember::query()
-                    ->where('organization_id', $organization->getKey())
-                    ->where('user_id', $locked->user_id)
-                    ->whereNotIn('seat_status', SeatStatus::seatConsumingValues())
-                    // An owner row is seatless by construction and an admin row survives its
-                    // seat, so an unfiltered delete lets one manager strip another of the only
-                    // row every policy reads, with no path that rebuilds it.
-                    ->whereNotIn('role', OrganizationRole::managerValues())
-                    ->whereNot(fn ($released) => $released
-                        ->whereNotNull('seat_released_at')
-                        ->whereIn('seat_released_reason', [
-                            OrganizationMember::RELEASE_ADMIN_REMOVED,
-                            OrganizationMember::RELEASE_MEMBER_LEFT,
-                            OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED,
-                        ]))
-                    ->delete();
-
-                return;
-            }
-
-            $member = OrganizationMember::query()->firstOrCreate(
-                [
-                    'organization_id' => $organization->getKey(),
-                    'user_id' => $locked->user_id,
-                ],
-                [
-                    'role' => OrganizationRole::Teacher->value,
-                    'seat_status' => SeatStatus::Removed->value,
-                    'joined_via' => 'join_code',
-                ],
-            );
-
-            $this->seats->activate($member);
-        });
+        $approve = $request->approves();
+        $this->organizations->decideJoinRequest($joinRequest, $request->user(), $approve, $request->version());
 
         return back()->with('status', __($approve
             ? 'organization.flash.join_request_approved'
@@ -302,42 +207,27 @@ class OrganizationMemberController extends Controller
 
     private function managedOrganization(Request $request): Organization
     {
-        // Same selector the console page renders from, so a form can never act on a
-        // different school than the one it was rendered for.
-        $member = OrganizationMember::query()
+        if ($request->has('organization')) {
+            $uuid = $request->input('organization');
+            $organization = Organization::query()->where('uuid', is_string($uuid) ? $uuid : '')->firstOrFail();
+            Gate::authorize('manage', $organization);
+
+            return $organization;
+        }
+
+        $managed = OrganizationMember::query()
             ->with('organization')
             ->forConsole($request->user()?->getKey())
-            ->first();
+            ->get()
+            ->map(fn (OrganizationMember $member): ?Organization => $member->organization)
+            ->filter(fn (?Organization $organization): bool => $organization instanceof Organization && Gate::allows('manage', $organization));
 
-        abort_unless($member instanceof OrganizationMember, 403);
+        abort_if($managed->isEmpty(), 403);
 
-        $organization = $member->organization;
-        abort_unless($organization instanceof Organization, 404);
+        if ($managed->count() > 1) {
+            throw ValidationException::withMessages(['seats' => __('organization.errors.page_outdated')]);
+        }
 
-        Gate::authorize('manage', $organization);
-
-        return $organization;
-    }
-
-    /**
-     * The organization gate runs before the member-level ones, the way
-     * `OrganizationMemberApiController` runs it: `OrganizationMemberPolicy` reads the
-     * actor's role alone, so without this a suspended school stays mutable for its own
-     * managers on the web surface while `/api/v1` refuses the same request.
-     */
-    private function assertSameOrganization(Request $request, OrganizationMember $member): void
-    {
-        $actor = OrganizationMember::query()
-            ->with('organization')
-            ->where('organization_id', $member->organization_id)
-            ->where('user_id', $request->user()?->getKey())
-            ->first();
-
-        abort_unless($actor instanceof OrganizationMember, 403);
-
-        $organization = $actor->organization;
-        abort_unless($organization instanceof Organization, 404);
-
-        Gate::authorize('manage', $organization);
+        return $managed->first();
     }
 }

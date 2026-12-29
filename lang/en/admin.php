@@ -1626,6 +1626,7 @@ return [
         ],
     ],
     'organization_leads' => [
+        'telegram_alert' => "New school enquiry #:id\n:url",
         'contact' => 'Contact person',
         'job_title' => 'Job title',
         'teacher_count' => 'Teachers requested',

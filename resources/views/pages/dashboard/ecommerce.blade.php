@@ -54,6 +54,7 @@
 
                             <form method="POST" action="{{ Localization::path('/organizations/seat/activate') }}" class="w-full">
                                 @csrf
+                                <input type="hidden" name="member" value="{{ $dashboardOrganizationSeat['id'] }}">
                                 <button
                                     type="submit"
                                     class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-warning-600 px-4 text-sm font-semibold text-white shadow-theme-xs transition hover:bg-warning-700"
