@@ -486,6 +486,93 @@ test.describe('the settings card on a phone', () => {
         }
     }
 
+    const wholeInList = (page, id) => tile(page, id).evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const view = node.closest('.game-bg-lists').getBoundingClientRect();
+
+        return box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5;
+    });
+    const scrolled = (page) => page.locator('.game-bg-lists').evaluate((node) => Math.round(node.scrollTop));
+
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+        test(`opens the page and each tab on the chosen tile, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'plain'));
+            await start(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await openPanel(page);
+
+            for (let visit = 0; visit < 2; visit += 1) {
+                await openBackgrounds(page);
+                await expect.poll(() => wholeInList(page, 'plain')).toBe(true);
+                expect(await scrolled(page)).toBeGreaterThan(0);
+                await page.locator(BACK).tap();
+            }
+
+            await openBackgrounds(page);
+            await expect.poll(() => wholeInList(page, 'plain')).toBe(true);
+            await tab(page, 'national').tap();
+            expect(await scrolled(page)).toBe(0);
+            await tab(page, 'general').tap();
+            expect(await wholeInList(page, 'plain')).toBe(true);
+            await tab(page, 'general').focus();
+            await page.keyboard.press('ArrowRight');
+            expect(await scrolled(page)).toBe(0);
+            await page.keyboard.press('ArrowLeft');
+            expect(await wholeInList(page, 'plain')).toBe(true);
+
+            await page.locator('.game-bg-lists').evaluate((node) => { node.scrollTop = 40; });
+            await tile(page, 'meadow').dispatchEvent('click');
+            await expect(tile(page, 'meadow')).toHaveAttribute('aria-pressed', 'true');
+            await page.evaluate(() => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))));
+            expect(await scrolled(page)).toBe(40);
+        });
+    }
+
+    for (const locale of ['uz', 'ru', 'en']) {
+        test(`shows both rows of the general tiles whole in the sideways card, in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width: 844, height: 390 });
+            await start(page);
+            await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+            await openBg(page);
+
+            expect(await scrolled(page)).toBe(0);
+
+            for (const id of [...SWATCHES.slice(0, 7), 'mix']) {
+                expect(await wholeInList(page, id), id).toBe(true);
+            }
+        });
+    }
+
+    test('changes the tabs in a browser that does not know inert', async ({ page }) => {
+        await page.addInitScript(() => { delete HTMLElement.prototype.inert; });
+        await start(page);
+        await openBg(page);
+
+        for (const [shown, away] of [['national', 'general'], ['general', 'national']]) {
+            await tab(page, shown).tap();
+            await expect(page.locator(`[data-game-bg-list="${shown}"]`)).toBeVisible();
+            await expect(page.locator(`[data-game-bg-list="${away}"]`)).toBeHidden();
+        }
+    });
+
+    for (const [width, height] of [[390, 844], [1366, 768]]) {
+        test(`names a long German ground whole in its row, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await start(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await openPanel(page);
+            const name = page.locator('[data-game-bg-name]');
+
+            await expect(name).toHaveText('Grüne Wiese');
+            expect(await name.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+            const mini = await page.locator('[data-game-bg-mini]').boundingBox();
+            const value = await name.boundingBox();
+            expect([mini.width, mini.height]).toEqual([44, 30]);
+            expect(mini.x - value.x - value.width).toBeCloseTo(8, 0);
+        });
+    }
+
     test('opens a stored removed background as meadow and ignores an unknown one in the address', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'sky'));
         await start(page);

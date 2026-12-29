@@ -166,7 +166,7 @@
             });
 
             lists.forEach(function (list) {
-                list.inert = list.getAttribute('data-game-bg-list') !== group;
+                list.toggleAttribute('inert', list.getAttribute('data-game-bg-list') !== group);
             });
         }
 
@@ -177,6 +177,26 @@
             if (list) {
                 show(list.getAttribute('data-game-bg-list'));
             }
+        }
+
+        function revealChosen() {
+            var scroller = root.querySelector('.game-bg-lists');
+            var tile = tileOf(chosen());
+
+            if (!scroller) {
+                return;
+            }
+
+            if (!tile || tile.closest('[inert]')) {
+                scroller.scrollTop = 0;
+
+                return;
+            }
+
+            var from = scroller.getBoundingClientRect().top - scroller.scrollTop;
+            var box = tile.getBoundingClientRect();
+
+            scroller.scrollTop = Math.max(0, Math.min(box.top - from - 6, box.bottom - from + 6 - scroller.clientHeight));
         }
 
         function syncMotion() {
@@ -266,12 +286,16 @@
         }
 
         if (row) {
-            row.addEventListener('click', showChosen);
+            row.addEventListener('click', function () {
+                showChosen();
+                window.requestAnimationFrame(revealChosen);
+            });
         }
 
         tabs.forEach(function (tab) {
             tab.addEventListener('click', function () {
                 show(tab.getAttribute('data-game-bg-group'));
+                revealChosen();
             });
         });
 
@@ -293,6 +317,7 @@
                 event.preventDefault();
                 event.stopPropagation();
                 show(tabs[next].getAttribute('data-game-bg-group'));
+                revealChosen();
                 tabs[next].focus();
             });
         }

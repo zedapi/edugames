@@ -386,6 +386,7 @@ html.dark .tug-audio-drawer--card {
 .view-controls--card .game-settings__value {
   flex: 1;
   min-width: 0;
+  margin-inline-start: -4px;
   overflow: hidden;
   color: var(--settings-second);
   font-size: 16px;
@@ -398,8 +399,9 @@ html.dark .tug-audio-drawer--card {
 .view-controls--card .game-bg-mini {
   box-sizing: border-box;
   flex: none;
-  width: 52px;
-  height: 34px;
+  width: 44px;
+  height: 30px;
+  margin-inline: -4px;
   border: 1px solid var(--settings-line);
   border-radius: 9px;
   background: var(--swatch, none) center / cover no-repeat, var(--settings-ground);
@@ -792,6 +794,11 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
   .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
     gap: 8px;
   }
+
+  .view-controls--card .game-settings__value,
+  .view-controls--card .game-bg-mini {
+    margin-inline: 0;
+  }
 }
 
 @media (max-width: 359.98px) {
@@ -858,22 +865,22 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
 
   .view-controls--card .game-bg-page [data-settings-back] {
     grid-area: 1 / 1;
-    margin: 8px 0 0 12px;
+    margin: 4px 0 0 12px;
   }
 
   .view-controls--card .game-bg-page .game-settings__title {
     grid-area: 1 / 2;
-    margin-top: 8px;
+    margin-top: 4px;
   }
 
   .view-controls--card .game-bg-tabs {
     grid-area: 1 / 3;
-    margin: 8px 0 0;
+    margin: 4px 0 0;
   }
 
   .view-controls--card .game-bg-page [data-settings-close] {
     grid-area: 1 / 4;
-    margin: 8px 12px 0 0;
+    margin: 4px 12px 0 0;
   }
 
   .view-controls--card .game-bg-lists {
@@ -883,12 +890,16 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
   }
 
   .view-controls--card .game-bg-swatches {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 8px;
+  }
+
+  .view-controls--card .game-bg-swatch__preview {
+    aspect-ratio: 9 / 4;
   }
 
   .view-controls--card .game-bg-page__foot {
     grid-area: 3 / 1 / auto / -1;
-    padding: 0 12px 4px;
+    padding: 0 12px;
   }
 }
 
