@@ -176,6 +176,35 @@ it('builds chip links without the tab, dropping the subject with the grade and e
         ->and(Str::before(Str::after($arrays, 'data-game-hub-filter'), '</form>'))->not->toContain('%5B');
 });
 
+it('names the applied filters under the closed button of a phone', function (string $locale): void {
+    $this->seed(EducationSeeder::class);
+    $grade = (int) EducationGrade::query()->orderBy('id')->value('id');
+    $subject = (int) EducationSubject::query()->orderBy('id')->value('id');
+    app()->setLocale($locale);
+    $url = '/'.$locale.'/games/tug-of-war';
+    $rowOf = fn (string $html): string => Str::before(Str::after($html, 'data-hub-filters-applied'), '<form');
+    $linksOf = function (string $html): array {
+        preg_match_all('/<a\s+href="([^"]+)"\s+:href="tabUrl\(/', $html, $links);
+
+        return array_map(fn (string $link): string => (string) parse_url(html_entity_decode($link), PHP_URL_QUERY), $links[1]);
+    };
+
+    $plain = $this->get($url)->assertOk()->getContent();
+    expect($plain)->not->toContain('data-hub-filters-applied')->not->toContain('data-hub-filters-count');
+
+    $one = $this->get($url.'?language=en')->assertOk()->getContent();
+    expect(preg_match('/data-hub-filters-count[^>]*>1</', $one))->toBe(1)
+        ->and($linksOf($rowOf($one)))->toBe([''])
+        ->and($rowOf($one))->toContain('English')->not->toContain(__('games.reset_filters'));
+
+    $all = $this->get($url.'?grade='.$grade.'&subject='.$subject.'&language=en')->assertOk()->getContent();
+    expect(preg_match('/data-hub-filters-count[^>]*>3</', $all))->toBe(1)
+        ->and($linksOf($rowOf($all)))->toBe(['language=en', 'grade='.$grade.'&language=en', 'grade='.$grade.'&subject='.$subject, ''])
+        ->and($rowOf($all))->toContain('aria-label="'.e(__('games.applied_filters_label')).'"')
+        ->toContain(e(__('games.reset_filters')))
+        ->and(substr_count($all, 'aria-label="'.e(__('games.applied_filters_label')).'"'))->toBe(2);
+})->with(['uz', 'en', 'ru', 'de', 'es']);
+
 it('never hands a hub a subject without a grade', function (string $slug): void {
     $this->seed(EducationSeeder::class);
     $subject = EducationSubject::query()->firstOrFail();
