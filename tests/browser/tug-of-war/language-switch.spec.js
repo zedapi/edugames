@@ -196,12 +196,12 @@ test('a flag in the setup dialog turns the interface and keeps the questions, th
     await expect(page.locator('#leftProblemImageUnavailable')).toHaveText('Изображение недоступно');
     await expect(page.locator('#rightProblemImageUnavailable')).toHaveText('Изображение недоступно');
     await expect(page.locator('#backgroundRowLabel')).toHaveText('Фон');
-    await expect(page.locator('[data-game-bg-panel]')).toHaveAttribute('aria-label', 'Фон');
+    await expect(page.locator('#gameBgPageTitle')).toHaveText('Фон');
     await expect(page.locator('[data-game-bg-group]')).toHaveText(['Общие', 'Национальные']);
     await expect(page.locator('[data-game-bg-motion-switch] .game-settings__label')).toHaveText('Движение фона');
     await expect(page.locator('[data-game-bg-motion-note]')).toHaveText('На вашем устройстве движение отключено');
     await expect(page.locator('.view-group--background')).toHaveAttribute('aria-label', 'Фон');
-    await expect(page.locator('.game-bg-swatch__label')).toHaveText(['Обычный', 'Класс', 'Зелёный луг', 'Подводный мир', 'Космос', 'Лес', 'Горы и тюльпаны', 'Самарканд', 'Узбекский дворик', 'Вечер в Хиве', 'Сад с павлином', 'Степь и юрта', 'Большой каньон', 'Чайные холмы']);
+    await expect(page.locator('.game-bg-swatch__label')).toHaveText(['Зелёный луг', 'Подводный мир', 'Космос', 'Лес', 'Горы и тюльпаны', 'Класс', 'Обычный', 'Каждый раз новый', 'Самарканд', 'Узбекский дворик', 'Вечер в Хиве', 'Сад с павлином', 'Степь и юрта', 'Большой каньон', 'Чайные холмы']);
     await expect(page.locator('[data-game-bg-value="ocean"]')).toHaveAttribute('title', 'Подводный мир');
     await expect(page.locator('.tug-audio-card__title')).toHaveText(['Андижан полькаси', 'Ритм']);
     await expect(page.locator('[data-audio-select="default"]')).toHaveAttribute('title', 'Традиционная фоновая мелодия для урока.');

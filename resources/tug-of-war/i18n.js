@@ -434,6 +434,7 @@ class I18n {
     syncQuestionPlaceholder("rightProblemText");
 
     this.translateLinks();
+    this.translateGroundTexts();
 
     if (!isSubjectDemo()) return;
 
@@ -450,6 +451,45 @@ class I18n {
       "href",
       href.replace(/^\/(uz|ru|en|de|es)(?=\/|\?|$)/, `/${this.currentLang}`),
     );
+  }
+
+  translateGroundTexts() {
+    const words = window.__TUG_GROUND_I18N__?.[this.currentLang];
+
+    if (!words) return;
+
+    const setText = (selector, value) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.textContent = value;
+      });
+    };
+    const setAttr = (selector, attr, value) => {
+      document.querySelectorAll(selector).forEach((el) => {
+        el.setAttribute(attr, value);
+      });
+    };
+
+    const { title, back, close, options, groups, motion, motionSystem, motionNone } = words;
+    setAttr(".view-group--background, .game-bg-tabs", "aria-label", title);
+    setText("#gameBgPageTitle", title);
+    ["aria-label", "title"].forEach((attr) => {
+      setAttr("[data-game-bg-panel] [data-settings-back]", attr, back);
+      setAttr("[data-game-bg-panel] [data-settings-close]", attr, close);
+    });
+    Object.keys(groups).forEach((group) => {
+      setText(`[data-game-bg-group="${group}"]`, groups[group]);
+    });
+    setText("[data-game-bg-motion-switch] .game-settings__label", motion);
+    setText("[data-game-bg-motion-note]", motionSystem);
+    setText("[data-game-bg-still-note]", motionNone);
+
+    Object.keys(options).forEach((id) => {
+      const swatch = `[data-game-bg-value="${id}"]`;
+      setAttr(swatch, "title", options[id]);
+      setText(`${swatch} .game-bg-swatch__label`, options[id]);
+    });
+
+    window.dispatchEvent(new Event("game-bg:words"));
   }
 
   translateServerTexts(page) {
@@ -470,24 +510,6 @@ class I18n {
       "#leftProblemImageUnavailable, #rightProblemImageUnavailable",
       page.imageUnavailable,
     );
-
-    const { title, options, groups, motion, motionSystem } = page.background;
-    setAttr(
-      "[data-game-bg-panel], .view-group--background",
-      "aria-label",
-      title,
-    );
-    Object.keys(groups).forEach((group) => {
-      setText(`[data-game-bg-group="${group}"]`, groups[group]);
-    });
-    setText("[data-game-bg-motion-switch] .game-settings__label", motion);
-    setText("[data-game-bg-motion-note]", motionSystem);
-
-    Object.keys(options).forEach((id) => {
-      const swatch = `[data-game-bg-value="${id}"]`;
-      setAttr(swatch, "title", options[id]);
-      setText(`${swatch} .game-bg-swatch__label`, options[id]);
-    });
 
     guestGate()?.localize(page.guestGate);
   }

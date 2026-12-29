@@ -143,144 +143,6 @@
             display: none !important;
         }
     }
-
-    /* Self-contained picker, so it looks and reads the same on every game
-       regardless of that game's own CSS framework. Selectors are scoped under
-       `.game-bg-picker` so host rules like `.gg-actions button` (element +
-       class) cannot override the controls. Dark theme keys on the `.dark`
-       class the games set before first paint; the light default is always
-       legible where a game carries no theme class. */
-    .game-bg-picker {
-        position: relative;
-        display: inline-flex;
-    }
-
-    .game-bg-picker svg {
-        width: 20px;
-        height: 20px;
-    }
-
-    .game-bg-group {
-        display: block;
-        margin: 10px 0 6px;
-        color: var(--settings-second, #475467);
-        font-size: 14px;
-        font-weight: 600;
-        line-height: 1.3;
-        text-align: start;
-    }
-
-    .game-bg-group:first-child {
-        margin-top: 2px;
-    }
-
-    .game-bg-motion-note {
-        display: block;
-        padding-inline-start: 56px;
-        color: var(--settings-second, #475467);
-        font-size: 14px;
-        line-height: 1.4;
-        text-align: start;
-    }
-
-    .game-bg-motion-note[hidden] {
-        display: none;
-    }
-
-    .game-bg-swatches {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-    }
-
-    .game-bg-picker .game-bg-swatch {
-        position: relative;
-        width: auto;
-        height: auto;
-        min-height: 0;
-        display: grid;
-        gap: 6px;
-        padding: 6px;
-        border-radius: 12px;
-        border: 1px solid rgba(15, 23, 42, 0.1);
-        background: rgba(255, 255, 255, 0.6);
-        cursor: pointer;
-        text-align: left;
-        font: inherit;
-        color: inherit;
-        box-shadow: none;
-        transition: border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-
-    .game-bg-picker .game-bg-swatch:hover {
-        border-color: rgba(70, 95, 255, 0.4);
-    }
-
-    .game-bg-picker .game-bg-swatch.is-selected {
-        border-color: #465fff;
-        box-shadow: 0 0 0 2px rgba(70, 95, 255, 0.25);
-    }
-
-    .game-bg-swatch__preview {
-        display: block;
-        height: 40px;
-        border-radius: 8px;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        background: var(--swatch, #f2f4f7);
-        background-size: cover;
-        background-position: center;
-    }
-
-    .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
-        background:
-            linear-gradient(135deg, transparent 46%, rgba(240, 68, 56, 0.5) 46%, rgba(240, 68, 56, 0.5) 54%, transparent 54%),
-            #ffffff;
-    }
-
-    .game-bg-swatch__label {
-        font-size: 0.74rem;
-        font-weight: 600;
-        color: #344054;
-    }
-
-    .game-bg-swatch__check {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        width: 18px;
-        height: 18px;
-        border-radius: 999px;
-        align-items: center;
-        justify-content: center;
-        background: #465fff;
-        color: #ffffff;
-        display: none;
-    }
-
-    .game-bg-picker .game-bg-swatch__check svg {
-        width: 12px;
-        height: 12px;
-    }
-
-    .game-bg-picker .game-bg-swatch.is-selected .game-bg-swatch__check {
-        display: inline-flex;
-    }
-
-    html.dark .game-bg-picker .game-bg-swatch {
-        background: rgba(15, 27, 48, 0.6);
-        border-color: rgba(148, 163, 184, 0.18);
-    }
-
-    html.dark .game-bg-swatch__label {
-        color: #cbd5e1;
-    }
-
-    html.dark .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview,
-    .view-controls--card[data-card-theme="dark"] .game-bg-swatch[data-game-bg-value="plain"] .game-bg-swatch__preview {
-        background:
-            linear-gradient(135deg, transparent 46%, rgba(248, 113, 113, 0.6) 46%, rgba(248, 113, 113, 0.6) 54%, transparent 54%),
-            #0b1220;
-    }
 </style>
 <script nonce="{{ $cspNonce }}">
     (function () {
@@ -324,6 +186,30 @@
             return config.ids.indexOf(id) !== -1;
         }
 
+        function pick(standing) {
+            var scenes = Object.keys(config.scenes);
+            var last = null;
+
+            try {
+                last = localStorage.getItem('edugames:game:background-last');
+            } catch (error) {
+                last = null;
+            }
+
+            var pool = scenes.filter(function (id) {
+                return id !== last && id !== standing;
+            });
+            var picked = pool[Math.floor(Math.random() * pool.length)] || config.def;
+
+            try {
+                localStorage.setItem('edugames:game:background-last', picked);
+            } catch (error) {}
+
+            return picked;
+        }
+
+        config.pick = pick;
+
         function ground() {
             if (doc.getAttribute('data-game-bg') !== 'plain' && !(contrast && contrast.matches)) {
                 doc.setAttribute('data-game-bg-active', '');
@@ -332,7 +218,13 @@
             }
         }
 
-        doc.setAttribute('data-game-bg', known(query) ? query : (known(stored) ? stored : config.def));
+        if (!known(query) && stored === 'mix') {
+            doc.setAttribute('data-game-bg-mix', '');
+            doc.setAttribute('data-game-bg', pick());
+        } else {
+            doc.setAttribute('data-game-bg', known(query) ? query : (known(stored) ? stored : config.def));
+        }
+
         ground();
 
         if (contrast && contrast.addEventListener) {

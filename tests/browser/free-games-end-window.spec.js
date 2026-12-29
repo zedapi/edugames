@@ -315,6 +315,35 @@ test.describe('free games: the end of a round', () => {
     }
 
     for (const game of ['colors', 'memory', 'flags']) {
+        test(`${game}: in full screen a double press on the background row is taken as one`, async ({ page }) => {
+            await openFreeGame(page, { game, size: [390, 844] });
+            await startRound(page);
+            await page.locator(`#${game}-view-settings`).click();
+            await page.locator(`#${game}-fullscreen`).click();
+            await expect(page.locator(`#${game}-fullscreen`)).toHaveAttribute('aria-checked', 'true');
+            const panel = page.locator(`#${game}-view-panel`);
+            await expect(panel).toHaveCSS('opacity', '1');
+            const box = await panel.locator('[data-settings-page]').boundingBox();
+            const spot = [box.x + box.width / 2, box.y + box.height / 2];
+            await page.evaluate(() => localStorage.removeItem('edugames:game:background-motion'));
+
+            await page.mouse.click(...spot);
+            const shield = await page.evaluate(([x, y]) => {
+                const node = document.querySelector('[data-settings-shield]');
+
+                return {
+                    inner: document.fullscreenElement !== document.documentElement,
+                    inside: node?.parentElement === document.fullscreenElement,
+                    hit: document.elementFromPoint(x, y) === node,
+                };
+            }, spot);
+            await page.mouse.click(...spot);
+
+            expect(shield).toEqual({ inner: true, inside: true, hit: true });
+            await expect(panel.locator('#gameBgPage')).toBeVisible();
+            expect(await page.evaluate(() => localStorage.getItem('edugames:game:background-motion'))).toBeNull();
+        });
+
         test(`${game}: every row of the settings card does its work`, async ({ page }) => {
             await openFreeGame(page, { game, size: [1366, 768] });
             await startRound(page);
@@ -341,9 +370,11 @@ test.describe('free games: the end of a round', () => {
             await full.click();
             await expect(full).toHaveAttribute('aria-checked', 'false');
 
+            await page.locator(`#${game}-view-panel [data-settings-page]`).click();
             await ground.nth(2).click();
             await expect(ground.nth(2)).toHaveAttribute('aria-pressed', 'true');
             await expect(ground.first()).toHaveAttribute('aria-pressed', 'false');
+            await page.locator(`#${game}-view-panel [data-settings-back]`).click();
 
             await page.locator(`#${game}-leaderboard-btn`).click();
             await expect(page.locator('#leaderboard-modal')).toHaveClass(/is-open/);
