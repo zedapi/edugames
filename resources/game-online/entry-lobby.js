@@ -27,6 +27,7 @@ async function createEntryConnection(root, code = "") {
         roomCode: () => code,
         onlineTarget: window,
         storage: window.sessionStorage,
+        goToEntry: () => window.location.reload(),
     });
 }
 

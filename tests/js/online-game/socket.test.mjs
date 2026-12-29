@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createConnection } from "../../../resources/game-online/net/socket.js";
+import { createConnection, UPDATE_MARK_KEY } from "../../../resources/game-online/net/socket.js";
 import { createFakeServer, createStorage, createTimers } from "./fakes.mjs";
 
-function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = () => "627248", onlineTarget = null } = {}) {
+function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = () => "627248", onlineTarget = null, leaves = true } = {}) {
     const timers = createTimers();
     const server = createFakeServer({ proto });
     const calls = [];
@@ -34,9 +34,11 @@ function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = ()
         random: () => 0,
         onlineTarget,
         storage,
-        goToEntry: () => {
-            departures += 1;
-        },
+        goToEntry: leaves
+            ? () => {
+                  departures += 1;
+              }
+            : null,
     });
     connection.onStatus((status) => statuses.push(status));
     return { timers, server, connection, calls, statuses, storage, departures: () => departures, loads: () => loads };
@@ -175,6 +177,31 @@ test("31: no proto means three tries at 5 s, one move to the entry page and neve
     second.server.proto = 2;
     await second.timers.advance(5000);
     assert.equal(second.connection.status(), "online");
+});
+
+test("E-03: a good session forgets the departure, so the next release in the same tab leaves again", async () => {
+    const storage = createStorage();
+    const release = async () => {
+        const view = page({ proto: 0, storage });
+        view.connection.connect();
+        await view.timers.advance(20000);
+        return view.departures();
+    };
+    assert.equal(await release(), 1);
+    assert.equal(await release(), 0);
+    await online(page({ storage }));
+    assert.equal(await release(), 1);
+});
+
+test("E-03: a page with no way to leave keeps trying, marks nothing and gets through", async () => {
+    const storage = createStorage();
+    const view = page({ proto: 0, storage, leaves: false });
+    view.connection.connect();
+    await view.timers.advance(20000);
+    assert.equal(storage.getItem(UPDATE_MARK_KEY), null);
+    view.server.proto = 2;
+    await view.timers.advance(5000);
+    assert.equal(view.connection.status(), "online");
 });
 
 test("E-03: without a storage for the mark the page stays", async () => {

@@ -114,6 +114,7 @@ export function mountSetup({
         csrfToken: config.csrfToken,
         onlineTarget: window,
         storage: window.sessionStorage,
+        goToEntry: () => window.location.reload(),
     }),
 }) {
     const find = (selector) => root.querySelector(selector);
@@ -281,6 +282,12 @@ export function mountSetup({
         fillSets();
         render();
     }
+
+    connection.onStatus((status) => {
+        if (status === "online" && setsState === "failed") {
+            loadSets();
+        }
+    });
 
     async function sendRoom(payload) {
         const connected = await connection.connect();

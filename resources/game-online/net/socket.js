@@ -47,7 +47,7 @@ export function createConnection({
     createId = defaultRequestId,
     onlineTarget = null,
     storage = null,
-    goToEntry = () => {},
+    goToEntry = null,
 }) {
     let status = "idle";
     let socket = null;
@@ -287,7 +287,7 @@ export function createConnection({
 
     function leaveForEntryOnce() {
         try {
-            if (!storage || storage.getItem(UPDATE_MARK_KEY)) {
+            if (!goToEntry || !storage || storage.getItem(UPDATE_MARK_KEY)) {
                 return false;
             }
             storage.setItem(UPDATE_MARK_KEY, "1");
@@ -295,6 +295,15 @@ export function createConnection({
             return false;
         }
         goToEntry();
+        return true;
+    }
+
+    function forgetDeparture() {
+        try {
+            storage?.removeItem(UPDATE_MARK_KEY);
+        } catch (_) {
+            return false;
+        }
         return true;
     }
 
@@ -349,6 +358,7 @@ export function createConnection({
             }
             updating = false;
             updateMisses = 0;
+            forgetDeparture();
             session = payload;
             rotationFailures = 0;
             scheduleRotation(payload.expiresAt);
