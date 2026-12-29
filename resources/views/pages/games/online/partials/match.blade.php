@@ -12,8 +12,8 @@
                 <button class="og-tool" type="button" data-part="private" data-leave data-t-label="screens.match.leave" aria-label="{{ $say('leave') }}">
                     <x-menu.icon name="logout" class="h-6 w-6" aria-hidden="true" />
                 </button>
-                <x-online-game.watchers />
                 <span class="og-set" data-set-name></span>
+                <x-online-game.watchers />
             </div>
 
             <div class="og-clock" data-part="clock" data-clock role="timer" aria-live="off">

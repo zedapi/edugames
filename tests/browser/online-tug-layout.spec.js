@@ -142,18 +142,21 @@ for (const size of SIZES) {
 }
 
 const WATCHED = { plain: [1, 12], longPicture: [120] };
-const placed = (page) => page.evaluate(() => Object.fromEntries(['.og-bar', '[data-clock-value]', '.og-tool', '[data-stage]', '.og-plate', '[data-score]', '[data-question-text]', '[data-answer]'].map((name) => [name, [...document.querySelectorAll(name)].map((node) => {
+const SETS = { long: "4-sinf matematika: ko'p xonali sonlarni ko'paytirish va bo'lish, qoldiqli bo'lish va matnli masalalar, ikkinchi yarim yil uchun takrorlash", short: 'Kasrlar' };
+const placed = (page) => page.evaluate(() => Object.fromEntries(['.og-bar', '[data-set-name]', '[data-clock-value]', '.og-tool', '[data-stage]', '.og-plate', '[data-score]', '[data-question-text]', '[data-answer]'].map((name) => [name, [...document.querySelectorAll(name)].map((node) => {
     const { left, top, width, height } = node.getBoundingClientRect();
 
-    return [left, top, width, height].map((value) => Math.round(value * 10) / 10).join();
+    return (name === '[data-set-name]' ? [left] : [left, top, width, height]).map((value) => Math.round(value * 10) / 10).join();
 })])));
 const eye = (page) => page.locator('[data-match] [data-watchers]');
 
 for (const size of [...SIZES, '1920x1064']) {
     test(`SEC-15: the sign of the viewers moves nothing and lies on nothing at ${size}${inSafari([...SAFARI_SIZES, '1920x1064'].includes(size))}`, async ({ browserName, page }) => {
-        for (const [theme, scale, timeLimitSec] of [['light', 1, 180], ['dark', 1, 600], ['light', 2, 300]]) {
+        const width = Number(size.split('x')[0]);
+
+        for (const [theme, scale, timeLimitSec, name] of [['light', 1, 180, 'long'], ['dark', 1, 600, 'short'], ['light', 2, 300, 'long'], ['dark', 2, 180, 'short']]) {
             const large = scale > 1 ? { scale, narrow: true } : {};
-            const errors = await open(page, size, { theme, scale, timeLimitSec, ...(scale === 1 && { names: LONG_NAMES }) });
+            const errors = await open(page, size, { theme, scale, timeLimitSec, set: SETS[name], ...(scale === 1 && { names: LONG_NAMES }) });
             const watched = (spectatorCount) => page.evaluate(([count, sec]) => window.stage.play({ spectatorCount: count, remainingSec: sec, endsAt: Date.now() + sec * 1000 }), [spectatorCount, timeLimitSec - 1]);
 
             if (size === '1920x1064' && browserName === 'chromium') {
@@ -171,7 +174,7 @@ for (const size of [...SIZES, '1920x1064']) {
                 const alone = await placed(page);
 
                 for (const count of counts) {
-                    const place = `${size} ${theme} ${scale} ${kind} ${count}`;
+                    const place = `${size} ${theme} ${scale} ${name} name, ${kind} ${count}`;
 
                     await watched(count);
                     await expect(eye(page), place).toBeVisible();
@@ -179,6 +182,10 @@ for (const size of [...SIZES, '1920x1064']) {
                     await check(page, size, `${theme} ${scale} ${kind}, ${count} viewers`, large);
                     expect.soft(await placed(page), place).toEqual(alone);
                     expect.soft(await weak(page), place).toEqual([]);
+
+                    if (width >= 640 && (scale === 1 || name === 'long')) {
+                        expect.soft(await page.locator('[data-set-name]').evaluate((node) => node.scrollWidth > node.clientWidth), `${place}: only a long name gives way`).toBe(name === 'long');
+                    }
                 }
 
                 await watched(0);
