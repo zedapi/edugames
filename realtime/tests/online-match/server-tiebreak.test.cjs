@@ -23,7 +23,7 @@ test("6: both get the same question after two seconds, the first right answer wi
   const before = match.sent("host", "game:question").length;
   harness.elapse(1999);
   assert.equal(match.sent("host", "game:question").length, before);
-  assert.equal((await match.press("host")).error_code, "match_not_active");
+  assert.equal((await match.press("host")).error_code, "time_over");
   harness.elapse(1);
   const host = match.question("host");
   const guest = match.question("guest");
