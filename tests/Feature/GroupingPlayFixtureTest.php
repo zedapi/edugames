@@ -396,7 +396,7 @@ it('keeps the grouping play fixture equal to the rendered screen', function (): 
     expect(array_keys($stored['boards']))->toBe(array_keys($boards))
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
         ->and($fixture['entries'])->toContain('resources/js/grouping-game.js', 'resources/js/app.js')
-        ->and($boards['uz'])->toContain('id="groupingGame"', 'data-check', 'id="cookieConsentBanner"', '</script>', 'game-bg-picker')
+        ->and($boards['uz'])->toContain('id="groupingGame"', 'data-check', 'id="cookieConsentBanner"', '</script>', 'game-bg-picker', 'data-settings-page', 'data-game-bg-value="mix"')
         ->and($boards['uz'])->not->toContain('data-guest-gate-dialog', 'data-game-projection-note')
         ->and($boards['uz_gate'])->toContain('data-guest-gate-dialog')
         ->and($boards['uz_note'])->toContain('data-game-projection-note');
