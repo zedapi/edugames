@@ -20,10 +20,10 @@ function room(status, extra = {}) {
     };
 }
 
-function harness({ screen = "room", seat = null, replies = {}, agree = true, connected = { ok: true } } = {}) {
+function harness({ screen = "room", seat = null, replies = {}, agree = true, connected = { ok: true }, use = async () => true, hold = false } = {}) {
     const elements = { join: node(), lobby: node(), match: node(), result: node() };
     const sent = [];
-    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], alarms: [], pushes: 0, reloads: 0, closes: 0 };
+    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], alarms: [], pushes: 0, reloads: 0, closes: 0, locales: [], replaced: [], questions: [] };
     const listeners = {};
     const renders = [];
     let status = "idle";
@@ -53,6 +53,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
         },
         disconnect() {},
     };
+    let answerDialog = null;
     const root = {
         dataset: {},
         ownerDocument: { documentElement: {} },
@@ -80,24 +81,33 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
             goToRoom: (code) => seen.urls.push(code),
             dropShareMark() {},
             entryUrl: () => "/uz/games/online",
+            createUrl: () => "/ru/games/online/new",
+            setLocale: (locale) => seen.locales.push(locale),
         },
-        i18n: { t: (key) => key, refusalText: (answer) => `refused:${answer.error_code}`, use: async () => true },
+        i18n: { t: (key) => key, refusalText: (answer) => `refused:${answer.error_code}`, use },
         config: { createUrl: "/uz/games/online/new" },
         factories,
         announce: { note: (text) => seen.notes.push(text), polite() {}, assertive: (text) => seen.alarms.push(text) },
         openDialog: () => ({
             ask: async (question) => {
                 seen.asked.push(question.title);
-                return agree;
+                seen.questions.push(question.text);
+                return hold
+                    ? new Promise((resolve) => {
+                          answerDialog = resolve;
+                      })
+                    : agree;
             },
             close: () => {
                 seen.closes += 1;
+                answerDialog?.(false);
+                answerDialog = null;
             },
-            isOpen: () => false,
+            isOpen: () => answerDialog !== null,
         }),
         openRoom: { write: (record) => seen.written.push(record), clear: (code) => seen.cleared.push(code) },
         history: { pushState: () => { seen.pushes += 1; }, back() {} },
-        location: { assign: (url) => seen.assigned.push(url), reload: () => { seen.reloads += 1; } },
+        location: { assign: (url) => seen.assigned.push(url), replace: (url) => seen.replaced.push(url), reload: () => { seen.reloads += 1; } },
         createId: () => "id-1",
     });
 
@@ -312,17 +322,41 @@ test("U-50: a viewer joins with the link of the address, and again after every l
     assert.equal(asks(h).length, 2);
 });
 
-test("U-50: a viewer who has a result or a refusal is not sent to the server again", async () => {
-    const over = harness({ screen: "watch", replies: { "room:watch:join": seat("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
-    await over.app.start();
-    await settle();
-    assert.equal(over.app.state().screen, "result");
-    over.setStatus("reconnecting");
-    over.setStatus("online");
-    await settle();
-    assert.equal(asks(over).length, 1);
+const won = () => seat("finished", { matchId: "m1", winner: "host", finishReason: "rope" });
 
-    for (const error_code of ["watch_invalid", "watch_ended", "kicked"]) {
+test("CR-03: a viewer on the result asks again when the line comes back and follows the rematch", async () => {
+    const answers = [won(), won(), seat("active", { matchId: "m2", phase: "countdown", startsAt: 4000 })];
+    const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
+    await h.app.start();
+    await settle();
+    assert.equal(h.app.state().screen, "result");
+
+    h.setStatus("reconnecting");
+    h.setStatus("online");
+    await settle();
+    assert.deepEqual([asks(h).length, h.app.state().screen], [2, "result"]);
+
+    h.setStatus("reconnecting");
+    h.setStatus("online");
+    await settle();
+    assert.deepEqual([asks(h).length, h.app.state().matchId, h.app.state().screen], [3, "m2", "countdown"]);
+});
+
+test("CR-03: a result stays when the question of the viewer gets no answer", async () => {
+    for (const error_code of ["timeout", "offline"]) {
+        const answers = [won(), { ok: false, error_code }];
+        const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
+        await h.app.start();
+        await settle();
+        h.setStatus("reconnecting");
+        h.setStatus("online");
+        await settle();
+        assert.deepEqual([asks(h).length, h.app.state().screen], [2, "result"]);
+    }
+});
+
+test("U-50: a viewer who has a refusal is not sent to the server again", async () => {
+    for (const error_code of ["watch_invalid", "room_not_found", "kicked"]) {
         const h = harness({ screen: "watch", replies: { "room:watch:join": { ok: false, error_code } } });
         await h.app.start();
         await settle();
@@ -335,7 +369,7 @@ test("U-50: a viewer who has a result or a refusal is not sent to the server aga
 });
 
 test("U-50: the link that ran out while the connection was away ends the watching", async () => {
-    const answers = [seat("active"), { ok: false, error_code: "watch_ended" }];
+    const answers = [seat("active"), { ok: false, error_code: "watch_invalid" }];
     const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
     await h.app.start();
     await settle();
@@ -343,7 +377,7 @@ test("U-50: the link that ran out while the connection was away ends the watchin
     h.setStatus("online");
     await settle();
 
-    assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", "watch_ended"]);
+    assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", "watch_invalid"]);
     assert.deepEqual(shown(h.elements), ["join"]);
 });
 
@@ -360,4 +394,144 @@ test("U-50: a request lost with the connection leaves the match on the screen an
         assert.equal(asks(h).length, count);
         assert.equal(h.app.state().status, "active");
     }
+});
+
+test("CR-02: a guest whose seat was cleared asks by the room code and sits down with room:join", async () => {
+    const offer = { ok: true, code: "627248", hostName: "Anvar", status: "waiting" };
+    const seated = { ok: true, code: "627248", youSide: "guest", state: room("waiting", { players: { host: { name: "Anvar" }, guest: { name: "Malika" } } }) };
+    const h = harness({ screen: "invite", replies: { "invite:resolve": offer, "room:joinByInvite": seated, "room:resolve": offer, "room:join": seated } });
+    await h.app.start();
+    await settle();
+    await h.app.actions.takeInvite("Malika");
+    assert.equal(h.app.state().screen, "lobby");
+
+    h.listeners.event("room:sync", { ok: false, error_code: "not_in_room" });
+    await settle();
+    assert.deepEqual(h.sent.at(-1), ["room:resolve", { code: "627248" }]);
+    assert.equal(h.app.state().screen, "join");
+
+    await h.app.actions.takeInvite("Malika");
+    assert.deepEqual(h.sent.at(-1), ["room:join", { code: "627248", teamName: "Malika", ready: true }]);
+    assert.equal(h.app.state().screen, "lobby");
+    assert.equal(h.sent.filter(([event]) => event === "invite:resolve").length, 1);
+});
+
+test("CR-07: a room that closes takes the question away, and nothing is left to leave", async () => {
+    const h = harness({ seat: { side: "host", state: room("active", { phase: "play", matchId: "m1" }) }, hold: true });
+    await h.app.start();
+    await settle();
+
+    const leaving = h.app.actions.leave();
+    assert.equal(h.seen.asked.length, 1);
+    h.listeners.event("room:closed", { code: "expired" });
+    const answered = await Promise.race([leaving, settle().then(() => ({ error_code: "still_asking" }))]);
+    assert.equal(answered.error_code, "cancelled");
+    assert.equal(h.app.state().screen, "closed");
+
+    await h.app.actions.leave();
+    assert.equal(h.seen.asked.length, 1);
+    assert.deepEqual(h.seen.assigned, ["/uz/games/online"]);
+    assert.equal(h.sent.some(([event]) => event === "room:leave"), false);
+});
+
+test("CR-07: Back on a closed room goes to the entry page, from a lobby and from a match", async () => {
+    for (const seat of [room("waiting"), room("active", { phase: "play", matchId: "m1" })]) {
+        const h = harness({ seat: { side: "host", state: seat } });
+        await h.app.start();
+        await settle();
+        h.listeners.event("room:closed", { code: "expired" });
+
+        h.app.guard.handlePopState();
+        await settle();
+        assert.deepEqual([h.seen.asked, h.seen.assigned, h.seen.replaced], [[], [], ["/uz/games/online"]]);
+    }
+});
+
+test("CR-08: an answer that came after the time is not shown as an error", async () => {
+    const h = harness({
+        seat: { side: "host", state: room("active", { phase: "play", matchId: "m1" }) },
+        replies: { "game:answer": { ok: false, error_code: "time_over", params: {} } },
+    });
+    await h.app.start();
+    await settle();
+    h.listeners.event("game:question", { matchId: "m1", side: "host", seq: 1, question: "1 + 1", options: ["2", "3"] });
+    h.setStatus("online");
+    h.app.dispatch("connection", { status: "online" });
+
+    assert.equal((await h.app.actions.answer(0)).error_code, "time_over");
+    assert.deepEqual([h.app.state().chosenIndex, h.seen.notes], [null, []]);
+});
+
+test("CR-09: an overtaken choice of language is not reported as a lost connection", async () => {
+    const waiting = [];
+    const h = harness({ seat: { side: "host", state: room("waiting") }, use: () => new Promise((resolve) => waiting.push(resolve)) });
+    await h.app.start();
+    const first = h.app.actions.setLocale("ru");
+    const second = h.app.actions.setLocale("de");
+    waiting[1](true);
+    waiting[0](false);
+
+    assert.deepEqual([(await first).ok, (await second).ok], [true, true]);
+    assert.deepEqual([h.seen.locales, h.seen.notes], [["de"], []]);
+});
+
+test("CR-09: a new game opens the setup page of the chosen language", async () => {
+    const h = harness({ seat: { side: "host", state: room("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
+    await h.app.start();
+    await h.app.actions.newGame();
+    assert.deepEqual(h.seen.assigned, ["/ru/games/online/new"]);
+});
+
+test("QA-07: Back on the result replaces the address, so it does not go round", async () => {
+    const h = harness({ seat: { side: "host", state: room("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
+    await h.app.start();
+    await settle();
+    h.app.guard.handlePopState();
+    assert.deepEqual([h.seen.assigned, h.seen.replaced], [[], ["/uz/games/online"]]);
+});
+
+const finishedSide = (status, extra = {}) =>
+    room(status, { phase: status === "active" ? "play" : null, matchId: "m1", players: { host: { name: "Anvar", exhausted: true }, guest: { name: "Malika" } }, ...extra });
+
+test("QA-08: a side that has nothing left to play is told that leaving costs nothing", async () => {
+    const rows = [
+        [finishedSide("active"), "finished"],
+        [finishedSide("paused", { absenceMs: null }), "finished"],
+        [finishedSide("paused", { absenceMs: 30000 }), "match"],
+        [finishedSide("active", { phase: "tiebreak", attemptUsed: false }), "match"],
+        [finishedSide("active", { phase: "tiebreak", attemptUsed: true }), "finished"],
+        [room("active", { phase: "play", matchId: "m1" }), "match"],
+    ];
+    for (const [state, kind] of rows) {
+        const h = harness({ seat: { side: "host", state } });
+        await h.app.start();
+        await settle();
+        const texts = [];
+        h.seen.asked.length = 0;
+        await h.app.actions.leave();
+        texts.push(h.seen.questions.at(-1));
+        assert.deepEqual(texts, [`screens.dialogs.leave_${kind}_text`], JSON.stringify(state));
+    }
+});
+
+test("QA-10: a press that crossed the end of the match is silent", async () => {
+    let ended = () => {};
+    const h = harness({
+        seat: { side: "host", state: room("active", { phase: "play", matchId: "m1" }) },
+        replies: {
+            "game:answer": () => {
+                ended();
+                return { ok: false, error_code: "match_not_active", params: {} };
+            },
+        },
+    });
+    await h.app.start();
+    await settle();
+    h.listeners.event("game:question", { matchId: "m1", side: "host", seq: 1, question: "1 + 1", options: ["2", "3"] });
+    h.setStatus("online");
+    h.app.dispatch("connection", { status: "online" });
+    ended = () => h.listeners.event("room:state", room("finished", { matchId: "m1", winner: "guest", finishReason: "time" }));
+
+    await h.app.actions.answer(0);
+    assert.deepEqual([h.app.state().screen, h.seen.notes], ["result", []]);
 });

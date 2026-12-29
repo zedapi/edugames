@@ -189,10 +189,6 @@ test('gives the seat to a second tab and takes it back', async ({ browser }) => 
     const host = await openRoom(browser);
     const second = await stand.open(host.context, { as: 'host', path: `/games/online/${host.code}` });
 
-    await expect(second.page.locator('[data-join-primary], [data-view="lobby"]').filter({ visible: true })).toBeVisible();
-    if (await second.page.locator('[data-join-primary]').isVisible()) {
-        await second.page.locator('[data-join-primary]').click();
-    }
     await expect(second.page.locator('[data-view="lobby"]')).toBeVisible();
     await expect(host.page.locator('[data-join-title]')).toHaveText("O'yin boshqa oynada ochildi.");
     await host.page.locator('[data-join-primary]').click();
@@ -236,14 +232,55 @@ test('(scripted server) an older server takes the place of the lobby until the n
     await context.close();
 });
 
+async function answered(context, change) {
+    await context.route(/\/socket\.io\/.*transport=polling/, (route) => route.abort());
+    await context.routeWebSocket(/\/socket\.io\//, (client) => {
+        const server = client.connectToServer();
+
+        client.onMessage((message) => server.send(message));
+        server.onMessage((message) => {
+            const packet = /^43(\d*)(\[.*\])$/s.exec(String(message));
+
+            client.send(packet ? `43${packet[1]}${JSON.stringify([change(JSON.parse(packet[2])[0])])}` : message);
+        });
+    });
+}
+
 test('an invitation opens the form and takes no seat by itself', async ({ browser }) => {
-    const host = await openRoom(browser, { size: [1440, 900] });
-    const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${host.code}` });
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    let token = '';
+
+    await answered(context, (answer) => {
+        token = answer?.token ?? token;
+
+        return answer;
+    });
+    const host = await openRoom(context, { size: [1440, 900] });
+    await expect.poll(() => token).not.toBe('');
+    const guest = await stand.open(browser, { as: 'guest', path: `/games/online/invite/${token}` });
 
     await expect(guest.page.locator('[data-join-form]')).toBeVisible();
     await expect(host.page.locator('[data-seat="guest"]')).toHaveClass(/og-seat--empty/);
-    await host.context.close();
+    await guest.page.locator('#onlineJoinName').fill('Malika');
+    await guest.page.locator('#onlineJoinName').press('Enter');
+    await expect(host.page.locator('[data-seat="guest"] [data-seat-name]')).toHaveText('Malika');
+    await context.close();
     await guest.context.close();
+});
+
+test('QA-06: a host whose room is not listed because the list is full reads that in the lobby', async ({ browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+
+    await answered(context, (answer) => (answer?.youSide === 'host' && answer.code && answer.requestId === undefined ? { ...answer, visibilityChanged: true } : answer));
+    const host = await openRoom(context);
+    const notice = host.page.locator('[data-lobby-unlisted]');
+
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveText("Ochiq o'yinlar ro'yxati to'lgan, shuning uchun o'yiningiz ro'yxatda ko'rinmaydi. Do'stlaringiz havola yoki kod orqali kira oladi.");
+    await host.page.reload();
+    await expect(host.page.locator('[data-view="lobby"]')).toBeVisible();
+    await expect(notice).toBeHidden();
+    await context.close();
 });
 
 for (const [width, height] of [[1024, 650], [1366, 641], [1440, 900]]) {

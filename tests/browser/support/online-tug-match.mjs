@@ -60,6 +60,22 @@ export const SPECTATOR = 'spectator';
 export const NAMES = { host: 'Aziza', guest: 'Bekzod' };
 export const LONG_NAMES = { host: 'Muhammadyusuf Abdurahmonov-Karim', guest: 'Konstantin Wolkenstein-Trostburg' };
 
+export function scriptedPlayer(name, score) {
+    return { name, score, connected: true, ready: true, exhausted: false, voiceEnabled: false, nextAt: null, wrong: 0, answered: score, total: 20, away: false, left: false };
+}
+
+export function scriptedRoom({ status, phase, players, lead = 0, setName = '', limit = 180, over = {} }) {
+    return {
+        code: '627248', mode: 'subject', status, phase, matchId: 'm1', serverNow: Date.now(), startsAt: null,
+        endsAt: status === 'active' && phase === 'play' && limit ? Date.now() + 162_000 : null, pausedUntil: null, lead, stepsToWin: 6,
+        rematch: null, rematchUntil: null, attemptUsed: false, absenceMs: 45_000, winner: '', finishReason: '', timeLimitSec: limit,
+        remainingSec: limit && 162, visibility: 'private', voiceAllowed: false, waitTimeoutSec: 0, waitDeadlineAt: 0, waitRemainingSec: 0,
+        ropePosition: 0, ropeLimit: 6, spectatorCount: 0, spectatorQuestion: null, spectatorQuestions: null, canStart: false,
+        subject: { id: 1, name: setName, language: 'uz' }, math: null, opponentType: 'human', bot: null,
+        players: { host: players.host, guest: { ...players.guest, isBot: false } }, ...over,
+    };
+}
+
 const document = ({ locale, theme, scale, side, notice, config }) => `<!doctype html>
 <html lang="${locale}" class="${theme === 'dark' ? 'dark' : ''}">
 <head>
@@ -90,6 +106,8 @@ const sound = createSound({ baseUrl: '/sounds', tracks: [], createAudio: (src) =
 const requests = [];
 const connection = { on() {}, request: async (event) => (requests.push(event), window.game.replies[event] || { ok: false }) };
 const pressed = [];
+window.scriptedPlayer = ${scriptedPlayer.toString()};
+window.scriptedRoom = ${scriptedRoom.toString()};
 const press = (name) => async (...given) => {
     pressed.push([name, ...given]);
     return window.game.replies[name] || { ok: true };
@@ -160,14 +178,9 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
     await page.waitForFunction(() => window.game);
     await page.evaluate(async ([seat, given, setName, limit]) => {
         const players = { host: 0, guest: 0 };
-        const person = (key) => ({ name: given[key], score: players[key], connected: true, ready: true, answered: players[key], total: 20, wrong: 0, nextAt: null, away: false, exhausted: false });
+        const person = (key) => window.scriptedPlayer(given[key], players[key]);
         let seq = 0;
-        const room = (status, phase, over = {}) => ({
-            code: '627248', mode: 'subject', status, phase, matchId: 'm1', winner: '', finishReason: '', timeLimitSec: limit,
-            remainingSec: limit && 162, startsAt: null, endsAt: status === 'active' && phase === 'play' && limit ? Date.now() + 162_000 : null,
-            pausedUntil: null, absenceMs: 45_000, lead: players.host - players.guest, stepsToWin: 6, rematch: null, subject: { name: setName, language: 'uz' },
-            players: { host: person('host'), guest: person('guest') }, ...over,
-        });
+        const room = (status, phase, over = {}) => window.scriptedRoom({ status, phase, over, limit, setName, players: { host: person('host'), guest: person('guest') }, lead: players.host - players.guest });
         const { send } = window.game;
         const here = seat === 'guest' ? 'guest' : 'host';
         const watched = { activeSide: '', host: null, guest: null };

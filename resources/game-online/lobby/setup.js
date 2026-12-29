@@ -4,7 +4,7 @@ import { createI18n } from "../i18n.js";
 import { createConnection } from "../net/socket.js";
 import { createRouting } from "../routing.js";
 import { createQuestionDialog } from "../room/view.js";
-import { SETUP_KEY, usableName } from "../shared.js";
+import { SETUP_KEY, storageOf, usableName } from "../shared.js";
 
 const OPPONENTS = ["human", "bot"];
 const MODES = ["math", "subject"];
@@ -98,7 +98,7 @@ export function mountSetup({
     root,
     config,
     preferred = "",
-    storage = window.localStorage,
+    storage = storageOf("localStorage"),
     location = window.location,
     connection = createConnection({
         url: config.socketUrl,
@@ -107,13 +107,13 @@ export function mountSetup({
         tokenRefreshUrl: config.tokenRefreshUrl,
         csrfToken: config.csrfToken,
         onlineTarget: window,
-        storage: window.sessionStorage,
+        storage: storageOf("sessionStorage"),
         goToEntry: () => window.location.reload(),
     }),
 }) {
     const find = (selector) => root.querySelector(selector);
     const i18n = createI18n({ messages: config.messages, locale: config.currentLocale, loadUrlTemplate: config.translationsUrlTemplate });
-    const routing = createRouting({ config, history: window.history, location });
+    const routing = createRouting({ config, history: window.history, location, storage: storageOf("sessionStorage") });
     const dialog = createQuestionDialog(document.querySelector("[data-dialog]"));
     const t = (key, params) => i18n.t(`screens.setup.${key}`, params);
     const decimal = config.currentLocale === "en" ? "." : ",";
@@ -360,6 +360,9 @@ export function mountSetup({
             answer = await alreadyElsewhere(answer, payload);
         }
         if (answer?.ok) {
+            if (answer.visibilityChanged) {
+                routing.stashNotice("listed_full");
+            }
             location.assign(routing.roomUrl(answer.code));
             return;
         }

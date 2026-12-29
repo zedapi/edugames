@@ -35,6 +35,7 @@ export function createTimers(start = 0) {
 export function createFakeServer({ proto = 2 } = {}) {
     const server = {
         proto,
+        expiresAt: 0,
         sockets: [],
         log: [],
         auths: [],
@@ -77,7 +78,7 @@ export function createFakeServer({ proto = 2 } = {}) {
                     }
                     socket.connected = true;
                     handlers.get("connect")?.();
-                    socket.receive("session:ready", { expiresAt: 0, ...(server.proto ? { proto: server.proto } : {}) });
+                    socket.receive("session:ready", { expiresAt: server.expiresAt, ...(server.proto ? { proto: server.proto } : {}) });
                 },
                 disconnect() {
                     socket.active = false;

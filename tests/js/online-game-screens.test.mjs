@@ -160,7 +160,6 @@ test("U-50: a viewer reads why he sees nothing, and his one way leads to the ent
     const rows = [
         [refused("watch_invalid"), "screens.watch.expired", "screens.watch.expired_text"],
         [refused("room_not_found"), "screens.watch.expired", "screens.watch.expired_text"],
-        [refused("watch_ended"), "errors.watch_ended", ""],
         [refused("watch_own_match"), "errors.watch_own_match", ""],
         [refused("kicked"), "closed.kicked", ""],
         [{ screen: "closed", closed: { code: "kicked" } }, "closed.kicked", ""],

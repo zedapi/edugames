@@ -1,3 +1,4 @@
+import { attemptSpent } from "./messages.js";
 import { canAnswer, initialState, reduce } from "./state.js";
 import { createBackGuard } from "../routing.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
@@ -15,6 +16,11 @@ const DOORS = {
 
 export function inMatch(state) {
     return MATCH_STATUSES.includes(state.status);
+}
+
+export function leavingIsFree(state) {
+    const finished = !!state.players?.[state.mySide]?.exhausted && (state.phase === "play" || (state.phase !== "tiebreak" && state.absenceMs === null));
+    return !!state.attemptUsed || attemptSpent(state) || finished;
 }
 
 export function translate(root, t) {
@@ -120,9 +126,11 @@ export function createRoomApp({
     let overlay = null;
     const views = [];
     const viewer = routing.screen === "watch";
-    const [door, ticket] = (DOORS[routing.screen] || DOORS.room)(routing);
+    const address = (DOORS[routing.screen] || DOORS.room)(routing);
     const clock = connection.clock;
     const t = (key, params) => i18n.t(key, params);
+    const way = () => (addressed ? DOORS.room({ code: addressed }) : address);
+    let chosenLocale = 0;
 
     const dialog = openDialog({ onOpen: () => guard.arm() });
     const guard = createBackGuard({
@@ -130,12 +138,17 @@ export function createRoomApp({
         view: backView,
         ask: () => actions.leave(),
         closeDialog: () => (dialog.isOpen() ? dialog.close() : overlay?.()),
-        toEntry: () => actions.toEntry(),
+        toEntry: () => {
+            location.replace(routing.entryUrl());
+        },
     });
 
     function backView() {
         if (dialog.isOpen() || overlay) {
             return "dialog";
+        }
+        if (state.closed) {
+            return "result";
         }
         if (state.screen === "lobby") {
             return "lobby";
@@ -196,7 +209,7 @@ export function createRoomApp({
     }
 
     function leavable(seated) {
-        if (!seated.mySide || !OPEN_STATUSES.includes(seated.status)) {
+        if (!seated.mySide || seated.closed || !OPEN_STATUSES.includes(seated.status)) {
             return "";
         }
         return inMatch(seated) ? "match" : "lobby";
@@ -204,7 +217,7 @@ export function createRoomApp({
 
     function seeks() {
         return viewer
-            ? !watching && !["refused", "closed", "result"].includes(state.screen)
+            ? !watching && !["refused", "closed"].includes(state.screen)
             : !state.status && state.screen === "checking";
     }
 
@@ -213,10 +226,12 @@ export function createRoomApp({
             return;
         }
         resolving = true;
+        const [door, ticket] = way();
         const answer = await connection.request(door, ticket);
         resolving = false;
         watching = viewer && answer.ok;
-        if (!state.status || answer.error_code !== "offline") {
+        const unheard = answer.error_code === "offline" || (state.screen === "result" && UNREACHED.includes(answer.error_code));
+        if (!state.status || !unheard) {
             dispatch(door, answer);
         }
     }
@@ -224,7 +239,7 @@ export function createRoomApp({
     async function connect() {
         const answer = await connection.connect();
         if (!answer.ok && state.screen === "checking") {
-            dispatch(door, answer);
+            dispatch(way()[0], answer);
         }
         return answer;
     }
@@ -272,11 +287,16 @@ export function createRoomApp({
         join: (name, options = {}) =>
             sit("room:join", { code: state.code || state.offer?.code || routing.code, ...seatPayload(name, options) }),
         takeInvite: (name, options = {}) =>
-            sit("room:joinByInvite", { token: routing.inviteToken, ...seatPayload(name, options) }),
+            addressed
+                ? actions.join(name, options)
+                : sit("room:joinByInvite", { token: routing.inviteToken, ...seatPayload(name, options) }),
         start: () => send("room:start"),
         invite: () => connection.request("room:invite:create", {}),
         kick: () => send("room:kick"),
         async leave() {
+            if (state.closed) {
+                return toPage(routing.entryUrl());
+            }
             const place = leavable(state);
             if (place) {
                 const kind = place === "match" ? place : state.mySide;
@@ -284,7 +304,9 @@ export function createRoomApp({
                 const named = kind === "host" && state.opponentType !== "bot" && (friend?.connected || friend?.away);
                 const agreed = await dialog.ask({
                     title: t(`screens.dialogs.leave_${kind}_title`),
-                    text: named ? t("screens.dialogs.leave_host_text_friend", { name: friend.name }) : t(`screens.dialogs.leave_${kind}_text`),
+                    text: named
+                        ? t("screens.dialogs.leave_host_text_friend", { name: friend.name })
+                        : t(`screens.dialogs.leave_${kind === "match" && leavingIsFree(state) ? "finished" : kind}_text`),
                     confirm: t("screens.dialogs.leave"),
                     cancel: t("screens.dialogs.stay"),
                 });
@@ -316,7 +338,7 @@ export function createRoomApp({
             const answer = await connection.request("game:answer", { matchId, seq, optionIndex, actionId: createId() });
             if (!answer.ok) {
                 dispatch("answer:failed", { seq });
-                if (answer.error_code !== "answer_too_early") {
+                if (state.status !== "finished" && !["answer_too_early", "time_over"].includes(answer.error_code)) {
                     refuse(answer);
                 }
             }
@@ -329,13 +351,19 @@ export function createRoomApp({
             if (state.mySide && !state.closed) {
                 await giveUpSeat();
             }
-            return toPage(config.createUrl);
+            return toPage(routing.createUrl());
         },
         takeSeatBack: takeBack,
         returnToSeat: takeBack,
         report: (reason) => send("room:report", { reason }),
         async setLocale(locale) {
-            if (!(await i18n.use(locale))) {
+            chosenLocale += 1;
+            const own = chosenLocale;
+            const read = await i18n.use(locale);
+            if (own !== chosenLocale) {
+                return { ok: true };
+            }
+            if (!read) {
                 return refuse({ ok: false, error_code: "offline", params: {} });
             }
             routing.setLocale(locale);

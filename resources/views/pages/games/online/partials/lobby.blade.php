@@ -64,6 +64,7 @@
             <p class="og-lobby__hint" data-lobby-hint data-t="screens.lobby.leave_app">{{ $lobby('leave_app') }}</p>
             <p class="og-lobby__rule" data-lobby-rule data-t="screens.lobby.rule" hidden>{{ $lobby('rule') }}</p>
             <p class="og-lobby__rule" data-lobby-goal hidden></p>
+            <p class="og-lobby__rule" data-lobby-unlisted data-t="screens.lobby.listed_full" hidden>{{ $lobby('listed_full') }}</p>
         </div>
 
         <ul class="og-seats">

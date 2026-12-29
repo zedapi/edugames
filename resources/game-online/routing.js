@@ -21,10 +21,14 @@ export function readAddress(config = {}) {
     return { screen, code, inviteToken, watchToken };
 }
 
+export function inLocale(url, locale) {
+    const address = String(url || "");
+    return locale ? address.replace(/^((?:https?:\/\/[^/]+)?)\/[a-z]{2}(?=\/|\?|$)/, `$1/${locale}`) : address;
+}
+
 export function createRouting({ config, history, location, storage = null }) {
     let locale = "";
-    const localised = (url) =>
-        locale ? String(url || "").replace(/^((?:https?:\/\/[^/]+)?)\/[a-z]{2}(?=\/|\?|$)/, `$1/${locale}`) : String(url || "");
+    const localised = (url) => inLocale(url, locale);
     const replace = (url) => history.replaceState(history.state, "", url);
     const roomUrl = (code) => localised(config.roomUrlTemplate).replace("__CODE__", encodeURIComponent(code));
 
@@ -32,6 +36,8 @@ export function createRouting({ config, history, location, storage = null }) {
         ...readAddress(config),
         roomUrl,
         entryUrl: () => localised(config.entryUrl),
+        createUrl: () => localised(config.createUrl),
+        inviteUrl: (token) => localised(config.inviteUrlTemplate).replace("__TOKEN__", token),
         goToRoom(code) {
             if (CODE_PATTERN.test(String(code))) {
                 replace(roomUrl(code));

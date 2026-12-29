@@ -2,9 +2,11 @@ import "./arena/arena.css";
 import "./css/lobby.css";
 import { createOpenRoom } from "./open-room.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
-import { CODE_PATTERN } from "./shared.js";
+import { CODE_PATTERN, storageOf } from "./shared.js";
 
 const BOT_CHOICE_KEY = "edugames:online-tug:opponent";
+const STARTED = ["active", "paused"];
+const NOT_HELD = ["room_not_found", "room_finished", "room_full", "match_in_progress", "kicked"];
 
 const roomUrlOf = (root) => (code) => root.dataset.roomUrl.replace("__CODE__", encodeURIComponent(code));
 
@@ -26,7 +28,7 @@ async function createEntryConnection(root, code = "") {
         csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || "",
         roomCode: () => code,
         onlineTarget: window,
-        storage: window.sessionStorage,
+        storage: storageOf("sessionStorage"),
         goToEntry: () => window.location.reload(),
     });
 }
@@ -52,9 +54,31 @@ function mountCodeForm(root) {
     });
 }
 
+async function closeHeldRoom(connection, code) {
+    const found = await connection.request("room:resolve", { code });
+    if (!found.ok) {
+        return NOT_HELD.includes(found.error_code) ? "closed" : "failed";
+    }
+    if (!found.ownSeat || found.status === "finished") {
+        return "closed";
+    }
+    if (STARTED.includes(found.status)) {
+        return "running";
+    }
+    const back = await connection.request("room:return", { code });
+    if (!back.ok) {
+        return "failed";
+    }
+    if (STARTED.includes(back.state?.status)) {
+        return "running";
+    }
+    const left = await connection.request("room:leave", {});
+    return left.ok || left.error_code === "not_in_room" ? "closed" : "failed";
+}
+
 function mountOpenRoom(root) {
     const line = root.querySelector("[data-open-room]");
-    const openRoom = createOpenRoom({ storage: window.localStorage });
+    const openRoom = createOpenRoom({ storage: storageOf("localStorage") });
     const held = openRoom.read();
     if (!held) {
         return;
@@ -68,11 +92,15 @@ function mountOpenRoom(root) {
     close.addEventListener("click", async () => {
         close.disabled = true;
         error.hidden = true;
-        const connection = await createEntryConnection(root, held.code);
+        const connection = await createEntryConnection(root);
         const connected = await connection.connect();
-        const answer = connected.ok ? await connection.request("room:leave", {}) : connected;
+        const outcome = connected.ok ? await closeHeldRoom(connection, held.code) : "failed";
         connection.disconnect();
-        if (answer.ok || answer.error_code === "not_in_room") {
+        if (outcome === "running") {
+            close.hidden = true;
+            return;
+        }
+        if (outcome === "closed") {
             openRoom.clear(held.code);
             line.hidden = true;
             return;

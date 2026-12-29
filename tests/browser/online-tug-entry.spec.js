@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
+import { answer, asked, openRoom, startMatch, view } from './support/online-tug-players.mjs';
 
 let stand;
 
@@ -249,5 +250,87 @@ test('stops a stream that is granted after the scanner was closed, and says why 
     await expect.poll(async () => (await camera()).asked).toBe(2);
     await page.evaluate(() => window.__camera.deny());
     await expect(page.locator('[data-scan-state="denied"]')).toBeVisible();
+    await context.close();
+});
+
+const CUT = /WebSocket connection to|Failed to load resource: net::/;
+
+test('CR-12: Close on the entry page never gives up a match that runs in another tab', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const { host, guest } = await startMatch(stand, browser);
+
+    await asked(guest.page);
+    const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
+    const line = entry.page.locator('[data-open-room]');
+
+    await expect(line).toBeVisible();
+    await line.locator('[data-open-close]').click();
+    await expect(line.locator('[data-open-close]')).toBeHidden();
+    await expect(line.locator('[data-open-return]')).toBeVisible();
+    await entry.page.waitForTimeout(1500);
+    await expect(guest.page.locator('#ogResult')).toBeHidden();
+    await answer(host.page, true);
+    expect([...host.errors, ...entry.errors].filter((text) => ! CUT.test(text))).toEqual([]);
+    await Promise.all([host, guest].map(({ context }) => context.close()));
+});
+
+test('CR-12: Close on the entry page gives up a room that still waits in another tab', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const host = await openRoom(stand, browser);
+    const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
+    const line = entry.page.locator('[data-open-room]');
+
+    await expect(line).toBeVisible();
+    await line.locator('[data-open-close]').click();
+    await expect(line).toBeHidden();
+    const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${host.code}` });
+    await expect(guest.page.locator('[data-join-form]')).toBeHidden();
+    await expect(guest.page.locator('[data-join-title]')).toBeVisible();
+    await Promise.all([host, guest].map(({ context }) => context.close()));
+});
+
+test('CR-13: entry, setup and room draw and a match is played where the browser blocks site storage', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+
+    await context.addInitScript(() => {
+        for (const name of ['localStorage', 'sessionStorage']) {
+            const real = window[name];
+
+            Object.defineProperty(window, name, {
+                configurable: true,
+                get() {
+                    if (new Error().stack.includes('/build/')) {
+                        throw new DOMException('denied', 'SecurityError');
+                    }
+
+                    return real;
+                },
+            });
+        }
+    });
+
+    const entry = await stand.open(context, { as: 'host', path: '/games/online' });
+
+    await entry.page.locator('[data-code-form] input').fill('12');
+    await entry.page.locator('[data-code-form] button[type="submit"]').click();
+    await expect(entry.page.locator('[data-code-error]')).toBeVisible();
+    await expect(entry.page.locator('[data-scan-open]')).toBeVisible();
+
+    const host = await stand.open(context, { as: 'host', path: '/games/online/new' });
+
+    await expect(host.page.locator('[data-sets-state="ready"]')).toHaveJSProperty('hidden', false);
+    await expect(host.page.locator('[x-show="loaded"]')).toBeHidden();
+    await host.page.locator('input[name="og-opponent"][value="bot"]').check({ force: true });
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-create-room]').click();
+    await host.page.waitForURL(/games\/online\/\d{6}$/);
+    await expect(view(host.page, 'match')).toBeVisible();
+    await answer(host.page, true);
+    expect([...entry.errors, ...host.errors].filter((text) => ! CUT.test(text))).toEqual([]);
     await context.close();
 });

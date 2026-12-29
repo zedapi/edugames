@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createConnection, UPDATE_MARK_KEY } from "../../../resources/game-online/net/socket.js";
 import { createFakeServer, createStorage, createTimers } from "./fakes.mjs";
 
-function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = () => "627248", onlineTarget = null, leaves = true } = {}) {
-    const timers = createTimers();
+function page({ proto = 2, tokens = [], storage = createStorage(), roomCode = () => "627248", onlineTarget = null, leaves = true, start = 0 } = {}) {
+    const timers = createTimers(start);
     const server = createFakeServer({ proto });
     const calls = [];
     const statuses = [];
@@ -445,3 +445,19 @@ test("disconnect leaves no connection and no timer behind", async () => {
     assert.deepEqual(view.timers.waits(), []);
     assert.equal((await online(view)).ok, true);
 });
+
+for (const minutes of [2, -2, 10, -10]) {
+    test(`CR-10: the renewal follows the server clock when the device is ${minutes} minutes wrong`, async () => {
+        const view = page({ tokens: ["rotated"], start: 1800000000000 });
+        const serverNow = () => view.timers.now() - minutes * 60000;
+        view.server.answers["room:sync"] = () => ({ ok: false, error_code: "not_in_room", serverNow: serverNow() });
+        view.server.answers["session:refresh"] = () => ({ ok: true, expiresAt: 0 });
+        view.server.expiresAt = Math.round(serverNow() / 1000) + 300;
+        await online(view);
+
+        await view.timers.advance(239000);
+        assert.equal(view.calls.length, 0);
+        await view.timers.advance(1000);
+        assert.equal(view.calls.length, 1);
+    });
+}

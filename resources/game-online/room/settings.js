@@ -1,6 +1,8 @@
 import { copyText } from "../../js/lib/copy-link.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
 import { bindFullscreenSwitch, createSettingsCard, setSwitch } from "../../js/lib/settings-card.js";
+import { inLocale } from "../routing.js";
+import { storageOf } from "../shared.js";
 
 const COPIED_MS = 2000;
 const RUNNING = ["active", "paused"];
@@ -27,7 +29,7 @@ export function watchUrl(base, token, origin) {
     return url.toString();
 }
 
-export function createFullScreenOffer({ target, storage = window.localStorage, matches = (query) => window.matchMedia(query).matches }) {
+export function createFullScreenOffer({ target, storage = storageOf("localStorage"), matches = (query) => window.matchMedia(query).matches }) {
     const page = target.ownerDocument;
     let offered = false;
 
@@ -168,16 +170,17 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         if (!state || !rowsFor(state).watch) {
             return "";
         }
+        const address = (token) => watchUrl(inLocale(config.watchPageUrl, i18n.locale()), token, window.location.href);
         if (link?.matchId === state.matchId && clock.remaining(link.expiresAt) > LINK_MARGIN_MS) {
-            return link.url;
+            return address(link.token);
         }
         const { matchId } = state;
         const answer = await connection.request("room:watch:create", {});
         if (!answer.ok) {
             return "";
         }
-        link = { matchId, expiresAt: answer.expiresAt, url: watchUrl(config.watchPageUrl, answer.token, window.location.href) };
-        return link.url;
+        link = { matchId, expiresAt: answer.expiresAt, token: answer.token };
+        return address(link.token);
     }
 
     async function shared(url) {

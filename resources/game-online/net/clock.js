@@ -20,15 +20,15 @@ export function createServerClock({ request, now = () => Date.now(), schedule = 
         const serverNow = Number(answer?.serverNow ?? answer?.state?.serverNow);
         const roundTrip = receivedAt - sentAt;
         if (!Number.isFinite(serverNow) || serverNow <= 0 || roundTrip < 0) {
-            return;
+            return false;
         }
         const measured = serverNow + roundTrip / 2 - receivedAt;
         const jumped = Math.abs(measured - offset) > (roundTrip + bestRoundTrip) / 2 + JUMP_MARGIN_MS;
-        if (!jumped && roundTrip > bestRoundTrip) {
-            return;
+        if (jumped || roundTrip <= bestRoundTrip) {
+            bestRoundTrip = roundTrip;
+            offset = measured;
         }
-        bestRoundTrip = roundTrip;
-        offset = measured;
+        return true;
     }
 
     function stop() {
@@ -37,12 +37,16 @@ export function createServerClock({ request, now = () => Date.now(), schedule = 
         cancel = null;
     }
 
-    async function start() {
+    async function start(onMeasured = () => {}) {
         stop();
         bestRoundTrip = Infinity;
         const own = run;
+        let told = false;
         for (let index = 0; index < SAMPLES_ON_CONNECT && own === run; index += 1) {
-            await sample();
+            if ((await sample()) && !told && own === run) {
+                told = true;
+                onMeasured();
+            }
         }
         const next = () => {
             if (own !== run) {

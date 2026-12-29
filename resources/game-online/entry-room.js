@@ -7,6 +7,7 @@ import { createConnection } from "./net/socket.js";
 import { createOpenRoom } from "./open-room.js";
 import { createRouting } from "./routing.js";
 import { createSound } from "./room/sound.js";
+import { storageOf } from "./shared.js";
 import { createAnnouncer, createQuestionDialog, createRoomApp } from "./room/view.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 
@@ -34,7 +35,7 @@ function connectPlayers(routing, roomCode) {
         csrfToken: config.csrfToken,
         roomCode,
         onlineTarget: window,
-        storage: window.sessionStorage,
+        storage: storageOf("sessionStorage"),
         goToEntry: () => window.location.replace(routing.entryUrl()),
     });
 }
@@ -54,7 +55,7 @@ function start(routing, air) {
         factories,
         announce: createAnnouncer(root),
         openDialog: (options) => createQuestionDialog(root.querySelector("[data-dialog]"), options),
-        openRoom: createOpenRoom({ storage: window.localStorage }),
+        openRoom: createOpenRoom({ storage: storageOf("localStorage") }),
         history: window.history,
         location: window.location,
     });
@@ -66,7 +67,7 @@ function start(routing, air) {
 }
 
 if (root) {
-    const routing = createRouting({ config, history: window.history, location: window.location, storage: window.sessionStorage });
+    const routing = createRouting({ config, history: window.history, location: window.location, storage: storageOf("sessionStorage") });
 
     if (order && routing.screen === "watch") {
         import("./room/air.js")
