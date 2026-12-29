@@ -529,17 +529,19 @@ test('UI-13: a press on a button that has just changed its meaning does nothing 
 
         buttons.forEach((button) => button.click());
 
-        return [window.game.pressed.length - before, buttons.map((button) => button.getAttribute('aria-disabled'))];
+        return [window.game.pressed.length - before, buttons.map((button) => button.getAttribute('aria-disabled')), getComputedStyle(buttons[0]).backgroundColor];
     }, [names, offered]);
 
     await openMatch(page);
     await end(page, { winner: 'host' });
     await opened(page);
-    expect(await early(true)).toEqual([0, ['true', 'true', 'true']]);
-    await expect(action(page, 'result-main')).toHaveCSS('opacity', '1');
+    await page.addStyleTag({ content: '#ogResult * { transition: none !important; }' });
+    const look = await action(page, 'result-main').evaluate((node) => getComputedStyle(node).backgroundColor);
+
+    expect(await early(true)).toEqual([0, ['true', 'true', 'true'], look]);
     await action(page, 'decline').click();
     expect(await pressed(page)).toEqual(['declineRematch']);
-    expect(await early(false)).toEqual([0, ['true', 'true', 'true']]);
+    expect(await early(false)).toEqual([0, ['true', 'true', 'true'], look]);
     await action(page, 'new-game').click();
     expect(await pressed(page)).toEqual(['declineRematch', 'newGame']);
     expect(await page.locator('#ogResult button[aria-disabled]').count()).toBe(0);
