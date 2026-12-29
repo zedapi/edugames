@@ -942,6 +942,11 @@ function hasUnsavedMatch(code) {
   });
 }
 
+function payloadOf(match) {
+  var room = match.room;
+  return room.codeForeign || room.codeUnchecked ? Object.assign({}, match.payload, { room: null }) : match.payload;
+}
+
 function saveMatch(room) {
   var match = room.match;
   match.room = room;
@@ -979,15 +984,11 @@ async function attemptSave(match) {
       if (!unsavedMatches.has(match)) return;
       return withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
         await checkRoomCode(match.room, connection, isLate);
-        if (isLate() || match.room.codeForeign) return;
-        await storeGameResult(connection, match.payload);
+        if (isLate()) return;
+        await storeGameResult(connection, payloadOf(match));
       });
     });
     if (!unsavedMatches.has(match)) return;
-    if (match.room.codeForeign) {
-      giveUpSaving(match, "code_taken");
-      return;
-    }
     match.saved = true;
     settleMatch(match);
   } catch (err) {
@@ -1016,10 +1017,8 @@ function giveUpSaving(match, reason) {
 function deadLetterMatch(match, reason) {
   if (match.saved || match.deadLettered) return;
   var room = match.room;
-  var payload =
-    room.codeForeign || room.codeUnchecked ? Object.assign({}, match.payload, { room: null }) : match.payload;
   try {
-    appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payload);
+    appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payloadOf(match));
     match.deadLettered = true;
     console.error(
       "[online-game:unsaved] room=" +

@@ -72,9 +72,9 @@ test("23: a room opened without the look-up makes it up before the first write a
     harness.makeLogDirectory();
     const match = await finished(harness);
     assert.equal(rows.seen.length, 2);
-    assert.deepEqual([harness.roomUpserts().length, results(harness).length], [0, 0]);
-    const lost = harness.unsavedResults();
-    assert.deepEqual([lost.length, lost[0].reason, lost[0].payload.room, lost[0].payload.result.room_code], [1, "code_taken", null, match.code]);
+    assert.deepEqual([harness.roomUpserts().length, results(harness).length], [0, 1]);
+    assert.equal(results(harness)[0].params[0], match.code);
+    assert.deepEqual(harness.unsavedResults(), []);
   });
 });
 
