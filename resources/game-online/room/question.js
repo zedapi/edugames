@@ -128,9 +128,16 @@ export function createQuestion({ root, answers, fitOnAir = null }) {
         panel.toggleAttribute("data-more", node === body && node.scrollTop + node.clientHeight < node.scrollHeight - 12);
     }
 
+    function toTop() {
+        scrollers.forEach((node) => {
+            node.scrollTop = 0;
+        });
+    }
+
     body.addEventListener("scroll", follow, { passive: true });
 
     return {
+        toTop,
         measure() {
             answers.showVerdict(0);
             measure();
@@ -151,9 +158,7 @@ export function createQuestion({ root, answers, fitOnAir = null }) {
             const key = question ? String(question.seq) : "";
             if (key !== shown) {
                 shown = key;
-                scrollers.forEach((node) => {
-                    node.scrollTop = 0;
-                });
+                toTop();
             }
         },
     };

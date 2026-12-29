@@ -4,18 +4,19 @@ import "../css/score.css";
 import "../css/watch.css";
 import { createArena } from "../arena/arena.js";
 import { createAnswers } from "./answer.js";
-import { createSpeaker, noticeOf } from "./messages.js";
+import { ABSENCE_MS, attemptSpent, createSpeaker, noticeOf } from "./messages.js";
 import { createQuestion } from "./question.js";
 import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
 import { musicPlays } from "./sound.js";
-import { canAnswer } from "./state.js";
+import { canAnswer, otherPlayer } from "./state.js";
 import { clockText, createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 import { createFollow, missedNow } from "./watch.js";
 
 const PLAYING = ["countdown", "question", "hold", "paused", "finished_waiting", "tiebreak", "result"];
 const TAKEN_OVER = ["replaced", "updating", "session_ended"];
+const ANSWERING = ["question", "tiebreak"];
 const WITH_QUESTION = ["question", "hold", "tiebreak", "result"];
 const TEAMS = { host: "blue", guest: "red" };
 const NOTE_WIDTH = 790;
@@ -23,6 +24,7 @@ const NOTE_FRAME = 56;
 const WINS = { host: "blue-win", guest: "red-win" };
 const FIRST_ANSWERS = 3;
 const PRESS_GUARD_MS = 250;
+const SENDING_MS = 1500;
 const KEYS = ["1", "2", "3", "4"].map((digit, index) => [`Digit${digit}`, `Numpad${digit}`, `Key${"ABCD"[index]}`]);
 const OCCUPIED = 'input, select, textarea, [contenteditable="true"], [role="dialog"], [role="alertdialog"], .view-controls-panel';
 
@@ -47,6 +49,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     const wait = part("wait");
     const waitLine = part("wait-line");
     const setName = part("set-name");
+    const spent = part("spent");
+    const sending = part("sending");
     const frame = root.parentElement;
     const plates = [...root.querySelectorAll(".og-plate")];
     const arena = createArena(root.querySelector('[data-part="arena"]'));
@@ -71,6 +75,9 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     let askedAt = 0;
     let pressedSeq = null;
     let finishTimer = null;
+    let absenceTimer = null;
+    let sendingTimer = null;
+    let sent = "";
 
     const say = (key, params) => t(`screens.match.${key}`, params);
 
@@ -117,6 +124,41 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         void waitLine.offsetWidth;
         waitLine.style.transition = `transform ${left}ms linear`;
         waitLine.style.transform = "translateX(-100%)";
+    }
+
+    function showSpent(asked) {
+        const told = asked && attemptSpent(state) ? say("tiebreak_used", { name: otherPlayer(state)?.name || "" }) : "";
+        match.toggleAttribute("data-told", !!told);
+        if (spent && spent.textContent !== told) {
+            spent.textContent = told;
+            spent.hidden = !told;
+            question.toTop();
+        }
+    }
+
+    function showSending(asked) {
+        const waits = asked && !viewer && ANSWERING.includes(state.screen) && state.chosenIndex !== null && !state.answer;
+        const now = waits ? `${state.matchId}:${asked.seq}` : "";
+        if (now === sent) {
+            return;
+        }
+        sent = now;
+        clearTimeout(sendingTimer);
+        sending?.setAttribute("hidden", "");
+        if (now) {
+            sendingTimer = setTimeout(() => {
+                sending.removeAttribute("hidden");
+                announce.polite(say("sending"));
+            }, SENDING_MS);
+        }
+    }
+
+    function watchAbsence() {
+        clearTimeout(absenceTimer);
+        const left = state.lostAt && state.mySide ? clock.remaining(state.lostAt + ABSENCE_MS) : 0;
+        if (left > 0) {
+            absenceTimer = setTimeout(() => api.render(state, state), left);
+        }
     }
 
     function finishArena(state) {
@@ -217,7 +259,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         if (state.screen !== "countdown") {
             fullScreen.passed();
         }
-        return noticeOf(state, { offersFullScreen: offers, watched });
+        return noticeOf(state, { offersFullScreen: offers, watched, now: clock.now() });
     }
 
     const shows = (state) =>
@@ -277,6 +319,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             const current = shownNow ? noticeFor(viewer ? seen.question : undefined) : null;
             const asked = shownNow && !current && WITH_QUESTION.includes(state.screen) ? seen.question : null;
             const turn = asked && seen.turn;
+            watchAbsence();
             settings.render(state, previous);
             speaker.render(state, previous, { question: asked, notice: current, turn });
             makeSounds(previous);
@@ -286,6 +329,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             }
             if (!shownNow) {
                 visible = false;
+                showSending(null);
                 noticeTicker.stop();
                 timer.stop();
                 return;
@@ -301,6 +345,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             answers.render(seen, asked, { open: !current && canAnswer(state, clock.now()), language: state.language || locale() });
             question.render(asked, state.language || locale());
             showNotice(current);
+            showSpent(asked);
+            showSending(asked);
             showWait(state, !!current && current.title !== "next");
             fit();
             if (state.answer && state.answer !== shown) {
@@ -317,7 +363,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         destroy() {
             page.removeEventListener("keydown", pressKey);
             page.fonts?.removeEventListener("loadingdone", fit);
-            clearTimeout(finishTimer);
+            [finishTimer, absenceTimer, sendingTimer].forEach(clearTimeout);
             speaker.stop();
             settings.destroy();
             report.destroy();

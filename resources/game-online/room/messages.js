@@ -1,8 +1,10 @@
-import { otherPlayer } from "./state.js";
+import { myPlayer, otherPlayer } from "./state.js";
 
 const LAST_SECONDS = [30, 10];
 const LETTERS = ["A", "B", "C", "D"];
 const SPOKEN_ELSEWHERE = ["reconnecting", "next"];
+
+export const ABSENCE_MS = 45_000;
 
 function viewerNotice(state, watched) {
     if (state.screen === "lobby") {
@@ -16,7 +18,23 @@ function viewerNotice(state, watched) {
         : { title: "next", icon: "hourglass" };
 }
 
-export function noticeOf(state, { offersFullScreen = false, watched } = {}) {
+function lostText(state, now) {
+    const [mine, other] = [myPlayer(state), otherPlayer(state)];
+    if (!mine || !other || !["active", "paused"].includes(state.status)) {
+        return "";
+    }
+    if (now - state.lostAt >= ABSENCE_MS) {
+        return "lost_long";
+    }
+    const losing = state.phase === "tiebreak" ? !state.attemptUsed : !mine.exhausted && !other.exhausted;
+    return losing ? "lost_soon" : "";
+}
+
+export function attemptSpent(state) {
+    return !!state.mySide && state.screen === "tiebreak" && !!state.answer && !state.answer.isCorrect;
+}
+
+export function noticeOf(state, { offersFullScreen = false, watched, now = 0 } = {}) {
     if (state.screen === "replaced") {
         return { title: "replaced", icon: "external-link", action: "take_back" };
     }
@@ -30,12 +48,14 @@ export function noticeOf(state, { offersFullScreen = false, watched } = {}) {
         return null;
     }
     if (state.connection !== "online") {
-        return { title: "reconnecting", icon: "refresh" };
+        return { title: "reconnecting", icon: "refresh", text: lostText(state, now) };
     }
     if (state.screen === "paused") {
+        const other = otherPlayer(state);
         return {
             title: state.away === "both" ? "paused_both" : "paused",
             icon: "hourglass",
+            text: other && state.players[state.away] === other ? "paused_text" : "",
             name: state.players[state.away]?.name || "",
             until: state.pausedUntil,
         };
@@ -76,6 +96,9 @@ export function answerLine(state, t) {
     if (state.answer.isCorrect) {
         return t("screens.match.spoken_right");
     }
+    if (attemptSpent(state)) {
+        return [t("screens.match.spoken_miss"), t("screens.match.tiebreak_used", { name: otherPlayer(state)?.name || "" })].join(". ");
+    }
     return t("screens.match.spoken_wrong", { answer: state.question?.options[state.answer.rightIndex] ?? "" });
 }
 
@@ -85,6 +108,7 @@ export function createSpeaker({ t, announce, clock, schedule = (callback, ms) =>
     let asked = "";
     let noticed = "";
     let turned = "";
+    let hinted = false;
 
     function stop() {
         timers.forEach(cancel);
@@ -119,11 +143,15 @@ export function createSpeaker({ t, announce, clock, schedule = (callback, ms) =>
             if (previous && state.answer && !previous.answer) {
                 lines.push(answerLine(state, t));
             }
-            const title = notice && !SPOKEN_ELSEWHERE.includes(notice.title) ? notice.title : "";
-            if (previous && title && title !== noticed) {
-                lines.push(...[notice.title, notice.text].filter(Boolean).map((key) => t(`screens.match.${key}`, { name: notice.name })));
+            const told = [SPOKEN_ELSEWHERE.includes(notice?.title) ? "" : notice?.title, notice?.text].filter(Boolean);
+            if (previous && told.length && told.join() !== noticed) {
+                lines.push(...told.map((key) => t(`screens.match.${key}`, { name: notice.name })));
             }
-            noticed = title;
+            noticed = told.join();
+            if (!hinted && state.mySide && state.screen === "countdown") {
+                hinted = true;
+                lines.push(t("screens.match.spoken_keys"));
+            }
             const key = question ? `${state.matchId}:${question.seq}` : "";
             if (key && key !== asked && state.mySide) {
                 lines.push(questionLine(question, t));

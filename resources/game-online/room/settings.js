@@ -147,6 +147,8 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
     let blocked = false;
 
     const say = (key) => t(`screens.settings.${key}`);
+    const shares = !!navigator.share;
+    const wordOf = (name) => say(name === "watch" && shares ? "watch_share" : name);
 
     const card = createSettingsCard({
         cluster,
@@ -178,15 +180,27 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         return link.url;
     }
 
-    async function copyWatchLink() {
+    async function shared(url) {
+        try {
+            await navigator.share({ title: t("screens.watch.title"), url });
+            return true;
+        } catch (error) {
+            return error?.name === "AbortError";
+        }
+    }
+
+    async function passWatchLink() {
         const url = await watchLink();
+        if (url && shares && (await shared(url))) {
+            return;
+        }
         const done = !!url && (await copyText(url));
         const text = say(done ? "watch_copied" : "watch_failed");
         clearTimeout(copied);
         label("watch").textContent = text;
         announce.polite(text);
         copied = setTimeout(() => {
-            label("watch").textContent = say("watch");
+            label("watch").textContent = wordOf("watch");
         }, COPIED_MS);
     }
 
@@ -256,7 +270,7 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
 
     function drawWords() {
         cluster.querySelectorAll("[data-row]").forEach((node) => {
-            node.querySelector(".game-settings__label").textContent = say(node.dataset.row);
+            node.querySelector(".game-settings__label").textContent = wordOf(node.dataset.row);
             if (node.getAttribute("role") === "group") {
                 node.setAttribute("aria-label", say(node.dataset.row));
             }
@@ -272,7 +286,7 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
     tracks.forEach((track) => track.addEventListener("click", () => sound.set({ track: track.dataset.track })));
     ["music", "language"].forEach((name) => row(name).addEventListener("click", () => unfold(name, choices(name).hidden)));
     row("voice").addEventListener("click", pressVoice);
-    row("watch").addEventListener("click", copyWatchLink);
+    row("watch").addEventListener("click", passWatchLink);
     row("report").addEventListener("click", () => card.setOpen(false));
     bindFullscreenSwitch(row("full_screen"), { target: frame });
     const forget = sound.onChange(drawSound);

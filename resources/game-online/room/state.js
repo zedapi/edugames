@@ -57,6 +57,7 @@ export function initialState({ mySide = "", screen = "checking" } = {}) {
         screen,
         entry: screen,
         connection: "idle",
+        lostAt: null,
         mySide: sideOf(mySide),
         offer: null,
         refusal: null,
@@ -443,7 +444,12 @@ function applyCountdown(state, payload) {
 function apply(state, type, payload, at) {
     switch (type) {
         case "connection":
-            return { ...state, connection: payload.status, replaced: state.replaced || payload.status === "replaced" };
+            return {
+                ...state,
+                connection: payload.status,
+                lostAt: payload.status === "online" ? null : (state.lostAt ?? at),
+                replaced: state.replaced || payload.status === "replaced",
+            };
         case "entry":
             return { ...state, entry: payload.screen };
         case "seat:replaced":

@@ -91,11 +91,31 @@ test('X-02: the focus stays on the answer, waits on the panel and never falls to
     expect(await focused(page)).toBe('data-leave');
 });
 
+test('UI-16: no ring stands round the panel that takes the focus by script, every control keeps its own', async ({ page }) => {
+    const ring = (selector) => page.locator(selector).evaluate((node) => [node === document.activeElement, getComputedStyle(node).outlineStyle]);
+
+    await openMatch(page);
+    await ask(page, QUESTIONS.plain);
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => window.stage.pause());
+    await page.locator('[data-panel]').evaluate((node) => node.focus());
+    expect(await page.locator('[data-panel]').evaluate((node) => node.matches(':focus-visible'))).toBe(true);
+    expect(await ring('[data-panel]')).toEqual([true, 'none']);
+    await ask(page, QUESTIONS.plain);
+
+    for (const control of ['[data-answer="0"]', '[data-menu]', '[data-leave]']) {
+        await page.keyboard.press('Tab');
+        await page.locator(control).focus();
+        expect(await ring(control), control).toEqual([true, 'solid']);
+    }
+});
+
 test('X-04: every part has a role, a name and a state', async ({ page }) => {
     await openMatch(page);
     await ask(page, QUESTIONS.plain);
     await expect(page.getByRole('region', { name: 'Savol', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Javob variantlari' }).getByRole('button')).toHaveCount(4);
+    expect(await page.locator('[data-answer]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-keyshortcuts')))).toEqual(['1', '2', '3', '4']);
     await expect(page.getByRole('button', { name: "O'yindan chiqish" })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ovoz', pressed: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sozlamalar', expanded: false })).toBeVisible();

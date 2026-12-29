@@ -33,6 +33,7 @@ const opened = async (page) => {
     await expect(result(page)).toBeVisible();
     await page.waitForTimeout(650);
 };
+const pressed = (page) => page.evaluate(() => window.game.pressed.map(([name]) => name));
 const end = (page, given, score = [7, 1]) => page.evaluate(([value, points]) => {
     window.stage.play();
     window.stage.score(...points);
@@ -360,7 +361,7 @@ test('the open list of mistakes gets the room of a low window, closing brings th
     }
 });
 
-test('each name stands beside its own number, the numbers around the middle', async ({ page }) => {
+test('each name stands beside its own number, the numbers around the middle, or under each other for long names', async ({ page }) => {
     const names = [
         { host: 'Aziza', guest: 'Bekzod' },
         { host: 'Abdurahmonovagulchehrabo', guest: 'Al' },
@@ -388,6 +389,20 @@ test('each name stands beside its own number, the numbers around the middle', as
                         return Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight));
                     });
                     const middle = teams.left + teams.width / 2;
+                    const heart = ({ top, height }) => top + height / 2;
+
+                    if (document.querySelector('#ogResult').dataset.names === 'rows') {
+                        return {
+                            order: left.right <= blue.left && right.right <= red.left && left.bottom <= right.top + 1,
+                            halves: Math.abs(blue.right - red.right),
+                            level: [[left, blue], [right, red]].some(([name, score]) => heart(score) < name.top || heart(score) > Math.max(name.bottom, you.top > name.top ? you.bottom : 0)) ? 1 : 0,
+                            inside: left.left >= teams.left - 1 && blue.right <= teams.right + 1,
+                            lines: Math.max(...lines),
+                            mine: you.bottom <= right.top + 1 ? 'host' : you.top >= left.bottom - 1 ? 'guest' : '',
+                            you: document.querySelector('.og-result__you').textContent,
+                            rows: true,
+                        };
+                    }
 
                     return {
                         order: left.right <= blue.left && blue.right < middle && middle < red.left && red.right <= right.left,
@@ -397,6 +412,7 @@ test('each name stands beside its own number, the numbers around the middle', as
                         lines: Math.max(...lines),
                         mine: you.left >= teams.left - 1 && you.right <= blue.left ? 'host' : you.left >= red.right ? 'guest' : '',
                         you: document.querySelector('.og-result__you').textContent,
+                        rows: false,
                     };
                 });
 
@@ -404,6 +420,7 @@ test('each name stands beside its own number, the numbers around the middle', as
                 expect.soft(seen, where).toMatchObject({ order: true, level: 0, inside: true, mine: side, you: mark });
                 expect.soft(seen.halves, where).toBeLessThanOrEqual(1);
                 expect.soft(seen.lines, where).toBeLessThanOrEqual(2);
+                expect.soft(seen.rows && given.host === 'Aziza', `${where}: short names stay beside the score`).toBe(false);
             }
         }
     }
@@ -500,6 +517,121 @@ test('S-10: an offer that comes too late leads to a new game', async ({ page }) 
     expect(await page.evaluate(() => window.game.pressed.map(([name]) => name))).toEqual(['offerRematch', 'newGame']);
 });
 
+test('UI-09: a visitor is led to the entry page, by the main button too, a signed-in player to the setup', async ({ page }) => {
+    for (const [isAuthenticated, wanted] of [[false, 'leave'], [true, 'newGame']]) {
+        await openMatch(page, { config: { isAuthenticated } });
+        await end(page, { winner: 'host' });
+        await opened(page);
+        await action(page, 'new-game').click();
+        await page.evaluate(() => window.stage.after({}, 'guest', true));
+        await expect(action(page, 'result-main')).toHaveText(/Yangi o'yin/);
+        await action(page, 'result-main').click();
+        expect(await pressed(page)).toEqual([wanted, wanted]);
+    }
+});
+
+test('UI-13: a press on a button that has just changed its meaning does nothing @turn', async ({ page }) => {
+    const names = ['result-main', 'decline', 'result-leave'];
+    const early = (offered) => page.evaluate(([wanted, given]) => {
+        const before = window.game.pressed.length;
+
+        if (given) {
+            window.stage.offer('guest');
+        } else {
+            window.stage.close('declined', 'host');
+        }
+
+        const buttons = wanted.map((name) => document.querySelector(`#ogResult [data-${name}]`));
+
+        buttons.forEach((button) => button.click());
+
+        return [window.game.pressed.length - before, buttons.map((button) => button.getAttribute('aria-disabled')), getComputedStyle(buttons[0]).backgroundColor];
+    }, [names, offered]);
+
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await opened(page);
+    await page.addStyleTag({ content: '#ogResult * { transition: none !important; }' });
+    const look = await action(page, 'result-main').evaluate((node) => getComputedStyle(node).backgroundColor);
+
+    expect(await early(true)).toEqual([0, ['true', 'true', 'true'], look]);
+    await action(page, 'decline').click();
+    expect(await pressed(page)).toEqual(['declineRematch']);
+    expect(await early(false)).toEqual([0, ['true', 'true', 'true'], look]);
+    await action(page, 'new-game').click();
+    expect(await pressed(page)).toEqual(['declineRematch', 'newGame']);
+    expect(await page.locator('#ogResult button[aria-disabled]').count()).toBe(0);
+});
+
+test('UI-15: the deciding question is named in the list and is no part of the number', async ({ page }) => {
+    const plain = { question: '8 + 9 = ?', imageUrl: '', chosen: '18', right: '17' };
+    const deciding = { question: '5 + 6 = ?', imageUrl: '', chosen: '12', right: '11', deciding: true };
+    const title = page.locator('[data-mistakes-title]');
+    const names = page.locator('[data-mistake-deciding]');
+
+    await openMatch(page);
+    await end(page, { winner: 'draw', reason: 'tiebreak', mistakes: [plain, deciding] }, [1, 1]);
+    await opened(page);
+    await expect(title).toHaveText('Xatolaringiz: 1');
+    await page.locator('.og-mistakes__title').click();
+    await expect(names.nth(0)).toBeHidden();
+    await expect(names.nth(1)).toBeVisible();
+    await expect(names.nth(1)).toHaveText('Hal qiluvchi savol');
+
+    await openMatch(page);
+    await end(page, { winner: 'draw', reason: 'tiebreak', mistakes: [deciding] }, [1, 1]);
+    await opened(page);
+    await expect(title).toHaveText('Hal qiluvchi savol');
+    await expect(page.locator('[data-result-detail]')).toHaveAttribute('aria-label', 'Hal qiluvchi savol');
+    await page.locator('.og-mistakes__title').click();
+    await expect(page.locator('.og-mistake')).toHaveCount(1);
+    await expect(names).toBeHidden();
+});
+
+const NAMES_32 = [
+    { host: 'Muhammadyusufjonov Abdurahmonjon', guest: 'Konstantinopolskaya Alexandrovna' },
+    { host: 'Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', guest: 'Muhammadyusufjonovabdurahmonjoni' },
+    { host: 'Muhammadyusuf Abdurahmonov-Karim', guest: 'Ali' },
+];
+
+for (const [index, names] of NAMES_32.entries()) {
+    test(`UI-18: the result shows whole names of 32 letters at every size, ${index + 1}${inSafari(index === 0)}`, async ({ page }) => {
+        const readable = () => page.locator('.game-result__team-name').evaluateAll((nodes) => nodes.map((node) => {
+            const [text] = node.childNodes;
+            const words = [...text.data.matchAll(/[^\s-]+/g)].map(({ 0: word, index: start }) => {
+                const range = document.createRange();
+
+                range.setStart(text, start);
+                range.setEnd(text, start + word.length);
+
+                return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+            });
+
+            return { whole: node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1, words: Math.max(...words), size: parseFloat(getComputedStyle(node).fontSize) };
+        }));
+
+        await openMatch(page, { names, side: 'guest' });
+
+        for (const [score, given] of [[[7, 1], { winner: 'host' }], [[18, 12], { winner: 'host', over: { visibility: 'public' } }]]) {
+            await end(page, given, score);
+            await expect(result(page)).toBeVisible();
+
+            for (const size of SIZES) {
+                await sized(page, size);
+                await settled(page);
+
+                for (const seen of await readable()) {
+                    expect.soft(seen.whole, `${size} ${score}: ${JSON.stringify(seen)}`).toBe(true);
+                    expect.soft(seen.size, `${size} ${score}`).toBeGreaterThanOrEqual(16);
+                    expect.soft(index === 1 ? 1 : seen.words, `${size} ${score}: words stay whole`).toBe(1);
+                }
+
+                expect.soft(await layout(page, false), `${size} ${score}`).toEqual([]);
+            }
+        }
+    });
+}
+
 test('a report asks for the reason, waits for the answer and tells only a success', async ({ page }) => {
     await openMatch(page);
     await end(page, { winner: 'host', over: { visibility: 'public' } });
@@ -573,7 +705,8 @@ test.describe('two players', () => {
             await expect(action(guest, 'result-main')).toHaveText(/Qayta o'ynash/);
 
             await action(guest, 'result-main').click();
-            await action(host, 'result-main').filter({ hasText: "Ha, o'ynaymiz" }).click();
+            await expect(action(host, 'result-main')).toHaveText(/Ha, o'ynaymiz/);
+            await action(host, 'result-main').click();
             await Promise.all([host, guest].map(async (page) => {
                 await expect(result(page)).toBeHidden();
                 await expect(page.locator('.og-count')).toBeVisible();
@@ -596,6 +729,17 @@ test.describe('two players', () => {
             await action(host, 'result-main').click();
             await host.waitForURL(/\/uz\/games\/online\/new$/);
         });
+    });
+
+    test('UI-09: a new game leads a visitor to the code field, not to the sign-in wall', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await winByRope(host);
+            await Promise.all([host, guest].map(opened));
+            await action(guest, 'new-game').click();
+            await guest.waitForURL(/\/uz\/games\/online$/);
+            await expect(guest.locator('#onlineTypedCode')).toBeVisible();
+            await expect(host.locator('[data-line-text]')).toHaveText("Malika o'yindan chiqdi");
+        }, { guest: { as: 'visitor' } });
     });
 
     test('S-10: a lost connection after the end is named, and who comes back can play again', async ({ browser }) => {

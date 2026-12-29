@@ -3522,12 +3522,14 @@ function applyAnswer(room, side, optionIndex, actionId) {
   if (isCorrect) {
     player.score += 1;
   } else {
-    player.mistakes.push({
+    var mistake = {
       question: question.question,
       imageUrl: question.imageUrl,
       chosen: question.options[optionIndex],
       right: question.options[question.correctIndex],
-    });
+    };
+    if (deciding) mistake.deciding = true;
+    player.mistakes.push(mistake);
     player.mistakes = player.mistakes.slice(-MISTAKES_SHOWN);
   }
 

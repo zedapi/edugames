@@ -35,6 +35,7 @@
             </details>
             <template data-mistake>
                 <li class="og-mistake">
+                    <p class="og-mistake__deciding" data-mistake-deciding hidden></p>
                     <p class="og-mistake__question" data-mistake-question></p>
                     <img class="og-mistake__picture" data-mistake-picture alt="" loading="lazy" decoding="async" hidden>
                     <p class="og-mistake__answer og-mistake__answer--wrong">

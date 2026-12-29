@@ -1,8 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { weak } from './support/online-tug-fit.mjs';
-import { check, KINDS, measured, NOTICES, online, open, score, sideways, wrong } from './support/online-tug-layout.mjs';
-import { ask, inSafari, LOCALES, LONG_NAMES, QUESTIONS, settled, turn } from './support/online-tug-match.mjs';
+import { check, KINDS, measured, NOTICES, online, open, score, sideways, titled, wrong } from './support/online-tug-layout.mjs';
+import { ask, inSafari, LOCALES, LONG_NAMES, QUESTIONS, settled, SPECTATOR, turn } from './support/online-tug-match.mjs';
 
+const inFrame = (page, selector) => page.locator(selector).evaluate((node) => {
+    const place = node.getBoundingClientRect();
+    const frame = document.querySelector('[data-panel]').getBoundingClientRect();
+    const middle = document.elementFromPoint(place.left + place.width / 2, place.top + place.height / 2);
+
+    return place.height > 20 && place.top >= frame.top && place.bottom <= Math.min(frame.bottom, innerHeight) && node.contains(middle);
+});
 const SIZES = ['320x568', '360x640', '390x844', '390x664', '768x1024', '844x390', '667x375', '1024x650', '1280x720', '1366x641', '1440x900', '1908x898'];
 const SAFARI_SIZES = ['320x568', '390x844', '844x390', '1024x650'];
 const TABLE = {
@@ -93,18 +100,19 @@ for (const size of SIZES) {
                     await online(page);
                     await ask(page, QUESTIONS[kind]);
                     await page.evaluate(show);
-                    expect.soft(await page.locator('[data-notice-title]').textContent(), `${locale} ${name}`).not.toBe('');
+                    expect.soft(await titled(page, name), `${locale} ${name}: its own words`).toBe(true);
                     const seen = await check(page, size, `${locale}, ${name} after ${kind}`);
 
                     expect.soft(seen.strip, `${size} ${name}: the arena stays`).toBe(false);
                 }
             }
 
-            await page.evaluate(() => window.stage.connection('online'));
+            await online(page);
             await page.evaluate((question) => window.stage.deciding(question), QUESTIONS.longPicture);
             await check(page, size, `${locale}, deciding question`);
-            await wrong(page, 3);
+            await page.evaluate(() => window.stage.answer(3, -1, 0));
             await check(page, size, `${locale}, wrong in the deciding question`);
+            expect.soft(await inFrame(page, '[data-spent]'), `${locale} ${size}: the sentence about the used attempt`).toBe(true);
             expect(errors).toEqual([]);
         }
     });
@@ -125,6 +133,7 @@ for (const size of SIZES) {
         for (const [name, show] of Object.entries(NOTICES)) {
             await online(page);
             await page.evaluate(show);
+            expect.soft(await titled(page, name), `200 % ${name}: its own words`).toBe(true);
             await check(page, size, `200 %, ${name}`, large);
         }
 
@@ -306,6 +315,70 @@ test('puts a short note over neither the clock nor the scores @turn', async ({ p
             }
         }
     }
+});
+
+test('UI-21: an answer without a reply says after 1.5 seconds that it is on its way, and nothing moves @turn', async ({ browserName, page }) => {
+    const said = () => page.evaluate(() => window.game.said.filter((line) => line === 'Antwort wird gesendet').length);
+
+    await page.clock.install();
+
+    for (const size of browserName === 'webkit' ? SAFARI_SIZES : [...SIZES, '360x740', '1024x768', '640x360']) {
+        await open(page, size, { locale: 'de', names: LONG_NAMES });
+        await score(page, 18, 13);
+
+        for (const kind of ['plain', 'picture', 'long', 'longPicture', 'uzbekPicture']) {
+            await ask(page, QUESTIONS[kind]);
+            const before = await said();
+
+            await page.evaluate(() => window.stage.choose(1));
+            await page.clock.runFor(1400);
+            await expect(page.locator('[data-sending]')).toBeHidden();
+            const pressed = await check(page, size, `${kind}, pressed`);
+
+            await page.clock.runFor(200);
+            await expect(page.locator('[data-sending]')).toHaveText('Antwort wird gesendet');
+            await expect(page.locator('[data-sending]')).toBeVisible();
+            const waiting = await check(page, size, `${kind}, on its way`);
+
+            expect.soft(waiting.places, `${size} ${kind}: nothing moves`).toEqual(pressed.places);
+            expect.soft(await said(), `${size} ${kind}: told once`).toBe(before + 1);
+            await page.evaluate(() => window.stage.answer(1, 0));
+            await expect(page.locator('[data-sending]')).toBeHidden();
+        }
+    }
+});
+
+test('UI-12: names, roles, marks and score stand on a board as large as in the picture on air', async ({ page }) => {
+    const sizes = () => page.evaluate(() => ['[data-score]', '[data-name]', '[data-role]'].map((name) => parseFloat(getComputedStyle(document.querySelector(name)).fontSize)).concat(['[data-step]', '.og-plate__number'].flatMap((name) => {
+        const { width, height } = document.querySelector(name).getBoundingClientRect();
+
+        return [width, height];
+    })));
+    const [first, last] = [{ host: 'Muhammadyusufjonov Abdurahmonjon', guest: 'Konstantinopolskaya Alexandrovna' }, { host: 'Muhammadyusufjonovabdurahmonjon', guest: 'Konstantinopolskayaalexandrovnas' }];
+
+    for (const side of ['host', SPECTATOR]) {
+        for (const names of [first, last]) {
+            for (const size of ['1600x900', '1908x898', '1920x1080']) {
+                await open(page, size, { side, names });
+                await score(page, 18, 13);
+
+                for (const kind of ['plain', 'picture', 'long']) {
+                    if (side === SPECTATOR) {
+                        await page.evaluate((question) => window.stage.watch('host', question), QUESTIONS[kind]);
+                    } else {
+                        await ask(page, QUESTIONS[kind]);
+                    }
+
+                    await check(page, size, `${side}, ${kind}`);
+                    expect.soft(await sizes(), `${side} ${size} ${kind}`).toEqual([76, 32, 24, 34, 12, 104, 104]);
+                    expect.soft(await page.locator('[data-name]').evaluateAll((nodes) => nodes.map((node) => node.scrollWidth - node.clientWidth)), `${side} ${size} ${kind}: whole names`).toEqual([0, 0]);
+                }
+            }
+        }
+    }
+
+    await open(page, '1440x900');
+    expect((await sizes()).slice(1, 3)).toEqual([18, 16]);
 });
 
 test('keeps the four buttons for the whole match and shows a comparison as three', async ({ page }) => {

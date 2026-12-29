@@ -21,6 +21,11 @@ export const NOTICES = {
     },
 };
 
+const TITLES = {
+    paused: 'paused', paused_both: 'paused_both', offline: 'reconnecting', updating: 'updating', replaced: 'replaced', session_ended: 'session_ended',
+    finished: 'finished', next: 'next', countdown: 'team_host', resume: 'resumes', tiebreak: 'tiebreak',
+};
+
 export const dimensions = (size) => size.split('x').map(Number);
 export const sideways = (size) => {
     const [width, height] = dimensions(size);
@@ -38,10 +43,13 @@ export const check = async (page, size, place, options = {}) => {
 
 export const score = (page, host, guest) => page.evaluate((points) => window.stage.score(...points), [host, guest]);
 
-export const online = (page) => page.evaluate(() => {
-    window.stage.connection('online');
-    window.stage.play();
-});
+export const online = (page) => page.evaluate(() => window.stage.back());
+
+export const titled = (page, name) => page.evaluate((key) => {
+    const title = document.querySelector('[data-notice-title]');
+
+    return title.checkVisibility() && title.textContent === window.game.text(`screens.match.${key}`, { name: window.game.state().players.guest.name });
+}, TITLES[name]);
 
 export const open = async (page, size, options = {}) => {
     const [width, height] = dimensions(size);
