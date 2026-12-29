@@ -1425,6 +1425,12 @@ class GamePlayController extends Controller
             $backgrounds[$id] = (string) trans('game_background.options.'.$id, [], $locale);
         }
 
+        $groups = [];
+
+        foreach (array_keys(GameBackground::groups()) as $group) {
+            $groups[$group] = (string) trans('game_background.groups.'.$group, [], $locale);
+        }
+
         return [
             'title' => trans('games.tug_of_war_title', ['title' => $title], $locale).' - EduGames.uz',
             'heading' => $title,
@@ -1433,6 +1439,9 @@ class GamePlayController extends Controller
             'background' => [
                 'title' => (string) trans('game_background.title', [], $locale),
                 'options' => $backgrounds,
+                'groups' => $groups,
+                'motion' => (string) trans('game_background.motion', [], $locale),
+                'motionSystem' => (string) trans('game_background.motion_system', [], $locale),
             ],
             'guestGate' => [
                 'copy' => GuestGateCopy::for($locale),

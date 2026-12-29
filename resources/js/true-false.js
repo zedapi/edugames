@@ -6,3 +6,4 @@ bootQuizMathJax();
 
 import '../true-false/script.js';
 import './lib/play-record.js';
+import './game-background/index.js';

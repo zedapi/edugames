@@ -56,10 +56,13 @@
                 answerFalse: @json(__('true_false.play.answer_false'), \App\Support\Json::SCRIPT),
                 questionAlt: @json(__('true_false.play.question_alt'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
+                verdictRight: @json(__('true_false.play.verdict_right'), \App\Support\Json::SCRIPT),
+                verdictWrong: @json(__('true_false.play.verdict_wrong'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('true_false.play.check_failed'), \App\Support\Json::SCRIPT),
                 checkStale: @json(__('true_false.play.check_stale'), \App\Support\Json::SCRIPT),
                 roundOver: @json(__('true_false.play.round_over'), \App\Support\Json::SCRIPT),
                 noCorrect: @json(__('game_shell.no_correct'), \App\Support\Json::SCRIPT),
+                streak: @json(__('true_false.play.streak'), \App\Support\Json::SCRIPT),
             },
             soundBase: @json(asset('assets/true-false/sound'), \App\Support\Json::SCRIPT),
             homeUrl: @json(Localization::path('/', $locale), \App\Support\Json::SCRIPT),
@@ -73,21 +76,7 @@
     @include('partials.analytics-noscript')
     @include('partials.cookie-consent')
 
-    <x-games.play-topbar :brand-href="route('games.true-false.hub', ['locale' => $locale])" :heading="$contentSet->title">
-        <x-slot:start>
-            <x-games.play-topbar-pill icon="clock" :label="__('true_false.play.time')">
-                <strong id="timerValue">00:00</strong>
-            </x-games.play-topbar-pill>
-        </x-slot:start>
-        <x-slot:end>
-            <x-games.play-topbar-pill icon="question-circle" :label="__('true_false.play.progress')">
-                <strong id="currentRound">1</strong><span aria-hidden="true">/</span><span id="totalRounds">{{ max(1, $questionCount) }}</span>
-            </x-games.play-topbar-pill>
-            <x-games.play-topbar-pill icon="sparkles" :label="__('true_false.play.score')">
-                <strong id="scoreValueMini">0</strong>
-            </x-games.play-topbar-pill>
-        </x-slot:end>
-    </x-games.play-topbar>
+    <x-games.play-topbar :brand-href="route('games.true-false.hub', ['locale' => $locale])" :heading="$contentSet->title"></x-games.play-topbar>
 
     {{-- Outside .zoom-wrapper: a transformed ancestor becomes the containing
          block for position:fixed, which would scale this alert with the zoom. --}}
@@ -97,12 +86,42 @@
         <button type="button" class="check-status__reload" data-check-status-reload hidden>{{ __('true_false.play.reload') }}</button>
     </div>
 
-    <template data-icon-template="x"><x-menu.icon name="x" aria-hidden="true" /></template>
-    <template data-icon-template="check"><x-menu.icon name="check" aria-hidden="true" /></template>
-
     <div class="zoom-wrapper">
         <main class="game-container" data-guest-gate-seal>
-            <div class="game-wrapper" id="cardStack"></div>
+            <div class="tf-board">
+                <div class="tf-hud">
+                    <div class="tf-disc tf-disc--time" id="timeDisc">
+                        <svg class="tf-disc__ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"></circle><circle cx="50" cy="50" r="46" pathLength="100"></circle></svg>
+                        <x-menu.icon name="clock" class="tf-disc__icon" aria-hidden="true" />
+                        <strong id="timerValue">00:00</strong>
+                        <span class="sr-only">{{ __('true_false.play.time') }}</span>
+                    </div>
+                    <div class="tf-disc tf-disc--round" id="roundDisc">
+                        <svg class="tf-disc__ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"></circle><circle cx="50" cy="50" r="46" pathLength="100"></circle></svg>
+                        <x-menu.icon name="layer-group" class="tf-disc__icon" aria-hidden="true" />
+                        <strong><span id="currentRound">1</span><span class="tf-disc__of" aria-hidden="true">/</span><span id="totalRounds">{{ max(1, $questionCount) }}</span></strong>
+                        <span class="sr-only">{{ __('true_false.play.progress') }}</span>
+                        <span class="tf-streak" id="streakChip" role="status" hidden></span>
+                    </div>
+                    <div class="tf-disc tf-disc--score" id="scoreDisc">
+                        <svg class="tf-disc__ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"></circle><circle cx="50" cy="50" r="46" pathLength="100"></circle></svg>
+                        <x-menu.icon name="star-solid" class="tf-disc__icon" aria-hidden="true" />
+                        <strong id="scoreValueMini">0</strong>
+                        <span class="sr-only">{{ __('true_false.play.score') }}</span>
+                        <span class="tf-gain" id="scoreGain" aria-hidden="true"></span>
+                    </div>
+                </div>
+                <button class="answer-btn no-btn" id="noBtn" type="button" aria-label="{{ __('true_false.play.answer_false') }}">
+                    <span class="answer-btn__disc"><x-menu.icon name="x" aria-hidden="true" /></span>
+                    <span class="answer-btn__word">{{ __('true_false.play.answer_false') }}</span>
+                </button>
+                <div class="game-wrapper" id="cardStack" aria-live="polite"></div>
+                <span class="sr-only" id="answerVerdict" role="status"></span>
+                <button class="answer-btn yes-btn" id="yesBtn" type="button" aria-label="{{ __('true_false.play.answer_true') }}">
+                    <span class="answer-btn__disc"><x-menu.icon name="check" aria-hidden="true" /></span>
+                    <span class="answer-btn__word">{{ __('true_false.play.answer_true') }}</span>
+                </button>
+            </div>
         </main>
     </div>
 

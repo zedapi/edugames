@@ -11,7 +11,7 @@ const CLASS = { ...LONG, method: 'group' };
 const SIZES = [[320, 568], [390, 844], [568, 320], [667, 375], [740, 360], [844, 390], [820, 1180], [1366, 641], [1918, 1078]];
 const NARROW = [[320, 568], [360, 560], [360, 600], [375, 553], [375, 560], [390, 600], [470, 620]];
 const LONGEST_CHAIN = `999${' + 999'.repeat(19)} = 19980`;
-const GROUNDS = ['plain', 'classroom', 'sky', 'mint', 'sunrise', 'lavender', 'slate'];
+const GROUNDS = ['plain', 'classroom', 'meadow', 'ocean', 'space', 'forest', 'tulips', 'samarkand', 'courtyard', 'khiva', 'peacock', 'steppe', 'canyon', 'tea'];
 
 const open = async (page, { settings = OWN, ground = 'plain', ...options } = {}) => {
     await page.addInitScript(({ key, stored, chosen }) => {
@@ -212,29 +212,39 @@ test.beforeAll(() => {
 test.describe('mental arithmetic: the drill', () => {
     test.setTimeout(90_000);
 
-    test('the whole area under the bar is the board, without a card on it', async ({ page }) => {
-        const { errors } = await open(page, { ground: 'classroom' });
+    test('the whole area under the bar is the board: bare on a plain ground, one card on a picture', async ({ page }) => {
+        const { errors } = await open(page, { ground: 'plain' });
+        const measured = () => page.evaluate(() => {
+            const board = document.getElementById('ma-board');
+            const shell = document.getElementById('ma-shell');
+            const { left, top, right, bottom } = board.getBoundingClientRect();
+            const { borderTopWidth, boxShadow, borderRadius, backgroundColor } = getComputedStyle(board);
+            const bar = document.querySelector('.game-play-topbar').getBoundingClientRect().bottom;
 
-        await eachSize(page, SIZES, async (size) => {
-            const seen = await page.evaluate(() => {
-                const board = document.getElementById('ma-board');
-                const { left, top, right, bottom } = board.getBoundingClientRect();
-                const { borderTopWidth, boxShadow, borderRadius, backgroundColor } = getComputedStyle(board);
-                const bar = document.querySelector('.game-play-topbar').getBoundingClientRect().bottom;
-
-                return {
-                    gaps: [left, top - bar, innerWidth - right, innerHeight - bottom].map(Math.round),
-                    card: [borderTopWidth, boxShadow, borderRadius, backgroundColor],
-                    scrolls: document.getElementById('ma-shell').scrollHeight > document.getElementById('ma-shell').clientHeight,
-                };
-            });
-            expect(seen, size).toEqual({ gaps: [0, 0, 0, 0], card: ['0px', 'none', '0px', 'rgba(0, 0, 0, 0)'], scrolls: false });
+            return {
+                gaps: [left, top - bar, innerWidth - right, innerHeight - bottom].map(Math.round),
+                card: [borderTopWidth, boxShadow === 'none' ? 'none' : 'shadow', borderRadius, backgroundColor],
+                veil: getComputedStyle(shell).backgroundImage,
+                scrolls: shell.scrollHeight > shell.clientHeight,
+            };
         });
 
-        const veil = () => page.locator('#ma-shell').evaluate((node) => getComputedStyle(node).backgroundImage);
-        expect(await veil()).toMatch(/radial-gradient\(.*0\.95\).*0\.9\) 55%.*0\.72\)/);
-        await page.evaluate(() => document.documentElement.removeAttribute('data-game-bg-active'));
-        expect(await veil(), 'a veil over the plain page').toBe('none');
+        await eachSize(page, SIZES, async (size) => {
+            expect(await measured(), size).toEqual({ gaps: [0, 0, 0, 0], card: ['0px', 'none', '0px', 'rgba(0, 0, 0, 0)'], veil: 'none', scrolls: false });
+        });
+
+        await page.evaluate(() => {
+            document.documentElement.dataset.gameBg = 'meadow';
+            document.documentElement.setAttribute('data-game-bg-active', '');
+        });
+
+        await eachSize(page, SIZES, async (size) => {
+            const seen = await measured();
+            const [width] = size.split('x').map(Number);
+
+            expect(seen, size).toMatchObject({ card: ['0px', 'shadow', '24px', 'rgb(255, 255, 255)'], veil: 'none', scrolls: false });
+            expect(Math.min(seen.gaps[0], seen.gaps[2]), size).toBeGreaterThanOrEqual(width >= 1024 ? Math.floor(width * 0.05) : 8);
+        });
         expect(errors).toEqual([]);
     });
 

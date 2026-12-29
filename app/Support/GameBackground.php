@@ -32,6 +32,42 @@ class GameBackground
         return array_map('strval', array_keys(self::options()));
     }
 
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function groups(): array
+    {
+        $groups = [];
+
+        foreach ((array) config('games.backgrounds.groups', []) as $group) {
+            $groups[(string) $group] = array_map('strval', array_keys(array_filter(
+                self::options(),
+                static fn (array $option): bool => ($option['group'] ?? null) === $group,
+            )));
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @return array<string, array{wide: string, tall: string}>
+     */
+    public static function scenes(): array
+    {
+        $scenes = [];
+
+        foreach (self::options() as $id => $option) {
+            if (($option['type'] ?? null) === 'scene') {
+                $scenes[$id] = [
+                    'wide' => MediaAsset::url($option['wide']),
+                    'tall' => MediaAsset::url($option['tall']),
+                ];
+            }
+        }
+
+        return $scenes;
+    }
+
     public static function default(): string
     {
         $default = (string) config('games.backgrounds.default', 'plain');

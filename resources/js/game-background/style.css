@@ -1,0 +1,39 @@
+.game-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.game-scene[hidden] {
+    display: none;
+}
+
+.game-scene canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+html[data-game-bg-active] :fullscreen:has(> .game-scene:not([hidden])) {
+    background-image: var(--game-bg-image);
+}
+
+html[data-game-bg-active] :-webkit-full-screen:has(> .game-scene:not([hidden])) {
+    background-image: var(--game-bg-image);
+}
+
+:fullscreen:not(html) > .game-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--game-bg-wash);
+}
+
+:-webkit-full-screen:not(html) > .game-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--game-bg-wash);
+}

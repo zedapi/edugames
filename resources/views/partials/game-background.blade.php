@@ -7,8 +7,7 @@
     The choice is global to the user (one key, every game) and lives in
     `edugames:game:background`. The identifier is validated against the config
     allowlist here and only ever set as a `data-game-bg` attribute value — it is
-    never interpolated into CSS, so an unknown value simply matches no rule and
-    falls back to plain. The curated CSS below is compiled from trusted config.
+    never interpolated into CSS; an unknown value opens the default ground. The curated CSS below is compiled from trusted config.
 
     Params:
       $scope  'page'    - standalone full-bleed game pages (own <html>); the
@@ -24,6 +23,7 @@
     $bgOptions = GameBackground::options();
     $bgIds = GameBackground::ids();
     $bgDefault = GameBackground::default();
+    $bgScenes = GameBackground::scenes();
 @endphp
 <style nonce="{{ $cspNonce }}">
     /* Full-bleed backdrop for standalone game pages. Both layers sit behind the
@@ -38,6 +38,7 @@
         position: fixed;
         inset: 0;
         z-index: -2;
+        background-color: var(--game-bg-ground, transparent);
         background-image: var(--game-bg-image, none);
         background-size: cover;
         background-position: var(--game-bg-position, center);
@@ -75,6 +76,7 @@
        needs a descendant, so those are not matched here. The `-webkit-` form is a
        separate rule because one unknown selector would void the whole list. */
     html[data-game-bg-active] :fullscreen {
+        background-color: var(--game-bg-ground, transparent);
         background-image:
             linear-gradient(var(--game-bg-wash, transparent), var(--game-bg-wash, transparent)),
             var(--game-bg-image, none);
@@ -84,6 +86,7 @@
     }
 
     html[data-game-bg-active] :-webkit-full-screen {
+        background-color: var(--game-bg-ground, transparent);
         background-image:
             linear-gradient(var(--game-bg-wash, transparent), var(--game-bg-wash, transparent)),
             var(--game-bg-image, none);
@@ -102,35 +105,36 @@
         @endphp
         @continue($bgType === 'plain')
         @php
-            $imgUrl = null;
-            if ($bgType === 'image') {
-                $imgUrl = "url('".addcslashes(asset($bgOption['image']), "'\\")."')";
-                $light = $imgUrl;
-                $dark = $imgUrl;
-            } else {
-                $light = $bgOption['light'] ?? 'none';
-                $dark = $bgOption['dark'] ?? ($bgOption['light'] ?? 'none');
-            }
+            $wide = $bgType === 'scene' ? $bgScenes[$bgId]['wide'] : asset($bgOption['image']);
             $washLight = (float) ($bgOption['wash_light'] ?? 0.3);
             $washDark = (float) ($bgOption['wash_dark'] ?? 0.45);
             $position = $bgOption['position'] ?? 'center';
         @endphp
     html[data-game-bg="{{ $bgId }}"] {
-        --game-bg-image: {!! $light !!};
-        --game-bg-wash: rgba(255, 255, 255, {{ $washLight }});
+        --game-bg-image: url('{!! addcslashes($wide, "'\\") !!}');
+        --game-bg-wash: {{ $washLight > 0 ? "rgba(255, 255, 255, {$washLight})" : 'transparent' }};
         --game-bg-position: {{ $position }};
+        @if (isset($bgOption['ground']))
+        --game-bg-ground: {{ $bgOption['ground'] }};
+        @endif
     }
 
     html.dark[data-game-bg="{{ $bgId }}"] {
-        --game-bg-image: {!! $dark !!};
         --game-bg-wash: rgba(15, 23, 42, {{ $washDark }});
     }
 
+    @if ($bgType === 'scene')
+    @@media (max-aspect-ratio: 20/21), (max-width: 479.98px) {
+        html[data-game-bg="{{ $bgId }}"] {
+            --game-bg-image: url('{!! addcslashes($bgScenes[$bgId]['tall'], "'\\") !!}');
+        }
+    }
+
+    @endif
     @endforeach
 
     /* Accessibility fallback: a high-contrast request drops every curated
-       backdrop to plain. Reduced-motion is handled the same way in the boot
-       script (our backgrounds are static, but the preference still wins). */
+       backdrop to plain. */
     @media (prefers-contrast: more) {
         html::before,
         html::after,
@@ -154,6 +158,33 @@
     .game-bg-picker svg {
         width: 20px;
         height: 20px;
+    }
+
+    .game-bg-group {
+        display: block;
+        margin: 10px 0 6px;
+        color: var(--settings-second, #475467);
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.3;
+        text-align: start;
+    }
+
+    .game-bg-group:first-child {
+        margin-top: 2px;
+    }
+
+    .game-bg-motion-note {
+        display: block;
+        padding-inline-start: 56px;
+        color: var(--settings-second, #475467);
+        font-size: 14px;
+        line-height: 1.4;
+        text-align: start;
+    }
+
+    .game-bg-motion-note[hidden] {
+        display: none;
     }
 
     .game-bg-swatches {
@@ -258,36 +289,57 @@
             ids: @json($bgIds, \App\Support\Json::SCRIPT),
             def: @json($bgDefault),
             scope: @json($bgScope),
+            scenes: @json($bgScenes, \App\Support\Json::SCRIPT),
         };
         window.__GAME_BG__ = config;
         doc.setAttribute('data-game-bg-scope', config.scope);
 
-        var prefersPlain = false;
+        var query = null;
+        var stored = null;
+        var contrast = null;
 
         try {
-            prefersPlain = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                || window.matchMedia('(prefers-contrast: more)').matches;
+            query = new URLSearchParams(window.location.search).get('bg');
         } catch (error) {
-            prefersPlain = false;
+            query = null;
         }
-
-        var id = null;
 
         try {
-            var query = new URLSearchParams(window.location.search).get('bg');
-            id = query !== null ? query : localStorage.getItem('edugames:game:background');
+            stored = localStorage.getItem('edugames:game:background');
+
+            if (localStorage.getItem('edugames:game:background-motion') === 'off') {
+                doc.setAttribute('data-game-bg-motion', 'off');
+            }
         } catch (error) {
-            id = null;
+            stored = null;
         }
 
-        if (config.ids.indexOf(id) === -1) {
-            id = config.def;
+        try {
+            contrast = window.matchMedia('(prefers-contrast: more)');
+        } catch (error) {
+            contrast = null;
         }
 
-        doc.setAttribute('data-game-bg', id);
+        function known(id) {
+            return config.ids.indexOf(id) !== -1;
+        }
 
-        if (id !== 'plain' && !prefersPlain) {
-            doc.setAttribute('data-game-bg-active', '');
+        function ground() {
+            if (doc.getAttribute('data-game-bg') !== 'plain' && !(contrast && contrast.matches)) {
+                doc.setAttribute('data-game-bg-active', '');
+            } else {
+                doc.removeAttribute('data-game-bg-active');
+            }
+        }
+
+        doc.setAttribute('data-game-bg', known(query) ? query : (known(stored) ? stored : config.def));
+        ground();
+
+        if (contrast && contrast.addEventListener) {
+            contrast.addEventListener('change', function () {
+                ground();
+                window.dispatchEvent(new Event('game-bg:change'));
+            });
         }
     })();
 </script>
