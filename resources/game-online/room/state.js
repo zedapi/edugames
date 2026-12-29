@@ -12,6 +12,7 @@ const noMatch = () => ({
     nextAt: null,
     waitMs: 0,
     dealtOut: false,
+    attemptUsed: false,
     ending: null,
     resultAt: null,
     rematchClosed: null,
@@ -235,6 +236,7 @@ function applyRoom(state, room, at) {
         pausedUntil: room.pausedUntil || null,
         rematch: room.rematch || null,
         rematchUntil: room.rematchUntil || null,
+        attemptUsed: !!room.attemptUsed,
         offer: null,
         refusal: null,
     };
@@ -420,9 +422,11 @@ function applyEnding(state, payload, at) {
 }
 
 function applyCountdown(state, payload) {
+    const next = changeMatch(state, payload.matchId);
     return {
-        ...changeMatch(state, payload.matchId),
+        ...next,
         ...noMatch(),
+        attemptUsed: next.attemptUsed,
         status: "active",
         phase: payload.why === "tiebreak" ? "tiebreak" : "countdown",
         startsAt: payload.startsAt || null,

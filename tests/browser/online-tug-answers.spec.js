@@ -126,6 +126,45 @@ test('a finger still on the last question chooses nothing in the next', async ({
     expect(await chosen()).toEqual([1, 1]);
 });
 
+test('S-08: the same question after a pause is a fresh one: guard, marks, scroll and the spoken line', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openMatch(page);
+    const chosen = () => page.evaluate(() => window.game.pressed.filter(([name]) => name === 'answer').length);
+    const spoken = () => page.evaluate(() => window.game.said.filter((line) => line.includes(window.game.state().question?.text ?? '-')).length);
+    const scrolled = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]')].map((node) => node.scrollTop)));
+
+    await ask(page, QUESTIONS.longPicture);
+    expect(await spoken()).toBe(1);
+    await page.evaluate(() => {
+        window.stage.choose(1);
+        document.querySelectorAll('[data-body], [data-side-box], [data-question-text], [data-answers]').forEach((node) => {
+            node.scrollTop = 500;
+        });
+    });
+    expect(await scrolled()).toBeGreaterThan(0);
+    await expect(page.locator('[data-answer][data-mark="chosen"]')).toHaveCount(1);
+
+    const early = await page.evaluate((question) => {
+        window.stage.pause();
+        window.stage.countdown('resume', 0);
+        window.stage.play();
+        window.stage.ask(question);
+        document.querySelector('[data-answer="1"]').click();
+
+        return window.game.pressed.filter(([name]) => name === 'answer').length;
+    }, QUESTIONS.longPicture);
+
+    expect(early).toBe(0);
+    await expect(page.locator('[data-answer]:not([data-mark=""])')).toHaveCount(0);
+    expect(await scrolled()).toBe(0);
+    expect(await spoken()).toBe(2);
+    await expect.poll(async () => {
+        await page.locator('[data-answer="1"]').evaluate((node) => node.click());
+
+        return chosen();
+    }).toBeGreaterThan(0);
+});
+
 test('U-25: signs of comparison stand in their order', async ({ page }) => {
     await openMatch(page);
     await ask(page, QUESTIONS.compare);

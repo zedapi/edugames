@@ -430,6 +430,23 @@ test('an ended session leaves the result readable and offers a new game', async 
     await expect(page.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
 });
 
+test('S-10: a player who sits in another room keeps the window and its button', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await opened(page);
+    await page.evaluate(() => {
+        window.game.replies.offerRematch = { ok: false, error_code: 'already_in_room' };
+        window.game.replies.acceptRematch = { ok: false, error_code: 'already_in_room' };
+    });
+    await action(page, 'result-main').click();
+    await expect(action(page, 'result-main')).toHaveText(/Qayta o'ynash/);
+    await page.evaluate(() => window.stage.offer('guest'));
+    await action(page, 'result-main').click();
+    await expect(action(page, 'result-main')).toHaveText(/Ha, o'ynaymiz/);
+    await expect(result(page)).toBeVisible();
+    expect(await page.evaluate(() => window.game.pressed.map(([name]) => name))).toEqual(['offerRematch', 'acceptRematch']);
+});
+
 test('S-10: an offer that comes too late leads to a new game', async ({ page }) => {
     await openMatch(page);
     await end(page, { winner: 'host' });

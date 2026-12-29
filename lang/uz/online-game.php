@@ -478,7 +478,7 @@ return [
             'resumes' => 'Davom etamiz',
             'tiebreak' => 'Hal qiluvchi savol',
             'tiebreak_rule' => 'Birinchi bo\'lib to\'g\'ri javob bergan o\'yinchi yutadi',
-            'tiebreak_used' => 'Siz javob berib bo\'ldingiz, :name javobini kutyapmiz',
+            'tiebreak_used' => 'Siz imkoniyatingizdan foydalandingiz, :name javobini kutyapmiz',
             'paused' => ':name qaytishini kutyapmiz',
             'paused_both' => 'Ikkala o\'yinchi qaytishini kutyapmiz',
             'reconnecting' => 'Ulanish uzildi, qayta ulanmoqda',

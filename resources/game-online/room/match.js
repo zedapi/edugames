@@ -3,11 +3,11 @@ import "../css/panel.css";
 import "../css/score.css";
 import { createArena } from "../arena/arena.js";
 import { createAnswers } from "./answer.js";
-import { createSpeaker } from "./messages.js";
+import { createSpeaker, noticeOf } from "./messages.js";
 import { createQuestion } from "./question.js";
 import { createScore, ropeText } from "./score.js";
 import { createFullScreenOffer, createReport, createSettings } from "./settings.js";
-import { canAnswer, otherPlayer } from "./state.js";
+import { canAnswer } from "./state.js";
 import { clockText, createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 
@@ -25,54 +25,6 @@ const OCCUPIED = 'input, select, textarea, [contenteditable="true"], [role="dial
 
 export function answerKey(code) {
     return KEYS.findIndex((codes) => codes.includes(code));
-}
-
-export function noticeOf(state, { offersFullScreen = false, attemptUsed = false } = {}) {
-    if (state.screen === "replaced") {
-        return { title: "replaced", icon: "external-link", action: "take_back" };
-    }
-    if (state.screen === "updating") {
-        return { title: "updating", icon: "refresh" };
-    }
-    if (state.screen === "session_ended") {
-        return { title: "session_ended", icon: "refresh", text: "session_ended_text", action: "reload" };
-    }
-    if (state.screen === "result") {
-        return null;
-    }
-    if (state.connection !== "online") {
-        return { title: "reconnecting", icon: "refresh" };
-    }
-    if (state.screen === "paused") {
-        return {
-            title: state.away === "both" ? "paused_both" : "paused",
-            icon: "hourglass",
-            name: state.players[state.away]?.name || "",
-            until: state.pausedUntil,
-        };
-    }
-    if (state.screen === "countdown") {
-        const team = state.why !== "resume" && state.mySide;
-        return {
-            title: state.why === "resume" ? "resumes" : team ? `team_${team}` : "begins",
-            icon: team ? "flag" : "play",
-            side: team || "",
-            count: state.startsAt,
-            action: offersFullScreen && team && state.why === "start" ? "full_screen" : "",
-        };
-    }
-    if (state.screen === "finished_waiting") {
-        return { title: "finished", icon: "check", text: "finished_text", name: otherPlayer(state)?.name || "" };
-    }
-    if (state.question || !state.mySide) {
-        return null;
-    }
-    if (state.screen === "tiebreak") {
-        return attemptUsed
-            ? { title: "tiebreak", icon: "hourglass", text: "tiebreak_used", name: otherPlayer(state)?.name || "" }
-            : { title: "tiebreak", icon: "question-circle", text: "tiebreak_rule" };
-    }
-    return state.nextAt ? { title: "next", icon: "hourglass" } : null;
 }
 
 export function createMatchView({ root, t, actions, clock, config, announce, i18n, connection, sound, openOverlay }) {
@@ -110,7 +62,6 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     let shown = null;
     let visible = false;
     let playing = false;
-    let attempt = "";
     let askedSeq = null;
     let askedAt = 0;
     let pressedSeq = null;
@@ -254,14 +205,11 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     }
 
     function noticeFor() {
-        if (state.screen === "tiebreak" && state.answer) {
-            attempt = state.matchId;
-        }
         const offers = state.screen === "countdown" && state.why === "start" && fullScreen.wanted();
         if (state.screen !== "countdown") {
             fullScreen.passed();
         }
-        return noticeOf(state, { offersFullScreen: offers, attemptUsed: !!attempt && attempt === state.matchId });
+        return noticeOf(state, { offersFullScreen: offers });
     }
 
     const shows = (state) =>

@@ -1,6 +1,56 @@
+import { otherPlayer } from "./state.js";
+
 const LAST_SECONDS = [30, 10];
 const LETTERS = ["A", "B", "C", "D"];
 const SPOKEN_ELSEWHERE = ["reconnecting", "next"];
+
+export function noticeOf(state, { offersFullScreen = false } = {}) {
+    if (state.screen === "replaced") {
+        return { title: "replaced", icon: "external-link", action: "take_back" };
+    }
+    if (state.screen === "updating") {
+        return { title: "updating", icon: "refresh" };
+    }
+    if (state.screen === "session_ended") {
+        return { title: "session_ended", icon: "refresh", text: "session_ended_text", action: "reload" };
+    }
+    if (state.screen === "result") {
+        return null;
+    }
+    if (state.connection !== "online") {
+        return { title: "reconnecting", icon: "refresh" };
+    }
+    if (state.screen === "paused") {
+        return {
+            title: state.away === "both" ? "paused_both" : "paused",
+            icon: "hourglass",
+            name: state.players[state.away]?.name || "",
+            until: state.pausedUntil,
+        };
+    }
+    if (state.screen === "countdown") {
+        const team = state.why !== "resume" && state.mySide;
+        return {
+            title: state.why === "resume" ? "resumes" : team ? `team_${team}` : "begins",
+            icon: team ? "flag" : "play",
+            side: team || "",
+            count: state.startsAt,
+            action: offersFullScreen && team && state.why === "start" ? "full_screen" : "",
+        };
+    }
+    if (state.screen === "finished_waiting") {
+        return { title: "finished", icon: "check", text: "finished_text", name: otherPlayer(state)?.name || "" };
+    }
+    if (state.question || !state.mySide) {
+        return null;
+    }
+    if (state.screen === "tiebreak") {
+        return state.attemptUsed
+            ? { title: "tiebreak", icon: "hourglass", text: "tiebreak_used", name: otherPlayer(state)?.name || "" }
+            : { title: "tiebreak", icon: "question-circle", text: "tiebreak_rule" };
+    }
+    return state.nextAt ? { title: "next", icon: "hourglass" } : null;
+}
 
 export function questionLine(question, t) {
     const options = question.options.map((option, index) => `${LETTERS[index]}: ${option}`).join(", ");

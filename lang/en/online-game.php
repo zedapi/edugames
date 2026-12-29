@@ -488,7 +488,7 @@ return [
             'resumes' => 'Let us go on',
             'tiebreak' => 'Deciding question',
             'tiebreak_rule' => 'The first player with the right answer wins',
-            'tiebreak_used' => 'You have already answered, waiting for :name',
+            'tiebreak_used' => 'You have used your one try, waiting for :name',
             'paused' => 'Waiting for :name to come back',
             'paused_both' => 'Waiting for both players to come back',
             'reconnecting' => 'Connection lost, reconnecting',

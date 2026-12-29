@@ -478,7 +478,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'resumes' => 'Seguimos',
             'tiebreak' => 'Pregunta decisiva',
             'tiebreak_rule' => 'Gana quien responda bien primero',
-            'tiebreak_used' => 'Ya has respondido, esperamos a :name',
+            'tiebreak_used' => 'Ya has usado tu intento, esperamos a :name',
             'paused' => 'Esperamos a que vuelva :name',
             'paused_both' => 'Esperamos a que vuelvan los dos jugadores',
             'reconnecting' => 'Se perdió la conexión, volviendo a conectar',
