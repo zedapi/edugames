@@ -21,26 +21,85 @@ async function rematch(harness, match) {
   await harness.settle();
 }
 
-test("CR-03: a watch link opens the finished room and the rematch after it", withServer(async (harness) => {
+const watch = (harness, identity, token) => newTab(harness, identity).call("room:watch:join", { token });
+const linkOf = async (match) => (await match.clients.host.call("room:watch:create", {})).token;
+
+test("CR-03/SEC-14: a newcomer with the old link is refused in the finished room and in the rematch", withServer(async (harness) => {
   const match = await started(harness);
-  const { token } = await match.clients.host.call("room:watch:create", {});
-  const viewer = harness.connect({ uid: 11 });
-  assert.equal((await viewer.call("room:watch:join", { token })).ok, true);
+  const token = await linkOf(match);
+  assert.equal((await watch(harness, { uid: 11 }, token)).ok, true);
   await finishedByLeaving(harness, match);
 
-  viewer.drop();
-  const back = harness.connect({ uid: 11 });
-  const finished = await back.call("room:watch:join", { token });
-  assert.deepEqual([finished.ok, finished.youSide, finished.state.status], [true, "spectator", "finished"]);
-  assert.equal(match.state().spectatorCount, 1);
-  assert.equal(await codeOf(newTab(harness, GUEST), "room:watch:join", { token }), "watch_own_match");
+  assert.equal((await watch(harness, { uid: 12 }, token)).error_code, "watch_invalid");
+  assert.equal((await watch(harness, { gid: "stranger" }, token)).error_code, "watch_invalid");
+  assert.equal((await watch(harness, GUEST, token)).error_code, "watch_own_match");
+  await rematch(harness, match);
+  assert.equal((await watch(harness, { uid: 12 }, token)).error_code, "watch_invalid");
+  assert.equal((await watch(harness, GUEST, token)).error_code, "watch_own_match");
+}));
+
+test("SEC-14: a viewer it admitted comes back into the finished room and the rematch", withServer(async (harness) => {
+  const match = await started(harness);
+  const token = await linkOf(match);
+  const account = newTab(harness, { uid: 11, sid: "one" });
+  const guest = newTab(harness, { gid: "parent" });
+  for (const viewer of [account, guest]) assert.equal((await viewer.call("room:watch:join", { token })).ok, true);
+  await finishedByLeaving(harness, match);
+
+  account.drop();
+  guest.drop();
+  const back = await watch(harness, { uid: 11, sid: "two" }, token);
+  assert.deepEqual([back.ok, back.youSide, back.state.status], [true, "spectator", "finished"]);
+  assert.equal((await watch(harness, { gid: "parent" }, token)).ok, true);
+  assert.equal(match.state().spectatorCount, 2);
 
   await rematch(harness, match);
-  assert.equal(match.state().spectatorCount, 1);
-  const late = harness.connect({ uid: 12 });
-  assert.equal((await late.call("room:watch:join", { token })).state.status, "active");
+  const again = await watch(harness, { gid: "parent" }, token);
+  assert.deepEqual([again.ok, again.state.status], [true, "active"]);
+  assert.equal((await watch(harness, { uid: 11 }, token)).ok, true);
   assert.equal(match.state().spectatorCount, 2);
-  assert.equal(await codeOf(newTab(harness, GUEST), "room:watch:join", { token }), "watch_own_match");
+}));
+
+test("SEC-14: every way a match ends closes its link", withServer(async (harness) => {
+  const endings = {
+    time: async (match) => {
+      await match.answer("host", true);
+      harness.elapse(61000);
+    },
+    idle: async () => harness.elapse(121000),
+    "both gone": async (match) => {
+      match.drop("host");
+      match.drop("guest");
+      harness.elapse(46000);
+    },
+  };
+  for (const [name, end] of Object.entries(endings)) {
+    const match = await started(harness, { timeLimitSec: name === "idle" ? 0 : 60 });
+    const token = await linkOf(match);
+    await end(match);
+    await harness.settle();
+    assert.equal((await watch(harness, GUEST, token)).error_code, "watch_own_match", name);
+    assert.equal((await watch(harness, { uid: 12 }, token)).error_code, "watch_invalid", name);
+    for (const side of ["host", "guest"]) await match.clients[side].call("room:leave", {});
+  }
+}));
+
+test("SEC-14: a rematch has a link of its own, the same one while its match runs", withServer(async (harness) => {
+  const match = await started(harness);
+  const first = await linkOf(match);
+  assert.equal(await linkOf(match), first);
+  const viewer = newTab(harness, { uid: 11 });
+  await viewer.call("room:watch:join", { token: first });
+  await finishedByLeaving(harness, match);
+  await rematch(harness, match);
+
+  const second = await linkOf(match);
+  assert.notEqual(second, first);
+  assert.equal(await linkOf(match), second);
+  assert.equal((await viewer.call("room:watch:join", { token: second })).ok, true);
+  assert.equal((await watch(harness, { uid: 11 }, second)).ok, true);
+  assert.equal((await watch(harness, { uid: 12 }, second)).ok, true);
+  assert.equal(match.state().spectatorCount, 2);
 }));
 
 test("CR-03: the link ends with its own time and with the room", withServer(async (harness) => {

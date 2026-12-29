@@ -1868,13 +1868,39 @@ function getRoomInviteRecord(roomCode) {
   return found;
 }
 
-function getRoomWatchRecord(roomCode) {
+function viewerKeys(session, identityId) {
+  var uid = toInt(session && session.uid, 0, 0);
+  var keys = uid > 0 ? ["u:" + uid] : [];
+  if (session && session.gid) keys.push("g:" + session.gid);
+  return keys.length ? keys : [identityId];
+}
+
+function isKnownViewer(record, session, identityId) {
+  return viewerKeys(session, identityId).some(function (key) {
+    return record.viewers.has(key);
+  });
+}
+
+function rememberViewer(record, session, identityId) {
+  viewerKeys(session, identityId).forEach(function (key) {
+    record.viewers.add(key);
+  });
+}
+
+function closeRoomWatchTokens(roomCode) {
+  Array.from(roomWatchTokens.get(roomCode) || []).forEach(function (token) {
+    var record = watchLinks.get(token);
+    if (record) record.closed = true;
+  });
+}
+
+function getOpenWatchRecord(roomCode) {
   var bucket = roomWatchTokens.get(roomCode);
   if (!bucket || bucket.size <= 0) return null;
   var found = null;
   Array.from(bucket).some(function (token) {
     var record = getActiveWatchRecord(token);
-    if (record) {
+    if (record && !record.closed) {
       found = record;
       return true;
     }
@@ -1978,7 +2004,7 @@ function createInviteTokenForRoom(roomCode) {
 
 function createWatchTokenForRoom(roomCode) {
   cleanupWatchTokens();
-  var existing = getRoomWatchRecord(roomCode);
+  var existing = getOpenWatchRecord(roomCode);
   if (existing) {
     return existing;
   }
@@ -2020,6 +2046,8 @@ function createWatchTokenForRoom(roomCode) {
     roomCode: roomCode,
     createdAt: now,
     expiresAt: roomExpiresAt,
+    closed: false,
+    viewers: new Set(),
   };
 
   watchLinks.set(token, record);
@@ -2217,7 +2245,12 @@ function removeRoomSpectator(room, socketId) {
 
 function getRoomSpectatorCount(room) {
   if (!room || !(room.spectators instanceof Set)) return 0;
-  return room.spectators.size;
+  return new Set(
+    Array.from(room.spectators, function (socketId) {
+      var viewer = io.sockets.sockets.get(socketId);
+      return viewer ? viewerKeys(viewer.data.session, viewer.data.identityId)[0] : socketId;
+    }),
+  ).size;
 }
 
 function voicePresenceOf(room) {
@@ -3032,6 +3065,7 @@ function finalizeGame(room, reason, stayed) {
   var leftMs = room.phase === "play" ? clock.leftAt(room.endsAt, Date.now()) : room.leftMs;
   room.remainingSec = reason === "time" ? 0 : clock.secondsOf(leftMs);
   room.status = "finished";
+  closeRoomWatchTokens(room.code);
   room.phase = null;
   room.startsAt = null;
   room.endsAt = null;
@@ -5339,14 +5373,20 @@ io.on("connection", function (socket) {
     }
 
     var existingPresence = socketPresence.get(socket.id);
+    var sameSpectator =
+      !!existingPresence &&
+      existingPresence.side === "spectator" &&
+      existingPresence.roomCode === room.code;
+    if (record.closed && !sameSpectator && !isKnownViewer(record, session, identityId)) {
+      reply(refusal("watch_invalid"));
+      return;
+    }
     if (existingPresence) {
-      var sameSpectator =
-        existingPresence.side === "spectator" &&
-        existingPresence.roomCode === room.code;
       if (!sameSpectator) {
         refuseSocketInRoom(socket, reply);
         return;
       }
+      rememberViewer(record, session, identityId);
       reply({
         ok: true,
         code: room.code,
@@ -5360,6 +5400,7 @@ io.on("connection", function (socket) {
       reply(refusal("watch_own_match"));
       return;
     }
+    rememberViewer(record, session, identityId);
     emitRoomState(room);
     emitVoicePresence(room);
 
