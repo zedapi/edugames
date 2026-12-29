@@ -142,6 +142,20 @@ test("a name of 32 emoji is stored whole", () => {
   });
 });
 
+test("a match left in the countdown is not stored as starting after it ended", () =>
+  withHarness({}, async (harness) => {
+    const match = await openMatch(harness);
+    await match.join();
+    assert.equal((await match.clients.host.call("room:start", {})).ok, true);
+    harness.elapse(500);
+    await match.clients.guest.call("room:leave", {});
+    await harness.settle();
+    const { params } = results(harness)[0];
+    assert.equal(params[17], params[18]);
+    const room = harness.lastRoomUpsert();
+    assert.equal(room.started_at, room.ended_at);
+  }));
+
 test("the clean-up waits for a running write", () => {
   const db = thirdAttemptHeld();
   return withHarness({ db: db.db, health: true, env: { GAME_ONLINE_RESULT_TTL_SECONDS: "40" } }, async (harness) => {

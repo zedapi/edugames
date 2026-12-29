@@ -623,6 +623,10 @@ async function assertOnlineStatsTablesReady() {
   onlineStatsSchemaChecked = true;
 }
 
+function startedBy(room, endedAt) {
+  return endedAt ? Math.min(room.startedAt, endedAt) : room.startedAt;
+}
+
 function buildFinishedMatchSnapshot(room) {
   if (!room || room.status !== "finished") return null;
 
@@ -648,7 +652,7 @@ function buildFinishedMatchSnapshot(room) {
     ropeLimit: toFloat(room.rope && room.rope.limit, 0),
     timeLimitSec: toInt(room.timeLimitSec, 0, 0),
     remainingSec: toInt(room.remainingSec, 0, 0),
-    startedAt: sqlDateTime(room.startedAt),
+    startedAt: sqlDateTime(startedBy(room, room.endedAt)),
     endedAt: sqlDateTime(room.endedAt || Date.now()) || sqlDateTime(Date.now()),
     durationMs: 0,
     matchesPlayed: toInt(room.completedMatchCount, 0, 0),
@@ -709,7 +713,7 @@ function buildRoomSnapshot(room, overrides) {
     timeLimitSec: toInt(room.timeLimitSec, 0, 0),
     createdAt: sqlDateTime(room.createdAt || Date.now()) || sqlDateTime(Date.now()),
     joinedAt: sqlDateTime(room.guestJoinedAt),
-    startedAt: sqlDateTime(room.startedAt),
+    startedAt: sqlDateTime(startedBy(room, applied.markClosed ? room.endedAt || lastActivityAt : room.endedAt)),
     endedAt: endedAt,
     lastActivityAt: sqlDateTime(lastActivityAt) || sqlDateTime(Date.now()),
     matchesPlayed: toInt(
