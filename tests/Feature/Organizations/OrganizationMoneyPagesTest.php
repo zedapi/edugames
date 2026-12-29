@@ -253,6 +253,32 @@ it('shows the ways out before a refusal and offers no invitation that cannot wor
         ->toContain('<option value="teacher"');
 });
 
+it('offers to cancel an invitation only while an open one holds a place', function (): void {
+    $school = pagesSchool(3, 3);
+    $link = 'href="#pending-invites"';
+    $invite = fn (string $email) => OrganizationInvite::query()->create([
+        'organization_id' => $school->getKey(), 'email' => $email, 'role' => OrganizationRole::Teacher->value, 'token_hash' => hash('sha256', $email),
+        'status' => OrganizationInvite::STATUS_PENDING, 'expires_at' => now()->addWeek(), 'invited_by_user_id' => $school->owner_user_id,
+    ]);
+
+    expect(pagesRead($school, '/dashboard/organization/members'))->toContain('data-seat-ways-out')->not->toContain($link);
+
+    $invite($school->members()->where('role', OrganizationRole::Teacher->value)->firstOrFail()->user->email);
+    expect(pagesRead($school, '/dashboard/organization/members'))->not->toContain($link);
+
+    $invite('new@school.test');
+    expect(pagesRead($school, '/dashboard/organization/members'))->toContain($link);
+});
+
+it('makes the payment for the next year the main button only in the last thirty days', function (string $day, bool $solid): void {
+    $school = pagesSchool();
+    $this->travelTo($day);
+    $button = Str::before(Str::after(pagesRead($school, '/dashboard/organization/billing'), 'data-pay-next-period'), '>');
+
+    expect(str_contains($button, 'bg-brand-500'))->toBe($solid)
+        ->and(str_contains($button, 'border-gray-300'))->toBe(! $solid);
+})->with([['2027-11-28 10:00:00', false], ['2027-11-29 10:00:00', true]]);
+
 it('invites a seated teacher as administrator when no place is free, and nobody else', function (): void {
     $school = pagesSchool(3, 3);
     $seated = $school->members()->where('role', OrganizationRole::Teacher->value)->firstOrFail()->user;

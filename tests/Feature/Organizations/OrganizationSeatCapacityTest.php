@@ -110,7 +110,8 @@ it('gives one count on every surface when six are paid, three are taken and thre
 });
 
 it('offers the two ways out where the head reads that no seat is free', function (): void {
-    [$owner, $school] = schoolWithSeats(1, 1);
+    [$owner, $school] = schoolWithSeats(2, 1);
+    openInvitations($school, $owner, ['open@school.test']);
     $join = pendingRequest($school, User::factory()->create());
 
     $this->actingAs($owner)->from('/uz/dashboard/organization/members')

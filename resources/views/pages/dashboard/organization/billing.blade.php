@@ -27,6 +27,7 @@
 
                 @php
                     $period = $terms['running']->period;
+                    $endsSoon = $licence->current_period_ends_at?->lessThanOrEqualTo(now()->addDays(30)) === true;
                     $seatsError = $errors->first('seats') ?: $errors->first('added_seats');
                 @endphp
 
@@ -129,7 +130,7 @@
 
                         @if ($canPayNextPeriod)
                             <a href="{{ Localization::path('/checkout/team') }}?organization={{ $organization->uuid }}" data-pay-next-period
-                                class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
+                                class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition {{ $endsSoon ? 'bg-brand-500 text-white shadow-theme-sm hover:bg-brand-600' : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]' }}">
                                 <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('organization.console.billing.pay_next_period') }}
                             </a>

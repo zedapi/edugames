@@ -127,10 +127,12 @@
                         <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                         {{ __('organization.console.billing.add_seats') }}
                     </a>
-                    <a href="#pending-invites" class="{{ $actionBase }} {{ $actionNeutral }}">
-                        <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
-                        {{ __('organization.console.members.revoke_confirm_title') }}
-                    </a>
+                    @if ($seatSummary['reserved'] > 0)
+                        <a href="#pending-invites" class="{{ $actionBase }} {{ $actionNeutral }}">
+                            <x-menu.icon name="x" class="h-4 w-4" aria-hidden="true" />
+                            {{ __('organization.console.members.revoke_confirm_title') }}
+                        </a>
+                    @endif
                 </div>
             @endif
 
