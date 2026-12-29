@@ -181,6 +181,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'qr' => 'QR-Code',
             'qr_alt' => 'QR-Code der Einladung',
             'qr_hint' => 'Ihr Gegner scannt ihn mit der Handykamera.',
+            'qr_failed' => 'Der QR-Code wurde nicht geladen. Nennen Sie Ihrem Gegner den Spielcode.',
             'close' => 'Schließen',
             'leave_app' => 'Sie können zum Senden in eine andere App wechseln, das Spiel wartet auf Sie.',
             'rule' => 'Eine richtige Antwort zieht das Seil. Bei einem Fehler bleibt das Seil, wo es ist, und Sie warten kurz.',

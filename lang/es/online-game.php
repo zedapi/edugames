@@ -181,6 +181,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'qr' => 'Código QR',
             'qr_alt' => 'Código QR de la invitación',
             'qr_hint' => 'Que tu rival lo escanee con la cámara del teléfono.',
+            'qr_failed' => 'No se abrió el código QR. Di el código del juego a tu rival.',
             'close' => 'Cerrar',
             'leave_app' => 'Puedes cambiar de aplicación para enviar la invitación, la partida te espera.',
             'rule' => 'Una respuesta correcta tira de la cuerda. Con un fallo la cuerda no se mueve y esperas un poco.',

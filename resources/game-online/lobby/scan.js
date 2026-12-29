@@ -1,4 +1,5 @@
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
+import { loadModule } from "../net/load-module.js";
 import { CODE_PATTERN } from "../shared.js";
 
 const SCAN_EVERY_MS = 200;
@@ -29,7 +30,7 @@ export function createScanner({
     dialog,
     onText,
     media = () => navigator.mediaDevices,
-    loadDecoder = () => import("jsqr").then((module) => module.default),
+    loadDecoder = () => loadModule(() => import("jsqr")).then((module) => module.default),
 }) {
     const video = dialog.querySelector("[data-scan-video]");
     const canvas = document.createElement("canvas");

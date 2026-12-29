@@ -15,7 +15,7 @@
         <div class="og-lobby__media">
             <div class="og-lobby__qr" data-qr-inline hidden>
                 <canvas data-qr-canvas role="img" data-t-label="screens.lobby.qr_alt" aria-label="{{ $lobby('qr_alt') }}"></canvas>
-                <p data-t="screens.lobby.qr_hint">{{ $lobby('qr_hint') }}</p>
+                <p data-qr-line data-t="screens.lobby.qr_hint">{{ $lobby('qr_hint') }}</p>
             </div>
             <div class="og-lobby__art">
                 <x-online-game.arena :live="false" :text="__('online-game.screens.entry.art')" />
@@ -91,7 +91,7 @@
         <div class="og-dialog__panel og-qr" role="dialog" aria-modal="true" aria-labelledby="ogQrTitle" tabindex="-1" data-qr-panel>
             <h2 class="og-dialog__title" id="ogQrTitle" data-t="screens.lobby.qr">{{ $lobby('qr') }}</h2>
             <canvas data-qr-canvas role="img" data-t-label="screens.lobby.qr_alt" aria-label="{{ $lobby('qr_alt') }}"></canvas>
-            <p class="og-dialog__text" data-t="screens.lobby.qr_hint">{{ $lobby('qr_hint') }}</p>
+            <p class="og-dialog__text" data-qr-line data-t="screens.lobby.qr_hint">{{ $lobby('qr_hint') }}</p>
             <div class="og-dialog__actions">
                 <button type="button" class="og-dialog__cancel" data-qr-close data-t="screens.lobby.close">{{ $lobby('close') }}</button>
             </div>
