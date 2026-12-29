@@ -399,21 +399,19 @@
                         </fieldset>
                     @endif
 
-                    <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
-                        @if ($isInvoice)
-                            <span></span>
-                        @else
-                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
+                    <div class="flex {{ $isInvoice ? 'justify-end' : 'flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between' }} border-t border-gray-100 pt-5 dark:border-gray-800">
+                        @unless ($isInvoice)
+                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
                                 {{ __('organization.pricing.invoice_enquiry') }}
                             </a>
-                        @endif
+                        @endunless
                         @if ($purchaseRefusal === null && ($isInvoice || $providerOptions !== []))
-                        <button type="submit" :disabled="submitting"
-                            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-                            <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                            <x-menu.icon :name="$isInvoice ? 'article' : 'credit-card'" class="h-4 w-4" x-show="! submitting" aria-hidden="true" />
-                            <span x-text="submitting ? @js(__('organization.checkout.saving')) : @js($isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card'))">{{ $isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card') }}</span>
-                        </button>
+                            <button type="submit" :disabled="submitting"
+                                class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                                <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                                <x-menu.icon :name="$isInvoice ? 'article' : 'credit-card'" class="h-4 w-4" x-show="! submitting" aria-hidden="true" />
+                                <span x-text="submitting ? @js(__('organization.checkout.saving')) : @js($isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card'))">{{ $isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card') }}</span>
+                            </button>
                         @endif
                     </div>
                 </form>
