@@ -246,7 +246,7 @@ export function createJoinView({ root, t, actions, config, routing, i18n, announ
             if (card.kind === "message" && !root.hidden && heading.textContent !== said) {
                 announce.polite(heading.textContent);
                 const dropped = held ? held.disabled || !held.checkVisibility() : ["lobby", "join"].includes(previous?.screen) && root.ownerDocument?.activeElement === root.ownerDocument?.body;
-                if (dropped || previous?.screen === "lobby") {
+                if (dropped || previous?.screen === "lobby" || (state.screen === "closed" && previous && previous.screen !== "closed")) {
                     heading.focus({ preventScroll: true });
                 }
             }

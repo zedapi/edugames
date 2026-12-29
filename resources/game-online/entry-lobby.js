@@ -1,6 +1,7 @@
 import "./arena/arena.css";
 import "./css/lobby.css";
 import { createOpenRoom } from "./open-room.js";
+import { bindHoldGuard } from "../js/lib/hold-guard.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { loadModule } from "./net/load-module.js";
 import { CODE_PATTERN, storageOf } from "./shared.js";
@@ -86,8 +87,11 @@ function mountOpenRoom(root) {
     }
     const close = line.querySelector("[data-open-close]");
     const error = line.querySelector("[data-open-error]");
+    const running = line.querySelector("[data-open-running]");
+    const back = line.querySelector("[data-open-return]");
+    const heading = root.querySelector("h1");
     line.querySelector("[data-open-code]").textContent = `${held.code.slice(0, 3)} ${held.code.slice(3)}`;
-    line.querySelector("[data-open-return]").href = roomUrlOf(root)(held.code);
+    back.href = roomUrlOf(root)(held.code);
     line.hidden = false;
 
     close.addEventListener("click", async () => {
@@ -97,17 +101,25 @@ function mountOpenRoom(root) {
         const connected = await connection.connect();
         const outcome = connected.ok ? await closeHeldRoom(connection, held.code) : "failed";
         connection.disconnect();
+        const adrift = [document.body, close].includes(document.activeElement);
+        let next = close;
         if (outcome === "running") {
             close.hidden = true;
-            return;
-        }
-        if (outcome === "closed") {
+            running.hidden = false;
+            running.textContent = running.dataset.message;
+            next = back;
+        } else if (outcome === "closed") {
             openRoom.clear(held.code);
             line.hidden = true;
-            return;
+            heading.tabIndex = -1;
+            next = heading;
+        } else {
+            close.disabled = false;
+            error.hidden = false;
         }
-        close.disabled = false;
-        error.hidden = false;
+        if (adrift) {
+            next.focus({ preventScroll: true });
+        }
     });
 }
 
@@ -174,6 +186,10 @@ async function mountSetupScreen(root) {
 
 const entry = document.querySelector("[data-online-entry]");
 const setup = document.querySelector("[data-online-setup]");
+
+if (setup || entry) {
+    bindHoldGuard(document);
+}
 
 if (setup) {
     mountSetupScreen(setup);

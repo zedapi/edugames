@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
+import { sitDown, view } from './support/online-tug-players.mjs';
 
 let off;
 let on;
@@ -64,4 +65,30 @@ test('a signed in visitor sees a public room while its seat is free', async ({ b
     await host.context.close();
     await guest.context.close();
     await visitor.context.close();
+});
+
+test('REG-03: Enter held on "Report" opens the window and sends nothing', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await on.restartRoomServer();
+    const host = await on.open(browser, { as: 'host', path: '/games/online/new' });
+    await host.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+    await host.page.locator('input[name="og-visibility"][value="public"]').check();
+    await host.page.locator('[data-setup-next]').click();
+    await host.page.locator('[data-setup-next]').click();
+    await Promise.all([host.page.waitForURL(/games\/online\/\d{6}$/), host.page.locator('[data-create-room]').click()]);
+    const guest = await sitDown(on, browser, new URL(host.page.url()).pathname.split('/').pop());
+
+    await host.page.locator('[data-lobby-main]').click();
+    await expect(view(guest.page, 'match')).toBeVisible();
+    await guest.page.locator('[data-menu]').click();
+    await guest.page.locator('[data-row="report"]').focus();
+    await guest.page.keyboard.down('Enter');
+    await expect(guest.page.locator('[data-report-dialog]')).toBeVisible();
+    await guest.page.waitForTimeout(400);
+    await guest.page.keyboard.down('Enter');
+    await guest.page.keyboard.down('Enter');
+    await guest.page.waitForTimeout(800);
+    await expect(guest.page.locator('[data-report-dialog]')).toBeVisible();
+    await guest.page.keyboard.up('Enter');
+    await Promise.all([host, guest].map(({ context }) => context.close()));
 });

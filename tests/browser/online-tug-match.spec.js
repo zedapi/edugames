@@ -754,3 +754,18 @@ test('a picture that cannot be served says so, another question does not', async
     await ask(page, QUESTIONS.plain);
     await expect(page.locator('[data-picture-missing]')).toBeHidden();
 });
+
+test('REG-04: Escape in the report window after the match ended leaves the focus on the main button of the result', async ({ page }) => {
+    await openMatch(page);
+    await page.evaluate(() => window.stage.play({ visibility: 'public' }));
+    await page.locator('[data-menu]').click();
+    await page.locator('[data-row="report"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-report-dialog]')).toBeVisible();
+    await page.evaluate(() => window.stage.end({ winner: 'host', over: { visibility: 'public' } }));
+    await expect(page.locator('#ogResult')).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-report-dialog]')).toBeHidden();
+    await expect(page.locator('#ogResult [data-result-main]')).toBeFocused();
+});

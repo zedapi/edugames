@@ -72,6 +72,7 @@
                         </button>
                     </div>
                     <p class="og-open__error" role="alert" data-open-error hidden>{{ $text('open_failed') }}</p>
+                    <p class="og-open__text" role="status" data-open-running data-message="{{ __('online-game.errors.match_in_progress') }}" hidden></p>
                 </div>
 
                 <div class="og-entry__panels">

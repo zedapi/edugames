@@ -84,6 +84,12 @@ export function createReport({ frame, t, actions, announce, openOverlay }) {
         layer.hidden = true;
         release();
         release = null;
+        const page = frame.ownerDocument;
+        const here = page?.activeElement;
+        if (here && (here === page.body || !here.checkVisibility())) {
+            const place = ["[data-result-main]", "[data-menu]"].map((name) => frame.querySelector(name)).find((node) => node?.checkVisibility());
+            place?.focus({ preventScroll: true });
+        }
     }
 
     function open() {

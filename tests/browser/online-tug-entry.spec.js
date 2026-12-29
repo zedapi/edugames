@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { script } from './support/online-script.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 import { answer, asked, openRoom, startMatch, view } from './support/online-tug-players.mjs';
 
@@ -267,7 +268,9 @@ test('CR-12: Close on the entry page never gives up a match that runs in another
     await expect(line).toBeVisible();
     await line.locator('[data-open-close]').click();
     await expect(line.locator('[data-open-close]')).toBeHidden();
-    await expect(line.locator('[data-open-return]')).toBeVisible();
+    await expect(line.locator('[data-open-return]')).toBeFocused();
+    await expect(line.locator('[data-open-running]')).toHaveText("O'yin davom etmoqda.");
+    await expect(line.locator('[data-open-running]')).toBeVisible();
     await entry.page.waitForTimeout(1500);
     await expect(guest.page.locator('#ogResult')).toBeHidden();
     await answer(host.page, true);
@@ -285,6 +288,7 @@ test('CR-12: Close on the entry page gives up a room that still waits in another
     await expect(line).toBeVisible();
     await line.locator('[data-open-close]').click();
     await expect(line).toBeHidden();
+    await expect(entry.page.locator('[data-online-entry] h1')).toBeFocused();
     const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${host.code}` });
     await expect(guest.page.locator('[data-join-form]')).toBeHidden();
     await expect(guest.page.locator('[data-join-title]')).toBeVisible();
@@ -379,4 +383,34 @@ test('CR-11: a reader of codes that did not load is asked for again when the sca
     await expect(page.locator('[data-scan-state="starting"]')).toBeHidden();
     await expect(failed).toBeHidden();
     await context.close();
+});
+
+test('REG-04: a "Close" that did not work keeps the focus on the button', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const host = await openRoom(stand, browser);
+    const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
+    const close = entry.page.locator('[data-open-close]');
+
+    await expect(close).toBeVisible();
+    entry.connection('off');
+    await close.focus();
+    await entry.page.keyboard.press('Enter');
+    await expect(entry.page.locator('[data-open-error]')).toBeVisible({ timeout: 30_000 });
+    await expect(close).toBeFocused();
+    await host.context.close();
+});
+
+test('REG-04: a room that closes under the match gives the focus to the sentence that says so', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const { host, guest } = await startMatch(stand, browser);
+    const control = await script(host.page);
+
+    await host.page.reload();
+    await expect(view(host.page, 'match')).toBeVisible();
+    await host.page.locator('[data-leave]').focus();
+    control.emit('room:closed', { code: 'server_restart' });
+    await expect(host.page.locator('[data-join-title]')).toBeFocused();
+    await Promise.all([host, guest].map(({ context }) => context.close()));
 });
