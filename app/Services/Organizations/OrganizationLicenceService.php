@@ -280,7 +280,7 @@ class OrganizationLicenceService
             $received->receivedAt,
         );
 
-        $entry->forceFill(['payment_id' => $payment?->getKey(), 'received_via' => $received->via])->save();
+        $entry->forceFill(['payment_id' => $payment->getKey(), 'received_via' => $received->via])->save();
 
         $this->adminAudit->record(
             $admin,
@@ -291,7 +291,7 @@ class OrganizationLicenceService
                 'organization_id' => (int) $organization->getKey(),
                 'licence_id' => (int) $locked->getKey(),
                 'licence_entry_id' => (int) $entry->getKey(),
-                'payment_id' => $payment?->displayReference(),
+                'payment_id' => $payment->displayReference(),
                 'payment_amount_minor' => $received->amountMinor,
                 'received_on' => $received->receivedAt->copy()->setTimezone(ReceivedMoney::TIMEZONE)->toDateString(),
                 'received_via' => $received->via,
@@ -1477,7 +1477,7 @@ class OrganizationLicenceService
         $opens ? $this->seatPeople($locked) : $this->capacity->withdrawBeyondCapacity($locked);
         $this->syncMirrors($locked, $opens, $now);
 
-        if (! $opens && $periodBefore?->equalTo($locked->current_period_starts_at) === true) {
+        if (! $opens && $periodBefore !== null && $locked->current_period_starts_at?->equalTo($periodBefore) === true) {
             return;
         }
 

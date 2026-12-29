@@ -190,7 +190,7 @@ class InviteService
 
             abort_unless($organization instanceof Organization && $this->isOpenFor($locked->setRelation('organization', $organization)), 404);
 
-            $user = User::query()->findOrFail($user->getKey());
+            $user = User::query()->whereKey($user->getKey())->firstOrFail();
 
             // The address check belongs beside the redeemability check, not only at the one
             // caller that happens to make it today: a forwarded link is a valid token held

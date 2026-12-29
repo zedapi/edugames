@@ -291,10 +291,16 @@ class OrganizationLicenceLedger
 
     public function differsFromColumns(OrganizationSubscription $licence, LicenceTerm $term): bool
     {
-        return $term->period !== null
-            && ((int) $licence->seats_paid !== $term->seats
-                || $licence->current_period_starts_at?->equalTo($term->period->starts_at) !== true
-                || $licence->current_period_ends_at?->equalTo($term->endsAt) !== true);
+        $startsAt = $term->period?->starts_at;
+
+        // `covers()` picks a period by both its dates, so either is absent only without one.
+        if ($startsAt === null || $term->endsAt === null) {
+            return false;
+        }
+
+        return (int) $licence->seats_paid !== $term->seats
+            || $licence->current_period_starts_at?->equalTo($startsAt) !== true
+            || $licence->current_period_ends_at?->equalTo($term->endsAt) !== true;
     }
 
     /**
@@ -363,6 +369,7 @@ class OrganizationLicenceLedger
     private function uncoveredPeriod(OrganizationSubscription $licence, Collection $entries): ?OrganizationLicenceEntry
     {
         $endsAt = $licence->current_period_ends_at;
+        $begins = $licence->current_period_starts_at;
 
         if (! $licence->grantsAccess() || $endsAt === null) {
             return null;
@@ -371,14 +378,15 @@ class OrganizationLicenceLedger
         $coveredUntil = $entries
             ->where('kind', OrganizationLicenceEntry::KIND_PERIOD)
             ->reject(fn (OrganizationLicenceEntry $entry): bool => $entry->isLeftByRefund()
-                && $licence->current_period_starts_at?->greaterThan($entry->starts_at) === true)
+                && $begins !== null
+                && $entry->starts_at?->lessThan($begins) === true)
             ->max('ends_at');
 
         if ($coveredUntil instanceof Carbon && $endsAt->lessThanOrEqualTo($coveredUntil)) {
             return null;
         }
 
-        $startsAt = $licence->current_period_starts_at ?: $licence->starts_at ?: $licence->created_at;
+        $startsAt = $begins ?: $licence->starts_at ?: $licence->created_at;
 
         if ($coveredUntil instanceof Carbon && ($startsAt === null || $startsAt->lessThan($coveredUntil))) {
             $startsAt = $coveredUntil;

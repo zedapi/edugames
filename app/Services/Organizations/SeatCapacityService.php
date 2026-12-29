@@ -130,7 +130,7 @@ class SeatCapacityService
     }
 
     /**
-     * @return Collection<string, Collection<int, OrganizationInvite>>
+     * @return Collection<lowercase-string, Collection<int, OrganizationInvite>>
      */
     private function reservations(int $organizationId, bool $lock = false): Collection
     {
@@ -152,7 +152,7 @@ class SeatCapacityService
     }
 
     /**
-     * @return array<int, string>
+     * @return array<int, lowercase-string>
      */
     private function seatedAddresses(int $organizationId, bool $lock = false): array
     {

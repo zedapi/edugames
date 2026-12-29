@@ -126,14 +126,14 @@ class OrganizationQuoteService
             ['seats' => $addedSeats - $untilNextPeriod, 'ends_at' => $periodEndsAt],
         ], static fn (array $part): bool => $part['seats'] > 0));
 
-        $seatDays = array_map(static fn (array $part): int => $part['seats'] * $daysUntil($part['ends_at'] ?? $periodEndsAt), $seatParts);
-        $chargeMinor = intdiv(array_sum($seatDays) * $newUnitMinor, $periodDays * 100) * 100;
+        $seatDays = static fn (array $part): int => $part['seats'] * $daysUntil($part['ends_at'] ?? $periodEndsAt);
+        $chargeMinor = intdiv(array_sum(array_map($seatDays, $seatParts)) * $newUnitMinor, $periodDays * 100) * 100;
         $assignedMinor = 0;
 
         foreach ($seatParts as $index => $part) {
             $partMinor = $index === array_key_last($seatParts)
                 ? $chargeMinor - $assignedMinor
-                : intdiv($seatDays[$index] * $newUnitMinor, $periodDays);
+                : intdiv($seatDays($part) * $newUnitMinor, $periodDays);
             $assignedMinor += $partMinor;
             $seatParts[$index]['total_minor'] = $partMinor;
         }

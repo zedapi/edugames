@@ -500,6 +500,18 @@ it('reads the right of the head anew inside the act', function (string $act): vo
         ->and($request->refresh()->status)->toBe('pending');
 })->with(['suspend', 'remove', 'invite', 'approve']);
 
+it('refuses a request without the time of its last change as an outdated page', function (): void {
+    $s = lockScene();
+    $request = OrganizationJoinRequest::query()->create([
+        'organization_id' => $s['school']->id, 'user_id' => User::factory()->create()->id, 'status' => 'pending',
+    ]);
+    $request->newQuery()->whereKey($request->id)->toBase()->update(['updated_at' => null]);
+
+    expect(fn () => app(OrganizationService::class)->decideJoinRequest($request, $s['owner'], true, null))
+        ->toThrow(Illuminate\Validation\ValidationException::class, __('organization.errors.page_outdated'))
+        ->and($request->refresh()->status)->toBe('pending');
+});
+
 it('refuses the acts of a head in a school stopped meanwhile', function (string $act): void {
     $s = lockScene();
     Organization::query()->whereKey($s['school']->id)->update(['status' => 'suspended']);

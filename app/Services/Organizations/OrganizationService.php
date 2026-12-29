@@ -327,7 +327,7 @@ class OrganizationService
             abort_unless($request->status === OrganizationJoinRequest::STATUS_PENDING, 404);
 
             $isShownRequest = $version === null
-                ? $request->created_at?->equalTo($request->updated_at) === true
+                ? $request->created_at !== null && $request->updated_at?->equalTo($request->created_at) === true
                 : $request->updated_at?->getTimestamp() === $version;
 
             if (! $isShownRequest) {

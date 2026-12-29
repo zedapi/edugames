@@ -412,9 +412,11 @@ class OrganizationInvoiceService
 
     private function recordPayment(OrganizationInvoice $invoice, OrganizationSubscription $licence): ?Payment
     {
-        return $this->payments->write(
+        $organization = $invoice->organization ?: Organization::query()->find($invoice->organization_id);
+
+        return ! $organization instanceof Organization ? null : $this->payments->write(
             $licence,
-            $invoice->organization ?: Organization::query()->find($invoice->organization_id),
+            $organization,
             $this->paymentNote($invoice),
             $invoice->number.'|'.$invoice->payment_reference,
             (int) $invoice->seats,

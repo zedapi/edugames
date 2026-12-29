@@ -116,6 +116,9 @@ class OrganizationSubscription extends Model
         return $this->hasMany(OrganizationInvoice::class);
     }
 
+    /**
+     * @return HasMany<OrganizationLicenceEntry, $this>
+     */
     public function entries(): HasMany
     {
         return $this->hasMany(OrganizationLicenceEntry::class);

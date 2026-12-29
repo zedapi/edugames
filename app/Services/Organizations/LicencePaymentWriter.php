@@ -19,20 +19,20 @@ class LicencePaymentWriter
 
     public function write(
         OrganizationSubscription $licence,
-        ?Organization $organization,
+        Organization $organization,
         string $key,
         string $transactionId,
         int $seats,
         int $amountMinor,
         string $currency,
         ?Carbon $receivedAt = null,
-    ): ?Payment {
+    ): Payment {
         $existing = Payment::query()
             ->where('organization_subscription_id', $licence->getKey())
             ->where('note', $key)
             ->first();
 
-        if ($existing instanceof Payment || ! $organization instanceof Organization) {
+        if ($existing instanceof Payment) {
             return $existing;
         }
 
