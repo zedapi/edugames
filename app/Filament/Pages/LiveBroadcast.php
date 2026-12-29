@@ -164,6 +164,11 @@ class LiveBroadcast extends Page
      */
     private ?array $soundView = null;
 
+    /**
+     * @var array<string, mixed>
+     */
+    private array $replacedChoice = [];
+
     private bool $isGameAsked = false;
 
     private bool $sessionLoaded = false;
@@ -482,10 +487,12 @@ class LiveBroadcast extends Page
                             $locales = array_keys($this->localeOptions($get('source')));
 
                             if (! in_array($get('locale'), $locales, true)) {
+                                $this->replacedChoice['locale'] = $get('locale');
                                 $set('locale', $locales[0] ?? null);
                             }
 
                             if (! in_array((int) $get('minutes'), $this->durations($get('source')), true)) {
+                                $this->replacedChoice['minutes'] = $get('minutes');
                                 $set('minutes', (int) config('live.default_duration'));
                             }
                         })
@@ -508,15 +515,19 @@ class LiveBroadcast extends Page
                         ->selectablePlaceholder(false)
                         ->required(),
                 ])
-                ->action(fn (array $data) => $this->perform(
-                    'start',
-                    fn (User $actor): LiveSession => $this->broadcast()->start(
+                ->action(function (Action $action, array $data): void {
+                    $chosen = [...$data, ...$this->replacedChoice];
+                    $isStarted = $this->perform('start', fn (User $actor): LiveSession => $this->broadcast()->start(
                         $actor,
-                        (string) $data['locale'],
-                        (int) $data['minutes'],
-                        (string) ($data['source'] ?? ''),
-                    ),
-                )),
+                        (string) $chosen['locale'],
+                        (int) $chosen['minutes'],
+                        (string) ($chosen['source'] ?? ''),
+                    ));
+
+                    if (! $isStarted && $this->replacedChoice !== []) {
+                        $action->halt();
+                    }
+                }),
             Action::make('hide')
                 ->label(fn (): string => $this->words('actions.hide'))
                 ->icon(Heroicon::OutlinedEyeSlash)
@@ -1389,7 +1400,8 @@ class LiveBroadcast extends Page
     {
         return fn (Action $action): Action => $action->extraAttributes([
             'data-live-lock' => $milliseconds,
-            'x-bind:disabled' => '$store.liveConfirm?.locked',
+            'x-bind:disabled' => '$store.liveConfirm?.waiting === true || $store.liveConfirm?.locked',
+            'x-bind:data-live-waits' => '$store.liveConfirm?.waiting ? \'yes\' : null',
         ]);
     }
 
