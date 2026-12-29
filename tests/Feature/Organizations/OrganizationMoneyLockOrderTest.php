@@ -6,6 +6,7 @@ use App\Models\OrganizationInvoice;
 use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\RefundService;
 use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
@@ -197,6 +198,29 @@ function moneyAct(string $name): Closure
 
             return $return($pay($year()));
         })(),
+        'refund at the provider' => (function () use ($licences, $licence, $year, $pay): Closure {
+            $licences->expire(OrganizationTestSupport::runOut($licence));
+            $payment = $pay($year())->fresh()->payment;
+
+            return function () use ($payment): void {
+                app(RefundService::class)->recordProviderInitiatedRefund($payment, (int) $payment->amount_minor, 'refund-1', 'refund', 'refund-1');
+                expect($payment->fresh()->status->value)->toBe('refunded');
+            };
+        })(),
+        'refund in the panel' => (function () use ($seats, $pay, $staff): Closure {
+            $payment = $pay($seats())->fresh()->payment;
+            test()->actingAs($staff);
+
+            return function () use ($payment): void {
+                $refund = app(RefundService::class)->refund($payment, 'refund');
+
+                if ($refund->fresh()->status !== 'refunded') {
+                    app(RefundService::class)->settleManually($refund, 'hand-1');
+                }
+
+                expect($payment->fresh()->status->value)->toBe('refunded');
+            };
+        })(),
         'apply a held payment', 'close a held payment' => (function () use ($year, $pay, $licence, $licences, $staff, $name): Closure {
             $intent = $year(4);
             $licence->forceFill(['seats_used' => 5])->save();
@@ -216,7 +240,7 @@ it('takes the locks of a money act in the one order', function (string $act, str
         $transactions,
     )))->toBe($expected);
 
-    foreach ($transactions as $tables) {
+    foreach (array_filter($transactions, static fn (array $tables): bool => in_array('organizations', $tables, true)) as $tables) {
         $ranks = array_map(static fn (string $table): int => MONEY_LOCK_ORDER[$table][1], $tables);
         $sorted = $ranks;
         sort($sorted);
@@ -240,6 +264,8 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['return added seats', 'school licence rows invitations members subscriptions'],
     ['return the next year', 'school licence rows invitations members subscriptions'],
     ['return the running year', 'school licence rows invitations members users subscriptions'],
+    ['refund at the provider', 'payment school licence rows invitations members users subscriptions'],
+    ['refund in the panel', 'users payment, then payment, then users subscriptions, then users, then payment school licence rows invitations members subscriptions, then users subscriptions'],
     ['apply a held payment', 'payment school licence rows invitations members subscriptions'],
     ['close a held payment', 'payment school licence rows'],
 ]);

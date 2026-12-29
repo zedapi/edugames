@@ -563,7 +563,7 @@ class RefundService
         }
 
         $recorded = DB::transaction(function () use ($payment, $reportedCumulativeMinor, $externalId, $reason, $key): ?PaymentTransaction {
-            $this->lockAccount($payment);
+            $this->lockAccountToSettle($payment);
             $paymentQuery = Payment::query()
                 ->with(['provider', 'user', 'plan', 'intent'])
                 ->whereKey($payment->getKey());
@@ -1126,7 +1126,7 @@ class RefundService
         $actor ??= Auth::user();
 
         $settled = DB::transaction(function () use ($actor, $refund, $result): PaymentTransaction {
-            $this->lockAccount($refund->payment ?? Payment::query()->findOrFail($refund->payment_id));
+            $this->lockAccountToSettle($refund->payment ?? Payment::query()->findOrFail($refund->payment_id));
             // `payments` before `payment_transactions` on every refund path: the provider
             // recorder takes them in that order, so the reverse here is a deadlock seam.
             $paymentQuery = Payment::query()
@@ -1482,6 +1482,15 @@ class RefundService
         $userQuery = User::query()->whereKey($payment->user_id);
         $userQuery->getQuery()->lockForUpdate();
         $userQuery->first();
+    }
+
+    // Settling a school's refund takes the school, and no person may be locked before it. The
+    // account-wide rules were read under `lockAccount()` when the refund was claimed.
+    private function lockAccountToSettle(Payment $payment): void
+    {
+        if ($payment->organization_subscription_id === null) {
+            $this->lockAccount($payment);
+        }
     }
 
     private function closeSettledRequest(Payment $payment): void
