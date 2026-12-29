@@ -434,7 +434,7 @@ test('a card still held when the time is over is not placed', async ({ page }) =
     await expect(windowOf(page)).toContainText('0 / 8');
 });
 
-test('three wrong moves take three hearts and end the round, a card without its picture costs none', async ({ page }) => {
+test('three wrong moves take three hearts and end the round', async ({ page }) => {
     await ready(page, 2, { rules: { hearts: 3 } });
     await expect(pill(page, 'hearts')).toHaveText('3');
 
@@ -461,6 +461,16 @@ test('the clock stands still while settings, the list or a hidden page is over t
     await page.clock.runFor(5000);
     await expect(pill(page, 'time')).toHaveText(before);
     await page.locator('[data-modal-cancel]:visible').click();
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.runFor(5000);
+    await expect(pill(page, 'time')).toHaveText(before);
+    await page.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
     await page.clock.runFor(3000);
     await expect(pill(page, 'time')).not.toHaveText(before);
 });

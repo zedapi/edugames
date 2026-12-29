@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
+import { openGame } from './support/game-pages.mjs';
 import { board, frames, middle, openBoard, playAll, press, rects, seenRects, sized, start, stubCheck, top, topId, trays } from './support/grouping-page.mjs';
 import { BUILD_DIR } from './support/play-page.mjs';
 
@@ -126,10 +127,10 @@ test('while a card is held only its own transform is written', async ({ page }) 
     await page.mouse.up();
 });
 
-test('a held card follows smoothly on a processor six times slower', async ({ page }) => {
-    test.setTimeout(60000);
-    await page.setViewportSize({ width: 1280, height: 640 });
-    await openBoard(page, sized(4, 14));
+test('a held card follows smoothly over the moving ground on a processor six times slower', async ({ page }) => {
+    test.setTimeout(150000);
+    await openGame(page, { game: 'grouping', size: [1280, 640], answer: { '/plays': { ok: true } } });
+    await expect(page.locator('canvas').first()).toBeAttached();
     await start(page);
     await page.waitForTimeout(600);
 
@@ -140,14 +141,15 @@ test('a held card follows smoothly on a processor six times slower', async ({ pa
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.evaluate(() => {
-        window.work = [];
         window.long = [];
         new PerformanceObserver((list) => window.long.push(...list.getEntries().map(({ duration }) => duration))).observe({ type: 'longtask' });
         window.beats = [];
+
         const beat = (at) => {
             window.beats.push(at);
             window.beating = requestAnimationFrame(beat);
         };
+
         window.beating = requestAnimationFrame(beat);
     });
 
@@ -202,6 +204,7 @@ test('the next card can be taken within 60 ms after the last one left', async ({
         return found;
     });
 
+    test.info().annotations.push({ type: 'next card', description: waits.map((wait) => wait.toFixed(1)).join(', ') });
     expect(Math.max(...waits)).toBeLessThanOrEqual(60);
 });
 
