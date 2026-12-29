@@ -240,7 +240,7 @@ function loadGameServer(options = {}) {
       data: {
         session: {
           uid,
-          gid: uid > 0 ? "" : String(identity.gid || "guest-" + socketSeq),
+          gid: String(identity.gid || (uid > 0 ? "" : "guest-" + socketSeq)),
           sid,
           username: String(identity.username || "Player"),
           role: uid > 0 ? "user" : "guest",
