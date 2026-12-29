@@ -67,7 +67,9 @@ class TeamCheckoutController extends Controller
     public function index(Request $request, CheckoutService $checkout): View|RedirectResponse|JsonResponse
     {
         $plan = $this->requireTeamPlan();
-        $selection = (array) $request->session()->get(self::SESSION_KEY, []);
+        // The billing page names the school and pays for the number planned there, so an older
+        // choice made on the pricing page does not follow it.
+        $selection = $request->has('organization') ? [] : (array) $request->session()->get(self::SESSION_KEY, []);
         $channel = (string) ($selection['channel'] ?? OrganizationQuoteService::CHANNEL_CARD);
 
         if ($channel === OrganizationQuoteService::CHANNEL_INVOICE && ! $this->invoiceAvailability->isOpen()) {
@@ -82,14 +84,13 @@ class TeamCheckoutController extends Controller
         // school and answered with an unexplained 403.
         $existing = $this->schools->forPage($request);
 
-        // A renewal defaults to the number planned for the next period, or to what the
-        // school already holds, and never to fewer places than are used today.
+        // A renewal takes the number planned for the next period, or what the school already
+        // holds: fewer places are planned on the billing page, not picked on the pricing one.
         $licence = $existing?->currentLicence();
-        $default = $licence === null
-            ? (int) $plan->seat_min
-            : min($this->quotes->maxOnlineSeats($plan), max($this->capacity->numbers($licence)['used'], (int) ($licence->seats_next ?? $licence->seats_paid)));
-
-        $seats = max((int) $plan->seat_min, (int) ($selection['seats'] ?? $default));
+        $running = $licence?->isUsable() === true;
+        $default = $licence === null ? (int) $plan->seat_min : $this->licences->seatsForNextPeriod($licence, $plan);
+        $chosen = (int) ($selection['seats'] ?? $default);
+        $seats = max((int) $plan->seat_min, $running ? max($chosen, $default) : $chosen);
 
         $quote = $this->quotes->quote($plan, $seats, $channel);
 
@@ -105,8 +106,9 @@ class TeamCheckoutController extends Controller
             'providerOptions' => $checkout->licenceProviderOptions(),
             'defaultProvider' => $checkout->defaultLicenceProvider(),
             'purchaseRefusal' => $refusal?->translatedMessage(),
-            'purchaseUnderReview' => $refusal?->reason === SeatConflictException::PAYMENT_UNDER_REVIEW,
-            'nextPeriodStartsAt' => $licence?->isUsable() === true ? $licence->current_period_ends_at : null,
+            'enquiryHelps' => ! in_array($refusal?->reason, [SeatConflictException::PAYMENT_UNDER_REVIEW, SeatConflictException::NEXT_YEAR_PAID], true),
+            'nextPeriodStartsAt' => $running ? $licence->current_period_ends_at : null,
+            'raisedFrom' => $running && $chosen < $seats ? $chosen : null,
             'referenceCountryIds' => $this->referenceCountryIds(),
         ]);
     }

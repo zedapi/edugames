@@ -50,7 +50,7 @@
         @endif
 
         @if ($errors->any())
-            <div class="mb-5 flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
+            <div role="alert" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" class="mb-5 flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500/40 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
                 <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <ul class="min-w-0 space-y-1">
                     @foreach ($errors->all() as $message)

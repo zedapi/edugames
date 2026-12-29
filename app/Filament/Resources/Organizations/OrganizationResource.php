@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Organizations;
 
+use Livewire\Component;
 use App\Services\Organizations\OrganizationService;
 use Illuminate\Validation\ValidationException;
 use Filament\Schemas\Components\Section;
@@ -113,7 +114,8 @@ class OrganizationResource extends Resource
                 TextColumn::make('status')
                     ->label(AdminIcon::label('heroicon-o-flag', __('admin.fields.status')))
                     ->badge()
-                    ->color(fn (?string $state): string => $state === 'suspended' ? 'warning' : 'success'),
+                    ->formatStateUsing(fn (?string $state): string => self::statusLabel($state))
+                    ->color(fn (?string $state): string => self::statusColor($state)),
                 TextColumn::make('created_at')
                     ->label(AdminIcon::label('heroicon-o-calendar', __('admin.fields.created_at')))
                     ->dateTime('d.m.Y H:i')
@@ -203,7 +205,7 @@ class OrganizationResource extends Resource
             ])
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
             ->visible(fn (Organization $record): bool => ! $record->isClosed())
-            ->action(function (Organization $record, array $data, Action $action): void {
+            ->action(function (Organization $record, array $data, Action $action, Component $livewire): void {
                 $admin = Auth::user();
                 $plan = Plan::query()->find($data['plan_id']);
 
@@ -237,6 +239,8 @@ class OrganizationResource extends Resource
 
                     return;
                 }
+
+                $livewire->dispatch(ViewOrganization::LICENCE_CHANGED);
 
                 $repeated
                     ? Notification::make()->warning()->title(__('admin.organizations.licence_already_granted'))->send()
@@ -277,14 +281,14 @@ class OrganizationResource extends Resource
                     ->required()
                     ->live()
                     ->native(false),
-                ...self::receivedMoneyFields(function (Organization $record, Get $get): ?int {
+                ...self::receivedMoneyFields(required: true, priceMinor: function (Organization $record, Get $get): ?int {
                     $entry = app(OrganizationLicenceService::class)->entriesWithoutPayment($record)
                         ->first(fn (OrganizationLicenceEntry $entry): bool => (int) $entry->getKey() === (int) $get('entry_id'));
 
                     return $entry?->priceMinor($entry->licence?->plan?->duration_months);
                 }),
             ])
-            ->action(function (Organization $record, array $data, Action $action): void {
+            ->action(function (Organization $record, array $data, Action $action, Component $livewire): void {
                 $admin = Auth::user();
 
                 if (! $admin instanceof User) {
@@ -307,6 +311,8 @@ class OrganizationResource extends Resource
                     return;
                 }
 
+                $livewire->dispatch(ViewOrganization::LICENCE_CHANGED);
+
                 $payment === null
                     ? Notification::make()->warning()->title(__('admin.organizations.payment_already_entered'))->send()
                     : Notification::make()->success()->title(__('admin.organizations.payment_entered'))->send();
@@ -317,7 +323,7 @@ class OrganizationResource extends Resource
      * @param  Closure(mixed...): (int|null)  $priceMinor
      * @return array<int, Section>
      */
-    private static function receivedMoneyFields(Closure $priceMinor): array
+    private static function receivedMoneyFields(Closure $priceMinor, bool $required = false): array
     {
         return [
             Section::make(__('admin.organizations.received_heading'))
@@ -327,7 +333,9 @@ class OrganizationResource extends Resource
                         ->label(__('admin.organizations.received_sum'))
                         ->suffix(__('pricing.currency_label'))
                         ->numeric()
-                        ->minValue(0)
+                        ->minValue($required ? 1 : 0)
+                        ->required($required)
+                        ->validationMessages(['required' => __('admin.organizations.received_sum_missing')])
                         ->step('1')
                         ->live(onBlur: true)
                         ->helperText(function (TextInput $component) use ($priceMinor): string {
@@ -345,6 +353,7 @@ class OrganizationResource extends Resource
                         ])
                         ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0)
                         ->required()
+                        ->validationMessages(['required' => __('admin.organizations.received_via_missing')])
                         ->live()
                         ->native(false),
                     DatePicker::make('received_on')
@@ -353,6 +362,7 @@ class OrganizationResource extends Resource
                         ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0)
                         ->maxDate(fn (): string => now(ReceivedMoney::TIMEZONE)->toDateString())
                         ->required()
+                        ->validationMessages(['required' => __('admin.organizations.received_day_missing')])
                         ->native(false),
                     TextInput::make('received_reference')
                         ->label(__('admin.organizations.received_reference'))
@@ -395,6 +405,24 @@ class OrganizationResource extends Resource
             ->body((string) collect($exception->errors())->flatten()->first())
             ->send();
         $action->halt();
+    }
+
+    public static function statusLabel(?string $status): string
+    {
+        return __('admin.organizations.status_'.match ($status) {
+            'suspended' => 'suspended',
+            Organization::STATUS_CLOSED => 'closed',
+            default => 'active',
+        });
+    }
+
+    public static function statusColor(?string $status): string
+    {
+        return match ($status) {
+            'suspended' => 'warning',
+            Organization::STATUS_CLOSED => 'gray',
+            default => 'success',
+        };
     }
 
     public static function seatsOf(OrganizationSubscription $licence): string

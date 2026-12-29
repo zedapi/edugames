@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Organizations\RelationManagers;
 
 use Illuminate\Support\Carbon;
 use App\Exceptions\Organizations\SeatConflictException;
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Models\Organization;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\User;
@@ -113,6 +114,8 @@ class LicenceReviewsRelationManager extends RelationManager
 
                     return;
                 }
+
+                $this->dispatch(ViewOrganization::LICENCE_CHANGED);
 
                 $decided
                     ? Notification::make()->success()->title(__($apply

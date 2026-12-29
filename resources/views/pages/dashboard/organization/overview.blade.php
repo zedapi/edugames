@@ -43,6 +43,10 @@
                     </div>
                 @endif
 
+                @if ($canManage)
+                    <x-organization.over-used :summary="$seatSummary" :billing-url="Localization::path('/dashboard/organization/billing').'?organization='.$organization->uuid" />
+                @endif
+
                 @if ($daysLeft !== null && $daysLeft <= 30)
                     <div class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200">
                         <x-menu.icon name="clock" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
@@ -82,6 +86,7 @@
                                 </p>
                             </div>
                         </div>
+                        <x-organization.next-period :term="$nextTerm" class="mt-3" />
                     </div>
 
                     @if ($canManage && $organization->join_code)

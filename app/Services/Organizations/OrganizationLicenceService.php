@@ -464,6 +464,34 @@ class OrganizationLicenceService
     }
 
     /**
+     * The number the form for the next period opens with.
+     */
+    public function seatsForNextPeriod(OrganizationSubscription $licence, Plan $plan): int
+    {
+        $wanted = max($this->usedSeats($licence), (int) ($licence->seats_next ?? $licence->seats_paid));
+
+        return max((int) $plan->seat_min, min($this->quotes->maxOnlineSeats($plan), $wanted));
+    }
+
+    /**
+     * The columns end with the last settled period, so a page that names one period reads
+     * the rows.
+     *
+     * @return array{running: LicenceTerm, next: LicenceTerm|null}
+     */
+    public function terms(OrganizationSubscription $licence): array
+    {
+        $entries = $this->ledger->applied($licence);
+        $running = $this->ledger->term($entries, now());
+        $nextStartsAt = $running->next?->starts_at;
+
+        return [
+            'running' => $running,
+            'next' => $nextStartsAt === null ? null : $this->ledger->term($entries, $nextStartsAt),
+        ];
+    }
+
+    /**
      * What a page asks before it offers or takes a payment for a period.
      */
     public function purchaseRefusal(?OrganizationSubscription $licence, ?int $seats = null, int $months = 12): ?SeatConflictException

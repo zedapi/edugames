@@ -41,6 +41,10 @@
         'payment_method' => 'org-payment-method',
     ];
 
+    if ($nextPeriodStartsAt !== null) {
+        $errorAnchors['seats'] = 'org-seats';
+    }
+
     foreach ($invoiceFields as [$invoiceField]) {
         $errorAnchors[$invoiceField] = 'org-'.$invoiceField;
     }
@@ -74,7 +78,9 @@
                             <h1 class="dashboard-page-title">{{ __('organization.checkout.title') }}</h1>
                         </div>
                     </div>
+                    @if ($purchaseRefusal === null)
                     <p class="dashboard-page-subtitle">{{ __('organization.checkout.organization_description') }}</p>
+                    @endif
                 </div>
             </div>
 
@@ -116,7 +122,8 @@
                 </div>
                 @endif
 
-                <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
+                @if ($purchaseRefusal === null)
+                <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-sm dark:border-gray-800 dark:bg-white/[0.03]"@if ($nextPeriodStartsAt !== null) id="org-seats" tabindex="-1"@endif>
                     <x-menu.icon name="layout-grid" class="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
                     <span class="font-semibold text-gray-900 dark:text-white">
                         {{ __('organization.checkout.summary', [
@@ -126,6 +133,7 @@
                         ]) }}
                     </span>
                 </div>
+                @endif
 
                 @if ($purchaseRefusal !== null)
                     <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200" data-purchase-refused>
@@ -134,11 +142,11 @@
                     </div>
 
                     <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        @unless ($isInvoice || $purchaseUnderReview)
+                        @if (! $isInvoice && $enquiryHelps)
                             <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
                                 {{ __('organization.pricing.invoice_enquiry') }}
                             </a>
-                        @endunless
+                        @endif
                         <a href="{{ Localization::path('/dashboard/organization/billing') }}?organization={{ $organization?->uuid }}"
                             class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:ml-auto sm:w-auto">
                             <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
@@ -148,7 +156,13 @@
                 @elseif ($nextPeriodStartsAt !== null)
                     <p class="mb-5 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300" data-next-period>
                         <x-menu.icon name="calendar" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
-                        <span class="min-w-0">{{ __('organization.checkout.next_period_note', ['date' => $nextPeriodStartsAt->format('d.m.Y')]) }}</span>
+                        <span class="min-w-0">
+                            {{ __('organization.checkout.next_period_note', ['date' => $nextPeriodStartsAt->format('d.m.Y')]) }}
+                            @if ($raisedFrom !== null)
+                                <span data-seats-raised>{{ __('organization.checkout.seats_raised', ['chosen' => $raisedFrom, 'seats' => (int) $quote['seats']]) }}</span>
+                            @endif
+                            <a href="{{ Localization::path('/dashboard/organization/billing') }}?organization={{ $organization?->uuid }}" class="font-semibold text-brand-600 underline underline-offset-2 hover:no-underline dark:text-brand-300">{{ __('organization.checkout.seats_change') }}</a>
+                        </span>
                     </p>
                 @endif
 
