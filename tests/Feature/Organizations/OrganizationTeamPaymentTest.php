@@ -455,3 +455,54 @@ it('offers the enquiry instead of a dead button when no method is available', fu
         ->assertSee(__('organization.checkout.no_provider', [], 'uz'))
         ->assertDontSee(__('organization.checkout.submit_card', [], 'uz'));
 });
+
+it('reads right for one place and for many', function (string $locale): void {
+    $texts = ['organization.console.billing.over_used', ...(in_array($locale, ['en', 'uz'], true) ? ['admin.organizations.licence_over_used'] : [])];
+
+    foreach ($texts as $key) {
+        $one = __($key, ['count' => 1], $locale);
+
+        expect($one)->toContain('1')->not->toMatch($locale === 'uz' ? '/^$/' : '/\\b1 (more )?(places|Plätze|plazas|мест)/u')
+            ->and(str_replace('1', '5', $one))->toBe(__($key, ['count' => 5], $locale));
+    }
+})->with(['en', 'uz', 'ru', 'de', 'es']);
+
+it('shows a refused purchase with the way to the payments page and no form', function (bool $underReview): void {
+    if ($underReview) {
+        $organization = heldTeamPayment()->licence->organization;
+    } else {
+        $organization = OrganizationTestSupport::organization();
+        OrganizationTestSupport::licence($organization, 6);
+        app(OrganizationLicenceService::class)->grantByAdmin($organization, OrganizationTestSupport::teamPlan(), 6, 12, User::factory()->create());
+    }
+
+    $page = $this->actingAs($organization->owner)->get('/uz/checkout/team')->assertOk()
+        ->assertSee('data-purchase-refused', false)
+        ->assertSee('/uz/dashboard/organization/billing?organization='.$organization->uuid, false)
+        ->assertSee(__('organization.checkout.open_billing', [], 'uz'))
+        ->assertDontSee('id="org-name"', false)
+        ->assertDontSee('id="org-error-summary"', false);
+
+    $enquiry = __('organization.pricing.invoice_enquiry', [], 'uz');
+    $underReview ? $page->assertDontSee($enquiry) : $page->assertSee($enquiry);
+
+    $this->actingAs($organization->owner)
+        ->get('/uz/dashboard/organization/billing?organization='.$organization->uuid)
+        ->assertOk();
+})->with(['next year paid' => false, 'under review' => true]);
+
+it('leaves out the button for more places when there is no method or no room', function (string $case): void {
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, $case === 'no room' ? 99 : 6);
+
+    if ($case === 'no method') {
+        App\Models\PaymentProvider::query()->where('code', '!=', 'paynet')->update(['is_active' => false]);
+    }
+
+    $html = (string) $this->actingAs($organization->owner)->get('/uz/dashboard/organization/billing')->assertOk()->getContent();
+    $form = Illuminate\Support\Str::before(Illuminate\Support\Str::after($html, 'for="added-seats"'), '</form>');
+
+    expect(str_contains($form, 'type="submit"'))->toBe($case === 'open')
+        ->and(str_contains($form, 'id="seat-payment-method"'))->toBe($case !== 'no method')
+        ->and(str_contains($form, e(__('organization.checkout.no_provider', [], 'uz'))))->toBe($case === 'no method');
+})->with(['open', 'no method', 'no room']);

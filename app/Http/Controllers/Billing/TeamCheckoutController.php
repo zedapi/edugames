@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Billing;
 
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\StoreTeamInvoiceRequest;
 use App\Http\Requests\Organizations\StoreTeamPurchaseRequest;
@@ -92,6 +93,8 @@ class TeamCheckoutController extends Controller
 
         $quote = $this->quotes->quote($plan, $seats, $channel);
 
+        $refusal = $this->licences->purchaseRefusal($existing?->latestLicence(), null, (int) $plan->duration_months);
+
         return view('pages.billing.team-checkout', [
             'title' => __('organization.checkout.title'),
             'plan' => $plan,
@@ -101,9 +104,8 @@ class TeamCheckoutController extends Controller
             'organizationTypes' => (array) config('organizations.types', []),
             'providerOptions' => $checkout->licenceProviderOptions(),
             'defaultProvider' => $checkout->defaultLicenceProvider(),
-            'purchaseRefusal' => $this->licences
-                ->purchaseRefusal($existing?->latestLicence(), null, (int) $plan->duration_months)
-                ?->translatedMessage(),
+            'purchaseRefusal' => $refusal?->translatedMessage(),
+            'purchaseUnderReview' => $refusal?->reason === SeatConflictException::PAYMENT_UNDER_REVIEW,
             'nextPeriodStartsAt' => $licence?->isUsable() === true ? $licence->current_period_ends_at : null,
             'referenceCountryIds' => $this->referenceCountryIds(),
         ]);

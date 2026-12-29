@@ -56,9 +56,12 @@
                             @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
                             class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white" />
 
+                        @if ($providerOptions === [])
+                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('organization.checkout.no_provider') }}</p>
+                        @else
                         <label for="seat-payment-method" class="mb-1.5 mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.checkout.provider') }}<span class="text-error-500">*</span></label>
                         <select id="seat-payment-method" name="payment_method" required
-                            @if ($seatHeadroom < 1 || $seatsAwaitReview || $providerOptions === []) disabled @endif
+                            @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
                             @error('payment_method') aria-invalid="true" aria-describedby="seat-payment-method-error" @enderror
                             class="h-11 w-full rounded-xl border bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:bg-white/[0.03] dark:text-white @error('payment_method') border-error-300 dark:border-error-500/50 @else border-gray-300 dark:border-gray-700 @enderror">
                             @foreach ($providerOptions as $code => $provider)
@@ -72,6 +75,7 @@
                                 <span>{{ $message }}</span>
                             </p>
                         @enderror
+                        @endif
 
                         @error('seats')
                             <p aria-live="polite" class="mt-2 flex items-start gap-1.5 text-xs text-error-600 dark:text-error-400">
@@ -80,7 +84,7 @@
                             </p>
                         @enderror
 
-                        @unless ($seatsAwaitReview)
+                        @unless ($seatsAwaitReview || $seatHeadroom < 1 || $providerOptions === [])
                             <button type="submit" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
                                 <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('organization.console.billing.add_seats') }}
