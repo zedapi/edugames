@@ -5699,16 +5699,87 @@ io.on("connection", function (socket) {
     }
   }
 
+  function sitDown(room, payload, scope, reply) {
+    if (kickedFrom(room, session, identityId)) {
+      reply(refusal("kicked"));
+      return false;
+    }
+    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
+    if (blocked) {
+      reply(blocked);
+      return false;
+    }
+
+    var guest = room.players.guest;
+    var shouldEmitGuestJoined =
+      !guest.identityId || guest.identityId !== identityId;
+    if (
+      (room.status === "active" || room.status === "paused") &&
+      guest.identityId &&
+      (guest.identityId !== identityId || guest.left)
+    ) {
+      reply(refusal("match_in_progress"));
+      return false;
+    }
+    if (guest.identityId && guest.identityId !== identityId) {
+      reply(refusal("room_full"));
+      return false;
+    }
+
+    var named = readPlayerName(payload && payload.teamName);
+    if (named.refusal) {
+      reply(refusal(named.refusal));
+      return false;
+    }
+    var readyWanted = true;
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
+      readyWanted = !!payload.ready;
+    }
+
+    if (isRoomPublic(room) && !session.authenticated) {
+      reply(refusal("sign_in_required"));
+      return false;
+    }
+
+    if (holdsHostSeat(room, session)) {
+      reply(refusal("same_account"));
+      return false;
+    }
+
+    leaveOtherRooms(socket, identityId, room);
+    delistRoom(room);
+
+    guest.name = named.name;
+    guest.userId = toInt(session.uid, 0, 0);
+    if (!room.guestJoinedAt) {
+      room.guestJoinedAt = Date.now();
+    }
+    guest.ready = readyWanted;
+    guest.voiceEnabled = false;
+
+    attachSocketToRoomSide(socket, room, "guest", identityId);
+    renewWait(room);
+    updateWaitingStatus(room);
+    room.lastActivityAt = Date.now();
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError(scope, err);
+    });
+    emitRoomState(room);
+    emitVoicePresence(room);
+    if (shouldEmitGuestJoined) {
+      emitRoomEvent(room.code, "room:guest:joined", {
+        code: room.code,
+        guestName: guest.name,
+        joinedAt: Date.now(),
+      });
+    }
+    return true;
+  }
+
   on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
     var code = sanitizeRoomCode(payload && payload.code);
-    var named = readPlayerName(payload && payload.teamName);
-    if (named.refusal) {
-      reply(refusal(named.refusal));
-      return;
-    }
-
     if (!code || code.length !== 6) {
       reply(refusal("room_code_invalid"));
       return;
@@ -5725,78 +5796,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    if (kickedFrom(room, session, identityId)) {
-      reply(refusal("kicked"));
-      return;
-    }
-
-    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
-    if (blocked) {
-      reply(blocked);
-      return;
-    }
-
-    var guest = room.players.guest;
-    var shouldEmitGuestJoined =
-      !guest.identityId || guest.identityId !== identityId;
-    if (
-      (room.status === "active" || room.status === "paused") &&
-      guest.identityId &&
-      (guest.identityId !== identityId || guest.left)
-    ) {
-      reply(refusal("match_in_progress"));
-      return;
-    }
-
-    if (guest.identityId && guest.identityId !== identityId) {
-      reply(refusal("room_full"));
-      return;
-    }
-
-    if (isRoomPublic(room) && !session.authenticated) {
-      reply(refusal("sign_in_required"));
-      return;
-    }
-
-    if (holdsHostSeat(room, session)) {
-      reply(refusal("same_account"));
-      return;
-    }
-
-    // Before the ack: the window in which two clients both see a room that is
-    // already filled closes at the earliest point the join is certain.
-    leaveOtherRooms(socket, identityId, room);
-    delistRoom(room);
-
-    guest.name = named.name;
-    guest.userId = toInt(session.uid, 0, 0);
-    if (!room.guestJoinedAt) {
-      room.guestJoinedAt = Date.now();
-    }
-    var readyWanted = true;
-    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
-      readyWanted = !!payload.ready;
-    }
-    guest.ready = readyWanted;
-    guest.voiceEnabled = false;
-
-    attachSocketToRoomSide(socket, room, "guest", identityId);
-    renewWait(room);
-    updateWaitingStatus(room);
-    room.lastActivityAt = Date.now();
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-joined", err);
-    });
-    emitRoomState(room);
-    emitVoicePresence(room);
-    if (shouldEmitGuestJoined) {
-      emitRoomEvent(room.code, "room:guest:joined", {
-        code: room.code,
-        guestName: guest.name,
-        joinedAt: Date.now(),
-      });
-    }
-
+    if (!sitDown(room, payload, "persist-room-joined", reply)) return;
     reply({
       ok: true,
       code: room.code,
@@ -5827,79 +5827,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    if (kickedFrom(room, session, identityId)) {
-      reply(refusal("kicked"));
-      return;
-    }
-    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
-    if (blocked) {
-      reply(blocked);
-      return;
-    }
-
-    var guest = room.players.guest;
-    var shouldEmitGuestJoined =
-      !guest.identityId || guest.identityId !== identityId;
-    if (
-      (room.status === "active" || room.status === "paused") &&
-      guest.identityId &&
-      (guest.identityId !== identityId || guest.left)
-    ) {
-      reply(refusal("match_in_progress"));
-      return;
-    }
-    if (guest.identityId && guest.identityId !== identityId) {
-      reply(refusal("room_full"));
-      return;
-    }
-
-    var named = readPlayerName(payload && payload.teamName);
-    if (named.refusal) {
-      reply(refusal(named.refusal));
-      return;
-    }
-    var readyWanted = true;
-    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
-      readyWanted = !!payload.ready;
-    }
-
-    if (isRoomPublic(room) && !session.authenticated) {
-      reply(refusal("sign_in_required"));
-      return;
-    }
-
-    if (holdsHostSeat(room, session)) {
-      reply(refusal("same_account"));
-      return;
-    }
-
-    leaveOtherRooms(socket, identityId, room);
-    delistRoom(room);
-
-    guest.name = named.name;
-    guest.userId = toInt(session.uid, 0, 0);
-    if (!room.guestJoinedAt) {
-      room.guestJoinedAt = Date.now();
-    }
-    guest.ready = readyWanted;
-    guest.voiceEnabled = false;
-
-    attachSocketToRoomSide(socket, room, "guest", identityId);
-    renewWait(room);
-    updateWaitingStatus(room);
-    room.lastActivityAt = Date.now();
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-invite-joined", err);
-    });
-    emitRoomState(room);
-    emitVoicePresence(room);
-    if (shouldEmitGuestJoined) {
-      emitRoomEvent(room.code, "room:guest:joined", {
-        code: room.code,
-        guestName: guest.name,
-        joinedAt: Date.now(),
-      });
-    }
+    if (!sitDown(room, payload, "persist-room-invite-joined", reply)) return;
     markInviteTokenUsed(token, identityId);
 
     reply({

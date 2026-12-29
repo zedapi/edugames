@@ -193,3 +193,14 @@ test("SR-13: the events nobody sends are gone", withServer(async (harness) => {
   const events = harness.connect({ uid: 7 }).events();
   for (const name of ["room:ready", "room:close", "watch:resolve"]) assert.equal(events.includes(name), false, name);
 }));
+
+test("SR-14: joining by code refuses in the order of joining by link", withServer(async (harness) => {
+  const match = await openMatch(harness);
+  const { token } = await match.clients.host.call("room:invite:create", {});
+  await match.join();
+  const third = harness.connect({ uid: 12 });
+  assert.equal(await codeOf(third, "room:join", { code: match.code, teamName: "x" }), "room_full");
+  assert.equal(await codeOf(third, "room:joinByInvite", { token, teamName: "x" }), "room_full");
+  assert.equal(await codeOf(third, "room:join", { code: "000000", teamName: "x" }), "room_not_found");
+  assert.equal(await codeOf(third, "room:join", { code: "ab", teamName: "x" }), "room_code_invalid");
+}));
