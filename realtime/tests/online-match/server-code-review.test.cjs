@@ -60,6 +60,19 @@ test("SEC-14: a viewer it admitted comes back into the finished room and the rem
   assert.equal(match.state().spectatorCount, 2);
 }));
 
+test("SEC-14/REG-08: a viewer without an account who signs in after the end keeps the place", withServer(async (harness) => {
+  const match = await started(harness);
+  const token = await linkOf(match);
+  for (const gid of ["early", "later"]) assert.equal((await watch(harness, { gid }, token)).ok, true);
+  await finishedByLeaving(harness, match);
+
+  const finished = await watch(harness, { uid: 11, gid: "early" }, token);
+  assert.deepEqual([finished.ok, finished.state?.status], [true, "finished"]);
+  await rematch(harness, match);
+  const active = await watch(harness, { uid: 12, gid: "later" }, token);
+  assert.deepEqual([active.ok, active.state?.status], [true, "active"]);
+}));
+
 test("SEC-14: every way a match ends closes its link", withServer(async (harness) => {
   const endings = {
     time: async (match) => {
