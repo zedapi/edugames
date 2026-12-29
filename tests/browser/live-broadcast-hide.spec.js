@@ -1041,6 +1041,65 @@ test.describe('dialogs in both engines', TURN, () => {
         hasSwitches = false;
         await context.close();
     });
+
+    test('an Enter held on the start through a refusal does not start what the refusal has put in the form', async ({ page }) => {
+        const { dialog, start, minutes } = await startForm(page);
+        const refusal = page.getByText("Efir vaqtini ro'yxatdan tanlang.");
+
+        await minutes.selectOption('60');
+        await page.route(UPDATES, (route) => route.abort());
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(dialog.getByRole('alert')).toContainText("aloqa yo'q", { timeout: 8000 });
+        await expect(start).toBeEnabled();
+        await page.unrouteAll({ behavior: 'wait' });
+        await start.focus();
+
+        let after = 0;
+        for (let presses = 0; presses < 200 && after < 14; presses += 1) {
+            await page.keyboard.down('Enter');
+            await page.waitForTimeout(50);
+            if (await refusal.isVisible()) after += 1;
+        }
+        await page.keyboard.up('Enter');
+
+        await expect(refusal).toBeVisible();
+        await expect(minutes).toHaveValue('30');
+        await expect(start).toBeFocused();
+        expect(started()).toBe(false);
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        expect(started()).toEqual({ source: 'show', locale: 'uz', minutes: 30 });
+        hasSwitches = false;
+    });
+
+    for (const name of [SHOW, END]) {
+        test(`the focus stays in the question of "${name}" while its answer is awaited`, async ({ page }) => {
+            const dialog = page.locator('.fi-modal.fi-modal-open');
+            const confirm = dialog.getByRole('button', { name, exact: true });
+
+            changeSession("source='demo', hidden=0, shown='game'");
+            await openPage(page, HIDE);
+            if (name === SHOW) {
+                await page.getByRole('button', { name: HIDE }).click();
+                await expect(page.locator('#live-state-heading, #live-show-state').first()).toBeFocused();
+            }
+            await page.getByRole('button', { name, exact: true }).press('Enter');
+            await expect(confirm).toBeEnabled();
+            await page.route(UPDATES, async (route) => {
+                await page.waitForTimeout(LATE_MS * 5);
+                await route.abort();
+            });
+            await confirm.press('Enter');
+            await expect(confirm).toBeDisabled();
+            await page.waitForTimeout(LATE_MS);
+            expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+
+            await expect(confirm).toBeEnabled();
+            await expect(confirm).toBeFocused();
+            changeSession("source='demo', hidden=0, shown='game'");
+        });
+    }
 });
 
 const startForm = async (page) => {
