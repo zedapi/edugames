@@ -10,7 +10,9 @@
 
 @section('content')
     @include('partials.game-projection-note')
-    @php($setUrl = route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]))
+    @php
+        $setUrl = route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]);
+    @endphp
     <div
         id="groupingGame"
         class="grouping-game"
