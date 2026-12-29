@@ -1,6 +1,4 @@
 import { motionAllowed } from './motion.js';
-import './style.css';
-
 const config = typeof window === 'undefined' ? undefined : window.__GAME_BG__;
 
 if (config?.scenes && config.scope === 'page') {

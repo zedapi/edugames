@@ -16,6 +16,14 @@
     height: 100%;
 }
 
+html[data-game-bg-active] :fullscreen:has(> .game-scene:not([hidden])) {
+    background-image: var(--game-bg-image);
+}
+
+html[data-game-bg-active] :-webkit-full-screen:has(> .game-scene:not([hidden])) {
+    background-image: var(--game-bg-image);
+}
+
 :fullscreen:not(html) > .game-scene::after {
     content: "";
     position: absolute;

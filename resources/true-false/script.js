@@ -493,7 +493,13 @@
                     questionCard.style.rotate = `${deltaX / 40}deg`;
                 }
 
-                this.aim(Math.abs(deltaX) > SWIPE_AIM ? deltaX > 0 : null);
+                this.aim(Math.abs(this.swipe()) > SWIPE_AIM ? deltaX > 0 : null);
+            }
+
+            swipe() {
+                const deltaX = this.dragCurrentX - this.dragStartX;
+
+                return Math.abs(deltaX) > Math.abs(this.dragCurrentY - this.dragStartY) ? deltaX : 0;
             }
 
             aim(choice) {
@@ -511,7 +517,7 @@
                 if (!this.isDragging || this.isProcessing) return;
 
                 this.isDragging = false;
-                const deltaX = this.dragCurrentX - this.dragStartX;
+                const deltaX = this.swipe();
                 const questionCard = document.getElementById("questionCard");
 
                 if (questionCard) {

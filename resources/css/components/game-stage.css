@@ -3,27 +3,64 @@
 }
 
 .free-game-app:has(.game-stage) {
-    --stage-veil: 255, 255, 255;
-    --stage-veil-near: 0.95;
-    --stage-veil-mid: 0.9;
-    --stage-veil-far: 0.72;
     --stage-corner-w: 72px;
     --stage-corner-h: 76px;
 }
 
-.dark .free-game-app:has(.game-stage) {
-    --stage-veil: 16, 24, 40;
-    --stage-veil-mid: 0.92;
-    --stage-veil-far: 0.82;
+.free-game-app {
+    --stage-card: #fff;
 }
 
-html[data-game-bg-active] .free-game-shell:has(.game-stage) {
-    background: radial-gradient(
-        ellipse at center,
-        rgba(var(--stage-veil), var(--stage-veil-near)) 0%,
-        rgba(var(--stage-veil), var(--stage-veil-mid)) 55%,
-        rgba(var(--stage-veil), var(--stage-veil-far)) 100%
-    );
+.dark .free-game-app {
+    --stage-card: #121c33;
+}
+
+html[data-game-bg-active] .free-game-app:has(.game-stage) .game-stage {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    align-self: stretch;
+    width: min(100% - 16px, 100dvh + 22rem);
+    height: auto;
+    margin: 4px auto;
+    border-radius: 24px;
+    background: var(--stage-card);
+    box-shadow: var(--shadow-float);
+}
+
+html[data-game-bg-active] .free-game-app .match-stage {
+    position: relative;
+    isolation: isolate;
+}
+
+html[data-game-bg-active] .free-game-app .match-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0 8px;
+    z-index: -1;
+    border-radius: 24px;
+    background: var(--stage-card);
+    box-shadow: var(--shadow-float);
+    pointer-events: none;
+}
+
+html[data-game-bg-active] .free-game-app ~ .free-game-about {
+    background: var(--stage-card);
+}
+
+@media (min-width: 1024px) {
+    html[data-game-bg-active] .free-game-app:has(.game-stage) .game-stage {
+        width: min(90%, 100dvh + 22rem);
+    }
+
+    html[data-game-bg-active] .free-game-app .match-stage {
+        flex: 0 0 auto;
+        width: 90%;
+        margin-inline: auto;
+    }
+
+    html[data-game-bg-active] .free-game-app .match-stage::before {
+        inset: 0;
+    }
 }
 
 .free-game-app:not([data-screen="settings"]) .free-game-shell:has(.game-stage) {
@@ -402,5 +439,27 @@ html[data-game-bg-active] .free-game-shell:has(.game-stage) {
 @media (prefers-reduced-motion: reduce) {
     .game-line--board .game-line__fill[data-flow="down"] {
         transition: none;
+    }
+}
+
+html[data-game-bg-active] .free-game-app .game-stage .board-play {
+    --board-pad-x: max(6px, clamp(14px, 3cqw, 48px) - 8px);
+    --board-pad-top: max(4px, clamp(4px, 1cqh, 12px) - 4px);
+    --board-pad-bottom: calc(clamp(10px, 2cqh, 20px) - 4px);
+}
+
+@container game-stage (max-aspect-ratio: 4 / 3) {
+    html[data-game-bg-active] .free-game-app .game-stage .board-play {
+        --board-pad-bottom: calc(var(--stage-corner-h) - 4px);
+    }
+}
+
+@media (min-aspect-ratio: 3 / 2) and (max-height: 480px) {
+    html[data-game-bg-active] .free-game-app .game-stage .board-play {
+        --board-pad-x: 8px;
+        --board-pad-top: 4px;
+        --board-pad-bottom: 4px;
+        --board-side: calc(100cqh - 8px);
+        padding-inline-start: calc(var(--stage-corner-w) - 8px);
     }
 }

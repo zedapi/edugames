@@ -13306,3 +13306,129 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-status="finis
     width: 100%;
   }
 }
+
+.online-quiz-app[data-room-scene]::before,
+.online-quiz-app[data-room-scene]::after,
+.oq-join-page-main:has([data-room-scene])::before,
+.oq-join-page-main:has([data-room-scene])::after {
+  display: none;
+}
+
+.oq-join-page-main:has([data-room-scene]) {
+  background: none;
+}
+
+body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] :is(.oq-waiting-title, .oq-waiting-note, .oq-waiting-empty, .oq-distribution-card__body, .oq-result-screen__body, #oqPlayerHint:not(.hidden)) {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.35em 0.8em;
+  border-radius: 16px;
+  background: var(--oq-room-plate) !important;
+  color: var(--oq-room-plate-ink) !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+}
+
+body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] :is(.oq-distribution-card__count, .oq-distribution-card__meta, .oq-result-screen__title, .oq-result-screen__detail, .oq-result-rank-note, .oq-result-streak-label, .oq-waiting-empty p, .oq-waiting-empty strong) {
+  color: var(--oq-room-plate-ink) !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+}
+
+body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] :is(#oqQuestionText, .oq-result-screen__body) {
+  padding: 0.35em 0.8em !important;
+  border-radius: 16px;
+}
+
+body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] #oqTimerCircleValue {
+  color: var(--oq-room-plate-ink) !important;
+}
+
+.online-quiz-app .oq-room-ground {
+  --settings-ground: var(--oq-white);
+  --settings-line: var(--color-gray-200, #e4e7ec);
+  --settings-word: var(--color-gray-900, #101828);
+  --settings-second: var(--color-gray-600, #475467);
+  --settings-control: var(--color-gray-700, #344054);
+  --settings-hover: var(--color-gray-100, #f2f4f7);
+  --settings-ring: var(--color-brand-500, #465fff);
+  --settings-tone-screen: #b4470a;
+  --settings-tone-ground: #465fff;
+  min-width: 0;
+  padding-top: 0.5rem;
+}
+
+body .online-quiz-app .oq-settings-card .oq-room-ground .game-settings__tile {
+  color: var(--settings-tone) !important;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker--inline {
+  display: block;
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch {
+  display: block;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control, 12px);
+  background: transparent;
+  box-shadow: none;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  border: 1px solid var(--settings-line);
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--color-brand-500, #465fff);
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch:focus-visible,
+.oq-settings-card .oq-room-ground .game-settings__row:focus-visible {
+  outline: 3px solid var(--settings-ring);
+  outline-offset: 2px;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check {
+  top: 4px;
+  right: 4px;
+}
+
+body .online-quiz-app .oq-settings-card .oq-room-ground .game-bg-swatch__check {
+  color: var(--oq-white) !important;
+}
+
+@media (min-width: 390px) and (max-width: 401.98px) {
+  .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 389.98px) {
+  .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatches {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

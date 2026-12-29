@@ -147,9 +147,9 @@ for (const width of [320, 360, 390]) {
             const geometry = await page.evaluate(() => {
                 const cluster = document.querySelector('.view-controls').getBoundingClientRect();
                 const banner = document.querySelector('#cookieConsentBanner .edugames-cookie-consent__card').getBoundingClientRect();
-                const board = document.querySelector('.question-card[data-index="0"]').getBoundingClientRect();
+                const board = Math.max(...[...document.querySelectorAll('.answer-btn')].map((button) => button.getBoundingClientRect().bottom));
 
-                return { clusterTop: cluster.top, clusterBottom: cluster.bottom, bannerTop: banner.top, boardBottom: board.bottom };
+                return { clusterTop: cluster.top, clusterBottom: cluster.bottom, bannerTop: banner.top, boardBottom: board };
             });
 
             expect(geometry.clusterBottom).toBeLessThanOrEqual(geometry.bannerTop);

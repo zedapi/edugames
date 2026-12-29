@@ -4,6 +4,7 @@ const SLEEP_GAP_MS = 1000;
 const MAX_MEAN_DRAW_MS = 12;
 const MIN_FRAME_RATE = 22;
 const BAD_WINDOWS_TO_STOP = 2;
+const LONG_GAPS_TO_STOP = 3;
 
 export function createPace() {
     let warmUntil = 0;
@@ -12,6 +13,7 @@ export function createPace() {
     let drawSum = 0;
     let draws = 0;
     let bad = 0;
+    let longGaps = 0;
 
     const openWindow = () => {
         elapsed = 0;
@@ -20,17 +22,24 @@ export function createPace() {
         draws = 0;
     };
 
-    const reset = (now) => {
+    const restart = (now) => {
         warmUntil = now + WARM_UP_MS;
         bad = 0;
         openWindow();
     };
 
+    const reset = (now) => {
+        longGaps = 0;
+        restart(now);
+    };
+
     const frame = (now, gapMs, drawMs) => {
         if (gapMs > SLEEP_GAP_MS) {
-            reset(now);
-            return false;
+            restart(now);
+            longGaps += 1;
+            return longGaps >= LONG_GAPS_TO_STOP;
         }
+        longGaps = 0;
         if (now < warmUntil) return false;
         elapsed += gapMs;
         frames += 1;

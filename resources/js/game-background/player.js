@@ -1,3 +1,4 @@
+import './style.css';
 import { createBrush } from './draw.js';
 import { createPace } from './pace.js';
 import { SCENES } from './scenes.js';
@@ -17,7 +18,10 @@ const picture = (url) => {
         const image = new Image();
         const done = new Promise((resolve) => {
             image.onload = () => resolve(true);
-            image.onerror = () => resolve(false);
+            image.onerror = () => {
+                pictures.delete(url);
+                resolve(false);
+            };
         });
         image.src = url;
         entry = { image, done };

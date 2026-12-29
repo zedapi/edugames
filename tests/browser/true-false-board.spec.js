@@ -302,6 +302,28 @@ test.describe('true or false: counting and cheering', () => {
         await expect.poll(checks).toBe(1);
     });
 
+    test('a drag that goes more down than sideways is no answer, one sideways is', async ({ page }) => {
+        const { requests } = await open(page, round, { size: [1366, 768] });
+        const checks = () => requests.filter(({ path }) => path.endsWith('/check')).length;
+        const box = await page.locator('#questionCard').boundingBox();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const drag = async (right, down) => {
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + right, y + down, { steps: 6 });
+            await page.mouse.up();
+        };
+
+        await page.locator('#questionCard').evaluate((card) => card.addEventListener('mouseleave', (event) => event.stopImmediatePropagation(), { capture: true }));
+        await drag(170, 190);
+        await expect(page.locator('#yesBtn')).not.toHaveClass(/is-aimed/);
+        await page.waitForTimeout(300);
+        expect(checks()).toBe(0);
+
+        await drag(200, 40);
+        await expect.poll(checks).toBe(1);
+    });
+
     test('one statement stands on the board and the next picture is asked for ahead', async ({ page }) => {
         const asked = [];
         page.on('request', (request) => asked.push(new URL(request.url()).pathname));

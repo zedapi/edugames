@@ -73,3 +73,18 @@ test('a gap of five seconds starts the warm-up again', () => {
     assert.equal(run(2020, 20, 20), false);
     assert.equal(run(2100, 20, 20), true);
 });
+
+test('a device that draws less than once a second stops the scene', () => {
+    const { run } = player();
+    assert.equal(run(2300, 1150, 900), false);
+    assert.equal(run(1150, 1150, 900), true);
+});
+
+test('two sleeps with play between them do not stop the scene', () => {
+    const { run, sleep } = player();
+    run(3000, 20, 3);
+    assert.equal(sleep(5000), false);
+    assert.equal(sleep(5000), false);
+    run(3000, 20, 3);
+    assert.equal(sleep(5000), false);
+});
