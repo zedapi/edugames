@@ -53,7 +53,7 @@ class GameBackgroundTest extends TestCase
     {
         $this->assertSame(['general', 'national'], array_keys(GameBackground::groups()));
         $this->assertSame(
-            ['plain', 'classroom', 'meadow', 'ocean', 'space', 'forest', 'tulips'],
+            ['meadow', 'ocean', 'space', 'forest', 'tulips', 'classroom', 'plain'],
             GameBackground::groups()['general'],
         );
         $this->assertSame(

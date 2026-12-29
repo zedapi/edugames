@@ -99,6 +99,7 @@ for (const [game, parts] of Object.entries(GAMES)) {
             await page.locator(parts.screen).click();
             await expect(page.locator(parts.screen)).toHaveAttribute('aria-checked', 'false');
 
+            await panel.locator('[data-settings-page]').click();
             await panel.locator('[data-game-bg-value="ocean"]').click();
             await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
             await expect(panel).toBeVisible();
@@ -109,7 +110,7 @@ for (const [game, parts] of Object.entries(GAMES)) {
             await open(page, game);
 
             for (const close of [
-                () => page.locator(`${parts.panel} [data-settings-close]`).click(),
+                () => page.locator(`${parts.panel} .game-settings__head [data-settings-close]`).click(),
                 () => page.mouse.click(1300, 400),
                 () => page.keyboard.press('Escape'),
             ]) {
@@ -127,7 +128,7 @@ for (const [game, parts] of Object.entries(GAMES)) {
             for (const [width, height] of SIZES) {
                 await page.setViewportSize({ width, height });
                 const controls = page.locator(`${parts.panel} button:visible`);
-                await expect(controls).toHaveCount(game === 'baraban' && width <= 620 ? 17 : 19);
+                await expect(controls).toHaveCount(game === 'baraban' && width <= 620 ? 3 : 5);
                 expect(await page.locator(`${parts.panel} .game-settings__label:visible`)
                     .evaluateAll((labels) => labels.filter((label) => label.scrollWidth > label.clientWidth).length)).toBe(0);
 
@@ -138,6 +139,25 @@ for (const [game, parts] of Object.entries(GAMES)) {
 
                     expect(await free(control), `${width}x${height} ${await control.getAttribute('title') ?? await control.textContent()}`).toBe(true);
                 }
+
+                await page.locator(`${parts.panel} [data-settings-page]`).click();
+
+                for (const [group, count] of [['general', 13], ['national', 12]]) {
+                    await page.locator(`${parts.panel} [data-game-bg-group="${group}"]`).click();
+                    await expect(controls).toHaveCount(count);
+                    expect(await page.locator(`${parts.panel} .game-settings__label:visible`)
+                        .evaluateAll((labels) => labels.filter((label) => label.scrollWidth > label.clientWidth).length)).toBe(0);
+
+                    for (const control of await controls.all()) {
+                        if (width === 320) {
+                            await control.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+                        }
+
+                        expect(await free(control), `${width}x${height} ${await control.getAttribute('title') ?? await control.textContent()}`).toBe(true);
+                    }
+                }
+
+                await page.locator(`${parts.panel} [data-settings-back]`).click();
             }
         });
     });

@@ -341,9 +341,11 @@ test.describe('free games: the end of a round', () => {
             await full.click();
             await expect(full).toHaveAttribute('aria-checked', 'false');
 
+            await page.locator(`#${game}-view-panel [data-settings-page]`).click();
             await ground.nth(2).click();
             await expect(ground.nth(2)).toHaveAttribute('aria-pressed', 'true');
             await expect(ground.first()).toHaveAttribute('aria-pressed', 'false');
+            await page.locator(`#${game}-view-panel [data-settings-back]`).click();
 
             await page.locator(`#${game}-leaderboard-btn`).click();
             await expect(page.locator('#leaderboard-modal')).toHaveClass(/is-open/);

@@ -224,7 +224,7 @@ test.describe('true or false: the settings card', () => {
         await open(page, { size: [1366, 768] });
 
         for (const close of [
-            () => page.locator(`${PANEL} [data-settings-close]`).click(),
+            () => page.locator(`${PANEL} .game-settings__head [data-settings-close]`).click(),
             () => page.mouse.click(683, 740),
             () => page.keyboard.press('Escape'),
         ]) {
@@ -251,6 +251,7 @@ test.describe('true or false: the settings card', () => {
         await screen.click();
         await expect(screen).toHaveAttribute('aria-checked', 'false');
 
+        await page.locator(`${PANEL} [data-settings-page]`).click();
         await page.locator(`${PANEL} [data-game-bg-value="ocean"]`).click();
         await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
     });
