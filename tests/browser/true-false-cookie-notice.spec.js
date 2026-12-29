@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 const RESOURCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../resources');
 const ORIGIN = 'https://true-false-notice-harness.test';
-const SERVED = /^\/(true-false|js\/lib|css\/components)\/[\w.-]+\.(js|css)$/;
+const SERVED = /^\/(true-false|js\/lib|js\/game-background|css\/components)\/[\w.-]+\.(js|css)$/;
 const NOTICE_GAP = 12;
 
 const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#8bc34a"/></svg>')}`;
@@ -29,9 +29,16 @@ const harness = (question, noticeHeight) => `<!doctype html>
 </head>
 <body>
 <div class="harness-topbar"></div>
-<template data-icon-template="x"><svg viewBox="0 0 24 24"><path d="M4 4l16 16"/></svg></template>
-<template data-icon-template="check"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></svg></template>
-<div class="zoom-wrapper"><main class="game-container"><div class="game-wrapper" id="cardStack"></div></main></div>
+<div class="zoom-wrapper"><main class="game-container"><div class="tf-board">
+<div class="tf-hud">
+    <div class="tf-disc tf-disc--time" id="timeDisc"><strong id="timerValue">00:00</strong></div>
+    <div class="tf-disc tf-disc--round" id="roundDisc"><strong><span id="currentRound">1</span><span class="tf-disc__of">/</span><span id="totalRounds">1</span></strong></div>
+    <div class="tf-disc tf-disc--score" id="scoreDisc"><strong id="scoreValueMini">0</strong></div>
+</div>
+<button class="answer-btn no-btn" id="noBtn" type="button" aria-label="Noto'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="answer-btn__word">Noto'g'ri</span></button>
+<div class="game-wrapper" id="cardStack" aria-live="polite"></div>
+<button class="answer-btn yes-btn" id="yesBtn" type="button" aria-label="To'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l5 5 9-10"/></svg></span><span class="answer-btn__word">To'g'ri</span></button>
+</div></main></div>
 ${noticeHeight > 0 ? '<div id="notice"></div>' : ''}
 <script>document.documentElement.style.setProperty('--app-cookie-consent-reserve', '${noticeHeight > 0 ? noticeHeight + NOTICE_GAP : 0}px');</script>
 </body></html>`;
@@ -72,7 +79,7 @@ const closeNotice = async (page) => {
 };
 
 const measure = (page) => page.evaluate(() => {
-    const bottom = (selector) => document.querySelector(selector).getBoundingClientRect().bottom;
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
     const content = document.querySelector('#questionCard .question-content');
     const wrapper = content.parentElement.getBoundingClientRect();
     const range = document.createRange();
@@ -82,11 +89,18 @@ const measure = (page) => page.evaluate(() => {
     const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight) * zoomed;
     const leading = lineHeight - range.getClientRects()[0].height;
     const box = content.classList.contains('is-scrollable') ? content.getBoundingClientRect() : wrapper;
+    const card = rect('#questionCard');
 
     return {
         zoomed,
-        card: Math.round(bottom('#questionCard')),
-        buttons: Math.max(bottom('#yesBtn'), bottom('#noBtn')),
+        card: Math.round(card.bottom),
+        buttons: Math.max(rect('#yesBtn').bottom, rect('#noBtn').bottom),
+        covered: ['#noBtn', '#yesBtn'].filter((selector) => {
+            const button = rect(selector);
+
+            return button.left < card.right - 0.5 && button.right > card.left + 0.5
+                && button.top < card.bottom - 0.5 && button.bottom > card.top + 0.5;
+        }),
         notice: document.getElementById('notice')?.getBoundingClientRect().top ?? null,
         font: window.getComputedStyle(content).fontSize,
         scrolls: content.classList.contains('is-scrollable'),
@@ -109,8 +123,9 @@ test.describe('True or false with the cookie notice open', () => {
     ]) {
         test(`the answers stay above the notice at ${width}x${height}`, async ({ page }) => {
             await openCard(page, [width, height], 'Eng katta okean? — Tinch', noticeHeight);
-            const { card, buttons, notice } = await measure(page);
+            const { card, buttons, notice, covered } = await measure(page);
 
+            expect(covered).toEqual([]);
             expect(buttons).toBeLessThan(notice);
             expect(card).toBeLessThanOrEqual(notice);
         });
@@ -129,10 +144,11 @@ test.describe('True or false with the cookie notice open', () => {
     ]) {
         test(`the words and the answers are both in sight at ${width}x${height}`, async ({ page }) => {
             await openCard(page, [width, height], SENTENCE, 52);
-            const { card, buttons, notice, lines } = await measure(page);
+            const { card, buttons, notice, lines, covered } = await measure(page);
 
             expect(lines).toBeGreaterThanOrEqual(least);
-            expect(buttons).toBeLessThanOrEqual(card);
+            expect(covered).toEqual([]);
+            expect(buttons).toBeLessThanOrEqual(notice);
             expect(card).toBeLessThanOrEqual(notice);
         });
     }
@@ -150,11 +166,12 @@ test.describe('True or false with the cookie notice open', () => {
         test(`the words and the answers are both in sight at ${width}x${height} with the board at ${zoom} %`, async ({ page }) => {
             await page.addInitScript((value) => window.localStorage.setItem('edugames:true-false:zoom', value), String(zoom));
             await openCard(page, [width, height], SENTENCE, 52);
-            const { card, buttons, notice, lines, zoomed } = await measure(page);
+            const { card, buttons, notice, lines, zoomed, covered } = await measure(page);
 
             expect(zoomed).toBe(zoom / 100);
             expect(lines).toBeGreaterThanOrEqual(least);
-            expect(buttons).toBeLessThanOrEqual(card);
+            expect(covered).toEqual([]);
+            expect(buttons).toBeLessThanOrEqual(notice);
             expect(card).toBeLessThanOrEqual(notice);
         });
     }
@@ -164,10 +181,11 @@ test.describe('True or false with the cookie notice open', () => {
             await openCard(page, [width, height], pictureQuestion("Bu jonivor qo'zichoq"), 52);
             await page.waitForFunction(() => document.querySelector('#questionCard img').complete);
             await frames(page);
-            const { card, buttons, notice, scrolls } = await measure(page);
+            const { card, buttons, notice, scrolls, covered } = await measure(page);
 
             expect(scrolls).toBe(false);
-            expect(buttons).toBeLessThanOrEqual(card);
+            expect(covered).toEqual([]);
+            expect(buttons).toBeLessThanOrEqual(notice);
             expect(card).toBeLessThanOrEqual(notice);
         });
     }
@@ -201,11 +219,11 @@ test.describe('True or false with the cookie notice open', () => {
     }
 
     test('a statement that is not cut keeps its full size', async ({ page }) => {
-        await openCard(page, [1366, 768], SENTENCE.repeat(4), 0);
+        await openCard(page, [1366, 768], SENTENCE.repeat(2), 0);
         const { cut, font, scrolls } = await measure(page);
 
         expect(scrolls).toBe(false);
         expect(cut).toBeLessThanOrEqual(0.5);
-        expect(font).toBe('44px');
+        expect(font).toBe('38px');
     });
 });

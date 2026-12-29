@@ -9,6 +9,7 @@ export const openFreeGame = async (page, { answer = {}, ...options }) => {
     await page.clock.install();
     await page.addInitScript((name) => {
         localStorage.setItem('edugames:free-games:player-name', name);
+        localStorage.setItem('edugames:game:background-motion', 'off');
     }, PLAYER);
 
     return openGame(page, {

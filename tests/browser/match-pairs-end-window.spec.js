@@ -181,17 +181,17 @@ test('match pairs offers no size where the board flows down a phone', async ({ p
     await open(page, { pairs: 3 });
     await settings(page);
 
-    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon']);
+    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveText(['Ovoz', 'To\'liq ekran', 'Qayta boshlash', 'Fon', 'Fon harakati']);
 
     await page.setViewportSize({ width: 1366, height: 768 });
-    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveCount(5);
+    await expect(page.locator(`${PANEL} .game-settings__label:visible`)).toHaveCount(6);
 });
 
 test('match pairs changes the sound, the size, the full screen and the background from the card', async ({ page }) => {
     await open(page, { pairs: 3, size: [1366, 768] });
     await settings(page);
 
-    await expect(page.locator(`${PANEL} .game-settings__label`)).toHaveText(['Ovoz', 'O\'lcham', 'To\'liq ekran', 'Qayta boshlash', 'Fon']);
+    await expect(page.locator(`${PANEL} .game-settings__label`)).toHaveText(['Ovoz', 'O\'lcham', 'To\'liq ekran', 'Qayta boshlash', 'Fon', 'Fon harakati']);
 
     const sound = page.locator('#mpSoundBtn');
     await expect(sound).toHaveAttribute('aria-checked', 'true');
@@ -211,8 +211,8 @@ test('match pairs changes the sound, the size, the full screen and the backgroun
     await screen.click();
     await expect(screen).toHaveAttribute('aria-checked', 'false');
 
-    await page.locator(`${PANEL} [data-game-bg-value="sky"]`).click();
-    await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'sky');
+    await page.locator(`${PANEL} [data-game-bg-value="ocean"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
 
     const last = page.locator('.mp-card').nth(2);
     await last.click();

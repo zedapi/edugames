@@ -37,7 +37,7 @@ test('the card opens, each row does its work and it closes', async ({ page }) =>
     const sound = page.locator('#oqSoundBtn');
     await page.locator(GEAR).click();
 
-    await expect(page.locator(`${CARD} .game-settings__label`)).toHaveText(['Ovoz', 'O\'yin sozlamalari', 'Fon']);
+    await expect(page.locator(`${CARD} .game-settings__label`)).toHaveText(['Ovoz', 'O\'yin sozlamalari', 'Fon', 'Fon harakati']);
     await expect(sound).toHaveRole('switch');
     await expect(sound).toHaveAttribute('aria-checked', 'true');
     await sound.click();
