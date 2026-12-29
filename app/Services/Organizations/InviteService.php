@@ -272,10 +272,18 @@ class InviteService
 
     public function expireStale(): int
     {
-        return OrganizationInvite::query()
+        $stale = OrganizationInvite::query()
             ->where('status', OrganizationInvite::STATUS_PENDING)
-            ->where('expires_at', '<', now())
-            ->update(['status' => OrganizationInvite::STATUS_EXPIRED]);
+            ->where('expires_at', '<', now());
+
+        // One row at a time by its id: a sweep over the status takes rows a licence act
+        // already waits for, in another order.
+        return (int) (clone $stale)
+            ->select('id')
+            ->lazyById(100)
+            ->sum(fn (OrganizationInvite $invite): int => (clone $stale)
+                ->whereKey($invite->getKey())
+                ->update(['status' => OrganizationInvite::STATUS_EXPIRED]));
     }
 
     public function acceptUrl(string $token, ?string $locale = null): string

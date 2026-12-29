@@ -171,13 +171,7 @@ class RefundService
         $this->assertPaynetRetryApproval($refund);
 
         $locked = DB::transaction(function () use ($refund, $payment): PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if ($locked->status !== RefundGatewayResult::PENDING_MANUAL_REVIEW) {
                 throw ValidationException::withMessages([
@@ -219,13 +213,7 @@ class RefundService
         $this->assertPaynetRetryApproval($refund);
 
         $claimed = DB::transaction(function () use ($actor, $refund, $payment): PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if (! self::awaitsProviderConfirmation($locked)) {
                 throw ValidationException::withMessages([
@@ -307,13 +295,7 @@ class RefundService
         }
 
         return DB::transaction(function () use ($actor, $refund, $payment, $reason): array {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if (! self::isAbandonable($locked)) {
                 throw ValidationException::withMessages([
@@ -427,13 +409,7 @@ class RefundService
         $actor = Auth::user();
 
         $claimed = DB::transaction(function () use ($refund, $payment): ?PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if ($locked->status === RefundGatewayResult::REFUNDED) {
                 return null;
@@ -735,7 +711,7 @@ class RefundService
             $this->syncCommittedWithdrawalReviewFlags();
 
             return $refund;
-        });
+        }, 3);
 
         $this->restoreFreeGrant($payment->user);
 
@@ -969,7 +945,9 @@ class RefundService
         ?RefundRequest $supportRequest = null,
     ): array {
         return DB::transaction(function () use ($payment, $reason, $amount, $idempotencyKey, $supportRequest): array {
-            $this->lockAccount($payment);
+            if ($payment->organization_subscription_id === null) {
+                $this->lockAccount($payment);
+            }
 
             $paymentQuery = Payment::query()
                 ->with(['provider', 'user', 'plan', 'intent'])
@@ -988,6 +966,11 @@ class RefundService
                 ->where('type', 'refund');
             $refundQuery->getQuery()->lockForUpdate();
             $refundRows = $refundQuery->get();
+
+            if ($payment->organization_subscription_id !== null) {
+                $this->lockAccount($payment);
+            }
+
             $explicitKey = mb_substr(trim((string) $idempotencyKey), 0, 191);
 
             if ($explicitKey !== '') {
@@ -1173,7 +1156,7 @@ class RefundService
                 $payload,
                 [],
             );
-        });
+        }, 3);
 
         $this->restoreFreeGrant($settled->loadMissing('payment.user')->payment?->user);
 
@@ -1476,7 +1459,36 @@ class RefundService
         );
     }
 
-    // Lock order on every refund path: `users`, then `payments`, then `payment_transactions`.
+    /**
+     * A personal refund locks `users`, then `payments`, then `payment_transactions`. A
+     * refund for a school locks `payments` and `payment_transactions` first: its settlement
+     * goes on to the school, and the people of a school are locked after it.
+     */
+    private function lockToClaim(Payment $payment, PaymentTransaction $refund): PaymentTransaction
+    {
+        $forSchool = $payment->organization_subscription_id !== null;
+
+        if ($forSchool) {
+            $paymentQuery = Payment::query()->whereKey($payment->getKey());
+            $paymentQuery->getQuery()->lockForUpdate();
+            $paymentQuery->firstOrFail();
+        } else {
+            $this->lockAccount($payment);
+        }
+
+        $refundQuery = PaymentTransaction::query()
+            ->whereKey($refund->getKey())
+            ->where('type', 'refund');
+        $refundQuery->getQuery()->lockForUpdate();
+        $locked = $refundQuery->firstOrFail();
+
+        if ($forSchool) {
+            $this->lockAccount($payment);
+        }
+
+        return $locked;
+    }
+
     private function lockAccount(Payment $payment): void
     {
         $userQuery = User::query()->whereKey($payment->user_id);

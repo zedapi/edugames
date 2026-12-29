@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Organizations\RelationManagers;
 
+use Illuminate\Support\Carbon;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Models\Organization;
 use App\Models\OrganizationLicenceEntry;
@@ -121,6 +122,9 @@ class LicenceReviewsRelationManager extends RelationManager
             ]),
             SeatConflictException::SEATS_OVER_LIMIT => __('organization.errors.seats_over_limit', [
                 'max' => (int) config('organizations.seats_max_online', 99),
+            ]),
+            SeatConflictException::PERIOD_TOO_LONG => __('organization.errors.period_too_long', [
+                'date' => Carbon::parse(OrganizationLicenceService::LAST_DAY)->format('d.m.Y'),
             ]),
             SeatConflictException::NEXT_YEAR_PAID => __('organization.errors.next_year_paid', [
                 'date' => $record->licence?->current_period_ends_at?->format('d.m.Y') ?? '—',

@@ -26,6 +26,8 @@ class SeatConflictException extends RuntimeException
 
     public const SEATS_OVER_LIMIT = 'seats_over_limit';
 
+    public const PERIOD_TOO_LONG = 'period_too_long';
+
     public const NEXT_YEAR_PAID = 'next_year_paid';
 
     public const PRICED_TERM_PASSED = 'priced_term_passed';

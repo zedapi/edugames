@@ -83,6 +83,7 @@ final class MoneyLockRecorder extends SQLiteGrammar
 const MONEY_LOCK_ORDER = [
     'organization_invoices' => ['invoice', 0],
     'payments' => ['payment', 0],
+    'payment_transactions' => ['refund', 0],
     'payment_intents' => ['order', 0],
     'organizations' => ['school', 1],
     'organization_subscriptions' => ['licence', 2],
@@ -147,6 +148,14 @@ function moneyAct(string $name): Closure
             'organization' => $school->uuid, 'seats' => 6, 'name' => 'School', 'type' => 'school', 'region_label' => 'Toshkent',
             'district_label' => 'Chilonzor', 'contact_phone' => '+998901234567', 'payment_method' => 'click',
         ])->assertSessionHasNoErrors(),
+        'buy as a first school' => (function (): Closure {
+            $buyer = User::factory()->create();
+
+            return fn () => test()->actingAs($buyer)->post('/uz/checkout/team', [
+                'seats' => 6, 'name' => 'New school', 'type' => 'school', 'region_label' => 'Toshkent',
+                'district_label' => 'Chilonzor', 'contact_phone' => '+998901234567', 'payment_method' => 'click',
+            ])->assertSessionHasNoErrors();
+        })(),
         'plan the next number' => fn () => $licences->setSeatsNext($licence, 5),
         'pay a year ahead' => (fn (PaymentIntent $intent): Closure => fn () => $pay($intent))($year()),
         'pay after the end' => (function () use ($licences, $licence, $year, $pay): Closure {
@@ -230,6 +239,23 @@ function moneyAct(string $name): Closure
                 expect($payment->fresh()->status->value)->toBe('refunded');
             };
         })(),
+        'try a held refund again', 'confirm a refund at the provider', 'give up a held refund' => (function () use ($seats, $pay, $staff, $name): Closure {
+            $payment = $pay($seats())->fresh()->payment;
+            test()->actingAs($staff);
+            $refund = $payment->transactions()->create([
+                'provider_id' => $payment->provider_id, 'type' => 'refund', 'idempotency_key' => 'held-1', 'status' => 'pending_manual_review',
+                'amount_minor' => $payment->amount_minor,
+                'payload' => $name === 'confirm a refund at the provider'
+                    ? ['reason' => 'refund', 'stale_processing' => ['detected_at' => now()->toIso8601String()]]
+                    : ['reason' => 'refund', 'gateway' => ['review_reason' => 'provider_not_supported']],
+            ]);
+
+            return match ($name) {
+                'try a held refund again' => fn () => app(RefundService::class)->retryPending($refund),
+                'confirm a refund at the provider' => fn () => app(RefundService::class)->confirmStaleSettlement($staff, $refund, 'REF-1'),
+                default => fn () => app(RefundService::class)->abandonHeld($staff, $refund, 'the school changed its mind'),
+            };
+        })(),
         'apply a held payment', 'close a held payment' => (function () use ($year, $pay, $licence, $licences, $staff, $name): Closure {
             $intent = $year(4);
             $licence->forceFill(['seats_used' => 5])->save();
@@ -249,7 +275,12 @@ it('takes the locks of a money act in the one order', function (string $act, str
         $transactions,
     )))->toBe($expected);
 
-    foreach (array_filter($transactions, static fn (array $tables): bool => in_array('organizations', $tables, true)) as $tables) {
+    foreach (array_filter($transactions, static fn (array $tables): bool => array_intersect(['organizations', 'payments', 'payment_transactions'], $tables) !== []) as $tables) {
+        // A first purchase makes its own school: nobody else can hold what does not exist.
+        if ($act === 'buy as a first school') {
+            continue;
+        }
+
         $ranks = array_map(static fn (string $table): int => MONEY_LOCK_ORDER[$table][1], $tables);
         $sorted = $ranks;
         sort($sorted);
@@ -258,6 +289,10 @@ it('takes the locks of a money act in the one order', function (string $act, str
     }
 })->with([
     ['buy on the page', 'school licence'],
+    ['buy as a first school', 'users school members licence'],
+    ['try a held refund again', 'payment refund users, then payment refund, then users subscriptions'],
+    ['confirm a refund at the provider', 'payment refund users, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
+    ['give up a held refund', 'payment refund users'],
     ['plan the next number', 'school licence'],
     ['pay a year ahead', 'payment order school licence rows invitations members subscriptions'],
     ['pay after the end', 'payment order school licence rows invitations members users subscriptions'],
@@ -272,11 +307,11 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['begin the next year by the job', 'school licence rows invitations members subscriptions'],
     ['repair the counter', 'school licence'],
     ['write the rows of a licence', 'school licence rows'],
-    ['return added seats', 'school licence rows invitations members subscriptions'],
-    ['return the next year', 'school licence rows invitations members subscriptions'],
+    ['return added seats', 'school licence rows invitations members users subscriptions'],
+    ['return the next year', 'school licence rows invitations members users subscriptions'],
     ['return the running year', 'school licence rows invitations members users subscriptions'],
-    ['refund at the provider', 'payment school licence rows invitations members users subscriptions'],
-    ['refund in the panel', 'users payment, then payment, then users subscriptions, then users, then payment school licence rows invitations members subscriptions, then users subscriptions'],
+    ['refund at the provider', 'payment refund school licence rows invitations members users subscriptions'],
+    ['refund in the panel', 'payment refund users, then payment refund, then users subscriptions, then payment refund users, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
     ['apply a held payment', 'payment school licence rows invitations members subscriptions'],
     ['close a held payment', 'payment school licence rows'],
 ]);

@@ -263,7 +263,7 @@ class TeamCheckoutController extends Controller
                 return $this->schools->forSubmit($request) instanceof Organization
                     ? null
                     : $write($this->organizations->create($user, $request->validated()));
-            }) ?? $this->inSchool($request, $user, $write);
+            }, 3) ?? $this->inSchool($request, $user, $write);
         }
 
         return DB::transaction(function () use ($request, $school, $user, $write): object {

@@ -22,6 +22,8 @@ final readonly class ReceivedMoney
 
     public const REFERENCE_MAX_LENGTH = 120;
 
+    public const DAYS_BEFORE_PERIOD = 90;
+
     private function __construct(
         public int $amountMinor,
         public string $via,
@@ -82,20 +84,24 @@ final readonly class ReceivedMoney
 
         $earliest = self::earliestDay($licence, $entry);
 
-        if ($earliest !== null && $this->receivedAt->lessThan($earliest)) {
+        if ($this->receivedAt->lessThan($earliest)) {
             throw self::refusal('received_on', 'received_day_too_early', ['date' => $earliest->format('d.m.Y')]);
         }
     }
 
     /**
-     * A period that has not begun is paid ahead, so its money is bounded by the beginning of
-     * the licence itself.
+     * A school pays first and the licence is given after, so the money may be older than the
+     * period it pays for. A period that has not begun is also paid at any time the licence
+     * already ran.
      */
-    public static function earliestDay(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): ?Carbon
+    public static function earliestDay(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): Carbon
     {
-        $began = $entry->starts_at?->isFuture() === true ? ($licence->starts_at ?: $licence->current_period_starts_at) : $entry->starts_at;
+        $begins = $entry->starts_at ?? now();
+        $began = $licence->starts_at ?? $licence->current_period_starts_at;
+        $day = static fn (Carbon $moment): Carbon => $moment->copy()->setTimezone(self::TIMEZONE)->startOfDay();
+        $earliest = $day($begins)->subDays(self::DAYS_BEFORE_PERIOD);
 
-        return $began === null ? null : Carbon::instance($began)->setTimezone(self::TIMEZONE)->startOfDay();
+        return $began !== null && $begins->isFuture() && $day($began)->lessThan($earliest) ? $day($began) : $earliest;
     }
 
     /**

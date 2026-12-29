@@ -211,6 +211,21 @@ class Payment extends Model
             ->where('status', 'refunded');
     }
 
+    /**
+     * A school's captured payment no row of its licence knows, though rows existed by then.
+     */
+    public function scopePaidAfterFirstRow(Builder $query): Builder
+    {
+        return $query
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereDoesntHave('licenceEntries')
+            ->whereExists(fn ($first) => $first
+                ->selectRaw('1')
+                ->from('organization_licence_entries')
+                ->whereColumn('organization_licence_entries.organization_subscription_id', 'payments.organization_subscription_id')
+                ->whereColumn('organization_licence_entries.created_at', '<', 'payments.paid_at'));
+    }
+
     public function scopeVisibleToOwner(Builder $query): Builder
     {
         // Money entered by hand has no document for the payer, and the page would name a

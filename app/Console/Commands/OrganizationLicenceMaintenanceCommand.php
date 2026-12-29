@@ -20,6 +20,7 @@ use App\Support\OrganizationSupport;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class OrganizationLicenceMaintenanceCommand extends Command
 {
@@ -42,11 +43,12 @@ class OrganizationLicenceMaintenanceCommand extends Command
         // reminders, overdue chasing, abuse reporting — is suppressed.
         $enabled = OrganizationSupport::isEnabled();
 
-        $advanced = $licences->advancePeriods();
+        $failed = 0;
+        $advanced = $licences->advancePeriods($failed);
         $promoted = $seats->promoteExpiredReservations();
-        $expired = $this->expireLicences($licences);
+        $expired = $this->expireLicences($licences, $failed);
         $staleInvites = $invites->expireStale();
-        $repaired = $this->repairSeatCounters($capacity);
+        $repaired = $this->repairSeatCounters($capacity, $failed);
         $purgedLeads = $leads->purgeStale();
         $anonymizedLeads = $leads->anonymizeStaleConverted();
         $scrubbedIps = $leads->scrubStaleIps();
@@ -56,7 +58,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $abuseSignals = $enabled ? $abuse->sweep() : 0;
 
         $this->info(sprintf(
-            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d advanced_periods=%d',
+            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d advanced_periods=%d failed=%d',
             (int) $enabled,
             $promoted,
             $reminders,
@@ -69,6 +71,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
             $scrubbedIps,
             $abuseSignals,
             $advanced,
+            $failed,
         ));
 
         return self::SUCCESS;
@@ -170,12 +173,17 @@ class OrganizationLicenceMaintenanceCommand extends Command
         return $sent;
     }
 
-    private function expireLicences(OrganizationLicenceService $licences): int
+    private function expireLicences(OrganizationLicenceService $licences, int &$failed): int
     {
         $expired = 0;
 
         foreach ($licences->licencesDueForExpiry() as $licence) {
-            $expired += (int) ! $licences->expire($licence)->grantsAccess();
+            try {
+                $expired += (int) ! $licences->expire($licence)->grantsAccess();
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed++;
+            }
         }
 
         return $expired;
@@ -185,64 +193,74 @@ class OrganizationLicenceMaintenanceCommand extends Command
      * Drift means a seat was counted twice or lost; it is repaired and reported as an
      * anomaly rather than silently corrected.
      */
-    private function repairSeatCounters(SeatCapacityService $capacity): int
+    private function repairSeatCounters(SeatCapacityService $capacity, int &$failed): int
     {
         $repaired = 0;
 
         OrganizationSubscription::query()
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->orderBy('id')
-            ->chunkById(100, function ($licences) use (&$repaired, $capacity): void {
+            ->chunkById(100, function ($licences) use (&$repaired, &$failed, $capacity): void {
                 foreach ($licences as $licence) {
-                    $counted = OrganizationMember::query()
-                        ->where('organization_id', $licence->organization_id)
-                        ->whereIn('seat_status', SeatStatus::seatConsumingValues())
-                        ->count();
-
-                    if ($counted === (int) $licence->seats_used) {
-                        continue;
+                    try {
+                        $repaired += (int) $this->repairSeatCounter($capacity, $licence);
+                    } catch (Throwable $exception) {
+                        report($exception);
+                        $failed++;
                     }
-
-                    // Recount under the licence lock: the unlocked figure above is
-                    // only the cheap filter, and writing it would overwrite a seat
-                    // change that landed between the count and this repair.
-                    $written = DB::transaction(function () use ($licence, $capacity): ?array {
-                        [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
-
-                        if ($locked === null) {
-                            return null;
-                        }
-
-                        $current = OrganizationMember::query()
-                            ->where('organization_id', $locked->organization_id)
-                            ->whereIn('seat_status', SeatStatus::seatConsumingValues())
-                            ->count();
-
-                        if ($current === (int) $locked->seats_used) {
-                            return null;
-                        }
-
-                        $was = (int) $locked->seats_used;
-                        $locked->forceFill(['seats_used' => $current])->save();
-
-                        return ['was' => $was, 'now' => $current];
-                    });
-
-                    if ($written === null) {
-                        continue;
-                    }
-
-                    Log::warning('organization.seats_used.drift_repaired', [
-                        'licence_id' => (int) $licence->getKey(),
-                        'organization_id' => (int) $licence->organization_id,
-                        'was' => $written['was'],
-                        'now' => $written['now'],
-                    ]);
-
-                    $repaired++;
                 }
             });
 
         return $repaired;
+    }
+
+    private function repairSeatCounter(SeatCapacityService $capacity, OrganizationSubscription $licence): bool
+    {
+        $counted = OrganizationMember::query()
+            ->where('organization_id', $licence->organization_id)
+            ->whereIn('seat_status', SeatStatus::seatConsumingValues())
+            ->count();
+
+        if ($counted === (int) $licence->seats_used) {
+            return false;
+        }
+
+        // Recount under the licence lock: the unlocked figure above is only the cheap
+        // filter, and writing it would overwrite a seat change that landed between the
+        // count and this repair.
+        $written = DB::transaction(function () use ($licence, $capacity): ?array {
+            [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
+
+            if ($locked === null) {
+                return null;
+            }
+
+            $current = OrganizationMember::query()
+                ->where('organization_id', $locked->organization_id)
+                ->whereIn('seat_status', SeatStatus::seatConsumingValues())
+                ->count();
+
+            if ($current === (int) $locked->seats_used) {
+                return null;
+            }
+
+            $was = (int) $locked->seats_used;
+            $locked->forceFill(['seats_used' => $current])->save();
+
+            return ['was' => $was, 'now' => $current];
+        }, 3);
+
+        if ($written === null) {
+            return false;
+        }
+
+        Log::warning('organization.seats_used.drift_repaired', [
+            'licence_id' => (int) $licence->getKey(),
+            'organization_id' => (int) $licence->organization_id,
+            'was' => $written['was'],
+            'now' => $written['now'],
+        ]);
+
+        return true;
     }
 }

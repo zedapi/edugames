@@ -314,16 +314,22 @@ class BillingInvariantMonitor
 
         return [
             // A refund and a smaller year take no seat from anybody, so used above paid is
-            // an expected state after either and a fault only without them.
+            // an expected state after either in the running period and a fault otherwise.
             'organization_licences_oversold' => OrganizationSubscription::query()
                 ->whereColumn('seats_used', '>', 'seats_paid')
                 ->whereDoesntHave('entries', fn (Builder $entries) => $entries
-                    ->where('status', OrganizationLicenceEntry::STATUS_REVERSED)
-                    ->orWhere('ends_at', '<=', now()))
+                    ->where(fn (Builder $changed) => $changed
+                        ->where(fn (Builder $reversed) => $reversed
+                            ->where('organization_licence_entries.status', OrganizationLicenceEntry::STATUS_REVERSED)
+                            ->whereColumn('organization_licence_entries.reversed_at', '>=', 'organization_subscriptions.current_period_starts_at'))
+                        ->orWhere(fn (Builder $ended) => $ended
+                            ->where('organization_licence_entries.ends_at', '<=', now())
+                            ->whereColumn('organization_licence_entries.ends_at', '>=', 'organization_subscriptions.current_period_starts_at'))))
                 ->count(),
             // A captured team payment that gave nothing and waits for our staff: its row is
-            // held, or it has no row at all because the licence never started or the row
-            // itself could not be written. Nothing but their decision takes it off.
+            // held, or it has no row at all: the licence never started, the row could not be
+            // written, the money came by bank without an order, or a release without rows
+            // took it. Nothing but their decision takes it off.
             'organization_paid_without_active_licence' => Payment::query()
                 ->where('status', 'paid')
                 ->whereNotNull('organization_subscription_id')
@@ -334,14 +340,22 @@ class BillingInvariantMonitor
                 ->where(fn (Builder $deferred) => $deferred
                     ->whereHas('organizationSubscription', fn ($query) => $query
                         ->whereNull('current_period_starts_at'))
+                    ->orWhere(fn (Builder $transfer) => $transfer
+                        ->whereNull('payments.payment_intent_id')
+                        ->whereNot(fn (Builder $before) => $before
+                            ->whereNotNull('payments.note')
+                            ->where('payments.note', 'like', Payment::LICENCE_GRANT_NOTE_PREFIX.'%')
+                            ->whereDoesntHave('organizationSubscription.entries')))
+                    ->orWhere(fn (Builder $sold) => $sold->paidAfterFirstRow())
                     ->orWhereHas('intent', fn ($query) => $query
                         ->where('status', 'paid')
                         ->whereNotNull('metadata->licence_activation_error')))
                 ->count()
                 + OrganizationLicenceEntry::query()
                     ->where('part', 1)
-                    ->where('status', OrganizationLicenceEntry::STATUS_DEFERRED)
+                    ->awaitingDecision()
                     ->count(),
+            'organization_rows_left_by_refund' => OrganizationLicenceEntry::query()->leftByRefund()->count(),
             'organization_seats_used_drift' => $seatsUsedDrift,
             'organization_active_seats_without_mirror' => OrganizationMember::query()
                 ->where('seat_status', SeatStatus::Active->value)

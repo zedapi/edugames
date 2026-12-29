@@ -202,7 +202,7 @@ it('accepts at most the price of the months given', function (int $months, int $
     'above one month' => [1, 99_501, false],
 ]);
 
-it('refuses a day in the future or before the licence began, read in Tashkent', function (string $day, bool $accepted): void {
+it('refuses a day in the future or more than ninety days before the period, read in Tashkent', function (string $day, bool $accepted): void {
     ['school' => $school, 'staff' => $staff, 'entry' => $entry] = offsiteLicence();
     $this->travelTo(Carbon::parse('2026-12-29 00:30:00', 'Asia/Tashkent'));
     $enter = fn () => app(OrganizationLicenceService::class)->enterPaymentFor($school, $entry->getKey(), offsiteMoney(day: $day), $staff);
@@ -214,16 +214,39 @@ it('refuses a day in the future or before the licence began, read in Tashkent', 
     'the day it began' => ['2026-12-27', true],
     'today' => ['2026-12-29', true],
     'tomorrow' => ['2026-12-30', false],
-    'the day before' => ['2026-12-26', false],
+    'the day before' => ['2026-12-26', true],
+    'ninety days before' => ['2026-09-28', true],
+    'ninety-one days before' => ['2026-09-27', false],
 ]);
 
-it('takes money for a year ahead from the beginning of the licence', function (): void {
-    ['school' => $school, 'staff' => $staff] = offsiteLicence();
-    offsiteGrant($school, $staff, money: offsiteMoney(day: '2026-12-28'));
+it('takes with the grant the money that came the day before, in its own month', function (): void {
+    $staff = offsiteStaff();
+    $school = OrganizationTestSupport::organization();
+    $this->travelTo(Carbon::parse('2027-01-01 09:00:00'));
+    offsiteGrant($school, $staff, money: offsiteMoney(day: '2026-12-31'));
 
-    expect(Payment::query()->sole()->licenceEntries()->sole()->starts_at->toDateString())->toBe('2027-12-27')
-        ->and(fn () => offsiteGrant($school, $staff, money: offsiteMoney(day: '2026-12-26')))->toThrow(ValidationException::class);
+    expect(Payment::query()->sole()->created_at->toDateTimeString())->toBe('2026-12-31 00:00:00')
+        ->and($school->fresh()->currentLicence()->entries()->sole()->starts_at->toDateString())->toBe('2027-01-01');
+
+    $sales = function (string $moment) use ($staff): int {
+        Cache::flush();
+        $this->travelTo(Carbon::parse($moment));
+
+        return app(AdminDashboardAnalyticsService::class)->sales($staff, 'UZS')['month_amount_minor'];
+    };
+
+    expect($sales('2027-01-02 10:00:00'))->toBe(0)
+        ->and($sales('2026-12-31 10:00:00'))->toBe(OFFSITE_YEAR);
 });
+
+it('takes money for a year ahead from the earlier of the licence and ninety days before the year', function (string $day, bool $accepted): void {
+    ['school' => $school, 'staff' => $staff] = offsiteLicence();
+    $grant = fn () => offsiteGrant($school, $staff, money: offsiteMoney(day: $day));
+
+    $accepted ? $grant() : expect($grant)->toThrow(ValidationException::class);
+
+    expect(Payment::query()->count())->toBe($accepted ? 1 : 0);
+})->with(['the day the licence began' => ['2026-12-27', true], 'the day before it' => ['2026-12-26', false]]);
 
 it('refuses a sum, a day or a way that says nothing', function (mixed $sum, ?string $via, ?string $day): void {
     expect(fn () => ReceivedMoney::entered($sum, $via, $day, null))->toThrow(ValidationException::class);

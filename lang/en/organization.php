@@ -109,6 +109,7 @@ return [
         'organization_suspended' => 'This organization is suspended, so its payments cannot be managed. Contact support.',
         'seats_below_used' => 'The new place count is lower than the :used places in use.',
         'seats_over_limit' => 'A licence holds at most :max places in any period.',
+        'period_too_long' => 'The licence cannot run past :date. Choose a shorter period.',
         'next_year_paid' => 'The next period is already paid, until :date. No second payment is needed.',
         'priced_term_passed' => 'The period this payment was priced for has ended or changed.',
         'payment_under_review' => 'Your payment has arrived and is being checked. Please do not pay again.',

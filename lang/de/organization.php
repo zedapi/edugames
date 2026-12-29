@@ -109,6 +109,7 @@ return [
         'organization_suspended' => 'Diese Organisation ist gesperrt, daher lassen sich ihre Zahlungen nicht verwalten. Wenden Sie sich an den Support.',
         'seats_below_used' => 'Die neue Platzzahl liegt unter den belegten :used Plätzen.',
         'seats_over_limit' => 'Eine Lizenz umfasst in jedem Zeitraum höchstens :max Plätze.',
+        'period_too_long' => 'Die Lizenz kann nicht über den :date hinaus laufen. Wählen Sie einen kürzeren Zeitraum.',
         'next_year_paid' => 'Der nächste Zeitraum ist bereits bezahlt, bis :date. Eine zweite Zahlung ist nicht nötig.',
         'priced_term_passed' => 'Der Zeitraum, für den diese Zahlung berechnet wurde, ist abgelaufen oder hat sich geändert.',
         'payment_under_review' => 'Ihre Zahlung ist eingegangen und wird geprüft. Bitte zahlen Sie nicht noch einmal.',

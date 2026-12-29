@@ -29,7 +29,7 @@ class RecordOrganizationLicenceEntriesCommand extends Command
             ->lazyById(100)
             ->each(function (OrganizationSubscription $licence) use ($ledger, $capacity, $write, &$rows, &$unattached): void {
                 $entry = $write
-                    ? DB::transaction(fn (): ?OrganizationLicenceEntry => $this->write($ledger, $capacity, $licence))
+                    ? DB::transaction(fn (): ?OrganizationLicenceEntry => $this->write($ledger, $capacity, $licence), 3)
                     : $ledger->unwritten($licence);
 
                 if ($entry === null) {

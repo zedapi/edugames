@@ -109,6 +109,7 @@ return [
         'organization_suspended' => 'Esta organización está suspendida, así que no se pueden gestionar sus pagos. Contacta con soporte.',
         'seats_below_used' => 'El nuevo número de plazas es menor que las :used plazas en uso.',
         'seats_over_limit' => 'Una licencia admite como máximo :max plazas en cualquier periodo.',
+        'period_too_long' => 'La licencia no puede durar más allá del :date. Elija un periodo más corto.',
         'next_year_paid' => 'El próximo periodo ya está pagado, hasta el :date. No hace falta un segundo pago.',
         'priced_term_passed' => 'El periodo para el que se calculó este pago ha terminado o ha cambiado.',
         'payment_under_review' => 'Su pago ha llegado y se está revisando. Por favor, no pague de nuevo.',

@@ -147,20 +147,23 @@ class SeatCapacityService
 
         return $open->isEmpty()
             ? $open
-            : $open->except($this->seatedAddresses($organizationId));
+            : $open->except($this->seatedAddresses($organizationId, $lock));
     }
 
     /**
      * @return array<int, string>
      */
-    private function seatedAddresses(int $organizationId): array
+    private function seatedAddresses(int $organizationId, bool $lock = false): array
     {
+        $seated = OrganizationMember::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('seat_status', SeatStatus::seatConsumingValues());
+
+        // A lock on the outer query does not reach a subquery, so the seats are read first.
         return User::query()
-            ->whereIn('id', OrganizationMember::query()
-                ->select('user_id')
-                ->where('organization_id', $organizationId)
-                ->whereIn('seat_status', SeatStatus::seatConsumingValues()))
+            ->whereIn('id', $lock ? $seated->orderBy('id')->lockForUpdate()->pluck('user_id') : $seated->select('user_id'))
             ->whereNotNull('email')
+            ->when($lock, fn ($query) => $query->orderBy('id')->lockForUpdate())
             ->pluck('email')
             ->map(fn (mixed $email): string => strtolower(trim((string) $email)))
             ->values()

@@ -109,6 +109,7 @@ return [
         'organization_suspended' => "Bu tashkilot to'xtatib qo'yilgan, shuning uchun to'lovlarini boshqarib bo'lmaydi. Qo'llab-quvvatlash xizmatiga murojaat qiling.",
         'seats_below_used' => "Yangi o'rinlar soni foydalanilayotgan :used ta o'rindan kam.",
         'seats_over_limit' => "Litsenziyada istalgan davrda ko'pi bilan :max ta o'rin bo'ladi.",
+        'period_too_long' => 'Litsenziya :date dan keyingi kunga berilmaydi. Qisqaroq muddat tanlang.',
         'next_year_paid' => "Keyingi davr to'langan, litsenziya :date gacha amal qiladi. Yana to'lash shart emas.",
         'priced_term_passed' => "Bu to'lov hisoblangan davr tugagan yoki o'zgargan.",
         'payment_under_review' => "To'lovingiz yetib keldi va tekshirilmoqda. Qayta to'lamang.",

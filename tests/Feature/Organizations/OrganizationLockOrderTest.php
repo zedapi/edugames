@@ -348,7 +348,7 @@ it('withdraws beyond the capacity after the licence its caller holds', function 
     openInviteTo($s, 'a@school.test');
     $s['licence']->forceFill(['seats_paid' => 1])->save();
 
-    expect(firstLocks(fn () => app(SeatCapacityService::class)->withdrawBeyondCapacity($s['licence'])))->toBe(['organization_invites']);
+    expect(firstLocks(fn () => app(SeatCapacityService::class)->withdrawBeyondCapacity($s['licence'])))->toBe(['organization_invites', 'organization_members', 'users']);
 });
 
 /**

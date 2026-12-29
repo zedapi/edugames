@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -124,6 +125,29 @@ class OrganizationLicenceEntry extends Model
             ->whereNotNull($query->qualifyColumn('granted_by_admin_id'))
             ->whereNull($query->qualifyColumn('payment_id'))
             ->whereNull($query->qualifyColumn('organization_invoice_id'));
+    }
+
+    /**
+     * Applied while its money is back with the payer: a refund this code settles takes the
+     * row back or marks it as waiting, so such a row was left by a release without rows.
+     *
+     * @param  Builder<OrganizationLicenceEntry>  $query
+     */
+    public function scopeLeftByRefund(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('status'), self::STATUS_APPLIED)
+            ->where(fn (Builder $entries) => $entries
+                ->whereNull($entries->qualifyColumn('reason'))
+                ->orWhere($entries->qualifyColumn('reason'), '!=', self::REASON_REFUND_WAITS))
+            ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Refunded->value));
+    }
+
+    public function isLeftByRefund(): bool
+    {
+        return $this->status === self::STATUS_APPLIED
+            && $this->reason !== self::REASON_REFUND_WAITS
+            && $this->payment_id !== null
+            && $this->payment?->status === PaymentStatus::Refunded;
     }
 
     /**

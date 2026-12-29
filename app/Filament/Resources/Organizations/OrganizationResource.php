@@ -347,7 +347,7 @@ class OrganizationResource extends Resource
                         ->native(false),
                     DatePicker::make('received_on')
                         ->label(__('admin.organizations.received_on'))
-                        ->helperText(__('admin.organizations.received_on_help'))
+                        ->helperText(__('admin.organizations.received_on_help', ['days' => ReceivedMoney::DAYS_BEFORE_PERIOD]))
                         ->visible(fn (Get $get): bool => (float) $get('received_sum') > 0)
                         ->maxDate(fn (): string => now(ReceivedMoney::TIMEZONE)->toDateString())
                         ->required()
@@ -397,9 +397,7 @@ class OrganizationResource extends Resource
 
     public static function seatsOf(OrganizationSubscription $licence): string
     {
-        $numbers = app(SeatCapacityService::class)->numbers($licence);
-
-        return $numbers['used'].' / '.$numbers['paid'];
+        return $licence->isUsable() ? $licence->seats_used.' / '.$licence->seats_paid : '0 / 0';
     }
 
     private static function runningLicenceNote(Organization $organization, int $months): string

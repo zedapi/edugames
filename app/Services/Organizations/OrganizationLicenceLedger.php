@@ -43,7 +43,8 @@ class OrganizationLicenceLedger
     /**
      * Applied rows in the order they begin. Time the columns hold and no row covers is read
      * as one more period: a licence without rows is exactly that one period, and so is a
-     * year sold by a release that did not write rows yet.
+     * year sold by a release that did not write rows yet. A row whose money is back with
+     * the payer gives nothing.
      *
      * @return Collection<int, OrganizationLicenceEntry>
      */
@@ -51,8 +52,23 @@ class OrganizationLicenceLedger
     {
         $entries = $this->stored($licence);
         $uncovered = $this->uncoveredPeriod($licence, $entries);
+        $counted = $this->counted($entries);
 
-        return $uncovered === null ? $entries : $this->ordered($entries->concat([$uncovered]));
+        return $uncovered === null ? $counted : $this->ordered($counted->concat([$uncovered]));
+    }
+
+    public function rowLeftByRefund(OrganizationSubscription $licence): ?OrganizationLicenceEntry
+    {
+        return $this->stored($licence)->first(fn (OrganizationLicenceEntry $entry): bool => $entry->isLeftByRefund());
+    }
+
+    /**
+     * @param  Collection<int, OrganizationLicenceEntry>  $entries
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    private function counted(Collection $entries): Collection
+    {
+        return $entries->reject(fn (OrganizationLicenceEntry $entry): bool => $entry->isLeftByRefund())->values();
     }
 
     public function termAt(OrganizationSubscription $licence, Carbon $moment): LicenceTerm
@@ -253,7 +269,7 @@ class OrganizationLicenceLedger
     public function writeColumns(OrganizationSubscription $locked, Carbon $moment): LicenceTerm
     {
         $locked->unsetRelation('entries');
-        $term = $this->term($this->stored($locked), $moment);
+        $term = $this->term($this->counted($this->stored($locked)), $moment);
 
         if ($term->period === null) {
             return $term;
@@ -324,6 +340,7 @@ class OrganizationLicenceLedger
         return $this->ordered(! $held && $licence->relationLoaded('entries')
             ? $licence->entries->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
             : $licence->entries()
+                ->with('payment:id,status')
                 ->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
                 ->when($held, fn ($entries) => $entries->lockForUpdate())
                 ->get());
@@ -353,6 +370,8 @@ class OrganizationLicenceLedger
 
         $coveredUntil = $entries
             ->where('kind', OrganizationLicenceEntry::KIND_PERIOD)
+            ->reject(fn (OrganizationLicenceEntry $entry): bool => $entry->isLeftByRefund()
+                && $licence->current_period_starts_at?->greaterThan($entry->starts_at) === true)
             ->max('ends_at');
 
         if ($coveredUntil instanceof Carbon && $endsAt->lessThanOrEqualTo($coveredUntil)) {
