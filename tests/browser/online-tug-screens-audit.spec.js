@@ -47,6 +47,8 @@ test('UI-01: the lobby says who came and went and keeps the focus', async ({ bro
     const host = await openRoom(browser);
     const guest = await sitDown(browser, host.code);
 
+    await expect(guest.page.locator('[data-lobby-codes]')).toBeHidden();
+    expect(await guest.page.locator('[data-lobby-head]').evaluate((head) => head.style.minHeight)).toBe('');
     await expect(said(guest.page)).toContainText("Siz o'yinga qo'shildingiz.");
     await expect(guest.page.locator('[data-lobby-title]')).toBeFocused();
     await expect(said(host.page)).toContainText("Malika qo'shildi. Raqib tayyor");
@@ -84,7 +86,10 @@ const outside = (page) => page.evaluate(() => {
 
             return box.left < left - 1 || box.right > right + 1 || spills;
         })
-        .map((node) => `${node.className || node.tagName} ${Math.round(node.getBoundingClientRect().right)}`);
+        .map((node) => `${node.className || node.tagName} ${Math.round(node.getBoundingClientRect().right)}`)
+        .concat([...view.querySelectorAll('.og-button span')]
+            .filter((node) => node.checkVisibility() && ! node.textContent.trim().includes(' ') && node.getClientRects().length && node.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(node).lineHeight))
+            .map((node) => `broken word ${node.textContent.trim()}`));
 });
 
 for (const [width, height] of [[320, 640], [360, 740], [390, 844]]) {

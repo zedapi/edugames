@@ -68,7 +68,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
     let asking = false;
     let drawn = new Map();
     let release = null;
-    let guardUntil = 0;
+    let guardTimer = null;
     let linkCopied = false;
     let linkTimer = null;
 
@@ -234,7 +234,9 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
         find("[data-lobby-main-box]").hidden = !host;
         const kind = present ? "start" : "send";
         if (main.dataset.kind && main.dataset.kind !== kind) {
-            guardUntil = performance.now() + PRESS_GUARD_MS;
+            main.setAttribute("aria-disabled", "true");
+            clearTimeout(guardTimer);
+            guardTimer = setTimeout(() => main.removeAttribute("aria-disabled"), PRESS_GUARD_MS);
         }
         main.dataset.kind = kind;
         find("[data-lobby-main-label]").textContent = t(`screens.lobby.${present ? "start" : linkCopied ? "copied_link" : "send"}`);
@@ -300,7 +302,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
     }
 
     main.addEventListener("click", async () => {
-        if (performance.now() < guardUntil) {
+        if (main.getAttribute("aria-disabled") === "true") {
             return;
         }
         if (main.dataset.kind === "send") {
@@ -381,6 +383,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
             clearTimeout(copiedTimer);
             clearTimeout(inviteTimer);
             clearTimeout(linkTimer);
+            clearTimeout(guardTimer);
             wide.removeEventListener("change", widthChanged);
             window.removeEventListener("resize", resized);
             closeQr();

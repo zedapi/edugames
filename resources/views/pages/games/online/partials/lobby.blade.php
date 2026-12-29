@@ -27,7 +27,7 @@
                 <h2 class="og-lobby__title" id="ogLobbyTitle" tabindex="-1" data-lobby-title></h2>
                 <p class="og-lobby__match" data-lobby-match></p>
 
-                <div class="og-lobby__codes" data-lobby-codes>
+                <div class="og-lobby__codes" data-lobby-codes hidden>
                     <span class="og-lobby__label" data-t="screens.lobby.code">{{ $lobby('code') }}</span>
                     <strong class="og-lobby__code" data-lobby-code aria-hidden="true"></strong>
                     <span class="sr-only" data-lobby-code-spoken></span>

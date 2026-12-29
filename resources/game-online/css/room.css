@@ -178,10 +178,9 @@
     line-height: 2.25rem;
 }
 
-.og-lobby__title:focus-visible,
-.og-join__title:focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 4px;
+.og-lobby__title:focus,
+.og-join__title:focus {
+    outline: none;
 }
 
 .og-lobby__offline {
@@ -506,7 +505,10 @@
 
 .og-lobby .og-button,
 .og-join .og-button {
+    flex-wrap: wrap;
+    column-gap: min(0.5rem, 2vw);
     min-width: 0;
+    padding-inline: min(1rem, 3vw);
     overflow-wrap: anywhere;
 }
 
@@ -551,7 +553,7 @@
 }
 
 .og-join__body {
-    padding: 1.25rem 1rem;
+    padding: 1.25rem min(1rem, 4vw);
     text-align: center;
 }
 
