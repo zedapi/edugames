@@ -211,7 +211,7 @@ it('locks the button that confirms a dialog at first, the longest for the game',
     Livewire::test(LiveBroadcast::class)
         ->mountAction($action)
         ->assertMountedActionModalSeeHtml('data-live-lock="'.$time.'"')
-        ->assertMountedActionModalSeeHtml('x-bind:disabled="$store.liveConfirm?.locked"');
+        ->assertMountedActionModalSeeHtml('x-bind:disabled="$store.liveConfirm?.waiting === true || $store.liveConfirm?.locked"');
 })->with([['start', 800], ['resume', 2000], ['stop', 800]]);
 
 it('announces a confirmed showing of the game as done', function (): void {

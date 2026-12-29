@@ -185,6 +185,18 @@ async function watchFirstFrame(page, selector) {
     }, selector);
 }
 
+async function expectFreeOfTopBar(page, name) {
+    const button = page.getByRole('button', { name, exact: true });
+
+    await page.waitForTimeout(500);
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect(await button.evaluate((element) => {
+        const { left, top, width } = element.getBoundingClientRect();
+
+        return element.contains(document.elementFromPoint(left + width / 2, top + 2));
+    }), `${name} lies under the top bar`).toBe(true);
+}
+
 const scrolledIn = (dialog) => dialog.evaluate((element) => Math.max(...[...element.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window')].map((part) => part.scrollTop)));
 
 async function middleOf(button) {
@@ -920,6 +932,62 @@ const PLAN = {
     champion: 'sage', finalist: 'steady', half: ['swift', 'hasty'], final_second: 500, end_second: 576,
 };
 
+const onAir = `source='room', hidden=0, room_mark='${MATCH.room}', room_people='${MATCH.people}', room_state='on_air'`;
+const offAir = "source='demo', hidden=0, room_mark=null, room_people=null, room_state=null";
+
+for (const [width, height] of [[667, 375], [844, 390], [1024, 600], [1366, 768]]) {
+    test(`the commands are not under the top bar after a command at ${width}x${height}`, async ({ browser }) => {
+        test.setTimeout(60_000);
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width, height } });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+
+        changeSession(`${onAir}, last_report_at=datetime('now', '+1 day')`);
+        await openPage(page, HIDE);
+        await page.getByRole('button', { name: TAKE_OFF_AIR }).click();
+        await expect(page.getByRole('button', { name: TAKE_OFF_AIR })).toHaveCount(0);
+        await expect(page.locator('#live-match-state')).toBeFocused();
+        await expectFreeOfTopBar(page, HIDE);
+
+        await page.locator('#live-room-pin').fill('123456');
+        await page.locator('#live-room-pin').press('Enter');
+        await page.getByRole('button', { name: PUT_ON_AIR }).click();
+        await dialog.getByRole('button', { name: PUT_ON_AIR }).click();
+        await expect(page.getByRole('button', { name: TAKE_OFF_AIR })).toBeVisible();
+        await expect(page.locator('#live-match-state')).toBeFocused();
+        await expectFreeOfTopBar(page, HIDE);
+
+        await page.evaluate(() => window.scrollTo(0, 700));
+        await page.getByRole('button', { name: HIDE }).dispatchEvent('click');
+        await expect(page.getByRole('button', { name: SHOW })).toBeVisible();
+        await expect(page.locator('#live-match-state')).toBeFocused();
+        await expectFreeOfTopBar(page, SHOW);
+        await expect(page.locator('#live-match-state')).toBeInViewport({ ratio: 1 });
+
+        changeSession(offAir);
+        await context.close();
+    });
+}
+
+test('a held Enter does not open the question before a match goes on air at its end', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 667, height: 375 } });
+    const page = await context.newPage();
+    const dialog = page.locator('.fi-modal.fi-modal-open');
+
+    changeSession(onAir);
+    await openPage(page, HIDE);
+    await page.locator('.admin-live-room').click();
+    await page.evaluate(() => document.addEventListener('x-modal-opened', () => {
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }));
+    }));
+    await page.getByRole('button', { name: PUT_ON_AIR }).press('Enter');
+    await expect(dialog.getByRole('button', { name: 'Orqaga' })).toBeFocused();
+    await page.waitForTimeout(LATE_MS * 5);
+    expect(await scrolledIn(dialog)).toBe(0);
+    changeSession(offAir);
+    await context.close();
+});
+
 test.describe('dialogs in both engines', TURN, () => {
     test.describe.configure({ mode: 'default' });
 
@@ -973,6 +1041,87 @@ test.describe('dialogs in both engines', TURN, () => {
         hasSwitches = false;
         await context.close();
     });
+});
+
+const startForm = async (page) => {
+    const dialog = page.locator('.fi-modal.fi-modal-open');
+
+    hasSwitches = true;
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect(dialog.getByRole('radio').first()).toBeFocused();
+    await page.waitForTimeout(1000);
+
+    return { dialog, start: dialog.getByRole('button', { name: 'Efirni boshlash' }), locale: dialog.locator('select').first(), minutes: dialog.locator('select').last() };
+};
+const started = () => JSON.parse(execFileSync('php', ['-d', 'display_startup_errors=0', '-d', 'display_errors=stderr', '-r', 'echo json_encode((new PDO("sqlite:".$argv[1]))->query("select source, locale, cast(round((julianday(ends_at) - julianday(starts_at)) * 1440) as integer) as minutes from live_sessions where active_slot is not null")->fetch(PDO::FETCH_ASSOC));', path.join(home, 'database.sqlite')], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\n').at(-1));
+
+for (const language of ['uz', 'ru']) {
+    test(`the start waits for the answer to the chosen kind and starts what is shown, ${language}`, async ({ page }) => {
+        const { dialog, start, locale, minutes } = await startForm(page);
+
+        await locale.selectOption(language);
+        await minutes.selectOption('60');
+        await page.route(UPDATES, async (route) => {
+            await page.waitForTimeout(LATE_MS * 6);
+            await route.continue();
+        });
+        const place = await middleOf(start);
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(start).toHaveAttribute('data-live-waits', 'yes');
+        await expect(start).toBeDisabled();
+        await page.mouse.click(...place);
+        await dialog.getByRole('radio', { name: TOURNAMENT }).press('Enter');
+
+        await expect(start).toBeEnabled();
+        await expect(start).not.toHaveAttribute('data-live-waits', 'yes');
+        await expect(minutes.locator('option')).toHaveCount(3);
+        expect(started()).toBe(false);
+        const shown = { source: 'show', locale: await locale.inputValue(), minutes: Number(await minutes.inputValue()) };
+        expect(shown.locale).toBe('uz');
+
+        await page.unrouteAll({ behavior: 'wait' });
+        await start.click();
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        expect(started()).toEqual(shown);
+        hasSwitches = false;
+    });
+}
+
+for (const [failure, answer] of [['the connection fails', (route) => route.abort()], ['the site answers with an error', (route) => route.fulfill({ status: 500, body: '' })], ['no answer comes', () => {}]]) {
+    test(`the start comes free again when ${failure}, and a length of another kind is refused`, async ({ page }) => {
+        const { dialog, start, minutes } = await startForm(page);
+
+        await minutes.selectOption('60');
+        await page.route(UPDATES, answer);
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await expect(dialog.getByRole('alert')).toContainText(/aloqa yo'q|xato javob/, { timeout: 8000 });
+        await expect(start).toBeEnabled();
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await expect(minutes).toHaveValue('60');
+        await start.click();
+
+        await expect(page.getByText("Efir vaqtini ro'yxatdan tanlang.")).toBeVisible();
+        await expect(minutes).toHaveValue('30');
+        expect(started()).toBe(false);
+        await start.click();
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        expect(started()).toEqual({ source: 'show', locale: 'uz', minutes: 30 });
+        hasSwitches = false;
+    });
+}
+
+test('the commands are not under the top bar after the start at 844x390', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 844, height: 390 } });
+    const page = await context.newPage();
+    const { start } = await startForm(page);
+
+    await start.click();
+    await expect(page.locator('#live-match-state')).toBeFocused();
+    await expectFreeOfTopBar(page, HIDE);
+    hasSwitches = false;
+    await context.close();
 });
 
 test('a turn of the wheel right after the start form opened is not undone', async ({ browser }) => {

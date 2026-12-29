@@ -129,6 +129,39 @@ it('refuses the tournament when the service is silent, old or not approved', fun
     expect($start('xx'))->toBe('show_locked')->and(LiveSession::query()->count())->toBe(0);
 });
 
+it('refuses a start that comes together with a kind that does not offer what was chosen', function (array $chosen, ?string $refusal): void {
+    liveChannel();
+    liveShowService(['sound' => true, 'game' => true]);
+    config()->set('live.show_locales', ['uz']);
+
+    $page = Livewire::test(LiveBroadcast::class)->mountAction('start')->update(
+        calls: [['method' => 'callMountedAction', 'params' => [], 'path' => '']],
+        updates: $chosen,
+    );
+
+    expect(LiveSession::query()->count())->toBe(0);
+    $page->assertActionMounted('start');
+
+    if ($refusal === null) {
+        $page->assertHasActionErrors(['locale', 'minutes']);
+
+        return;
+    }
+
+    $page->assertNotified(__('admin.live_broadcast.refusals.'.$refusal))
+        ->assertSet('mountedActions.0.data.locale', 'uz')
+        ->assertSet('mountedActions.0.data.minutes', 30)
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    $session = LiveSession::query()->sole();
+    expect([$session->source, $session->locale, (int) $session->starts_at->diffInMinutes($session->ends_at)])->toBe(['show', 'uz', 30]);
+})->with([
+    'length' => [['mountedActions.0.data.minutes' => '60', 'mountedActions.0.data.source' => 'show'], 'invalid_duration'],
+    'language' => [['mountedActions.0.data.locale' => 'ru', 'mountedActions.0.data.source' => 'show'], 'invalid_locale'],
+    'all three as one change' => [['mountedActions.0.data' => ['source' => 'show', 'locale' => 'ru', 'minutes' => '60']], null],
+]);
+
 it('has its own durations for each kind', function (string $source, int $minutes, bool $isOffered): void {
     liveChannel();
     liveShowService(['sound' => true, 'game' => true]);
