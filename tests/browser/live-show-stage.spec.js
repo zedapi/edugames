@@ -800,7 +800,7 @@ test('the points of an answer are explained at each desk', async ({ page }) => {
     await show(page, states.answer(TEXTS.word, 'both'));
     await expect(desk('left').locator('.desk-gain:visible')).toHaveText([/To'g'ri\+2/]);
     await expect(desk('right').locator('.desk-gain:visible')).toHaveText([/To'g'ri\+2/, /Tezroq\+1/]);
-    await expect(page.locator('[data-text="note"]')).toHaveText("Ikkalasi ham topdi. ShoshqaloqBOT tezroq edi: +1 ball");
+    await expect(page.locator('[data-text="note"]')).toHaveText("Ikkalasi ham topdi. ShoshqaloqBOT tezroq edi (+1 ball)");
     await show(page, states.answer(TEXTS.word, 'left'));
     await expect(desk('right').locator('.desk-gain:visible')).toHaveText([/Xato0/]);
 });

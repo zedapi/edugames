@@ -43,7 +43,7 @@ function readSets(locale, base) {
         .filter((set) => GAMES.includes(set.game_key) && LEVELS.includes(set.level) && !UNSOLVABLE_IN_TIME.includes(set.source));
 }
 
-function collect(locale, base) {
+function official(locale, base) {
     const seen = new Set();
 
     return readSets(locale, base).flatMap((set) => set.questions.filter((question) => fits(set, question)).map((question) => ({
@@ -56,6 +56,47 @@ function collect(locale, base) {
         game: set.game_key,
         title: set.title,
     }))).filter((question) => !seen.has(question.id) && seen.add(question.id));
+}
+
+const readList = (name, base) => JSON.parse(readFileSync(path.join(base, 'realtime/live/show/questions', name), 'utf8'));
+const readReplaced = (base) => readList('replaced.json', base);
+const readStruck = (base) => readList('struck.json', base);
+
+function collect(locale, base) {
+    const replaced = readReplaced(base)[locale] ?? {};
+
+    return official(locale, base).map((question) => {
+        const text = replaced[question.id] ?? question.text;
+
+        return { ...question, id: questionId(text, question.options), text };
+    });
+}
+
+function assertReplaced(base) {
+    Object.entries(readReplaced(base)).forEach(([locale, texts]) => {
+        const refuse = (reason) => {
+            throw new Error(`replaced.json, ${locale}: ${reason}`);
+        };
+
+        if (!LOCALES.includes(locale)) refuse('no such language');
+
+        const known = new Set(official(locale, base).map(({ id }) => id));
+        const unknown = Object.keys(texts).filter((id) => !known.has(id));
+
+        if (unknown.length) refuse(`questions that do not exist: ${unknown.join(', ')}`);
+
+        Object.entries(texts).forEach(([id, text]) => {
+            if (typeof text !== 'string' || text.trim() === '') refuse(`no text for ${id}`);
+            if (length(text) > LIMITS.text) refuse(`the text for ${id} is longer than ${LIMITS.text}`);
+        });
+
+        const seen = new Set();
+
+        collect(locale, base).forEach(({ id, text }) => {
+            if (seen.has(id)) refuse(`two equal questions "${text}" (${id})`);
+            seen.add(id);
+        });
+    });
 }
 
 export function mixed(questions) {
@@ -95,8 +136,6 @@ function assertSound(locale, level, questions) {
     });
 }
 
-const readStruck = (base) => JSON.parse(readFileSync(path.join(base, 'realtime/live/show/questions/struck.json'), 'utf8'));
-
 export function struckIn(locale, base = root) {
     const struck = readStruck(base);
 
@@ -104,6 +143,8 @@ export function struckIn(locale, base = root) {
 }
 
 export function buildQuestions(base = root) {
+    assertReplaced(base);
+
     const struck = readStruck(base);
     const all = LOCALES.map((locale) => [locale, collect(locale, base)]);
     const known = new Set(all.flatMap(([, questions]) => questions.map(({ id }) => id)));

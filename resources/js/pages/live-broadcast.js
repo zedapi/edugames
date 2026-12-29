@@ -85,11 +85,36 @@ function lockStartUntilKindIsAnswered(confirm) {
 
     return {
         sent(message, updates) {
-            if (Object.keys(updates).some((field) => KIND_FIELD.test(field))) ask(message);
+            if (questions.has('choice') || Object.keys(updates).some((field) => KIND_FIELD.test(field))) ask(message);
             settle('choice');
         },
         settle,
     };
+}
+
+function keepFocusOfLockedButton() {
+    let focused = null;
+    let left = null;
+
+    document.addEventListener('focusin', ({ target }) => { focused = target; });
+    new MutationObserver((changes) => changes.forEach(({ target }) => {
+        const dialog = target.closest('.fi-modal-open :is(.fi-modal-window, .fi-modal-window-ctn)[tabindex]');
+        if (! dialog || ! target.matches('[data-live-lock]')) return;
+
+        if (target.disabled && focused === target && [target, document.body].includes(document.activeElement)) {
+            left = target;
+            dialog.focus({ preventScroll: true });
+        } else if (! target.disabled && left === target) {
+            left = null;
+            if (document.activeElement === dialog) target.focus({ preventScroll: true });
+        }
+    })).observe(document, { attributeFilter: ['disabled'], subtree: true });
+}
+
+function ignoreHeldEnterInDialogs() {
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.repeat && event.target.closest('.admin-live-page .fi-modal-open')) event.preventDefault();
+    }, true);
 }
 
 function watchDialogs() {
@@ -150,6 +175,8 @@ document.addEventListener('alpine:init', () => {
     lockConfirmationsAtFirst(window.Alpine.store('liveConfirm'));
     kind = lockStartUntilKindIsAnswered(window.Alpine.store('liveConfirm'));
     openDialogsAtTheirTop();
+    keepFocusOfLockedButton();
+    ignoreHeldEnterInDialogs();
     watchDialogs();
 
     window.Alpine.store('liveConnection', {
