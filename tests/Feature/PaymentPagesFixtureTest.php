@@ -67,6 +67,7 @@ it('keeps the payment pages of the browser specs equal to the rendered ones', fu
         'edugames.payments.click.recurring_user_ids' => '',
     ]);
     OrganizationTestSupport::teamPlan()->forceFill(['is_public' => true])->save();
+    OrganizationTestSupport::openInvoices();
     $this->swap(Vite::class, new class extends Vite
     {
         public function __invoke($entrypoints, $buildDirectory = null)

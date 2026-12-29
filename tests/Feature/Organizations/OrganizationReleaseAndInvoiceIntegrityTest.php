@@ -25,6 +25,7 @@ beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     app(PlansSeeder::class)->run();
     config()->set('organizations.enabled', true);
+    OrganizationTestSupport::openInvoices();
 });
 
 it('revokes an admins authority when their seat is released by removal', function (string $reason): void {

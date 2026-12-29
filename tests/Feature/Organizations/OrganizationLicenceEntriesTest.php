@@ -1,0 +1,688 @@
+<?php
+
+use App\Exceptions\Organizations\SeatConflictException;
+use App\Jobs\SendLicenceReviewAlertJob;
+use App\Models\OrganizationAuditLog;
+use App\Models\OrganizationInvoice;
+use App\Models\OrganizationLicenceEntry;
+use App\Models\OrganizationMember;
+use App\Models\OrganizationSubscription;
+use App\Models\PaymentIntent;
+use App\Models\User;
+use App\Services\Billing\BillingInvariantMonitor;
+use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PaymentReceiptService;
+use App\Services\Organizations\OrganizationInvoiceService;
+use App\Services\Organizations\OrganizationLicenceLedger;
+use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\SeatService;
+use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Tests\Feature\Organizations\OrganizationTestSupport;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->travelTo(now()->setDate(2026, 12, 29)->setTime(10, 0));
+    $this->seed(PlansSeeder::class);
+    activeLocalPaymentProviders();
+    config()->set('organizations.enabled', true);
+    Bus::fake([SendLicenceReviewAlertJob::class]);
+});
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription}
+ */
+function ledgerSchool(int $seats = 6, array $attributes = []): array
+{
+    $owner = User::factory()->create();
+
+    return [$owner, OrganizationTestSupport::licence(OrganizationTestSupport::organization($owner), $seats, $attributes)];
+}
+
+function ledgerPeriodOrder(User $owner, OrganizationSubscription $licence, int $seats): PaymentIntent
+{
+    $plan = OrganizationTestSupport::teamPlan();
+
+    return app(CheckoutService::class)->createOrganizationIntent(
+        $owner,
+        $licence,
+        $plan,
+        app(OrganizationQuoteService::class)->quote($plan, $seats),
+        'click',
+    )['intent'];
+}
+
+function ledgerSeatsOrder(User $owner, OrganizationSubscription $licence, int $added): PaymentIntent
+{
+    $plan = OrganizationTestSupport::teamPlan();
+
+    return app(CheckoutService::class)->createOrganizationIntent(
+        $owner,
+        $licence,
+        $plan,
+        app(OrganizationLicenceService::class)->seatsQuote($licence->fresh(), $plan, $added),
+        'click',
+    )['intent'];
+}
+
+function ledgerPay(PaymentIntent $intent): PaymentIntent
+{
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-'.$intent->getKey(), []);
+
+    return $intent->fresh(['payment']);
+}
+
+function ledgerReturn(PaymentIntent $intent): void
+{
+    DB::transaction(fn () => app(OrganizationLicenceService::class)->reverseForPayment($intent->fresh()->payment, 'refund'));
+}
+
+function ledgerStaff(): User
+{
+    test()->seed(RolesAndPermissionsSeeder::class);
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+
+    return $staff->fresh();
+}
+
+function ledgerColumns(OrganizationSubscription $licence): array
+{
+    $fresh = $licence->fresh();
+
+    return [
+        $fresh->status->value,
+        (int) $fresh->seats_paid,
+        $fresh->current_period_starts_at?->toDateTimeString(),
+        $fresh->current_period_ends_at?->toDateTimeString(),
+        $fresh->ends_at?->toDateTimeString(),
+    ];
+}
+
+it('keeps a year paid between the read of the hourly job and its lock', function (): void {
+    [, $licence] = ledgerSchool(6, ['current_period_starts_at' => now()->subYear()->subMinute(), 'current_period_ends_at' => now()->subMinute()]);
+    $licences = app(OrganizationLicenceService::class);
+    $seen = $licences->licencesDueForExpiry()->first();
+
+    $licences->renew($licence, app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6));
+    $licences->expire($seen);
+
+    expect($licence->refresh()->isUsable())->toBeTrue()
+        ->and($licence->current_period_ends_at->equalTo(now()->addYear()))->toBeTrue()
+        ->and($licence->seats_used)->toBe(1);
+});
+
+it('ends a licence at the very second of its end and not a second before', function (): void {
+    [, $licence] = ledgerSchool(6);
+    $endsAt = $licence->current_period_ends_at->copy();
+
+    $this->travelTo($endsAt->copy()->subSecond());
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect($licence->refresh()->status->value)->toBe('active');
+
+    $this->travelTo($endsAt);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect($licence->refresh()->status->value)->toBe('expired');
+});
+
+it('starts the year paid ahead at the very second the running year ends', function (): void {
+    [$owner, $licence] = ledgerSchool(3);
+    $endsAt = $licence->current_period_ends_at->copy();
+    ledgerPay(ledgerPeriodOrder($owner, $licence, 10));
+
+    $this->travelTo($endsAt);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect(ledgerColumns($licence))->toBe([
+        'active',
+        10,
+        $endsAt->toDateTimeString(),
+        $endsAt->copy()->addYear()->toDateTimeString(),
+        $endsAt->copy()->addYear()->toDateTimeString(),
+    ])->and(OrganizationAuditLog::query()->where('action', 'licence.period_started')->count())->toBe(1);
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect(OrganizationAuditLog::query()->where('action', 'licence.period_started')->count())->toBe(1);
+});
+
+it('keeps the monthly allowance of a teacher when the year paid ahead begins', function (): void {
+    [$owner, $licence] = ledgerSchool(3);
+    $member = app(SeatService::class)->activate(OrganizationTestSupport::member($licence->organization));
+    $anchor = $member->refresh()->subscription->current_period_starts_at->toDateTimeString();
+    $endsAt = $licence->current_period_ends_at->copy();
+    ledgerPay(ledgerPeriodOrder($owner, $licence, 3));
+
+    $this->travelTo($endsAt);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect($member->refresh()->hasLiveSeat())->toBeTrue()
+        ->and($member->subscription->current_period_starts_at->toDateTimeString())->toBe($anchor)
+        ->and($member->subscription->current_period_ends_at->equalTo($endsAt->copy()->addYear()))->toBeTrue()
+        ->and($licence->refresh()->usage_period_starts_at?->toDateTimeString())->toBe($anchor);
+});
+
+it('takes the term of a paid year from its order after a grant of any length', function (int $grantMonths): void {
+    $owner = User::factory()->create();
+    $licence = app(OrganizationLicenceService::class)->grantByAdmin(
+        OrganizationTestSupport::organization($owner),
+        OrganizationTestSupport::teamPlan(),
+        6,
+        $grantMonths,
+        User::factory()->create(),
+    );
+    $grantEndsAt = $licence->current_period_ends_at->copy();
+    expect($grantEndsAt->equalTo(now()->addMonthsNoOverflow($grantMonths)))->toBeTrue();
+
+    ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+
+    expect($licence->refresh()->current_period_ends_at->equalTo($grantEndsAt->copy()->addYear()))->toBeTrue();
+})->with([1, 12, 24]);
+
+it('ends a year on the last day the calendar has', function (string $startsAt, int $months, string $endsAt): void {
+    $this->travelTo(Carbon::parse($startsAt));
+
+    $licence = app(OrganizationLicenceService::class)->grantByAdmin(
+        OrganizationTestSupport::organization(),
+        OrganizationTestSupport::teamPlan(),
+        3,
+        $months,
+        User::factory()->create(),
+    );
+
+    expect($licence->current_period_ends_at->toDateTimeString())->toBe($endsAt);
+})->with([
+    '29 February, one year' => ['2028-02-29 10:00:00', 12, '2029-02-28 10:00:00'],
+    '31 January, one month' => ['2027-01-31 10:00:00', 1, '2027-02-28 10:00:00'],
+    '31 January, one month, leap year' => ['2028-01-31 10:00:00', 1, '2028-02-29 10:00:00'],
+]);
+
+it('leaves the seats of today alone when next year is bought early', function (int $today, int $next): void {
+    [$owner, $licence] = ledgerSchool($today);
+    $startsAt = $licence->current_period_starts_at->toDateTimeString();
+    $endsAt = $licence->current_period_ends_at->copy();
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, $next));
+
+    expect($intent->status)->toBe('paid')
+        ->and(ledgerColumns($licence))->toBe([
+            'active',
+            $today,
+            $startsAt,
+            $endsAt->copy()->addYear()->toDateTimeString(),
+            $endsAt->copy()->addYear()->toDateTimeString(),
+        ]);
+
+    $this->travelTo($endsAt);
+    app(OrganizationLicenceService::class)->advancePeriods();
+    expect((int) $licence->refresh()->seats_paid)->toBe($next);
+})->with(['fewer' => [10, 5], 'more' => [3, 10], 'the same' => [6, 6]]);
+
+it('buys the same year whether the number was planned before or after the order was made', function (bool $plannedFirst): void {
+    [$owner, $licence] = ledgerSchool(10);
+    $licences = app(OrganizationLicenceService::class);
+    $endsAt = $licence->current_period_ends_at->copy();
+
+    $plannedFirst && $licences->setSeatsNext($licence, 5);
+    $intent = ledgerPeriodOrder($owner, $licence, 5);
+    $plannedFirst || $licences->setSeatsNext($licence, 7);
+    ledgerPay($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(10)
+        ->and($licence->seats_next)->toBeNull()
+        ->and($licence->current_period_ends_at->equalTo($endsAt->copy()->addYear()))->toBeTrue()
+        ->and((int) $licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->seats)->toBe(5);
+})->with(['planned then ordered' => true, 'ordered then planned' => false]);
+
+it('gives one confirmation once and holds a second order for a year already paid', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $endsAt = $licence->current_period_ends_at->copy();
+    $first = ledgerPeriodOrder($owner, $licence, 6);
+    $second = ledgerPeriodOrder($owner, $licence, 6);
+
+    ledgerPay($first);
+    ledgerPay($first);
+    $second = ledgerPay($second);
+
+    expect($licence->refresh()->current_period_ends_at->equalTo($endsAt->copy()->addYear()))->toBeTrue()
+        ->and($second->payment->status->value)->toBe('paid')
+        ->and(data_get($second->metadata, 'licence_activation_error'))->toBe(SeatConflictException::NEXT_YEAR_PAID)
+        ->and($licence->entries()->awaitingDecision()->sole()->payment_id)->toBe((int) $second->payment->getKey());
+
+    Bus::assertDispatchedTimes(SendLicenceReviewAlertJob::class, 1);
+});
+
+it('stops at 99 seats however many orders are open', function (): void {
+    [$owner, $licence] = ledgerSchool(98);
+    $first = ledgerSeatsOrder($owner, $licence, 1);
+    $second = ledgerSeatsOrder($owner, $licence, 1);
+
+    ledgerPay($first);
+    $second = ledgerPay($second);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(99)
+        ->and($second->payment->status->value)->toBe('paid')
+        ->and(data_get($second->metadata, 'licence_activation_error'))->toBe(SeatConflictException::SEATS_OVER_LIMIT);
+});
+
+it('never lets seats run longer than the end they were priced for', function (): void {
+    [$owner, $licence] = ledgerSchool(6, ['current_period_starts_at' => now()->subDays(364), 'current_period_ends_at' => now()->addHour()]);
+    $endsAt = $licence->current_period_ends_at->copy();
+    $intent = ledgerSeatsOrder($owner, $licence, 1);
+
+    app(OrganizationLicenceService::class)->renew($licence, app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6));
+    ledgerPay($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(7)
+        ->and($licence->entries()->where('kind', 'seats')->sole()->ends_at->equalTo($endsAt))->toBeTrue();
+
+    $this->travelTo($endsAt);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(6)
+        ->and($licence->isUsable())->toBeTrue();
+});
+
+it('charges a seat the next year already holds only until that year begins', function (): void {
+    [$owner, $licence] = ledgerSchool(3);
+    $endsAt = $licence->current_period_ends_at->copy();
+    ledgerPay(ledgerPeriodOrder($owner, $licence, 10));
+
+    $oneYearSeat = (int) ledgerPay(ledgerSeatsOrder($owner, $licence, 1))->amount_minor;
+    expect($oneYearSeat)->toBe(19_900_000)
+        ->and((int) $licence->refresh()->seats_paid)->toBe(4)
+        ->and($licence->entries()->where('kind', 'seats')->sole()->ends_at->equalTo($endsAt))->toBeTrue();
+
+    ledgerPay(ledgerSeatsOrder($owner, $licence, 7));
+    $parts = $licence->entries()->where('kind', 'seats')->orderBy('id')->get()->slice(1)->values();
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(11)
+        ->and($parts->map(fn (OrganizationLicenceEntry $entry): array => [(int) $entry->seats, $entry->ends_at->toDateString()])->all())
+        ->toBe([[6, $endsAt->toDateString()], [1, $endsAt->copy()->addYear()->toDateString()]]);
+
+    $this->travelTo($endsAt);
+    app(OrganizationLicenceService::class)->advancePeriods();
+    expect((int) $licence->refresh()->seats_paid)->toBe(11);
+});
+
+it('holds seats whose term passed before their money came, and their return changes no later year', function (): void {
+    [$owner, $licence] = ledgerSchool(6, ['current_period_starts_at' => now()->subDays(364), 'current_period_ends_at' => now()->addMinute()]);
+    $licences = app(OrganizationLicenceService::class);
+    $intent = ledgerSeatsOrder($owner, $licence, 1);
+
+    $this->travel(2)->minutes();
+    $licences->expire($licence);
+    $intent = ledgerPay($intent);
+
+    expect(data_get($intent->metadata, 'licence_activation_error'))->toBe(SeatConflictException::LICENCE_INACTIVE);
+
+    $licences->activate($licence->fresh(), app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6));
+    expect($licences->renewalAwaitsReview($licence->fresh()))->toBeTrue();
+
+    $before = ledgerColumns($licence);
+    ledgerReturn($intent);
+
+    expect(ledgerColumns($licence))->toBe($before)
+        ->and((int) $licence->fresh()->seats_paid)->toBe(6)
+        ->and($licences->renewalAwaitsReview($licence->fresh()))->toBeFalse();
+});
+
+it('changes nothing when a renewal that was never applied is returned', function (): void {
+    [$owner, $licence] = ledgerSchool(10);
+    $intent = ledgerPeriodOrder($owner, $licence, 5);
+    $licence->forceFill(['seats_used' => 6])->save();
+    $intent = ledgerPay($intent);
+    expect(data_get($intent->metadata, 'licence_activation_error'))->toBe(SeatConflictException::SEATS_BELOW_USED);
+
+    $before = ledgerColumns($licence);
+    ledgerReturn($intent);
+
+    expect(ledgerColumns($licence))->toBe($before)
+        ->and($licence->fresh()->isUsable())->toBeTrue()
+        ->and($licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->status)->toBe('reversed');
+});
+
+it('takes nothing from a later year when seats of a past year are returned', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPay(ledgerSeatsOrder($owner, $licence, 2));
+    expect((int) $licence->refresh()->seats_paid)->toBe(8);
+
+    $this->travel(370)->days();
+    app(OrganizationLicenceService::class)->expire($licence->fresh());
+    app(OrganizationLicenceService::class)->activate($licence->fresh(), app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 8));
+
+    ledgerReturn($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(8)
+        ->and($licence->isUsable())->toBeTrue();
+});
+
+it('returns next year only and leaves the year already paid for', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $before = ledgerColumns($licence);
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 8));
+
+    ledgerReturn($intent);
+
+    expect(ledgerColumns($licence))->toBe($before);
+});
+
+it('takes back one act at a time, and nothing a second time', function (): void {
+    $owner = User::factory()->create();
+    $licences = app(OrganizationLicenceService::class);
+    $organization = OrganizationTestSupport::organization($owner);
+    $staff = ledgerStaff();
+    OrganizationTestSupport::openInvoices();
+
+    $licence = $licences->createPending($organization, OrganizationTestSupport::teamPlan(), app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6), 'card');
+    $yearA = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $firstEnd = $licence->refresh()->current_period_ends_at->copy();
+    $yearB = ledgerPay(ledgerPeriodOrder($owner, $licence, 8));
+    $seatsC = ledgerPay(ledgerSeatsOrder($owner, $licence, 2));
+    $licences->grantByAdmin($organization, OrganizationTestSupport::teamPlan(), 9, 12, $staff);
+
+    expect($licence->refresh()->seats_paid)->toBe(8)
+        ->and($licence->current_period_ends_at->equalTo($firstEnd->copy()->addYears(2)))->toBeTrue();
+
+    foreach ([1, 2] as $attempt) {
+        ledgerReturn($seatsC);
+        expect((int) $licence->refresh()->seats_paid)->toBe(6);
+    }
+
+    foreach ([1, 2] as $attempt) {
+        ledgerReturn($yearB);
+        expect((int) $licence->refresh()->seats_paid)->toBe(6)
+            ->and($licence->current_period_ends_at->equalTo($firstEnd))->toBeTrue()
+            ->and($licence->isUsable())->toBeTrue();
+    }
+
+    foreach ([1, 2] as $attempt) {
+        ledgerReturn($yearA);
+        expect($licence->refresh()->isUsable())->toBeTrue()
+            ->and((int) $licence->seats_paid)->toBe(6);
+    }
+
+    $waiting = $licence->entries()->awaitingDecision()->sole();
+    expect($waiting->reason)->toBe('refund_waits')
+        ->and($waiting->payment_id)->toBe((int) $yearA->payment->getKey());
+
+    expect($licences->decide($waiting, $staff, false))->toBeTrue()
+        ->and($licences->decide($waiting, $staff, false))->toBeFalse()
+        ->and($licence->refresh()->status->value)->toBe('cancelled');
+
+    $this->travelTo($firstEnd->copy()->addYear());
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect($licence->refresh()->isUsable())->toBeTrue()
+        ->and((int) $licence->seats_paid)->toBe(9);
+});
+
+it('returns a year paid by bank transfer as it returns any other', function (): void {
+    [, $licence] = ledgerSchool(6);
+    OrganizationTestSupport::openInvoices();
+    $before = ledgerColumns($licence);
+    $invoices = app(OrganizationInvoiceService::class);
+    $invoice = $invoices->issue(
+        $licence->organization,
+        $licence,
+        app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 7, OrganizationQuoteService::CHANNEL_INVOICE),
+        OrganizationInvoice::KIND_RENEWAL,
+    );
+    $invoices->markPaid($invoice, ledgerStaff(), 'MT-940-RETURN');
+
+    $entry = $licence->entries()->where('organization_invoice_id', $invoice->getKey())->sole();
+    expect((int) $entry->seats)->toBe(7)
+        ->and($entry->status)->toBe('applied')
+        ->and($licence->refresh()->current_period_ends_at->toDateTimeString())->not->toBe($before[3]);
+
+    DB::transaction(fn () => app(OrganizationLicenceService::class)->reverseForPayment($entry->payment, 'refund'));
+
+    expect(ledgerColumns($licence))->toBe($before);
+});
+
+it('changes no seats for a payment without a row or a part of the money, and tells our staff', function (string $case): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $payment = $intent->payment;
+
+    if ($case === 'no row') {
+        $licence->entries()->where('payment_id', $payment->getKey())->delete();
+        OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 3);
+    }
+
+    $before = ledgerColumns($licence);
+
+    $case === 'no row'
+        ? ledgerReturn($intent)
+        : app(OrganizationLicenceService::class)->reportPartialRefund($payment);
+
+    expect(ledgerColumns($licence))->toBe($before)
+        ->and(OrganizationAuditLog::query()->where('action', 'licence.refund_review')->sole()->context['reason'])
+        ->toBe($case === 'no row' ? 'refund_without_entry' : 'partial_refund');
+
+    Bus::assertDispatchedTimes(SendLicenceReviewAlertJob::class, 1);
+})->with(['no row', 'a part']);
+
+it('gives out no seat until the used number is below the paid one after a return', function (): void {
+    [$owner, $licence] = ledgerSchool(3);
+    $intent = ledgerPay(ledgerSeatsOrder($owner, $licence, 1));
+    $seats = app(SeatService::class);
+    $seats->activate($licence->organization->members()->first());
+
+    foreach (range(1, 3) as $number) {
+        $member = $seats->activate(OrganizationTestSupport::member($licence->organization));
+    }
+
+    ledgerReturn($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(3)
+        ->and($licence->seats_used)->toBe(4)
+        ->and($licence->seatsAvailable())->toBe(0);
+
+    $seats->release($member->fresh(), OrganizationMember::RELEASE_MEMBER_LEFT);
+    expect($licence->refresh()->seatsAvailable())->toBe(0);
+
+    expect(fn () => $seats->activate(OrganizationTestSupport::member($licence->organization)))
+        ->toThrow(SeatConflictException::class);
+});
+
+it('keeps the date of a receipt after the next year is bought', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $receipt = fn (): array => app(PaymentReceiptService::class)->data($intent->fresh()->payment, 'uz')['receipt'];
+    $before = $receipt();
+
+    app(OrganizationLicenceService::class)->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, ledgerStaff());
+
+    expect($before['end_date'])->not->toBeEmpty()
+        ->and($receipt()['end_date'])->toBe($before['end_date']);
+});
+
+it('shows a held payment until our staff decide, whatever is granted meanwhile', function (bool $apply): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $licences = app(OrganizationLicenceService::class);
+    $staff = ledgerStaff();
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    $intent = ledgerPay($intent);
+    $endsAt = $licence->refresh()->current_period_ends_at->copy();
+
+    $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
+
+    $seen = fn (): array => [
+        $licences->renewalAwaitsReview($licence->fresh()),
+        app(CheckoutService::class)->licenceActivationDeferred($intent->fresh()),
+        app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'],
+    ];
+
+    expect($seen())->toBe([true, true, 1])
+        ->and($licences->decide($licence->entries()->awaitingDecision()->sole(), $staff, $apply))->toBeTrue()
+        ->and($seen())->toBe([false, false, 0])
+        ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt->copy()->addYears($apply ? 2 : 1)))->toBeTrue()
+        ->and($licences->decide($licence->entries()->where('payment_id', $intent->payment->getKey())->sole(), $staff, $apply))->toBeFalse();
+})->with(['applied' => true, 'money returned' => false]);
+
+it('lets only those who manage licences decide on a held payment', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    ledgerPay($intent);
+
+    expect(fn () => app(OrganizationLicenceService::class)->decide($licence->entries()->awaitingDecision()->sole(), $owner, true))
+        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
+        ->and($licence->entries()->awaitingDecision()->count())->toBe(1);
+});
+
+it('records the money when the licence part breaks', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 6);
+    $before = ledgerColumns($licence);
+    $failed = false;
+
+    OrganizationSubscription::updating(function (OrganizationSubscription $updating) use (&$failed): void {
+        if (! $failed && $updating->isDirty('current_period_ends_at')) {
+            $failed = true;
+
+            throw new RuntimeException('broken licence');
+        }
+    });
+
+    $intent = ledgerPay($intent);
+
+    expect($failed)->toBeTrue()
+        ->and($intent->status)->toBe('paid')
+        ->and($intent->payment->status->value)->toBe('paid')
+        ->and(ledgerColumns($licence))->toBe($before)
+        ->and($licence->entries()->awaitingDecision()->sole()->reason)->toBe(SeatConflictException::PROCESSING_FAILED);
+
+    Bus::assertDispatchedTimes(SendLicenceReviewAlertJob::class, 1);
+});
+
+it('applies an order written before the release', function (string $kind): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $endsAt = $licence->current_period_ends_at->copy();
+    $intent = $kind === 'seats' ? ledgerSeatsOrder($owner, $licence, 2) : ledgerPeriodOrder($owner, $licence, 6);
+    $metadata = $intent->metadata;
+    unset($metadata['seat_parts'], $metadata['duration_months']);
+    $intent->forceFill(['metadata' => $metadata])->save();
+
+    $this->travel(10)->minutes();
+    ledgerPay($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe($kind === 'seats' ? 8 : 6)
+        ->and($licence->current_period_ends_at->equalTo($kind === 'seats' ? $endsAt : $endsAt->copy()->addYear()))->toBeTrue()
+        ->and($licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->ends_at->equalTo($licence->current_period_ends_at))->toBeTrue();
+})->with(['seats', 'period']);
+
+it('gives old seat orders the end they were priced to when a year was bought in between', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $endsAt = $licence->current_period_ends_at->copy();
+    $intent = ledgerSeatsOrder($owner, $licence, 2);
+    $metadata = $intent->metadata;
+    unset($metadata['seat_parts']);
+    $intent->forceFill(['metadata' => $metadata])->save();
+
+    $this->travel(10)->minutes();
+    ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    ledgerPay($intent);
+
+    expect((int) $licence->refresh()->seats_paid)->toBe(8)
+        ->and($licence->entries()->where('kind', 'seats')->sole()->ends_at->equalTo($endsAt))->toBeTrue();
+});
+
+it('applies an invoice written before the release for the term of the plan', function (): void {
+    [, $licence] = ledgerSchool(6, ['duration_months' => 1]);
+    $endsAt = $licence->current_period_ends_at->copy();
+    OrganizationTestSupport::openInvoices();
+    $invoices = app(OrganizationInvoiceService::class);
+    $invoice = $invoices->issue(
+        $licence->organization,
+        $licence,
+        app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6, OrganizationQuoteService::CHANNEL_INVOICE),
+        OrganizationInvoice::KIND_RENEWAL,
+    );
+    expect($invoice->duration_months)->toBe(12);
+    $invoice->forceFill(['duration_months' => null])->save();
+
+    $invoices->markPaid($invoice, ledgerStaff(), 'MT-940-OLD');
+
+    expect($licence->refresh()->current_period_ends_at->equalTo($endsAt->copy()->addYear()))->toBeTrue();
+});
+
+it('leaves a licence without rows as it stands, hour after hour', function (): void {
+    [, $licence] = ledgerSchool(6);
+    $member = app(SeatService::class)->activate(OrganizationTestSupport::member($licence->organization));
+    $before = ledgerColumns($licence);
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $this->travel(200)->days();
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect(ledgerColumns($licence))->toBe($before)
+        ->and($member->refresh()->hasLiveSeat())->toBeTrue()
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
+});
+
+it('shows the row of a running licence first and writes it only when told', function (): void {
+    $staff = User::factory()->create();
+    [, $licence] = ledgerSchool(6, ['granted_by_admin_id' => $staff->getKey(), 'current_period_ends_at' => now()->addDays(363), 'ends_at' => now()->addDays(363)]);
+    OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 3, ['status' => 'expired', 'current_period_ends_at' => now()->subDay()]);
+    $before = ledgerColumns($licence);
+
+    $this->artisan('organizations:record-licence-entries')->expectsOutputToContain('would_write=1')->assertExitCode(0);
+    expect(OrganizationLicenceEntry::query()->count())->toBe(0);
+
+    $this->artisan('organizations:record-licence-entries', ['--write' => true])->expectsOutputToContain('written=1')->assertExitCode(0);
+    $this->artisan('organizations:record-licence-entries', ['--write' => true])->expectsOutputToContain('written=0')->assertExitCode(0);
+
+    $entry = OrganizationLicenceEntry::query()->sole();
+    $term = app(OrganizationLicenceLedger::class)->termAt($licence->fresh(), now());
+
+    expect(ledgerColumns($licence))->toBe($before)
+        ->and($entry->organization_subscription_id)->toBe((int) $licence->getKey())
+        ->and($entry->granted_by_admin_id)->toBe((int) $staff->getKey())
+        ->and((int) $entry->seats)->toBe(6)
+        ->and($term->seats)->toBe(6)
+        ->and($term->endsAt->toDateTimeString())->toBe($before[3])
+        ->and(app(OrganizationLicenceLedger::class)->differsFromColumns($licence->fresh(), $term))->toBeFalse();
+});
+
+it('gives one grant for two presses of the same window', function (): void {
+    $organization = OrganizationTestSupport::organization();
+    $licences = app(OrganizationLicenceService::class);
+    $staff = User::factory()->create();
+
+    $first = $licences->grantByAdmin($organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff, 'window-1');
+    $second = $licences->grantByAdmin($organization->fresh(), OrganizationTestSupport::teamPlan(), 6, 12, $staff, 'window-1');
+
+    expect($second->current_period_ends_at->equalTo($first->current_period_ends_at))->toBeTrue()
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(1);
+
+    $third = $licences->grantByAdmin($organization->fresh(), OrganizationTestSupport::teamPlan(), 6, 12, $staff, 'window-2');
+    expect($third->current_period_ends_at->equalTo($first->current_period_ends_at->copy()->addYear()))->toBeTrue();
+});
+
+it('renders the receipt anew and mails it once our staff applied the payment', function (): void {
+    Bus::fake([SendLicenceReviewAlertJob::class, App\Jobs\SendPaymentReceiptEmailJob::class]);
+    Illuminate\Support\Facades\Storage::fake('local');
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    $intent = ledgerPay($intent);
+    $receipts = app(PaymentReceiptService::class);
+    $held = [$receipts->generate($intent->payment, 'uz'), $receipts->generate($intent->payment, 'en')];
+    Bus::assertNotDispatched(App\Jobs\SendPaymentReceiptEmailJob::class);
+
+    app(OrganizationLicenceService::class)->decide($licence->entries()->awaitingDecision()->sole(), ledgerStaff(), true);
+
+    foreach ($held as $receipt) {
+        Illuminate\Support\Facades\Storage::disk('local')->assertMissing($receipt->path);
+    }
+
+    Bus::assertDispatchedTimes(App\Jobs\SendPaymentReceiptEmailJob::class, 1);
+    expect($receipts->data($intent->payment->fresh(), 'uz')['receipt']['end_date'])->not->toBeEmpty();
+});

@@ -359,7 +359,7 @@ it('remembers at expiry which seats were suspended', function (): void {
     app(SeatService::class)->activate($active);
     $licence = OrganizationSubscription::query()->where('organization_id', $organization->getKey())->sole();
 
-    app(OrganizationLicenceService::class)->expire($licence);
+    app(OrganizationLicenceService::class)->expire(OrganizationTestSupport::runOut($licence));
 
     expect($suspended->refresh()->seat_status)->toBe(SeatStatus::Removed)
         ->and($suspended->seat_released_reason)->toBe('expired_while_suspended')

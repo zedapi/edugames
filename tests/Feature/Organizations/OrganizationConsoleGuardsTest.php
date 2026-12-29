@@ -19,7 +19,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     config()->set('organizations.enabled', true);
     app(PlansSeeder::class)->run();
-    activeLocalPaymentProviders(['paynet']);
+    activeLocalPaymentProviders();
 });
 
 function consoleGuardInvite(\App\Models\Organization $organization, string $email = 'teacher@example.test'): array
@@ -257,10 +257,9 @@ it('rejects a member update that carries neither a role nor a seat action', func
         ->assertSessionHasErrors();
 });
 
-// Price and capacity must come from one number: a live licence cannot be re-bought at
-// a lower count, because the renewal would clamp the capacity back up and hand out the
-// larger figure for the smaller payment.
-it('defers a mid-period seat reduction instead of charging the lower price', function (): void {
+// A purchase made while a licence runs is the next period with its own number of seats,
+// so the smaller figure is charged and today's seats stay as they were paid for.
+it('sells a smaller next period without touching the seats of today', function (): void {
     $organization = OrganizationTestSupport::organization();
     $licence = OrganizationTestSupport::licence($organization, 10);
     OrganizationTestSupport::teamPlan()->forceFill(['is_public' => true])->save();
@@ -273,7 +272,7 @@ it('defers a mid-period seat reduction instead of charging the lower price', fun
             'region_label' => 'Toshkent',
             'district_label' => 'Chilonzor',
             'contact_phone' => '+998901234567',
-            'payment_method' => 'paynet',
+            'payment_method' => 'click',
         ])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
@@ -281,13 +280,13 @@ it('defers a mid-period seat reduction instead of charging the lower price', fun
     $licence->refresh();
 
     expect($licence->seats_paid)->toBe(10)
-        ->and($licence->seats_next)->toBe(4)
-        ->and(App\Models\PaymentIntent::query()->count())->toBe(0);
+        ->and($licence->seats_next)->toBeNull()
+        ->and((int) App\Models\PaymentIntent::query()->sole()->seats)->toBe(4)
+        ->and((int) App\Models\PaymentIntent::query()->sole()->amount_minor)->toBe(4 * 19_900_000);
 });
 
-// The console tells the school the reduction is saved, so a renewal that does not
-// carry it out must not silently discard it.
-it('keeps a pending seat reduction across a renewal that did not apply it', function (): void {
+// The planned number only fills in the form, so the period that is bought replaces it.
+it('ends the planned number of seats once the next period is bought', function (): void {
     $organization = OrganizationTestSupport::organization();
     $licence = OrganizationTestSupport::licence($organization, 10);
 
@@ -296,8 +295,9 @@ it('keeps a pending seat reduction across a renewal that did not apply it', func
     app(App\Services\Organizations\OrganizationLicenceService::class)
         ->renew($licence->refresh(), ['seats' => 12]);
 
-    expect($licence->refresh()->seats_paid)->toBe(12)
-        ->and($licence->seats_next)->toBe(4);
+    expect($licence->refresh()->seats_paid)->toBe(10)
+        ->and($licence->seats_next)->toBeNull()
+        ->and($licence->entries()->orderByDesc('starts_at')->value('seats'))->toBe(12);
 });
 
 // A refused seat action must not leave a role change behind.
@@ -366,14 +366,14 @@ it('resolves the same organization for an admin who does not own it', function (
             'region_label' => 'Toshkent',
             'district_label' => 'Chilonzor',
             'contact_phone' => '+998901234567',
-            'payment_method' => 'paynet',
+            'payment_method' => 'click',
         ])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
-    // The reduction landed on the existing licence, and no second school appeared.
+    // The purchase landed on the existing licence, and no second school appeared.
     expect(App\Models\Organization::query()->count())->toBe(1)
-        ->and($licence->refresh()->seats_next)->toBe(4);
+        ->and(App\Models\PaymentIntent::query()->sole()->organization_subscription_id)->toBe((int) $licence->getKey());
 });
 
 // An absent period end is not an endless licence.

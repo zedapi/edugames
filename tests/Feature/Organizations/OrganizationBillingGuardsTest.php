@@ -195,7 +195,7 @@ it('writes only the server computed gross total to the payment intent', function
         'contact_phone' => '+998901234567',
         'region_label' => 'Toshkent',
         'district_label' => 'Chilonzor',
-        'payment_method' => 'paynet',
+        'payment_method' => 'click',
     ]);
 
     $response->assertRedirect();

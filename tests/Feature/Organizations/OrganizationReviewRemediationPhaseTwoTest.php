@@ -38,7 +38,7 @@ it('releases every seat past the first chunk when the licence expires', function
 
     expect((int) $licence->refresh()->seats_used)->toBe(55);
 
-    app(OrganizationLicenceService::class)->expire($licence);
+    app(OrganizationLicenceService::class)->expire(OrganizationTestSupport::runOut($licence));
 
     expect((int) $licence->refresh()->seats_used)->toBe(0)
         ->and($organization->members()->whereIn('seat_status', SeatStatus::seatConsumingValues())->count())->toBe(0);
@@ -185,6 +185,7 @@ it('names the licence duration on the invoice line item instead of a fixed year'
         'kind' => 'licence',
         'status' => OrganizationInvoiceStatus::Issued->value,
         'seats' => 4,
+        'duration_months' => 6,
         'unit_price_minor' => 19_900_000,
         'subtotal_minor' => 79_600_000,
         'vat_rate_bp' => 0,
