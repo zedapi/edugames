@@ -17,3 +17,4 @@ if (window.__EDUGAMES_SECURITY__?.enabled !== false && !window.__edugamesSecurit
 watchCsrfTokenIdleRefresh();
 
 import '../tug-of-war/script.js';
+import './game-background/index.js';

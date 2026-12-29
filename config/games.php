@@ -471,68 +471,156 @@ return [
         'server_debounce_ms' => 7000,
     ],
 
-    // Curated, static backgrounds a teacher can pick for the content-set games
-    // (every game except tug-of-war). This is policy data, not code: adding a
-    // background is one entry here and every game picks it up.
+    // Curated backgrounds a teacher can pick. This is policy data: every game
+    // reads this list, and the order here is the order of the picker.
     //
     // Referenced only by key. The identifier that arrives from storage or a
     // query string is validated against this allowlist before use (see
     // App\Support\GameBackground) and is never interpolated into CSS. An
     // unknown identifier falls back to `default`.
     //
-    // Gradients need no image files, cost ~0 bytes over school wifi and carry
-    // no licensing risk; `classroom` is the one bundled photo. Each entry
-    // carries its own scrim opacity for light and dark theme (`wash_light` /
-    // `wash_dark`) so a busy photo gets more wash than a soft gradient — the
-    // wash is what keeps text on translucent game panels at WCAG AA.
+    // `scene` pictures are moving ones, addressed through the media manifest.
+    // Each entry carries its own wash opacity for light and dark theme
+    // (`wash_light` / `wash_dark`), which keeps text on translucent panels
+    // readable.
     'backgrounds' => [
-        'default' => 'plain',
+        'default' => 'meadow',
+
+        'groups' => ['general', 'national'],
 
         'options' => [
             'plain' => [
                 'type' => 'plain',
+                'group' => 'general',
             ],
             'classroom' => [
                 'type' => 'image',
+                'group' => 'general',
                 'image' => 'images/games/29b63230-6348-5dfe-9a39-1e0c3122e1cb.webp',
+                'thumb' => 'game-backgrounds/classroom-thumb.webp',
                 'position' => 'center',
                 'wash_light' => 0.36,
                 'wash_dark' => 0.60,
             ],
-            'sky' => [
-                'type' => 'gradient',
-                'light' => 'linear-gradient(135deg, #dbe7ff 0%, #eef2ff 50%, #d7e9ff 100%)',
-                'dark' => 'linear-gradient(135deg, #0a1122 0%, #101d38 55%, #0b1526 100%)',
-                'wash_light' => 0.30,
-                'wash_dark' => 0.42,
+            'meadow' => [
+                'type' => 'scene',
+                'group' => 'general',
+                'wide' => 'game-backgrounds/meadow-wide.webp',
+                'tall' => 'game-backgrounds/meadow-tall.webp',
+                'thumb' => 'game-backgrounds/meadow-thumb.webp',
+                'ground' => '#8dd2fd',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
             ],
-            'mint' => [
-                'type' => 'gradient',
-                'light' => 'linear-gradient(135deg, #d8f3e3 0%, #eafaf0 50%, #d6f0ea 100%)',
-                'dark' => 'linear-gradient(135deg, #07160f 0%, #0e2419 55%, #0a1c16 100%)',
-                'wash_light' => 0.30,
-                'wash_dark' => 0.42,
+            'ocean' => [
+                'type' => 'scene',
+                'group' => 'general',
+                'wide' => 'game-backgrounds/ocean-wide.webp',
+                'tall' => 'game-backgrounds/ocean-tall.webp',
+                'thumb' => 'game-backgrounds/ocean-thumb.webp',
+                'ground' => '#2adbe7',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
             ],
-            'sunrise' => [
-                'type' => 'gradient',
-                'light' => 'linear-gradient(135deg, #ffe6d6 0%, #fff2e8 50%, #ffe0e6 100%)',
-                'dark' => 'linear-gradient(135deg, #1a0f0c 0%, #2a1712 55%, #1e1113 100%)',
-                'wash_light' => 0.32,
-                'wash_dark' => 0.44,
+            'space' => [
+                'type' => 'scene',
+                'group' => 'general',
+                'wide' => 'game-backgrounds/space-wide.webp',
+                'tall' => 'game-backgrounds/space-tall.webp',
+                'thumb' => 'game-backgrounds/space-thumb.webp',
+                'ground' => '#3a4ad0',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
             ],
-            'lavender' => [
-                'type' => 'gradient',
-                'light' => 'linear-gradient(135deg, #e9e2ff 0%, #f3eeff 50%, #e6e0ff 100%)',
-                'dark' => 'linear-gradient(135deg, #120e22 0%, #1d1638 55%, #140f26 100%)',
-                'wash_light' => 0.30,
-                'wash_dark' => 0.42,
+            'forest' => [
+                'type' => 'scene',
+                'group' => 'general',
+                'wide' => 'game-backgrounds/forest-wide.webp',
+                'tall' => 'game-backgrounds/forest-tall.webp',
+                'thumb' => 'game-backgrounds/forest-thumb.webp',
+                'ground' => '#e6edba',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
             ],
-            'slate' => [
-                'type' => 'gradient',
-                'light' => 'linear-gradient(135deg, #eef1f6 0%, #f7f9fc 50%, #e9edf3 100%)',
-                'dark' => 'linear-gradient(135deg, #0b0f16 0%, #141a24 55%, #0d121b 100%)',
-                'wash_light' => 0.28,
-                'wash_dark' => 0.40,
+            'tulips' => [
+                'type' => 'scene',
+                'group' => 'general',
+                'wide' => 'game-backgrounds/tulips-wide.webp',
+                'tall' => 'game-backgrounds/tulips-tall.webp',
+                'thumb' => 'game-backgrounds/tulips-thumb.webp',
+                'ground' => '#a6ddfc',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'samarkand' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/samarkand-wide.webp',
+                'tall' => 'game-backgrounds/samarkand-tall.webp',
+                'thumb' => 'game-backgrounds/samarkand-thumb.webp',
+                'ground' => '#c6d4e3',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'courtyard' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/courtyard-wide.webp',
+                'tall' => 'game-backgrounds/courtyard-tall.webp',
+                'thumb' => 'game-backgrounds/courtyard-thumb.webp',
+                'ground' => '#e3dabc',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'khiva' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/khiva-wide.webp',
+                'tall' => 'game-backgrounds/khiva-tall.webp',
+                'thumb' => 'game-backgrounds/khiva-thumb.webp',
+                'ground' => '#5a5d9a',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'peacock' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/peacock-wide.webp',
+                'tall' => 'game-backgrounds/peacock-tall.webp',
+                'thumb' => 'game-backgrounds/peacock-thumb.webp',
+                'ground' => '#dadac4',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'steppe' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/steppe-wide.webp',
+                'tall' => 'game-backgrounds/steppe-tall.webp',
+                'thumb' => 'game-backgrounds/steppe-thumb.webp',
+                'ground' => '#7ac6f9',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'canyon' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/canyon-wide.webp',
+                'tall' => 'game-backgrounds/canyon-tall.webp',
+                'thumb' => 'game-backgrounds/canyon-thumb.webp',
+                'ground' => '#d4d2d2',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
+            ],
+            'tea' => [
+                'type' => 'scene',
+                'group' => 'national',
+                'wide' => 'game-backgrounds/tea-wide.webp',
+                'tall' => 'game-backgrounds/tea-tall.webp',
+                'thumb' => 'game-backgrounds/tea-thumb.webp',
+                'ground' => '#d0a0ad',
+                'wash_light' => 0,
+                'wash_dark' => 0.52,
             ],
         ],
     ],

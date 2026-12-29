@@ -6,3 +6,4 @@ import './style.css';
 import '../shared/boards-setup.css';
 import '../shared/match.css';
 import './script.js';
+import '../../js/game-background/index.js';

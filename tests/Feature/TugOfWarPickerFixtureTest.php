@@ -28,5 +28,7 @@ it('keeps the tug of war picker fixture equal to the rendered partials', functio
     expect((string) ($stored['head'] ?? ''))->toBe($fixture['head'])
         ->and((string) ($stored['picker'] ?? ''))->toBe($fixture['picker'])
         ->and($fixture['picker'])->toContain('game-bg-picker--inline')
-        ->toContain('data-game-bg-value="sky"');
+        ->toContain('data-game-bg-value="meadow"')
+        ->not->toContain('data-game-bg-value="sky"')
+        ->not->toMatch('/-(wide|tall)\./');
 });

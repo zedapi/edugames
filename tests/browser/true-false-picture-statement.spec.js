@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 const RESOURCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../resources');
 const ORIGIN = 'https://true-false-harness.test';
-const SERVED = /^\/(true-false|js\/lib|css\/components)\/[\w.-]+\.(js|css)$/;
+const SERVED = /^\/(true-false|js\/lib|js\/game-background|css\/components)\/[\w.-]+\.(js|css)$/;
 
 const picture = (width, height) => 'data:image/svg+xml;utf8,'
     + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#8bc34a"/></svg>`);
@@ -28,7 +28,7 @@ ${formulas ? `<script>window.QuizMathJax = { renderRichText(node, text) {
     window.setTimeout(() => {
         const formula = document.createElement('span');
         formula.className = 'late-formula';
-        formula.style.cssText = 'display: inline-block; width: 2em; height: ' + (node.classList.contains('question-caption') ? '9em' : '16em');
+        formula.style.cssText = 'display: inline-block; width: 2em; height: 16em';
         node.append(formula);
     }, Number(new URLSearchParams(location.search).get('after')) || 120);
 } };</script>` : ''}
@@ -36,9 +36,16 @@ ${formulas ? `<script>window.QuizMathJax = { renderRichText(node, text) {
 </head>
 <body>
 <div class="harness-topbar"></div>
-<template data-icon-template="x"><svg viewBox="0 0 24 24"><path d="M4 4l16 16"/></svg></template>
-<template data-icon-template="check"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></svg></template>
-<div class="zoom-wrapper"><main class="game-container"><div class="game-wrapper" id="cardStack"></div></main></div>
+<div class="zoom-wrapper"><main class="game-container"><div class="tf-board">
+<div class="tf-hud">
+    <div class="tf-disc tf-disc--time" id="timeDisc"><strong id="timerValue">00:00</strong></div>
+    <div class="tf-disc tf-disc--round" id="roundDisc"><strong><span id="currentRound">1</span><span class="tf-disc__of">/</span><span id="totalRounds">1</span></strong></div>
+    <div class="tf-disc tf-disc--score" id="scoreDisc"><strong id="scoreValueMini">0</strong></div>
+</div>
+<button class="answer-btn no-btn" id="noBtn" type="button" aria-label="Noto'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="answer-btn__word">Noto'g'ri</span></button>
+<div class="game-wrapper" id="cardStack" aria-live="polite"></div>
+<button class="answer-btn yes-btn" id="yesBtn" type="button" aria-label="To'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l5 5 9-10"/></svg></span><span class="answer-btn__word">To'g'ri</span></button>
+</div></main></div>
 </body></html>`;
 
 const imageQuestion = (caption, [width, height] = [1200, 900]) => ({
@@ -93,7 +100,14 @@ const geometry = (page) => page.evaluate(() => {
         area: box('.question-content-wrapper'),
         image: box('img'),
         caption: box('.question-caption'),
-        buttons: box('.button-container'),
+        covered: ['#noBtn', '#yesBtn'].filter((selector) => {
+            const button = document.querySelector(selector).getBoundingClientRect();
+            const card = document.querySelector('#questionCard').getBoundingClientRect();
+
+            return button.left < card.right - 0.5 && button.right > card.left + 0.5
+                && button.top < card.bottom - 0.5 && button.bottom > card.top + 0.5;
+        }),
+        side: content.classList.contains('question-content--side'),
         fontPx: Number.parseFloat(styles.fontSize),
         lines: Math.round(caption.getBoundingClientRect().height / Number.parseFloat(styles.lineHeight)),
         hidden: content.scrollHeight - content.clientHeight,
@@ -116,13 +130,15 @@ test.describe('True or false: the statement stands below its picture', () => {
 
                 expect(card.lines).toBeGreaterThanOrEqual(2);
                 expect(card.fontPx).toBeGreaterThanOrEqual(phone ? 20 : 28);
-                expect(card.fontPx).toBeLessThanOrEqual(32);
-                expect(card.caption.top).toBeGreaterThanOrEqual(card.image.bottom);
+                expect(card.fontPx).toBeLessThanOrEqual(width > 1500 ? 40 : 30);
+                expect(card.side ? card.caption.left : card.caption.top).toBeGreaterThanOrEqual(card.side ? card.image.right : card.image.bottom);
+                expect((card.image.right - card.image.left) / card.image.height).toBeCloseTo(shape[0] / shape[1], 1);
+                expect(card.image.height).toBeLessThanOrEqual(shape[1] * 1.5);
                 expect(card.hidden).toBe(0);
                 expect(card.image.height).toBeGreaterThanOrEqual(height < 340 ? 40 : 70);
                 expect(card.image.top).toBeGreaterThanOrEqual(card.area.top);
                 expect(card.caption.bottom).toBeLessThanOrEqual(card.area.bottom);
-                expect(card.caption.bottom).toBeLessThanOrEqual(card.buttons.top);
+                expect(card.covered).toEqual([]);
                 expect(card.card.bottom).toBeLessThanOrEqual(card.screen.height);
             });
         }
@@ -153,7 +169,7 @@ test.describe('True or false: the statement stands below its picture', () => {
 
         await expect(page.locator('#questionCard .question-image-unavailable')).toHaveText('Rasm mavjud emas');
         await expect(page.locator('#questionCard .question-caption')).toHaveText(STATEMENT);
-        await expect(page.locator('#questionCard .question-caption')).toHaveCSS('font-size', '22px');
+        await expect(page.locator('#questionCard .question-caption')).toHaveCSS('font-size', '21px');
     });
 
     test('a long statement under the unavailable note shrinks and scrolls', async ({ page }) => {
@@ -185,14 +201,14 @@ test.describe('True or false: the statement stands below its picture', () => {
         });
     }
 
-    test('a formula drawn on the next card leaves the scroll of this one alone', async ({ page }) => {
+    test('only one statement stands on the board, so a formula of the next one cannot move this scroll', async ({ page }) => {
         const quiet = { id: 1, type: 'text', content: `no formula ${LONG_STATEMENT.repeat(2)}`, caption: null };
         await page.addInitScript(() => { Math.random = () => 0.999; });
-        await openCard(page, { width: 1093, height: 500 }, [quiet, { ...imageQuestion(STATEMENT), id: 2 }], true, 900);
+        await openCard(page, { width: 1093, height: 500 }, [quiet, { ...imageQuestion(STATEMENT), id: 2 }], true, 300);
 
         const content = page.locator('#questionCard .question-content');
         await expect(content).toHaveClass(/is-scrollable/);
-        await expect(page.locator('.late-formula')).toHaveCount(0);
+        await expect(page.locator('.question-card')).toHaveCount(1);
         const before = await content.evaluate((node) => {
             node.scrollTop = 150;
 
@@ -200,21 +216,31 @@ test.describe('True or false: the statement stands below its picture', () => {
         });
         expect(before).toBeGreaterThan(100);
 
-        await expect(page.locator('.late-formula')).toHaveCount(1);
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(600);
+        await expect(page.locator('.late-formula')).toHaveCount(0);
         expect(await content.evaluate((node) => node.scrollTop)).toBe(before);
     });
 
-    test('a mouse drag over a long statement still moves the card', async ({ page }) => {
+    test('a mouse drag over a long statement still moves the card, sideways only', async ({ page }) => {
         await openCard(page, { width: 1280, height: 720 }, imageQuestion(LONG_STATEMENT));
-        const box = await page.locator('#questionCard .question-content').boundingBox();
-        await page.mouse.move(box.x + 200, box.y + 200);
-        await page.mouse.down();
-        await page.mouse.move(box.x + 205, box.y + 260, { steps: 4 });
+        const centre = async () => {
+            const card = await page.locator('#questionCard').boundingBox();
 
-        const card = await page.locator('#questionCard').boundingBox();
-        expect(Math.round(card.y + card.height / 2)).toBeGreaterThan(440);
+            return [card.x + card.width / 2, card.y + card.height / 2];
+        };
+        const start = await centre();
+        const box = await page.locator('#questionCard .question-content').boundingBox();
+        await page.mouse.move(box.x + 200, box.y + 100);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 280, box.y + 160, { steps: 4 });
+
+        const [x, y] = await centre();
+        expect(Math.round(x - start[0])).toBeGreaterThanOrEqual(70);
+        expect(Math.abs(y - start[1])).toBeLessThan(8);
+        await expect(page.locator('#yesBtn')).toHaveClass(/is-aimed/);
+        await expect(page.locator('#noBtn')).not.toHaveClass(/is-aimed/);
         await page.mouse.up();
+        await expect(page.locator('#yesBtn')).not.toHaveClass(/is-aimed/);
     });
 
     test('a picture that fails to load is replaced by the note', async ({ page }) => {

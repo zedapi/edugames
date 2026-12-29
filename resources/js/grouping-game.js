@@ -7,6 +7,7 @@ import { createResultWindow } from './lib/result-window.js';
 import { bindFullscreenSwitch, createSettingsCard, setSwitch } from './lib/settings-card.js';
 import { isCsrfMismatch, sendWithCsrfRetry } from './lib/csrf-session.js';
 import './lib/play-record.js';
+import './game-background/index.js';
 
 const shuffle = (items) => {
     const copy = [...items];
