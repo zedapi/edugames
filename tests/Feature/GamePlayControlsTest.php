@@ -231,6 +231,7 @@ it('lays the background choices inside the settings card of tug of war, the whee
         ->getContent();
 
     expect($html)->toContain('game-bg-picker--inline')
+        ->and($html)->toContain('data-settings-page aria-expanded="false" aria-controls="gameBgPage"')
         ->and($html)->toContain('data-game-bg-value="classroom"')
         ->and($html)->not->toContain('id="gameBgPanel"')
         ->and(preg_match('/<button[^>]*data-game-bg-toggle/s', $html))->toBe(0);

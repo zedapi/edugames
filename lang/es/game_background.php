@@ -2,12 +2,15 @@
 
 return [
     'title' => 'Fondo',
+    'back' => 'Atrás',
+    'mix' => 'Uno nuevo cada vez',
     'groups' => [
         'general' => 'Generales',
         'national' => 'Nacionales',
     ],
     'motion' => 'Fondo en movimiento',
     'motion_system' => 'El movimiento está desactivado en este dispositivo',
+    'motion_none' => 'Este fondo no se mueve',
     'options' => [
         'plain' => 'Sencillo',
         'classroom' => 'Aula',
@@ -21,7 +24,7 @@ return [
         'khiva' => 'Atardecer en Jiva',
         'peacock' => 'Jardín del pavo real',
         'steppe' => 'Estepa y yurta',
-        'canyon' => 'Gran Cañón',
+        'canyon' => 'Cañón grande',
         'tea' => 'Colinas de té',
     ],
 ];

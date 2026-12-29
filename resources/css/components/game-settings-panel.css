@@ -376,79 +376,415 @@ html.dark .tug-audio-drawer--card {
 }
 
 .view-controls--card .view-group--background {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.view-controls.view-controls--card .game-bg-picker--inline {
   display: block;
-  flex: 0 0 100%;
+}
+
+.view-controls--card [data-settings-page] > .game-settings__label {
+  flex: none;
+}
+
+.view-controls--card .game-settings__value {
+  flex: 1;
   min-width: 0;
+  margin-inline-start: -4px;
+  overflow: hidden;
+  color: var(--settings-second);
+  font-size: 16px;
+  font-weight: 400;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.view-controls--card .game-bg-picker .game-settings__row {
-  margin-top: 6px;
+.view-controls--card .game-bg-mini {
+  box-sizing: border-box;
+  flex: none;
+  width: 44px;
+  height: 30px;
+  margin-inline: -4px;
+  border: 1px solid var(--settings-line);
+  border-radius: 9px;
+  background: var(--swatch, none) center / cover no-repeat, var(--settings-ground);
 }
 
-.view-controls--card .game-bg-picker .game-settings__tile svg {
+.view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) > :not(.view-group--background),
+.view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) [data-settings-page] {
+  display: none;
+}
+
+.view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) > .view-group--background {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+}
+
+.view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) .game-bg-picker {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.view-controls--card .game-bg-picker {
+  display: block;
+  min-width: 0;
+  container: game-bg / inline-size;
+}
+
+.view-controls--card .game-bg-page {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.view-controls--card .game-bg-page[hidden] {
+  display: none;
+}
+
+.view-controls--card .game-bg-page__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 16px 16px 4px;
+}
+
+.view-controls--card .game-bg-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 4px 16px 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--settings-hover);
+}
+
+.view-controls--card .game-bg-picker .game-bg-tab {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--settings-word);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.view-controls--card .game-bg-picker .game-bg-tab[aria-selected="true"] {
+  background: var(--settings-ground);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18);
+  color: var(--settings-tone-ground);
+}
+
+html.dark .view-controls.view-controls--card .game-bg-tabs,
+.view-controls.view-controls--card[data-card-theme="dark"] .game-bg-tabs {
+  background: var(--color-gray-900, #101828);
+}
+
+html.dark .view-controls.view-controls--card .game-bg-picker .game-bg-tab[aria-selected="true"],
+.view-controls.view-controls--card[data-card-theme="dark"] .game-bg-picker .game-bg-tab[aria-selected="true"] {
+  background: var(--color-gray-700, #344054);
+}
+
+.view-controls--card .game-bg-lists {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 10px;
+  padding: 6px;
+}
+
+.view-controls--card .game-bg-swatches {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 12px;
+}
+
+.view-controls--card .game-bg-swatches[inert] {
+  visibility: hidden;
+}
+
+@container game-bg (min-width: 558px) {
+  .view-controls--card .game-bg-swatches {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.view-controls--card .game-bg-picker .game-bg-swatch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--settings-word);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.view-controls--card .game-bg-swatch__preview {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  background: var(--swatch, none) center / cover no-repeat, var(--settings-hover);
+}
+
+.view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__preview {
+  background: #fff;
+}
+
+.view-controls--card .game-bg-swatch__preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(16, 24, 40, 0.12);
+  pointer-events: none;
+}
+
+html.dark .view-controls--card .game-bg-swatch__preview::after,
+.view-controls--card[data-card-theme="dark"] .game-bg-swatch__preview::after {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__preview,
+.view-controls--card[data-card-theme="dark"] [data-game-bg-value="plain"] .game-bg-swatch__preview {
+  background: #0b1220;
+}
+
+.view-controls--card .game-bg-swatch__preview--mix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.view-controls--card .game-bg-swatch__quarter {
+  background: var(--swatch) center / cover no-repeat;
+}
+
+.view-controls--card .game-bg-swatch__quarter:nth-child(1) {
+  border-top-left-radius: 14px;
+}
+
+.view-controls--card .game-bg-swatch__quarter:nth-child(2) {
+  border-top-right-radius: 14px;
+}
+
+.view-controls--card .game-bg-swatch__quarter:nth-child(3) {
+  border-bottom-left-radius: 14px;
+}
+
+.view-controls--card .game-bg-swatch__quarter:nth-child(4) {
+  border-bottom-right-radius: 14px;
+}
+
+.view-controls--card .game-bg-swatch__shuffle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: auto;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.3);
+  color: var(--color-brand-600, #3641f5);
+}
+
+.view-controls--card .game-bg-swatch__shuffle svg {
   width: 20px;
   height: 20px;
 }
 
-.view-controls--card .game-bg-picker .game-settings__row[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.view-controls--card .game-bg-picker .game-settings__row[aria-disabled="true"]:hover {
-  background: transparent;
-}
-
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch {
-  position: relative;
-  display: block;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control, 12px);
-  background: transparent;
-  box-shadow: none;
-}
-
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__preview {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  border: 1px solid var(--settings-line);
-}
-
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch.is-selected {
-  box-shadow: 0 0 0 2px var(--color-brand-500, #465fff);
-}
-
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.view-controls--card .game-bg-swatch__label {
+  display: -webkit-box;
   overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--settings-word);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: normal;
 }
 
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__check {
-  top: 4px;
-  right: 4px;
+.view-controls--card .game-bg-swatch.is-selected .game-bg-swatch__preview {
+  box-shadow: 0 0 0 2px var(--settings-ground), 0 0 0 5px var(--color-brand-500, #465fff);
 }
 
-.view-controls.view-controls--card .game-bg-picker .game-bg-swatch__check svg {
-  width: 12px;
-  height: 12px;
+.view-controls--card .game-bg-swatch.is-selected .game-bg-swatch__label {
+  color: var(--settings-tone-ground);
+}
+
+.view-controls--card .game-bg-swatch__check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--color-brand-500, #465fff);
+  box-shadow: 0 0 0 2px #fff;
+  color: #fff;
+}
+
+.view-controls--card .game-bg-swatch__check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.view-controls--card .game-bg-swatch.is-selected .game-bg-swatch__check {
+  display: grid;
+}
+
+.view-controls--card .game-bg-page__foot {
+  flex: none;
+  padding: 6px 16px 8px;
+  border-top: 1px solid var(--settings-line);
+}
+
+.view-controls--card .game-bg-motion__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.view-controls--card .game-bg-motion__text > .game-settings__label {
+  flex: none;
+  line-height: 1.2;
+}
+
+.view-controls--card .game-bg-motion-note {
+  color: var(--settings-second);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.view-controls--card .game-bg-motion-note[hidden] {
+  display: none;
+}
+
+.view-controls--card [data-game-bg-motion-switch][aria-disabled="true"] {
+  cursor: default;
+}
+
+.view-controls--card [data-game-bg-motion-switch][aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.view-controls--card [data-game-bg-motion-switch][aria-disabled="true"] .game-settings__switch {
+  opacity: 0.45;
+}
+
+.view-controls--card .game-bg-picker button:focus-visible {
+  outline: 3px solid var(--settings-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 600px) {
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) {
+    width: min(580px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 599.98px) {
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) {
+    max-height: min(71dvh, calc(100dvh - var(--gvc-offset-bottom) - var(--gvc-size) - 20px));
+  }
+}
+
+@media (max-height: 520px) and (max-width: 479.98px),
+  (max-height: 520px) and (max-aspect-ratio: 1399/1000),
+  (min-height: 500.02px) and (max-height: 520px) {
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) {
+    max-height: calc(100dvh - var(--gvc-offset-bottom) - var(--gvc-size) - 20px);
+    overflow-y: auto;
+    scroll-padding-top: 0;
+  }
+
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) > .view-group--background,
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) .game-bg-picker,
+  .view-controls--card .game-bg-page,
+  .view-controls--card .game-bg-lists {
+    flex: none;
+  }
+
+  .view-controls--card .game-bg-lists {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .view-controls--card .game-bg-swatches:lang(de) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .view-controls--card .game-bg-swatch__shuffle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .view-controls--card .game-bg-swatch__shuffle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .view-controls--card .game-bg-swatch__check {
+    top: 5px;
+    right: 5px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .view-controls--card .game-bg-swatch__check svg {
+    width: 14px;
+    height: 14px;
+  }
 }
 
 .view-controls--card .view-controls-panel button:focus-visible,
@@ -486,23 +822,21 @@ html.dark .tug-audio-drawer--card {
   height: 18px;
 }
 
-@media (min-width: 390px) and (max-width: 401.98px) {
-  .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
-    gap: 4px;
-  }
-}
-
-@media (max-width: 389.98px) {
-  .view-controls.view-controls--card .game-bg-picker .game-bg-swatches {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 379.98px) {
   .view-controls--card .view-group,
   .view-controls--card .game-settings__row,
   .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
     gap: 8px;
+  }
+
+  .view-controls--card .game-settings__value,
+  .view-controls--card .game-bg-mini {
+    margin-inline: 0;
+  }
+
+  .view-controls--card .game-bg-mini:lang(en),
+  .view-controls--card .game-bg-mini:lang(de) {
+    display: none;
   }
 }
 
@@ -517,6 +851,18 @@ html.dark .tug-audio-drawer--card {
 
   .view-controls--card .game-settings__sound + .game-settings__label {
     order: -1;
+  }
+
+  .view-controls--card .game-bg-mini {
+    display: none;
+  }
+
+  .view-controls--card .game-bg-swatches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .view-controls--card .game-bg-page__foot {
+    padding-inline: 10px;
   }
 }
 
@@ -538,6 +884,64 @@ html.dark .tug-audio-drawer--card {
   .view-controls--card .game-settings__title {
     font-size: 18px;
   }
+
+  .view-controls.view-controls--card .view-controls-panel[data-settings-view="page"]:not([hidden]) {
+    width: min(620px, calc(100vw - 80px));
+    padding: 0;
+  }
+
+  .view-controls--card .game-bg-page:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+
+  .view-controls--card .game-bg-page__head {
+    display: contents;
+  }
+
+  .view-controls--card .game-bg-page [data-settings-back] {
+    grid-area: 1 / 1;
+    margin: 2px 0 0 12px;
+  }
+
+  .view-controls--card .game-bg-page .game-settings__title {
+    grid-area: 1 / 2;
+    margin-top: 2px;
+  }
+
+  .view-controls--card .game-bg-tabs {
+    grid-area: 1 / 3;
+    margin: 2px 0 0;
+    padding: 2px;
+  }
+
+  .view-controls--card .game-bg-page [data-settings-close] {
+    grid-area: 1 / 4;
+    margin: 2px 12px 0 0;
+  }
+
+  .view-controls--card .game-bg-lists {
+    grid-area: 2 / 1 / auto / -1;
+    align-self: stretch;
+    margin: 0 6px;
+    padding-bottom: 5px;
+  }
+
+  .view-controls--card .game-bg-swatches {
+    row-gap: 6px;
+  }
+
+  .view-controls--card .game-bg-swatch__preview {
+    aspect-ratio: 9 / 4;
+  }
+
+  .view-controls--card .game-bg-page__foot {
+    grid-area: 3 / 1 / auto / -1;
+    padding: 0 12px;
+  }
 }
 
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 500px) and (min-aspect-ratio: 7/5) {
@@ -553,45 +957,6 @@ html.dark .tug-audio-drawer--card {
   .view-controls--card .view-group--background {
     grid-column: 1 / -1;
   }
-
-  .view-controls--card .view-group--background {
-    position: relative;
-    row-gap: 4px;
-  }
-
-  .view-controls--card .view-group--background > .game-settings__label {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
-  }
-
-  .view-controls.view-controls--card .game-bg-picker--inline {
-    position: static;
-  }
-
-  .view-controls--card .game-bg-picker [data-game-bg-panel] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 6px 12px;
-  }
-
-  .view-controls--card .game-bg-picker .game-bg-group {
-    margin: 0;
-  }
-
-  .view-controls--card .game-bg-picker .game-settings__row {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: calc(50% - 12px);
-    margin: 0;
-  }
-
-  .view-controls--card .game-bg-picker .game-bg-motion-note {
-    grid-column: 1 / -1;
-    padding: 0;
-  }
 }
 
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 380px) and (min-aspect-ratio: 7/5) {
@@ -604,7 +969,6 @@ html.dark .tug-audio-drawer--card {
   .view-controls--card .game-settings__head,
   .view-controls--card .view-group,
   .view-controls--card .game-settings__row,
-  .view-controls--card .view-group--background > .game-settings__label,
   .view-controls--card .view-group--music .view-btn.tug-audio-trigger {
     min-height: 44px;
   }
@@ -615,12 +979,9 @@ html.dark .tug-audio-drawer--card {
     grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
   }
 
-  .view-controls--card .game-bg-picker .game-settings__row {
-    width: calc((100% - 24px) / 2.17);
-  }
-
   .view-controls--card .view-controls-panel .game-settings__tile,
-  .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon {
+  .view-controls--card .view-group--music .tug-audio-trigger .tug-audio-trigger__icon,
+  .view-controls--card .game-bg-mini {
     display: none;
   }
 
@@ -631,11 +992,13 @@ html.dark .tug-audio-drawer--card {
 
 @media (forced-colors: active) {
   .view-controls--card .game-settings__switch,
-  .view-controls.view-controls--card .game-bg-picker .game-bg-swatch__preview {
+  .view-controls--card .game-bg-mini,
+  .view-controls--card .game-bg-swatch__preview {
     forced-color-adjust: none;
   }
 
-  .view-controls.view-controls--card .game-bg-picker .game-bg-swatch.is-selected {
+  .view-controls--card .game-bg-swatch.is-selected .game-bg-swatch__preview,
+  .view-controls--card .game-bg-picker .game-bg-tab[aria-selected="true"] {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }
@@ -645,6 +1008,7 @@ html.dark .tug-audio-drawer--card {
   .view-controls.view-controls--card .view-controls-panel,
   .view-controls--card .game-settings__switch,
   .view-controls--card .game-settings__switch::after,
+  .view-controls--card .game-bg-picker button,
   .view-controls--card .view-controls-panel button {
     transition: none;
   }

@@ -258,6 +258,7 @@ async function showTheGame(page) {
 test.beforeEach(() => {
     commands = [];
 });
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 test.use({ locale: 'uz', storageState: async ({}, use) => use(signedIn) });
 

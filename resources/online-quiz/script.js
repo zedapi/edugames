@@ -289,6 +289,7 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     settingsGrid: document.querySelector("#oqSettingsModal .oq-settings-grid"),
   };
   var roomGroundBox = null;
+  var viewCard = null;
   var activeModal = null;
   var modalReturnFocus = null;
   var modalFocusableSelector =
@@ -323,6 +324,11 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     state.lobbyLaunchingAlert = on;
   }
 
+  function showGroundPage(shown) {
+    var page = el.groundRow.querySelector("#gameBgPage");
+    if (page) page.hidden = !shown;
+  }
+
   function placeGroundPicker(inRoom) {
     if (!el.groundRow || !el.settingsGrid || !el.viewControlsPanel) return;
     if (inRoom) {
@@ -331,11 +337,14 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
         roomGroundBox.className = "view-controls--card oq-room-ground";
       }
       if (el.groundRow.parentNode === roomGroundBox) return;
+      if (viewCard) viewCard.closePage();
       roomGroundBox.appendChild(el.groundRow);
       el.settingsGrid.appendChild(roomGroundBox);
+      showGroundPage(true);
       return;
     }
     if (!roomGroundBox || el.groundRow.parentNode !== roomGroundBox) return;
+    showGroundPage(false);
     el.viewControlsPanel.appendChild(el.groundRow);
     roomGroundBox.remove();
   }
@@ -7472,7 +7481,7 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
         setMuted(!state.prefs.muted);
       });
     }
-    createSettingsCard({
+    viewCard = createSettingsCard({
       cluster: el.viewControls,
       toggle: el.viewControlsToggle,
       panel: el.viewControlsPanel,

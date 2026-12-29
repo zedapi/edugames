@@ -192,6 +192,7 @@ it('keeps an attempt retryable while its channel is not configured on the server
 ]);
 
 it('leaves an unreachable attempt to the worker that holds its lease', function (string $channel): void {
+    $this->freezeSecond();
     $user = User::factory()->create();
     $attempt = retirementAttempt(retirementNotification(), $user, $channel, [
         'state' => 'processing',

@@ -271,8 +271,10 @@ test.describe('mental arithmetic: the end of a session', () => {
         await expect(full).toHaveAttribute('aria-checked', 'true');
         await full.click();
         await expect(full).toHaveAttribute('aria-checked', 'false');
+        await page.locator('#ma-zoom-group [data-settings-page]').click();
         await ground.nth(2).click();
         await expect(ground.nth(2)).toHaveAttribute('aria-pressed', 'true');
+        await page.locator('#ma-zoom-group [data-settings-back]').click();
         await page.locator('#ma-leaderboard-btn').click();
         await expect(page.locator('#leaderboard-modal')).toHaveClass(/is-open/);
         await expect(gear).toHaveAttribute('aria-expanded', 'false');

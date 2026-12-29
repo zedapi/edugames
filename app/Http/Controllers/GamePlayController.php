@@ -769,6 +769,7 @@ class GamePlayController extends Controller
             ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
+            'groundI18n' => $this->tugOfWarGroundI18n(),
             'createOfferUrl' => $this->tugOfWarCreateOfferUrl($request->user()),
             'gameConfig' => [
                 'mode' => 'quiz',
@@ -1059,6 +1060,7 @@ class GamePlayController extends Controller
                 ]),
             'audioConfig' => $this->audioConfig(),
             'tugI18n' => $this->tugOfWarI18n(),
+            'groundI18n' => $this->tugOfWarGroundI18n(),
             'createOfferUrl' => $this->tugOfWarCreateOfferUrl($request->user()),
             'demoAboutI18n' => $this->tugOfWarDemoAboutI18n($demo['slug'], count($isMathMode ? $mathSamples : $demoQuestions), $questionLanguageName),
             'gameConfig' => [
@@ -1366,6 +1368,16 @@ class GamePlayController extends Controller
     }
 
     /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function tugOfWarGroundI18n(): array
+    {
+        $locales = Localization::enabledLocales();
+
+        return array_combine($locales, array_map(GameBackground::words(...), $locales));
+    }
+
+    /**
      * The demo explainer is page data, not dictionary text: merging it into the
      * `tug_of_war` payload would make one locale's key set differ from the rest.
      *
@@ -1419,30 +1431,11 @@ class GamePlayController extends Controller
             ];
         }
 
-        $backgrounds = [];
-
-        foreach (GameBackground::ids() as $id) {
-            $backgrounds[$id] = (string) trans('game_background.options.'.$id, [], $locale);
-        }
-
-        $groups = [];
-
-        foreach (array_keys(GameBackground::groups()) as $group) {
-            $groups[$group] = (string) trans('game_background.groups.'.$group, [], $locale);
-        }
-
         return [
             'title' => trans('games.tug_of_war_title', ['title' => $title], $locale).' - EduGames.uz',
             'heading' => $title,
             'imageUnavailable' => (string) trans('uploads.image_unavailable', [], $locale),
             'audio' => $audio,
-            'background' => [
-                'title' => (string) trans('game_background.title', [], $locale),
-                'options' => $backgrounds,
-                'groups' => $groups,
-                'motion' => (string) trans('game_background.motion', [], $locale),
-                'motionSystem' => (string) trans('game_background.motion_system', [], $locale),
-            ],
             'guestGate' => [
                 'copy' => GuestGateCopy::for($locale),
                 'actions' => GuestGateCopy::actions($locale),

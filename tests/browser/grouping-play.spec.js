@@ -768,9 +768,11 @@ test.describe('the rendered page', () => {
         await expect(screen).toHaveAttribute('aria-checked', 'true');
         await screen.click();
         await expect(screen).toHaveAttribute('aria-checked', 'false');
+        await page.locator('[data-view-panel] [data-settings-page]').click();
         await page.locator('[data-view-panel] [data-game-bg-value="ocean"]').click();
         await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
-        await page.locator('[data-settings-close]').click();
+        await page.locator('[data-view-panel] [data-settings-back]').click();
+        await page.locator('.game-settings__head [data-settings-close]').click();
         await expect(page.locator('[data-view-panel]')).toBeHidden();
 
         await placeAll(page);

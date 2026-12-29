@@ -2,12 +2,15 @@
 
 return [
     'title' => 'Fon',
+    'back' => 'Orqaga',
+    'mix' => 'Har safar yangi',
     'groups' => [
         'general' => 'Umumiy',
         'national' => 'Milliy',
     ],
     'motion' => 'Fon harakati',
     'motion_system' => "Qurilmangizda harakat o'chirilgan",
+    'motion_none' => 'Bu fon harakatlanmaydi',
     'options' => [
         'plain' => 'Oddiy',
         'classroom' => 'Sinfxona',
