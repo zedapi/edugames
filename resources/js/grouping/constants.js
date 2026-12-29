@@ -58,3 +58,5 @@ export const ROUND = {
     shakeMs: 170,
     pressGuardMs: 250,
 };
+
+export const CHIP_GAP = 6;

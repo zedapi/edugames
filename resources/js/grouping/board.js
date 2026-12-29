@@ -1,10 +1,11 @@
 import { renderRich } from '../lib/render-rich.js';
-import { DRAG, ROUND, TONES } from './constants.js';
+import { ChipShelf } from './chips.js';
+import { CHIP_GAP, DRAG, ROUND, TONES } from './constants.js';
 import { cardPicture, createDeck } from './deck.js';
 import { createDrag } from './drag.js';
 import { planCard } from './layout.js';
 import { createSeat } from './seat.js';
-import { fitNames, measured } from './text.js';
+import { fitNames, hasFormula, measured } from './text.js';
 
 const bold = measured(700);
 
@@ -70,7 +71,8 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
         const name = make('span', 'gg-tray__name');
         const count = make('span', 'gg-tray__count', '0');
         const node = make('button', 'gg-tray', chips, make('span', 'gg-tray__head', name, count));
-        const tray = { node, name, count, chips, group, picture: null, pressed: false };
+        const more = make('span', 'gg-chip gg-chip--more');
+        const tray = { node, name, count, chips, more, group, picture: null, pressed: false };
 
         node.type = 'button';
         node.dataset.tone = TONES.includes(group.color) ? group.color : TONES[index % TONES.length];
@@ -158,29 +160,62 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
     const seen = (chip) => chip.offsetParent !== null && chip.offsetWidth > 0;
 
-    const trim = ({ chips }) => {
-        const all = [...chips.querySelectorAll('.gg-chip:not(.gg-chip--more)')];
+    const spread = (tray) => {
+        const { more, shelf } = tray;
 
-        chips.querySelector('.gg-chip--more')?.remove();
-        all.forEach((chip) => {
+        shelf.placed.forEach(({ row, x }, chip) => {
+            chip.hidden = false;
+            chip.style.left = `${x}px`;
+            chip.style.bottom = `${row * (tray.line + CHIP_GAP)}px`;
+        });
+        shelf.hidden.forEach(([chip]) => {
+            chip.hidden = true;
+        });
+        more.hidden = ! shelf.marked;
+        more.textContent = `+${shelf.hidden.length}`;
+    };
+
+    const arrange = (tray) => {
+        const { chips, more } = tray;
+        const all = [...chips.querySelectorAll('[data-id]')];
+
+        [...all, more].forEach((chip) => {
             chip.hidden = false;
         });
+        more.textContent = '+88';
 
-        const over = () => [...chips.children].find((chip) => ! chip.hidden)?.offsetTop < 0;
+        const widths = all.map((chip) => chip.offsetWidth);
 
-        if (! chips.offsetHeight || ! over()) return;
+        tray.line = Math.max(more.offsetHeight, ...all.map((chip) => chip.offsetHeight));
+        tray.shelf = new ChipShelf({ width: chips.clientWidth, height: chips.clientHeight, line: tray.line, gap: CHIP_GAP, marker: more.offsetWidth });
+        all.forEach((chip, index) => tray.shelf.add(chip, widths[index]));
+        spread(tray);
+    };
 
-        const more = make('span', 'gg-chip gg-chip--more');
+    const lay = (tray, chip) => {
+        tray.chips.append(chip);
 
-        chips.prepend(more);
+        if (chip.offsetHeight > tray.line) {
+            arrange(tray);
 
-        for (let index = 0; index < all.length - 1; index += 1) {
-            all[index].hidden = true;
-            more.textContent = `+${index + 1}`;
-            if (! over()) return;
+            return;
         }
 
-        more.hidden = over();
+        tray.shelf.add(chip, chip.offsetWidth);
+        spread(tray);
+    };
+
+    const settle = (chip) => {
+        const tray = trays.find(({ chips }) => chips.contains(chip));
+        const spot = tray?.shelf.placed.get(chip);
+
+        if (spot && Math.abs(spot.width - chip.offsetWidth) > 1) arrange(tray);
+    };
+
+    const lift = (tray, chip) => {
+        chip.remove();
+        tray.shelf.remove(chip);
+        spread(tray);
     };
 
     const makeChip = (id) => {
@@ -204,6 +239,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
             renderRich(text, item.text || item.name, { displayAuto: true });
             chip.append(text);
+            if (hasFormula(item.text)) new ResizeObserver(() => settle(chip)).observe(text);
         }
 
         return chip;
@@ -256,14 +292,14 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
         const board = host.getBoundingClientRect();
         const ghost = chip.cloneNode(true);
 
-        chip.remove();
-        trim(tray);
+        lift(tray, chip);
         recount(tray);
 
         if (calm()) return Promise.resolve();
 
         ghost.hidden = false;
         ghost.classList.add('gg-ghost');
+        ghost.style.bottom = 'auto';
         put(ghost, { x: from.left - board.left, y: from.top - board.top, width: Math.max(44, from.width) });
         host.append(ghost);
 
@@ -317,7 +353,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
             place.style.setProperty('--card-top', `${card.y}px`);
             put(pile, card);
             deck.resize(card);
-            trays.forEach(trim);
+            trays.forEach(arrange);
         },
 
         begin() {
@@ -326,7 +362,8 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
             flags = [];
             deck.clear();
             trays.forEach((tray) => {
-                tray.chips.replaceChildren();
+                tray.chips.replaceChildren(tray.more);
+                arrange(tray);
                 recount(tray);
                 showFlag(tray);
             });
@@ -356,8 +393,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
             const chip = makeChip(move.element_id);
             const mine = epoch;
 
-            tray.chips.append(chip);
-            trim(tray);
+            lay(tray, chip);
 
             const entry = { ...move, chip, tray, waits: false };
 
@@ -415,8 +451,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
                 if (placed !== id) continue;
 
                 moves.delete(seq);
-                chip.remove();
-                trim(tray);
+                lift(tray, chip);
                 recount(tray);
             }
 

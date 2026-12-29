@@ -153,7 +153,9 @@ export async function press(page, groups, { right = true, team = 1 } = {}) {
 }
 
 export async function playAll(page, groups, { team = 1, wrong = () => false } = {}) {
-    for (let index = 0; index < 60 && await top(page, team).count(); index += 1) {
+    const more = () => top(page, team).waitFor({ timeout: 1300 }).then(() => true, () => false);
+
+    for (let index = 0; index < 60 && await more(); index += 1) {
         await press(page, groups, { team, right: ! wrong(index) });
         await page.waitForTimeout(40);
     }
@@ -166,7 +168,13 @@ export const middle = async (locator) => {
 };
 
 export const rects = (page) => page.evaluate(() => [...document.querySelectorAll('.gg-tray, .gg-deck')].map((node) => {
+    const board = node.offsetParent.getBoundingClientRect();
+
+    return [node.className.split(' ')[0], node.closest('.gg-board').dataset.team, node.getAttribute('aria-label')?.split('.')[0] ?? '', board.x + node.offsetLeft, board.y + node.offsetTop, node.offsetWidth, node.offsetHeight].join();
+}).sort());
+
+export const seenRects = (page) => page.evaluate(() => [...document.querySelectorAll('.gg-tray, .gg-deck')].map((node) => {
     const { x, y, width, height } = node.getBoundingClientRect();
 
-    return [node.className.split(' ')[0], node.getAttribute('aria-label')?.split('.')[0] ?? '', x, y, width, height].join();
-}).sort());
+    return [x, y, width, height].join();
+}));

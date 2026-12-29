@@ -22,10 +22,10 @@ const PAGES = process.env.PLAY_VIEW_CONTROLS_PAGES
 const FIXED_SURFACES = {
     'true-false': '.question-card[data-index="0"]',
     jeopardy: '.zk-board',
-    grouping: '.gg-stage',
+    grouping: '.gg-deck',
 };
 
-const NARROW_SURFACES = { grouping: '.gg-note' };
+const NARROW_SURFACES = { grouping: '.gg-boards' };
 
 const DOCUMENT_SURFACES = ['online-quiz', 'match-pairs', 'tickets'];
 

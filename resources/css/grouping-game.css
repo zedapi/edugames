@@ -228,10 +228,6 @@
 .gg-tray__chips {
     position: absolute;
     z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-end;
-    gap: 6px;
     inset: calc(var(--head) + 14px) 8px 8px;
     pointer-events: none;
 }
@@ -294,7 +290,9 @@
 }
 
 .gg-chip {
-    position: relative;
+    position: absolute;
+    bottom: 0;
+    left: 0;
     display: inline-flex;
     max-width: 100%;
     min-height: clamp(34px, 9cqw, 46px);
@@ -822,164 +820,6 @@
     display: none;
 }
 
-.game-setup.gg-sheet,
-.game-setup.gg-setup {
-    min-height: 0;
-}
-
-.game-setup.gg-sheet--list {
-    max-width: 44rem;
-}
-
-.game-setup.gg-sheet--read {
-    max-width: 38rem;
-}
-
-.game-setup:is(.gg-sheet, .gg-setup) > :first-child {
-    align-items: center;
-}
-
-.game-setup:is(.gg-sheet, .gg-setup) h3 {
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.25;
-}
-
-.gg-setup .game-setup__body > div:nth-child(even):last-child {
-    grid-column: auto;
-}
-
-.gg-setup .game-setup__options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.gg-setup .game-setup__option[aria-disabled='true'] {
-    background: var(--color-gray-100);
-}
-
-.dark .gg-setup .game-setup__option[aria-disabled='true'] {
-    background: var(--color-gray-800);
-}
-
-.gg-list {
-    display: grid;
-    gap: 14px;
-    outline: none;
-}
-
-.gg-list__team {
-    color: var(--color-gray-900);
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.gg-list__name {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    color: var(--color-gray-900);
-    font-size: 17px;
-    font-weight: 700;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-}
-
-.gg-list__name b {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    flex: none;
-    margin-top: -2px;
-    place-items: center;
-    border-radius: 9px;
-    background: var(--tone);
-    color: var(--color-white);
-    font-size: 16px;
-}
-
-.gg-list__cards {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 8px 0 0 38px;
-}
-
-.gg-list__card {
-    display: inline-flex;
-    min-height: 40px;
-    max-width: 100%;
-    align-items: center;
-    gap: 8px;
-    border-radius: 12px;
-    background: var(--color-gray-100);
-    color: var(--color-gray-800);
-    font-size: 16px;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-    padding: 4px 12px;
-}
-
-.gg-list__card > svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    color: var(--sign);
-}
-
-.gg-list__card.is-ok { --sign: #12813f; }
-.gg-list__card.is-bad { --sign: #d92d20; }
-.gg-list__card.is-wait { --sign: #475467; }
-
-.gg-list__back {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    flex: none;
-    margin: -4px -12px -4px -6px;
-    place-items: center;
-    border-radius: 12px;
-    color: #1f3fd1;
-}
-
-.gg-list__back svg {
-    width: 20px;
-    height: 20px;
-}
-
-.gg-read {
-    color: var(--color-gray-900);
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1.5;
-    outline: none;
-    overflow-wrap: anywhere;
-    white-space: pre-line;
-}
-
-.gg-read img {
-    max-height: 50dvh;
-    margin-bottom: 12px;
-}
-
-.dark :is(.gg-list__team, .gg-list__name, .gg-read) {
-    color: var(--color-white);
-}
-
-.dark .gg-list__card {
-    --gg-soft: #fff;
-    background: var(--color-gray-800);
-    color: var(--color-gray-100);
-}
-
-.dark .gg-list__card.is-ok { --sign: #6ce9a6; }
-.dark .gg-list__card.is-bad { --sign: #fda29b; }
-.dark .gg-list__card.is-wait { --sign: #d0d5dd; }
-
-.dark .gg-list__back {
-    color: #9cb9ff;
-}
-
 .gg-empty {
     display: grid;
     flex: 1;
@@ -1011,15 +851,6 @@
     font-size: 17px;
     font-weight: 600;
     padding: 0 24px;
-}
-
-.grouping-game .game-result__fact {
-    align-content: end;
-}
-
-.gg-result-art {
-    width: auto;
-    height: 150px;
 }
 
 .tf-stars {
@@ -1093,72 +924,5 @@
     .gg-card > *,
     .gg-tray::after {
         transition-duration: 0.01ms;
-    }
-}
-
-.gg-print {
-    display: none;
-}
-
-@media print {
-    body > :not(:has(.gg-print)),
-    .game-projection-note,
-    .grouping-game > :not(.gg-print),
-    html[data-game-bg-active]::before,
-    html[data-game-bg-active]::after {
-        display: none !important;
-    }
-
-    html,
-    html body,
-    .grouping-game {
-        display: block;
-        height: auto;
-        overflow: visible;
-        background: #fff !important;
-        color: #101828;
-        padding: 0;
-    }
-
-    .gg-print {
-        display: block;
-    }
-
-    .gg-print h1 {
-        margin-bottom: 14px;
-        font-size: 22px;
-        font-weight: 700;
-    }
-
-    .gg-print__groups,
-    .gg-print__cards {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 16px;
-    }
-
-    .gg-print__groups > li {
-        min-height: 150px;
-        flex: 1 1 40%;
-        border: 2px solid #667085;
-        border-radius: 12px;
-        break-inside: avoid;
-        font-weight: 700;
-        padding: 10px 12px;
-    }
-
-    .gg-print__cards > li {
-        max-width: 100%;
-        border: 1px dashed #667085;
-        border-radius: 10px;
-        break-inside: avoid;
-        padding: 6px 12px;
-    }
-
-    .gg-print__cards img {
-        width: auto;
-        height: 90px;
-        margin-bottom: 4px;
     }
 }

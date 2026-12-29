@@ -1,6 +1,7 @@
 import { findMathSpans } from '../lib/quiz-mathjax.js';
 
 const WIDTHS = new Map();
+const CUT = '…\u2060';
 let pen = null;
 
 export const measured = (weight) => (text) => {
@@ -37,11 +38,23 @@ export function countLines(text, room, measure) {
             } else {
                 if (used > 0) lines += 1;
 
-                const over = Math.ceil(wide / room) - 1;
+                used = wide;
 
-                lines += over;
-                used = wide - over * room;
-                broken ||= over > 0;
+                if (wide > room) {
+                    broken = true;
+                    used = 0;
+
+                    for (const letter of word) {
+                        const step = measure(letter);
+
+                        if (used > 0 && used + step > room) {
+                            lines += 1;
+                            used = 0;
+                        }
+
+                        used += step;
+                    }
+                }
             }
         }
     }
@@ -68,13 +81,13 @@ export function cutText({ text, width, size, most, measure, end = false }) {
 
     while (low < high) {
         const middle = Math.ceil((low + high) / 2);
-        const piece = end ? `…${letters.slice(-middle).join('').trimStart()}` : `${letters.slice(0, middle).join('').trimEnd()}…`;
+        const piece = end ? `${CUT}${letters.slice(-middle).join('').trimStart()}` : `${letters.slice(0, middle).join('').trimEnd()}…`;
 
         if (countLines(piece, (width - 1) / size, measure).lines <= most) low = middle;
         else high = middle - 1;
     }
 
-    return end ? `…${letters.slice(letters.length - low).join('').trimStart()}` : `${letters.slice(0, low).join('').trimEnd()}…`;
+    return end ? `${CUT}${letters.slice(letters.length - low).join('').trimStart()}` : `${letters.slice(0, low).join('').trimEnd()}…`;
 }
 
 export function fitNames({ names, boxes, measure }) {

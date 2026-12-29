@@ -72,7 +72,7 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
             : fitText({ text: item.text, width, height, min, max, line: LINE, most: picture ? 2 : Infinity, measure });
         let { fits } = found;
 
-        node.querySelector('.gg-card__more')?.remove();
+        node.querySelector(':scope > .gg-card__more')?.remove();
         text.style.fontSize = `${found.size}px`;
         text.style.removeProperty('-webkit-line-clamp');
 

@@ -89,8 +89,8 @@ it('creates and renders a complete grouping set through the standard game flow',
         ->get('/uz/games/grouping/'.$set->uuid)
         ->assertOk()
         ->assertSee('groupingGame', false)
-        ->assertSee('data-return-selected', false)
-        ->assertSee('data-check', false);
+        ->assertSee('data-boards', false)
+        ->assertSee('data-check-url', false);
 });
 
 it('keeps the saved subject selected when the grouping editor renders dynamic options', function () {
@@ -225,22 +225,12 @@ it('checks a complete grouping layout in one server authoritative request', func
         ->assertUnprocessable()
         ->assertJsonValidationErrors('placements');
 
-    expect(file_get_contents(resource_path('js/grouping-game.js')))
-        ->toContain('await fetchWithTimeout(this.checkUrl')
-        ->toContain('this.results.set(Number(result.element_id), correct)')
-        ->toContain("card.addEventListener('pointerdown'")
-        ->toContain('document.elementFromPoint(clientX, clientY)')
-        ->toContain('requestAnimationFrame(() => this.runDragFrame())')
-        ->toContain("ghost.classList.add('gg-drag-ghost')")
-        ->toContain("card.classList.toggle('is-correct'")
-        ->toContain("card.classList.toggle('is-incorrect'");
-
     expect(file_get_contents(resource_path('css/components/game-view-controls.css')))
         ->toContain('var(--app-bottom-nav-height, 0px)');
 
     expect(file_get_contents(resource_path('css/grouping-game.css')))
         ->toContain("@import '../css/components/game-view-controls.css';")
-        ->toContain('--gg-consent-clearance: var(--gvc-consent-clearance);')
+        ->toContain('var(--gvc-consent-clearance)')
         ->toContain('touch-action: none;');
 });
 

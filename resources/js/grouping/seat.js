@@ -63,8 +63,8 @@ export function createSeat(host, { icon }) {
             if (held) (node.querySelector('button') ?? host.closest('.gg-board') ?? host).focus({ preventScroll: true });
         },
 
-        focus() {
-            node?.querySelector('button')?.focus({ preventScroll: true });
+        focus(name = '') {
+            (node?.querySelector(`[data-do="${name}"]`) ?? node?.querySelector('button'))?.focus({ preventScroll: true });
         },
 
         hide() {

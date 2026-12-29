@@ -21,6 +21,7 @@ import { createSender } from './transport.js';
 const TICK_MS = 100;
 const RESULT_MS = 700;
 const WAIT_MS = 1200;
+const REFOCUS_MS = 60;
 
 const fill = (text, values) => Object.entries(values).reduce((line, [key, value]) => line.replace(`:${key}`, () => String(value)), String(text ?? ''));
 
@@ -137,7 +138,10 @@ export class GroupingGame {
         window.addEventListener('grouping:rules', () => {
             if (this.phase === 'start') this.layout(true);
         });
-        window.addEventListener('grouping:window', ({ detail }) => this.hold('window', detail));
+        window.addEventListener('grouping:window', ({ detail }) => {
+            this.hold('window', detail);
+            if (! detail) window.setTimeout(() => this.refocus(), REFOCUS_MS);
+        });
         window.addEventListener('grouping:answer', ({ detail }) => {
             if (detail === 'start') this.start();
             else this.toStart();
@@ -332,6 +336,15 @@ export class GroupingGame {
     toStart() {
         this.reset();
         (this.boards.length > 1 ? this.cover : this.boards[0].seat).focus();
+    }
+
+    refocus() {
+        const { activeElement: held, body } = document;
+
+        if (held !== body && ! held.closest('[role="dialog"]')) return;
+
+        if (this.phase === 'start') (this.boards.length > 1 ? this.cover : this.boards[0].seat).focus('rules');
+        else this.boards[0].host.focus({ preventScroll: true });
     }
 
     reset() {

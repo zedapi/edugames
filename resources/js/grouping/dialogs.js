@@ -8,10 +8,7 @@ export const storedRules = () => readRules(storage);
 let dressed = null;
 
 export const dress = () => {
-    dressed ??= Promise.all([
-        import('../../css/components/game-setup.css'),
-        import('../../css/components/game-result.css'),
-    ]).catch(() => {
+    dressed ??= import('../../css/grouping-dialogs.css').catch(() => {
         dressed = null;
     });
 
