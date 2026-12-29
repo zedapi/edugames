@@ -308,7 +308,7 @@ body.oq-modal-lock {
 
 .oq-static-alert--error {
   border: 1px solid rgba(240, 68, 56, 0.18);
-  background: rgba(254, 243, 242, 0.92);
+  background: rgb(254, 243, 242);
   color: var(--oq-error-600);
 }
 
@@ -2260,7 +2260,7 @@ svg.oq-setting-icon {
 
 .dark .oq-static-alert--error {
   border-color: rgba(240, 68, 56, 0.22);
-  background: rgba(122, 39, 26, 0.36);
+  background: rgb(54, 29, 36);
   color: var(--oq-error-200);
 }
 
