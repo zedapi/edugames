@@ -21,6 +21,8 @@
             $groupingPayload = [
                 'groups' => $grouping['groups'],
                 'elements' => $grouping['elements'],
+                'second_order' => $grouping['second_order'],
+                'play_revision' => $grouping['play_revision'],
                 'labels' => array_merge((array) __('grouping.play_ui'), [
                     'again' => __('game_shell.play_again'),
                     'image_unavailable' => __('uploads.image_unavailable'),
