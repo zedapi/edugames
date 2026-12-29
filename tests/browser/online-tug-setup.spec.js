@@ -213,10 +213,8 @@ test('sends a refused name back to its field and a short one never leaves', asyn
 
     await page.goto(new URL('/uz/games/online/new', page.url()).toString());
     await page.locator('#onlineSetupName').fill('a');
-    await next(page);
-    await next(page);
-    await page.locator('[data-create-room]').click();
-    await expect(page.locator('#onlineSetupName')).toBeFocused();
+    await expect(page.locator('[data-setup-next]')).toBeDisabled();
+    await expect(page.locator('[data-setup-alert]')).toContainText('kamida 2');
     expect(control.sent.filter((entry) => entry.event === 'room:create')).toEqual([]);
 
     await page.locator('#onlineSetupName').fill(refusedName);

@@ -75,6 +75,7 @@ const joinRoom = async (page, code) => {
 };
 
 const start = async (page) => {
+    await page.waitForTimeout(300);
     await expect(page.locator('[data-lobby-main]')).toHaveText(/Boshlash|Starten/);
     await page.locator('[data-lobby-main]').click();
 };

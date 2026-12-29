@@ -18,6 +18,14 @@ const WATCH_REFUSALS = {
 };
 
 export function joinCard(state, { signedIn = false, viewer = false } = {}) {
+    const card = cardOf(state, signedIn, viewer);
+    if (signedIn || card.primary?.run !== "new") {
+        return card;
+    }
+    return { ...card, primary: undefined, secondary: card.primary, codeField: true, visitor: "screens.join.visitor_create" };
+}
+
+function cardOf(state, signedIn, viewer) {
     const offer = state.offer;
     const fresh = viewer ? { label: "screens.watch.entry", run: "entry" } : { label: "screens.join.new_game", run: "new" };
     if (state.screen === "closed") {
@@ -95,7 +103,7 @@ function rememberedName() {
     }
 }
 
-export function createJoinView({ root, t, actions, config, routing, i18n }) {
+export function createJoinView({ root, t, actions, config, routing, i18n, announce }) {
     const find = (selector) => root.querySelector(selector);
     const form = find("[data-join-form]");
     const codeForm = find("[data-join-code]");
@@ -104,6 +112,8 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
     const submit = form.querySelector("button");
     const primary = find("[data-join-primary]");
     const secondary = find("[data-join-secondary]");
+    const heading = find("[data-join-title]");
+    const codeSubmit = codeForm.querySelector("button");
     let state = null;
     let card = { kind: "wait" };
     let busy = false;
@@ -128,12 +138,15 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
         const shownForm = card.kind === "form";
         find("[data-join-wait]").hidden = card.kind !== "wait";
         const offer = card.offer;
-        const heading = shownForm ? t("screens.join.title", { name: offer.hostName }) : card.title ? t(card.title) : "";
-        text("[data-join-title]", card.refusal ? i18n.refusalText(card.refusal) : heading);
+        const named = shownForm ? t("screens.join.title", { name: offer.hostName }) : card.title ? t(card.title) : "";
+        text("[data-join-title]", card.refusal ? i18n.refusalText(card.refusal) : named);
         text("[data-join-match]", offer && shownForm ? matchLine(offer, t) : "");
         text("[data-join-note]", shownForm && offer.hostAway ? t("screens.lobby.host_away") : card.note ? t(card.note) : "");
         form.hidden = !shownForm;
         codeForm.hidden = !card.codeField;
+        codeSubmit.classList.toggle("og-button--solid", !card.primary);
+        codeSubmit.classList.toggle("og-button--outline", !!card.primary);
+        text("[data-join-visitor]", card.visitor ? t(card.visitor) : "");
         const failure = localError || (shownForm && card.error ? i18n.refusalText(state.refusal) : "");
         text("[data-join-error]", failure);
         field.setAttribute("aria-invalid", String(!!failure));
@@ -218,6 +231,9 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
         render(next, previous) {
             state = next;
             const before = card.kind;
+            const said = heading.textContent;
+            const active = root.ownerDocument?.activeElement;
+            const held = active && root.contains(active) ? active : null;
             card = joinCard(state, { signedIn: config.isAuthenticated, viewer: routing.screen === "watch" });
             if (previous && previous.screen !== state.screen) {
                 localError = "";
@@ -225,6 +241,13 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
             draw();
             if (card.kind === "form" && before !== "form" && !root.hidden) {
                 field.focus({ preventScroll: true });
+            }
+            if (card.kind === "message" && !root.hidden && heading.textContent !== said) {
+                announce.polite(heading.textContent);
+                const dropped = held ? held.disabled || !held.checkVisibility() : ["lobby", "join"].includes(previous?.screen) && root.ownerDocument?.activeElement === root.ownerDocument?.body;
+                if (dropped || previous?.screen === "lobby") {
+                    heading.focus({ preventScroll: true });
+                }
             }
         },
         destroy() {},

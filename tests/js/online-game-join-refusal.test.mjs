@@ -23,6 +23,7 @@ async function refusedJoin(screen, refusal) {
         t: i18n.t,
         i18n,
         config: {},
+        announce: { polite() {} },
         routing: { screen, code: "111111" },
         actions: {
             async join() {
