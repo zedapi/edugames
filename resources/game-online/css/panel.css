@@ -236,12 +236,12 @@
     left: 50%;
     display: grid;
     place-items: center;
-    width: clamp(3.25rem, 25cqh, 9rem);
+    width: clamp(52px, 25cqh, 9rem);
     aspect-ratio: 1;
     border-radius: 50%;
     background: color-mix(in srgb, var(--og-card) 92%, transparent);
     color: var(--og-ink);
-    font-size: clamp(2.125rem, 16.5cqh, 6rem);
+    font-size: clamp(34px, 16.5cqh, 6rem);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -264,6 +264,7 @@
     box-sizing: border-box;
     min-width: 0;
     min-height: 0;
+    overflow: visible;
     border: 1px solid var(--og-line);
     border-radius: var(--radius-card);
     background: var(--og-card);
@@ -286,7 +287,10 @@
     opacity: 1;
 }
 
-.og-panel:focus-visible,
+.og-panel:focus {
+    outline: none;
+}
+
 .og-tool:focus-visible,
 .og-answer:focus-visible,
 .og-notice__action:focus-visible {
@@ -308,6 +312,27 @@
     display: block;
     height: 6px;
     background: var(--og-brand);
+}
+
+.og-sending {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 2;
+    padding: 4px 14px;
+    border-radius: var(--radius-control);
+    background: var(--og-ink);
+    color: var(--og-card);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.375;
+    white-space: nowrap;
+    pointer-events: none;
+    translate: -50% -50%;
+}
+
+.og-sending[hidden] {
+    display: none;
 }
 
 .og-panel__body {
@@ -342,6 +367,8 @@
     flex: none;
     min-width: 0;
     margin: 0;
+    hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
     font-size: var(--q);
     font-weight: 800;
     line-height: 1.2;
@@ -408,10 +435,13 @@
 
 .og-answer__text {
     min-width: 0;
+    hyphens: auto;
+    hyphenate-limit-chars: 12 4 4;
     overflow-wrap: anywhere;
 }
 
 .og-answers[data-measure] .og-answer__text {
+    hyphens: manual;
     overflow-wrap: normal;
 }
 
@@ -690,6 +720,12 @@
     color: var(--settings-second);
     font-size: 1rem;
     line-height: 1.4;
+}
+
+@media (max-width: 359.98px) {
+    .og-choices {
+        padding-inline-start: 4px;
+    }
 }
 
 @media (min-width: 640px) {
@@ -1015,6 +1051,14 @@
 
     .og-match:is([data-picture], [data-split]):not([data-notice]) .og-wait {
         inset: 0 0 auto calc(42% + var(--og-gap));
+    }
+
+    .og-sending {
+        translate: -50% -8px;
+    }
+
+    .og-match:is([data-picture], [data-split]):not([data-notice]) .og-sending {
+        left: calc(71% + var(--og-gap) / 2);
     }
 
     .og-match:is([data-picture], [data-split]):not([data-notice]) .og-panel__body {

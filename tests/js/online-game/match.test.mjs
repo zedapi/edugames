@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerLine, createSpeaker, noticeOf, questionLine } from "../../../resources/game-online/room/messages.js";
+import { ABSENCE_MS, answerLine, createSpeaker, noticeOf, questionLine } from "../../../resources/game-online/room/messages.js";
 import { rowsFor, watchUrl } from "../../../resources/game-online/room/settings.js";
 import { canAnswer, initialState, reduce } from "../../../resources/game-online/room/state.js";
 
-const t = (key, params = {}) => [key.split(".").at(-1), ...Object.values(params)].join("|");
+const t = (key, params = {}) => [key.split(".").at(-1), ...Object.values(params).filter((value) => value !== undefined)].join("|");
 const question = { seq: 1, text: "2 + 2 = ?", options: ["4", "5", "6"] };
 
 test("X-03: a question is read with its options, an answer with the right one", () => {
@@ -108,4 +108,83 @@ test("S-08: the same question after a pause is a new one, without the old choice
     made.render(pause, before, { question: null, notice: noticeOf(pause) });
     made.render(resumed, pause, { question: resumed.question, notice: null });
     assert.deepEqual(lines.filter((line) => line.startsWith("spoken_question")).length, 2);
+});
+
+test("UI-03: a wrong answer to the deciding question is told with the sentence for it, and never ends in a colon", () => {
+    const asked = ["game:question", { side: "host", seq: 7, matchId: "m1", question: "5 + 6 = ?", options: ["12", "11"] }];
+    const wrong = ["game:answer:self", { seq: 7, selectedIndex: 0, correctIndex: -1, isCorrect: false, nextAt: null, waitMs: 0, matchId: "m1" }];
+    const deciding = follow(playing(), ["room:state", room("active", "tiebreak")], asked);
+    const spent = follow(deciding, wrong);
+
+    assert.equal(answerLine(spent, t), "spoken_miss. tiebreak_used|Bekzod");
+    assert.equal(answerLine(follow(playing(), asked, ["game:answer:self", { ...wrong[1], correctIndex: 1 }]), t), "spoken_wrong|11");
+});
+
+test("UI-03: a second drop that uses up the attempt is told although the title is the same", () => {
+    const { made, lines } = speaker({ now: 0 });
+    const title = { title: "tiebreak", name: "Bekzod" };
+    made.render(base, base, { question: null, notice: { ...title, text: "tiebreak_rule" } });
+    made.render(base, base, { question: null, notice: { ...title, text: "tiebreak_used" } });
+    assert.deepEqual(lines, ["tiebreak|Bekzod. tiebreak_rule|Bekzod", "tiebreak|Bekzod. tiebreak_used|Bekzod"]);
+});
+
+const cut = (state, at = 1000) => reduce(state, { type: "connection", payload: { status: "reconnecting" }, at });
+const told = (state, now = 1000) => noticeOf(state, { now }).text;
+const seats = (host = {}, guest = {}) => ({ players: { host: seat(host), guest: seat({ name: "Bekzod", ...guest }) } });
+
+test("UI-05: the own lost connection names what it costs, only where it costs something", () => {
+    const running = (over, phase = "play", status = "active") => cut(follow(playing(), ["room:state", room(status, phase, over)]));
+
+    assert.equal(told(running({})), "lost_soon");
+    assert.equal(told(running({}, "countdown")), "lost_soon");
+    assert.equal(told(running(seats({}, { away: true }), null, "paused")), "lost_soon");
+    assert.equal(told(running(seats({ exhausted: true }))), "");
+    assert.equal(told(running(seats({}, { exhausted: true }))), "");
+    assert.equal(told(running(seats({ exhausted: true }, { exhausted: true }), "tiebreak")), "lost_soon");
+    assert.equal(told(running({ attemptUsed: true }, "tiebreak")), "");
+    assert.equal(told(cut(follow(initialState({ mySide: "host" }), ["room:state", room("ready", null)]))), "");
+    assert.equal(told(cut(follow(initialState(), ["room:state", room("active", "play")]))), "");
+});
+
+test("UI-05: after the time the server waits, the match may be over, counted from the first moment of the loss", () => {
+    const lost = cut(playing(), 1000);
+    const again = reduce(lost, { type: "connection", payload: { status: "connecting" }, at: 30000 });
+
+    assert.equal(told(again, 1000 + ABSENCE_MS - 1), "lost_soon");
+    assert.equal(told(again, 1000 + ABSENCE_MS), "lost_long");
+    assert.equal(told(cut(follow(playing(), ["room:state", room("active", "play", seats({ exhausted: true }))])), 1000 + ABSENCE_MS), "lost_long");
+
+    const back = reduce(again, { type: "connection", payload: { status: "online" }, at: 90000 });
+    assert.equal(back.lostAt, null);
+    assert.equal(told(cut(back, 95000), 95000), "lost_soon");
+});
+
+test("UI-05: who waits reads what happens without a return, but not when both are gone and not as a viewer", () => {
+    const paused = (state, over) => told(follow(state, ["room:state", room("paused", null, { pausedUntil: 40000, ...over })]));
+
+    assert.equal(paused(playing(), seats({}, { away: true })), "paused_text");
+    assert.equal(paused(playing("guest"), seats({ away: true })), "paused_text");
+    assert.equal(paused(playing(), seats({ away: true })), "");
+    assert.equal(paused(playing(), seats({ away: true }, { away: true })), "");
+    assert.equal(paused(follow(initialState(), ["connection", { status: "online" }]), seats({}, { away: true })), "");
+});
+
+test("UI-05: the second line of the lost connection is spoken, the first is left to the assertive region", () => {
+    const { made, lines } = speaker({ now: 0 });
+    const lost = (text) => ({ question: null, notice: { title: "reconnecting", text } });
+    made.render(base, base, lost("lost_soon"));
+    made.render(base, base, lost("lost_soon"));
+    made.render(base, base, lost("lost_long"));
+    assert.deepEqual(lines, ["lost_soon", "lost_long"]);
+});
+
+test("UI-22: the keys are told once, at the first countdown, and to a player only", () => {
+    const { made, lines } = speaker({ now: 0 });
+    const counting = { ...base, screen: "countdown" };
+    const notice = { question: null, notice: { title: "team_host" } };
+    made.render({ ...counting, mySide: "" }, base, { question: null, notice: { title: "begins" } });
+    made.render(counting, base, notice);
+    made.render(base, counting, { question: null, notice: null });
+    made.render(counting, base, notice);
+    assert.deepEqual(lines, ["begins", "team_host. spoken_keys", "team_host"]);
 });

@@ -60,6 +60,8 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
         letter: '.og-answer__letter',
         answer: '[data-answer-text]',
         verdict: '[data-verdict]',
+        spent: '[data-spent]',
+        sending: '[data-sending]',
         missing: '[data-picture-missing] span',
         notice: '[data-notice-title], [data-notice-text], [data-notice-time], [data-notice-action]',
     };

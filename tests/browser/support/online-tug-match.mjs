@@ -51,6 +51,7 @@ export const QUESTIONS = {
 };
 
 const CONFIG = {
+    isAuthenticated: true,
     watchPageUrl: '/uz/games/online/watch',
     localeOptions: [['uz', "O'zbekcha"], ['ru', 'Русский'], ['en', 'English'], ['de', 'Deutsch'], ['es', 'Español']].map(([code, label]) => ({ code, label })),
 };
@@ -59,7 +60,7 @@ export const SPECTATOR = 'spectator';
 export const NAMES = { host: 'Aziza', guest: 'Bekzod' };
 export const LONG_NAMES = { host: 'Muhammadyusuf Abdurahmonov-Karim', guest: 'Konstantin Wolkenstein-Trostburg' };
 
-const document = ({ locale, theme, scale, side, notice }) => `<!doctype html>
+const document = ({ locale, theme, scale, side, notice, config }) => `<!doctype html>
 <html lang="${locale}" class="${theme === 'dark' ? 'dark' : ''}">
 <head>
 <meta charset="utf-8">
@@ -94,7 +95,7 @@ const press = (name) => async (...given) => {
     return window.game.replies[name] || { ok: true };
 };
 const actions = Object.fromEntries(['answer', 'leave', 'setLocale', 'offerRematch', 'acceptRematch', 'declineRematch', 'newGame', 'report', 'takeSeatBack'].map((name) => [name, press(name)]));
-const shared = { t: i18n.t, i18n, clock, config: ${JSON.stringify(CONFIG)}, actions, announce, connection, sound, openOverlay: () => () => {} };
+const shared = { t: i18n.t, i18n, clock, config: ${JSON.stringify({ ...CONFIG, ...config })}, actions, announce, connection, sound, openOverlay: () => () => {} };
 const view = createMatchView({ root, ...shared });
 const ending = document.querySelector('[data-view="result"]');
 const resultView = createResultView({ root: ending, ...shared });
@@ -127,7 +128,7 @@ window.game = {
 </body>
 </html>`;
 
-export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 1, side = 'host', names = NAMES, set = "3-sinf matematika: qo'shish va ayirish", timeLimitSec = 180, notice = false } = {}) {
+export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 1, side = 'host', names = NAMES, set = "3-sinf matematika: qo'shish va ayirish", timeLimitSec = 180, notice = false, config = {} } = {}) {
     const errors = [];
 
     page.on('pageerror', (error) => errors.push(String(error)));
@@ -137,7 +138,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
         const { pathname } = new URL(request.url());
 
         if (pathname === '/') {
-            return route.fulfill({ contentType: 'text/html', body: document({ locale, theme, scale, side, notice }) });
+            return route.fulfill({ contentType: 'text/html', body: document({ locale, theme, scale, side, notice, config }) });
         }
 
         if (PICTURES[pathname]) {
@@ -219,6 +220,11 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 return send('room:state', state);
             },
             connection: (status) => send('connection', { status }),
+            back() {
+                send('connection', { status: 'online' });
+
+                return send('room:sync', { ok: true, side: seat, state: room('active', 'play') });
+            },
             finished() {
                 send('game:question', { side: seat, exhausted: true, matchId: 'm1' });
                 const state = room('active', 'play');

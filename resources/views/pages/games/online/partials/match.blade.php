@@ -115,6 +115,9 @@
 
         <section class="og-panel" data-panel tabindex="-1" data-t-label="screens.match.panel" aria-label="{{ $say('panel') }}">
             <span class="og-wait" data-wait aria-hidden="true" hidden><i class="og-wait__line" data-wait-line></i></span>
+            @unless ($viewer)
+                <span class="og-sending" data-sending aria-hidden="true" data-t="screens.match.sending" hidden>{{ $say('sending') }}</span>
+            @endunless
 
             <div class="og-panel__body" data-part="question" data-body>
                 <div class="og-picture" data-picture-box hidden>
@@ -132,12 +135,14 @@
                             <x-menu.icon name="x" class="og-turn__wrong h-5 w-5" aria-hidden="true" />
                             <span class="og-turn__text" data-turn-text></span>
                         </p>
+                    @else
+                        <p class="og-turn" data-spent hidden></p>
                     @endif
                     <h2 class="og-question" id="ogQuestion" data-question-text></h2>
 
                     <div class="og-answers" data-part="answers" data-answers role="group" data-t-label="screens.match.answers" aria-label="{{ $say('answers') }}">
                         @foreach (['A', 'B', 'C', 'D'] as $index => $letter)
-                            <{{ $field }} class="og-answer" @if (! $viewer) type="button" @endif data-answer="{{ $index }}">
+                            <{{ $field }} class="og-answer" @if (! $viewer) type="button" @endif data-answer="{{ $index }}" @if (! $viewer) aria-keyshortcuts="{{ $index + 1 }}" @endif>
                                 <span class="og-answer__badge" aria-hidden="true">
                                     <span class="og-answer__letter">{{ $letter }}</span>
                                     <x-menu.icon name="check" class="og-answer__right h-5 w-5" />

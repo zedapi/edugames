@@ -288,6 +288,118 @@ test('U-23: the card holds its rows in the order of the site and hides what does
     expect(await rows()).toEqual(['sound', 'full_screen', 'music', 'language']);
 });
 
+test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.shared = [];
+        window.copied = [];
+        Object.defineProperty(navigator, 'share', {
+            configurable: true,
+            value: async (given) => {
+                window.shared.push(given);
+
+                if (window.refusal) {
+                    throw new DOMException('', window.refusal);
+                }
+            },
+        });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => window.copied.push(text) } });
+    });
+    await openMatch(page);
+    await page.evaluate(() => {
+        window.game.replies['room:watch:create'] = { ok: true, token: 'a.b-c', expiresAt: Date.now() + 60_000 };
+    });
+    await page.locator('[data-menu]').click();
+    const row = page.locator('[data-row="watch"]');
+    const seen = () => page.evaluate(() => [window.shared.length, window.copied.length]);
+
+    await expect(row).toHaveText('Tomosha havolasini yuborish');
+    await row.click();
+    expect(await page.evaluate(() => window.shared)).toEqual([{ title: 'Onlayn arqon tortish, tomoshabin sahifasi', url: expect.stringMatching(/\/uz\/games\/online\/watch\?token=a\.b-c$/) }]);
+    await expect(row).toHaveText('Tomosha havolasini yuborish');
+    await page.evaluate(() => {
+        window.refusal = 'AbortError';
+    });
+    await row.click();
+    expect(await seen()).toEqual([2, 0]);
+    await page.evaluate(() => {
+        window.refusal = 'NotAllowedError';
+    });
+    await row.click();
+    await expect(row).toHaveText('Havola nusxalandi');
+    expect(await seen()).toEqual([3, 1]);
+    await expect(row).toHaveText('Tomosha havolasini yuborish', { timeout: 4000 });
+});
+
+test('UI-19: every language stands on one line in the narrowest window, and long words may be divided in the language of the set', async ({ page }) => {
+    for (const width of [320, 340, 359, 360]) {
+        await page.setViewportSize({ width, height: 640 });
+        await openMatch(page, { locale: 'de' });
+        await page.locator('[data-menu]').click();
+        await page.locator('[data-row="language"]').click();
+        const choices = await page.locator('[data-choices="language"] .og-choice').evaluateAll((nodes) => nodes.map((node) => {
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+
+            return { left: Math.round(node.getBoundingClientRect().left), lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size };
+        }));
+
+        expect.soft(choices.map(({ lines }) => lines), `${width}`).toEqual([1, 1, 1, 1, 1]);
+        expect.soft(new Set(choices.map(({ left }) => left)).size, `${width}: columns`).toBe(2);
+    }
+
+    await page.locator('[data-settings-close]').click();
+    await ask(page, QUESTIONS.long);
+    expect(await page.locator('[data-question-text], [data-answer-text]').evaluateAll((nodes) => nodes.map((node) => [getComputedStyle(node).hyphens, node.closest('[lang]').lang]))).toEqual(Array(5).fill(['auto', 'uz']));
+});
+
+test('UI-05: a lost connection says what it costs, and after 45 seconds that the match may be over @turn', async ({ page }) => {
+    const text = page.locator('[data-notice-text]');
+    const said = () => page.evaluate(() => window.game.said);
+
+    await page.clock.install();
+    await openMatch(page);
+    await ask(page, QUESTIONS.plain);
+    await page.evaluate(() => window.stage.connection('reconnecting'));
+    await expect(page.locator('[data-notice-title]')).toHaveText('Ulanish uzildi, qayta ulanmoqda');
+    await expect(text).toHaveText('Tezroq qayting, aks holda raqib yutadi');
+    await page.clock.runFor(44_000);
+    await expect(text).toHaveText('Tezroq qayting, aks holda raqib yutadi');
+    await page.clock.runFor(1500);
+    await expect(text).toHaveText("O'yin tugagan bo'lishi mumkin");
+    expect((await said()).slice(-2)).toEqual(['Tezroq qayting, aks holda raqib yutadi', "O'yin tugagan bo'lishi mumkin"]);
+    await page.evaluate(() => {
+        window.stage.connection('online');
+        window.stage.pause();
+    });
+    await expect(text).toHaveText('Qaytmasa, siz yutasiz');
+    await page.evaluate(() => window.stage.pause(38_000, true));
+    await expect(text).toBeHidden();
+});
+
+test('UI-03: after a wrong answer to the deciding question its sentence stands over a readable question', async ({ page }) => {
+    const line = page.locator('[data-spent]');
+
+    for (const [width, height, kind] of [[390, 844, 'plain'], [320, 568, 'longPicture'], [844, 390, 'longPicture']]) {
+        await page.setViewportSize({ width, height });
+        await openMatch(page);
+        await page.evaluate((question) => window.stage.deciding(question), QUESTIONS[kind]);
+        await expect(line).toBeHidden();
+        await page.locator('[data-answer="3"]').scrollIntoViewIfNeeded();
+        await page.evaluate(() => {
+            window.stage.choose(3);
+            window.stage.answer(3, -1, 0);
+        });
+        await expect(line).toHaveText('Siz imkoniyatingizdan foydalandingiz, Bekzod javobini kutyapmiz');
+        await expect(line).toBeInViewport({ ratio: 1 });
+        await expect(question(page)).toBeInViewport();
+        await expect(page.locator('[data-notice-box]')).toBeHidden();
+        expect(await page.evaluate(() => window.game.said.at(-1))).toBe('Xato. Siz imkoniyatingizdan foydalandingiz, Bekzod javobini kutyapmiz');
+        await page.evaluate(() => window.stage.end({ winner: 'guest', reason: 'tiebreak' }));
+        await expect(line).toBeHidden();
+    }
+});
+
 test('U-23: the card stays in the window at every size and in every language', async ({ page }) => {
     for (const locale of ['de', 'ru', 'uz']) {
         await openMatch(page, { locale });
