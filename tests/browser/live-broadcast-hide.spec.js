@@ -41,6 +41,7 @@ const OTHER = {
 const GAPS_MS = [200, 500, 1000];
 const TAP_EVERY_MS = 500;
 const LATE_MS = 150;
+const TURN = { tag: '@turn' };
 
 let home;
 let application;
@@ -183,6 +184,8 @@ async function watchFirstFrame(page, selector) {
         });
     }, selector);
 }
+
+const scrolledIn = (dialog) => dialog.evaluate((element) => Math.max(...[...element.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window')].map((part) => part.scrollTop)));
 
 async function middleOf(button) {
     const { x, y, width, height } = await button.boundingBox();
@@ -916,6 +919,77 @@ const PLAN = {
     matches: [[90, 's', 'sage', 'swift', 21, 17], [230, 's', 'steady', 'hasty', 14, 0], [370, 'f', 'sage', 'steady', 19, 18]],
     champion: 'sage', finalist: 'steady', half: ['swift', 'hasty'], final_second: 500, end_second: 576,
 };
+
+test.describe('dialogs in both engines', TURN, () => {
+    test.describe.configure({ mode: 'default' });
+
+    test('the question before a match goes on air opens at its top on a phone held sideways', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+
+        changeSession(`source='room', hidden=0, room_mark='${MATCH.room}', room_people='${MATCH.people}', room_state='on_air'`);
+        await openPage(page, HIDE);
+        await page.locator('.admin-live-room').tap();
+        await page.getByRole('button', { name: PUT_ON_AIR }).tap();
+        await expect(dialog.getByRole('button', { name: 'Orqaga' })).toBeFocused();
+        await page.waitForTimeout(LATE_MS * 5);
+
+        await expect(dialog.getByText("Shu o'yin efirga chiqsinmi?", { exact: true })).toBeInViewport({ ratio: 1 });
+        expect(await scrolledIn(dialog)).toBe(0);
+        changeSession("source='demo', room_mark=null, room_people=null, room_state=null");
+        await context.close();
+    });
+
+    test('the length chosen before the answer to the kind keeps the focus and is the one that is sent', async ({ browser }) => {
+        const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 1280, height: 800 } });
+        const page = await context.newPage();
+        const dialog = page.locator('.fi-modal.fi-modal-open');
+        const minutes = dialog.locator('select').last();
+
+        hasSwitches = true;
+        changeSession("active_slot=null, phase='ended'");
+        await openPage(page, 'Efirni boshlash');
+        await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+        await expect(dialog.getByRole('radio').first()).toBeFocused();
+        await page.route(UPDATES, async (route) => {
+            await page.waitForTimeout(LATE_MS * 5);
+            await route.continue();
+        });
+        await dialog.getByText(TOURNAMENT, { exact: true }).click();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('ArrowDown');
+        await expect(minutes).toHaveValue('60');
+
+        await expect(minutes.locator('option')).toHaveText([/15 daqiqa/, /30 daqiqa/, /45 daqiqa/]);
+        await expect(minutes).toBeFocused();
+        const shown = await minutes.inputValue();
+        await expect.poll(() => page.evaluate(() => String(window.Livewire.all().map(({ ephemeral }) => ephemeral?.mountedActions?.at(-1)?.data?.minutes).find(Boolean)))).toBe(shown);
+
+        await page.unrouteAll({ behavior: 'wait' });
+        await dialog.getByRole('button', { name: 'Efirni boshlash' }).click();
+        await expect(page.getByRole('button', { name: END })).toBeVisible();
+        hasSwitches = false;
+        await context.close();
+    });
+});
+
+test('a turn of the wheel right after the start form opened is not undone', async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'uz', storageState: signedIn, viewport: { width: 360, height: 480 } });
+    const page = await context.newPage();
+    const dialog = page.locator('.fi-modal.fi-modal-open');
+
+    changeSession("active_slot=null, phase='ended'");
+    await openPage(page, 'Efirni boshlash');
+    await page.mouse.move(180, 150);
+    await page.getByRole('button', { name: 'Efirni boshlash' }).press('Enter');
+    await expect.poll(() => dialog.locator(':focus').count(), { intervals: [10] }).toBe(1);
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(LATE_MS * 5);
+    expect(await scrolledIn(dialog)).toBeGreaterThan(0);
+    await context.close();
+});
 
 for (const [width, height] of [[1280, 600], [360, 640]]) {
     test(`the focused field of the start form is not behind its buttons at ${width}x${height}`, async ({ browser }) => {

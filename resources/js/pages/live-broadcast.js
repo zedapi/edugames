@@ -6,6 +6,8 @@ const FOCUS_EVENT = 'live-focus';
 const SITUATION = ['live-match-state', 'live-show-state', 'live-state-heading'];
 const FOCUS_AFTER = { start: SITUATION, hide: SITUATION, resume: SITUATION, stop: SITUATION, put_on_air: SITUATION, take_off_air: SITUATION, save_caption: ['live-caption'] };
 const FRAMES_UNTIL_DIALOG_RETURNS_FOCUS = 2;
+const TOP_IS_HELD_MS = 500;
+const PERSON_ACTS = ['pointerdown', 'keydown', 'wheel'];
 
 let isDialogChanging = false;
 
@@ -37,15 +39,27 @@ function afterFrames(count, callback) {
 function openDialogsAtTheirTop() {
     document.addEventListener('x-modal-opened', ({ detail }) => {
         const dialog = document.getElementById(detail.id);
-        const opening = new AbortController();
+        if (! dialog) return;
 
-        dialog?.addEventListener('pointerdown', () => opening.abort(), { capture: true, once: true, signal: opening.signal });
-        dialog?.addEventListener('focusin', () => {
-            opening.abort();
-            window.queueMicrotask(() => {
-                dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
-            });
-        }, { signal: opening.signal });
+        const opening = new AbortController();
+        const { signal } = opening;
+        const moveToTop = () => {
+            if (signal.aborted) return;
+            dialog.querySelectorAll('.fi-modal-window-ctn, .fi-modal-window').forEach((part) => { part.scrollTop = 0; });
+        };
+
+        PERSON_ACTS.forEach((act) => document.addEventListener(act, () => opening.abort(), { capture: true, passive: true, signal }));
+        dialog.addEventListener('focusin', () => {
+            window.queueMicrotask(moveToTop);
+            dialog.addEventListener('scroll', moveToTop, { capture: true, signal });
+            window.setTimeout(() => opening.abort(), TOP_IS_HELD_MS);
+        }, { once: true, signal });
+    });
+}
+
+function storeWhatFieldsShow() {
+    window.Alpine.nextTick(() => {
+        document.querySelectorAll('.admin-live-page .fi-modal-open select').forEach((field) => field.dispatchEvent(new Event('change')));
     });
 }
 
@@ -142,6 +156,7 @@ document.addEventListener('livewire:init', () => {
 
                 onRender(() => {
                     connection.refreshed();
+                    storeWhatFieldsShow();
                     if (wasInMatch && document.activeElement === document.body) focusFirstOf(['live-match-notice', 'live-found-heading', 'live-match-state']);
                 });
             });
