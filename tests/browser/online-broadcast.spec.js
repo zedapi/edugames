@@ -489,6 +489,18 @@ test('hides every private part by one rule, even one that a script opens', async
     expect(css.match(/'private'/g)).toHaveLength(1);
 });
 
+test('SEC-15: the sign of the viewers never stands on the picture, not even with a number in the state', async ({ page }) => {
+    await openBroadcast(page, { first: { ...playing(), spectatorCount: 7 } });
+    const signs = page.locator('[data-watchers]');
+    await expect(signs).toHaveCount(2);
+    await expect(signs.filter({ visible: true })).toHaveCount(0);
+    expect(await signs.evaluateAll((nodes) => nodes.map((node) => [node.hidden, node.dataset.part, node.title]))).toEqual(Array(2).fill([true, 'private', '']));
+    emit('room:state', { ...finished('host'), spectatorCount: 7 });
+    end('host');
+    await expect(page.locator('#ogResult')).toBeVisible();
+    await expect(signs.filter({ visible: true })).toHaveCount(0);
+});
+
 test('takes the caption from the service and changes it by the event', async ({ page }) => {
     await openBroadcast(page, { order: { version: 2, ticket: TICKET, caption: `  <b>Final</b>\n${'k'.repeat(80)}` } });
     const caption = page.locator('.live-caption');

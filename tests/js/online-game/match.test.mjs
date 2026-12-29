@@ -14,11 +14,12 @@ test("X-03: a question is read with its options, an answer with the right one", 
     assert.equal(answerLine({ answer: { isCorrect: false, rightIndex: 2 }, question }, t), "spoken_wrong|6");
 });
 
-function speaker(remaining) {
+function speaker(remaining, options = {}) {
     const lines = [];
     const timers = [];
     const made = createSpeaker({
         t,
+        ...options,
         announce: { polite: (line) => lines.push(line) },
         clock: { remaining: (at) => at - remaining.now },
         schedule: (callback, wait) => timers.push({ callback, wait, live: true }) - 1,
@@ -37,6 +38,30 @@ test("X-03: 30 and 10 seconds are told once, and never for a clock that stands",
     assert.deepEqual(lines, ["spoken_left|30", "spoken_left|10"]);
     made.render({ ...base, status: "paused", endsAt: null }, base, { question: null, notice: null });
     assert.equal(live().length, 0);
+});
+
+test("SEC-15: the first viewer is told once, beside what else is said, and only to a player in a match", () => {
+    const words = (key, { count } = {}) => (key.endsWith(".watchers") ? `${count} one|${count} few|${count} many` : t(key));
+    const { made, lines } = speaker({ now: 0 }, { t: words, locale: () => "ru" });
+    let last = null;
+    const show = (change, given = null) => {
+        const next = { ...base, spectatorCount: 0, ...change };
+        made.render(next, last, { question: given, notice: null });
+        last = next;
+        return lines.splice(0);
+    };
+
+    assert.deepEqual(show({}), []);
+    assert.deepEqual(show({ status: "ready", spectatorCount: 1 }), []);
+    assert.deepEqual(show({ status: "", spectatorCount: 1 }), []);
+    assert.deepEqual(show({ spectatorCount: 2 }, question), ["spoken_question. 2 few"]);
+    assert.deepEqual(show({ spectatorCount: 1 }, question), []);
+    assert.deepEqual(show({ status: "paused", spectatorCount: 5 }), []);
+    assert.deepEqual(show({ status: "finished", spectatorCount: 5 }), []);
+    assert.deepEqual(show({}), []);
+    assert.deepEqual(show({ status: "finished", spectatorCount: 21 }), ["21 one"]);
+    assert.deepEqual(show({ mySide: "" }), []);
+    assert.deepEqual(show({ mySide: "", spectatorCount: 3 }), []);
 });
 
 test("X-03: a question that comes back with every state is told once", () => {

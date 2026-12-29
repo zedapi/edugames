@@ -296,6 +296,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'opponent' => 'Gegner',
             'blue' => 'Blaues Team',
             'red' => 'Rotes Team',
+            'watchers' => ':count Person schaut zu|:count Personen schauen zu',
             'ahead' => ':count Schritt voraus|:count Schritte voraus',
             'arena_blue' => 'Das blaue Team ist :count Schritt voraus|Das blaue Team ist :count Schritte voraus',
             'arena_red' => 'Das rote Team ist :count Schritt voraus|Das rote Team ist :count Schritte voraus',

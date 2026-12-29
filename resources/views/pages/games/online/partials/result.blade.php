@@ -22,6 +22,7 @@
                 :live="false"
                 sizes="(orientation: landscape) and (max-height: 500px) 35vw, (max-width: 639.98px) 70vw, (min-width: 1440px) 900px, 60vw"
             />
+            <x-online-game.watchers />
         </x-slot:art>
 
         <x-slot:detail>

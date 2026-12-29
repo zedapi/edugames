@@ -296,6 +296,7 @@ return [
             'opponent' => 'Raqib',
             'blue' => 'Ko\'k jamoa',
             'red' => 'Qizil jamoa',
+            'watchers' => ':count kishi tomosha qilmoqda',
             'ahead' => ':count qadam oldinda',
             'arena_blue' => 'Ko\'k jamoa :count qadam oldinda',
             'arena_red' => 'Qizil jamoa :count qadam oldinda',

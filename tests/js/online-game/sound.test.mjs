@@ -80,7 +80,7 @@ test("CR-05: a room that was left by this page is silent, and the music returns 
     const replaced = after(plays, "seat:replaced");
 
     assert.equal(musicPlays(plays), true);
-    assert.deepEqual([replaced, after(plays, "room:closed", { code: "server_restart" }), after(plays, "connection", { status: "session_ended" })].map((next) => [next.status, musicPlays(next)]), Array(3).fill(["active", false]));
+    assert.deepEqual([replaced, after(plays, "room:closed", { code: "server_restart" }), after(plays, "connection", { status: "session_ended" }), after(plays, "connection", { status: "updating" })].map((next) => [next.status, musicPlays(next)]), Array(4).fill(["active", false]));
     assert.equal(musicPlays(after(replaced, "room:return", { ok: true, youSide: "host", code: "627248", state })), true);
     assert.equal(musicPlays(after(replaced, "room:return", { ok: true, youSide: "host", code: "627248", state: { ...state, status: "paused", phase: null } })), false);
 });

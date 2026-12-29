@@ -1,4 +1,5 @@
 import { myPlayer, otherPlayer } from "./state.js";
+import { watchersLine, watchersOf } from "./watchers.js";
 
 const LAST_SECONDS = [30, 10];
 const LETTERS = ["A", "B", "C", "D"];
@@ -95,13 +96,14 @@ export function answerLine(state, t) {
     return t("screens.match.spoken_wrong", { answer: state.question?.options[state.answer.rightIndex] ?? "" });
 }
 
-export function createSpeaker({ t, announce, clock, schedule = (callback, ms) => setTimeout(callback, ms), cancel = clearTimeout }) {
+export function createSpeaker({ t, announce, clock, locale = () => "", schedule = (callback, ms) => setTimeout(callback, ms), cancel = clearTimeout }) {
     let endsAt = null;
     let timers = [];
     let asked = "";
     let noticed = "";
     let turned = "";
     let hinted = false;
+    let watched = 0;
 
     function stop() {
         timers.forEach(cancel);
@@ -150,6 +152,11 @@ export function createSpeaker({ t, announce, clock, schedule = (callback, ms) =>
                 lines.push(questionLine(question, t));
             }
             asked = key || (state.status === "active" && notice?.title === "reconnecting" ? asked : "");
+            const watchers = watchersOf(state);
+            if (watchers && !watched) {
+                lines.push(watchersLine(watchers, t, locale()));
+            }
+            watched = watchers;
             if (previous && state.ending && !previous.ending && !state.ending.replay) {
                 lines.push(t("screens.match.spoken_end"));
             }

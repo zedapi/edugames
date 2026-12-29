@@ -141,6 +141,71 @@ for (const size of SIZES) {
     });
 }
 
+const WATCHED = { plain: [1, 12], longPicture: [120] };
+const placed = (page) => page.evaluate(() => Object.fromEntries(['.og-bar', '[data-clock-value]', '.og-tool', '[data-stage]', '.og-plate', '[data-score]', '[data-question-text]', '[data-answer]'].map((name) => [name, [...document.querySelectorAll(name)].map((node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+
+    return [left, top, width, height].map((value) => Math.round(value * 10) / 10).join();
+})])));
+const eye = (page) => page.locator('[data-match] [data-watchers]');
+
+for (const size of [...SIZES, '1920x1064']) {
+    test(`SEC-15: the sign of the viewers moves nothing and lies on nothing at ${size}${inSafari([...SAFARI_SIZES, '1920x1064'].includes(size))}`, async ({ browserName, page }) => {
+        for (const [theme, scale, timeLimitSec] of [['light', 1, 180], ['dark', 1, 600], ['light', 2, 300]]) {
+            const large = scale > 1 ? { scale, narrow: true } : {};
+            const errors = await open(page, size, { theme, scale, timeLimitSec, ...(scale === 1 && { names: LONG_NAMES }) });
+            const watched = (spectatorCount) => page.evaluate(([count, sec]) => window.stage.play({ spectatorCount: count, remainingSec: sec, endsAt: Date.now() + sec * 1000 }), [spectatorCount, timeLimitSec - 1]);
+
+            if (size === '1920x1064' && browserName === 'chromium') {
+                await page.locator('[data-menu]').click();
+                await page.locator('[data-row="full_screen"]').click();
+                await page.locator('[data-settings-close]').click();
+                await expect(page.locator('#ogMenu')).toBeHidden();
+                expect(await page.evaluate(() => document.fullscreenElement?.id)).toBe('online-game');
+            }
+
+            for (const [kind, counts] of Object.entries(WATCHED)) {
+                await watched(0);
+                await ask(page, QUESTIONS[kind]);
+                await expect(eye(page)).toBeHidden();
+                const alone = await placed(page);
+
+                for (const count of counts) {
+                    const place = `${size} ${theme} ${scale} ${kind} ${count}`;
+
+                    await watched(count);
+                    await expect(eye(page), place).toBeVisible();
+                    await expect(eye(page)).toHaveText(count > 99 ? '99+' : String(count));
+                    await check(page, size, `${theme} ${scale} ${kind}, ${count} viewers`, large);
+                    expect.soft(await placed(page), place).toEqual(alone);
+                    expect.soft(await weak(page), place).toEqual([]);
+                }
+
+                await watched(0);
+                await expect(eye(page)).toBeHidden();
+                expect.soft(await placed(page), `${size} ${theme} ${scale} ${kind}, gone`).toEqual(alone);
+            }
+
+            expect(errors).toEqual([]);
+        }
+    });
+}
+
+test('SEC-15: with text at 200 % on the narrowest phone the sign waits until the clock leaves it room', async ({ page }) => {
+    await open(page, '320x568', { scale: 2, timeLimitSec: 600 });
+    const left = (seconds) => page.evaluate((sec) => window.stage.play({ spectatorCount: 12, remainingSec: sec, endsAt: Date.now() + sec * 1000 }), seconds);
+
+    await ask(page, QUESTIONS.plain);
+    await left(600);
+    await expect(page.locator('[data-clock-value]')).toHaveText('10:00');
+    await expect(eye(page)).toBeHidden();
+    await check(page, '320x568', '200 %, 10:00', { scale: 2, narrow: true });
+    await left(598);
+    await expect(page.locator('[data-clock-value]')).toHaveText(/^9:/);
+    await expect(eye(page)).toBeVisible();
+    await check(page, '320x568', '200 %, 9:58', { scale: 2, narrow: true });
+});
+
 test('looks after a change of question like a page opened with it @turn', async ({ browserName, page }) => {
     const kinds = ['plain', 'picture', 'long', 'longPicture', 'uzbekPicture', 'threeLong', 'words', 'tall'];
 

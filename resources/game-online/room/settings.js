@@ -211,6 +211,8 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         }, COPIED_MS);
     }
 
+    const running = () => RUNNING.includes(state.status) && !state.closed && !state.replaced;
+
     function voiceNow() {
         if (voice) {
             return voice.state();
@@ -234,7 +236,7 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
         connection.on("voice:presence", voice.presence);
         connection.on("voice:signal", voice.signal);
         voice.roomChanged(state);
-        if (voiceWanted) {
+        if (voiceWanted && running()) {
             await voice.toggle();
         }
     }
@@ -338,6 +340,7 @@ export function createSettings({ root, frame, t, actions, clock, config, i18n, a
             Object.entries(rows).forEach(([name, shown]) => {
                 row(name).hidden = !shown;
             });
+            voiceWanted = voiceWanted && running();
             voice?.roomChanged(state);
             drawVoice();
         },

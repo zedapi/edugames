@@ -51,6 +51,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
     const TEXTS = {
         clock: '[data-clock-value], .og-clock__endless svg',
         set: '[data-set-name]',
+        watchers: '[data-watchers-count]',
         follow: '.og-follow__label, .og-follow__choice span',
         score: '[data-score]',
         tag: '[data-tag]',
@@ -69,6 +70,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
         picture: '[data-picture-image]',
         button: '[data-answer]',
         tool: '.og-tool',
+        eye: '[data-watchers]',
         choice: '.og-follow__choice',
         turn: '[data-turn], [data-turn-text]',
         plate: '.og-plate',
@@ -273,7 +275,9 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
         faults.push(`question of ${size(question)} px`);
     }
 
-    items.filter(({ text, node }) => text && node.tagName !== 'svg' && size(node) < least * scale - 0.01).forEach(({ name, node }) => faults.push(`${name} of ${size(node)} px`));
+    const stacked = (node) => node.matches('[data-watchers-count]') && getComputedStyle(node.parentElement).flexDirection === 'column';
+
+    items.filter(({ text, node }) => text && node.tagName !== 'svg' && size(node) < least * (stacked(node) ? 1 : scale) - 0.01).forEach(({ name, node }) => faults.push(`${name} of ${size(node)} px`));
     answers.filter((node) => node.offsetHeight < (short ? 52 : 56)).forEach((node) => faults.push(`answer of ${node.offsetHeight} px`));
     all('.og-tool, .og-follow__choice').filter((node) => Math.min(node.offsetWidth, node.offsetHeight) < 44).forEach((node) => faults.push(`control of ${node.offsetWidth}x${node.offsetHeight}`));
 
@@ -383,7 +387,7 @@ export const weak = (page) => page.evaluate(() => {
     const shown = (node) => node.checkVisibility({ visibilityProperty: true }) && !node.closest('[data-mark="pale"]');
     const found = [];
 
-    for (const node of document.querySelectorAll('[data-clock-value], [data-set-name], [data-score], [data-tag], [data-name], [data-role], [data-question-text], .og-answer__letter, [data-answer-text], [data-verdict], [data-notice-title], [data-notice-text], [data-notice-time], [data-notice-action], [data-turn-text], .og-follow__label, .og-follow__choice span')) {
+    for (const node of document.querySelectorAll('[data-clock-value], [data-set-name], [data-watchers-count], [data-score], [data-tag], [data-name], [data-role], [data-question-text], .og-answer__letter, [data-answer-text], [data-verdict], [data-notice-title], [data-notice-text], [data-notice-time], [data-notice-action], [data-turn-text], .og-follow__label, .og-follow__choice span')) {
         if (shown(node) && node.textContent.trim()) {
             const back = ground(node);
             const value = contrast(paint(getComputedStyle(node).color, back), back);

@@ -137,6 +137,25 @@ test("CR-01: the switch pressed again before the permission comes leaves no live
     assert.equal(view.track.stopped, true);
 });
 
+for (const [name, over] of [["", {}], [" while the line is lost", { connection: "offline" }]]) {
+    test(`SEC-16: a permission given after the end${name} leaves no live track, also in the rematch`, async () => {
+        for (const later of [{ status: "finished" }, { status: "active" }]) {
+            let grant;
+            const view = setup({ microphone: () => new Promise((resolve) => (grant = resolve)) });
+            view.voice.roomChanged(room());
+            const asked = view.voice.toggle();
+            await flush();
+            assert.equal(view.voice.state().status, "busy");
+            view.voice.roomChanged(room({ status: "finished", ...over }));
+            assert.equal(view.voice.state().status, "off");
+            view.voice.roomChanged(room(later));
+            grant();
+            await asked;
+            assert.deepEqual([view.track.stopped, view.voice.state().enabled, view.peers.length, view.log.includes("toggle:true")], [true, false, 0, false]);
+        }
+    });
+}
+
 test("a seat that changes while the microphone is being granted turns it off again", async () => {
     let view;
     view = setup({ microphone: async () => view.voice.roomChanged(room({ voiceAllowed: false })) });

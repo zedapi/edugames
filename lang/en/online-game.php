@@ -297,6 +297,7 @@ return [
             'opponent' => 'Opponent',
             'blue' => 'Blue team',
             'red' => 'Red team',
+            'watchers' => ':count person is watching|:count people are watching',
             'ahead' => ':count step ahead|:count steps ahead',
             'arena_blue' => 'The blue team is :count step ahead|The blue team is :count steps ahead',
             'arena_red' => 'The red team is :count step ahead|The red team is :count steps ahead',

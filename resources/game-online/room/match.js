@@ -14,6 +14,7 @@ import { clockText, returnRefusal } from "../shared.js";
 import { createTicker, createTimer } from "./timer.js";
 import { inMatch } from "./view.js";
 import { createFollow, missedNow } from "./watch.js";
+import { createWatchers } from "./watchers.js";
 
 const PLAYING = ["countdown", "question", "hold", "paused", "finished_waiting", "tiebreak", "result"];
 const TAKEN_OVER = ["replaced", "updating", "session_ended"];
@@ -56,11 +57,12 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     const plates = [...root.querySelectorAll(".og-plate")];
     const arena = createArena(root.querySelector('[data-part="arena"]'));
     const score = createScore({ root, t, locale });
+    const watchers = createWatchers({ sign: part("watchers"), t, locale });
     const timer = createTimer({ root, clock });
     const answers = createAnswers({ root, t });
     const question = createQuestion({ root, answers, fitOnAir: config.air?.fit });
     const noticeTicker = createTicker({ clock });
-    const speaker = createSpeaker({ t, announce, clock });
+    const speaker = createSpeaker({ t, announce, clock, locale });
     const settings = createSettings({ root, frame, t, actions, clock, config, i18n, announce, connection, sound, openOverlay });
     const follow = createFollow({ root, t, onChange: () => state && api.render(state, state) });
     const report = createReport({ frame, t, actions, announce, openOverlay });
@@ -337,6 +339,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             }
             setName.textContent = state.subjectName;
             setName.title = state.subjectName;
+            watchers.render(state);
             score.render(state);
             timer.render(state);
             showArena(state, previous);
