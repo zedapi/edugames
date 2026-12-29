@@ -412,11 +412,11 @@ jobs:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 
     steps:
       - name: Checkout
@@ -486,17 +486,17 @@ jobs:
 
       - name: Run browser tests
         if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser -- --project=chromium --shard=${{ matrix.shard }}/15
+        run: npm run test:browser -- --project=chromium --shard=${{ matrix.shard }}/18
 
       - name: Install WebKit for the turning cases
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 12 && matrix.shard <= 14
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 13 && matrix.shard <= 15
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
 
       - name: Run a third of the turning cases in WebKit
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 12 && matrix.shard <= 14
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 13 && matrix.shard <= 15
         timeout-minutes: 5
-        run: npm run test:browser -- --project=webkit --fully-parallel --workers=2 --shard=$((${{ matrix.shard }} - 11))/3
+        run: npm run test:browser -- --project=webkit --fully-parallel --workers=2 --shard=$((${{ matrix.shard }} - 12))/3
 
   browser:
     needs: [scope, browser-shard]
