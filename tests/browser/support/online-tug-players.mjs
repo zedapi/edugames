@@ -70,7 +70,7 @@ export async function answer(page, correct) {
 
     await page.waitForTimeout(280);
     await answers(page).nth(correct ? given.right : given.wrong).click();
-    await page.waitForFunction(({ mark, text }) => document.querySelector(`[data-answer][data-mark="${mark}"]`) || document.querySelector('[data-question-text]').textContent !== text, { mark: correct ? 'right' : 'wrong', text: given.text });
+    await page.locator(`[data-answer][data-mark="${correct ? 'right' : 'wrong'}"]`).waitFor({ state: 'attached' });
 
     return given.text;
 }

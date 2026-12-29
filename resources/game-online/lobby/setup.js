@@ -113,7 +113,7 @@ export function mountSetup({
 }) {
     const find = (selector) => root.querySelector(selector);
     const i18n = createI18n({ messages: config.messages, locale: config.currentLocale, loadUrlTemplate: config.translationsUrlTemplate });
-    const routing = createRouting({ config, history: window.history, location });
+    const routing = createRouting({ config, history: window.history, location, storage: storageOf("sessionStorage") });
     const dialog = createQuestionDialog(document.querySelector("[data-dialog]"));
     const t = (key, params) => i18n.t(`screens.setup.${key}`, params);
     const decimal = config.currentLocale === "en" ? "." : ",";
@@ -360,6 +360,9 @@ export function mountSetup({
             answer = await alreadyElsewhere(answer, payload);
         }
         if (answer?.ok) {
+            if (answer.visibilityChanged) {
+                routing.stashNotice("listed_full");
+            }
             location.assign(routing.roomUrl(answer.code));
             return;
         }

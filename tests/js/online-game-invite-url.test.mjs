@@ -22,7 +22,7 @@ function canvas() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-async function lobby(mode, connection = "online", locale = "") {
+async function lobby(mode, connection = "online", locale = "", { notice = "", side = "host" } = {}) {
     globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
     const root = fakeNode();
     const drawn = canvas();
@@ -34,6 +34,7 @@ async function lobby(mode, connection = "online", locale = "") {
         inviteUrlTemplate: "https://edugames.uz/uz/games/online/invite/__TOKEN__",
     };
     const routing = createRouting({ config, history: { replaceState() {} }, location: { pathname: "/uz/games/online/123456", search: "", hash: "" } });
+    routing.takeNotice = () => notice;
     if (locale) {
         routing.setLocale(locale);
     }
@@ -51,7 +52,7 @@ async function lobby(mode, connection = "online", locale = "") {
             screen: "lobby",
             code: "123456",
             mode,
-            mySide: "host",
+            mySide: side,
             connection,
             opponentType: "human",
             players: { host: { name: "Anvar" }, guest: null },
@@ -62,7 +63,7 @@ async function lobby(mode, connection = "online", locale = "") {
     view.destroy();
     delete globalThis.window;
     const shared = new URL(root.querySelector("[data-share-telegram]").href).searchParams.get("url");
-    return { shared, qr: drawn.pixels, offline: !root.querySelector("[data-lobby-offline]").hidden };
+    return { unlisted: !root.querySelector("[data-lobby-unlisted]").hidden, shared, qr: drawn.pixels, offline: !root.querySelector("[data-lobby-offline]").hidden };
 }
 
 async function qrOf(url) {
@@ -84,6 +85,12 @@ describe("the online room invite link", () => {
         const { shared, qr } = await lobby("math", "online", "ru");
         assert.equal(shared, "https://edugames.uz/ru/games/online/123456?m=math");
         assert.equal(qr, await qrOf("https://edugames.uz/ru/games/online/invite/abcdef123456?m=math"));
+    });
+
+    it("QA-06: tells the host that the full list made his game private, and only him", async () => {
+        assert.equal((await lobby("math", "online", "", { notice: "listed_full" })).unlisted, true);
+        assert.equal((await lobby("math")).unlisted, false);
+        assert.equal((await lobby("math", "online", "", { notice: "listed_full", side: "guest" })).unlisted, false);
     });
 
     it("leaves the mode out rather than guessing one when the room state does not carry it", async () => {

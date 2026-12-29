@@ -198,10 +198,12 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'copied_link' => 'Link kopiert',
             'copy_failed' => 'Der Link wurde nicht kopiert. Nennen Sie Ihrem Gegner den Spielcode.',
             'goal' => 'Wer :count Schritt vorn liegt, gewinnt|Wer :count Schritte vorn liegt, gewinnt',
+            'listed_full' => 'Die Liste der offenen Spiele ist voll, deshalb steht Ihr Spiel nicht darin. Freunde können weiterhin über den Link oder den Code beitreten.',
         ],
         'dialogs' => [
             'leave_match_title' => 'Spiel verlassen?',
             'leave_match_text' => 'Das Spiel endet und Ihr Gegner gewinnt.',
+            'leave_finished_text' => 'Das Spiel läuft ohne Sie weiter und Ihre Punkte zählen.',
             'leave_host_title' => 'Spiel schließen?',
             'leave_host_text' => 'Der Code und der Einladungslink funktionieren dann nicht mehr.',
             'leave_guest_title' => 'Spiel verlassen?',

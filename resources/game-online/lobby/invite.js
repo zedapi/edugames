@@ -67,6 +67,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
     let guardTimer = null;
     let linkCopied = false;
     let linkTimer = null;
+    let unlisted = null;
 
     const isHost = () => state.mySide === "host";
     const link = () => new URL(withMode(routing.roomUrl(state.code), state.mode), window.location.href).toString();
@@ -248,6 +249,8 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
         hint.hidden = !invitePart;
         hint.classList.toggle("og-lobby__hint--used", present);
         find("[data-lobby-rule]").hidden = host;
+        unlisted ??= routing.takeNotice() === "listed_full";
+        find("[data-lobby-unlisted]").hidden = !(host && unlisted);
         const steps = state.stepsToWin;
         goal.hidden = !steps;
         goal.textContent = steps ? choosePlural(t("screens.lobby.goal", { count: steps }), steps, i18n.locale()) : "";

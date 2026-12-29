@@ -198,10 +198,12 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
             'copied_link' => 'Enlace copiado',
             'copy_failed' => 'No se copió el enlace. Di el código del juego a tu rival.',
             'goal' => 'Gana quien saque :count paso de ventaja|Gana quien saque :count pasos de ventaja',
+            'listed_full' => 'La lista de partidas abiertas está llena, así que tu partida no aparece en ella. Tus amigos todavía pueden entrar con el enlace o el código.',
         ],
         'dialogs' => [
             'leave_match_title' => '¿Salir de la partida?',
             'leave_match_text' => 'La partida se detiene y gana tu rival.',
+            'leave_finished_text' => 'La partida sigue sin ti y tus puntos cuentan.',
             'leave_host_title' => '¿Cerrar la partida?',
             'leave_host_text' => 'El código y el enlace de invitación dejarán de funcionar.',
             'leave_guest_title' => '¿Salir de la partida?',

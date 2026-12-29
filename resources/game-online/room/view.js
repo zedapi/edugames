@@ -1,3 +1,4 @@
+import { attemptSpent } from "./messages.js";
 import { canAnswer, initialState, reduce } from "./state.js";
 import { createBackGuard } from "../routing.js";
 import { trapDialogFocus } from "../../js/lib/modal-focus.js";
@@ -15,6 +16,11 @@ const DOORS = {
 
 export function inMatch(state) {
     return MATCH_STATUSES.includes(state.status);
+}
+
+export function leavingIsFree(state) {
+    const finished = !!state.players?.[state.mySide]?.exhausted && (state.phase === "play" || (state.phase !== "tiebreak" && state.absenceMs === null));
+    return !!state.attemptUsed || attemptSpent(state) || finished;
 }
 
 export function translate(root, t) {
@@ -132,7 +138,9 @@ export function createRoomApp({
         view: backView,
         ask: () => actions.leave(),
         closeDialog: () => (dialog.isOpen() ? dialog.close() : overlay?.()),
-        toEntry: () => actions.toEntry(),
+        toEntry: () => {
+            location.replace(routing.entryUrl());
+        },
     });
 
     function backView() {
@@ -296,7 +304,9 @@ export function createRoomApp({
                 const named = kind === "host" && state.opponentType !== "bot" && (friend?.connected || friend?.away);
                 const agreed = await dialog.ask({
                     title: t(`screens.dialogs.leave_${kind}_title`),
-                    text: named ? t("screens.dialogs.leave_host_text_friend", { name: friend.name }) : t(`screens.dialogs.leave_${kind}_text`),
+                    text: named
+                        ? t("screens.dialogs.leave_host_text_friend", { name: friend.name })
+                        : t(`screens.dialogs.leave_${kind === "match" && leavingIsFree(state) ? "finished" : kind}_text`),
                     confirm: t("screens.dialogs.leave"),
                     cancel: t("screens.dialogs.stay"),
                 });
@@ -328,7 +338,7 @@ export function createRoomApp({
             const answer = await connection.request("game:answer", { matchId, seq, optionIndex, actionId: createId() });
             if (!answer.ok) {
                 dispatch("answer:failed", { seq });
-                if (!["answer_too_early", "time_over"].includes(answer.error_code)) {
+                if (state.status !== "finished" && !["answer_too_early", "time_over"].includes(answer.error_code)) {
                     refuse(answer);
                 }
             }

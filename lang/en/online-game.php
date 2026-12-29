@@ -199,10 +199,12 @@ return [
             'copied_link' => 'Link copied',
             'copy_failed' => 'The link was not copied. Tell your opponent the game code.',
             'goal' => 'The first to get :count step ahead wins|The first to get :count steps ahead wins',
+            'listed_full' => 'The list of open games is full, so your game is not on it. Friends can still join by the link or the code.',
         ],
         'dialogs' => [
             'leave_match_title' => 'Leave the game?',
             'leave_match_text' => 'The game stops and your opponent wins.',
+            'leave_finished_text' => 'The match goes on without you and your score still counts.',
             'leave_host_title' => 'Close the game?',
             'leave_host_text' => 'The code and the invitation link will stop working.',
             'leave_guest_title' => 'Leave the game?',
