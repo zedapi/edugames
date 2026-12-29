@@ -11,6 +11,7 @@ return [
     'motion' => 'Fon harakati',
     'motion_system' => "Qurilmangizda harakat o'chirilgan",
     'motion_none' => 'Bu fon harakatlanmaydi',
+    'teacher_ground' => "O'qituvchi foniga qaytish",
     'options' => [
         'plain' => 'Oddiy',
         'classroom' => 'Sinfxona',

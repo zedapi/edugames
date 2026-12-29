@@ -11,6 +11,7 @@ return [
     'motion' => 'Fondo en movimiento',
     'motion_system' => 'El movimiento está desactivado en este dispositivo',
     'motion_none' => 'Este fondo no se mueve',
+    'teacher_ground' => 'Volver al fondo del profesor',
     'options' => [
         'plain' => 'Sencillo',
         'classroom' => 'Aula',
