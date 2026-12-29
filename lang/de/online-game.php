@@ -533,7 +533,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'watch' => [
             'title' => 'Tauziehen online, Seite für Zuschauer',
             'follow' => 'Zeigen',
-            'follow_auto' => 'Auto',
+            'follow_auto' => 'Beide',
             'follow_host' => 'Blau',
             'follow_guest' => 'Rot',
             'thinking' => ':name überlegt',

@@ -533,7 +533,7 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'watch' => [
             'title' => 'Tira y afloja en línea, página para espectadores',
             'follow' => 'Mostrar',
-            'follow_auto' => 'Auto',
+            'follow_auto' => 'Ambos',
             'follow_host' => 'Azul',
             'follow_guest' => 'Rojo',
             'thinking' => ':name está pensando',
