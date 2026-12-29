@@ -250,6 +250,35 @@ test("S-02: room:alive is answered on every status", async () => {
     assert.deepEqual(answer, { ok: true });
 });
 
+test("S-12: a connection the server turns away waits longer each time, a minute at most, and starts over once it stood", async () => {
+    const view = page();
+    const { server, timers } = view;
+    const waits = async (count) => {
+        const found = [];
+        let last = timers.now();
+        while (found.length < count) {
+            const seen = server.auths.length;
+            await timers.advance(1000);
+            if (server.auths.length > seen) {
+                found.push(timers.now() - last);
+                last = timers.now();
+            }
+        }
+        return found;
+    };
+    server.refuse = { message: "too_many_connections", active: false };
+    view.connection.connect();
+    await timers.advance(0);
+    assert.deepEqual(await waits(6), [5000, 10000, 20000, 40000, 60000, 60000]);
+    assert.equal(view.calls.length, 0);
+    server.refuse = null;
+    await timers.advance(60000);
+    assert.equal(view.connection.status(), "online");
+    server.refuse = { message: "too_many_connections", active: false };
+    server.socket().drop("io server disconnect");
+    assert.deepEqual((await waits(3)).slice(1), [5000, 10000]);
+});
+
 test("S-12: the browser's online event reconnects at once", async () => {
     const target = { addEventListener: (type, listener) => (target.listener = listener) };
     const view = page({ onlineTarget: target });

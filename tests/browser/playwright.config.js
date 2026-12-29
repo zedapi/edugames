@@ -10,7 +10,7 @@ export default defineConfig({
     // blog-compact.spec.js is the same kind of spec without a directory of its
     // own: it drives http://127.0.0.1:8000 rather than a served harness, so it
     // needs that server too. Run it the same way, by path.
-    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'chess/**', 'free-games/**', 'game-online/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'speed-reading/**', 'tug-of-war/**', 'worksheet/**'],
+    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'chess/**', 'free-games/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'speed-reading/**', 'tug-of-war/**', 'worksheet/**'],
     outputDir: '../../test-results',
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
@@ -24,6 +24,6 @@ export default defineConfig({
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'webkit', testMatch: ['online-question-fit.spec.js', 'live-broadcast-hide.spec.js', 'online-tug-*.spec.js'], grep: /@turn/, use: { ...devices['Desktop Safari'] } },
+        { name: 'webkit', testMatch: ['live-broadcast-hide.spec.js', 'online-tug-*.spec.js'], grep: /@turn/, use: { ...devices['Desktop Safari'] } },
     ],
 });

@@ -1,6 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { gamePages } from './support/game-pages.mjs';
-import { openRoom } from './support/online-tug-room.mjs';
 import { QUIZ, insideTheScreen, openRound } from './support/tug-round.mjs';
 
 const PLAY_AGAIN = { uz: 'Qayta o\'ynash', ru: 'Играть снова', de: 'Nochmal spielen', es: 'Jugar de nuevo', en: 'Play again' };
@@ -268,40 +266,6 @@ test.describe('tug of war on a phone held sideways', () => {
             expect(notice.bottom).toBeLessThanOrEqual(bar.bottom);
             expect(notice.left).toBeGreaterThanOrEqual(0);
             expect(notice.right).toBeLessThanOrEqual(width);
-        });
-    }
-});
-
-test.describe('online tug of war on a phone held sideways', () => {
-    test.beforeAll(() => {
-        test.setTimeout(150_000);
-        gamePages();
-    });
-
-    for (const size of [[568, 320], [667, 375], [740, 360], [844, 390], [878, 412]]) {
-        test(`leaves the middle to the players at ${size.join('x')}`, async ({ page }) => {
-            const names = ['Максимилиан Воскресенский', 'Александра Константинова'];
-            await openRoom(page, { status: 'finished', scores: [5, 2], winner: 'host', finishReason: 'rope', locale: 'ru', names, size });
-            await expect(page.locator('#winnerModal')).toBeVisible();
-            await page.waitForTimeout(500);
-
-            const summary = await box(page, '#winnerModal .game-result__summary');
-            const choices = await box(page, '#winnerModal .game-result__choices');
-            expect(choices.left - summary.right).toBeGreaterThanOrEqual(size[0] * 0.24);
-            expect(Math.abs((choices.left + summary.right - size[0]) / 2)).toBeLessThanOrEqual(1);
-
-            for (const part of ['.game-result__summary', '.game-result__choices']) {
-                await expect(page.locator(`#winnerModal ${part}`)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-                await expect(page.locator(`#winnerModal ${part}`)).toHaveCSS('border-top-width', '0px');
-            }
-
-            const controls = await insideTheScreen(page, '#winnerModal .game-result__action, #winnerModal .game-result__team, #viewCollapseBtn, #languageMenuBtn');
-            expect(controls).toHaveLength(6);
-            expect(controls.filter((control) => ! control.whole || ! control.reached)).toEqual([]);
-
-            for (const corner of ['#viewCollapseBtn', '#languageMenuBtn']) {
-                expect(apart(await box(page, corner), summary), corner).toBe(true);
-            }
         });
     }
 });

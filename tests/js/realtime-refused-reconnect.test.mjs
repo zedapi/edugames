@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const pages = [
-  { name: "game", file: "game-online", before: 'socket.on("connect_error"', after: 'socket.on("session:ready"' },
   { name: "quiz", file: "online-quiz", before: 'state.socket.on("connect_error"', after: 'state.socket.on("quiz:state"' },
 ];
 
@@ -42,8 +41,7 @@ for (const page of pages) {
       refreshSocketToken: async () => { calls.tokens += 1; return ""; },
       showAlert: () => {},
     };
-    const next = page.name === "game" ? "function requestHostSubjects(" : "function emitAck(";
-    const body = slice("function clearRefusedReconnect(", next)
+    const body = slice("function clearRefusedReconnect(", "function emitAck(")
       + slice(page.before, page.after)
       + "return { clearRefusedReconnect };";
     const api = new Function(...Object.keys(scope), body)(...Object.values(scope));
