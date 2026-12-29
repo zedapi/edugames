@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createBackGuard, createRouting, readAddress } from "../../../resources/game-online/routing.js";
+import { createBackGuard, createRouting, inLocale, readAddress } from "../../../resources/game-online/routing.js";
 import { createStorage } from "./fakes.mjs";
 
 const config = {
@@ -116,4 +116,20 @@ test("N-06: a dialog closes, the result goes to the entry page, elsewhere Back i
     const other = guard({ name: "join" });
     other.back.handlePopState();
     assert.deepEqual(other.calls, ["back"]);
+});
+
+test("CR-09: the addresses of a new game, an invitation and watching follow the chosen language", () => {
+    const view = setup();
+    const routing = createRouting({
+        config: { ...config, createUrl: "https://edugames.test/uz/games/online/new", inviteUrlTemplate: "https://edugames.test/uz/games/online/invite/__TOKEN__" },
+        history: { state: null, replaceState() {} },
+        location: { pathname: "/uz/games/online/627248", search: "", hash: "" },
+        storage: view.storage,
+    });
+    assert.equal(routing.createUrl(), "https://edugames.test/uz/games/online/new");
+    routing.setLocale("ru");
+    assert.equal(routing.createUrl(), "https://edugames.test/ru/games/online/new");
+    assert.equal(routing.inviteUrl("abc12345"), "https://edugames.test/ru/games/online/invite/abc12345");
+    assert.equal(inLocale("/uz/games/online/watch", "de"), "/de/games/online/watch");
+    assert.equal(inLocale("/uz/games/online/watch", ""), "/uz/games/online/watch");
 });

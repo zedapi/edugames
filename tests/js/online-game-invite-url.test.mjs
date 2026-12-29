@@ -22,7 +22,7 @@ function canvas() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-async function lobby(mode, connection = "online") {
+async function lobby(mode, connection = "online", locale = "") {
     globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
     const root = fakeNode();
     const drawn = canvas();
@@ -33,13 +33,17 @@ async function lobby(mode, connection = "online") {
         roomUrlTemplate: "https://edugames.uz/uz/games/online/__CODE__",
         inviteUrlTemplate: "https://edugames.uz/uz/games/online/invite/__TOKEN__",
     };
+    const routing = createRouting({ config, history: { replaceState() {} }, location: { pathname: "/uz/games/online/123456", search: "", hash: "" } });
+    if (locale) {
+        routing.setLocale(locale);
+    }
     const view = createLobbyView({
         root,
         t: (key) => key,
         actions: { invite: async () => ({ ok: true, token: "abcdef123456", expiresAt: 900000 }) },
         clock: { now: () => 0, remaining: () => 0 },
         config,
-        routing: createRouting({ config, history: {}, location: {} }),
+        routing,
         openOverlay: () => () => {},
     });
     view.render(
@@ -74,6 +78,12 @@ describe("the online room invite link", () => {
             assert.equal(shared, `https://edugames.uz/uz/games/online/123456?m=${mode}`);
             assert.equal(qr, await qrOf(`https://edugames.uz/uz/games/online/invite/abcdef123456?m=${mode}`));
         }
+    });
+
+    it("CR-09: follows the chosen language on the shared link and in the QR picture", async () => {
+        const { shared, qr } = await lobby("math", "online", "ru");
+        assert.equal(shared, "https://edugames.uz/ru/games/online/123456?m=math");
+        assert.equal(qr, await qrOf("https://edugames.uz/ru/games/online/invite/abcdef123456?m=math"));
     });
 
     it("leaves the mode out rather than guessing one when the room state does not carry it", async () => {

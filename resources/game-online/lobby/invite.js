@@ -103,7 +103,7 @@ export function createLobbyView({ root, t, actions, clock, config, routing, soun
                 : { token: "", expiresAt: clock.now() + INVITE_RETRY_MS };
         }
         const url = invite.token
-            ? new URL(withMode(config.inviteUrlTemplate.replace("__TOKEN__", invite.token), state.mode), window.location.href).toString()
+            ? new URL(withMode(routing.inviteUrl(invite.token), state.mode), window.location.href).toString()
             : link();
         shown.forEach((canvas) => draw(canvas, url));
         inviteTimer = setTimeout(qr, Math.max(INVITE_MARGIN_MS, invite.expiresAt - clock.now()));
