@@ -42,6 +42,37 @@ export function bindFullscreenSwitch(button, { target = document.documentElement
 export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', holdsOpen = null, onOpenChange = null }) {
     let open = false;
     let hideTimer = null;
+    let page = null;
+
+    const putAway = () => {
+        if (! page) {
+            return null;
+        }
+
+        const { row, target } = page;
+
+        page = null;
+        panel.removeAttribute('data-settings-view');
+        target.hidden = true;
+        row.setAttribute('aria-expanded', 'false');
+
+        return row;
+    };
+
+    const openPage = (row) => {
+        const target = panel.querySelector(`#${row.getAttribute('aria-controls')}`);
+
+        if (! target) {
+            return;
+        }
+
+        page = { row, target };
+        panel.setAttribute('data-settings-view', 'page');
+        panel.scrollTop = 0;
+        target.hidden = false;
+        row.setAttribute('aria-expanded', 'true');
+        target.querySelector('[data-settings-back]')?.focus({ preventScroll: true });
+    };
 
     const hideAfterCollapse = () => {
         const finish = () => {
@@ -75,6 +106,11 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         const changed = open !== Boolean(next);
 
         open = Boolean(next);
+
+        if (changed && open) {
+            putAway();
+        }
+
         window.clearTimeout(hideTimer);
         hideTimer = null;
         panel.hidden = false;
@@ -121,6 +157,9 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         },
         setOpen,
         toggle: () => setOpen(! open),
+        closePage: () => {
+            putAway();
+        },
     };
 
     if (! cluster || ! toggle || ! panel) {
@@ -133,7 +172,17 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         setOpen(! open);
     });
 
-    panel.querySelector('[data-settings-close]')?.addEventListener('click', () => setOpen(false));
+    panel.addEventListener('click', (event) => {
+        const row = event.target.closest?.('[data-settings-page]');
+
+        if (row) {
+            openPage(row);
+        } else if (event.target.closest?.('[data-settings-back]')) {
+            putAway()?.focus();
+        } else if (event.target.closest?.('[data-settings-close]')) {
+            setOpen(false);
+        }
+    });
 
     document.addEventListener('click', (event) => {
         if (open && ! cluster.contains(event.target) && ! (keepsOpen && event.target.closest?.(keepsOpen)) && ! holdsOpen?.(event)) {
@@ -144,7 +193,12 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && open && ! holdsOpen?.(event)) {
             event.preventDefault();
-            setOpen(false);
+
+            if (page) {
+                putAway().focus();
+            } else {
+                setOpen(false);
+            }
         }
     }, true);
 

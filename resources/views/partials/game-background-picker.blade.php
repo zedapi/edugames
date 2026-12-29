@@ -1,42 +1,83 @@
 @php
     use App\Support\GameBackground;
+    use App\Support\MediaAsset;
 
     $bgOptions = GameBackground::options();
     $bgGroups = GameBackground::groups();
+    $bgSwatch = static fn (string $source): string => "--swatch: url('".addcslashes(MediaAsset::url($source), "'\\")."')";
+    $bgMixThumbs = array_filter(array_map(
+        static fn (string $id): ?string => $bgOptions[$id]['thumb'] ?? null,
+        ['ocean', 'khiva', 'tulips', 'space'],
+    ));
 @endphp
 <div class="game-bg-picker game-bg-picker--inline" data-game-bg-picker>
-    <div data-game-bg-panel>
-        @foreach ($bgGroups as $bgGroup => $bgGroupIds)
-            <span class="game-bg-group" id="gameBgGroup-{{ $bgGroup }}" data-game-bg-group="{{ $bgGroup }}">{{ __('game_background.groups.'.$bgGroup) }}</span>
-            <div class="game-bg-swatches" role="group" aria-labelledby="gameBgGroup-{{ $bgGroup }}">
-                @foreach ($bgGroupIds as $bgId)
-                    @php
-                        $bgOption = $bgOptions[$bgId];
-                        $swatchStyle = isset($bgOption['thumb'])
-                            ? "--swatch: url('".addcslashes(\App\Support\MediaAsset::url($bgOption['thumb']), "'\\")."')"
-                            : '';
-                    @endphp
+    <div class="game-bg-page" id="gameBgPage" data-game-bg-panel role="group" aria-labelledby="gameBgPageTitle" hidden>
+        <div class="game-bg-page__head">
+            <button class="game-settings__close" type="button" data-settings-back aria-label="{{ __('game_background.back') }}" title="{{ __('game_background.back') }}">
+                <x-menu.icon name="chevron-left" aria-hidden="true" />
+            </button>
+            <h3 class="game-settings__title" id="gameBgPageTitle">{{ __('game_background.title') }}</h3>
+            <button class="game-settings__close" type="button" data-settings-close aria-label="{{ __('game_shell.settings_close') }}" title="{{ __('game_shell.settings_close') }}">
+                <x-menu.icon name="x" aria-hidden="true" />
+            </button>
+        </div>
+        <div class="game-bg-tabs" role="tablist" aria-label="{{ __('game_background.title') }}">
+            @foreach (array_keys($bgGroups) as $bgGroup)
                 <button
+                    class="game-bg-tab"
                     type="button"
-                    class="game-bg-swatch"
-                    data-game-bg-value="{{ $bgId }}"
-                    @if ($swatchStyle !== '') style="{{ $swatchStyle }}" @endif
-                    aria-pressed="false"
-                    title="{{ __('game_background.options.'.$bgId) }}"
-                >
-                    <span class="game-bg-swatch__preview" aria-hidden="true"></span>
-                    <span class="game-bg-swatch__label">{{ __('game_background.options.'.$bgId) }}</span>
-                    <span class="game-bg-swatch__check" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden="true">
-                            <path d="M5.75 12.35L10.1 16.75L18.25 7.75" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </span>
-                </button>
-                @endforeach
-            </div>
-        @endforeach
-        <x-game.settings-switch :label="__('game_background.motion')" tone="screen" icon="play" data-game-bg-motion-switch :checked="true" />
-        <span class="game-bg-motion-note" id="gameBgMotionNote" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
+                    role="tab"
+                    id="gameBgTab-{{ $bgGroup }}"
+                    data-game-bg-group="{{ $bgGroup }}"
+                    aria-controls="gameBgList-{{ $bgGroup }}"
+                    aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                    tabindex="{{ $loop->first ? '0' : '-1' }}"
+                >{{ __('game_background.groups.'.$bgGroup) }}</button>
+            @endforeach
+        </div>
+        <div class="game-bg-lists">
+            @foreach ($bgGroups as $bgGroup => $bgGroupIds)
+                <div class="game-bg-swatches" role="tabpanel" id="gameBgList-{{ $bgGroup }}" data-game-bg-list="{{ $bgGroup }}" aria-labelledby="gameBgTab-{{ $bgGroup }}" @unless ($loop->first) inert @endunless>
+                    @foreach ($bgGroupIds as $bgId)
+                        <button
+                            type="button"
+                            class="game-bg-swatch"
+                            data-game-bg-value="{{ $bgId }}"
+                            @isset($bgOptions[$bgId]['thumb']) style="{{ $bgSwatch($bgOptions[$bgId]['thumb']) }}" @endisset
+                            aria-pressed="false"
+                            title="{{ __('game_background.options.'.$bgId) }}"
+                        >
+                            <span class="game-bg-swatch__preview" aria-hidden="true"></span>
+                            <span class="game-bg-swatch__label">{{ __('game_background.options.'.$bgId) }}</span>
+                            <span class="game-bg-swatch__check" aria-hidden="true"><x-menu.icon name="check" /></span>
+                        </button>
+                    @endforeach
+                    @if ($bgGroup === 'general')
+                        <button type="button" class="game-bg-swatch" data-game-bg-value="mix" aria-pressed="false" title="{{ __('game_background.mix') }}">
+                            <span class="game-bg-swatch__preview game-bg-swatch__preview--mix" aria-hidden="true">
+                                @foreach ($bgMixThumbs as $bgMixThumb)
+                                    <span class="game-bg-swatch__quarter" style="{{ $bgSwatch($bgMixThumb) }}"></span>
+                                @endforeach
+                                <span class="game-bg-swatch__shuffle"><x-menu.icon name="shuffle" /></span>
+                            </span>
+                            <span class="game-bg-swatch__label">{{ __('game_background.mix') }}</span>
+                            <span class="game-bg-swatch__check" aria-hidden="true"><x-menu.icon name="check" /></span>
+                        </button>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+        <div class="game-bg-page__foot">
+            <button class="game-settings__row" type="button" role="switch" aria-checked="true" data-game-bg-motion-switch>
+                <span class="game-settings__tile game-settings__tile--screen" aria-hidden="true"><x-menu.icon name="play" /></span>
+                <span class="game-bg-motion__text">
+                    <span class="game-settings__label">{{ __('game_background.motion') }}</span>
+                    <span class="game-bg-motion-note" id="gameBgMotionNote" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
+                    <span class="game-bg-motion-note" id="gameBgStillNote" data-game-bg-still-note hidden>{{ __('game_background.motion_none') }}</span>
+                </span>
+                <span class="game-settings__switch" aria-hidden="true"></span>
+            </button>
+        </div>
     </div>
 </div>
 <script nonce="{{ $cspNonce }}">
@@ -54,6 +95,13 @@
         var motionKey = 'edugames:game:background-motion';
         var motionSwitch = root.querySelector('[data-game-bg-motion-switch]');
         var motionNote = root.querySelector('[data-game-bg-motion-note]');
+        var stillNote = root.querySelector('[data-game-bg-still-note]');
+        var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-game-bg-group]'));
+        var lists = Array.prototype.slice.call(root.querySelectorAll('[data-game-bg-list]'));
+        var tablist = root.querySelector('[role="tablist"]');
+        var row = document.querySelector('[data-settings-page][aria-controls="gameBgPage"]');
+        var rowName = document.querySelector('[data-game-bg-name]');
+        var rowMini = document.querySelector('[data-game-bg-mini]');
         var reduced = null;
         var contrast = null;
 
@@ -72,38 +120,100 @@
             return config.ids.indexOf(id) !== -1 ? id : config.def;
         }
 
-        function mark(id) {
+        function chosen() {
+            return doc.hasAttribute('data-game-bg-mix') ? 'mix' : currentId();
+        }
+
+        function tileOf(value) {
+            return swatches.filter(function (swatch) {
+                return swatch.getAttribute('data-game-bg-value') === value;
+            })[0];
+        }
+
+        function mark() {
+            var value = chosen();
+
             swatches.forEach(function (swatch) {
-                var on = swatch.getAttribute('data-game-bg-value') === id;
+                var on = swatch.getAttribute('data-game-bg-value') === value;
                 swatch.setAttribute('aria-pressed', on ? 'true' : 'false');
                 swatch.classList.toggle('is-selected', on);
             });
+
+            var named = tileOf(value);
+            var standing = tileOf(currentId());
+            var picture = standing ? standing.style.getPropertyValue('--swatch') : '';
+
+            if (rowName && named) {
+                rowName.textContent = named.querySelector('.game-bg-swatch__label').textContent;
+            }
+
+            if (!rowMini) {
+                return;
+            }
+
+            if (picture) {
+                rowMini.style.setProperty('--swatch', picture);
+            } else {
+                rowMini.style.removeProperty('--swatch');
+            }
+        }
+
+        function show(group) {
+            tabs.forEach(function (tab) {
+                var on = tab.getAttribute('data-game-bg-group') === group;
+                tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                tab.setAttribute('tabindex', on ? '0' : '-1');
+            });
+
+            lists.forEach(function (list) {
+                list.inert = list.getAttribute('data-game-bg-list') !== group;
+            });
+        }
+
+        function showChosen() {
+            var tile = tileOf(chosen());
+            var list = tile ? tile.closest('[data-game-bg-list]') : null;
+
+            if (list) {
+                show(list.getAttribute('data-game-bg-list'));
+            }
         }
 
         function syncMotion() {
             var scene = Object.prototype.hasOwnProperty.call(config.scenes || {}, currentId());
             var still = !!(reduced && reduced.matches);
+            var off = still || !scene;
+            var note = still ? motionNote : (scene ? null : stillNote);
 
-            motionSwitch.hidden = !scene;
-            motionSwitch.setAttribute('aria-checked', !still && doc.getAttribute('data-game-bg-motion') !== 'off' ? 'true' : 'false');
+            motionSwitch.setAttribute('aria-checked', !off && doc.getAttribute('data-game-bg-motion') !== 'off' ? 'true' : 'false');
 
-            if (still) {
+            if (off) {
                 motionSwitch.setAttribute('aria-disabled', 'true');
-                motionSwitch.setAttribute('aria-describedby', motionNote.id);
+                motionSwitch.setAttribute('aria-describedby', note.id);
             } else {
                 motionSwitch.removeAttribute('aria-disabled');
                 motionSwitch.removeAttribute('aria-describedby');
             }
 
-            motionNote.hidden = !(scene && still);
+            motionNote.hidden = note !== motionNote;
+            stillNote.hidden = note !== stillNote;
         }
 
-        function apply(id) {
+        function apply(value) {
+            var mixed = value === 'mix' && typeof config.pick === 'function';
+            var id = mixed ? config.pick(currentId()) : value;
+
             if (config.ids.indexOf(id) === -1) {
                 id = config.def;
             }
 
             doc.setAttribute('data-game-bg', id);
+
+            if (mixed) {
+                doc.setAttribute('data-game-bg-mix', '');
+            } else {
+                doc.removeAttribute('data-game-bg-mix');
+            }
 
             if (id === 'plain' || (contrast && contrast.matches)) {
                 doc.removeAttribute('data-game-bg-active');
@@ -112,10 +222,10 @@
             }
 
             try {
-                localStorage.setItem(storageKey, id);
+                localStorage.setItem(storageKey, mixed ? 'mix' : id);
             } catch (error) {}
 
-            mark(id);
+            mark();
             syncMotion();
             changed();
         }
@@ -127,7 +237,7 @@
         });
 
         motionSwitch.addEventListener('click', function () {
-            if (reduced && reduced.matches) {
+            if (motionSwitch.getAttribute('aria-disabled') === 'true') {
                 return;
             }
 
@@ -155,13 +265,48 @@
             reduced.addEventListener('change', syncMotion);
         }
 
+        if (row) {
+            row.addEventListener('click', showChosen);
+        }
+
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                show(tab.getAttribute('data-game-bg-group'));
+            });
+        });
+
+        if (tablist) {
+            tablist.addEventListener('keydown', function (event) {
+                var at = tabs.indexOf(event.target);
+                var last = tabs.length - 1;
+                var next = {
+                    ArrowLeft: at === 0 ? last : at - 1,
+                    ArrowRight: at === last ? 0 : at + 1,
+                    Home: 0,
+                    End: last,
+                }[event.key];
+
+                if (at === -1 || next === undefined) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+                show(tabs[next].getAttribute('data-game-bg-group'));
+                tabs[next].focus();
+            });
+        }
+
+        window.addEventListener('game-bg:words', mark);
+
         root.addEventListener('keydown', function (event) {
             if (/^(Arrow(Up|Down|Left|Right)|[adAD0-9]| |Enter)$/.test(event.key) || /^(Key[AD]|Digit\d|Numpad\d)$/.test(event.code)) {
                 event.stopPropagation();
             }
         });
 
-        mark(currentId());
+        showChosen();
+        mark();
         syncMotion();
     })();
 </script>
