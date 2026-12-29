@@ -49,6 +49,7 @@ test("6: one attempt each, the right option is kept back, both wrong is a draw (
   await match.answer("guest", false);
   assert.deepEqual([match.state().finishReason, match.state().winner], ["tiebreak", "draw"]);
   assert.equal(match.sent("host", "game:ended")[0].mistakes.length, 1);
+  assert.equal(match.sent("host", "game:ended")[0].mistakes[0].deciding, true);
 }));
 
 test("6: twenty seconds without a right answer is a draw, and later presses are over time (G-06)", withServer(async (harness) => {
