@@ -4,8 +4,6 @@ const LAST_SECONDS = [30, 10];
 const LETTERS = ["A", "B", "C", "D"];
 const SPOKEN_ELSEWHERE = ["reconnecting", "next"];
 
-export const ABSENCE_MS = 45_000;
-
 function viewerNotice(state, watched) {
     if (state.screen === "lobby") {
         return state.status === "ready" ? { title: "both_ready", icon: "play" } : { title: "waiting_opponent", icon: "hourglass" };
@@ -19,15 +17,10 @@ function viewerNotice(state, watched) {
 }
 
 function lostText(state, now) {
-    const [mine, other] = [myPlayer(state), otherPlayer(state)];
-    if (!mine || !other || !["active", "paused"].includes(state.status)) {
+    if (state.absenceMs === null || !["active", "paused"].includes(state.status)) {
         return "";
     }
-    if (now - state.lostAt >= ABSENCE_MS) {
-        return "lost_long";
-    }
-    const losing = state.phase === "tiebreak" ? !state.attemptUsed : !mine.exhausted && !other.exhausted;
-    return losing ? "lost_soon" : "";
+    return now - state.lostAt >= state.absenceMs ? "lost_long" : "lost_soon";
 }
 
 export function attemptSpent(state) {
