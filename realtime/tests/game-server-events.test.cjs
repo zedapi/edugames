@@ -24,7 +24,6 @@ function samplesFor(room) {
     "support:subscribe": { ticket_id: TICKET, last_message_id: 1, last_status_id: 1, last_edit_at: "2026-01-01 00:00:00" },
     "room:resolve": { code: room.code },
     "invite:resolve": { token: room.invite },
-    "watch:resolve": { token: room.watch },
     "room:watch:join": { token: room.watch },
     "lobby:subscribe": { filters: { mode: "math", timeLimitSec: 60, language: "uz" }, cursor: "1:123456" },
     "lobby:page": { filters: { mode: "math", timeLimitSec: 60, language: "uz" }, cursor: "1:123456" },
@@ -41,7 +40,6 @@ function samplesFor(room) {
     },
     "room:join": { code: room.code, teamName: "Guest", ready: true },
     "room:joinByInvite": { token: room.invite, teamName: "Guest", ready: true },
-    "room:ready": { ready: true },
     "voice:toggle": { enabled: true },
     "voice:signal": {
       data: {

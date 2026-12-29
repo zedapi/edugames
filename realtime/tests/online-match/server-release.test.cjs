@@ -188,3 +188,8 @@ test("SR-11: a created room carries no notice beside its visibility", withServer
   const match = await openMatch(harness);
   assert.equal("visibilityNotice" in match.created, false);
 }));
+
+test("SR-13: the events nobody sends are gone", withServer(async (harness) => {
+  const events = harness.connect({ uid: 7 }).events();
+  for (const name of ["room:ready", "room:close", "watch:resolve"]) assert.equal(events.includes(name), false, name);
+}));

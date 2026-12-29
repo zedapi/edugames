@@ -54,12 +54,10 @@ test("19: a dropped connection and a player who left are told apart, until he is
   assert.deepEqual(guest(), [true, false]);
   match.drop("guest");
   assert.deepEqual(guest(), [false, false]);
-  for (const event of ["room:leave", "room:close"]) {
-    const socket = await back();
-    assert.deepEqual(guest(), [true, false]);
-    assert.equal((await socket.call(event)).ok, true);
-    assert.deepEqual(guest(), [false, true]);
-  }
+  const socket = await back();
+  assert.deepEqual(guest(), [true, false]);
+  assert.equal((await socket.call("room:leave")).ok, true);
+  assert.deepEqual(guest(), [false, true]);
   await back();
   assert.deepEqual(guest(), [true, false]);
 }));
