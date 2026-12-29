@@ -82,6 +82,31 @@ test.describe('two players', () => {
         });
     }
 
+    test('S-10: with a room open in a second tab the rematch says why and the result stays', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, sides }) => {
+            await winByRope(host);
+            await expect(host.locator('#ogResult')).toBeVisible();
+            const second = await stand.open(sides.host.context, { as: 'host', path: '/games/online/new' });
+
+            await second.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+            await Promise.all([second.page.waitForURL(/games\/online\/\d{6}$/), second.page.locator('[data-create-room]').click()]);
+
+            const note = host.locator('[data-announce="note"]');
+            const main = host.locator('[data-result-main]');
+
+            await main.click();
+            await expect(note).toHaveText("Siz hozir boshqa o'yindasiz.");
+            expect(await note.evaluate((node) => {
+                const { left, top, width, height } = node.getBoundingClientRect();
+
+                return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+            })).toBe(true);
+            await expect(host.locator('#ogResult')).toBeVisible();
+            await expect(main).toHaveText(/Qayta o'ynash/);
+            expect(second.errors).toEqual([]);
+        });
+    });
+
     test('N-02: Back asks in a match, and staying keeps the match', async ({ browser }) => {
         await pair(browser, stand, async ({ host, code }) => {
             await answer(host, true);

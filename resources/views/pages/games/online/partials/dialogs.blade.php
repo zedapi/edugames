@@ -1,4 +1,4 @@
-<div class="og-dialog" data-dialog hidden>
+<div class="og-dialog" data-dialog data-part="private" hidden>
     <div class="og-dialog__backdrop" data-dialog-backdrop aria-hidden="true"></div>
     <div class="og-dialog__panel" role="alertdialog" aria-modal="true" aria-labelledby="ogDialogTitle" aria-describedby="ogDialogText" tabindex="-1" data-dialog-panel>
         <h2 class="og-dialog__title" id="ogDialogTitle" data-dialog-title></h2>

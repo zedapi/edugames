@@ -36,7 +36,7 @@ it('keeps typed names out of session replay on the rendered page', function (str
     'memory' => ['/uz/games/memory', ['player-name', 'mp-name-1', 'mp-name-2']],
     'flags' => ['/uz/games/flags', ['player-name']],
     'mental arithmetic' => ['/uz/games/mental-arithmetic', ['player-name']],
-    'online game' => ['/uz/games/online/watch', ['hostTeamInput', 'guestTeamInput']],
+    'online game' => ['/uz/games/online/627248', ['onlineJoinName', 'onlineJoinCode']],
     'quiz host' => ['/uz/games/online-quiz/live', ['oqHostName']],
     'quiz join' => ['/uz/games/online-quiz/room', ['oqPlayerName']],
 ]);

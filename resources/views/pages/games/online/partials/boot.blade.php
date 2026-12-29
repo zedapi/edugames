@@ -7,7 +7,9 @@
         'room' => route('games.online.room', ['locale' => $locale, 'code' => $roomCode], false),
         default => route('games.online', ['locale' => $locale], false),
     };
-    $loginUrl = route('games.guest-gate.login', ['locale' => $locale, 'path' => $returnPath]);
+    $loginUrl = $screen === 'watch'
+        ? route('login', ['locale' => $locale])
+        : route('games.guest-gate.login', ['locale' => $locale, 'path' => $returnPath]);
     $group = static function (string $key): array {
         $lines = \Illuminate\Support\Facades\Lang::get('online-game.'.$key);
 
@@ -52,6 +54,7 @@
         screen: @json($screen, \App\Support\Json::SCRIPT),
         roomCode: @json($roomCode, \App\Support\Json::SCRIPT),
         inviteToken: @json($inviteToken, \App\Support\Json::SCRIPT),
+        watchToken: @json($watchToken, \App\Support\Json::SCRIPT),
         authToken: @json($wsAuthToken, \App\Support\Json::SCRIPT),
         socketUrl: @json($wsSocketUrl, \App\Support\Json::SCRIPT),
         socketPath: @json($wsSocketPath, \App\Support\Json::SCRIPT),

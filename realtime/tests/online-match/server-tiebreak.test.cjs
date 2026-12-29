@@ -126,3 +126,43 @@ test("6: score, wrong and answered count ordinary questions only", withServer(as
     assert.ok(player.answered <= player.total);
   }
 }));
+
+test("6: only the player who has used the attempt is told so, also after a return and after a second drop (G-06)", withServer(async (harness) => {
+  const match = await level(harness);
+  const viewer = harness.connect({ uid: 11 });
+  const { token } = await match.clients.host.call("room:watch:create", {});
+  assert.equal((await viewer.call("room:watch:join", { token })).state.attemptUsed, null);
+  const reached = (id) => harness.emitted.filter((entry) =>
+    entry.event === "room:state" && (entry.to === id || (entry.to === match.code && !(entry.except || []).includes(id))));
+  const told = (side) => reached(match.clients[side].id).at(-1).payload.attemptUsed;
+  const seen = () => [told("host"), told("guest"), reached(viewer.id).at(-1).payload.attemptUsed];
+
+  open(harness);
+  assert.deepEqual(seen(), [false, false, null]);
+  await match.answer("host", false);
+  assert.deepEqual(seen(), [true, false, null]);
+
+  match.drop("host");
+  match.back("host");
+  assert.equal((await match.clients.host.call("room:sync", {})).state.attemptUsed, true);
+  assert.deepEqual(seen(), [true, false, null]);
+
+  match.drop("guest");
+  assert.deepEqual([match.state().status, told("host")], ["paused", true]);
+  match.back("guest");
+  assert.deepEqual(seen(), [true, false, null]);
+  assert.ok(reached(match.clients.guest.id).every((entry) => entry.payload.attemptUsed === false));
+}));
+
+test("6: a side that lost its attempt by a second drop reads it from its own state (G-06)", withServer(async (harness) => {
+  const match = await level(harness);
+  open(harness);
+  match.drop("guest");
+  match.back("guest");
+  open(harness);
+  assert.equal((await match.clients.guest.call("room:sync", {})).state.attemptUsed, false);
+  match.drop("guest");
+  match.back("guest");
+  assert.equal((await match.clients.guest.call("room:sync", {})).state.attemptUsed, true);
+  assert.equal((await match.clients.host.call("room:sync", {})).state.attemptUsed, false);
+}));

@@ -1,7 +1,8 @@
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
-import { createBroadcast, takeBroadcastOrder } from "./broadcast.js";
+import { createBroadcast } from "./broadcast.js";
+import { takeBroadcastOrder } from "./broadcast-order.js";
 import { fitBroadcastQuestion } from "./broadcast-fit.js";
 
 (function () {

@@ -2512,7 +2512,12 @@ function rematchUntilOf(room) {
   return room.endedAt + cfg.resultTtlSeconds * 1000;
 }
 
-function makeState(room, revealSpectatorAnswers) {
+function attemptUsedBy(room, side) {
+  var player = room.players[side];
+  return !!room.deciding && !!player && player.tiebreakUsed === true;
+}
+
+function makeState(room, revealSpectatorAnswers, ownSide) {
   var host = room.players.host;
   var guest = room.players.guest;
   var spectatorView = revealSpectatorAnswers === true;
@@ -2531,6 +2536,7 @@ function makeState(room, revealSpectatorAnswers) {
     stepsToWin: STEPS_TO_WIN,
     rematch: room.rematch ? { offeredBy: room.rematch.offeredBy, expiresAt: room.rematch.expiresAt } : null,
     rematchUntil: room.status === "finished" && !spectatorView ? rematchUntilOf(room) : null,
+    attemptUsed: spectatorView ? null : attemptUsedBy(room, ownSide),
     winner: room.winner,
     finishReason: room.finishReason,
     timeLimitSec: room.timeLimitSec,
@@ -2589,7 +2595,16 @@ function emitRoomState(room) {
   // opponent nor a self-spectator on a watch link can read the key to a
   // shared-bank question that is still ahead.
   var watching = room.spectators instanceof Set ? Array.from(room.spectators) : [];
-  io.to(room.code).except(watching).emit("room:state", makeState(room, false));
+  var spent = ["host", "guest"].filter(function (side) {
+    return attemptUsedBy(room, side) && !!room.players[side].socketId;
+  });
+  var apart = watching.concat(spent.map(function (side) {
+    return room.players[side].socketId;
+  }));
+  io.to(room.code).except(apart).emit("room:state", makeState(room, false));
+  spent.forEach(function (side) {
+    emitToSide(room, side, "room:state", makeState(room, false, side));
+  });
 
   if (watching.length > 0) {
     var spectatorState = makeState(room, true);
@@ -2630,7 +2645,7 @@ function emitRoomSnapshotToSide(room, side) {
 }
 
 function emitSnapshotToSocket(socketId, room, side) {
-  emitSocketEvent(socketId, "room:state", makeState(room, side === "spectator"));
+  emitSocketEvent(socketId, "room:state", makeState(room, side === "spectator", side));
   emitSocketEvent(socketId, "voice:presence", voicePresenceOf(room));
 
   if (room.status === "active" || room.status === "paused") {
@@ -5202,7 +5217,7 @@ io.on("connection", function (socket) {
 
     socket.data.roomCodeHint = code;
     takeSeat(socket, room, side, identityId);
-    reply({ ok: true, code: room.code, youSide: side, state: makeState(room) });
+    reply({ ok: true, code: room.code, youSide: side, state: makeState(room, false, side) });
   });
 
   on(socket, "room:watch:create", function (_payload, ack) {
@@ -5452,7 +5467,7 @@ io.on("connection", function (socket) {
       visibility: room.visibility,
       visibilityNotice: "",
       recovered: true,
-      state: makeState(room),
+      state: makeState(room, false, "host"),
     });
   }
 
@@ -5975,7 +5990,7 @@ io.on("connection", function (socket) {
       ok: true,
       side: info.side,
       code: info.room.code,
-      state: makeState(info.room, info.side === "spectator"),
+      state: makeState(info.room, info.side === "spectator", info.side),
       serverNow: Date.now(),
     });
   });

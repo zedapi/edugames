@@ -12,6 +12,7 @@ const noMatch = () => ({
     nextAt: null,
     waitMs: 0,
     dealtOut: false,
+    attemptUsed: false,
     ending: null,
     resultAt: null,
     rematchClosed: null,
@@ -192,7 +193,10 @@ function changeMatch(state, matchId) {
     return { ...state, ...noMatch(), matchId, pastMatches: [...state.pastMatches, state.matchId] };
 }
 
-function resultAt(state, at) {
+function resultAt(state, at, running) {
+    if (!state.mySide) {
+        return running && (state.watched.host || state.watched.guest) ? at + RESULT_DELAY_MS : at;
+    }
     return state.answer?.at ? Math.max(at, state.answer.at + RESULT_DELAY_MS) : at;
 }
 
@@ -235,6 +239,7 @@ function applyRoom(state, room, at) {
         pausedUntil: room.pausedUntil || null,
         rematch: room.rematch || null,
         rematchUntil: room.rematchUntil || null,
+        attemptUsed: !!room.attemptUsed,
         offer: null,
         refusal: null,
     };
@@ -263,7 +268,7 @@ function applyRoom(state, room, at) {
             replay: false,
             scores: { host: players.host?.score || 0, guest: players.guest?.score || 0 },
         };
-        next.resultAt = next.resultAt ?? resultAt(next, at);
+        next.resultAt = next.resultAt ?? resultAt(next, at, state.status === "active");
     } else {
         next.ending = null;
         next.resultAt = null;
@@ -415,14 +420,16 @@ function applyEnding(state, payload, at) {
             scores,
         },
     };
-    ended.resultAt = ended.resultAt ?? resultAt(ended, at);
+    ended.resultAt = ended.resultAt ?? resultAt(ended, at, state.status === "active");
     return ended;
 }
 
 function applyCountdown(state, payload) {
+    const next = changeMatch(state, payload.matchId);
     return {
-        ...changeMatch(state, payload.matchId),
+        ...next,
         ...noMatch(),
+        attemptUsed: next.attemptUsed,
         status: "active",
         phase: payload.why === "tiebreak" ? "tiebreak" : "countdown",
         startsAt: payload.startsAt || null,
@@ -471,6 +478,8 @@ function apply(state, type, payload, at) {
         case "room:join":
         case "room:joinByInvite":
             return applyJoin(state, payload, at);
+        case "room:watch:join":
+            return payload.ok ? applySeat(state, payload, at) : { ...state, ...noRoom(), entry: "refused", refusal: refusalOf(payload) };
         case "room:resolve":
         case "invite:resolve":
             return applyResolve(state, payload);

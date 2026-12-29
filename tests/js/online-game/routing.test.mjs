@@ -20,12 +20,19 @@ function setup(location = { pathname: "/uz/games/online/627248", search: "?m=mat
 }
 
 test("which screen an address means", () => {
-    assert.deepEqual(readAddress(config), { screen: "room", code: "627248", inviteToken: "" });
+    assert.deepEqual(readAddress(config), { screen: "room", code: "627248", inviteToken: "", watchToken: "" });
     assert.equal(readAddress({ screen: "invite", inviteToken: "abcd1234-_" }).screen, "invite");
     assert.equal(readAddress({ screen: "create" }).screen, "create");
     assert.equal(readAddress({ screen: "room", roomCode: "12" }).screen, "entry");
     assert.equal(readAddress({ screen: "invite", inviteToken: "a b" }).screen, "entry");
     assert.equal(readAddress({}).screen, "entry");
+});
+
+test("U-50: the address for watching keeps its screen also when the token is missing or broken", () => {
+    assert.deepEqual(readAddress({ screen: "watch", watchToken: "ab_cd-12" }), { screen: "watch", code: "", inviteToken: "", watchToken: "ab_cd-12" });
+    assert.equal(readAddress({ screen: "watch", watchToken: "ab cd<12>" }).watchToken, "abcd12");
+    assert.equal(readAddress({ screen: "watch", watchToken: "a".repeat(200) }).watchToken.length, 96);
+    assert.equal(readAddress({ screen: "watch" }).screen, "watch");
 });
 
 test("N-02 and N-07: the room has its address and loses the share mark", () => {

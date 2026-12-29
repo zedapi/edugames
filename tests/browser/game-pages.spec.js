@@ -17,7 +17,7 @@ const ANSWERS = {
         },
     },
     online: {
-        '/api/free-games/bad-words': [],
+        '/socket.io/': {},
     },
 };
 

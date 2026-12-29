@@ -142,6 +142,27 @@ test("every way of not getting in has one state and one way on", () => {
     assert.equal(joinCard(refused("already_in_room", { status: "open", code: "222222" })).secondary.run, "go-room");
 });
 
+test("U-50: a viewer reads why he sees nothing, and his one way leads to the entry page", () => {
+    const rows = [
+        [refused("watch_invalid"), "screens.watch.expired", "screens.watch.expired_text"],
+        [refused("room_not_found"), "screens.watch.expired", "screens.watch.expired_text"],
+        [refused("watch_ended"), "errors.watch_ended", ""],
+        [refused("watch_own_match"), "errors.watch_own_match", ""],
+        [refused("kicked"), "closed.kicked", ""],
+        [{ screen: "closed", closed: { code: "kicked" } }, "closed.kicked", ""],
+        [{ screen: "closed", closed: { code: "server_restart" } }, "closed.server_restart", ""],
+    ];
+    for (const [state, title, note] of rows) {
+        const card = joinCard(state, { viewer: true });
+        assert.deepEqual([card.kind, card.title, card.note || ""], ["message", title, note]);
+        assert.deepEqual([card.primary.label, card.primary.run], ["screens.watch.entry", "entry"], title);
+        assert.equal(card.codeField, undefined, title);
+        assert.equal(card.secondary, undefined, title);
+    }
+    assert.equal(joinCard(refused("offline"), { viewer: true }).primary.run, "retry");
+    assert.equal(joinCard({ screen: "checking", offer: null, refusal: null }, { viewer: true }).kind, "wait");
+});
+
 test("the form stays for a refused name and comes back when the seat is free", () => {
     const named = joinCard({ screen: "join", offer, refusal: { error_code: "name_not_allowed" } });
     assert.equal(named.kind, "form");

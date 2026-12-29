@@ -50,29 +50,29 @@
         </x-slot:detail>
 
         <x-slot:actions>
-            <p class="og-result__line" data-rematch-line hidden><span role="status" data-line-text></span><span aria-hidden="true" data-line-time></span></p>
-            <button class="game-result__action game-result__action--main" type="button" data-result-main>
+            <p class="og-result__line" data-rematch-line data-part="private" hidden><span role="status" data-line-text></span><span aria-hidden="true" data-line-time></span></p>
+            <button class="game-result__action game-result__action--main" type="button" data-result-main data-part="private">
                 <x-menu.icon name="refresh" aria-hidden="true" data-main-icon="again" />
                 <x-menu.icon name="check" aria-hidden="true" data-main-icon="accept" hidden />
                 <x-menu.icon name="plus" aria-hidden="true" data-main-icon="new" hidden />
                 <span data-main-label>{{ $tell('again') }}</span>
             </button>
-            <button class="game-result__action" type="button" data-decline hidden>
+            <button class="game-result__action" type="button" data-decline data-part="private" hidden>
                 <x-menu.icon name="x" aria-hidden="true" />
                 <span data-t="screens.result.decline">{{ $tell('decline') }}</span>
             </button>
-            <button class="game-result__action" type="button" data-new-game>
+            <button class="game-result__action" type="button" data-new-game data-part="private">
                 <x-menu.icon name="plus" aria-hidden="true" />
                 <span data-t="screens.result.new_game">{{ $tell('new_game') }}</span>
             </button>
-            <button class="game-result__action" type="button" data-result-leave>
+            <button class="game-result__action" type="button" data-result-leave data-part="private">
                 <x-menu.icon name="logout" aria-hidden="true" />
                 <span data-t="screens.result.leave">{{ $tell('leave') }}</span>
             </button>
         </x-slot:actions>
 
         <x-slot:links>
-            <button class="game-result__link" type="button" data-report-open hidden>
+            <button class="game-result__link" type="button" data-report-open data-part="private" hidden>
                 <x-menu.icon name="warning" aria-hidden="true" />
                 <span data-t="screens.settings.report">{{ __('online-game.screens.settings.report') }}</span>
             </button>
@@ -80,7 +80,7 @@
     </x-game.result-window>
 </section>
 
-<form class="og-dialog og-report" data-report-dialog hidden>
+<form class="og-dialog og-report" data-report-dialog data-part="private" hidden>
     <div class="og-dialog__backdrop" data-report-close aria-hidden="true"></div>
     <div class="og-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="ogReportTitle" aria-describedby="ogReportText" tabindex="-1" data-report-panel>
         <h2 class="og-dialog__title" id="ogReportTitle" data-t="screens.settings.report_title">{{ __('online-game.screens.settings.report_title') }}</h2>

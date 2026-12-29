@@ -9,9 +9,17 @@ const SIGNED_OUT = ["sign_in_required", "unauthorized"];
 const OVER_THE_ROOM = ["replaced", "updating", "session_ended"];
 const SETUP_KEY = "edugames:online-tug:setup";
 
-export function joinCard(state, { signedIn = false } = {}) {
+const WATCH_REFUSALS = {
+    watch_invalid: "screens.watch.expired",
+    room_not_found: "screens.watch.expired",
+    watch_ended: "errors.watch_ended",
+    watch_own_match: "errors.watch_own_match",
+    kicked: "closed.kicked",
+};
+
+export function joinCard(state, { signedIn = false, viewer = false } = {}) {
     const offer = state.offer;
-    const fresh = { label: "screens.join.new_game", run: "new" };
+    const fresh = viewer ? { label: "screens.watch.entry", run: "entry" } : { label: "screens.join.new_game", run: "new" };
     if (state.screen === "closed") {
         const known = ["wait_timeout", "host_left", "kicked", "server_restart"];
         return { kind: "message", title: `closed.${known.includes(state.closed?.code) ? state.closed.code : "host_left"}`, primary: fresh };
@@ -35,6 +43,10 @@ export function joinCard(state, { signedIn = false } = {}) {
     }
 
     const code = state.refusal?.error_code || "";
+    if (viewer && WATCH_REFUSALS[code]) {
+        const title = WATCH_REFUSALS[code];
+        return { kind: "message", title, note: title === "screens.watch.expired" ? "screens.watch.expired_text" : "", primary: fresh };
+    }
     if (!code || (state.screen === "join" && offer) || (code === "not_in_room" && offer)) {
         if (!offer) {
             return { kind: "wait" };
@@ -152,6 +164,8 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
     async function run(name) {
         if (name === "new") {
             await actions.newGame();
+        } else if (name === "entry") {
+            actions.toEntry();
         } else if (name === "take-back") {
             busy = true;
             draw();
@@ -204,7 +218,7 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
         render(next, previous) {
             state = next;
             const before = card.kind;
-            card = joinCard(state, { signedIn: config.isAuthenticated });
+            card = joinCard(state, { signedIn: config.isAuthenticated, viewer: routing.screen === "watch" });
             if (previous && previous.screen !== state.screen) {
                 localError = "";
             }

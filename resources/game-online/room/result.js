@@ -12,7 +12,7 @@ const LABELS = { again: "again", waiting: "waiting", accept: "accept", new: "new
 const LINES = { left: "reasons.forfeit" };
 const SIDES = ["host", "guest"];
 
-export function createResultView({ root, t, actions, clock, i18n, sound }) {
+export function createResultView({ root, t, actions, clock, config, i18n, sound }) {
     const find = (name) => root.querySelector(`[data-${name}]`);
     const locale = () => i18n?.locale() || root.ownerDocument.documentElement.lang;
     const say = (key, params) => t(`screens.result.${key}`, params);
@@ -150,8 +150,8 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
             message: ending.message,
             teams: drawTeams(),
             facts: {
-                right: fact(rightAnswers),
-                wrong: fact((player) => player?.wrong || 0),
+                right: config?.air ? null : fact(rightAnswers),
+                wrong: config?.air ? null : fact((player) => player?.wrong || 0),
                 time: seconds ? clockText(seconds) : null,
             },
             moment: ending.moment,

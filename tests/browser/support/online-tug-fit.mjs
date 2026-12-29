@@ -3,7 +3,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
     const faults = [];
     const find = (selector) => root.querySelector(selector);
     const all = (selector) => [...root.querySelectorAll(selector)];
-    const shown = (node) => Boolean(node) && node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().width > 0;
+    const shown = (node) => Boolean(node) && node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().width > 1;
     const EMPTY_TOP = 0.08;
     const round = (value) => Math.round(value * 10) / 10;
     const say = (rect) => `${round(rect.left)},${round(rect.top)}..${round(rect.right)},${round(rect.bottom)}`;
@@ -51,6 +51,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
     const TEXTS = {
         clock: '[data-clock-value], .og-clock__endless svg',
         set: '[data-set-name]',
+        follow: '.og-follow__label, .og-follow__choice span',
         score: '[data-score]',
         tag: '[data-tag]',
         name: '[data-name]',
@@ -66,6 +67,8 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
         picture: '[data-picture-image]',
         button: '[data-answer]',
         tool: '.og-tool',
+        choice: '.og-follow__choice',
+        turn: '[data-turn], [data-turn-text]',
         plate: '.og-plate',
         count: '[data-count]',
         steps: '[data-step]',
@@ -128,7 +131,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
             }
         }
 
-        const home = node.closest('[data-answer], .og-plate, [data-notice-action], .og-panel__body, .og-notice, .og-bar');
+        const home = node.closest('[data-answer], .og-plate, [data-notice-action], [data-turn], .og-follow__choice, .og-panel__body, .og-notice, .og-bar');
 
         if (!scroller && !cutByDots && home && home !== node) {
             const box = home.getBoundingClientRect();
@@ -247,7 +250,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
     }
 
     reach(find('[data-clock]'), () => [find(shown(find('[data-clock-value]')) ? '[data-clock-value]' : '.og-clock__endless svg').getBoundingClientRect()], 'clock');
-    all('.og-tool').forEach((node, index) => reach(node, () => [node.getBoundingClientRect()], `control ${index + 1}`));
+    all('.og-tool, .og-follow__choice').forEach((node, index) => reach(node, () => [node.getBoundingClientRect()], `control ${index + 1}`));
 
     if (still() !== before) {
         faults.push('scrolling the question moves the bar or the scores');
@@ -270,7 +273,7 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
 
     items.filter(({ text, node }) => text && node.tagName !== 'svg' && size(node) < least * scale - 0.01).forEach(({ name, node }) => faults.push(`${name} of ${size(node)} px`));
     answers.filter((node) => node.offsetHeight < (short ? 52 : 56)).forEach((node) => faults.push(`answer of ${node.offsetHeight} px`));
-    all('.og-tool').filter((node) => Math.min(node.offsetWidth, node.offsetHeight) < 44).forEach((node) => faults.push(`control of ${node.offsetWidth}x${node.offsetHeight}`));
+    all('.og-tool, .og-follow__choice').filter((node) => Math.min(node.offsetWidth, node.offsetHeight) < 44).forEach((node) => faults.push(`control of ${node.offsetWidth}x${node.offsetHeight}`));
 
     const verdict = find('[data-verdict]');
     const given = find('[data-answers]').getBoundingClientRect();
@@ -349,3 +352,67 @@ export const audit = (page, options = {}) => page.evaluate(({ scale = 1, short =
         },
     };
 }, options);
+
+export const weak = (page) => page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const paint = (color, below = [255, 255, 255]) => {
+        pen.fillStyle = `rgb(${below.join()})`;
+        pen.fillRect(0, 0, 1, 1);
+        pen.fillStyle = color;
+        pen.fillRect(0, 0, 1, 1);
+
+        return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const light = (color) => {
+        const [red, green, blue] = color.map((value) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    const ground = (node) => {
+        const layers = [];
+
+        for (let parent = node; parent; parent = parent.parentElement) {
+            layers.unshift(getComputedStyle(parent).backgroundColor);
+        }
+
+        return layers.reduce((below, color) => paint(color, below), [255, 255, 255]);
+    };
+    const shown = (node) => node.checkVisibility({ visibilityProperty: true }) && !node.closest('[data-mark="pale"]');
+    const found = [];
+
+    for (const node of document.querySelectorAll('[data-clock-value], [data-set-name], [data-score], [data-tag], [data-name], [data-role], [data-question-text], .og-answer__letter, [data-answer-text], [data-verdict], [data-notice-title], [data-notice-text], [data-notice-time], [data-notice-action], [data-turn-text], .og-follow__label, .og-follow__choice span')) {
+        if (shown(node) && node.textContent.trim()) {
+            const back = ground(node);
+            const value = contrast(paint(getComputedStyle(node).color, back), back);
+
+            if (value < 4.5) {
+                found.push(`${node.className || Object.keys(node.dataset)} text ${value.toFixed(2)}`);
+            }
+        }
+    }
+
+    for (const node of document.querySelectorAll('.og-tool, button.og-answer')) {
+        if (shown(node)) {
+            const back = ground(node.parentElement);
+            const value = contrast(paint(getComputedStyle(node).borderTopColor, back), back);
+
+            if (value < 3) {
+                found.push(`${node.className} border ${value.toFixed(2)}`);
+            }
+        }
+    }
+
+    for (const node of document.querySelectorAll('.og-answer__badge svg, .og-notice__icon svg, .og-tool svg, .og-turn svg')) {
+        if (shown(node) && node.getBoundingClientRect().width) {
+            const back = ground(node);
+            const value = contrast(paint(getComputedStyle(node).color, back), back);
+
+            if (value < 3) {
+                found.push(`${node.parentElement.className} icon ${value.toFixed(2)}`);
+            }
+        }
+    }
+
+    return found;
+});

@@ -2,7 +2,7 @@
     $join = static fn (string $key): string => __('online-game.screens.join.'.$key);
 @endphp
 
-<section data-view="join" class="og-join" hidden>
+<section data-view="join" class="og-join" data-part="private" hidden>
     <x-games.play-topbar>
         <x-slot:start>
             <a href="{{ route('games.online', ['locale' => app()->getLocale()]) }}" class="game-play-topbar__action" data-join-back data-t-label="screens.join.back" aria-label="{{ $join('back') }}">

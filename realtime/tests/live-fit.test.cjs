@@ -27,7 +27,7 @@ test("refuses the longest question the site allows", () => {
 });
 
 test("needs more room for a picture and for wider letters", () => {
-  const text = "so'z ".repeat(190);
+  const text = "maktab ".repeat(142);
 
   assert.equal(fitsBroadcast({ text, options: four("a"), hasImage: false }), true);
   assert.equal(fitsBroadcast({ text, options: four("a"), hasImage: true }), false);

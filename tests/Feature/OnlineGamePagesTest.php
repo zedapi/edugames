@@ -51,6 +51,20 @@ it('keeps the viewer out of search and the entry page in it', function (): void 
     expect((string) $response->headers->get('X-Robots-Tag'))->not->toContain('noindex');
 });
 
+it('opens the page for watching with the link and without a room or a seat', function (string $query, string $token): void {
+    $html = (string) $this->get('/uz/games/online/watch'.$query)->assertOk()->getContent();
+
+    expect(onlineBootValue($html, 'screen'))->toBe('watch')
+        ->and(onlineBootValue($html, 'watchToken'))->toBe($token)
+        ->and(onlineBootValue($html, 'roomCode'))->toBe('')
+        ->and($html)->toContain('data-screen="watch"')
+        ->and($html)->not->toContain('data-view="lobby"');
+})->with([
+    'the link of today' => ['?token=watch-token_1234', 'watch-token_1234'],
+    'the older link' => ['?watch=watch-token_1234', 'watch-token_1234'],
+    'no link' => ['', ''],
+]);
+
 it('reads new, watch and invite as their own addresses and only six digits as a code', function (string $address): void {
     $this->get($address)->assertNotFound();
 })->with([

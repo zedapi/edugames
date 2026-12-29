@@ -62,19 +62,9 @@ class OnlineGameController extends Controller
 
     public function watch(Request $request, string $locale): View
     {
-        $user = $request->user();
+        $token = QueryParam::string($request, 'token', QueryParam::string($request, 'watch'));
 
-        return view('pages.games.online', [
-            'title' => __('games.online_title'),
-            'seo' => [],
-            'currentUser' => $user ? [
-                'id' => (int) $user->getAuthIdentifier(),
-                'name' => (string) $user->name,
-                'username' => (string) ($user->username ?: $user->name),
-            ] : null,
-            'spectatorMode' => true,
-            ...$this->realtimeBoot($request),
-        ]);
+        return $this->renderScreen($request, 'pages.games.online.watch', 'watch', watchToken: $token);
     }
 
     public function token(Request $request): JsonResponse
@@ -258,7 +248,7 @@ class OnlineGameController extends Controller
         return preg_match('/\A[0-9]{6}\z/', $digits) === 1 ? $digits : null;
     }
 
-    private function renderScreen(Request $request, string $view, string $screen, string $roomCode = '', string $inviteToken = ''): View
+    private function renderScreen(Request $request, string $view, string $screen, string $roomCode = '', string $inviteToken = '', string $watchToken = ''): View
     {
         return view($view, [
             'title' => __('games.online_title'),
@@ -266,6 +256,7 @@ class OnlineGameController extends Controller
             'screen' => $screen,
             'roomCode' => $roomCode,
             'inviteToken' => $inviteToken,
+            'watchToken' => $watchToken,
             'isAuthenticated' => $request->user() !== null,
             'chosenName' => (string) $request->user()?->username,
             ...$this->realtimeBoot($request),

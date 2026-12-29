@@ -49,7 +49,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
         },
         async request(event, payload) {
             sent.push([event, payload]);
-            return replies[event] ?? { ok: true };
+            return (typeof replies[event] === "function" ? replies[event]() : replies[event]) ?? { ok: true };
         },
         disconnect() {},
     };
@@ -76,6 +76,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
             screen,
             code: "627248",
             inviteToken: "",
+            watchToken: "watch-token",
             goToRoom: (code) => seen.urls.push(code),
             dropShareMark() {},
             entryUrl: () => "/uz/games/online",
@@ -270,4 +271,79 @@ test("a session that ended is told once, and its button asks for the page again"
     assert.deepEqual(h.seen.alarms, ["screens.match.session_ended"]);
     h.app.actions.reload();
     assert.equal(h.seen.reloads, 1);
+});
+
+const seat = (status, extra = {}) => ({ ok: true, code: "627248", youSide: "spectator", state: room(status, extra) });
+const asks = (h) => h.sent.filter(([event]) => event === "room:watch:join");
+
+test("U-50: a viewer joins with the link of the address, and again after every lost connection", async () => {
+    const h = harness({ screen: "watch", replies: { "room:watch:join": seat("active") } });
+    await h.app.start();
+    await settle();
+
+    assert.deepEqual(h.sent, [["room:watch:join", { token: "watch-token" }]]);
+    assert.deepEqual([h.app.state().mySide, h.app.state().status], ["", "active"]);
+    assert.deepEqual(h.seen.urls, []);
+    assert.deepEqual(h.seen.written, []);
+
+    h.setStatus("reconnecting");
+    h.listeners.event("room:sync", { ok: false, error_code: "not_in_room" });
+    assert.equal(h.app.state().status, "active");
+    h.setStatus("online");
+    await settle();
+    assert.equal(asks(h).length, 2);
+
+    h.setStatus("online");
+    await settle();
+    assert.equal(asks(h).length, 2);
+});
+
+test("U-50: a viewer who has a result or a refusal is not sent to the server again", async () => {
+    const over = harness({ screen: "watch", replies: { "room:watch:join": seat("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
+    await over.app.start();
+    await settle();
+    assert.equal(over.app.state().screen, "result");
+    over.setStatus("reconnecting");
+    over.setStatus("online");
+    await settle();
+    assert.equal(asks(over).length, 1);
+
+    for (const error_code of ["watch_invalid", "watch_ended", "kicked"]) {
+        const h = harness({ screen: "watch", replies: { "room:watch:join": { ok: false, error_code } } });
+        await h.app.start();
+        await settle();
+        assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", error_code]);
+        h.setStatus("reconnecting");
+        h.setStatus("online");
+        await settle();
+        assert.equal(asks(h).length, 1);
+    }
+});
+
+test("U-50: the link that ran out while the connection was away ends the watching", async () => {
+    const answers = [seat("active"), { ok: false, error_code: "watch_ended" }];
+    const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
+    await h.app.start();
+    await settle();
+    h.setStatus("reconnecting");
+    h.setStatus("online");
+    await settle();
+
+    assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", "watch_ended"]);
+    assert.deepEqual(shown(h.elements), ["join"]);
+});
+
+test("U-50: a request lost with the connection leaves the match on the screen and is asked again", async () => {
+    const answers = [seat("active"), { ok: false, error_code: "offline" }, seat("active")];
+    const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
+    await h.app.start();
+    await settle();
+
+    for (const count of [2, 3]) {
+        h.setStatus("reconnecting");
+        h.setStatus("online");
+        await settle();
+        assert.equal(asks(h).length, count);
+        assert.equal(h.app.state().status, "active");
+    }
 });
