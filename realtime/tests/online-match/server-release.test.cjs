@@ -65,6 +65,25 @@ test("SR-05: the time away before the first question adds up to 45 seconds at mo
   assert.deepEqual([match.state().status, match.state().finishReason, match.state().winner], ["finished", "disconnect", "host"]);
 }));
 
+test("SR-05: a guest who drops and returns at once cannot hold the countdown for ever", withServer(async (harness) => {
+  const match = await openMatch(harness, { timeLimitSec: 600 });
+  await match.join();
+  await match.clients.host.call("room:start", {});
+  const startedAt = harness.clock.now;
+  let drops = 0;
+  while (drops < 20 && match.state().status !== "finished") {
+    harness.elapse(2900);
+    match.drop("guest");
+    harness.elapse(1);
+    drops += 1;
+    if (match.state().status !== "finished") match.back("guest");
+  }
+  assert.ok(drops < 20, String(drops));
+  assert.deepEqual([match.state().finishReason, match.state().winner], ["disconnect", "host"]);
+  assert.ok(harness.clock.now - startedAt <= 17 * 2901, String(harness.clock.now - startedAt));
+  assert.equal(match.sent("host", "game:question").length, 0);
+}));
+
 test("SEC-12: an offer survives a replaced silent socket only until its twenty seconds", withServer(async (harness) => {
   const match = await started(harness);
   await match.answer("host", true);

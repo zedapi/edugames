@@ -2979,6 +2979,7 @@ function freshMatchSeat() {
     pauseTotalMs: 0,
     tooEarly: 0,
     openingAwayMs: 0,
+    openingReturns: 0,
     asked: [],
     left: false,
     causedPause: false,
@@ -3953,7 +3954,9 @@ function noteReturn(room, player) {
   player.droppedAt = 0;
   if (room.status !== "active" && room.status !== "paused") return;
   if (awayMs < SHORT_DROP_MS) player.shortDrops += 1;
-  if (isOpening(room)) player.openingAwayMs += awayMs;
+  if (!isOpening(room)) return;
+  player.openingAwayMs += awayMs + (player.openingReturns ? COUNTDOWN_MS : 0);
+  player.openingReturns += 1;
 }
 
 function attachSocketToRoomSide(socket, room, side, identityId) {
