@@ -227,6 +227,14 @@
     align-content: end;
 }
 
+.grouping-game .game-result__team--1 {
+    --result-team: #fb7185;
+}
+
+.grouping-game .game-result__team--2 {
+    --result-team: #38bdf8;
+}
+
 .gg-result-art {
     width: auto;
     height: 150px;

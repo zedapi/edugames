@@ -578,12 +578,12 @@
 
 .gg-plate {
     gap: 12px;
-    background: #2340e6;
+    background: #d92d20;
     color: var(--color-white);
 }
 
 .gg-board[data-team='2'] .gg-plate {
-    background: #d92d20;
+    background: #2340e6;
 }
 
 .gg-plate span {

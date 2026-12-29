@@ -492,6 +492,11 @@ test('two teams: a finished side waits without a button, the higher score wins',
     await expect(windowOf(page, 'teamsWindow')).toContainText('100');
     await expect(windowOf(page, 'teamsWindow')).toContainText('75');
     await expect(windowOf(page)).toBeHidden();
+
+    for (const [team, plate, edge] of [[1, 'rgb(217, 45, 32)', 'rgb(251, 113, 133)'], [2, 'rgb(35, 64, 230)', 'rgb(56, 189, 248)']]) {
+        await expect(board(page, team).locator('.gg-plate')).toHaveCSS('background-color', plate);
+        await expect(windowOf(page, 'teamsWindow').locator(`.game-result__team--${team}`)).toHaveCSS('border-top-color', edge);
+    }
 });
 
 test('two teams: equal scores are parted by the last needed move, and the restart asks once', async ({ page }) => {
