@@ -5,25 +5,38 @@ const tell = (name, detail) => window.dispatchEvent(new CustomEvent(`grouping:${
 
 export const storedRules = () => readRules(storage);
 
-export const openDialog = (name) => tell('open', name);
+let dressed = null;
+
+export const dress = () => {
+    dressed ??= Promise.all([
+        import('../../css/components/game-setup.css'),
+        import('../../css/components/game-result.css'),
+    ]).catch(() => {
+        dressed = null;
+    });
+
+    return dressed;
+};
+
+export const openDialog = (name) => dress().then(() => tell('open', name));
 
 export const groupingDialogs = (groups) => ({
-    open: '',
+    shown: '',
     rules: storedRules(),
     room: 0,
 
     init() {
         window.addEventListener('grouping:open', ({ detail }) => {
-            this.open = detail;
+            this.shown = detail;
         });
         window.addEventListener('resize', () => {
             this.room += 1;
         });
-        this.$watch('open', (open) => tell('window', open !== ''));
+        this.$watch('shown', (name) => tell('window', name !== ''));
     },
 
-    close() {
-        this.open = '';
+    leave() {
+        this.shown = '';
     },
 
     force(change = {}) {
@@ -49,7 +62,7 @@ export const groupingDialogs = (groups) => ({
     },
 
     answer(name) {
-        this.close();
+        this.leave();
         tell('answer', name);
     },
 });

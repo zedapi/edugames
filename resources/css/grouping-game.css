@@ -1,7 +1,6 @@
 @import '../css/components/game-view-controls.css';
 @import '../css/components/game-play-topbar.css';
 @import '../css/components/game-settings-panel.css';
-@import '../css/components/game-result.css';
 
 :root:has(.grouping-game) {
     --app-bottom-nav-height: 0px;
@@ -37,6 +36,11 @@
     --gvc-offset-inline: var(--gg-dock-x, 12px);
     --gvc-offset-bottom: var(--gg-dock-y, 12px);
     --gvc-gap: 8px;
+}
+
+.grouping-game .view-controls--card > .view-group:not(.view-controls-panel) {
+    min-height: 0;
+    gap: 8px;
 }
 
 .grouping-game[data-dock='column'] .view-controls-panel {
@@ -95,7 +99,6 @@
 }
 
 .gg-tray {
-    --tone: #137a3f;
     border-radius: 22px;
     background: color-mix(in srgb, var(--tone) 20%, var(--gg-card));
     box-shadow: 0 0 0 3px var(--gg-ring), 0 6px 18px rgb(16 24 40 / 15%);
@@ -105,6 +108,7 @@
     touch-action: manipulation;
 }
 
+[data-tone='emerald'] { --tone: #137a3f; }
 [data-tone='blue'] { --tone: #2340e6; }
 [data-tone='violet'] { --tone: #7a2fd0; }
 [data-tone='amber'] { --tone: #8f6a00; }
@@ -271,7 +275,7 @@
     align-items: center;
     border-radius: 16px;
     inset: 5px;
-    padding: 1px 7px 20px;
+    padding: 0 7px 19px;
     text-align: center;
 }
 
@@ -279,7 +283,7 @@
     --badge: 20px;
     position: absolute;
     right: 3px;
-    bottom: 2px;
+    bottom: 1px;
     font-size: 16px;
     padding: 0 5px;
 }
@@ -437,7 +441,7 @@
     transition: opacity 0.16s;
 }
 
-.gg-card:not([data-pos='0']) > * {
+.gg-card:not([data-pos='0'], [data-pos='flying']) > * {
     opacity: 0;
 }
 
@@ -612,6 +616,12 @@
     place-items: center;
 }
 
+.gg-stage > .gg-seat {
+    width: 100%;
+    height: var(--gg-cover-height);
+    inset: var(--gg-cover);
+}
+
 .gg-panel {
     display: grid;
     width: min(100cqw - 8px, 340px);
@@ -680,6 +690,10 @@
     flex: none;
 }
 
+:is([data-do='start'], [data-do='go-on']) svg {
+    fill: currentColor;
+}
+
 .gg-button--line {
     min-height: 48px;
     border: 2px solid #98a2b3;
@@ -710,10 +724,10 @@
     outline-offset: 2px;
 }
 
-@container gg-seat (max-height: 226px) {
+@container gg-seat (max-height: 250px) {
     .gg-panel {
         width: min(100cqw - 8px, 380px);
-        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
         gap: 6px 8px;
         border-radius: 20px;
         padding: 9px 12px 13px;
@@ -725,7 +739,7 @@
 
     .gg-panel h2 {
         font-size: 18px;
-        -webkit-line-clamp: 1;
+        -webkit-line-clamp: 2;
     }
 
     .gg-button,
@@ -735,9 +749,15 @@
     }
 }
 
-@container gg-seat (max-height: 226px) and (min-width: 270px) {
+@container gg-seat (max-height: 250px) and (min-width: 270px) {
     .gg-panel:has(button + button) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container gg-seat (max-height: 190px) {
+    .gg-panel h2 {
+        -webkit-line-clamp: 1;
     }
 }
 
@@ -802,8 +822,36 @@
     display: none;
 }
 
-.gg-setup {
+.game-setup.gg-sheet,
+.game-setup.gg-setup {
     min-height: 0;
+}
+
+.game-setup.gg-sheet--list {
+    max-width: 44rem;
+}
+
+.game-setup.gg-sheet--read {
+    max-width: 38rem;
+}
+
+.game-setup:is(.gg-sheet, .gg-setup) > :first-child {
+    align-items: center;
+}
+
+.game-setup:is(.gg-sheet, .gg-setup) h3 {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.gg-setup .game-setup__body > div:nth-child(even):last-child {
+    grid-column: auto;
+}
+
+.gg-setup .game-setup__options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .gg-setup .game-setup__option[aria-disabled='true'] {
@@ -812,15 +860,6 @@
 
 .dark .gg-setup .game-setup__option[aria-disabled='true'] {
     background: var(--color-gray-800);
-}
-
-.gg-sheet {
-    max-height: calc(100dvh - 48px);
-}
-
-.gg-sheet > [data-modal-body] {
-    overflow-y: auto;
-    overscroll-behavior: contain;
 }
 
 .gg-list {
@@ -847,7 +886,6 @@
 }
 
 .gg-list__name b {
-    --tone: #137a3f;
     display: grid;
     width: 28px;
     height: 28px;
@@ -894,12 +932,19 @@
 .gg-list__card.is-wait { --sign: #475467; }
 
 .gg-list__back {
-    min-height: 44px;
-    margin: -4px -12px -4px 0;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin: -4px -12px -4px -6px;
+    place-items: center;
     border-radius: 12px;
     color: #1f3fd1;
-    font-weight: 700;
-    padding: 0 12px;
+}
+
+.gg-list__back svg {
+    width: 20px;
+    height: 20px;
 }
 
 .gg-read {
@@ -968,6 +1013,10 @@
     padding: 0 24px;
 }
 
+.grouping-game .game-result__fact {
+    align-content: end;
+}
+
 .gg-result-art {
     width: auto;
     height: 150px;
@@ -982,6 +1031,20 @@
     pointer-events: none;
 }
 
+.dark .grouping-game {
+    --gg-ring: rgb(255 255 255 / 88%);
+}
+
+.dark .gg-tray:not(.has-pic) {
+    background: color-mix(in srgb, var(--tone) 42%, var(--color-gray-900));
+}
+
+.dark .gg-tool {
+    border: 1px solid var(--color-gray-700);
+    background: var(--color-gray-800);
+    color: var(--color-gray-100);
+}
+
 .dark .grouping-game .gg-empty {
     color: var(--color-white);
 }
@@ -992,6 +1055,17 @@
 
 .dark .grouping-game .gg-empty__back {
     color: var(--color-gray-900);
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 639.98px) and (max-height: 500px) {
+    .grouping-game .view-controls--card .view-controls-panel:not([data-settings-view='page']) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 14px;
+    }
+
+    .grouping-game .view-controls--card :is(.game-settings__head, .view-group--background) {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
@@ -1022,12 +1096,69 @@
     }
 }
 
+.gg-print {
+    display: none;
+}
+
 @media print {
-    #cookieConsentBanner,
+    body > :not(:has(.gg-print)),
     .game-projection-note,
-    .grouping-game .game-play-topbar,
-    .game-result,
-    .gg-stage {
+    .grouping-game > :not(.gg-print),
+    html[data-game-bg-active]::before,
+    html[data-game-bg-active]::after {
         display: none !important;
+    }
+
+    html,
+    html body,
+    .grouping-game {
+        display: block;
+        height: auto;
+        overflow: visible;
+        background: #fff !important;
+        color: #101828;
+        padding: 0;
+    }
+
+    .gg-print {
+        display: block;
+    }
+
+    .gg-print h1 {
+        margin-bottom: 14px;
+        font-size: 22px;
+        font-weight: 700;
+    }
+
+    .gg-print__groups,
+    .gg-print__cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .gg-print__groups > li {
+        min-height: 150px;
+        flex: 1 1 40%;
+        border: 2px solid #667085;
+        border-radius: 12px;
+        break-inside: avoid;
+        font-weight: 700;
+        padding: 10px 12px;
+    }
+
+    .gg-print__cards > li {
+        max-width: 100%;
+        border: 1px dashed #667085;
+        border-radius: 10px;
+        break-inside: avoid;
+        padding: 6px 12px;
+    }
+
+    .gg-print__cards img {
+        width: auto;
+        height: 90px;
+        margin-bottom: 4px;
     }
 }

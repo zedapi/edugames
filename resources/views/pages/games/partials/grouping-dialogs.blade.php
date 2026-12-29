@@ -8,8 +8,8 @@
 @endphp
 
 <x-ui.confirm-modal
-    open="open === 'rules'"
-    cancel="close()"
+    open="shown === 'rules'"
+    cancel="leave()"
     tone="primary"
     :title="__('grouping.round.rules')"
     title-id="grouping-rules-title"
@@ -45,7 +45,7 @@
     </div>
 
     <x-slot:actions>
-        <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="close()">{{ __('navigation.close') }}</button>
+        <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="leave()">{{ __('navigation.close') }}</button>
         <button type="button" class="game-setup__start" data-rules-start x-on:click="answer('start')">
             <x-menu.icon name="play" class="h-5 w-5" aria-hidden="true" />
             {{ __('grouping.round.start') }}
@@ -55,19 +55,19 @@
 
 @foreach (['list' => __('grouping.round.groups_list'), 'read' => __('grouping.round.read_all')] as $sheet => $heading)
     <x-ui.confirm-modal
-        open="open === '{{ $sheet }}'"
-        cancel="close()"
+        open="shown === '{{ $sheet }}'"
+        cancel="leave()"
         tone="primary"
         :title="$heading"
         title-id="grouping-{{ $sheet }}-title"
-        :max-width-class="$sheet === 'list' ? 'max-w-2xl' : 'max-w-xl'"
-        panel-class="gg-sheet"
+        max-width-class=""
+        panel-class="game-setup gg-sheet gg-sheet--{{ $sheet }}"
         :close-on-backdrop="true"
     >
         <div class="gg-{{ $sheet }}" data-gg-{{ $sheet }} x-ignore tabindex="0" role="region" aria-labelledby="grouping-{{ $sheet }}-title"></div>
 
         <x-slot:actions>
-            <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="close()">{{ __('navigation.close') }}</button>
+            <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="leave()">{{ __('navigation.close') }}</button>
         </x-slot:actions>
     </x-ui.confirm-modal>
 @endforeach
@@ -77,16 +77,16 @@
     'leave' => [__('grouping.round.leave_question'), 'warning', __('grouping.round.go_on'), __('grouping.round.leave_no_result')],
 ] as $question => [$heading, $icon, $stay, $go])
     <x-ui.confirm-modal
-        open="open === '{{ $question }}'"
-        cancel="close()"
+        open="shown === '{{ $question }}'"
+        cancel="leave()"
         tone="warning"
         :title="$heading"
         title-id="grouping-{{ $question }}-title"
-        panel-class="gg-sheet"
+        panel-class="gg-ask"
         :show-close-button="false"
     >
         <x-slot:actions>
-            <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="close()">{{ $stay }}</button>
+            <button type="button" class="game-setup__cancel" data-modal-cancel x-on:click="leave()">{{ $stay }}</button>
             <button type="button" class="game-setup__start" data-answer="{{ $question }}" x-on:click="answer('{{ $question }}')">{{ $go }}</button>
         </x-slot:actions>
     </x-ui.confirm-modal>

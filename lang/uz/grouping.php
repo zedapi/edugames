@@ -117,7 +117,7 @@ return [
         'set_changed' => "O'qituvchi to'plamni o'zgartirdi. Sahifani yangilang.",
         'go_on' => 'Davom etish',
         'enlarge_screen' => 'Ekranni kengaytiring',
-        'team_waits' => 'Tayyor. :team ni kutyapmiz.',
+        'team_waits' => 'Tayyor. Kutilmoqda: :team.',
         'groups_list' => 'Guruhlar',
         'mistakes' => 'Xatolar',
         'not_placed' => 'Joylanmadi',

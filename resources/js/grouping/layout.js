@@ -140,7 +140,7 @@ export function planBoard({ width, height, groups, teams = 1, longest = 0, contr
     });
 
     const free = width - gap * 2 - controls.dock - 16 - (teams === 1 ? tools : 0);
-    const band = Math.min(inner, Math.max(deck.width, 420));
+    const band = deck.width >= 360 ? Math.min(deck.width, 560) : Math.min(inner, 420);
 
     return {
         wide,

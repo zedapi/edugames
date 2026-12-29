@@ -35,7 +35,7 @@ const nameBox = ({ width, height }, shape) => {
     const line = 18.5;
     const max = Math.max(16, Math.min(28, Math.round(width * 0.062)));
 
-    if (shape === 'tiny') return { width: width - 24, most: Math.max(1, Math.min(2, Math.floor((height - 32) / line))), max: 16 };
+    if (shape === 'tiny') return { width: width - 24, most: Math.max(1, Math.min(2, Math.floor((height - 30) / line))), max: 16 };
     if (shape === 'low') return { width: width - 70, most: Math.max(1, Math.min(2, Math.floor((height - 18) / line))), max: Math.min(max, 20) };
 
     return { width: width - (shape === 'narrow' ? 34 : 86), most: height >= 180 ? 4 : 2, max };

@@ -178,6 +178,7 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
             const node = nodes.get(id);
 
             nodes.delete(id);
+            node?.setAttribute('data-pos', 'flying');
 
             return node;
         },

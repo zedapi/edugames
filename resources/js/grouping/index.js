@@ -9,7 +9,7 @@ import { calm, createBoard } from './board.js';
 import { createCheckQueue } from './check-queue.js';
 import { BOARD, CHECK, ROUND } from './constants.js';
 import { cardPicture } from './deck.js';
-import { openDialog, storedRules } from './dialogs.js';
+import { dress, openDialog, storedRules } from './dialogs.js';
 import { fitsTeams, planBoard } from './layout.js';
 import { apartTexts, clockText, dealOrders, Round } from './round.js';
 import { rulesInForce } from './rules.js';
@@ -82,6 +82,7 @@ export class GroupingGame {
             return;
         }
 
+        this.note = document.querySelector('[data-game-projection-note]');
         this.cover = createSeat(this.nodes.stage, { icon: this.icon });
         this.oneWindow = this.window('resultWindow');
         this.teamsWindow = this.window('teamsWindow');
@@ -93,6 +94,7 @@ export class GroupingGame {
             this.layout(true);
         });
         window.setInterval(() => this.tick(), TICK_MS);
+        void dress();
     }
 
     window(id) {
@@ -146,6 +148,7 @@ export class GroupingGame {
         }, true);
         document.addEventListener('visibilitychange', () => this.hold('hidden', document.hidden));
         window.addEventListener('resize', () => this.checkRoom());
+        window.addEventListener('beforeprint', () => this.printSheet());
         window.addEventListener('beforeunload', (event) => {
             if (this.phase !== 'play' || this.round.open === 0) return;
 
@@ -185,6 +188,7 @@ export class GroupingGame {
             host.classList.add('is-idle');
         });
         this.cover.hide();
+        this.makeRoom();
         this.layout(true);
         this.boards.forEach((board) => board.begin());
         this.update();
@@ -264,6 +268,8 @@ export class GroupingGame {
         this.root.style.setProperty('--gg-gap', `${plan.gap}px`);
         this.root.style.setProperty('--gg-dock-x', `${frame.left + plan.dock.x}px`);
         this.root.style.setProperty('--gg-dock-y', `${window.innerHeight - frame.top - plan.dock.y - BOARD.control}px`);
+        stage.style.setProperty('--gg-cover', this.boards.length > 1 ? `${deck.y}px auto auto 0` : '0');
+        stage.style.setProperty('--gg-cover-height', this.boards.length > 1 ? `${deck.height}px` : 'auto');
         this.root.dataset.dock = plan.inColumn ? 'column' : 'row';
         scroller.style.height = `${plan.view}px`;
         scroller.classList.toggle('is-scrolling', plan.scrolls);
@@ -468,11 +474,27 @@ export class GroupingGame {
         this.stopReason = reason;
         this.round.stopped = true;
         this.round.clock.stop(performance.now());
-        this.boards.forEach(({ drag }) => drag.cancel());
+        this.boards.forEach(({ drag, host, refresh }) => {
+            drag.cancel();
+            host.classList.add('is-idle');
+            refresh();
+        });
         this.update();
     }
 
+    makeRoom() {
+        if (! this.note) return;
+
+        const { stage } = this.nodes;
+        const over = this.note.isConnected && ! this.note.hidden
+            ? Math.max(0, Math.ceil(this.note.getBoundingClientRect().bottom - this.root.querySelector('.game-play-topbar').getBoundingClientRect().bottom))
+            : 0;
+
+        stage.style.marginTop = `${over}px`;
+    }
+
     tick() {
+        if (this.phase === 'start') this.makeRoom();
         if (this.phase !== 'play') return;
 
         const now = performance.now();
@@ -643,6 +665,7 @@ export class GroupingGame {
         const { labels } = this;
 
         return {
+            bare: alone && side.left === 0,
             title: alone ? '' : `${labels.score}: ${side.score}`,
             text: side.left > 0 ? `${labels.not_placed}: ${side.left}` : '',
             actions: alone ? [{ label: labels.again, name: 'again', symbol: 'refresh', run: () => this.playAgain() }] : [],
@@ -688,7 +711,7 @@ export class GroupingGame {
         this.phase = 'over';
         round.clock.stop(performance.now());
         this.settings.setOpen(false);
-        window.setTimeout(() => {
+        void Promise.all([dress(), new Promise((done) => window.setTimeout(done, calm() ? 0 : RESULT_MS))]).then(() => {
             if (round !== this.round) return;
 
             const spent = round.clock.elapsed(0);
@@ -721,7 +744,7 @@ export class GroupingGame {
                 message: times.map((time, team) => `${labels.team[team]}: ${time}`).join(' · '),
                 teams: round.sides.map(({ score }, team) => ({ name: labels.team[team], score })),
             });
-        }, calm() ? 0 : RESULT_MS);
+        });
     }
 
     announce(team) {
@@ -746,6 +769,30 @@ export class GroupingGame {
         body.replaceChildren(...(item.type === 'image' && ! item.lost ? [cardPicture(item, { sizes: '560px' })] : []), text);
         renderRich(text, item.text, { displayAuto: true });
         openDialog('read');
+    }
+
+    printSheet() {
+        const sheet = make('section', 'gg-print');
+        const list = (name, items) => {
+            const node = make('ul', name);
+
+            node.append(...items.map((item) => {
+                const row = make('li', '');
+                const text = make('span', '');
+
+                if (item.type === 'image' && ! item.lost) row.append(cardPicture(item, { small: true }));
+                renderRich(text, String(item.name), { displayAuto: true });
+                row.append(text);
+
+                return row;
+            }));
+
+            return node;
+        };
+
+        sheet.append(make('h1', '', this.root.dataset.title), list('gg-print__groups', this.groups), list('gg-print__cards', [...this.elements.values()]));
+        this.root.querySelector('.gg-print')?.remove();
+        this.root.append(sheet);
     }
 
     showList() {
@@ -790,9 +837,12 @@ export class GroupingGame {
             }
 
             if (frees && where === 'placed') {
-                const back = make('button', 'gg-list__back', this.labels.undo);
+                const back = make('button', 'gg-list__back');
 
                 back.type = 'button';
+                back.title = this.labels.undo;
+                back.setAttribute('aria-label', `${this.labels.undo}: ${item.name}`);
+                back.append(this.icon('undo'));
                 back.addEventListener('click', () => {
                     this.takeBack(team, id);
                     this.showList();
