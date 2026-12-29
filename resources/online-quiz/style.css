@@ -13345,6 +13345,13 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-r
 body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] #oqQuestionText {
   align-self: center;
   height: auto;
+  max-height: max(100%, 1.9em);
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] #oqQuestionText {
+    max-height: max(100%, 3em);
+  }
 }
 
 .online-quiz-app.is-room-active[data-room-scene] {

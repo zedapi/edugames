@@ -407,6 +407,10 @@
                 document.querySelector("[data-check-status-reload]")
                     ?.addEventListener("click", () => window.location.reload());
 
+                document.querySelector(".tf-board")?.addEventListener("keydown", (e) => {
+                    if (e.repeat && (e.key === "Enter" || e.key === " ") && e.target.closest(".answer-btn")) e.preventDefault();
+                });
+
                 document.addEventListener("keydown", (e) => {
                     if (e.repeat || this.isProcessing) return;
                     if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -1032,6 +1036,9 @@
                 this.clearCheckStatus();
 
                 const pressed = [yesBtn, noBtn].find((button) => button && button === document.activeElement && button.matches(":focus-visible"));
+                const giveFocusBack = () => {
+                    if (document.activeElement === document.body) pressed?.focus({ preventScroll: true });
+                };
 
                 if (yesBtn) yesBtn.disabled = true;
                 if (noBtn) noBtn.disabled = true;
@@ -1062,6 +1069,7 @@
 
                     if (yesBtn) yesBtn.disabled = false;
                     if (noBtn) noBtn.disabled = false;
+                    giveFocusBack();
 
                     this.isProcessing = false;
                     this.announceCheckFailure(isCorrect === "closed");
@@ -1072,6 +1080,7 @@
                 if (isCorrect === "stale") {
                     if (yesBtn) yesBtn.disabled = false;
                     if (noBtn) noBtn.disabled = false;
+                    giveFocusBack();
 
                     this.streak = 0;
                     this.showStreak();
@@ -1135,7 +1144,7 @@
                     if (yesBtn) yesBtn.disabled = false;
                     if (noBtn) noBtn.disabled = false;
                     pendingBtn?.classList.remove("is-chosen");
-                    if (document.activeElement === document.body) pressed?.focus({ preventScroll: true });
+                    giveFocusBack();
 
                     this.loadQuestion();
                 };

@@ -366,3 +366,26 @@ for (const size of [[1366, 768], [390, 844]]) {
         live.close();
     });
 }
+
+for (const [size, length] of [[[390, 844], 90], [[390, 844], 200], [[844, 390], 90], [[844, 390], 200], [[844, 390], 400], [[932, 430], 200], [[1366, 768], 400]]) {
+    test(`host ${size.join('x')}: a question of ${length} letters can be read above the answers`, async ({ page }) => {
+        const live = await enter(page, 'host', 'meadow', { size });
+        await advance(page, live, 'host', 'question');
+        const state = live.seat.lastState();
+        const text = "Bu jonivor qo'yning bolasi bo'lib, uni qo'zichoq deb ataymiz va u o't yeydi. ".repeat(6).slice(0, length).trim();
+        await live.push([{ ...state, question: { ...state.question, text, options: ['Buzoqcha', 'Uloqcha', 'Toychoq', "Qo'zichoq"] } }]);
+        await expect(page.locator('#oqQuestionText')).toHaveText(text);
+        await page.waitForTimeout(300);
+        const last = await page.locator('#oqQuestionText').evaluate((node) => {
+            node.scrollTop = node.scrollHeight;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const answers = [...document.querySelectorAll('.oq-option')].map((option) => option.getBoundingClientRect()).filter((box) => box.height);
+
+            return { end: [...range.getClientRects()].at(-1).bottom, plate: node.getBoundingClientRect().bottom, answers: Math.min(...answers.map((box) => box.top)) };
+        });
+        expect(last.end).toBeLessThanOrEqual(last.plate + 1);
+        expect(last.end).toBeLessThanOrEqual(last.answers + 1);
+        live.close();
+    });
+}

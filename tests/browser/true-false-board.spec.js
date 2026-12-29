@@ -332,6 +332,59 @@ test.describe('true or false: counting and cheering', () => {
         await expect(page.locator('#yesBtn')).toBeFocused();
     });
 
+    test('a check that fails leaves the focus on the pressed button, without a verdict', async ({ page }) => {
+        await open(page, round, { size: [1366, 768] });
+        await page.route('**/check', (route) => route.fulfill({ status: 500, body: '' }));
+        for (let step = 0; step < 14 && !await page.locator('#yesBtn').evaluate((node) => node === document.activeElement); step += 1) {
+            await page.keyboard.press('Tab');
+        }
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#checkStatus')).toBeVisible();
+        await expect(page.locator('#yesBtn')).toBeFocused();
+        await expect(page.locator('.tf-verdict')).toHaveCount(0);
+        await expect(page.locator('#answerVerdict')).toHaveText('');
+    });
+
+    test('a held Enter answers one statement', async ({ page }) => {
+        const { requests } = await open(page, statements(KINDS['a short statement'], 6), { size: [1366, 768] });
+        const checks = () => requests.filter(({ path }) => path.endsWith('/check')).length;
+        for (let step = 0; step < 14 && !await page.locator('#yesBtn').evaluate((node) => node === document.activeElement); step += 1) {
+            await page.keyboard.press('Tab');
+        }
+        for (let step = 0; step < 24; step += 1) {
+            await page.keyboard.down('Enter');
+            await page.waitForTimeout(80);
+        }
+        await page.keyboard.up('Enter');
+        expect(checks()).toBe(1);
+        await expect(page.locator('#yesBtn')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect.poll(checks).toBe(2);
+    });
+
+    for (const [kind, size] of [['a landscape picture with words', [667, 375]], ['a landscape picture with words', [390, 844]], ['a landscape picture with words', [320, 568]], ['a statement of 1000 characters', [844, 390]], ['a tall picture with words', [844, 390]]]) {
+        test(`the sign of the verdict covers no words: ${kind}, ${size.join('x')}`, async ({ page }) => {
+            await open(page, statements(KINDS[kind]), { size });
+            await settle(page);
+            await page.addStyleTag({ content: ':root, body { --tf-flash-duration: 3s !important; }' });
+            await page.keyboard.press('ArrowRight');
+            const sign = page.locator('.tf-verdict');
+            await expect(sign).toBeVisible();
+            await page.waitForTimeout(400);
+            const covered = await sign.evaluate((node) => {
+                const box = node.getBoundingClientRect();
+                const content = document.querySelector('.question-content');
+                const frame = content.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(content.querySelector('.question-caption') ?? content);
+
+                return [...range.getClientRects()].some((line) => Math.min(line.right, box.right) - Math.max(line.left, box.left) > 3
+                    && Math.min(line.bottom, box.bottom, frame.bottom) - Math.max(line.top, box.top, frame.top) > 3);
+            });
+            expect(covered).toBe(false);
+        });
+    }
+
     test('a short statement stands on one line on a phone', async ({ page }) => {
         const lines = () => page.locator('.question-content').evaluate((node) => {
             const range = document.createRange();
