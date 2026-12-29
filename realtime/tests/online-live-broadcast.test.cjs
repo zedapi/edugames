@@ -217,11 +217,11 @@ test("people who changed between ticket and opening are not shown", async (t) =>
 
 test("a whole match with loss of a player, end and rematch reaches the broadcast without the code of the room", async (t) => {
   const { game, host, guest, code } = await twoPeople(t);
-  await guest.ask("room:ready", { ready: false });
+  await guest.ask("room:join", { code, teamName: "Bobur", ready: false });
   const live = await game.onAir(code);
   assert.equal(live.last("room:state").status, "waiting");
   await beats(live);
-  await guest.ask("room:ready", { ready: true });
+  await guest.ask("room:join", { code, teamName: "Bobur", ready: true });
   await until(() => live.last("room:state").status === "ready", "the ready state");
   await beats(live);
 
@@ -312,7 +312,7 @@ test("what another room does never reaches the broadcast", async (t) => {
   await game.room(other, { teamName: "Aziz", opponentType: "bot", bot: { name: "Robot" } });
   await other.ask("room:start");
   await win(other);
-  await other.ask("room:close");
+  await other.ask("room:leave");
   assert.equal(count(), before);
   assert.equal(live.frames.join("").includes("Aziz"), false);
 });

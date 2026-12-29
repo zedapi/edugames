@@ -26,6 +26,7 @@ async function startedMatch(harness) {
   clients.guest = harness.connect(identities.guest);
   assert.equal((await clients.guest.call("room:join", { code: created.code, teamName: "Guest" })).ok, true);
   assert.equal((await clients.host.call("room:start", {})).ok, true);
+  harness.elapse(3000);
   await harness.settle();
 
   const match = {
@@ -229,6 +230,7 @@ test("a rematch starts with a whole budget", () =>
 
     assert.equal((await match.call("host", "room:rematch:offer")).ok, true);
     assert.equal((await match.call("guest", "room:rematch:accept")).ok, true);
+    match.pass(3);
     await harness.settle();
     await spendHostBudget(match);
   }));

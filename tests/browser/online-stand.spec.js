@@ -159,7 +159,7 @@ test('gives one account another browser identity in another context, over a data
 
     expect(await connect(one.token)).toBe('connected');
     stand.failDatabase(true);
-    expect(await connect(one.token)).toBe('unauthorized');
+    expect(await connect(one.token)).toBe('server_error');
     stand.failDatabase(false);
     expect(await connect(one.token)).toBe('connected');
 

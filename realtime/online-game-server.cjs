@@ -624,43 +624,6 @@ async function assertOnlineStatsTablesReady() {
   onlineStatsSchemaChecked = true;
 }
 
-function flattenRows(rows) {
-  var values = [];
-  rows.forEach(function (row) {
-    row.forEach(function (value) {
-      values.push(value);
-    });
-  });
-  return values;
-}
-
-async function bulkInsertRows(connection, tableName, columns, rows, chunkSize) {
-  if (!connection || !rows || !rows.length) return;
-
-  var size = toInt(chunkSize, 100, 1, 500);
-  var rowPlaceholder = "(" + columns.map(function () {
-    return "?";
-  }).join(", ") + ")";
-
-  var offset;
-  for (offset = 0; offset < rows.length; offset += size) {
-    var chunk = rows.slice(offset, offset + size);
-    var placeholders = chunk.map(function () {
-      return rowPlaceholder;
-    }).join(", ");
-
-    await connection.execute(
-      "INSERT INTO " +
-        tableName +
-        " (" +
-        columns.join(", ") +
-        ") VALUES " +
-        placeholders,
-      flattenRows(chunk),
-    );
-  }
-}
-
 function buildFinishedMatchSnapshot(room) {
   if (!room || room.status !== "finished") return null;
 
@@ -1198,6 +1161,8 @@ const httpServer = http.createServer(function (req, res) {
       JSON.stringify({
         ok: true,
         service: "game-online",
+        client_outdated: healthCounts.client_outdated,
+        matches_finished: healthCounts.matches_finished,
         rooms: liveRoomCount(roomsThatHoldARelease(), function (room) {
           return !hasUnsavedMatch(room.code);
         }),
@@ -1621,13 +1586,11 @@ const socketEventRateLimits = {
   "room:invite:create": { max: 20, windowMs: 10000 },
   "invite:resolve": { max: 30, windowMs: 10000 },
   "room:watch:create": { max: 20, windowMs: 10000 },
-  "watch:resolve": { max: 40, windowMs: 10000 },
   "room:watch:join": { max: 25, windowMs: 10000 },
   "room:joinByInvite": { max: 15, windowMs: 10000 },
   "room:sync": { max: 25, windowMs: 10000 },
   "room:create": { max: 5, windowMs: 10000 },
   "room:join": { max: 10, windowMs: 10000 },
-  "room:ready": { max: 20, windowMs: 10000 },
   "room:start": { max: 6, windowMs: 10000 },
   "room:rematch:offer": { max: 6, windowMs: 10000 },
   "room:rematch:accept": { max: 6, windowMs: 10000 },
@@ -1636,7 +1599,6 @@ const socketEventRateLimits = {
   "voice:signal": { max: 90, windowMs: 10000 },
   "game:answer": { max: 40, windowMs: 10000 },
   "room:leave": { max: 10, windowMs: 10000 },
-  "room:close": { max: 10, windowMs: 10000 },
   "room:report": { max: 3, windowMs: 60000 },
   "room:kick": { max: 10, windowMs: 10000 },
   client_outdated: { max: 20, windowMs: 60000 },
@@ -1653,7 +1615,6 @@ var ipEventRateLimits = {
   "lobby:subscribe": { max: 120, windowMs: 60000 },
   "lobby:page": { max: 200, windowMs: 60000 },
   "invite:resolve": { max: 200, windowMs: 60000 },
-  "watch:resolve": { max: 200, windowMs: 60000 },
   "room:joinByInvite": { max: 120, windowMs: 60000 },
   "room:watch:join": { max: 150, windowMs: 60000 },
   "room:report": { max: 20, windowMs: 60000 },
@@ -2116,25 +2077,6 @@ function markInviteTokenUsed(token, identityId) {
   inviteLinks.set(safeToken, record);
 }
 
-function base64UrlDecode(input) {
-  var text = String(input || "")
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
-  while (text.length % 4 !== 0) text += "=";
-  return Buffer.from(text, "base64").toString("utf8");
-}
-
-function safeHexEqual(a, b) {
-  try {
-    var bufA = Buffer.from(String(a || ""), "hex");
-    var bufB = Buffer.from(String(b || ""), "hex");
-    if (bufA.length !== bufB.length) return false;
-    return crypto.timingSafeEqual(bufA, bufB);
-  } catch (_) {
-    return false;
-  }
-}
-
 function verifySocketToken(token) {
   var payload;
   try {
@@ -2481,7 +2423,7 @@ function pausedUntilOf(room, atMs) {
     })
     .map(function (side) {
       var player = room.players[side];
-      var graceEnds = player.disconnectedAt + cfg.matchGraceSeconds * 1000;
+      var graceEnds = player.disconnectedAt + graceLeftMs(room, player);
       return Math.min(graceEnds, atMs + pauseBudgetMs() - pauseUsedMs(player, atMs));
     });
   return deadlines.length ? Math.min.apply(null, deadlines) : null;
@@ -2518,6 +2460,14 @@ function attemptUsedBy(room, side) {
   return !!room.deciding && !!player && player.tiebreakUsed === true;
 }
 
+function absenceMsOf(room, side) {
+  if (!side || (room.status !== "active" && room.status !== "paused")) return null;
+  if (!isNeeded(room, side) || isOut(room, side === "host" ? "guest" : "host")) return null;
+  var player = room.players[side];
+  var budgetLeftMs = Math.max(0, pauseBudgetMs() - pauseUsedMs(player, Date.now()));
+  return Math.min(graceLeftMs(room, player), budgetLeftMs);
+}
+
 function makeState(room, revealSpectatorAnswers, ownSide) {
   var host = room.players.host;
   var guest = room.players.guest;
@@ -2538,6 +2488,7 @@ function makeState(room, revealSpectatorAnswers, ownSide) {
     rematch: room.rematch ? { offeredBy: room.rematch.offeredBy, expiresAt: room.rematch.expiresAt } : null,
     rematchUntil: room.status === "finished" && !spectatorView ? rematchUntilOf(room) : null,
     attemptUsed: spectatorView ? null : attemptUsedBy(room, ownSide),
+    absenceMs: spectatorView ? null : absenceMsOf(room, ownSide),
     winner: room.winner,
     finishReason: room.finishReason,
     timeLimitSec: room.timeLimitSec,
@@ -2596,14 +2547,14 @@ function emitRoomState(room) {
   // opponent nor a self-spectator on a watch link can read the key to a
   // shared-bank question that is still ahead.
   var watching = room.spectators instanceof Set ? Array.from(room.spectators) : [];
-  var spent = ["host", "guest"].filter(function (side) {
-    return attemptUsedBy(room, side) && !!room.players[side].socketId;
+  var seated = ["host", "guest"].filter(function (side) {
+    return !!room.players[side].socketId;
   });
-  var apart = watching.concat(spent.map(function (side) {
+  var apart = watching.concat(seated.map(function (side) {
     return room.players[side].socketId;
   }));
   io.to(room.code).except(apart).emit("room:state", makeState(room, false));
-  spent.forEach(function (side) {
+  seated.forEach(function (side) {
     emitToSide(room, side, "room:state", makeState(room, false, side));
   });
 
@@ -2700,9 +2651,11 @@ function clearDisconnectTimer(room, side) {
 }
 
 function setDisconnectTimer(room, side, callback) {
-  setRoomTimer(room, "absence:" + side, cfg.matchGraceSeconds * 1000, callback);
+  setRoomTimer(room, "absence:" + side, graceLeftMs(room, room.players[side]), callback);
 }
 
+const SHORT_DROP_MS = 5000;
+const healthCounts = { client_outdated: 0, matches_finished: 0 };
 const CODE_LOOKUP_MS = 1500;
 const DB_ATTEMPT_MS = 10000;
 const CODE_LOOKUP_TRIES = 5;
@@ -2948,7 +2901,7 @@ function offerRematch(room, side, reply) {
     return;
   }
   emitRoomState(room);
-  reply({ ok: true, state: makeState(room) });
+  reply({ ok: true, state: makeState(room, false, side) });
 }
 
 function startRematch(room, askingSide, reply) {
@@ -2964,6 +2917,7 @@ function startRematch(room, askingSide, reply) {
     }
     if (silent.length) {
       dropSilent(asked, silent);
+      if (room.rematch === offer) expireRematchAfter(room, offer.expiresAt - Date.now());
       reply(refusal("opponent_offline"));
       return;
     }
@@ -2990,7 +2944,7 @@ function startRematch(room, askingSide, reply) {
     persistRoomSnapshot(room).catch(function (err) {
       logServerError("persist-room-rematch", err);
     });
-    reply({ ok: true, state: makeState(room) });
+    reply({ ok: true, state: makeState(room, false, askingSide) });
   });
 }
 
@@ -3019,6 +2973,13 @@ function freshMatchSeat() {
     mistakes: [],
     tiebreakUsed: false,
     tiebreakDrops: 0,
+    droppedAt: 0,
+    drops: {},
+    shortDrops: 0,
+    pauseTotalMs: 0,
+    tooEarly: 0,
+    openingAwayMs: 0,
+    openingReturns: 0,
     asked: [],
     left: false,
     causedPause: false,
@@ -3086,6 +3047,8 @@ function finalizeGame(room, reason, stayed) {
 
   clearRoomInviteTokens(room.code);
   if (room.finishReason !== "unfinished") room.completedMatchCount += 1;
+  healthCounts.matches_finished += 1;
+  logMatch(room);
 
   emitRoomState(room);
   emitGameEnded(room, {
@@ -3247,8 +3210,46 @@ function resetMatchState(room) {
   room.pausedAt = 0;
 }
 
+function matchKind(room, why) {
+  if (why === "rematch") return "rematch";
+  if (room.bot) return "bot";
+  return isRoomPublic(room) ? "public" : "friend";
+}
+
+function bySide(room, read) {
+  return { host: read(room.players.host), guest: read(room.players.guest) };
+}
+
+function logMatch(room) {
+  console.log("[online-game:match] " + JSON.stringify({
+    ending: room.finishReason,
+    kind: room.match.kind,
+    seconds: Math.max(0, Math.round((room.endedAt - room.startedAt) / 1000)),
+    answered: bySide(room, function (player) { return player.answered; }),
+    drops: bySide(room, function (player) { return player.drops; }),
+    short_drops: bySide(room, function (player) { return player.shortDrops; }),
+    pause_ms: bySide(room, function (player) { return pauseTotalMs(player, room.endedAt); }),
+    too_early: bySide(room, function (player) { return player.tooEarly; }),
+  }));
+}
+
+function logRoomWithoutMatch(room) {
+  if (room.startedAt) return;
+  console.log("[online-game:room] " + JSON.stringify({
+    reason: room.finishReason || "other",
+    seconds: Math.max(0, Math.round((Date.now() - room.createdAt) / 1000)),
+    had_guest: !!room.guestJoinedAt,
+  }));
+}
+
+function pauseTotalMs(player, atMs) {
+  return player.pauseTotalMs + (player.pauseSince ? atMs - player.pauseSince : 0);
+}
+
 function beginMatch(room, why) {
+  var kind = matchKind(room, why);
   resetMatchState(room);
+  room.match.kind = kind;
   linkSeats(room);
   beginCountdown(room, why);
 }
@@ -3629,6 +3630,7 @@ function pauseUsedMs(player, atMs) {
 }
 
 function stopPauseClock(player) {
+  player.pauseTotalMs = pauseTotalMs(player, Date.now());
   player.pauseUsedMs = pauseUsedMs(player, Date.now());
   player.pauseSince = 0;
 }
@@ -3795,12 +3797,22 @@ function goOnWhenAllBack(room) {
   });
 }
 
+function isOpening(room) {
+  return !room.deciding && !room.players.host.seq && !room.players.guest.seq;
+}
+
+function graceLeftMs(room, player) {
+  return Math.max(0, cfg.matchGraceSeconds * 1000 - (isOpening(room) ? player.openingAwayMs : 0));
+}
+
 function goOn(room) {
+  var opening = isOpening(room);
   var charge = room.deciding ? TIEBREAK_INTRO_MS : COUNTDOWN_MS;
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
     stopPauseClock(player);
-    if (player.causedPause) player.pauseUsedMs += charge;
+    if (opening) player.pauseUsedMs = 0;
+    else if (player.causedPause) player.pauseUsedMs += charge;
     player.causedPause = false;
     if (!player.connected) {
       player.absenceSpent = false;
@@ -3813,7 +3825,7 @@ function goOn(room) {
     startTiebreak(room);
     return;
   }
-  beginCountdown(room, "resume");
+  beginCountdown(room, opening ? "start" : "resume");
 }
 
 function settleSpentPause(room, atMs) {
@@ -3860,7 +3872,14 @@ function spendTiebreakDrop(room, side) {
   return true;
 }
 
-function loseSeatSocket(room, side, identityId) {
+const DROP_REASONS = ["ping timeout", "transport close", "client namespace disconnect", "transport error", "server namespace disconnect"];
+
+function countDrop(player, reason) {
+  var key = DROP_REASONS.indexOf(reason) === -1 ? "other" : reason.replace(/ /g, "_");
+  player.drops[key] = (player.drops[key] || 0) + 1;
+}
+
+function loseSeatSocket(room, side, identityId, reason) {
   var player = room.players[side];
   if (!room.players[side === "host" ? "guest" : "host"].connected) {
     settleSpentPause(room, Date.now());
@@ -3878,6 +3897,8 @@ function loseSeatSocket(room, side, identityId) {
       room.status === "active" &&
       room.endsAt !== null &&
       player.disconnectedAt >= room.endsAt - LATE_ANSWER_MS;
+    player.droppedAt = player.disconnectedAt;
+    countDrop(player, reason);
     dropHeldQuestion(player);
     if (!closing && room.deciding && isNeeded(room, side) && spendTiebreakDrop(room, side)) return;
     if (closing || (room.status === "active" && !isNeeded(room, side))) {
@@ -3897,7 +3918,6 @@ function loseSeatSocket(room, side, identityId) {
   }
 
   if (
-    room.status === "paused" ||
     room.status === "waiting" ||
     room.status === "ready"
   ) {
@@ -3928,6 +3948,17 @@ function releaseReplacedSocket(socketId, room) {
   socket.leave(room.code);
 }
 
+function noteReturn(room, player) {
+  if (!player.droppedAt) return;
+  var awayMs = Date.now() - player.droppedAt;
+  player.droppedAt = 0;
+  if (room.status !== "active" && room.status !== "paused") return;
+  if (awayMs < SHORT_DROP_MS) player.shortDrops += 1;
+  if (!isOpening(room)) return;
+  player.openingAwayMs += awayMs + (player.openingReturns ? COUNTDOWN_MS : 0);
+  player.openingReturns += 1;
+}
+
 function attachSocketToRoomSide(socket, room, side, identityId) {
   var player = room.players[side];
   if (!player) return;
@@ -3942,6 +3973,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
     clearIdentityPresenceLink(player.identityId, room.code, side);
   }
 
+  noteReturn(room, player);
   player.identityId = identityId;
   player.connected = true;
   player.left = false;
@@ -4068,6 +4100,7 @@ function destroyRoom(code) {
   if (!room) return;
 
   delistRoom(room);
+  logRoomWithoutMatch(room);
   room.lastActivityAt = Date.now();
   persistRoomSnapshot(room, {
     status: room.status === "finished" ? "finished" : "closed",
@@ -4815,8 +4848,9 @@ io.use(function (socket, next) {
       socket.data.proto = auth.proto === PROTOCOL ? PROTOCOL : 0;
       next();
     })
-    .catch(function () {
-      next(new Error("unauthorized"));
+    .catch(function (err) {
+      logServerError("auth", err);
+      next(new Error("server_error"));
     });
 });
 
@@ -4834,8 +4868,8 @@ const realtimeAuthSweep = setInterval(function () {
       .then(function (active) {
         if (!active && socket.connected) socket.disconnect(true);
       })
-      .catch(function () {
-        if (socket.connected) socket.disconnect(true);
+      .catch(function (err) {
+        logServerError("auth-sweep", err);
       });
   });
 }, 30000);
@@ -4865,6 +4899,8 @@ io.on("connection", function (socket) {
     if (!hitRateLimit(socket, String(packet[0]), ack)) {
       if (typeof ack === "function") ack(refusal("client_outdated"));
       emitSocketEvent(socket.id, "room:closed", { redirectToMain: true, reason: "client_outdated" });
+      if (!socket.data.toldOutdated) healthCounts.client_outdated += 1;
+      socket.data.toldOutdated = true;
     }
     if (isSocketEventRateLimited(socket.id, "client_outdated")) socket.disconnect(true);
   });
@@ -4906,8 +4942,9 @@ io.on("connection", function (socket) {
         session.supportAdmin = verified.session.supportAdmin;
         reply({ ok: true, expiresAt: session.exp });
       })
-      .catch(function () {
-        reply(refusal("unauthorized"));
+      .catch(function (err) {
+        logServerError("auth-refresh", err);
+        reply(refusal("server_error"));
       });
   });
 
@@ -5258,39 +5295,6 @@ io.on("connection", function (socket) {
     });
   });
 
-  on(socket, "watch:resolve", function (payload, ack) {
-    var reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket, "watch:resolve", reply)) return;
-
-    var token = sanitizeWatchToken(payload && payload.token);
-    var record = getActiveWatchRecord(token);
-    if (!record) {
-      reply(refusal("watch_invalid"));
-      return;
-    }
-
-    var room = rooms.get(record.roomCode);
-    if (!room) {
-      removeWatchToken(token);
-      reply(refusal("room_not_found"));
-      return;
-    }
-    if (room.status === "finished") {
-      removeWatchToken(token);
-      reply(refusal("watch_ended"));
-      return;
-    }
-
-    reply({
-      ok: true,
-      token: token,
-      code: room.code,
-      status: room.status,
-      subjectName: shownSubjectName(room),
-      expiresAt: record.expiresAt,
-    });
-  });
-
   on(socket, "room:watch:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:watch:join", reply)) return;
@@ -5452,6 +5456,7 @@ io.on("connection", function (socket) {
   });
 
   function recoverCreatedRoom(room, reply) {
+    if (!socket.connected) return;
     if (refuseSpectator(socket, reply)) return;
     var presence = socketPresence.get(socket.id);
     if (presence && (presence.roomCode !== room.code || presence.side !== "host")) {
@@ -5470,7 +5475,6 @@ io.on("connection", function (socket) {
       code: room.code,
       youSide: "host",
       visibility: room.visibility,
-      visibilityNotice: "",
       recovered: true,
       state: makeState(room, false, "host"),
     });
@@ -5490,7 +5494,6 @@ io.on("connection", function (socket) {
 
     var createMode = normalizeRoomMode(payload && payload.mode);
     var visibility = normalizeRoomVisibility(payload && payload.visibility);
-    var visibilityNotice = "";
     var roomLanguage = normalizeContentLanguage(payload && payload.language);
     var subjectId = toInt(payload && payload.subjectId, 0, 0);
     var timeLimitSec = readTimeLimit(payload && payload.timeLimitSec);
@@ -5512,8 +5515,6 @@ io.on("connection", function (socket) {
       // The flag is resolved before any directory work, never after.
       if (!cfg.publicRoomsEnabled) {
         visibility = "private";
-        visibilityNotice =
-          "Ochiq roomlar hozircha yoqilmagan, room yopiq yaratildi.";
       } else if (opponentType === "bot") {
         // A bot fills the guest seat at creation, so a bot room can never be
         // waiting for the opponent a public room advertises.
@@ -5521,8 +5522,6 @@ io.on("connection", function (socket) {
         return;
       } else if (lobby.isFull(lobbyDirectory)) {
         visibility = "private";
-        visibilityNotice =
-          "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi.";
       }
     }
 
@@ -5737,10 +5736,6 @@ io.on("connection", function (socket) {
           room.visibility = "private";
           room.waitDeadlineAt =
             room.createdAt + cfg.roomWaitTimeoutSeconds * 1000;
-          visibilityNotice =
-            published.reason === "full"
-              ? "Ochiq roomlar ro'yxati to'lgan, room yopiq yaratildi."
-              : "Room ro'yxatga qo'shilmadi, room yopiq yaratildi.";
         }
       }
 
@@ -5760,8 +5755,7 @@ io.on("connection", function (socket) {
         code: code,
         youSide: "host",
         visibility: room.visibility,
-        visibilityNotice: visibilityNotice,
-        state: makeState(room),
+        state: makeState(room, false, "host"),
       });
     } catch (err) {
       logServerError("room:create", err);
@@ -5769,16 +5763,87 @@ io.on("connection", function (socket) {
     }
   }
 
+  function sitDown(room, payload, scope, reply) {
+    if (kickedFrom(room, session, identityId)) {
+      reply(refusal("kicked"));
+      return false;
+    }
+    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
+    if (blocked) {
+      reply(blocked);
+      return false;
+    }
+
+    var guest = room.players.guest;
+    var shouldEmitGuestJoined =
+      !guest.identityId || guest.identityId !== identityId;
+    if (
+      (room.status === "active" || room.status === "paused") &&
+      guest.identityId &&
+      (guest.identityId !== identityId || guest.left)
+    ) {
+      reply(refusal("match_in_progress"));
+      return false;
+    }
+    if (guest.identityId && guest.identityId !== identityId) {
+      reply(refusal("room_full"));
+      return false;
+    }
+
+    var named = readPlayerName(payload && payload.teamName);
+    if (named.refusal) {
+      reply(refusal(named.refusal));
+      return false;
+    }
+    var readyWanted = true;
+    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
+      readyWanted = !!payload.ready;
+    }
+
+    if (isRoomPublic(room) && !session.authenticated) {
+      reply(refusal("sign_in_required"));
+      return false;
+    }
+
+    if (holdsHostSeat(room, session)) {
+      reply(refusal("same_account"));
+      return false;
+    }
+
+    leaveOtherRooms(socket, identityId, room);
+    delistRoom(room);
+
+    guest.name = named.name;
+    guest.userId = toInt(session.uid, 0, 0);
+    if (!room.guestJoinedAt) {
+      room.guestJoinedAt = Date.now();
+    }
+    guest.ready = readyWanted;
+    guest.voiceEnabled = false;
+
+    attachSocketToRoomSide(socket, room, "guest", identityId);
+    renewWait(room);
+    updateWaitingStatus(room);
+    room.lastActivityAt = Date.now();
+    persistRoomSnapshot(room).catch(function (err) {
+      logServerError(scope, err);
+    });
+    emitRoomState(room);
+    emitVoicePresence(room);
+    if (shouldEmitGuestJoined) {
+      emitRoomEvent(room.code, "room:guest:joined", {
+        code: room.code,
+        guestName: guest.name,
+        joinedAt: Date.now(),
+      });
+    }
+    return true;
+  }
+
   on(socket, "room:join", function (payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
     if (hitRateLimit(socket, "room:join", reply)) return;
     var code = sanitizeRoomCode(payload && payload.code);
-    var named = readPlayerName(payload && payload.teamName);
-    if (named.refusal) {
-      reply(refusal(named.refusal));
-      return;
-    }
-
     if (!code || code.length !== 6) {
       reply(refusal("room_code_invalid"));
       return;
@@ -5795,83 +5860,12 @@ io.on("connection", function (socket) {
       return;
     }
 
-    if (kickedFrom(room, session, identityId)) {
-      reply(refusal("kicked"));
-      return;
-    }
-
-    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
-    if (blocked) {
-      reply(blocked);
-      return;
-    }
-
-    var guest = room.players.guest;
-    var shouldEmitGuestJoined =
-      !guest.identityId || guest.identityId !== identityId;
-    if (
-      (room.status === "active" || room.status === "paused") &&
-      guest.identityId &&
-      (guest.identityId !== identityId || guest.left)
-    ) {
-      reply(refusal("match_in_progress"));
-      return;
-    }
-
-    if (guest.identityId && guest.identityId !== identityId) {
-      reply(refusal("room_full"));
-      return;
-    }
-
-    if (isRoomPublic(room) && !session.authenticated) {
-      reply(refusal("sign_in_required"));
-      return;
-    }
-
-    if (holdsHostSeat(room, session)) {
-      reply(refusal("same_account"));
-      return;
-    }
-
-    // Before the ack: the window in which two clients both see a room that is
-    // already filled closes at the earliest point the join is certain.
-    leaveOtherRooms(socket, identityId, room);
-    delistRoom(room);
-
-    guest.name = named.name;
-    guest.userId = toInt(session.uid, 0, 0);
-    if (!room.guestJoinedAt) {
-      room.guestJoinedAt = Date.now();
-    }
-    var readyWanted = true;
-    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
-      readyWanted = !!payload.ready;
-    }
-    guest.ready = readyWanted;
-    guest.voiceEnabled = false;
-
-    attachSocketToRoomSide(socket, room, "guest", identityId);
-    renewWait(room);
-    updateWaitingStatus(room);
-    room.lastActivityAt = Date.now();
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-joined", err);
-    });
-    emitRoomState(room);
-    emitVoicePresence(room);
-    if (shouldEmitGuestJoined) {
-      emitRoomEvent(room.code, "room:guest:joined", {
-        code: room.code,
-        guestName: guest.name,
-        joinedAt: Date.now(),
-      });
-    }
-
+    if (!sitDown(room, payload, "persist-room-joined", reply)) return;
     reply({
       ok: true,
       code: room.code,
       youSide: "guest",
-      state: makeState(room),
+      state: makeState(room, false, "guest"),
     });
   });
 
@@ -5897,86 +5891,14 @@ io.on("connection", function (socket) {
       return;
     }
 
-    if (kickedFrom(room, session, identityId)) {
-      reply(refusal("kicked"));
-      return;
-    }
-    var blocked = blockedByOwnRoom(socket, identityId, room, payload);
-    if (blocked) {
-      reply(blocked);
-      return;
-    }
-
-    var guest = room.players.guest;
-    var shouldEmitGuestJoined =
-      !guest.identityId || guest.identityId !== identityId;
-    if (
-      (room.status === "active" || room.status === "paused") &&
-      guest.identityId &&
-      (guest.identityId !== identityId || guest.left)
-    ) {
-      reply(refusal("match_in_progress"));
-      return;
-    }
-    if (guest.identityId && guest.identityId !== identityId) {
-      reply(refusal("room_full"));
-      return;
-    }
-
-    var named = readPlayerName(payload && payload.teamName);
-    if (named.refusal) {
-      reply(refusal(named.refusal));
-      return;
-    }
-    var readyWanted = true;
-    if (payload && Object.prototype.hasOwnProperty.call(payload, "ready")) {
-      readyWanted = !!payload.ready;
-    }
-
-    if (isRoomPublic(room) && !session.authenticated) {
-      reply(refusal("sign_in_required"));
-      return;
-    }
-
-    if (holdsHostSeat(room, session)) {
-      reply(refusal("same_account"));
-      return;
-    }
-
-    leaveOtherRooms(socket, identityId, room);
-    delistRoom(room);
-
-    guest.name = named.name;
-    guest.userId = toInt(session.uid, 0, 0);
-    if (!room.guestJoinedAt) {
-      room.guestJoinedAt = Date.now();
-    }
-    guest.ready = readyWanted;
-    guest.voiceEnabled = false;
-
-    attachSocketToRoomSide(socket, room, "guest", identityId);
-    renewWait(room);
-    updateWaitingStatus(room);
-    room.lastActivityAt = Date.now();
-    persistRoomSnapshot(room).catch(function (err) {
-      logServerError("persist-room-invite-joined", err);
-    });
-    emitRoomState(room);
-    emitVoicePresence(room);
-    if (shouldEmitGuestJoined) {
-      emitRoomEvent(room.code, "room:guest:joined", {
-        code: room.code,
-        guestName: guest.name,
-        joinedAt: Date.now(),
-      });
-    }
+    if (!sitDown(room, payload, "persist-room-invite-joined", reply)) return;
     markInviteTokenUsed(token, identityId);
 
     reply({
       ok: true,
       code: room.code,
       youSide: "guest",
-      state: makeState(room),
+      state: makeState(room, false, "guest"),
     });
   });
 
@@ -5998,34 +5920,6 @@ io.on("connection", function (socket) {
       state: makeState(info.room, info.side === "spectator", info.side),
       serverNow: Date.now(),
     });
-  });
-
-  on(socket, "room:ready", function (payload, ack) {
-    var reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket, "room:ready", reply)) return;
-    var info = ensureSocketInRoom(socket, "guest");
-
-    if (!info) {
-      reply(refusal("not_in_room"));
-      return;
-    }
-
-    var room = info.room;
-    if (
-      room.status === "active" ||
-      room.status === "paused" ||
-      room.status === "finished"
-    ) {
-      reply(refusal(room.status === "finished" ? "room_finished" : "match_in_progress"));
-      return;
-    }
-
-    room.players.guest.ready = !!(payload && payload.ready);
-    updateWaitingStatus(room);
-    delistRoom(room);
-    emitRoomState(room);
-
-    reply({ ok: true, state: makeState(room) });
   });
 
   on(socket, "room:kick", function (_payload, ack) {
@@ -6135,7 +6029,7 @@ io.on("connection", function (socket) {
       persistRoomSnapshot(room).catch(function (err) {
         logServerError("persist-room-started", err);
       });
-      reply({ ok: true, state: makeState(room) });
+      reply({ ok: true, state: makeState(room, false, "host") });
     });
   });
   function onRematch(event, act) {
@@ -6172,7 +6066,7 @@ io.on("connection", function (socket) {
     if (!room.rematch) {
       offerRematch(room, side, reply);
     } else if (room.rematch.offeredBy === side) {
-      reply({ ok: true, state: makeState(room) });
+      reply({ ok: true, state: makeState(room, false, side) });
     } else {
       startRematch(room, side, reply);
     }
@@ -6375,6 +6269,7 @@ io.on("connection", function (socket) {
     }
 
     if (player.nextAt && now < player.nextAt) {
+      player.tooEarly += 1;
       reply(refusal("answer_too_early", { nextAt: player.nextAt }));
       return;
     }
@@ -6508,62 +6403,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  on(socket, "room:close", async function (_payload, ack) {
-    var reply = typeof ack === "function" ? ack : function () {};
-    if (hitRateLimit(socket, "room:close", reply)) return;
-    var info = ensureSocketInRoom(socket);
-    if (!info) {
-      reply({ ok: true });
-      return;
-    }
-
-    var room = info.room;
-    if (room.status !== "finished") {
-      reply(refusal("match_not_finished"));
-      return;
-    }
-
-    delistRoom(room);
-
-    var side = info.side;
-    var identityId = info.presence ? info.presence.identityId : "";
-    detachSocketPresence(socket.id);
-    if (side === "spectator") {
-      removeRoomSpectator(room, socket.id);
-      try {
-        socket.leave(room.code);
-      } catch (_) {
-        // ignore
-      }
-      emitRoomState(room);
-      reply({ ok: true });
-      return;
-    }
-
-    clearIdentityPresenceLink(identityId, room.code, side);
-    try {
-      socket.leave(room.code);
-    } catch (_) {
-      // ignore
-    }
-
-    var player = room.players[side];
-    if (player) {
-      player.connected = false;
-      player.socketId = "";
-      player.disconnectedAt = Date.now();
-      player.ready = false;
-      player.voiceEnabled = false;
-      player.left = true;
-    }
-
-    closeRematch(room, "left", side);
-    emitRoomState(room);
-    emitVoicePresence(room);
-    reply({ ok: true });
-  });
-
-  on(socket, "disconnect", function () {
+  on(socket, "disconnect", function (reason) {
     clearSocketEventRate(socket.id);
     removeNotificationSubscription(socket.id);
     removeSupportSubscription(socket.id);
@@ -6587,7 +6427,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    loseSeatSocket(room, side, presence.identityId);
+    loseSeatSocket(room, side, presence.identityId, reason);
   });
 });
 
