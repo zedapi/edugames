@@ -1847,6 +1847,7 @@ return [
             'already_refunded' => 'Qaytariladigan qolgan summa nolga teng.',
             'refund_carried_into_upgrade' => 'Bu to\'lovning qolgan qismi yuqoriroq tarifga o\'tkazilgan, shuning uchun uni alohida qaytarib bo\'lmaydi. Yangi tarif to\'lovi qaytarilsa, faqat yangi tarif uchun to\'langan summa qaytadi, akkaunt bepul tarifga o\'tadi va akkauntning yagona qaytarish imkoniyati ishlatiladi.',
             'refund_allowance_spent' => 'Bu hisob umr davomidagi yagona pul qaytarish huquqini boshqa to\'lovda ishlatib bo\'lgan.',
+            'refund_allowance_spent_school' => "Bu maktab o'zining yagona pul qaytarish huquqini boshqa to'lovda ishlatib bo'lgan.",
             'refund_exceeds_payment' => 'So\'ralgan pul qaytarish summasi qolgan to\'langan summadan oshib ketdi.',
             'partial_refunds_not_supported' => 'Tizimda faqat to\'liq pul qaytarish qo\'llab-quvvatlanadi.',
             'refund_orphan_ambiguous' => 'Bu to\'lovda bittadan ortiq bog\'lanmagan kutilayotgan qaytarish bor. So\'rovni tasdiqlashdan oldin ularni hal qiling.',

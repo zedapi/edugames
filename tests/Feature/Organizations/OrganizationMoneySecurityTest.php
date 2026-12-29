@@ -15,11 +15,15 @@ use App\Models\OrganizationLicenceEntry;
 use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\PaymentProvider;
+use App\Models\RefundRequest;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\RefundRules;
+use App\Services\Billing\RefundService;
 use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\ReceivedMoney;
 use App\Services\Organizations\SeatCapacityService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -28,8 +32,13 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
@@ -70,6 +79,41 @@ function securityHeld(): OrganizationLicenceEntry
     app(CheckoutService::class)->confirmPaid($intent, 'ext-held', []);
 
     return $licence->entries()->awaitingDecision()->sole();
+}
+
+function securityPaid(?Organization $school = null): Payment
+{
+    $intent = securityOrder($school);
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-'.$intent->getKey(), []);
+
+    return $intent->payment->fresh();
+}
+
+function securityAddedSeat(Organization $school): Payment
+{
+    $licence = $school->latestLicence();
+    $plan = OrganizationTestSupport::teamPlan();
+    $intent = app(CheckoutService::class)->createOrganizationIntent($school->owner, $licence, $plan, app(OrganizationLicenceService::class)->seatsQuote($licence, $plan, 1), 'click')['intent'];
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-'.$intent->getKey(), []);
+    expect($intent->payment->licenceEntries()->whereNotNull('applied_at')->exists())->toBeTrue();
+
+    return $intent->payment->fresh();
+}
+
+function securityRefund(Payment $payment): Payment
+{
+    $refunds = app(RefundService::class);
+    $refunds->settleManually($refunds->refund($payment, 'The school asked for it'), 'BACK-'.$payment->getKey());
+
+    return $payment->fresh();
+}
+
+function securityPersonal(User $payer): Payment
+{
+    return Payment::query()->create([
+        'public_id' => 'PAY-20261229-'.Str::upper(Str::random(8)), 'user_id' => $payer->getKey(), 'amount_minor' => 100_000, 'currency' => 'UZS', 'status' => 'paid', 'paid_at' => now(),
+        'provider_id' => PaymentProvider::query()->where('code', 'click')->value('id'),
+    ]);
 }
 
 function securityReviews(OrganizationLicenceEntry $entry)
@@ -126,7 +170,7 @@ it('keeps a personal Paynet payment on the way of a refund request', function ()
     Livewire::test(ListPayments::class)
         ->assertTableActionDisabled('refund', $payment)
         ->assertTableActionHidden('settle_licence_refund', $payment);
-    expect(fn () => app(App\Services\Billing\RefundService::class)->refund($payment, 'refund'))->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn () => app(RefundService::class)->refund($payment, 'refund'))->toThrow(ValidationException::class);
 });
 
 it('leaves a row to decide on when the settlement breaks whole', function (int $failures): void {
@@ -262,3 +306,160 @@ it('writes who suspended and who activated a school', function (string $way): vo
         ->toBe([['active', 'suspended', $school->getKey()], ['suspended', 'active', $school->getKey()]])
         ->and($school->fresh()->status)->toBe('active');
 })->with(['button', 'form']);
+
+it('returns the money of a school once, whoever pays', function (string $second): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    $first = securityPaid($school);
+    $head = User::factory()->create();
+
+    $later = match ($second) {
+        'the same head' => securityAddedSeat($school),
+        'another head' => (function () use ($school, $head): Payment {
+            $school->forceFill(['owner_user_id' => $head->getKey()])->save();
+            OrganizationTestSupport::member($school, $head, ['role' => OrganizationRole::Owner->value]);
+
+            return securityAddedSeat($school->fresh());
+        })(),
+        'entered by hand' => (function () use ($school): Payment {
+            app(OrganizationLicenceService::class)->grantByAdmin($school, OrganizationTestSupport::teamPlan(), 6, 12, securityStaff(), 'hand', ReceivedMoney::entered(1000, 'cash', now()->toDateString(), null));
+
+            return Payment::query()->latest('id')->firstOrFail();
+        })(),
+    };
+
+    expect(securityRefund($first)->status->value)->toBe('refunded')
+        ->and($later->organization_subscription_id)->not->toBeNull()
+        ->and(fn () => app(RefundService::class)->refund($later, 'once more'))
+        ->toThrow(ValidationException::class, __('admin.payments.errors.refund_allowance_spent_school'));
+
+    expect($later->fresh()->status->value)->toBe('paid')
+        ->and($later->transactions()->where('type', 'refund')->count())->toBe(0);
+})->with(['the same head', 'another head', 'entered by hand']);
+
+it('leaves another school of the same head its own refund', function (): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    $other = OrganizationTestSupport::organization($school->owner);
+
+    securityRefund(securityPaid($school));
+
+    expect(securityRefund(securityPaid($other))->status->value)->toBe('refunded');
+});
+
+it('keeps the refund of a school and the personal one of its head apart', function (bool $schoolFirst): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    $payments = [securityPersonal($school->owner), securityPaid($school)];
+
+    foreach ($schoolFirst ? array_reverse($payments) : $payments as $payment) {
+        expect(securityRefund($payment)->status->value)->toBe('refunded');
+    }
+
+    expect(RefundRules::allowanceIsSpent(securityPersonal($school->owner)))->toBeTrue()
+        ->and(RefundRules::allowanceIsSpent(securityPaid($school)))->toBeTrue();
+})->with(['the school first' => true, 'the head first' => false]);
+
+it('settles the refund of a school while its head has a personal request open', function (): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    $payment = securityPaid($school);
+    RefundRequest::query()->create([
+        'payment_id' => securityPersonal($school->owner)->getKey(), 'user_id' => $school->owner->getKey(), 'status' => RefundRequest::STATUS_PENDING,
+        'reason' => 'my own plan', 'requested_at' => now(),
+    ]);
+
+    expect(securityRefund($payment)->status->value)->toBe('refunded');
+});
+
+it('returns money that gave the school nothing at any time, and spends nothing by it', function (string $case): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    $spent = $case !== 'held, before the one refund';
+    $first = securityPaid($school);
+    $spent && securityRefund($first);
+
+    $intent = securityOrder($school);
+    $broken = $case === 'no row written';
+    OrganizationLicenceEntry::creating(function () use (&$broken): void {
+        $broken && throw new RuntimeException('broken row');
+    });
+    $broken || $school->forceFill(['status' => 'suspended'])->save();
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-nothing', []);
+    $broken = false;
+    $nothing = $intent->payment->fresh();
+
+    expect($nothing->licenceEntries()->count())->toBe($case === 'no row written' ? 0 : 1)
+        ->and(securityRefund($nothing)->status->value)->toBe('refunded');
+
+    $school->forceFill(['status' => 'active'])->save();
+    $spent || expect(securityRefund($first)->status->value)->toBe('refunded');
+})->with(['held, after the one refund', 'held, before the one refund', 'no row written']);
+
+it('counts a held payment as a purchase once our staff have applied it', function (): void {
+    $staff = securityStaff();
+    $entry = securityHeld();
+    $entry->licence->forceFill(['seats_used' => 0])->save();
+    app(OrganizationLicenceService::class)->decide($entry, $staff, true);
+    $school = $entry->licence->organization;
+    $second = securityAddedSeat($school);
+
+    securityRefund($second);
+
+    expect(fn () => securityRefund($entry->payment->fresh()))->toThrow(ValidationException::class, __('admin.payments.errors.refund_allowance_spent_school'));
+});
+
+it('settles only the earlier of two refunds a school has open, and tells the later one why', function (): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    [$early, $late] = array_map(fn (Payment $payment) => $payment->transactions()->create([
+        'provider_id' => $payment->provider_id, 'type' => 'refund', 'idempotency_key' => 'open-'.$payment->getKey(), 'status' => 'pending_manual_review',
+        'amount_minor' => $payment->amount_minor, 'payload' => ['gateway' => ['review_reason' => 'provider_not_supported']],
+    ]), [securityPaid($school), securityAddedSeat($school)]);
+    $refunds = app(RefundService::class);
+
+    foreach (['retryPending' => [$late], 'settleManually' => [$late, 'BACK-2']] as $way => $arguments) {
+        expect(fn () => $refunds->{$way}(...$arguments))->toThrow(ValidationException::class, __('admin.payments.errors.refund_allowance_spent_school'));
+    }
+
+    expect($refunds->settleManually($early, 'BACK-1')->status)->toBe('refunded')
+        ->and($late->fresh()->status)->toBe('pending_manual_review');
+});
+
+it('records what the provider returned although the one refund is spent', function (): void {
+    securityStaff();
+    $school = OrganizationTestSupport::organization();
+    [$first, $second] = [securityPaid($school), securityAddedSeat($school)];
+    securityRefund($first);
+
+    app(RefundService::class)->recordProviderInitiatedRefund($second, (int) $second->amount_minor, 'away-1', 'refund', 'away-1');
+
+    expect($second->fresh()->status->value)->toBe('refunded')
+        ->and($second->licenceEntries()->pluck('status')->unique()->all())->toBe([OrganizationLicenceEntry::STATUS_REVERSED]);
+});
+
+it('reads nothing before the school is locked, so a claim committed meanwhile is seen', function (string $way): void {
+    securityStaff();
+    $payment = securityPaid();
+    $refunds = app(RefundService::class);
+    $refund = $way === 'refund' ? null : $refunds->refund($payment, 'refund')->fresh();
+    $statements = [];
+    $before = null;
+    Event::listen(TransactionBeginning::class, function () use (&$statements): void {
+        $statements = [];
+    });
+    DB::listen(function ($query) use (&$statements, &$before): void {
+        if ($before === null && str_starts_with($query->sql, 'select * from "organizations"')) {
+            $before = $statements;
+        }
+        $statements[] = preg_replace('/^.*? from "(\w+)".*$/s', '$1', $query->sql);
+    });
+
+    match ($way) {
+        'refund' => $refunds->refund($payment->fresh(), 'refund'),
+        'try again' => $refunds->retryPending($refund),
+        'by hand' => $refunds->settleManually($refund, 'BACK-1'),
+    };
+
+    expect($before)->toBe(['payments', 'payment_transactions']);
+})->with(['refund', 'try again', 'by hand']);

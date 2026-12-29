@@ -1847,6 +1847,7 @@ return [
             'already_refunded' => 'The remaining refundable amount is zero.',
             'refund_carried_into_upgrade' => 'The unused value of this payment was moved into a higher plan, so it cannot be refunded on its own. Refunding the upgrade payment returns only the amount paid for the new plan, moves the account to the free plan and uses the one refund an account has.',
             'refund_allowance_spent' => 'This account has already used its one lifetime refund on another payment.',
+            'refund_allowance_spent_school' => 'This school has already used its one refund on another payment.',
             'refund_exceeds_payment' => 'The requested refund exceeds the remaining paid amount.',
             'partial_refunds_not_supported' => 'Only full refunds are supported in this system.',
             'refund_orphan_ambiguous' => 'This payment has more than one unlinked pending refund. Resolve them before approving the request.',

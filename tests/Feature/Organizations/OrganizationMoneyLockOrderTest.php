@@ -291,9 +291,9 @@ it('takes the locks of a money act in the one order', function (string $act, str
 })->with([
     ['buy on the page', 'school licence'],
     ['buy as a first school', 'users school members licence'],
-    ['try a held refund again', 'payment refund users, then payment refund, then users subscriptions'],
-    ['confirm a refund at the provider', 'payment refund users, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
-    ['give up a held refund', 'payment refund users'],
+    ['try a held refund again', 'payment refund school, then payment refund, then users subscriptions'],
+    ['confirm a refund at the provider', 'payment refund school, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
+    ['give up a held refund', 'payment refund school'],
     ['plan the next number', 'school licence'],
     ['pay a year ahead', 'payment order school licence rows invitations members subscriptions'],
     ['pay after the end', 'payment order school licence rows invitations members users subscriptions'],
@@ -312,7 +312,7 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['return the next year', 'school licence rows invitations members users subscriptions'],
     ['return the running year', 'school licence rows invitations members users subscriptions'],
     ['refund at the provider', 'payment refund school licence rows invitations members users subscriptions'],
-    ['refund in the panel', 'payment refund users, then payment refund, then users subscriptions, then payment refund users, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
+    ['refund in the panel', 'payment refund school, then payment refund, then users subscriptions, then payment refund school, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
     ['apply a held payment', 'payment school licence rows invitations members subscriptions'],
     ['close a held payment', 'payment school licence rows'],
 ]);
