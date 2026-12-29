@@ -385,6 +385,28 @@ for (const role of ['host', 'player']) {
     }
 }
 
+test('host 390x844: a held Enter on the mixed tile changes the ground once', async ({ page }) => {
+    const live = await enter(page, 'host', 'meadow', { size: [390, 844] });
+    await page.locator('[data-oq-settings]:visible').click();
+    const mix = page.locator(`#oqSettingsModal ${ROW} [data-game-bg-value="mix"]`);
+    await expect(mix).toBeVisible();
+    await page.evaluate(() => {
+        window.__grounds = 0;
+        new MutationObserver((records) => { window.__grounds += records.length; })
+            .observe(document.documentElement, { attributeFilter: ['data-game-bg'] });
+    });
+    await mix.focus();
+
+    for (let repeat = 0; repeat < 4; repeat += 1) {
+        await page.keyboard.down('Enter');
+    }
+
+    await page.keyboard.up('Enter');
+
+    expect(await page.evaluate(() => window.__grounds)).toBe(1);
+    live.close();
+});
+
 test('host 320x568: no German ground is cut', async ({ page }) => {
     const live = await enter(page, 'host', 'meadow', { size: [320, 568], locale: 'de' });
     await page.locator('[data-oq-settings]:visible').click();

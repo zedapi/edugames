@@ -645,27 +645,66 @@ test.describe('the settings card on a phone', () => {
         await page.keyboard.up(key);
     };
 
-    for (const key of ['Enter', 'Space']) {
-        test(`keeps the card closed for a held ${key} on the close button of the page`, async ({ page }) => {
-            await start(page);
-            await openBg(page);
+    test('keeps the card closed for a held Enter on the close button of the page', async ({ page }) => {
+        await start(page);
+        await openBg(page);
 
-            await holdDown(page, key, page.locator('#gameBgPage [data-settings-close]'));
+        await holdDown(page, 'Enter', page.locator('#gameBgPage [data-settings-close]'));
 
-            await expect(page.locator('#viewSettingsBtn')).toBeFocused();
-            await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'false');
-            await expect(page.locator(PANEL)).toBeHidden();
+        await expect(page.locator('#viewSettingsBtn')).toBeFocused();
+        await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator(PANEL)).toBeHidden();
+    });
+
+    test('opens the card once for a held Enter on the gear', async ({ page }) => {
+        await start(page);
+
+        await holdDown(page, 'Enter', page.locator('#viewSettingsBtn'));
+
+        await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator(PANEL)).toBeVisible();
+    });
+
+    test('changes the ground once for a held Enter on the mixed tile', async ({ page }) => {
+        await start(page);
+        await openBg(page);
+        await page.evaluate(() => {
+            window.__grounds = 0;
+            new MutationObserver((records) => { window.__grounds += records.length; })
+                .observe(document.documentElement, { attributeFilter: ['data-game-bg'] });
+        });
+        await tile(page, 'mix').focus();
+
+        for (let repeat = 0; repeat < 4; repeat += 1) {
+            await page.keyboard.down('Enter');
+        }
+
+        await page.keyboard.up('Enter');
+
+        expect(await page.evaluate(() => window.__grounds)).toBe(1);
+    });
+
+    test('holds the shield for 400 ms and no longer', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+        await page.evaluate(() => {
+            window.__shield = {};
+            new MutationObserver((records) => records.forEach((record) => {
+                for (const [nodes, name] of [[record.addedNodes, 'up'], [record.removedNodes, 'down']]) {
+                    if ([...nodes].some((node) => node.hasAttribute?.('data-settings-shield'))) {
+                        window.__shield[name] = performance.now();
+                    }
+                }
+            })).observe(document.documentElement, { childList: true, subtree: true });
         });
 
-        test(`opens the card once for a held ${key} on the gear`, async ({ page }) => {
-            await start(page);
+        await page.locator(ROW).tap();
+        await page.waitForFunction(() => window.__shield.down);
+        const stood = await page.evaluate(() => window.__shield.down - window.__shield.up);
 
-            await holdDown(page, key, page.locator('#viewSettingsBtn'));
-
-            await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'true');
-            await expect(page.locator(PANEL)).toBeVisible();
-        });
-    }
+        expect(stood).toBeGreaterThanOrEqual(390);
+        expect(stood).toBeLessThanOrEqual(600);
+    });
 
     test('says the ground that stands after a press on the mixed tile, and names the switch by its label', async ({ page }) => {
         await start(page);

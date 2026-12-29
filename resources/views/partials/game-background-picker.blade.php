@@ -337,6 +337,10 @@
         });
 
         root.addEventListener('keydown', function (event) {
+            if (event.repeat && event.key === 'Enter') {
+                event.preventDefault();
+            }
+
             if (/^(Arrow(Up|Down|Left|Right)|[adAD0-9]| |Enter)$/.test(event.key) || /^(Key[AD]|Digit\d|Numpad\d)$/.test(event.code)) {
                 event.stopPropagation();
             }
