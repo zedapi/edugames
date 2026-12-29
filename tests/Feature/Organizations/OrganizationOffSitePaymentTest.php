@@ -469,7 +469,7 @@ it('records who entered what in our log and a plain line in the log of the schoo
 function offsiteLiveSchool(array $licence = [], array $payment = []): array
 {
     $staff = offsiteStaff();
-    $began = Carbon::parse('2026-12-27 18:58:59');
+    $began = Carbon::parse('2026-12-27 16:20:30');
     OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 3, ['status' => 'expired', 'current_period_ends_at' => $began]);
     $school = OrganizationTestSupport::organization();
     $live = OrganizationTestSupport::licence($school, 6, $licence + [
@@ -491,8 +491,8 @@ function offsiteEarlierPayment(OrganizationSubscription $licence, array $attribu
 {
     $rail = PaymentProvider::query()->firstOrCreate(['code' => 'bank_transfer'], ['name' => 'Bank Transfer', 'is_active' => false]);
     $payment = (new Payment)->forceFill($attributes + [
-        'id' => 954,
-        'public_id' => 'PAY-20261227-00000954',
+        'id' => 777,
+        'public_id' => 'PAY-20261227-00000777',
         'user_id' => $licence->organization->owner_user_id,
         'plan_id' => $licence->plan_id,
         'organization_subscription_id' => $licence->getKey(),
@@ -503,8 +503,8 @@ function offsiteEarlierPayment(OrganizationSubscription $licence, array $attribu
         'provider_id' => $rail->getKey(),
         'external_transaction_id' => 'organization-grant:licence-2|2026-12-27',
         'note' => 'organization-grant:licence:2',
-        'paid_at' => '2026-12-27 18:58:59',
-        'created_at' => '2026-12-27 18:58:59',
+        'paid_at' => '2026-12-27 16:20:30',
+        'created_at' => '2026-12-27 16:20:30',
     ]);
     $payment->save();
 
@@ -521,19 +521,19 @@ it('shows the earlier payment of the live school and writes it on its row', func
     $this->artisan('organizations:record-licence-entries')
         ->expectsTable(
             ['licence', 'organization', 'grant', 'seats', 'months', 'starts_at', 'ends_at', 'payment'],
-            [['2', (string) $school->getKey(), 'yes', '6', '12', '2026-12-27 18:58:59', '2027-12-27 18:58:59', '954']],
+            [['2', (string) $school->getKey(), 'yes', '6', '12', '2026-12-27 16:20:30', '2027-12-27 16:20:30', '777']],
         )
         ->doesntExpectOutputToContain('not attached')
         ->assertSuccessful();
     expect(OrganizationLicenceEntry::query()->count())->toBe(0);
 
     $this->artisan('organizations:record-licence-entries', ['--write' => true])
-        ->expectsOutputToContain('954')
+        ->expectsOutputToContain('777')
         ->doesntExpectOutputToContain('not attached')
         ->assertSuccessful();
     $entry = OrganizationLicenceEntry::query()->sole();
 
-    expect($entry->payment_id)->toBe(954)
+    expect($entry->payment_id)->toBe(777)
         ->and($licence->fresh()->getAttributes())->toBe($before)
         ->and($licences->entriesWithoutPayment($school))->toBeEmpty()
         ->and($licences->enterPaymentFor($school, $entry->getKey(), offsiteMoney(day: '2026-12-27'), $staff))->toBeNull()
@@ -547,8 +547,8 @@ it('writes the earlier payment on the first row when the next year is given', fu
     offsiteGrant($school, $staff, money: offsiteMoney(1_000_000));
     [$first, $next] = OrganizationLicenceEntry::query()->orderBy('starts_at')->get()->all();
 
-    expect($first->payment_id)->toBe(954)
-        ->and($next->payment_id)->not->toBeNull()->not->toBe(954)
+    expect($first->payment_id)->toBe(777)
+        ->and($next->payment_id)->not->toBeNull()->not->toBe(777)
         ->and(Payment::query()->count())->toBe(2);
 });
 
@@ -599,7 +599,7 @@ it('treats the earlier payment as entered by hand in every reader', function ():
     $mailer = Mockery::mock(PaymentReceiptMailService::class);
     $mailer->shouldNotReceive('send');
     app()->instance(PaymentReceiptMailService::class, $mailer);
-    dispatch_sync(new SendPaymentReceiptEmailJob(954));
+    dispatch_sync(new SendPaymentReceiptEmailJob(777));
 
     expect(PaymentReceipt::query()->count())->toBe(0);
 });
@@ -620,7 +620,7 @@ it('takes back the row of the earlier payment with its refund, written before or
     $entry = OrganizationLicenceEntry::query()->sole();
 
     expect($payment->fresh()->status->value)->toBe('refunded')
-        ->and($entry->payment_id)->toBe(954)
+        ->and($entry->payment_id)->toBe(777)
         ->and($entry->status)->toBe(OrganizationLicenceEntry::STATUS_REVERSED)
         ->and($licence->fresh()->isUsable())->toBeFalse();
 })->with(['written' => true, 'not written' => false]);
