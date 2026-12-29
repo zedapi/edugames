@@ -186,7 +186,18 @@ it('counts added seats once, down to a whole soum', function (string $today, str
 })->with([
     'two seats' => ['2026-12-29 10:00:00', '2026-12-27 10:00:00', '2027-12-27 10:00:00', 2, 363, 365, 395_819],
     'one seat in a leap year' => ['2028-10-05 00:00:00', '2028-01-01 00:00:00', '2029-01-01 00:00:00', 1, 88, 366, 47_846],
+    'one seat on the first day of a month' => ['2026-12-29 10:00:00', '2026-12-29 10:00:00', '2027-01-29 10:00:00', 1, 31, 365, 16_901],
+    'one seat on the first day of two years' => ['2026-12-29 10:00:00', '2026-12-29 10:00:00', '2028-12-29 10:00:00', 1, 731, 365, 398_545],
 ]);
+
+it('charges a seat added to a month given by our staff for that month alone', function (): void {
+    $organization = OrganizationTestSupport::organization();
+    $plan = OrganizationTestSupport::teamPlan();
+    $licences = app(OrganizationLicenceService::class);
+    $licence = $licences->grantByAdmin($organization, $plan, 6, 1, teamStaff());
+
+    expect($licences->seatsQuote($licence, $plan, 1)['total_gross_minor'])->toBe(16_901 * 100);
+});
 
 it('takes the money for added seats with an uneven number of days through Click', function (): void {
     $organization = OrganizationTestSupport::organization();

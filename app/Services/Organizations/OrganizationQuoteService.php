@@ -83,8 +83,8 @@ class OrganizationQuoteService
      * the added seats for the remainder of the period; existing seats keep their
      * snapshot until renewal, and no retroactive credit is issued. When the next period
      * is already paid with more seats, the added seats it covers are charged only until
-     * it begins. Every payment method can carry a whole so'm, so the sum is rounded
-     * once, down to that.
+     * it begins. The divisor is one plan period whatever the term's own length. Every
+     * payment method can carry a whole so'm, so the sum is rounded once, down to that.
      *
      * @return array<string, mixed>
      */
@@ -113,7 +113,7 @@ class OrganizationQuoteService
         $now = now();
         $spanDays = max(1, (int) ceil(max(1, $periodEndsAt->getTimestamp() - $periodStartsAt->getTimestamp()) / 86400));
         $planPeriodEndsAt = $periodStartsAt->copy()->addMonthsNoOverflow(max(1, (int) $plan->duration_months));
-        $periodDays = max(1, (int) ceil(max(1, min($periodEndsAt->getTimestamp(), $planPeriodEndsAt->getTimestamp()) - $periodStartsAt->getTimestamp()) / 86400));
+        $periodDays = max(1, (int) ceil(max(1, $planPeriodEndsAt->getTimestamp() - $periodStartsAt->getTimestamp()) / 86400));
         $daysUntil = static fn (\Illuminate\Support\Carbon $end): int => min(
             $spanDays,
             max(1, (int) ceil(max(0, $end->getTimestamp() - $now->getTimestamp()) / 86400)),
