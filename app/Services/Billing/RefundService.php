@@ -854,9 +854,19 @@ class RefundService
         return $sum % 10 === 0;
     }
 
+    /**
+     * A school's payment never gets a refund request, so its old Paynet order would have no
+     * way back at all.
+     */
+    private static function needsApprovedRequest(?Payment $payment): bool
+    {
+        return strtolower(trim((string) $payment?->provider?->code)) === 'paynet'
+            && $payment?->organization_subscription_id === null;
+    }
+
     private function assertPaynetSupportApproval(Payment $payment, ?RefundRequest $request): void
     {
-        if (strtolower(trim((string) $payment->provider?->code)) !== 'paynet') {
+        if (! self::needsApprovedRequest($payment)) {
             return;
         }
 
@@ -878,9 +888,7 @@ class RefundService
 
     private function assertPaynetRetryApproval(PaymentTransaction $refund): void
     {
-        $providerCode = strtolower(trim((string) $refund->payment?->provider?->code));
-
-        if ($providerCode !== 'paynet') {
+        if (! self::needsApprovedRequest($refund->payment)) {
             return;
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Organizations;
 
+use App\Services\Organizations\OrganizationService;
 use Illuminate\Validation\ValidationException;
 use Filament\Schemas\Components\Section;
 use Filament\Forms\Components\DatePicker;
@@ -201,6 +202,7 @@ class OrganizationResource extends Resource
                 ...self::receivedMoneyFields(fn (Get $get): ?int => self::grantPrice($get)),
             ])
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
+            ->visible(fn (Organization $record): bool => ! $record->isClosed())
             ->action(function (Organization $record, array $data, Action $action): void {
                 $admin = Auth::user();
                 $plan = Plan::query()->find($data['plan_id']);
@@ -447,12 +449,10 @@ class OrganizationResource extends Resource
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
             ->visible(fn (Organization $record): bool => ! $record->isClosed())
             ->action(function (Organization $record): void {
-                $changed = Organization::query()
-                    ->whereKey($record->getKey())
-                    ->where('status', $record->isSuspended() ? 'suspended' : 'active')
-                    ->update(['status' => $record->isSuspended() ? 'active' : 'suspended']);
+                $admin = Auth::user();
+                [$from, $to] = $record->isSuspended() ? ['suspended', 'active'] : ['active', 'suspended'];
 
-                if ($changed === 0) {
+                if (! $admin instanceof User || ! app(OrganizationService::class)->changeStatus($record, $from, $to, $admin)) {
                     return;
                 }
 

@@ -101,7 +101,9 @@ it('keeps the deferred renewal notice through a later grant until our staff deci
         ->assertOk()
         ->assertSee(__('organization.console.renewal_awaiting_review', [], 'uz'));
 
-    app(OrganizationLicenceService::class)->decide($licence->entries()->awaitingDecision()->sole(), $staff->fresh(), false);
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $held->payment->forceFill(['status' => 'refunded'])->save();
+    app(OrganizationLicenceService::class)->decide($held, $staff->fresh(), false);
 
     $this->actingAs($owner)
         ->get('/uz/dashboard/organization')

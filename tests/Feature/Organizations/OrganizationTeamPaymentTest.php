@@ -405,6 +405,7 @@ it('lets our staff end a payment under check from the panel', function (string $
     $staff = teamStaff();
     $licence = $entry->licence;
     $endsAt = $licence->current_period_ends_at->copy();
+    $action === 'returnEntry' && $entry->payment->forceFill(['status' => 'refunded'])->save();
 
     $list = Livewire::test(LicenceReviewsRelationManager::class, [
         'ownerRecord' => $licence->organization,

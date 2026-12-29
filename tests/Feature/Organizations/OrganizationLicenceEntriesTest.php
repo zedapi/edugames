@@ -519,8 +519,10 @@ it('shows a held payment until our staff decide, whatever is granted meanwhile',
         app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'],
     ];
 
-    expect($seen())->toBe([true, true, 1])
-        ->and($licences->decide($licence->entries()->awaitingDecision()->sole(), $staff, $apply))->toBeTrue()
+    expect($seen())->toBe([true, true, 1]);
+    $apply || $intent->payment->forceFill(['status' => 'refunded'])->save();
+
+    expect($licences->decide($licence->entries()->awaitingDecision()->sole(), $staff, $apply))->toBeTrue()
         ->and($seen())->toBe([false, false, 0])
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt->copy()->addYears($apply ? 2 : 1)))->toBeTrue()
         ->and($licences->decide($licence->entries()->where('payment_id', $intent->payment->getKey())->sole(), $staff, $apply))->toBeFalse();

@@ -10,6 +10,7 @@ use App\Models\OrganizationInvite;
 use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Models\User;
+use App\Services\Admin\AdminAuditLogService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,7 @@ class OrganizationService
         private readonly SeatService $seats,
         private readonly SeatCapacityService $capacity,
         private readonly OrganizationNotificationService $notifications,
+        private readonly AdminAuditLogService $adminAudit,
     ) {}
 
     /**
@@ -79,6 +81,37 @@ class OrganizationService
 
             return $organization->refresh();
         });
+    }
+
+    /**
+     * Writes only from the state the caller saw. False when somebody changed it meanwhile.
+     */
+    public function changeStatus(Organization $organization, string $from, string $to, User $admin): bool
+    {
+        return DB::transaction(function () use ($organization, $from, $to, $admin): bool {
+            $changed = Organization::query()
+                ->whereKey($organization->getKey())
+                ->where('status', $from)
+                ->update(['status' => $to]) === 1;
+
+            if ($changed) {
+                $this->recordStatusChange($organization, $from, $to, $admin);
+            }
+
+            return $changed;
+        });
+    }
+
+    public function recordStatusChange(Organization $organization, string $from, string $to, User $admin): void
+    {
+        $this->adminAudit->record(
+            $admin,
+            $organization->owner,
+            'organization.status_changed',
+            __('admin.audit.summaries.organization_status_changed'),
+            before: ['organization_status' => $from],
+            after: ['organization_id' => (int) $organization->getKey(), 'organization_status' => $to],
+        );
     }
 
     /**

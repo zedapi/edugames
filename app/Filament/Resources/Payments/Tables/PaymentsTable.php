@@ -464,11 +464,13 @@ class PaymentsTable
 
     /**
      * Paynet has no refund API and `RefundService` refuses every direct call for it,
-     * so the button stays visible but inert with the reason attached to it.
+     * so the button stays visible but inert with the reason attached to it. A school has no
+     * refund request to go through, so its old order is returned like any other.
      */
     private static function isPaynet(Payment $payment): bool
     {
-        return strtolower(trim((string) $payment->provider?->code)) === 'paynet';
+        return $payment->organization_subscription_id === null
+            && strtolower(trim((string) $payment->provider?->code)) === 'paynet';
     }
 
     private static function settlementFigure(mixed $state, Payment $record): string
@@ -554,12 +556,12 @@ class PaymentsTable
     }
 
     /**
-     * A school's payment by bank or by hand has no provider to return it and no refund
-     * request to be settled from, so the hand transfer is recorded here.
+     * A school's refund has no refund request to be settled from, and no rail returns the
+     * money by itself while its contract is uncertified, so the hand transfer is recorded here.
      */
     private static function settleableLicenceRefund(Payment $payment): ?PaymentTransaction
     {
-        if ($payment->organization_subscription_id === null || $payment->provider?->code !== OrganizationInvoiceService::PROVIDER_CODE) {
+        if ($payment->organization_subscription_id === null) {
             return null;
         }
 

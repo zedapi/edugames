@@ -299,6 +299,15 @@ it('counts a transfer without a row, and the earlier note only once rows exist',
     expect($count())->toBe(0);
 });
 
+it('counts an order an earlier release settled after the rows were written, and no older one', function (string $paidAt, int $counted): void {
+    [, $licence] = rollbackSchool();
+    $intent = app(CheckoutService::class)->createOrganizationIntent($licence->organization->owner, $licence, OrganizationTestSupport::teamPlan(), app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6), 'click')['intent'];
+    $intent->payment->forceFill(['status' => 'paid', 'paid_at' => $paidAt])->save();
+    $intent->forceFill(['status' => 'paid'])->save();
+
+    expect(rollbackCounted('organization_paid_without_active_licence'))->toBe($counted);
+})->with([['2026-12-29 10:00:01', 1], ['2026-12-28 10:00:00', 0]]);
+
 it('counts a refund that waits for our staff', function (): void {
     $licence = OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 6, ['status' => 'expired', 'active_organization_id' => null, 'current_period_ends_at' => now()->subDay()]);
     $payment = rollbackBuy($licence);

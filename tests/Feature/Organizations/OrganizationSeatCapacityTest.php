@@ -252,7 +252,7 @@ it('withdraws the newest promises until the smaller number fits, records it and 
         ->and(app(SeatCapacityService::class)->numbers($licence))->toBe(['paid' => 4, 'used' => 3, 'reserved' => 1, 'free' => 0, 'excess' => 0])
         ->and(OrganizationAuditLog::query()->where('action', 'invite.revoked')->where('context->reason', 'over_capacity')->count())->toBe(2)
         ->and($told())->toBe(1)
-        ->and(Notification::query()->latest('id')->first()->message)->toContain('newest@school.test')->toContain('middle@school.test');
+        ->and(Notification::query()->latest('id')->first()->message)->toContain('n*****@school.test')->toContain('m*****@school.test');
 
     expect(app(SeatCapacityService::class)->withdrawBeyondCapacity($licence))->toBe([])
         ->and($told())->toBe(1);

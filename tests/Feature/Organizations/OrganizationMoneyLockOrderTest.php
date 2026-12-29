@@ -261,6 +261,7 @@ function moneyAct(string $name): Closure
             $licence->forceFill(['seats_used' => 5])->save();
             $pay($intent);
             $entry = $licence->entries()->awaitingDecision()->sole();
+            $name === 'close a held payment' && $entry->payment->forceFill(['status' => 'refunded'])->save();
 
             return fn () => $licences->decide($entry, $staff, $name === 'apply a held payment');
         })(),

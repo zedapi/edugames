@@ -71,7 +71,15 @@ class LicenceReviewsRelationManager extends RelationManager
                 $this->decision('applyEntry', true)
                     ->label(__('admin.organizations.review_apply'))
                     ->icon('heroicon-o-check-circle')
-                    ->modalDescription(__('admin.organizations.review_apply_description')),
+                    ->modalDescription(function (OrganizationLicenceEntry $record): string {
+                        $returned = $record->payment?->settledRefundMinor() ?? 0;
+
+                        return __('admin.organizations.review_apply_description').($record->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $returned === 0
+                            ? ''
+                            : ' '.__('admin.organizations.review_partly_returned', [
+                                'sum' => Money::format($returned, (string) $record->payment?->currency),
+                            ]));
+                    }),
                 $this->decision('returnEntry', false)
                     ->label(__('admin.organizations.review_returned'))
                     ->icon('heroicon-o-arrow-uturn-left')
@@ -98,7 +106,7 @@ class LicenceReviewsRelationManager extends RelationManager
                 } catch (SeatConflictException $exception) {
                     Notification::make()
                         ->danger()
-                        ->title(__('admin.organizations.review_not_applied'))
+                        ->title(__($apply ? 'admin.organizations.review_not_applied' : 'admin.organizations.review_not_closed'))
                         ->body($exception->translatedMessage())
                         ->send();
 

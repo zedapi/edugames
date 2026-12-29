@@ -26,6 +26,12 @@ class SeatConflictException extends RuntimeException
 
     public const SEATS_OVER_LIMIT = 'seats_over_limit';
 
+    public const PAYMENT_NOT_RETURNED = 'payment_not_returned';
+
+    public const SCHOOL_SUSPENDED = 'organization_suspended';
+
+    public const SCHOOL_CLOSED = 'organization_closed';
+
     public const PERIOD_TOO_LONG = 'period_too_long';
 
     public const NEXT_YEAR_PAID = 'next_year_paid';

@@ -152,7 +152,11 @@ class OrganizationLicenceService
 
         return DB::transaction(function () use ($organization, $plan, $quote, $admin, $grantKey, $received, &$repeated): OrganizationSubscription {
             $repeated = false;
-            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+            $school = Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($school->isClosed()) {
+                throw SeatConflictException::of(SeatConflictException::SCHOOL_CLOSED);
+            }
 
             $granted = $grantKey === null
                 ? null
@@ -348,10 +352,46 @@ class OrganizationLicenceService
                 'exception' => $exception::class,
             ]);
             report($exception);
+            $this->holdAfterFailure($licence, $order);
             $this->alertStaff($licence, $order->paymentId, SeatConflictException::PROCESSING_FAILED);
 
             return SeatConflictException::of(SeatConflictException::PROCESSING_FAILED);
         }
+    }
+
+    /**
+     * The failure took the held row with it, so the row is written once more by itself: our
+     * staff decide on rows alone.
+     */
+    private function holdAfterFailure(OrganizationSubscription $licence, LicenceOrder $order): void
+    {
+        try {
+            DB::transaction(function () use ($licence, $order): void {
+                $locked = $this->lock($licence);
+
+                if ($this->entriesOfOrder($order)->isEmpty()) {
+                    $this->hold($locked, $order, SeatConflictException::PROCESSING_FAILED);
+                }
+            });
+        } catch (Throwable $exception) {
+            if ($this->causedByConcurrencyError($exception)) {
+                throw $exception;
+            }
+
+            report($exception);
+        }
+    }
+
+    private function hold(OrganizationSubscription $locked, LicenceOrder $order, string $reason): void
+    {
+        $this->ledger->defer($locked, $order, $reason);
+
+        $this->audit->record($locked->organization_id, 'licence.payment_held', null, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $order->paymentId,
+            'invoice_id' => $order->invoiceId,
+            'reason' => $reason,
+        ]);
     }
 
     private function settleLocked(OrganizationSubscription $locked, LicenceOrder $order): ?SeatConflictException
@@ -381,14 +421,7 @@ class OrganizationLicenceService
             $conflict = SeatConflictException::of(SeatConflictException::PROCESSING_FAILED);
         }
 
-        $this->ledger->defer($locked->refresh(), $order, $conflict->reason);
-
-        $this->audit->record($locked->organization_id, 'licence.payment_held', null, null, [
-            'licence_id' => (int) $locked->getKey(),
-            'payment_id' => $order->paymentId,
-            'invoice_id' => $order->invoiceId,
-            'reason' => $conflict->reason,
-        ]);
+        $this->hold($locked->refresh(), $order, $conflict->reason);
 
         Log::error('organization.licence.activation_deferred', [
             'licence_id' => (int) $locked->getKey(),
@@ -413,6 +446,10 @@ class OrganizationLicenceService
 
         if (! $licence instanceof OrganizationSubscription) {
             return SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+        }
+
+        if (($closed = $this->schoolConflict($licence)) !== null) {
+            return $closed;
         }
 
         $order = LicenceOrder::fromIntent($intent);
@@ -488,7 +525,8 @@ class OrganizationLicenceService
     ): OrganizationSubscription {
         $now = now()->startOfSecond();
         $order = $order->seats > 0 ? $order : $order->withSeats((int) $locked->seats_paid);
-        $conflict = $this->periodConflict($locked, $order->seats, $order->months, $now, $order->isPaid(), $held !== null);
+        $conflict = ($order->isPaid() ? $this->schoolConflict($locked, $held !== null) : null)
+            ?? $this->periodConflict($locked, $order->seats, $order->months, $now, $order->isPaid(), $held !== null);
 
         if ($conflict !== null) {
             throw $conflict;
@@ -549,7 +587,8 @@ class OrganizationLicenceService
     ): OrganizationSubscription {
         $now = now()->startOfSecond();
         $parts = $this->partsOf($locked, $order);
-        $conflict = $this->seatsConflict($locked, $parts, $now, $held !== null);
+        $conflict = ($order->isPaid() ? $this->schoolConflict($locked, $held !== null) : null)
+            ?? $this->seatsConflict($locked, $parts, $now, $held !== null);
 
         if ($conflict !== null) {
             throw $conflict;
@@ -578,6 +617,20 @@ class OrganizationLicenceService
         ]);
 
         return $locked->refresh();
+    }
+
+    /**
+     * Our staff may apply money to a suspended school; a closed one takes nothing.
+     */
+    private function schoolConflict(OrganizationSubscription $licence, bool $decided = false): ?SeatConflictException
+    {
+        $school = $this->schoolOf($licence);
+
+        return match (true) {
+            $school === null, $school->isClosed() => SeatConflictException::of(SeatConflictException::SCHOOL_CLOSED),
+            ! $decided && $school->isSuspended() => SeatConflictException::of(SeatConflictException::SCHOOL_SUSPENDED),
+            default => null,
+        };
     }
 
     private function periodConflict(
@@ -1097,6 +1150,10 @@ class OrganizationLicenceService
             $first = $waiting->firstOrFail();
             $wasDeferred = $first->status === OrganizationLicenceEntry::STATUS_DEFERRED;
 
+            if (! $apply && $wasDeferred && $payment?->status === PaymentStatus::Paid) {
+                throw SeatConflictException::of(SeatConflictException::PAYMENT_NOT_RETURNED);
+            }
+
             if (! $apply) {
                 $this->ledger->adopt($licence);
                 $now = now();
@@ -1125,6 +1182,21 @@ class OrganizationLicenceService
                 'payment_id' => $first->payment_id,
                 'invoice_id' => $first->organization_invoice_id,
             ]);
+
+            if ($apply && $wasDeferred && $payment instanceof Payment && ($returnedMinor = $payment->settledRefundMinor()) > 0) {
+                $this->adminAudit->record(
+                    $admin,
+                    $payment->user,
+                    'payment.applied_after_partial_refund',
+                    __('admin.audit.summaries.payment_applied_after_partial_refund'),
+                    after: [
+                        'licence_id' => (int) $licence->getKey(),
+                        'payment_id' => $payment->displayReference(),
+                        'payment_amount_minor' => (int) $payment->amount_minor,
+                        'refunded_amount_minor' => $returnedMinor,
+                    ],
+                );
+            }
 
             if ($apply && $wasDeferred && $payment instanceof Payment) {
                 DB::afterCommit(function () use ($payment): void {
@@ -1423,14 +1495,20 @@ class OrganizationLicenceService
 
     /**
      * True until our staff have decided: neither a later grant nor a later payment hides a
-     * payment that is still held.
+     * payment that is still held. A payment whose held row could not be written counts too.
      */
     public function awaitsReview(OrganizationSubscription $licence, ?string $kind = null): bool
     {
         return $licence->entries()
             ->where('status', OrganizationLicenceEntry::STATUS_DEFERRED)
             ->when($kind !== null, fn ($entries) => $entries->where('kind', $kind))
-            ->exists();
+            ->exists()
+            || Payment::query()
+                ->where('organization_subscription_id', $licence->getKey())
+                ->where('status', PaymentStatus::Paid->value)
+                ->whereDoesntHave('licenceEntries')
+                ->whereHas('intent', fn (Builder $order) => $order->whereNotNull('metadata->licence_activation_error'))
+                ->exists();
     }
 
     public function renewalAwaitsReview(OrganizationSubscription $licence): bool
