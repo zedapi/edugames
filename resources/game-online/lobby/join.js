@@ -6,6 +6,7 @@ const OTHER_CODE = ["room_not_found", "room_code_invalid", "invite_invalid", "in
 const FULL = ["room_full", "match_in_progress"];
 const AWAY = ["offline", "timeout", "server_error", "rate_limited"];
 const SIGNED_OUT = ["sign_in_required", "unauthorized"];
+const OVER_THE_ROOM = ["replaced", "updating", "session_ended"];
 const SETUP_KEY = "edugames:online-tug:setup";
 
 export function joinCard(state, { signedIn = false } = {}) {
@@ -20,6 +21,14 @@ export function joinCard(state, { signedIn = false } = {}) {
     }
     if (state.screen === "updating") {
         return { kind: "message", title: "screens.join.updating" };
+    }
+    if (state.screen === "session_ended") {
+        return {
+            kind: "message",
+            title: "screens.match.session_ended",
+            note: "screens.match.session_ended_text",
+            primary: { label: "screens.match.reload", run: "reload" },
+        };
     }
     if (state.screen === "checking") {
         return { kind: "wait" };
@@ -110,7 +119,7 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
         const heading = shownForm ? t("screens.join.title", { name: offer.hostName }) : card.title ? t(card.title) : "";
         text("[data-join-title]", card.refusal ? i18n.refusalText(card.refusal) : heading);
         text("[data-join-match]", offer && shownForm ? matchLine(offer, t) : "");
-        text("[data-join-note]", shownForm && offer.hostAway ? t("screens.lobby.host_away") : "");
+        text("[data-join-note]", shownForm && offer.hostAway ? t("screens.lobby.host_away") : card.note ? t(card.note) : "");
         form.hidden = !shownForm;
         codeForm.hidden = !card.codeField;
         const failure = localError || (shownForm && card.error ? i18n.refusalText(state.refusal) : "");
@@ -155,6 +164,8 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
             window.location.assign(routing.roomUrl(state.refusal.params.code));
         } else if (name === "sign-in") {
             window.location.assign(routing.signInUrl(state.offer?.code || routing.code));
+        } else if (name === "reload") {
+            actions.reload();
         } else if (name === "retry") {
             actions.retry();
         }
@@ -188,8 +199,8 @@ export function createJoinView({ root, t, actions, config, routing, i18n }) {
     });
 
     return {
-        screens: ["checking", "join", "refused", "closed", "replaced", "updating"],
-        shows: (next) => ["checking", "join", "refused", "closed"].includes(next.screen) || (["replaced", "updating"].includes(next.screen) && !inMatch(next)),
+        screens: ["checking", "join", "refused", "closed", ...OVER_THE_ROOM],
+        shows: (next) => ["checking", "join", "refused", "closed"].includes(next.screen) || (OVER_THE_ROOM.includes(next.screen) && !inMatch(next)),
         render(next, previous) {
             state = next;
             const before = card.kind;

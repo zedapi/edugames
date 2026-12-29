@@ -36,5 +36,6 @@ export async function script(page, answers = {}) {
         sent,
         answers,
         emit: (event, payload) => socket.send(`42${JSON.stringify([event, payload])}`),
+        drop: () => socket.send('41'),
     };
 }

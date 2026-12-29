@@ -199,6 +199,42 @@ test('gives the seat to a second tab and takes it back', async ({ browser }) => 
     await host.context.close();
 });
 
+async function scriptedLobby(browser) {
+    const host = await openRoom(browser);
+    const control = await script(host.page);
+
+    await host.page.reload();
+    await expect(host.page.locator('[data-view="lobby"]')).toBeVisible();
+
+    return { ...host, control };
+}
+
+test('(scripted server) an ended session takes the place of the lobby, and its button brings the lobby back', async ({ browser }) => {
+    const { page, context, control } = await scriptedLobby(browser);
+    const token = /\/api\/game-online\/token/;
+
+    await page.route(token, (route) => route.fulfill({ status: 419, json: { ok: false } }));
+    control.drop();
+    await refused(page, 'Sahifa eskirib qoldi', ['Yangilash']);
+    await expect(page.locator('[data-join-note]')).toHaveText("Yangilang, o'yin shu joydan davom etadi");
+    await expect(page.locator('[data-view="lobby"]')).toBeHidden();
+    await page.unroute(token);
+    await page.locator('[data-join-primary]').click();
+    await expect(page.locator('[data-view="lobby"]')).toBeVisible();
+    await context.close();
+});
+
+test('(scripted server) an older server takes the place of the lobby until the new one answers', async ({ browser }) => {
+    const { page, context, control } = await scriptedLobby(browser);
+
+    control.emit('session:ready', { proto: 1 });
+    await refused(page, "O'yin yangilanmoqda", []);
+    await expect(page.locator('[data-view="join"] [data-join-title]')).toBeVisible();
+    await expect(page.locator('[data-view="lobby"]')).toBeHidden();
+    await expect(page.locator('[data-view="lobby"]')).toBeVisible({ timeout: 15_000 });
+    await context.close();
+});
+
 test('an invitation opens the form and takes no seat by itself', async ({ browser }) => {
     const host = await openRoom(browser, { size: [1440, 900] });
     const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${host.code}` });

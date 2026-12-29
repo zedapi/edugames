@@ -2,7 +2,7 @@ import "../arena/arena.css";
 import "../css/result.css";
 import { createArena } from "../arena/arena.js";
 import { createResultWindow } from "../../js/lib/result-window.js";
-import { endingOf, playedSeconds, rematchOf } from "./ending.js";
+import { endingOf, playedSeconds, rematchIsOver, rematchOf } from "./ending.js";
 import { rightAnswers } from "./state.js";
 import { clockText, createTicker } from "./timer.js";
 
@@ -10,12 +10,14 @@ const TOO_LATE = ["rematch_expired", "not_in_room", "room_not_found"];
 const PRESS_GUARD_MS = 600;
 const LABELS = { again: "again", waiting: "waiting", accept: "accept", new: "new_game" };
 const LINES = { left: "reasons.forfeit" };
+const SIDES = ["host", "guest"];
 
 export function createResultView({ root, t, actions, clock, i18n, sound }) {
     const find = (name) => root.querySelector(`[data-${name}]`);
     const locale = () => i18n?.locale() || root.ownerDocument.documentElement.lang;
     const say = (key, params) => t(`screens.result.${key}`, params);
     const element = root.querySelector(".og-result");
+    const frame = root.querySelector(".game-result__window");
     const main = find("result-main");
     const label = find("main-label");
     const line = find("rematch-line");
@@ -29,6 +31,8 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
     const mistakes = find("mistakes");
     const template = find("mistake");
     const icons = [...root.querySelectorAll("[data-main-icon]")];
+    const teams = [...root.querySelectorAll(".game-result__team")];
+    const you = root.ownerDocument.createElement("span");
     const behind = root.parentElement.querySelector('[data-view="match"]');
     const arena = createArena(root.querySelector('[data-part="arena"]'));
     const ticker = createTicker({ clock });
@@ -37,15 +41,17 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         layerAbove: () => layer && !layer.hidden,
         pressGuardMs: PRESS_GUARD_MS,
     });
+    you.className = "og-result__you";
     let state = null;
     let timer = null;
     let played = "";
-    let over = "";
+    let refused = "";
+    let lastCall = null;
     let listed = null;
     let run = "";
 
     function fact(value) {
-        return ["host", "guest"].map((side) => value(state.players[side])).join(" : ");
+        return SIDES.map((side) => value(state.players[side])).join(" : ");
     }
 
     function drawMistakes() {
@@ -75,8 +81,33 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         }
     }
 
+    function drawTeams() {
+        const mine = SIDES.indexOf(state.mySide);
+        you.textContent = t("screens.match.you");
+        if (mine < 0) {
+            you.remove();
+        } else {
+            teams[mine].append(you);
+        }
+        return SIDES.map((side, index) => {
+            const name = state.players[side]?.name || "";
+            teams[index].title = name;
+            return { name, score: state.ending.scores[side] };
+        });
+    }
+
+    function fit() {
+        delete element.dataset.tight;
+        for (let step = 1; step <= 3 && frame.scrollHeight > frame.clientHeight + 1; step += 1) {
+            element.dataset.tight = step;
+        }
+    }
+
     function drawActions() {
-        const next = rematchOf(state, over === state.matchId);
+        const over = rematchIsOver(state, clock, refused);
+        const next = rematchOf(state, over);
+        clearTimeout(lastCall);
+        lastCall = over || !state.rematchUntil ? null : setTimeout(drawActions, clock.remaining(state.rematchUntil));
         const text = say(LABELS[next.main], { name: next.name });
         const said = next.line ? t(LINES[next.line] || `screens.result.${next.line}`, { name: next.name }) : "";
         run = next.main;
@@ -102,6 +133,7 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
                 }
             });
         }
+        fit();
     }
 
     function draw() {
@@ -116,7 +148,7 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
             tone: ending.tone,
             title: ending.title,
             message: ending.message,
-            teams: ["host", "guest"].map((side) => ({ name: state.players[side]?.name || "", score: state.ending.scores[side] })),
+            teams: drawTeams(),
             facts: {
                 right: fact(rightAnswers),
                 wrong: fact((player) => player?.wrong || 0),
@@ -138,14 +170,16 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         arena.reset();
         arena.finish(data.moment);
         resultWindow.open(data);
+        fit();
         behind?.setAttribute("inert", "");
-        if (fresh() && state.ending.winner) {
+        if (fresh() && data.tone !== "finished") {
             sound.play(data.tone === "lost" ? "lose" : "win");
         }
     }
 
     function close() {
         clearTimeout(timer);
+        clearTimeout(lastCall);
         timer = null;
         ticker.stop();
         if (resultWindow.isOpen) {
@@ -162,17 +196,15 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         } else if (run === "again") {
             const answer = await actions.offerRematch();
             if (!answer.ok && TOO_LATE.includes(answer.error_code)) {
-                over = state.matchId;
+                refused = state.matchId;
                 drawActions();
             }
         }
     }
 
-    mistakes.addEventListener("toggle", () => {
-        if (mistakes.open) {
-            detail.scrollIntoView({ block: "start" });
-        }
-    });
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    mistakes.addEventListener("toggle", fit);
     main.addEventListener("click", press);
     decline.addEventListener("click", () => actions.declineRematch());
     newGame.addEventListener("click", () => actions.newGame());
@@ -199,6 +231,7 @@ export function createResultView({ root, t, actions, clock, i18n, sound }) {
         },
         destroy() {
             close();
+            observer.disconnect();
             arena.destroy();
         },
     };

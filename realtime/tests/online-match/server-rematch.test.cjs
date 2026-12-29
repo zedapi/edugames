@@ -41,6 +41,34 @@ test("19: a declined offer closes for both and a late answer says so", run(async
   assert.equal(await codeOf(match, "guest", "room:rematch:accept"), "rematch_declined");
 }));
 
+test("19: both players are told until when a rematch can be offered, a viewer is not (S-10)", () =>
+  withHarness({ env: { GAME_ONLINE_RESULT_TTL_SECONDS: "40" } }, async (harness) => {
+    const { openMatch } = require("./room.cjs");
+    const match = await openMatch(harness);
+    await match.join();
+    await match.start();
+    const { token } = await call(match, "host", "room:watch:create");
+    const viewer = harness.connect({ uid: 11 });
+    assert.equal((await viewer.call("room:watch:join", { token })).ok, true);
+    assert.equal(match.state().rematchUntil, null);
+    await match.turn("host", true);
+    harness.elapse(61000);
+    await harness.settle();
+    const until = match.sent("host", "game:ended").at(-1).finishedAt + 40000;
+
+    assert.equal(match.state().rematchUntil, until);
+    for (const side of ["host", "guest"]) assert.equal(match.sent(side, "game:ended").at(-1).rematchUntil, until);
+    match.drop("guest");
+    match.back("guest");
+    await harness.settle();
+    assert.deepEqual([match.sent("guest", "game:ended").at(-1).replay, match.sent("guest", "game:ended").at(-1).rematchUntil], [true, until]);
+
+    const told = harness.emitted.filter(({ to, except = [] }) => to === viewer.id || (to === match.code && !except.includes(viewer.id)));
+    assert.ok(told.some(({ event, payload }) => event === "room:state" && payload.status === "finished"));
+    assert.ok(told.some(({ event }) => event === "game:ended"));
+    for (const { event, payload } of told) assert.ok(!payload?.rematchUntil, event);
+  }));
+
 test("19: an offer runs out after 20 s", run(async (harness, match) => {
   await call(match, "host", "room:rematch:offer");
   harness.elapse(19999);

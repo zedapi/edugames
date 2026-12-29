@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { endingOf, playedSeconds, rematchOf } from "../../../resources/game-online/room/ending.js";
+import { endingOf, playedSeconds, rematchIsOver, rematchOf } from "../../../resources/game-online/room/ending.js";
 import { initialState, reduce } from "../../../resources/game-online/room/state.js";
 
 const t = (key, params = {}) => [key, ...Object.values(params).filter(Boolean)].join("~");
@@ -37,7 +37,7 @@ test("U-40: every reason is told from the view of its reader", () => {
     const table = [
         [{}, "won~Aziza / rope_won~6 / won / blue-win / true"],
         [{ side: "guest" }, "lost~Aziza / rope_host~6 / lost / blue-win / false"],
-        [{ side: "" }, "winner~Aziza / rope_host~6 / won / blue-win / true"],
+        [{ side: "" }, "winner~Aziza / rope_host~6 / won / blue-win / false"],
         [{ winner: "guest", host: 1, guest: 7 }, "lost~Bekzod / rope_guest~6 / lost / red-win / false"],
         [{ reason: "time", host: 4, guest: 2 }, "won~Aziza / r:time / won / blue-win / true"],
         [{ reason: "time", winner: "draw", host: 2, guest: 2 }, "draw / r:time / finished / scene / false"],
@@ -86,4 +86,24 @@ test("S-10: the buttons follow the offer from both sides", () => {
     assert.deepEqual(rematchOf(ended({ reason: "forfeit", forfeitSide: "guest", over: away })), { main: "new", line: "", name: "Bekzod" });
     assert.deepEqual(rematchOf(ended(), true), { main: "new", line: "over" });
     assert.deepEqual(rematchOf(ended({ side: "" })), { main: "new" });
+    const signedOut = (given) => reduce(ended(given), { type: "connection", payload: { status: "session_ended" }, at: 3 });
+    assert.deepEqual(rematchOf(signedOut()), { main: "new", line: "over" });
+    assert.deepEqual(rematchOf(signedOut({ side: "guest", over: { rematch: offer } })), { main: "new", line: "over" });
+    assert.equal(signedOut().screen, "result");
+});
+
+test("S-10: a rematch is over at the time the server named, on the clock of the server", () => {
+    const at = (now) => ({ remaining: (until) => Math.max(0, until - now) });
+    const byState = ended({ over: { rematchUntil: 40000 } });
+    const byMessage = ended({ rematchUntil: 40000 });
+
+    for (const state of [byState, byMessage]) {
+        assert.equal(state.rematchUntil, 40000);
+        assert.equal(rematchIsOver(state, at(39999)), false);
+        assert.equal(rematchIsOver(state, at(40000)), true);
+        assert.equal(rematchIsOver(state, at(0), "m1"), true);
+        assert.equal(rematchIsOver(state, at(0), "m0"), false);
+    }
+
+    assert.equal(rematchIsOver(ended(), at(9e12)), false);
 });

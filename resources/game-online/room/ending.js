@@ -38,16 +38,23 @@ export function endingOf(state, t, locale = "") {
         title: t(`screens.result.${title}`, { name: nameOf(state, winner) }),
         message: reasonOf(state, t, locale),
         moment: (known && MOMENTS[winner]) || "scene",
-        celebrate: tone === "won" && !WALKOVERS.includes(reason),
+        celebrate: title === "won" && !WALKOVERS.includes(reason),
     };
 }
 
-export function rematchOf(state, over = false) {
+export function rematchIsOver(state, clock, refused = "") {
+    return refused === state.matchId || (!!state.rematchUntil && clock.remaining(state.rematchUntil) <= 0);
+}
+
+export function rematchOf(state, late = false) {
     const other = otherPlayer(state);
     const name = other?.name || "";
     const offer = state.rematch;
     if (!state.mySide) {
         return { main: "new" };
+    }
+    if (state.connection === "session_ended") {
+        return { main: "new", line: "over" };
     }
     if (offer) {
         return offer.offeredBy === state.mySide
@@ -57,7 +64,7 @@ export function rematchOf(state, over = false) {
     if (!other?.connected) {
         return { main: "new", line: WALKOVERS.includes(state.ending?.reason) ? "" : "left", name };
     }
-    if (over) {
+    if (late) {
         return { main: "new", line: "over" };
     }
     const { why, by } = state.rematchClosed || {};

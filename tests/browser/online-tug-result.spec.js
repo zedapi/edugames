@@ -18,7 +18,7 @@ const ENDINGS = [
     { name: 'time, draw', score: [2, 2], given: { winner: 'draw', reason: 'time' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
     { name: 'questions', score: [9, 7], given: { winner: 'host', reason: 'questions' }, host: ['Siz yutdingiz!'], guest: ['Bu safar Aziza kuchliroq chiqdi'], viewer: ['Aziza yutdi'], byAnswers: true },
     { name: 'decided', score: [8, 3], given: { winner: 'host', reason: 'decided' }, host: ['Siz yutdingiz!'], guest: ['Bu safar Aziza kuchliroq chiqdi'], viewer: ['Aziza yutdi'], byAnswers: true },
-    { name: 'tiebreak', score: [3, 3], given: { winner: 'guest', reason: 'tiebreak' }, host: ['Bu safar Bekzod kuchliroq chiqdi'], guest: ['Siz yutdingiz!'], viewer: ['Bekzod yutdi'], byAnswers: true },
+    { name: 'tiebreak', score: [3, 4], given: { winner: 'guest', reason: 'tiebreak' }, host: ['Bu safar Bekzod kuchliroq chiqdi'], guest: ['Siz yutdingiz!'], viewer: ['Bekzod yutdi'], byAnswers: true },
     { name: 'tiebreak, draw', score: [3, 3], given: { winner: 'draw', reason: 'tiebreak' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
     { name: 'idle', score: [0, 0], given: { winner: 'draw', reason: 'idle' }, host: ['Durang'], guest: ['Durang'], viewer: ['Durang'] },
     { name: 'forfeit', score: [0, 2], given: { winner: 'host', reason: 'forfeit', forfeitSide: 'guest' }, host: ['Siz yutdingiz!', /Bekzod/], guest: ['Bu safar Aziza kuchliroq chiqdi', "Siz o'yindan chiqdingiz"], viewer: ['Aziza yutdi', /Bekzod/] },
@@ -50,7 +50,8 @@ const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
     const buttons = [...root.querySelectorAll('button')].filter(seen);
     const parts = ['title', 'message', 'teams', 'facts', 'detail', 'choices'].map((name) => root.querySelector(`.game-result__${name}`)).filter(seen);
     const art = root.querySelector('.game-result__art');
-    const side = rect(art).height > rect(box).height - 4;
+    const pictured = seen(art);
+    const side = pictured && rect(art).height > rect(box).height - 4;
     const scrolls = box.scrollHeight > box.clientHeight + 1;
 
     box.scrollTop = 0;
@@ -101,7 +102,7 @@ const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
 
         box.scrollTop = 0;
 
-        if (side ? rect(part).left < rect(art).right : ! (scrolls && ! next) && rect(part).top < rect(art).bottom - 1) {
+        if (pictured && (side ? rect(part).left < rect(art).right : ! (scrolls && ! next) && rect(part).top < rect(art).bottom - 1)) {
             faults.push(`${part.className} over the picture`);
         }
     });
@@ -112,13 +113,15 @@ const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
                 faults.push(`small text ${say(node)}`);
             }
 
-            if (node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline') {
+            const shortened = node.matches('.game-result__team-name') && node.closest('.game-result__team').title === node.textContent.trim();
+
+            if (node.scrollWidth > node.clientWidth + 1 && ! shortened && getComputedStyle(node).display !== 'inline') {
                 faults.push(`cut text ${say(node)}`);
             }
         }
     }
 
-    if (rect(art).height < 80 || rect(art).width < 120) {
+    if (pictured && (rect(art).height < 80 || rect(art).width < 120)) {
         faults.push(`picture ${rect(art).width}x${rect(art).height}`);
     }
 
@@ -154,6 +157,7 @@ test('U-40: names every ending from the view of its reader', async ({ page }) =>
             const winner = ending.given.winner;
             const won = (['host', 'guest'].includes(winner) && [winner, ''].includes(side));
             const lost = ['host', 'guest'].includes(winner) && ! won;
+            const celebrated = won && !! side && ending.byAnswers;
 
             expect.soft(seen.title, `${ending.name}, ${who}`).toBe(title);
             expect.soft(seen.message, `${ending.name}, ${who}`).not.toBe('');
@@ -163,8 +167,8 @@ test('U-40: names every ending from the view of its reader', async ({ page }) =>
             }
 
             expect.soft(seen.tone, `${ending.name}, ${who}`).toBe(won ? 'won' : lost ? 'lost' : 'finished');
-            expect.soft(seen.confetti, `${ending.name}, ${who}: confetti`).toBe(won && ending.byAnswers ? 1 : 0);
-            expect.soft(seen.heard, `${ending.name}, ${who}: sound`).toEqual(winner ? [lost ? 'game_over.mp3' : 'winner.mp3'] : []);
+            expect.soft(seen.confetti, `${ending.name}, ${who}: confetti`).toBe(celebrated ? 1 : 0);
+            expect.soft(seen.heard, `${ending.name}, ${who}: sound`).toEqual(won ? ['winner.mp3'] : lost ? ['game_over.mp3'] : []);
             expect.soft(seen.scores).toEqual(ending.score.map(String));
             expect.soft(seen.facts).toEqual([ending.score.join(' : '), '1 : 3', '1:25']);
             expect(errors).toEqual([]);
@@ -197,7 +201,7 @@ test('@turn fits with long names, long texts and ten mistakes at every size', as
                 for (const size of SIZES) {
                     await sized(page, size);
                     await settled(page);
-                    expect.soft(await layout(page), `${size} ${locale} ${state}${open ? ', mistakes open' : ''}`).toEqual([]);
+                    expect.soft(await layout(page, false), `${size} ${locale} ${state}${open ? ', mistakes open' : ''}`).toEqual([]);
                 }
             }
         }
@@ -229,11 +233,15 @@ test('opens 900 ms after the end, once, and never for the match before', async (
         window.stage.choose(0);
         window.stage.answer(0, 0);
     });
+    const waited = page.evaluate(() => new Promise((resolve) => {
+        const asked = performance.now();
+
+        new MutationObserver(() => resolve(performance.now() - asked)).observe(document.querySelector('#ogResult'), { attributeFilter: ['hidden'] });
+    }));
     await end(page, { winner: 'host' });
-    await page.waitForTimeout(500);
-    expect(await result(page).isVisible()).toBe(false);
+    expect(await waited).toBeGreaterThan(850);
     await expect(view(page, 'match')).toBeVisible();
-    await expect(result(page)).toBeVisible({ timeout: 1500 });
+    await expect(result(page)).toBeVisible();
     await page.evaluate(() => {
         window.game.send('game:ended', { matchId: 'm1', winner: 'host', reason: 'rope', scores: { host: 7, guest: 1 } });
         window.stage.offer('guest');
@@ -265,12 +273,24 @@ test('a page opened after the end shows the result without sound and confetti', 
 
 test('a finger that was answering starts nothing in the window', async ({ page }) => {
     await openMatch(page);
+    const presses = page.evaluate(() => new Promise((resolve) => {
+        const window_ = document.querySelector('#ogResult');
+        const press = () => {
+            window_.querySelector('[data-result-main]').click();
+
+            return window.game.pressed.length;
+        };
+
+        new MutationObserver((_, observer) => {
+            observer.disconnect();
+            const first = press();
+
+            setTimeout(() => resolve([first, press()]), 650);
+        }).observe(window_, { attributeFilter: ['hidden'] });
+    }));
+
     await end(page, { winner: 'host' });
-    await expect(result(page)).toBeVisible();
-    await action(page, 'result-main').click({ timeout: 300 });
-    expect(await page.evaluate(() => window.game.pressed)).toEqual([]);
-    await page.waitForTimeout(650);
-    await action(page, 'result-main').click();
+    expect(await presses).toEqual([0, 1]);
     expect(await page.evaluate(() => window.game.pressed)).toEqual([['offerRematch']]);
 });
 
@@ -295,6 +315,119 @@ test('the mistakes are folded, keep their state and name the right answer', asyn
     await end(page, { winner: 'host' });
     await expect(result(page)).toBeVisible();
     await expect(page.locator('[data-result-detail]')).toBeHidden();
+});
+
+test('the open list of mistakes gets the room of a low window, closing brings the rest back', async ({ page }) => {
+    const whole = { '320x568': 2, '360x640': 2, '844x390': 1, '740x360': 1, '1366x641': 2 };
+    const mistakes = [['8 + 9 = ?', '18', '17'], ['Qaysi daraxt qishda ham yashil turadi?', 'Tol', 'Archa'], ['6 + 7 = ?', '14', '13']].map(([asked, chosen, right]) => ({ question: asked, imageUrl: '', chosen, right }));
+    const rest = page.locator('.og-result :is(.game-result__message, .game-result__teams, .game-result__facts)');
+
+    await openMatch(page, { side: 'guest' });
+    await end(page, { winner: 'host', mistakes, over: { visibility: 'public' } });
+    await opened(page);
+
+    for (const [size, least] of Object.entries(whole)) {
+        await sized(page, size);
+
+        for (const state of ['again', 'accept']) {
+            await page.evaluate((value) => ({ again: () => window.stage.after(), accept: () => window.stage.offer('host') })[value](), state);
+            await settled(page);
+            const shown = await rest.filter({ visible: true }).evaluateAll((nodes) => nodes.map((node) => node.className));
+
+            expect.soft(shown.length, `${size} ${state}: parts beside the closed list`).toBeGreaterThanOrEqual(size === '740x360' ? 2 : 3);
+            expect.soft(await layout(page, false), `${size} ${state}, closed`).toEqual([]);
+            await page.locator('.og-mistakes__title').click();
+            await expect(rest.filter({ visible: true })).toHaveCount(0);
+            expect.soft(await layout(page, false), `${size} ${state}, open`).toEqual([]);
+            await expect(page.locator('[data-result-title]')).toBeVisible();
+
+            const seen = await page.evaluate(() => {
+                const frame = document.querySelector('.og-result .game-result__detail').getBoundingClientRect();
+                const top = document.querySelector('.og-mistakes__title').getBoundingClientRect().bottom;
+
+                return [...document.querySelectorAll('.og-mistake')].filter((node) => {
+                    const { top: start } = node.getBoundingClientRect();
+                    const { bottom: finish } = node.lastElementChild.getBoundingClientRect();
+
+                    return start >= top - 1 && finish <= frame.bottom;
+                }).length;
+            });
+
+            expect.soft(seen, `${size} ${state}: whole mistakes in sight`).toBeGreaterThanOrEqual(least);
+            await page.locator('.og-mistakes__title').click();
+            await settled(page);
+            expect.soft(await rest.filter({ visible: true }).evaluateAll((nodes) => nodes.map((node) => node.className)), `${size} ${state}, closed again`).toEqual(shown);
+        }
+    }
+});
+
+test('each name stands beside its own number, the numbers around the middle', async ({ page }) => {
+    const names = [
+        { host: 'Aziza', guest: 'Bekzod' },
+        { host: 'Abdurahmonovagulchehrabo', guest: 'Al' },
+        { host: 'Abdurahmonovagulchehrabo', guest: 'Konstantinwolkensteintro' },
+    ];
+
+    for (const [locale, side, mark] of [['uz', 'host', 'Siz'], ['de', 'guest', 'Sie'], ['ru', 'host', 'Вы']]) {
+        for (const given of names) {
+            await openMatch(page, { locale, names: given, side });
+            await end(page, { winner: 'host' }, [12, 6]);
+            await expect(result(page)).toBeVisible();
+
+            for (const size of ['320x568', '390x844', '844x390', '1366x641']) {
+                await sized(page, size);
+                await settled(page);
+                const seen = await page.evaluate(() => {
+                    const box = (selector) => document.querySelector(`#ogResult ${selector}`).getBoundingClientRect();
+                    const teams = box('.game-result__teams');
+                    const [blue, red] = [1, 2].map((team) => box(`[data-result-team-${team}-score]`));
+                    const [left, right] = [1, 2].map((team) => box(`[data-result-team-${team}-name]`));
+                    const you = box('.og-result__you');
+                    const lines = [1, 2].map((team) => {
+                        const node = document.querySelector(`#ogResult [data-result-team-${team}-name]`);
+
+                        return Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight));
+                    });
+                    const middle = teams.left + teams.width / 2;
+
+                    return {
+                        order: left.right <= blue.left && blue.right < middle && middle < red.left && red.right <= right.left,
+                        halves: Math.abs(middle - blue.right - (red.left - middle)),
+                        level: Math.abs(blue.top - red.top),
+                        inside: left.left >= teams.left - 1 && right.right <= teams.right + 1,
+                        lines: Math.max(...lines),
+                        mine: you.left >= teams.left - 1 && you.right <= blue.left ? 'host' : you.left >= red.right ? 'guest' : '',
+                        you: document.querySelector('.og-result__you').textContent,
+                    };
+                });
+
+                const where = `${size} ${locale} ${given.host} ${given.guest}`;
+                expect.soft(seen, where).toMatchObject({ order: true, level: 0, inside: true, mine: side, you: mark });
+                expect.soft(seen.halves, where).toBeLessThanOrEqual(1);
+                expect.soft(seen.lines, where).toBeLessThanOrEqual(2);
+            }
+        }
+    }
+});
+
+test('S-10: the rematch button turns by itself when the time of the room is over', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host', over: { rematchUntil: Date.now() + 2500 }, rematchUntil: Date.now() + 2500 });
+    await expect(action(page, 'result-main')).toHaveText(/Qayta o'ynash/);
+    await expect(action(page, 'result-main')).toHaveText(/Yangi o'yin/);
+    await expect(page.locator('[data-line-text]')).toHaveText("Endi yangi o'yin oching");
+    await expect(action(page, 'new-game')).toBeHidden();
+    await expect(page.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
+    expect(await page.evaluate(() => window.game.pressed)).toEqual([]);
+});
+
+test('an ended session leaves the result readable and offers a new game', async ({ page }) => {
+    await openMatch(page);
+    await end(page, { winner: 'host' });
+    await opened(page);
+    await page.evaluate(() => window.stage.connection('session_ended'));
+    await expect(action(page, 'result-main')).toHaveText(/Yangi o'yin/);
+    await expect(page.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
 });
 
 test('S-10: an offer that comes too late leads to a new game', async ({ page }) => {

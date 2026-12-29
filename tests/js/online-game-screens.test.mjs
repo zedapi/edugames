@@ -129,6 +129,8 @@ test("every way of not getting in has one state and one way on", () => {
         [{ screen: "join", offer: { ...offer, visibility: "public" }, refusal: null }, "message", "screens.join.public_sign_in", "sign-in"],
         [{ screen: "closed", closed: { code: "kicked" } }, "message", "closed.kicked", "new"],
         [{ screen: "replaced" }, "message", "screens.join.replaced", "take-back"],
+        [{ screen: "updating" }, "message", "screens.join.updating", undefined],
+        [{ screen: "session_ended" }, "message", "screens.match.session_ended", "reload"],
     ];
     for (const [state, kind, title, run] of rows) {
         const card = joinCard(state);

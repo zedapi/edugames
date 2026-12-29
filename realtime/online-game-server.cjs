@@ -2508,6 +2508,10 @@ function shownSubjectName(room) {
   return (room.subject && room.subject.name) || "";
 }
 
+function rematchUntilOf(room) {
+  return room.endedAt + cfg.resultTtlSeconds * 1000;
+}
+
 function makeState(room, revealSpectatorAnswers) {
   var host = room.players.host;
   var guest = room.players.guest;
@@ -2526,6 +2530,7 @@ function makeState(room, revealSpectatorAnswers) {
     lead: leadOf(host.score, guest.score),
     stepsToWin: STEPS_TO_WIN,
     rematch: room.rematch ? { offeredBy: room.rematch.offeredBy, expiresAt: room.rematch.expiresAt } : null,
+    rematchUntil: room.status === "finished" && !spectatorView ? rematchUntilOf(room) : null,
     winner: room.winner,
     finishReason: room.finishReason,
     timeLimitSec: room.timeLimitSec,
@@ -2578,16 +2583,17 @@ function makeState(room, revealSpectatorAnswers) {
 }
 
 function emitRoomState(room) {
-  // Everyone in the room channel (players + spectators) gets the player state,
-  // with the opponent's answer detail fully masked. Spectator sockets then get
-  // their own state on top: correctness while the match runs, option indices
-  // only once it has finished. So neither an opponent nor a self-spectator on a
-  // watch link can read the key to a shared-bank question that is still ahead.
-  emitRoomEvent(room.code, "room:state", makeState(room, false));
+  // Players get the player state, with the opponent's answer detail fully
+  // masked. Spectator sockets get their own state instead: correctness while
+  // the match runs, option indices only once it has finished. So neither an
+  // opponent nor a self-spectator on a watch link can read the key to a
+  // shared-bank question that is still ahead.
+  var watching = room.spectators instanceof Set ? Array.from(room.spectators) : [];
+  io.to(room.code).except(watching).emit("room:state", makeState(room, false));
 
-  if (room.spectators instanceof Set && room.spectators.size > 0) {
+  if (watching.length > 0) {
     var spectatorState = makeState(room, true);
-    room.spectators.forEach(function (socketId) {
+    watching.forEach(function (socketId) {
       emitSocketEvent(socketId, "room:state", spectatorState);
     });
   }
@@ -2903,7 +2909,7 @@ function rematchAwayCode(askingSide) {
 }
 
 function offerRematch(room, side, reply) {
-  if (Date.now() >= room.endedAt + cfg.resultTtlSeconds * 1000) {
+  if (Date.now() >= rematchUntilOf(room)) {
     reply(refusal("rematch_expired"));
     return;
   }
@@ -2972,9 +2978,13 @@ function startRematch(room, askingSide, reply) {
   });
 }
 
+function ownEnding(room, side) {
+  return Object.assign({ mistakes: room.players[side].mistakes, rematchUntil: rematchUntilOf(room) }, room.ending);
+}
+
 function replayEnding(room, side) {
   if (room.status !== "finished" || !room.ending || !room.players[side]) return;
-  emitToSide(room, side, "game:ended", Object.assign({ mistakes: room.players[side].mistakes, replay: true }, room.ending));
+  emitToSide(room, side, "game:ended", Object.assign(ownEnding(room, side), { replay: true }));
 }
 
 function freshMatchSeat() {
@@ -3106,7 +3116,7 @@ function emitGameEnded(room, ending) {
     )
     .emit("game:ended", forRoom);
   seated.forEach(function (side) {
-    emitToSide(room, side, "game:ended", Object.assign({ mistakes: room.players[side].mistakes }, forRoom));
+    emitToSide(room, side, "game:ended", ownEnding(room, side));
   });
   live.event(room, "game:ended", ending);
 }
