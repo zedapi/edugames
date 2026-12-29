@@ -81,7 +81,7 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
             goToRoom: (code) => seen.urls.push(code),
             dropShareMark() {},
             entryUrl: () => "/uz/games/online",
-            createUrl: () => "/uz/games/online/new",
+            createUrl: () => "/ru/games/online/new",
             setLocale: (locale) => seen.locales.push(locale),
         },
         i18n: { t: (key) => key, refusalText: (answer) => `refused:${answer.error_code}`, use },
@@ -423,7 +423,8 @@ test("CR-07: a room that closes takes the question away, and nothing is left to 
     const leaving = h.app.actions.leave();
     assert.equal(h.seen.asked.length, 1);
     h.listeners.event("room:closed", { code: "expired" });
-    assert.equal((await leaving).error_code, "cancelled");
+    const answered = await Promise.race([leaving, settle().then(() => ({ error_code: "still_asking" }))]);
+    assert.equal(answered.error_code, "cancelled");
     assert.equal(h.app.state().screen, "closed");
 
     await h.app.actions.leave();
@@ -432,15 +433,17 @@ test("CR-07: a room that closes takes the question away, and nothing is left to 
     assert.equal(h.sent.some(([event]) => event === "room:leave"), false);
 });
 
-test("CR-07: Back on a closed room goes to the entry page", async () => {
-    const h = harness({ seat: { side: "host", state: room("active", { phase: "play", matchId: "m1" }) } });
-    await h.app.start();
-    await settle();
-    h.listeners.event("room:closed", { code: "expired" });
+test("CR-07: Back on a closed room goes to the entry page, from a lobby and from a match", async () => {
+    for (const seat of [room("waiting"), room("active", { phase: "play", matchId: "m1" })]) {
+        const h = harness({ seat: { side: "host", state: seat } });
+        await h.app.start();
+        await settle();
+        h.listeners.event("room:closed", { code: "expired" });
 
-    h.app.guard.handlePopState();
-    await settle();
-    assert.deepEqual([h.seen.asked, h.seen.assigned], [[], ["/uz/games/online"]]);
+        h.app.guard.handlePopState();
+        await settle();
+        assert.deepEqual([h.seen.asked, h.seen.assigned], [[], ["/uz/games/online"]]);
+    }
 });
 
 test("CR-08: an answer that came after the time is not shown as an error", async () => {
@@ -475,5 +478,5 @@ test("CR-09: a new game opens the setup page of the chosen language", async () =
     const h = harness({ seat: { side: "host", state: room("finished", { matchId: "m1", winner: "host", finishReason: "rope" }) } });
     await h.app.start();
     await h.app.actions.newGame();
-    assert.deepEqual(h.seen.assigned, ["/uz/games/online/new"]);
+    assert.deepEqual(h.seen.assigned, ["/ru/games/online/new"]);
 });
