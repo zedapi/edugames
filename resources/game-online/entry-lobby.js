@@ -6,6 +6,7 @@ import { CODE_PATTERN, storageOf } from "./shared.js";
 
 const BOT_CHOICE_KEY = "edugames:online-tug:opponent";
 const STARTED = ["active", "paused"];
+const NOT_HELD = ["room_not_found", "room_finished", "room_full", "match_in_progress", "kicked"];
 
 const roomUrlOf = (root) => (code) => root.dataset.roomUrl.replace("__CODE__", encodeURIComponent(code));
 
@@ -53,6 +54,28 @@ function mountCodeForm(root) {
     });
 }
 
+async function closeHeldRoom(connection, code) {
+    const found = await connection.request("room:resolve", { code });
+    if (!found.ok) {
+        return NOT_HELD.includes(found.error_code) ? "closed" : "failed";
+    }
+    if (!found.ownSeat || found.status === "finished") {
+        return "closed";
+    }
+    if (STARTED.includes(found.status)) {
+        return "running";
+    }
+    const back = await connection.request("room:return", { code });
+    if (!back.ok) {
+        return "failed";
+    }
+    if (STARTED.includes(back.state?.status)) {
+        return "running";
+    }
+    const left = await connection.request("room:leave", {});
+    return left.ok || left.error_code === "not_in_room" ? "closed" : "failed";
+}
+
 function mountOpenRoom(root) {
     const line = root.querySelector("[data-open-room]");
     const openRoom = createOpenRoom({ storage: storageOf("localStorage") });
@@ -69,16 +92,15 @@ function mountOpenRoom(root) {
     close.addEventListener("click", async () => {
         close.disabled = true;
         error.hidden = true;
-        const connection = await createEntryConnection(root, held.code);
+        const connection = await createEntryConnection(root);
         const connected = await connection.connect();
-        const started = STARTED.includes(connected.sync?.state?.status);
-        const answer = connected.ok && !started ? await connection.request("room:leave", {}) : connected;
+        const outcome = connected.ok ? await closeHeldRoom(connection, held.code) : "failed";
         connection.disconnect();
-        if (started) {
+        if (outcome === "running") {
             close.hidden = true;
             return;
         }
-        if (answer.ok || answer.error_code === "not_in_room") {
+        if (outcome === "closed") {
             openRoom.clear(held.code);
             line.hidden = true;
             return;

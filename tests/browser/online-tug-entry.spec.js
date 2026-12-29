@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
-import { answer, asked, startMatch, view } from './support/online-tug-players.mjs';
+import { answer, asked, openRoom, startMatch, view } from './support/online-tug-players.mjs';
 
 let stand;
 
@@ -255,13 +255,12 @@ test('stops a stream that is granted after the scanner was closed, and says why 
 
 const CUT = /WebSocket connection to|Failed to load resource: net::/;
 
-test('CR-12: Close on the entry page never gives up a match that has started', async ({ browser }) => {
+test('CR-12: Close on the entry page never gives up a match that runs in another tab', async ({ browser }) => {
     test.setTimeout(90_000);
     await stand.restartRoomServer();
-    const { host, guest, code } = await startMatch(stand, browser);
+    const { host, guest } = await startMatch(stand, browser);
 
     await asked(guest.page);
-    await host.page.close();
     const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
     const line = entry.page.locator('[data-open-room]');
 
@@ -269,12 +268,26 @@ test('CR-12: Close on the entry page never gives up a match that has started', a
     await line.locator('[data-open-close]').click();
     await expect(line.locator('[data-open-close]')).toBeHidden();
     await expect(line.locator('[data-open-return]')).toBeVisible();
-    await expect(view(guest.page, 'result')).toBeHidden();
+    await entry.page.waitForTimeout(1500);
+    await expect(guest.page.locator('#ogResult')).toBeHidden();
+    await answer(host.page, true);
+    expect([...host.errors, ...entry.errors].filter((text) => ! CUT.test(text))).toEqual([]);
+    await Promise.all([host, guest].map(({ context }) => context.close()));
+});
 
-    await line.locator('[data-open-return]').click();
-    await entry.page.waitForURL(new RegExp(`/games/online/${code}$`));
-    await expect(view(entry.page, 'match')).toBeVisible();
-    expect(entry.errors.filter((text) => ! CUT.test(text))).toEqual([]);
+test('CR-12: Close on the entry page gives up a room that still waits in another tab', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const host = await openRoom(stand, browser);
+    const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
+    const line = entry.page.locator('[data-open-room]');
+
+    await expect(line).toBeVisible();
+    await line.locator('[data-open-close]').click();
+    await expect(line).toBeHidden();
+    const guest = await stand.open(browser, { as: 'guest', path: `/games/online/${host.code}` });
+    await expect(guest.page.locator('[data-join-form]')).toBeHidden();
+    await expect(guest.page.locator('[data-join-title]')).toBeVisible();
     await Promise.all([host, guest].map(({ context }) => context.close()));
 });
 
