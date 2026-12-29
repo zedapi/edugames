@@ -224,7 +224,7 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 state.players[seat].exhausted = true;
                 return send('room:state', state);
             },
-            after(over = {}, gone = '') {
+            after(over = {}, gone = '', left = false) {
                 const spectatorQuestions = seat === 'spectator' ? { activeSide: watched.activeSide, host: uncovered('host'), guest: uncovered('guest') } : null;
                 const state = room('finished', null, { spectatorQuestions, ...window.stage.ended, ...over });
 
@@ -234,14 +234,14 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
                 });
 
                 if (gone) {
-                    state.players[gone].connected = false;
+                    Object.assign(state.players[gone], { connected: false, away: true, left });
                 }
 
                 return send('room:state', state);
             },
             offer: (offeredBy, left = 18_000) => window.stage.after({ rematch: { offeredBy, expiresAt: Date.now() + left } }),
             close(why, by, gone = '') {
-                window.stage.after({}, gone);
+                window.stage.after({}, gone, why === 'left');
 
                 return send('room:rematch:closed', { why, by });
             },

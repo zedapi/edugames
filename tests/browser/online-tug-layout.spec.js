@@ -314,6 +314,42 @@ test('keeps the answers under the thumb from question to question @turn', async 
     }
 });
 
+test('keeps every part where it is while a picture is on its way, when it comes and when it cannot be loaded', async ({ page }) => {
+    const places = () => page.evaluate(() => ['[data-question-text]', '[data-picture-box]', '[data-answers]', '[data-answer="0"]', '[data-answer="3"]'].map((name) => {
+        const { left, top, width, height } = document.querySelector(name).getBoundingClientRect();
+
+        return [left, top, width, height].map(Math.round);
+    }));
+
+    for (const size of ['320x568', '390x844', '768x1024', '844x390', '1024x650', '1440x900']) {
+        for (const comes of [true, false]) {
+            let arrive;
+            const gate = new Promise((resolve) => {
+                arrive = resolve;
+            });
+
+            await open(page, size);
+            await page.route('**/pictures/scale.webp', async (route) => {
+                await gate;
+                await (comes ? route.fallback() : route.abort());
+            });
+            await page.evaluate((question) => window.stage.ask(question), QUESTIONS.picture);
+            await expect(page.locator('[data-answer="3"]')).toBeVisible();
+            const waiting = await places();
+            arrive();
+
+            if (comes) {
+                await expect(page.locator('[data-picture-image]')).toHaveJSProperty('complete', true);
+                await expect(page.locator('[data-picture-missing]')).toBeHidden();
+            } else {
+                await expect(page.locator('[data-picture-missing]')).toBeVisible();
+            }
+
+            expect.soft(await places(), `${size}, ${comes ? 'came' : 'lost'}`).toEqual(waiting);
+        }
+    }
+});
+
 test('holds between the measured sizes too', async ({ page }) => {
     await open(page, '320x480', { locale: 'de', names: LONG_NAMES });
     await score(page, 9, 12);

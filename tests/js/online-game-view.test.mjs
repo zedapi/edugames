@@ -23,7 +23,7 @@ function room(status, extra = {}) {
 function harness({ screen = "room", seat = null, replies = {}, agree = true, connected = { ok: true } } = {}) {
     const elements = { join: node(), lobby: node(), match: node(), result: node() };
     const sent = [];
-    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], alarms: [], pushes: 0, reloads: 0 };
+    const seen = { urls: [], assigned: [], written: [], cleared: [], asked: [], notes: [], alarms: [], pushes: 0, reloads: 0, closes: 0 };
     const listeners = {};
     const renders = [];
     let status = "idle";
@@ -90,7 +90,9 @@ function harness({ screen = "room", seat = null, replies = {}, agree = true, con
                 seen.asked.push(question.title);
                 return agree;
             },
-            close() {},
+            close: () => {
+                seen.closes += 1;
+            },
             isOpen: () => false,
         }),
         openRoom: { write: (record) => seen.written.push(record), clear: (code) => seen.cleared.push(code) },
@@ -159,6 +161,18 @@ test("leaving a lobby asks first and stays on a no", async () => {
     assert.deepEqual(h.seen.asked, ["screens.dialogs.leave_host_title"]);
     assert.equal(h.sent.some(([event]) => event === "room:leave"), false);
     assert.deepEqual(h.seen.assigned, []);
+});
+
+test("the question about leaving goes when the thing it asks about is over", async () => {
+    const h = harness({ seat: { side: "guest", state: room("waiting") } });
+    await h.app.start();
+    const closes = (status, extra) => {
+        const before = h.seen.closes;
+        h.listeners.event("room:state", room(status, extra));
+        return h.seen.closes - before;
+    };
+
+    assert.deepEqual([closes("ready"), closes("active", { phase: "countdown" }), closes("active", { phase: "play" }), closes("paused"), closes("active", { phase: "countdown" }), closes("finished", { winner: "host" })], [0, 1, 0, 0, 0, 1]);
 });
 
 test("leaving a match after a yes gives up the seat and goes to the entry page", async () => {

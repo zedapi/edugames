@@ -429,6 +429,45 @@ test('an ended session leaves the result readable and offers a new game', async 
     await expect(page.locator('[data-result-title]')).toHaveText('Siz yutdingiz!');
 });
 
+test('the open window keeps its node, its focus and its peace through every message, and the match behind it is out of reach', async ({ page }) => {
+    await openMatch(page, { side: 'guest' });
+    await end(page, { winner: 'host', mistakes: MISTAKES.slice(0, 2) });
+    await opened(page);
+    await action(page, 'result-main').focus();
+    await page.evaluate(() => {
+        window.moves = [];
+        const root = document.querySelector('#ogResult');
+        new MutationObserver((records) => window.moves.push(...records.map(({ attributeName }) => attributeName))).observe(root, { attributeFilter: ['hidden'] });
+        root.querySelectorAll('.game-result__window, [data-mistakes], [data-part="arena"]').forEach((node) => {
+            node.kept = true;
+        });
+    });
+    const before = await page.locator('[data-result-title], [data-result-message]').allTextContents();
+
+    for (const message of [
+        () => window.stage.after(),
+        () => window.stage.connection('reconnecting'),
+        () => window.stage.connection('online'),
+        () => window.stage.after({}, 'host'),
+        () => window.stage.after(),
+        () => window.stage.offer('guest'),
+        () => window.stage.close('expired', 'guest'),
+        () => window.stage.end({ winner: 'host', mistakes: [{ question: '6 + 7 = ?', imageUrl: '', chosen: '14', right: '13' }], replay: true }),
+    ]) {
+        await page.evaluate(message);
+        await expect(action(page, 'result-main'), String(message)).toBeFocused();
+    }
+
+    expect(await page.evaluate(() => window.moves)).toEqual([]);
+    expect(await page.locator('#ogResult :is(.game-result__window, [data-mistakes], [data-part="arena"])').evaluateAll((nodes) => nodes.map((node) => node.kept))).toEqual([true, true, true]);
+    expect(await page.locator('[data-result-title], [data-result-message]').allTextContents()).toEqual(before);
+    expect(await page.evaluate(() => window.game.heard)).toEqual(['game_over.mp3']);
+    expect(await page.locator('[data-view="match"]').evaluate((node) => [...node.querySelectorAll('button')].filter((button) => ! button.closest('[inert]')).length)).toBe(0);
+    await page.evaluate(() => window.stage.play());
+    await expect(result(page)).toBeHidden();
+    expect(await page.locator('[data-leave]').evaluate((node) => !! node.closest('[inert]'))).toBe(false);
+});
+
 test('S-10: a player who sits in another room keeps the window and its button', async ({ page }) => {
     await openMatch(page);
     await end(page, { winner: 'host' });
@@ -556,6 +595,36 @@ test.describe('two players', () => {
             await expect(action(host, 'new-game')).toBeHidden();
             await action(host, 'result-main').click();
             await host.waitForURL(/\/uz\/games\/online\/new$/);
+        });
+    });
+
+    test('S-10: a lost connection after the end is named, and who comes back can play again', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            const address = guest.url();
+
+            await winByRope(host);
+            await Promise.all([host, guest].map(opened));
+            await guest.goto(new URL('/uz/games/online', address).href);
+            await expect(host.locator('[data-line-text]')).toHaveText('Malika bilan aloqa uzildi');
+            await expect(action(host, 'result-main')).toHaveText(/Yangi o'yin/);
+            await guest.goto(address);
+            await expect(result(guest)).toBeVisible();
+            await expect(action(host, 'result-main')).toHaveText(/Qayta o'ynash/);
+            await expect(host.locator('[data-rematch-line]')).toBeHidden();
+            await expect(host.locator('[data-result-message]')).toHaveText("Arqonni 6 qadam o'zingizga tortdingiz");
+        });
+    });
+
+    test('an open question about leaving goes when the match ends under it, and the window takes the focus', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await guest.locator('[data-leave]').click();
+            await expect(guest.locator('[data-dialog-cancel]')).toBeFocused();
+            await winByRope(host);
+            await expect(guest.locator('[data-dialog]')).toBeHidden();
+            await opened(guest);
+            expect(await guest.evaluate(() => !! document.activeElement.closest('#ogResult'))).toBe(true);
+            await action(guest, 'result-main').click();
+            await expect(host.locator('[data-rematch-line]')).toHaveText(/Malika yana o'ynamoqchi/);
         });
     });
 
