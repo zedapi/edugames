@@ -255,17 +255,21 @@ for (const role of ['host', 'player']) {
         await expect(page.locator('#oqSettingsModal .oq-settings-grid > :last-child')).toHaveClass(/oq-room-ground/);
         await expect(page.locator('[data-oq-view-controls]')).toBeHidden();
 
-        const swatches = row.locator('.game-bg-swatch');
-        const boxes = await swatches.evaluateAll((nodes) => nodes.slice(0, 7).map((node) => [node.offsetTop, node.offsetHeight]));
-        expect(new Set(boxes.map(([top]) => top)).size).toBe(1);
-        expect(boxes.map(([, height]) => height)).toEqual(Array(7).fill(44));
+        await expect(row.locator('#gameBgPage')).toBeVisible();
+        await expect(row.locator('[data-settings-page], [data-settings-back], [data-settings-close]')).toHaveCount(3);
+        await expect(row.locator('[data-settings-page], [data-settings-back], [data-settings-close]').filter({ visible: true })).toHaveCount(0);
+        const boxes = await row.locator('.game-bg-swatch:visible').evaluateAll((nodes) => nodes.map((node) => [node.offsetWidth, node.offsetHeight]));
+        expect(boxes).toHaveLength(8);
+        expect(boxes.filter(([width, height]) => width < 44 || height < 44)).toEqual([]);
 
+        await row.locator('[data-game-bg-group="national"]').click();
         await row.locator('[data-game-bg-value="khiva"]').click();
         await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'khiva');
         await row.locator('[data-game-bg-value="tea"]').focus();
         await page.keyboard.press('1');
         await page.keyboard.press('Enter');
         await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'tea');
+        await row.locator('[data-game-bg-group="general"]').click();
         await row.locator('[data-game-bg-value="plain"]').click();
         await expect(page.locator('#oqAppShell')).toHaveAttribute('data-room-cover', 'off');
         await expect(page.locator('#oqAppShell')).not.toHaveAttribute('data-room-scene', '');
@@ -282,6 +286,15 @@ for (const role of ['host', 'player']) {
         await expect(page.locator(`[data-oq-view-panel] > ${ROW}`)).toHaveCount(1);
         await expect(page.locator(ROW)).toHaveCount(1);
         await expect(page.locator('.oq-room-ground')).toHaveCount(0);
+        await expect(page.locator('#gameBgPage')).toBeHidden();
+
+        await page.locator('[data-oq-view-settings]').click();
+        await page.locator('[data-oq-view-panel] [data-settings-page]').click();
+        await expect(page.locator('#gameBgPage [data-settings-back]')).toBeFocused();
+        await page.locator('#gameBgPage [data-game-bg-value="ocean"]').click();
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
+        await page.locator('#gameBgPage [data-settings-back]').click();
+        await expect(page.locator('[data-oq-view-panel] [data-settings-page]')).toBeFocused();
         live.close();
     });
 
@@ -339,12 +352,23 @@ for (const role of ['host', 'player']) {
             const live = await enter(page, role, 'meadow', { size });
             await page.locator('[data-oq-settings]:visible').click();
             await expect(page.locator(`#oqSettingsModal ${ROW}`)).toBeVisible();
-            const covered = await page.locator(`#oqSettingsModal ${ROW}`).evaluate((row) => [...row.querySelectorAll('.game-bg-swatch, .game-settings__row')].filter((node) => {
-                node.scrollIntoView({ block: 'center' });
-                const box = node.getBoundingClientRect();
+            const row = page.locator(`#oqSettingsModal ${ROW}`);
+            const covered = [];
 
-                return !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-            }).map((node) => node.dataset.gameBgValue ?? 'motion'));
+            for (const group of ['general', 'national']) {
+                await row.locator(`[data-game-bg-group="${group}"]`).click();
+                covered.push(...await row.evaluate((node) => [...node.querySelectorAll('.game-bg-tab, .game-bg-swatch, [data-game-bg-motion-switch]')]
+                    .filter((control) => control.checkVisibility({ visibilityProperty: true }))
+                    .filter((control) => {
+                        control.scrollIntoView({ block: 'center' });
+                        const box = control.getBoundingClientRect();
+
+                        return box.width < 43.5 || box.height < 43.5 || !control.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+                    })
+                    .map((control) => control.dataset.gameBgValue ?? control.dataset.gameBgGroup ?? 'motion')));
+                await expect(row.locator('.game-bg-swatch:visible')).toHaveCount(group === 'general' ? 8 : 7);
+            }
+
             expect(covered).toEqual([]);
             live.close();
         });

@@ -680,13 +680,14 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
 
 .view-controls--card .game-bg-motion__text > .game-settings__label {
   flex: none;
+  line-height: 1.2;
 }
 
 .view-controls--card .game-bg-motion-note {
   color: var(--settings-second);
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .view-controls--card .game-bg-motion-note[hidden] {
@@ -812,6 +813,10 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
 
   .view-controls--card .game-bg-swatches {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .view-controls--card .game-bg-page__foot {
+    padding-inline: 10px;
   }
 }
 

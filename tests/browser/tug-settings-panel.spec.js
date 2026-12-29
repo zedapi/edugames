@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gamePages, openGame } from './support/game-pages.mjs';
 import { read } from './support/play-page.mjs';
 import { QUIZ, openPage, openRound } from './support/tug-round.mjs';
 
@@ -7,6 +8,31 @@ const TITLES = { uz: 'Sozlamalar', ru: 'Настройки', en: 'Settings', de:
 const SWATCHES = ['plain', 'classroom', 'meadow', 'ocean', 'space', 'forest', 'tulips', 'samarkand', 'courtyard', 'khiva', 'peacock', 'steppe', 'canyon', 'tea'];
 const MOTION = '[data-game-bg-motion-switch]';
 const PANEL = '#viewControlsPanel';
+const ROW = '[data-settings-page]';
+const BACK = '[data-settings-back]';
+const GENERAL = SWATCHES.slice(0, 7).length + 1;
+const NATIONAL = SWATCHES.slice(7).length;
+
+const phrase = (file, locale, key) => {
+    const found = read(`lang/${locale}/${file}.php`).match(new RegExp(`'${key}' => (['"])((?:\\\\.|(?!\\1).)*)\\1`));
+
+    return found[2].replace(/\\(['"])/g, '$1');
+};
+
+const WORDS = Object.fromEntries(LOCALES.map((locale) => {
+    const say = (key) => phrase('game_background', locale, key);
+
+    return [locale, {
+        title: say('title'),
+        back: say('back'),
+        close: phrase('game_shell', locale, 'settings_close'),
+        options: Object.fromEntries([...SWATCHES.map((id) => [id, say(id)]), ['mix', say('mix')]]),
+        groups: { general: say('general'), national: say('national') },
+        motion: say('motion'),
+        motionSystem: say('motion_system'),
+        motionNone: say('motion_none'),
+    }];
+}));
 
 const PICKER = JSON.parse(read('tests/browser/support/tug-background-picker.fixture.json'));
 
@@ -34,8 +60,30 @@ const addBackgrounds = (page) => page.evaluate(({ head, picker }) => {
 
 async function start(page, options = {}, open = openRound) {
     await offerMusic(page);
+    await page.addInitScript((words) => { window.__TUG_GROUND_I18N__ = words; }, WORDS);
     await open(page, options);
     await addBackgrounds(page);
+}
+
+async function openBackgrounds(page) {
+    await page.locator(ROW).tap();
+    await expect(page.locator('#gameBgPage')).toBeVisible();
+}
+
+async function openBg(page) {
+    await openPanel(page);
+    await openBackgrounds(page);
+}
+
+const tab = (page, group) => page.locator(`[data-game-bg-group="${group}"]`);
+const tile = (page, id) => page.locator(`[data-game-bg-value="${id}"]`);
+
+async function choose(page, id) {
+    if (! await tile(page, id).isVisible()) {
+        await tab(page, SWATCHES.indexOf(id) < 7 ? 'general' : 'national').tap();
+    }
+
+    await tile(page, id).tap();
 }
 
 async function openPanel(page) {
@@ -63,7 +111,7 @@ async function faults(page, width, height) {
     return found.concat(await page.locator(PANEL).evaluate((panel) => {
         const out = [];
 
-        for (const label of panel.querySelectorAll('.game-settings__title, .game-settings__label, .tug-audio-trigger__text strong')) {
+        for (const label of panel.querySelectorAll('.game-settings__title, .game-settings__label, .tug-audio-trigger__text strong, .game-bg-tab')) {
             if (! label.getClientRects().length) {
                 continue;
             }
@@ -80,7 +128,7 @@ async function faults(page, width, height) {
         }
 
         for (const control of panel.querySelectorAll('button')) {
-            if (! control.getClientRects().length) {
+            if (! control.getClientRects().length || ! control.checkVisibility({ visibilityProperty: true })) {
                 continue;
             }
 
@@ -94,6 +142,15 @@ async function faults(page, width, height) {
         }
 
         panel.scrollTop = 0;
+        const lists = panel.querySelector('.game-bg-lists');
+
+        if (lists?.getClientRects().length) {
+            if (lists.scrollWidth > lists.clientWidth + 1) {
+                out.push({ lists: lists.scrollWidth - lists.clientWidth });
+            }
+
+            lists.scrollTop = 0;
+        }
 
         return out;
     }));
@@ -106,8 +163,11 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
         test('every setting is named on one line and can be pressed in five languages', async ({ page }) => {
             await start(page);
             await openPanel(page);
-            await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(9 + SWATCHES.length);
+            await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(9);
             await expect(page.locator('.tug-audio-trigger__text small')).toBeVisible();
+            await openBackgrounds(page);
+            await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(5 + GENERAL);
+            await page.locator(BACK).tap();
 
             for (const locale of LOCALES) {
                 await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
@@ -118,12 +178,24 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
                 }
 
                 expect(await faults(page, width, height), locale).toEqual([]);
+                await openBackgrounds(page);
+                await expect(page.locator('#gameBgPageTitle')).toHaveText(WORDS[locale].title);
+
+                for (const group of ['national', 'general']) {
+                    await tab(page, group).tap();
+                    await expect(tab(page, group)).toHaveText(WORDS[locale].groups[group]);
+                    expect(await faults(page, width, height), `${locale} ${group}`).toEqual([]);
+                }
+
+                await page.locator(BACK).tap();
             }
         });
 
         test('stands whole beside the setup window', async ({ page }) => {
             await start(page, {}, openPage);
             await openPanel(page);
+            expect(await faults(page, width, height)).toEqual([]);
+            await openBackgrounds(page);
             expect(await faults(page, width, height)).toEqual([]);
         });
     });
@@ -132,24 +204,25 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
 test.describe('the settings card on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    for (const [width, columns] of [[320, 4], [360, 4], [384, 4], [390, 7], [402, 7]]) {
-        test(`lays the backgrounds ${columns} a row at ${width}, none under 44px, under their name`, async ({ page }) => {
+    for (const [width, locale, columns] of [[320, 'uz', 2], [359, 'uz', 2], [360, 'uz', 3], [390, 'uz', 3], [402, 'uz', 3], [390, 'de', 2], [479, 'de', 2], [480, 'de', 3], [600, 'uz', 4], [1440, 'uz', 4]]) {
+        test(`lays the backgrounds ${columns} a row at ${width} in ${locale}, none under 44px, no ring cut`, async ({ page }) => {
             await page.setViewportSize({ width, height: 844 });
             await start(page);
-            await openPanel(page);
+            await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+            await openBg(page);
 
-            const boxes = await page.locator('.game-bg-swatch').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
-            expect(boxes.filter((box) => box.width < 44 || box.height < 44)).toEqual([]);
-            expect(boxes).toHaveLength(SWATCHES.length);
-            expect(boxes.filter((box) => box.top === boxes[0].top)).toHaveLength(columns);
-            const second = boxes.slice(7);
-            expect(second.filter((box) => box.top === second[0].top)).toHaveLength(columns);
-            expect(boxes[1].left - boxes[0].right).toBeGreaterThanOrEqual(width >= 390 && width < 402 ? 3.9 : 5.9);
-            const head = await page.locator('.game-settings__tile--ground, #backgroundRowLabel')
-                .evaluateAll((nodes) => Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)));
-            const heading = await page.locator('#gameBgGroup-general').boundingBox();
-            expect(heading.y - head).toBeCloseTo(10, 0);
-            expect(boxes[0].top - heading.y - heading.height).toBeCloseTo(6, 0);
+            for (const [group, count] of [['general', GENERAL], ['national', NATIONAL]]) {
+                await tab(page, group).tap();
+                const boxes = await page.locator('.game-bg-swatch:visible').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+                expect(boxes.filter((box) => box.width < 44 || box.height < 44)).toEqual([]);
+                expect(boxes).toHaveLength(count);
+                expect(boxes.filter((box) => box.top === boxes[0].top)).toHaveLength(columns);
+                expect(boxes[1].left - boxes[0].right).toBeCloseTo(12, 0);
+                const lists = await page.locator('.game-bg-lists').boundingBox();
+                expect(boxes[0].left - lists.x).toBeGreaterThanOrEqual(5);
+                expect(lists.x + lists.width - boxes[columns - 1].right).toBeGreaterThanOrEqual(5);
+                expect(boxes[0].top - lists.y).toBeGreaterThanOrEqual(5);
+            }
         });
     }
 
@@ -158,10 +231,12 @@ test.describe('the settings card on a phone', () => {
         await openPanel(page);
 
         const lefts = await page.locator(`${PANEL} .game-settings__label, ${PANEL} .tug-audio-trigger__text strong`)
-            .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
-        expect(lefts).toHaveLength(6);
+            .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).map((node) => Math.round(node.getBoundingClientRect().left)));
+        expect(lefts).toHaveLength(5);
         expect(new Set(lefts).size).toBe(1);
         expect(await page.locator('#audioControlsGroup').evaluate((row) => row.firstElementChild.id)).toBe('audioToggleBtn');
+        await openBackgrounds(page);
+        expect(Math.round((await page.locator('[data-game-bg-motion-switch] .game-settings__label').boundingBox()).x)).toBe(lefts[0]);
     });
 
     for (const [width, height, lines] of [[320, 568, 1], [660, 360, 2]]) {
@@ -171,7 +246,7 @@ test.describe('the settings card on a phone', () => {
             await openPanel(page);
 
             const lefts = await page.locator(`${PANEL} .game-settings__label, ${PANEL} .tug-audio-trigger__text strong`)
-                .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
+                .evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length).map((node) => Math.round(node.getBoundingClientRect().left)));
             expect(new Set(lefts).size).toBe(lines);
             const mute = await page.locator('#audioToggleBtn').boundingBox();
             const stepper = await page.locator('#audioControlsGroup .game-settings__stepper').boundingBox();
@@ -202,7 +277,7 @@ test.describe('the settings card on a phone', () => {
 
     test('lets a press on a swatch of the shipped picker set, mark and store the background', async ({ page }) => {
         await start(page);
-        await openPanel(page);
+        await openBg(page);
         const ocean = page.locator('[data-game-bg-value="ocean"]');
 
         await ocean.tap();
@@ -220,7 +295,7 @@ test.describe('the settings card on a phone', () => {
             window.__changes = 0;
             window.addEventListener('game-bg:change', () => { window.__changes += 1; });
         });
-        await openPanel(page);
+        await openBg(page);
         const motion = page.locator(MOTION);
         const html = page.locator('html');
         const stored = () => page.evaluate(() => localStorage.getItem('edugames:game:background-motion'));
@@ -236,20 +311,32 @@ test.describe('the settings card on a phone', () => {
         expect(await stored()).toBeNull();
         expect(await page.evaluate(() => window.__changes)).toBe(2);
 
+        const still = page.locator('[data-game-bg-still-note]');
+
         for (const id of ['plain', 'classroom']) {
-            await page.locator(`[data-game-bg-value="${id}"]`).tap();
-            await expect(motion).toBeHidden();
+            await choose(page, id);
+            await expect(motion).toBeVisible();
+            await expect(motion).toHaveAttribute('aria-disabled', 'true');
+            await expect(motion).toHaveAttribute('aria-checked', 'false');
+            await expect(motion).toHaveAttribute('aria-describedby', 'gameBgStillNote');
+            await expect(still).toBeVisible();
+            await motion.dispatchEvent('click');
+            await expect(html).not.toHaveAttribute('data-game-bg-motion');
+            expect(await stored()).toBeNull();
         }
 
-        await page.locator('[data-game-bg-value="tea"]').tap();
+        await choose(page, 'tea');
         await expect(motion).toBeVisible();
+        await expect(motion).not.toHaveAttribute('aria-disabled');
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+        await expect(still).toBeHidden();
         await expect(page.locator('[data-game-bg-motion-note]')).toBeHidden();
     });
 
     test('follows the system setting for reduced motion', async ({ page }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await start(page);
-        await openPanel(page);
+        await openBg(page);
         const motion = page.locator(MOTION);
         const note = page.locator('[data-game-bg-motion-note]');
 
@@ -269,7 +356,7 @@ test.describe('the settings card on a phone', () => {
 
     test('keeps the keys of the picker away from the game and still presses by Enter and Space', async ({ page }) => {
         await start(page);
-        await openPanel(page);
+        await openBg(page);
         await page.evaluate(() => {
             window.__keys = [];
             document.addEventListener('keydown', (event) => window.__keys.push(event.key));
@@ -291,6 +378,106 @@ test.describe('the settings card on a phone', () => {
         await page.keyboard.press('Escape');
         expect(await page.evaluate(() => window.__keys)).toEqual(['Tab', 'Escape']);
     });
+
+    test('names and draws the choice in its row and opens the tab that holds it', async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'khiva'));
+        await start(page);
+        await openPanel(page);
+        const name = page.locator('[data-game-bg-name]');
+        const mini = page.locator('[data-game-bg-mini]');
+
+        await expect(name).toHaveText(WORDS.uz.options.khiva);
+        await expect(mini).toHaveCSS('background-image', /khiva-tile/);
+
+        await openBackgrounds(page);
+        await expect(tab(page, 'national')).toHaveAttribute('aria-selected', 'true');
+        await expect(tile(page, 'khiva')).toBeVisible();
+        await expect(tile(page, 'ocean')).toBeHidden();
+
+        await choose(page, 'ocean');
+        await expect(name).toHaveText(WORDS.uz.options.ocean);
+        await expect(mini).toHaveCSS('background-image', /ocean-tile/);
+        await choose(page, 'plain');
+        await expect(name).toHaveText(WORDS.uz.options.plain);
+        await expect(mini).toHaveCSS('background-image', /^none(, none)*$/);
+        await choose(page, 'mix');
+        await expect(name).toHaveText(WORDS.uz.options.mix);
+        const standing = await page.locator('html').getAttribute('data-game-bg');
+        await expect(mini).toHaveCSS('background-image', new RegExp(`${standing}-tile`));
+        await page.locator(BACK).tap();
+        await openBackgrounds(page);
+        await expect(tab(page, 'general')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('changes the tab by a press and by the arrows, which never reach the game', async ({ page }) => {
+        await start(page);
+        await openBg(page);
+        await page.evaluate(() => {
+            window.__keys = [];
+            document.addEventListener('keydown', (event) => window.__keys.push(event.key));
+        });
+        const selected = async (group) => {
+            const other = group === 'general' ? 'national' : 'general';
+            await expect(tab(page, group)).toHaveAttribute('aria-selected', 'true');
+            await expect(tab(page, group)).toHaveAttribute('tabindex', '0');
+            await expect(tab(page, other)).toHaveAttribute('aria-selected', 'false');
+            await expect(tab(page, other)).toHaveAttribute('tabindex', '-1');
+            await expect(page.locator(`[data-game-bg-list="${group}"]`)).toBeVisible();
+            await expect(page.locator(`[data-game-bg-list="${other}"]`)).toBeHidden();
+            await expect(page.locator(`[data-game-bg-list="${other}"]`)).toHaveAttribute('inert', '');
+        };
+
+        await selected('general');
+        await tab(page, 'national').tap();
+        await selected('national');
+        await tab(page, 'general').tap();
+        await selected('general');
+
+        await tab(page, 'general').focus();
+
+        for (const [key, group] of [['ArrowRight', 'national'], ['ArrowRight', 'general'], ['ArrowLeft', 'national'], ['Home', 'general'], ['End', 'national']]) {
+            await page.keyboard.press(key);
+            await selected(group);
+            await expect(tab(page, group)).toBeFocused();
+        }
+
+        expect(await page.evaluate(() => window.__keys)).toEqual([]);
+    });
+
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1366, 768]]) {
+        for (const reducedMotion of ['no-preference', 'reduce']) {
+            test(`keeps the card where it is between the tabs and between grounds, at ${width}x${height} with ${reducedMotion}`, async ({ page }) => {
+                await page.setViewportSize({ width, height });
+                await page.emulateMedia({ reducedMotion });
+                await start(page);
+
+                for (const locale of LOCALES) {
+                    await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+
+                    if (! await page.locator('#viewControls').evaluate((node) => node.classList.contains('is-open'))) {
+                        await openPanel(page);
+                    }
+
+                    await openBackgrounds(page);
+                    const place = async () => ({
+                        card: await page.locator(PANEL).boundingBox(),
+                        row: Math.round((await page.locator(MOTION).boundingBox()).height),
+                    });
+                    await choose(page, 'meadow');
+                    const moving = await place();
+                    expect(moving.row, locale).toBe(height < 500 ? 48 : 52);
+
+                    await tab(page, 'national').tap();
+                    expect(await place(), `${locale} tab`).toEqual(moving);
+                    await choose(page, 'plain');
+                    expect(await place(), `${locale} still`).toEqual(moving);
+                    await choose(page, 'tea');
+                    expect(await place(), `${locale} moving`).toEqual(moving);
+                    await page.locator(BACK).tap();
+                }
+            });
+        }
+    }
 
     test('opens a stored removed background as meadow and ignores an unknown one in the address', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('edugames:game:background', 'sky'));
@@ -511,4 +698,47 @@ test.describe('the settings card on a phone', () => {
 
         await expect(page.locator('#leftScore')).toHaveText('1');
     });
+});
+
+test.describe('the picker words after the language button', () => {
+    test.beforeAll(() => {
+        test.setTimeout(150_000);
+        gamePages();
+    });
+
+    for (const [board, edit] of [['a set made by a user', (html) => html], ['the maths board', (html) => html.replace('mode: "quiz"', 'mode: "math"').replace('data-game-mode="quiz"', 'data-game-mode="math"')]]) {
+        test(`are all in the new language on ${board}`, async ({ page }) => {
+            const { errors } = await openGame(page, { game: 'tug-of-war', size: [1366, 768], edit });
+            const words = WORDS.ru;
+            const page_ = page.locator('#gameBgPage');
+
+            await page.locator('#langToggle').click();
+            await page.locator('.lang-btn[data-lang="ru"]').click();
+            await page.locator('#viewSettingsBtn').dispatchEvent('click');
+            await expect(page.locator('[data-game-bg-name]')).toHaveText(words.options.meadow);
+            await expect(page.locator('.view-group--background')).toHaveAttribute('aria-label', words.title);
+            await page.locator(ROW).dispatchEvent('click');
+
+            await expect(page.locator('#gameBgPageTitle')).toHaveText(words.title);
+            await expect(page.locator('.game-bg-tabs')).toHaveAttribute('aria-label', words.title);
+            await expect(page.locator('.game-bg-tab')).toHaveText([words.groups.general, words.groups.national]);
+
+            for (const [selector, word] of [[BACK, words.back], ['[data-settings-close]', words.close]]) {
+                await expect(page_.locator(selector)).toHaveAttribute('aria-label', word);
+                await expect(page_.locator(selector)).toHaveAttribute('title', word);
+            }
+
+            for (const [id, word] of Object.entries(words.options)) {
+                await expect(tile(page, id)).toHaveAttribute('title', word);
+                await expect(tile(page, id).locator('.game-bg-swatch__label')).toHaveText(word);
+            }
+
+            await expect(page.locator(`${MOTION} .game-settings__label`)).toHaveText(words.motion);
+            await expect(page.locator('[data-game-bg-motion-note]')).toHaveText(words.motionSystem);
+            await expect(page.locator('[data-game-bg-still-note]')).toHaveText(words.motionNone);
+            await tile(page, 'mix').dispatchEvent('click');
+            await expect(page.locator('[data-game-bg-name]')).toHaveText(words.options.mix);
+            expect(errors).toEqual([]);
+        });
+    }
 });

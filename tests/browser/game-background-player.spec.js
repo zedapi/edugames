@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { gamePages, openGame } from './support/game-pages.mjs';
+
+const SCENES = ['meadow', 'ocean', 'space', 'forest', 'tulips', 'samarkand', 'courtyard', 'khiva', 'peacock', 'steppe', 'canyon', 'tea'];
 
 const open = async (page, { ground = 'meadow', motion = true, game = 'tickets', size = [1366, 768], ...options } = {}) => {
     await page.addInitScript(({ id, moves }) => {
@@ -135,4 +139,113 @@ test('the scene follows a board into full screen, under one wash in the dark the
 
     await page.evaluate(() => document.exitFullscreen());
     await expect.poll(() => page.evaluate(() => document.querySelector('.game-scene').parentNode === document.documentElement)).toBe(true);
+});
+
+const storedAs = (page, key = 'edugames:game:background') => page.evaluate((name) => localStorage.getItem(name), key);
+const standing = (page) => page.locator('html').getAttribute('data-game-bg');
+const openBackgrounds = async (page) => {
+    await page.locator('#tkViewSettingsBtn').click();
+    await page.locator('[data-settings-page]').click();
+    await expect(page.locator('#gameBgPage')).toBeVisible();
+};
+
+async function openMixed(page, value = 'mix') {
+    await page.addInitScript((id) => {
+        Math.random = () => 0;
+
+        if (!sessionStorage.getItem('seeded')) {
+            sessionStorage.setItem('seeded', '1');
+            localStorage.setItem('edugames:game:background', id);
+        }
+    }, value);
+
+    return openGame(page, { game: 'tickets', size: [1366, 768] });
+}
+
+test('"new every time" is kept and shows another moving ground at each load', async ({ page }) => {
+    const { errors } = await openMixed(page);
+    const seen = [];
+
+    for (let load = 0; load < 6; load += 1) {
+        if (load > 0) {
+            await page.reload();
+        }
+
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg-mix', '');
+        const id = await standing(page);
+        expect(SCENES).toContain(id);
+        expect(id).not.toBe(seen.at(-1));
+        expect(await storedAs(page)).toBe('mix');
+        expect(await storedAs(page, 'edugames:game:background-last')).toBe(id);
+        seen.push(id);
+    }
+
+    await state(page)('moving');
+    await expect(page.locator('.game-scene')).toHaveAttribute('data-scene', seen.at(-1));
+    expect(errors).toEqual([]);
+});
+
+test('a press on "new every time" shows another ground at once, and any other tile ends it', async ({ page }) => {
+    const { errors } = await openMixed(page, 'meadow');
+    await openBackgrounds(page);
+    const mix = page.locator('[data-game-bg-value="mix"]');
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-bg-mix');
+
+    let before = await standing(page);
+    expect(before).toBe('meadow');
+
+    for (let press = 0; press < 3; press += 1) {
+        await mix.click();
+        await expect(page.locator('html')).toHaveAttribute('data-game-bg-mix', '');
+        await expect(mix).toHaveAttribute('aria-pressed', 'true');
+        const now = await standing(page);
+        expect(now).not.toBe(before);
+        before = now;
+    }
+
+    await page.locator('[data-game-bg-value="ocean"]').click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-bg-mix');
+    await expect(mix).toHaveAttribute('aria-pressed', 'false');
+    expect(await storedAs(page)).toBe('ocean');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-bg-mix');
+    expect(errors).toEqual([]);
+});
+
+test('a ground named in the address wins over "new every time"', async ({ page }) => {
+    await openMixed(page);
+    const html = readFileSync(path.join(gamePages(), 'tickets.uz.html'), 'utf8');
+    await page.route((url) => url.search === '?bg=ocean', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+
+    await page.goto(`${page.url()}?bg=ocean`);
+
+    await expect(page.locator('html')).toHaveAttribute('data-game-bg', 'ocean');
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-bg-mix');
+    expect(await storedAs(page)).toBe('mix');
+});
+
+test('blocked storage does not stop "new every time"', async ({ page }) => {
+    await page.addInitScript(() => {
+        for (const method of ['getItem', 'setItem', 'removeItem']) {
+            const original = Storage.prototype[method];
+            Storage.prototype[method] = function (key, ...rest) {
+                if (String(key).startsWith('edugames:game:background')) {
+                    throw new DOMException('blocked', 'SecurityError');
+                }
+
+                return original.call(this, key, ...rest);
+            };
+        }
+    });
+    const { errors } = await openGame(page, { game: 'tickets', size: [1366, 768] });
+    await openBackgrounds(page);
+
+    await page.locator('[data-game-bg-value="mix"]').click();
+
+    await expect(page.locator('html')).toHaveAttribute('data-game-bg-mix', '');
+    expect(SCENES).toContain(await standing(page));
+    expect(await standing(page)).not.toBe('meadow');
+    await state(page)('moving');
+    expect(errors).toEqual([]);
 });
