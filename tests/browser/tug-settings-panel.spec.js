@@ -16,7 +16,7 @@ const NATIONAL = SWATCHES.slice(7).length;
 const phrase = (file, locale, key) => {
     const found = read(`lang/${locale}/${file}.php`).match(new RegExp(`'${key}' => (['"])((?:\\\\.|(?!\\1).)*)\\1`));
 
-    return found[2].replace(/\\(['"])/g, '$1');
+    return found[2].replace(/\\u\{([0-9A-Fa-f]+)\}/g, (_, code) => String.fromCodePoint(parseInt(code, 16))).replace(/\\(['"])/g, '$1');
 };
 
 const WORDS = Object.fromEntries(LOCALES.map((locale) => {
@@ -65,9 +65,18 @@ async function start(page, options = {}, open = openRound) {
     await addBackgrounds(page);
 }
 
+const SHIELD = '[data-settings-shield]';
+const lifted = (page) => expect(page.locator(SHIELD)).toHaveCount(0);
+
 async function openBackgrounds(page) {
     await page.locator(ROW).tap();
     await expect(page.locator('#gameBgPage')).toBeVisible();
+    await lifted(page);
+}
+
+async function leaveBackgrounds(page) {
+    await page.locator(BACK).tap();
+    await lifted(page);
 }
 
 async function openBg(page) {
@@ -167,7 +176,7 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
             await expect(page.locator('.tug-audio-trigger__text small')).toBeVisible();
             await openBackgrounds(page);
             await expect(page.locator(`${PANEL} button:visible`)).toHaveCount(5 + GENERAL);
-            await page.locator(BACK).tap();
+            await leaveBackgrounds(page);
 
             for (const locale of LOCALES) {
                 await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
@@ -187,7 +196,7 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [
                     expect(await faults(page, width, height), `${locale} ${group}`).toEqual([]);
                 }
 
-                await page.locator(BACK).tap();
+                await leaveBackgrounds(page);
             }
         });
 
@@ -529,20 +538,234 @@ test.describe('the settings card on a phone', () => {
         });
     }
 
-    for (const locale of ['uz', 'ru', 'en']) {
-        test(`shows both rows of the general tiles whole in the sideways card, in ${locale}`, async ({ page }) => {
-            await page.setViewportSize({ width: 844, height: 390 });
+    for (const [width, height, locale] of [[844, 390, 'uz'], [844, 390, 'ru'], [844, 390, 'en'], [667, 375, 'ru'], [667, 375, 'en'], [667, 375, 'es']]) {
+        test(`shows both rows of the general tiles whole in the sideways card at ${width}x${height}, in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
             await start(page);
             await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
             await openBg(page);
 
             expect(await scrolled(page)).toBe(0);
+            expect(await page.locator('.game-bg-lists').evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
 
             for (const id of [...SWATCHES.slice(0, 7), 'mix']) {
                 expect(await wholeInList(page, id), id).toBe(true);
             }
         });
     }
+
+    const at = async (locator) => {
+        const box = await locator.boundingBox();
+
+        return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    const scores = async (page) => [await page.locator('#leftScore').textContent(), await page.locator('#rightScore').textContent()];
+
+    test('takes a double tap on the row as one, leaving the motion choice alone', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+        const [x, y] = await at(page.locator(ROW));
+
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(150);
+        await page.touchscreen.tap(x, y);
+
+        await expect(page.locator('#gameBgPage')).toBeVisible();
+        await expect(page.locator(MOTION)).toHaveAttribute('aria-checked', 'true');
+        expect(await page.evaluate(() => localStorage.getItem('edugames:game:background-motion'))).toBeNull();
+        await expect(page.locator(SHIELD)).toHaveCount(0);
+    });
+
+    for (const [width, height] of [[1366, 768], [1920, 1080]]) {
+        test(`answers for nobody on a double tap on Back, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await start(page);
+            await openBg(page);
+            const [x, y] = await at(page.locator(BACK));
+            await page.evaluate(() => {
+                window.__pressed = [];
+                document.addEventListener('touchend', (event) => window.__pressed.push(event.target.closest?.('.quiz-btn') ? 'answer' : 'other'), true);
+            });
+
+            await page.touchscreen.tap(x, y);
+            await page.waitForTimeout(150);
+            await page.touchscreen.tap(x, y);
+            await page.waitForTimeout(500);
+
+            expect(await page.evaluate(() => window.__pressed)).not.toContain('answer');
+            expect(await scores(page)).toEqual(['0', '0']);
+            await expect(page.locator(PANEL)).toBeVisible();
+            await expect(page.locator(ROW)).toBeVisible();
+        });
+    }
+
+    test('lets the other team answer outside the card while the shield stands', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await start(page);
+        await openBg(page);
+        const answer = page.locator('#rightQuizKeypad .quiz-btn', { hasText: QUIZ.uz[1][0] });
+        const [x, y] = await at(answer);
+        await page.evaluate(() => document.addEventListener('touchstart', () => {
+            window.__shields = document.querySelectorAll('[data-settings-shield]').length;
+        }, true));
+
+        await page.locator(BACK).tap();
+        await page.touchscreen.tap(x, y);
+
+        expect(await page.evaluate(() => window.__shields)).toBe(1);
+        await expect(page.locator('#rightScore')).toHaveText('1');
+        await expect(page.locator(PANEL)).toBeVisible();
+    });
+
+    test('opens and leaves the page once for a held Enter or Space, and raises no shield for the keyboard', async ({ page }) => {
+        await start(page);
+        await openPanel(page);
+
+        for (const key of ['Enter', 'Space']) {
+            await page.locator(ROW).focus();
+            await page.keyboard.down(key);
+            await page.keyboard.down(key);
+            await page.keyboard.up(key);
+            expect(await page.locator(SHIELD).count()).toBe(0);
+            await expect(page.locator(BACK)).toBeFocused();
+            await expect(page.locator('#gameBgPage')).toBeVisible();
+
+            await page.keyboard.down(key);
+            await page.keyboard.down(key);
+            await page.keyboard.up(key);
+            await expect(page.locator(ROW)).toBeVisible();
+            await expect(page.locator('#gameBgPage')).toBeHidden();
+        }
+    });
+
+    test('says the ground that stands after a press on the mixed tile, and names the switch by its label', async ({ page }) => {
+        await start(page);
+        await openBg(page);
+        const status = page.locator('#gameBgPage [role="status"]');
+        const motion = page.locator(MOTION);
+
+        await expect(status).toHaveText('');
+
+        for (let press = 0; press < 2; press += 1) {
+            await tile(page, 'mix').tap();
+            const id = await page.locator('html').getAttribute('data-game-bg');
+            await expect(status).toHaveText(WORDS.uz.options[id]);
+        }
+
+        await choose(page, 'plain');
+        await expect(status).toHaveText('');
+        await expect(motion).toHaveAccessibleName(WORDS.uz.motion);
+        await expect(motion).toHaveAccessibleDescription(WORDS.uz.motionNone);
+    });
+
+    test('shows the movement off with the still note while more contrast is asked, and follows the setting', async ({ page }) => {
+        await start(page);
+        await openBg(page);
+        const motion = page.locator(MOTION);
+
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+
+        await page.emulateMedia({ contrast: 'more' });
+        await expect(motion).toHaveAttribute('aria-checked', 'false');
+        await expect(motion).toHaveAttribute('aria-disabled', 'true');
+        await expect(page.locator('[data-game-bg-still-note]')).toBeVisible();
+
+        await page.emulateMedia({ contrast: 'no-preference' });
+        await expect(motion).toHaveAttribute('aria-checked', 'true');
+        await expect(motion).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(page.locator('[data-game-bg-still-note]')).toBeHidden();
+    });
+
+    const cutNames = (page) => page.locator(`${PANEL} .game-bg-swatches:not([inert]) .game-bg-swatch__label, ${PANEL} .game-bg-tab`)
+        .evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 2).map((node) => node.textContent.trim()));
+
+    for (const [width, height] of [[512, 384], [455, 256], [320, 256]]) {
+        test(`scrolls the whole page in a low window, at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            await openGame(page, { game: 'true-false', locale: 'de', size: [width, height] });
+            await page.locator('#viewSettingsBtn').click();
+            await page.locator(ROW).click();
+            await lifted(page);
+            const panel = page.locator('.view-controls--card .view-controls-panel');
+
+            expect(await panel.evaluate((node) => node.scrollHeight > node.clientHeight + 1)).toBe(true);
+            expect(await page.locator('.game-bg-lists').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+
+            for (const group of ['general', 'national']) {
+                await tab(page, group).click();
+                expect(await cutNames(page)).toEqual([]);
+                const missed = await panel.evaluate((node) => [...node.querySelectorAll('#gameBgPage button')]
+                    .filter((button) => button.checkVisibility({ visibilityProperty: true }))
+                    .filter((button) => {
+                        button.scrollIntoView({ block: 'nearest' });
+                        const box = button.getBoundingClientRect();
+
+                        return ! button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+                            || box.top < node.getBoundingClientRect().top - 1 || box.bottom > node.getBoundingClientRect().bottom + 1;
+                    })
+                    .map((button) => button.dataset.gameBgValue ?? button.dataset.gameBgGroup ?? button.className));
+                expect(missed, group).toEqual([]);
+            }
+        });
+    }
+
+    for (const width of [320, 360, 390, 479, 480, 520, 599]) {
+        test(`cuts no German name in the card at ${width}`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await start(page);
+            await page.evaluate(() => window.i18n.selectLanguage('de'));
+            await openBg(page);
+
+            for (const group of ['general', 'national']) {
+                await tab(page, group).tap();
+                expect(await cutNames(page)).toEqual([]);
+            }
+        });
+    }
+
+    for (const [width, shown] of [[360, { uz: true, ru: true, en: false, de: false }], [390, { uz: true, ru: true, en: true, de: true }]]) {
+        test(`keeps the small picture of the row where there is room, at ${width}`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 844 });
+            await start(page);
+            await openPanel(page);
+
+            for (const [locale, seen] of Object.entries(shown)) {
+                await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+
+                if (! await page.locator('#viewControls').evaluate((node) => node.classList.contains('is-open'))) {
+                    await openPanel(page);
+                }
+
+                await expect(page.locator('[data-game-bg-mini]'), locale).toBeVisible({ visible: seen });
+            }
+        });
+    }
+
+    for (const locale of ['uz', 'ru', 'en', 'es']) {
+        test(`shows the eight general tiles whole on a 360x740 phone, in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width: 360, height: 740 });
+            await start(page);
+            await page.evaluate((name) => window.i18n.selectLanguage(name), locale);
+            await openBg(page);
+
+            for (const id of [...SWATCHES.slice(0, 7), 'mix']) {
+                expect(await wholeInList(page, id), id).toBe(true);
+            }
+        });
+    }
+
+    test('keeps the white tile for the plain ground alone, and raises the chosen tab in the dark', async ({ page }) => {
+        await start(page);
+        await openBg(page);
+        const behind = (id) => tile(page, id).locator('.game-bg-swatch__preview').evaluate((node) => getComputedStyle(node).backgroundColor);
+        const fill = (locator) => locator.evaluate((node) => getComputedStyle(node).backgroundColor);
+
+        expect([await behind('meadow'), await behind('plain')]).toEqual(['rgb(242, 244, 247)', 'rgb(255, 255, 255)']);
+        await page.locator('html').evaluate((node) => node.classList.add('dark'));
+        expect([await behind('meadow'), await behind('plain')]).toEqual(['rgb(52, 64, 84)', 'rgb(11, 18, 32)']);
+        await expect.poll(async () => [await fill(page.locator('.game-bg-tabs')), await fill(tab(page, 'general'))])
+            .toEqual(['rgb(16, 24, 40)', 'rgb(52, 64, 84)']);
+    });
 
     test('changes the tabs in a browser that does not know inert', async ({ page }) => {
         await page.addInitScript(() => { delete HTMLElement.prototype.inert; });

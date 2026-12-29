@@ -35,6 +35,7 @@
                 >{{ __('game_background.groups.'.$bgGroup) }}</button>
             @endforeach
         </div>
+        <span class="sr-only" role="status" data-game-bg-status></span>
         <div class="game-bg-lists">
             @foreach ($bgGroups as $bgGroup => $bgGroupIds)
                 <div class="game-bg-swatches" role="tabpanel" id="gameBgList-{{ $bgGroup }}" data-game-bg-list="{{ $bgGroup }}" aria-labelledby="gameBgTab-{{ $bgGroup }}" @unless ($loop->first) inert @endunless>
@@ -68,10 +69,10 @@
             @endforeach
         </div>
         <div class="game-bg-page__foot">
-            <button class="game-settings__row" type="button" role="switch" aria-checked="true" data-game-bg-motion-switch>
+            <button class="game-settings__row" type="button" role="switch" aria-checked="true" aria-labelledby="gameBgMotionLabel" data-game-bg-motion-switch>
                 <span class="game-settings__tile game-settings__tile--screen" aria-hidden="true"><x-menu.icon name="play" /></span>
                 <span class="game-bg-motion__text">
-                    <span class="game-settings__label">{{ __('game_background.motion') }}</span>
+                    <span class="game-settings__label" id="gameBgMotionLabel">{{ __('game_background.motion') }}</span>
                     <span class="game-bg-motion-note" id="gameBgMotionNote" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
                     <span class="game-bg-motion-note" id="gameBgStillNote" data-game-bg-still-note hidden>{{ __('game_background.motion_none') }}</span>
                 </span>
@@ -102,6 +103,7 @@
         var row = document.querySelector('[data-settings-page][aria-controls="gameBgPage"]');
         var rowName = document.querySelector('[data-game-bg-name]');
         var rowMini = document.querySelector('[data-game-bg-mini]');
+        var status = root.querySelector('[data-game-bg-status]');
         var reduced = null;
         var contrast = null;
 
@@ -202,8 +204,9 @@
         function syncMotion() {
             var scene = Object.prototype.hasOwnProperty.call(config.scenes || {}, currentId());
             var still = !!(reduced && reduced.matches);
-            var off = still || !scene;
-            var note = still ? motionNote : (scene ? null : stillNote);
+            var flat = !!(contrast && contrast.matches);
+            var off = still || flat || !scene;
+            var note = still ? motionNote : (flat || !scene ? stillNote : null);
 
             motionSwitch.setAttribute('aria-checked', !off && doc.getAttribute('data-game-bg-motion') !== 'off' ? 'true' : 'false');
 
@@ -245,6 +248,7 @@
                 localStorage.setItem(storageKey, mixed ? 'mix' : id);
             } catch (error) {}
 
+            status.textContent = mixed ? tileOf(id).querySelector('.game-bg-swatch__label').textContent : '';
             mark();
             syncMotion();
             changed();
@@ -285,8 +289,13 @@
             reduced.addEventListener('change', syncMotion);
         }
 
+        if (contrast && contrast.addEventListener) {
+            contrast.addEventListener('change', syncMotion);
+        }
+
         if (row) {
             row.addEventListener('click', function () {
+                status.textContent = '';
                 showChosen();
                 window.requestAnimationFrame(revealChosen);
             });
@@ -322,7 +331,10 @@
             });
         }
 
-        window.addEventListener('game-bg:words', mark);
+        window.addEventListener('game-bg:words', function () {
+            status.textContent = '';
+            mark();
+        });
 
         root.addEventListener('keydown', function (event) {
             if (/^(Arrow(Up|Down|Left|Right)|[adAD0-9]| |Enter)$/.test(event.key) || /^(Key[AD]|Digit\d|Numpad\d)$/.test(event.code)) {

@@ -385,6 +385,23 @@ for (const role of ['host', 'player']) {
     }
 }
 
+test('host 320x568: no German ground is cut', async ({ page }) => {
+    const live = await enter(page, 'host', 'meadow', { size: [320, 568], locale: 'de' });
+    await page.locator('[data-oq-settings]:visible').click();
+    const row = page.locator(`#oqSettingsModal ${ROW}`);
+    await expect(row).toBeVisible();
+
+    for (const group of ['general', 'national']) {
+        await row.locator(`[data-game-bg-group="${group}"]`).click();
+        const names = row.locator('.game-bg-swatch__label:visible');
+        await expect(names).toHaveCount(group === 'general' ? 8 : 7);
+        expect(await names.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 2).map((node) => node.textContent))).toEqual([]);
+    }
+
+    await expect(row.locator('[data-game-bg-value="ocean"]')).toHaveAttribute('title', 'Unterwasser\u00adwelt');
+    live.close();
+});
+
 for (const size of [[1366, 768], [390, 844]]) {
     test(`host ${size.join('x')}: the plate of the question is as high as the question`, async ({ page }) => {
         const live = await enter(page, 'host', 'meadow', { size });

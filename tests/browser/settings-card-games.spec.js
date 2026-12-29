@@ -141,6 +141,7 @@ for (const [game, parts] of Object.entries(GAMES)) {
                 }
 
                 await page.locator(`${parts.panel} [data-settings-page]`).click();
+                await expect(page.locator('[data-settings-shield]')).toHaveCount(0);
 
                 for (const [group, count] of [['general', 13], ['national', 12]]) {
                     await page.locator(`${parts.panel} [data-game-bg-group="${group}"]`).click();
@@ -158,6 +159,7 @@ for (const [game, parts] of Object.entries(GAMES)) {
                 }
 
                 await page.locator(`${parts.panel} [data-settings-back]`).click();
+                await expect(page.locator('[data-settings-shield]')).toHaveCount(0);
             }
         });
     });

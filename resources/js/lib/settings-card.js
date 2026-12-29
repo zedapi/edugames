@@ -1,4 +1,43 @@
 const HIDE_AFTER_MS = 400;
+const SHIELD_MS = 400;
+const SHIELDED_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'];
+const HELD_KEYS = ['Enter', ' '];
+const PAGE_CONTROLS = '[data-settings-page], [data-settings-back], [data-settings-close]';
+let dropShield = null;
+
+const swallow = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+};
+
+function raiseShield(before, after) {
+    dropShield?.();
+
+    const shield = document.createElement('div');
+    const left = Math.min(before.left, after.left);
+    const top = Math.min(before.top, after.top);
+
+    shield.setAttribute('aria-hidden', 'true');
+    shield.setAttribute('data-settings-shield', '');
+    Object.assign(shield.style, {
+        position: 'fixed',
+        zIndex: '2147483647',
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${Math.max(before.right, after.right) - left}px`,
+        height: `${Math.max(before.bottom, after.bottom) - top}px`,
+    });
+    SHIELDED_EVENTS.forEach((type) => shield.addEventListener(type, swallow, { passive: false }));
+    document.body.append(shield);
+
+    const timer = window.setTimeout(() => dropShield?.(), SHIELD_MS);
+
+    dropShield = () => {
+        window.clearTimeout(timer);
+        shield.remove();
+        dropShield = null;
+    };
+}
 
 export function setSwitch(button, on) {
     button?.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -111,6 +150,10 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
             putAway();
         }
 
+        if (! open) {
+            page?.row.setAttribute('aria-expanded', 'false');
+        }
+
         window.clearTimeout(hideTimer);
         hideTimer = null;
         panel.hidden = false;
@@ -172,17 +215,33 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         setOpen(! open);
     });
 
+    const shielded = (event, change) => {
+        const before = event.detail > 0 ? panel.getBoundingClientRect() : null;
+
+        change();
+
+        if (before) {
+            raiseShield(before, panel.getBoundingClientRect());
+        }
+    };
+
     panel.addEventListener('click', (event) => {
         const row = event.target.closest?.('[data-settings-page]');
 
         if (row) {
-            openPage(row);
+            shielded(event, () => openPage(row));
         } else if (event.target.closest?.('[data-settings-back]')) {
-            putAway()?.focus();
+            shielded(event, () => putAway()?.focus());
         } else if (event.target.closest?.('[data-settings-close]')) {
-            setOpen(false);
+            shielded(event, () => setOpen(false));
         }
     });
+
+    panel.addEventListener('keydown', (event) => {
+        if (event.repeat && HELD_KEYS.includes(event.key) && event.target.closest?.(PAGE_CONTROLS)) {
+            event.preventDefault();
+        }
+    }, true);
 
     document.addEventListener('click', (event) => {
         if (open && ! cluster.contains(event.target) && ! (keepsOpen && event.target.closest?.(keepsOpen)) && ! holdsOpen?.(event)) {

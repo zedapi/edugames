@@ -213,6 +213,30 @@ test.describe('true or false: the end of a round', () => {
     }
 });
 
+test.describe('true or false: a round that ends after the background page', () => {
+    for (const [how, close] of [
+        ['its close button', (page) => page.locator('#gameBgPage [data-settings-close]').click()],
+        ['the gear', (page) => page.locator('#viewSettingsBtn').click()],
+        ['a press outside', (page) => page.mouse.click(683, 740)],
+    ]) {
+        test(`gives the focus to play again when the card was closed by ${how}`, async ({ page }) => {
+            await open(page, { size: [1366, 768] });
+            await page.locator('#viewSettingsBtn').click();
+            await expect(page.locator('#viewCluster')).toHaveClass(/is-open/);
+            await page.locator(`${PANEL} [data-settings-page]`).click();
+            await expect(page.locator('#gameBgPage')).toBeVisible();
+            await expect(page.locator('[data-settings-shield]')).toHaveCount(0);
+
+            await close(page);
+            await expect(page.locator(PANEL)).toBeHidden();
+            await finish(page);
+
+            await expect(page.locator('#replayBtn')).toBeFocused();
+            await expect(page.locator(`${PANEL} [data-settings-page]`)).toHaveAttribute('aria-expanded', 'false');
+        });
+    }
+});
+
 test.describe('true or false: the settings card', () => {
     const card = async (page) => {
         await page.locator('#viewSettingsBtn').click();

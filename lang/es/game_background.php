@@ -24,7 +24,7 @@ return [
         'khiva' => 'Atardecer en Jiva',
         'peacock' => 'Jardín del pavo real',
         'steppe' => 'Estepa y yurta',
-        'canyon' => 'Gran Cañón',
+        'canyon' => 'Cañón grande',
         'tea' => 'Colinas de té',
     ],
 ];

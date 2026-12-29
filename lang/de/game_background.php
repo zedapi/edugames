@@ -13,9 +13,9 @@ return [
     'motion_none' => 'Dieses Bild steht still',
     'options' => [
         'plain' => 'Schlicht',
-        'classroom' => 'Klassenzimmer',
+        'classroom' => "Klassen\u{AD}zimmer",
         'meadow' => 'Grüne Wiese',
-        'ocean' => 'Unterwasserwelt',
+        'ocean' => "Unterwasser\u{AD}welt",
         'space' => 'Weltraum',
         'forest' => 'Wald',
         'tulips' => 'Berge und Tulpen',
@@ -24,7 +24,7 @@ return [
         'khiva' => 'Abend in Chiwa',
         'peacock' => 'Pfauengarten',
         'steppe' => 'Steppe und Jurte',
-        'canyon' => 'Grand Canyon',
+        'canyon' => 'Großer Canyon',
         'tea' => 'Teehügel',
     ],
 ];

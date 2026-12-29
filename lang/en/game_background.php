@@ -24,7 +24,7 @@ return [
         'khiva' => 'Khiva evening',
         'peacock' => 'Peacock garden',
         'steppe' => 'Steppe and yurt',
-        'canyon' => 'Grand Canyon',
+        'canyon' => 'Big canyon',
         'tea' => 'Tea hills',
     ],
 ];
