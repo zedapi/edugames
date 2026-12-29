@@ -450,7 +450,7 @@ test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the 
     await expect(value).toHaveText('0:00');
 });
 
-test('CR-05: the music stops over a seat taken in another window and a closed room, and returns with the seat', async ({ page }) => {
+test('CR-05: the music stops over a seat taken in another window, a page that is being updated and a closed room, and returns with the seat', async ({ page }) => {
     await openMatch(page);
     const heard = await page.evaluate(() => {
         const calls = [];
@@ -464,15 +464,19 @@ test('CR-05: the music stops over a seat taken in another window and a closed ro
         steps.push(last());
         window.stage.back();
         steps.push(last());
-        window.stage.connection('session_ended');
+        for (const status of ['session_ended', 'updating']) {
+            window.stage.connection(status);
+            steps.push(last());
+            window.stage.back();
+        }
+
         steps.push(last());
-        window.stage.back();
         window.game.send('room:closed', { code: 'server_restart' });
         steps.push(last());
         return steps;
     });
 
-    expect(heard).toEqual([true, false, true, false, false]);
+    expect(heard).toEqual([true, false, true, false, false, true, false]);
 });
 
 test('CR-06: a seat that could not be taken back during a match is told in words that are true for a page that stands', async ({ page }) => {
