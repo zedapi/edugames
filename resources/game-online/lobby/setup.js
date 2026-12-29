@@ -98,7 +98,7 @@ export function mountSetup({
     root,
     config,
     preferred = "",
-    storage = window.localStorage,
+    storage = storageOf("localStorage"),
     location = window.location,
     connection = createConnection({
         url: config.socketUrl,
@@ -107,7 +107,7 @@ export function mountSetup({
         tokenRefreshUrl: config.tokenRefreshUrl,
         csrfToken: config.csrfToken,
         onlineTarget: window,
-        storage: window.sessionStorage,
+        storage: storageOf("sessionStorage"),
         goToEntry: () => window.location.reload(),
     }),
 }) {

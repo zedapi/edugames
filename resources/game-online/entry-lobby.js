@@ -2,9 +2,10 @@ import "./arena/arena.css";
 import "./css/lobby.css";
 import { createOpenRoom } from "./open-room.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
-import { CODE_PATTERN } from "./shared.js";
+import { CODE_PATTERN, storageOf } from "./shared.js";
 
 const BOT_CHOICE_KEY = "edugames:online-tug:opponent";
+const STARTED = ["active", "paused"];
 
 const roomUrlOf = (root) => (code) => root.dataset.roomUrl.replace("__CODE__", encodeURIComponent(code));
 
@@ -26,7 +27,7 @@ async function createEntryConnection(root, code = "") {
         csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || "",
         roomCode: () => code,
         onlineTarget: window,
-        storage: window.sessionStorage,
+        storage: storageOf("sessionStorage"),
         goToEntry: () => window.location.reload(),
     });
 }
@@ -54,7 +55,7 @@ function mountCodeForm(root) {
 
 function mountOpenRoom(root) {
     const line = root.querySelector("[data-open-room]");
-    const openRoom = createOpenRoom({ storage: window.localStorage });
+    const openRoom = createOpenRoom({ storage: storageOf("localStorage") });
     const held = openRoom.read();
     if (!held) {
         return;
@@ -70,8 +71,13 @@ function mountOpenRoom(root) {
         error.hidden = true;
         const connection = await createEntryConnection(root, held.code);
         const connected = await connection.connect();
-        const answer = connected.ok ? await connection.request("room:leave", {}) : connected;
+        const started = STARTED.includes(connected.sync?.state?.status);
+        const answer = connected.ok && !started ? await connection.request("room:leave", {}) : connected;
         connection.disconnect();
+        if (started) {
+            close.hidden = true;
+            return;
+        }
         if (answer.ok || answer.error_code === "not_in_room") {
             openRoom.clear(held.code);
             line.hidden = true;

@@ -3,7 +3,7 @@ import { script } from './support/online-script.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 import { audit, weak } from './support/online-tug-fit.mjs';
 import { inSafari, LONG_NAMES, openMatch, QUESTIONS, SPECTATOR, turn } from './support/online-tug-match.mjs';
-import { answer, asked, pair, question, view } from './support/online-tug-players.mjs';
+import { answer, asked, pair, question, view, winByRope } from './support/online-tug-players.mjs';
 
 const SIZES = ['320x568', '360x640', '390x844', '768x1024', '568x320', '844x390', '1024x650', '1366x641', '1920x1080'];
 const field = (page) => page.locator('[data-answer]:visible');
@@ -258,6 +258,52 @@ test.describe('beside two players', () => {
             await page.waitForURL(/\/uz\/games\/online$/);
             expect(errors).toEqual([]);
         }, { cuts: true });
+    });
+
+    test('CR-03: a viewer on the result who lost the line keeps his place through the rematch', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await asked(host);
+            const viewer = await visit(browser, await link(host));
+            const { page } = viewer;
+            const cut = async () => {
+                viewer.connection('off');
+                await page.waitForTimeout(1500);
+                viewer.connection('on');
+            };
+
+            await expect(question(page)).toBeVisible();
+            await winByRope(host);
+            await expect(page.locator('#ogResult')).toBeVisible();
+
+            const again = page.waitForEvent('websocket', { timeout: 20_000 }).catch(() => null);
+
+            await cut();
+            await again;
+            await page.waitForTimeout(3000);
+            await expect(page.locator('#ogResult')).toBeVisible();
+
+            viewer.connection('off');
+            await host.locator('#ogResult [data-result-main]').click();
+            await guest.locator('#ogResult [data-result-main][data-run="accept"]').click();
+            await asked(host);
+            viewer.connection('on');
+            await expect(question(page)).toBeVisible({ timeout: 25_000 });
+            await expect(page.locator('#ogResult')).toBeHidden();
+            await expect(page.locator('[data-score]')).toHaveText(['0', '0']);
+        }, { cuts: true });
+    });
+
+    test('CR-09: the address for watching is in the chosen language', async ({ browser }) => {
+        await pair(browser, stand, async ({ host }) => {
+            await asked(host);
+            expect(await link(host)).toMatch(/^\/uz\/games\/online\/watch\?token=/);
+            await host.locator('[data-menu]').click();
+            await host.locator('[data-row="language"]').click();
+            await host.locator('[data-choices="language"] button[lang="ru"]').click();
+            await host.waitForURL(/\/ru\/games\/online\/\d{6}$/);
+            await host.locator('[data-settings-close]').click();
+            expect(await link(host)).toMatch(/^\/ru\/games\/online\/watch\?token=/);
+        });
     });
 
     test('U-50: an old link says so and leads to the entry page', async ({ browser }) => {

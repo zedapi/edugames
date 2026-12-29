@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startStand } from './support/online-stand/stand.mjs';
+import { answer, asked, openRoom, startMatch, view } from './support/online-tug-players.mjs';
 
 let stand;
 
@@ -249,5 +250,68 @@ test('stops a stream that is granted after the scanner was closed, and says why 
     await expect.poll(async () => (await camera()).asked).toBe(2);
     await page.evaluate(() => window.__camera.deny());
     await expect(page.locator('[data-scan-state="denied"]')).toBeVisible();
+    await context.close();
+});
+
+const CUT = /WebSocket connection to|Failed to load resource: net::/;
+
+test('CR-12: Close on the entry page never gives up a match that has started', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const { host, guest, code } = await startMatch(stand, browser);
+
+    await asked(guest.page);
+    await host.page.close();
+    const entry = await stand.open(host.context, { as: 'host', path: '/games/online' });
+    const line = entry.page.locator('[data-open-room]');
+
+    await expect(line).toBeVisible();
+    await line.locator('[data-open-close]').click();
+    await expect(line.locator('[data-open-close]')).toBeHidden();
+    await expect(line.locator('[data-open-return]')).toBeVisible();
+    await expect(view(guest.page, 'result')).toBeHidden();
+
+    await line.locator('[data-open-return]').click();
+    await entry.page.waitForURL(new RegExp(`/games/online/${code}$`));
+    await expect(view(entry.page, 'match')).toBeVisible();
+    expect(entry.errors.filter((text) => ! CUT.test(text))).toEqual([]);
+    await Promise.all([host, guest].map(({ context }) => context.close()));
+});
+
+test('CR-13: entry, setup and room draw and a match is played where the browser blocks site storage', async ({ browser }) => {
+    test.setTimeout(90_000);
+    await stand.restartRoomServer();
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+
+    await context.addInitScript(() => {
+        for (const name of ['localStorage', 'sessionStorage']) {
+            const real = window[name];
+
+            Object.defineProperty(window, name, {
+                configurable: true,
+                get() {
+                    if (new Error().stack.includes('/build/')) {
+                        throw new DOMException('denied', 'SecurityError');
+                    }
+
+                    return real;
+                },
+            });
+        }
+    });
+
+    const entry = await stand.open(context, { as: 'host', path: '/games/online' });
+
+    await entry.page.locator('[data-code-form] input').fill('12');
+    await entry.page.locator('[data-code-form] button').click();
+    await expect(entry.page.locator('[data-code-error]')).toBeVisible();
+    await expect(entry.page.locator('[data-scan-open]')).toBeVisible();
+
+    const host = await openRoom(stand, context, { opponent: 'bot' });
+
+    await host.page.locator('[data-lobby-main]').click();
+    await expect(view(host.page, 'match')).toBeVisible();
+    await answer(host.page, true);
+    expect([...entry.errors, ...host.errors].filter((text) => ! CUT.test(text))).toEqual([]);
     await context.close();
 });
