@@ -9,6 +9,7 @@ use App\Exceptions\Organizations\SeatConflictException;
 use App\Jobs\SendLicenceReviewAlertJob;
 use App\Jobs\SendPaymentReceiptEmailJob;
 use App\Models\Organization;
+use App\Models\OrganizationInvite;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
@@ -276,7 +277,7 @@ class OrganizationLicenceService
             return SeatConflictException::of(SeatConflictException::PAYMENT_UNDER_REVIEW);
         }
 
-        return $this->periodConflict($licence, $seats ?? max((int) $licence->seats_paid, (int) $licence->seats_used), $months, now(), true);
+        return $this->periodConflict($licence, $seats ?? max((int) $licence->seats_paid, $this->usedSeats($licence)), $months, now(), true);
     }
 
     /**
@@ -335,6 +336,7 @@ class OrganizationLicenceService
         $this->ledger->adopt($locked);
         $runsUntil = $this->ledger->termAt($locked, $now)->endsAt;
         $startsAnew = $runsUntil === null || ! $wasGranting;
+        $this->lockPeople($locked);
 
         $this->ledger->recordPeriod($locked, $order, $runsUntil ?? $now, $held, $decidedByAdminId);
 
@@ -356,9 +358,8 @@ class OrganizationLicenceService
         }
 
         $this->ledger->writeColumns($locked, $now);
-        $this->syncMirrors($locked, $startsAnew, $now);
-
         $restored = $startsAnew ? $this->seatPeople($locked) : 0;
+        $this->syncMirrors($locked, $startsAnew, $now);
 
         $this->audit->record($locked->organization_id, $wasGranting ? 'licence.renewed' : 'licence.activated', $order->adminId, null, [
             'licence_id' => (int) $locked->getKey(),
@@ -439,10 +440,10 @@ class OrganizationLicenceService
             ]);
         }
 
-        if (! $decided && $seats < (int) $licence->seats_used) {
-            return SeatConflictException::of(SeatConflictException::SEATS_BELOW_USED, [
-                'used' => (int) $licence->seats_used,
-            ]);
+        $used = $this->usedSeats($licence);
+
+        if (! $decided && $seats < $used) {
+            return SeatConflictException::of(SeatConflictException::SEATS_BELOW_USED, ['used' => $used]);
         }
 
         $stillRunning = $entries
@@ -493,6 +494,15 @@ class OrganizationLicenceService
         return null;
     }
 
+    /**
+     * Between the end of a licence and the hourly job its seats are still taken, though the
+     * licence counts none; a renewal below them would give away the difference.
+     */
+    private function usedSeats(OrganizationSubscription $licence): int
+    {
+        return $licence->isUsable() ? $this->capacity->numbers($licence)['used'] : (int) $licence->seats_used;
+    }
+
     private function maxSeats(OrganizationSubscription $licence): int
     {
         return $licence->plan instanceof Plan
@@ -517,12 +527,35 @@ class OrganizationLicenceService
         ]];
     }
 
+    /**
+     * The common order of locks: school, licence, its rows, invitations, members, users,
+     * subscriptions. A payment, its order or an invoice is locked before all of them.
+     */
     private function lock(OrganizationSubscription $licence): OrganizationSubscription
     {
-        return OrganizationSubscription::query()
-            ->whereKey($licence->getKey())
+        [, $locked] = $this->capacity->lockSchoolAndLicence((int) $licence->organization_id);
+
+        if ($locked?->is($licence) !== true) {
+            throw (new ModelNotFoundException)->setModel(OrganizationSubscription::class, [$licence->getKey()]);
+        }
+
+        return $this->ledger->hold($locked);
+    }
+
+    private function lockPeople(OrganizationSubscription $locked): void
+    {
+        OrganizationInvite::query()
+            ->where('organization_id', $locked->organization_id)
+            ->where('status', OrganizationInvite::STATUS_PENDING)
+            ->orderBy('id')
             ->lockForUpdate()
-            ->firstOrFail();
+            ->pluck('id');
+
+        OrganizationMember::query()
+            ->where('organization_id', $locked->organization_id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id');
     }
 
     private function seatPeople(OrganizationSubscription $locked): int
@@ -545,11 +578,14 @@ class OrganizationLicenceService
             ->where('organization_id', $locked->organization_id)
             ->whereIn('seat_status', SeatStatus::seatConsumingValues())
             ->whereNotNull('subscription_id')
+            ->lockForUpdate()
             ->pluck('subscription_id')
             ->all();
 
         Subscription::query()
             ->whereIn('id', $mirrorIds)
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get()
             ->each(function (Subscription $mirror) use ($locked, $restartAnchor, $now): void {
                 $anchor = $mirror->current_period_starts_at;
@@ -592,6 +628,7 @@ class OrganizationLicenceService
             ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$ownerId])
             ->orderBy('seat_released_at')
             ->orderBy('id')
+            ->lockForUpdate()
             ->get();
 
         $restored = 0;
@@ -647,14 +684,13 @@ class OrganizationLicenceService
             return null;
         }
 
-        $licence = OrganizationSubscription::query()
-            ->whereKey($payment->organization_subscription_id)
-            ->lockForUpdate()
-            ->first();
+        $licence = OrganizationSubscription::query()->find($payment->organization_subscription_id);
 
         if (! $licence instanceof OrganizationSubscription) {
             return null;
         }
+
+        $licence = $this->lock($licence);
 
         $entries = OrganizationLicenceEntry::query()
             ->where('payment_id', $payment->getKey())
@@ -724,6 +760,8 @@ class OrganizationLicenceService
             return;
         }
 
+        $this->lockPeople($locked);
+
         if ($entry->kind === OrganizationLicenceEntry::KIND_PERIOD && $wasRunning) {
             $this->closeForRefund($locked, $entry, $closingReason, $now);
 
@@ -735,8 +773,8 @@ class OrganizationLicenceService
         }
 
         $term = $this->ledger->writeColumns($locked, $now);
-        $this->syncMirrors($locked, false, $now);
         $this->capacity->withdrawBeyondCapacity($locked);
+        $this->syncMirrors($locked, false, $now);
 
         $shortfall = max(0, (int) $locked->seats_used - (int) $locked->seats_paid);
         $context = [
@@ -791,7 +829,7 @@ class OrganizationLicenceService
             'cancellation_reason' => mb_substr($reason, 0, 255),
         ])->save();
 
-        $this->releaseSeats($locked);
+        $this->releaseSeats($locked, OrganizationMember::RELEASE_LICENCE_REVERSED);
 
         $this->audit->record($locked->organization_id, 'licence.reversed', null, null, [
             'licence_id' => (int) $locked->getKey(),
@@ -860,10 +898,7 @@ class OrganizationLicenceService
             $payment = $entry->payment_id === null
                 ? null
                 : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
-            $licence = OrganizationSubscription::query()
-                ->whereKey($entry->organization_subscription_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $licence = $this->lock(OrganizationSubscription::query()->findOrFail($entry->organization_subscription_id));
 
             Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
 
@@ -981,6 +1016,7 @@ class OrganizationLicenceService
             ->where(fn ($entries) => $order->paymentId !== null
                 ? $entries->where('payment_id', $order->paymentId)
                 : $entries->where('organization_invoice_id', $order->invoiceId))
+            ->lockForUpdate()
             ->get();
     }
 
@@ -1008,7 +1044,8 @@ class OrganizationLicenceService
                 'active_organization_id' => null,
             ])->save();
 
-            $this->releaseSeats($locked);
+            $this->lockPeople($locked);
+            $this->releaseSeats($locked, OrganizationMember::RELEASE_LICENCE_EXPIRED);
 
             $this->audit->record($locked->organization_id, 'licence.expired', null, null, [
                 'licence_id' => (int) $locked->getKey(),
@@ -1023,7 +1060,7 @@ class OrganizationLicenceService
         });
     }
 
-    private function releaseSeats(OrganizationSubscription $locked): void
+    private function releaseSeats(OrganizationSubscription $locked, string $reason): void
     {
         // Chunked, not loaded whole: the release stays inside this transaction
         // because `RefundService` requires a refunded licence to take its seats
@@ -1031,9 +1068,10 @@ class OrganizationLicenceService
         OrganizationMember::query()
             ->where('organization_id', $locked->organization_id)
             ->whereIn('seat_status', SeatStatus::seatConsumingValues())
-            ->chunkById(50, function ($members): void {
+            ->lockForUpdate()
+            ->chunkById(50, function ($members) use ($reason): void {
                 foreach ($members as $member) {
-                    $this->seats->release($member, OrganizationMember::RELEASE_LICENCE_EXPIRED);
+                    $this->seats->release($member, $reason);
                 }
             });
 
@@ -1088,6 +1126,7 @@ class OrganizationLicenceService
         $periodBefore = $locked->current_period_starts_at;
 
         $this->ledger->adopt($locked);
+        $this->lockPeople($locked);
 
         if ($opens) {
             $locked->forceFill([
@@ -1101,9 +1140,8 @@ class OrganizationLicenceService
         }
 
         $this->ledger->writeColumns($locked, $now);
-        $this->syncMirrors($locked, $opens, $now);
-
         $opens ? $this->seatPeople($locked) : $this->capacity->withdrawBeyondCapacity($locked);
+        $this->syncMirrors($locked, $opens, $now);
 
         if (! $opens && $periodBefore?->equalTo($locked->current_period_starts_at) === true) {
             return;
@@ -1140,24 +1178,26 @@ class OrganizationLicenceService
 
     public function setSeatsNext(OrganizationSubscription $licence, ?int $seatsNext): OrganizationSubscription
     {
-        $plan = Plan::query()->find($licence->plan_id);
+        return DB::transaction(function () use ($licence, $seatsNext): OrganizationSubscription {
+            $locked = $this->lock($licence);
+            $plan = $locked->plan;
 
-        if ($seatsNext !== null && $plan instanceof Plan) {
-            // Clamped against the seats actually in use as well as the plan band: a
-            // figure below `seats_used` is only refused by `renew()`, which runs after
-            // the provider has captured.
-            $min = max(1, (int) $plan->seat_min, (int) $licence->seats_used);
-            $max = max($min, $this->quotes->maxOnlineSeats($plan));
-            $seatsNext = max($min, min($max, $seatsNext));
-        }
+            if ($seatsNext !== null && $plan instanceof Plan) {
+                // Clamped against the seats actually in use as well as the plan band, so the
+                // number that fills in the form is one that can be bought.
+                $min = max(1, (int) $plan->seat_min, $this->usedSeats($locked));
+                $max = max($min, $this->quotes->maxOnlineSeats($plan));
+                $seatsNext = max($min, min($max, $seatsNext));
+            }
 
-        $licence->forceFill(['seats_next' => $seatsNext])->save();
+            $locked->forceFill(['seats_next' => $seatsNext])->save();
 
-        $this->audit->record($licence->organization_id, 'licence.seats_next_set', null, null, [
-            'seats_next' => $seatsNext,
-        ]);
+            $this->audit->record($locked->organization_id, 'licence.seats_next_set', null, null, [
+                'seats_next' => $seatsNext,
+            ]);
 
-        return $licence->refresh();
+            return $locked->refresh();
+        }, 3);
     }
 
     /**

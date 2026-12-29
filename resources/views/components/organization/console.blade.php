@@ -1,4 +1,4 @@
-@props(['active', 'icon', 'heading', 'description', 'canManage' => false])
+@props(['active', 'icon', 'heading', 'description', 'canManage' => false, 'organization' => null])
 
 @php
     use App\Support\Localization;
@@ -7,7 +7,7 @@
         ['key' => 'overview', 'label' => __('organization.console.overview.title'), 'icon' => 'dashboard', 'href' => Localization::path('/dashboard/organization')],
         $canManage ? ['key' => 'members', 'label' => __('organization.console.members.title'), 'icon' => 'users', 'href' => Localization::path('/dashboard/organization/members')] : null,
         $canManage ? ['key' => 'usage', 'label' => __('organization.console.usage.title'), 'icon' => 'bar-chart', 'href' => Localization::path('/dashboard/organization/usage')] : null,
-        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing')] : null,
+        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing').($organization ? '?organization='.$organization->uuid : '')] : null,
     ]));
 @endphp
 

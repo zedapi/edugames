@@ -8,6 +8,7 @@
 @section('content')
     <div class="dashboard-page space-y-6">
         <x-organization.console
+            :organization="$organization"
             active="billing"
             icon="credit-card"
             :heading="__('organization.console.billing.title')"
@@ -22,10 +23,10 @@
                     </div>
                 @endif
 
-                @if ($licence->seats_used > $licence->seats_paid)
+                @if ($seatSummary['used'] > $seatSummary['paid'])
                     <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200" data-seats-over-used>
                         <x-menu.icon name="users" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span class="min-w-0">{{ __('organization.console.billing.over_used', ['count' => $licence->seats_used - $licence->seats_paid]) }}</span>
+                        <span class="min-w-0">{{ __('organization.console.billing.over_used', ['count' => $seatSummary['used'] - $seatSummary['paid']]) }}</span>
                     </div>
                 @endif
 
@@ -49,6 +50,7 @@
                 <div class="mt-6 grid gap-4 lg:grid-cols-2">
                     <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
                         @csrf
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                         <label for="added-seats" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.billing.add_seats') }}<span class="text-error-500">*</span></label>
                         <input id="added-seats" name="added_seats" type="number" min="1" max="{{ $seatHeadroom }}" value="1"
                             @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
@@ -90,10 +92,11 @@
 
                     <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
                         @csrf
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                         <label for="seats-next" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.billing.seats_next') }}<span class="text-error-500">*</span></label>
                         <div class="flex gap-2">
                             <input id="seats-next" name="seats_next" type="number" min="{{ $minNextSeats }}" max="{{ $maxSeats }}"
-                                value="{{ $licence->seats_next ?? $licence->seats_paid }}"
+                                value="{{ $licence->seats_next ?? $seatSummary['paid'] }}"
                                 class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white" />
                             <button type="submit" class="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                 <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />

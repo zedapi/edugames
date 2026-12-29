@@ -1040,8 +1040,6 @@ return [
     'organizations' => [
         'owner' => 'Owner',
         'owner_help' => 'The account that administers the organization console.',
-        'join_requires_approval' => 'Approve join requests',
-        'join_requires_approval_help' => 'When on, a teacher joining by code waits for an administrator.',
         'grant_licence' => 'Grant licence',
         'grant_licence_heading' => 'Grant a licence without a payment?',
         'grant_licence_description' => 'For a school that paid off-platform. The seat price still comes from the ladder, the grant is attributed to you, and the owner seat activates immediately.',

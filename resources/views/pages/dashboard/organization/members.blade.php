@@ -97,6 +97,7 @@
         }"
     >
         <x-organization.console
+            :organization="$organization"
             active="members"
             icon="users"
             :heading="__('organization.console.members.title')"
@@ -112,7 +113,7 @@
 
             @if (in_array(__('organization.errors.no_free_seat'), $errors->all(), true))
                 <div class="mb-5 flex flex-wrap gap-2" data-seat-ways-out>
-                    <a href="{{ Localization::path('/dashboard/organization/billing') }}" class="{{ $actionBase }} {{ $actionNeutral }}">
+                    <a href="{{ Localization::path('/dashboard/organization/billing').'?organization='.$organization->uuid }}" class="{{ $actionBase }} {{ $actionNeutral }}">
                         <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                         {{ __('organization.console.billing.add_seats') }}
                     </a>

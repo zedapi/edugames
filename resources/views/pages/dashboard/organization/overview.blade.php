@@ -11,6 +11,7 @@
 @section('content')
     <div class="dashboard-page space-y-6">
         <x-organization.console
+            :organization="$organization"
             active="overview"
             icon="users"
             :heading="__('organization.console.overview.title')"

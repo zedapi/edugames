@@ -134,7 +134,7 @@ it('invoices the number of seats that was sent, whatever number was planned', fu
 
     $this->actingAs($organization->owner)
         ->post('/uz/checkout/team/invoice', teamInvoicePayload(['seats' => $seats]))
-        ->assertRedirect('/uz/dashboard/organization/billing');
+        ->assertRedirect('/uz/dashboard/organization/billing?organization='.$organization->uuid);
 
     expect((int) OrganizationInvoice::query()->where('organization_id', $organization->getKey())->sole()->seats)->toBe($seats)
         ->and((int) $licence->fresh()->seats_paid)->toBe(10)

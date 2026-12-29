@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\User;
 use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\SeatCapacityService;
 use App\Support\AdminIcon;
 use App\Support\Money;
 use Filament\Actions\Action;
@@ -116,7 +117,7 @@ class LicenceReviewsRelationManager extends RelationManager
         return match ($record->reason) {
             OrganizationLicenceEntry::REASON_REFUND_WAITS => __('admin.organizations.review_refund_waits'),
             SeatConflictException::SEATS_BELOW_USED => __('organization.errors.seats_below_used', [
-                'used' => (int) $record->licence?->seats_used,
+                'used' => app(SeatCapacityService::class)->numbers($record->licence)['used'],
             ]),
             SeatConflictException::SEATS_OVER_LIMIT => __('organization.errors.seats_over_limit', [
                 'max' => (int) config('organizations.seats_max_online', 99),

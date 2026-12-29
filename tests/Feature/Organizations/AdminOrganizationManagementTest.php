@@ -53,7 +53,6 @@ it('lets an admin create an organization with a join code and an owner membershi
             'region_label' => 'Toshkent',
             'district_label' => 'Chilonzor',
             'status' => 'active',
-            'join_requires_approval' => true,
         ])
         ->call('create')
         ->assertHasNoFormErrors();

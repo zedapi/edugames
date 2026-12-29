@@ -9,6 +9,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use WeakMap;
 
 /**
  * Owns the rows that say what each payment and each grant gave, and is the only writer of
@@ -17,6 +18,25 @@ use Illuminate\Support\Collection;
  */
 class OrganizationLicenceLedger
 {
+    /** @var WeakMap<OrganizationSubscription, true> */
+    private WeakMap $held;
+
+    public function __construct()
+    {
+        $this->held = new WeakMap;
+    }
+
+    /**
+     * Rows of a licence locked by the caller are read with a lock as well: a plain read
+     * answers from the moment the transaction began and would miss the act it waited for.
+     */
+    public function hold(OrganizationSubscription $locked): OrganizationSubscription
+    {
+        $this->held[$locked] = true;
+
+        return $locked;
+    }
+
     /**
      * Applied rows in the order they begin. Time the columns hold and no row covers is read
      * as one more period: a licence without rows is exactly that one period, and so is a
@@ -244,9 +264,14 @@ class OrganizationLicenceLedger
      */
     private function stored(OrganizationSubscription $licence): Collection
     {
-        return $this->ordered($licence->relationLoaded('entries')
+        $held = isset($this->held[$licence]);
+
+        return $this->ordered(! $held && $licence->relationLoaded('entries')
             ? $licence->entries->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
-            : $licence->entries()->where('status', OrganizationLicenceEntry::STATUS_APPLIED)->get());
+            : $licence->entries()
+                ->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
+                ->when($held, fn ($entries) => $entries->lockForUpdate())
+                ->get());
     }
 
     /**

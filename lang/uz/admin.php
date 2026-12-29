@@ -1040,8 +1040,6 @@ return [
     'organizations' => [
         'owner' => 'Egasi',
         'owner_help' => 'Tashkilot konsolini boshqaradigan hisob.',
-        'join_requires_approval' => 'Qo\'shilish so\'rovlarini tasdiqlash',
-        'join_requires_approval_help' => 'Yoqilganda kod orqali qo\'shilayotgan o\'qituvchi administrator tasdig\'ini kutadi.',
         'grant_licence' => 'Litsenziya berish',
         'grant_licence_heading' => 'To\'lovsiz litsenziya berilsinmi?',
         'grant_licence_description' => 'Platformadan tashqarida to\'lagan maktab uchun. O\'rin narxi baribir zinadan olinadi, berish siz nomingizga yoziladi va egasining o\'rni darhol faollashadi.',

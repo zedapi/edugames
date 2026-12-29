@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Organizations\Schemas;
 
+use App\Filament\Resources\Organizations\OrganizationResource;
 use App\Models\Organization;
+use App\Services\Organizations\SeatCapacityService;
 use App\Support\Money;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -54,11 +56,12 @@ class OrganizationInfolist
                         ->label(__('admin.sections.seats'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : $licence->seats_used.' / '.$licence->seats_paid)
-                        ->helperText(fn (Organization $record): ?string => ($licence = $record->currentLicence()) !== null
-                            && $licence->seats_used > $licence->seats_paid
-                                ? __('admin.organizations.licence_over_used', ['count' => $licence->seats_used - $licence->seats_paid])
-                                : null),
+                            : OrganizationResource::seatsOf($licence))
+                        ->helperText(function (Organization $record): ?string {
+                            ['paid' => $paid, 'used' => $used] = app(SeatCapacityService::class)->numbers($record->currentLicence());
+
+                            return $used > $paid ? __('admin.organizations.licence_over_used', ['count' => $used - $paid]) : null;
+                        }),
                     TextEntry::make('licence_period')
                         ->label(__('organization.console.billing.period'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null

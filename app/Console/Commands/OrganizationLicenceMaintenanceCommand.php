@@ -14,6 +14,7 @@ use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLeadService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationNotificationService;
+use App\Services\Organizations\SeatCapacityService;
 use App\Services\Organizations\SeatService;
 use App\Support\OrganizationSupport;
 use Illuminate\Console\Command;
@@ -33,6 +34,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         OrganizationInvoiceService $invoices,
         OrganizationLeadService $leads,
         OrganizationAbuseService $abuse,
+        SeatCapacityService $capacity,
     ): int {
         // Turning the flag off must not strand seated teachers. Expiry, invite
         // cleanup and retention keep running so a licence still ends and a seat is
@@ -44,7 +46,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $promoted = $seats->promoteExpiredReservations();
         $expired = $this->expireLicences($licences);
         $staleInvites = $invites->expireStale();
-        $repaired = $this->repairSeatCounters();
+        $repaired = $this->repairSeatCounters($capacity);
         $purgedLeads = $leads->purgeStale();
         $anonymizedLeads = $leads->anonymizeStaleConverted();
         $scrubbedIps = $leads->scrubStaleIps();
@@ -183,14 +185,14 @@ class OrganizationLicenceMaintenanceCommand extends Command
      * Drift means a seat was counted twice or lost; it is repaired and reported as an
      * anomaly rather than silently corrected.
      */
-    private function repairSeatCounters(): int
+    private function repairSeatCounters(SeatCapacityService $capacity): int
     {
         $repaired = 0;
 
         OrganizationSubscription::query()
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->orderBy('id')
-            ->chunkById(100, function ($licences) use (&$repaired): void {
+            ->chunkById(100, function ($licences) use (&$repaired, $capacity): void {
                 foreach ($licences as $licence) {
                     $counted = OrganizationMember::query()
                         ->where('organization_id', $licence->organization_id)
@@ -204,11 +206,8 @@ class OrganizationLicenceMaintenanceCommand extends Command
                     // Recount under the licence lock: the unlocked figure above is
                     // only the cheap filter, and writing it would overwrite a seat
                     // change that landed between the count and this repair.
-                    $written = DB::transaction(function () use ($licence): ?array {
-                        $locked = OrganizationSubscription::query()
-                            ->whereKey($licence->getKey())
-                            ->lockForUpdate()
-                            ->first();
+                    $written = DB::transaction(function () use ($licence, $capacity): ?array {
+                        [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
 
                         if ($locked === null) {
                             return null;

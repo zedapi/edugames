@@ -13,10 +13,12 @@ use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager
 use App\Filament\Resources\Organizations\Schemas\OrganizationForm;
 use App\Filament\Resources\Organizations\Schemas\OrganizationInfolist;
 use App\Models\Organization;
+use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\SeatCapacityService;
 use App\Support\AdminIcon;
 use App\Support\OrganizationSupport;
 use BackedEnum;
@@ -89,7 +91,7 @@ class OrganizationResource extends Resource
                     // two queries per row on every page of the table.
                     ->state(fn (Organization $record): string => ($licence = $record->licences->first()) === null
                         ? '—'
-                        : $licence->seats_used.' / '.$licence->seats_paid)
+                        : self::seatsOf($licence))
                     // Without this line an em dash reads as "no data"; the header
                     // metric sums only the rows that do carry a licence.
                     ->description(fn (Organization $record): string => ($licence = $record->licences->first()) === null
@@ -224,13 +226,20 @@ class OrganizationResource extends Resource
             });
     }
 
+    public static function seatsOf(OrganizationSubscription $licence): string
+    {
+        $numbers = app(SeatCapacityService::class)->numbers($licence);
+
+        return $numbers['used'].' / '.$numbers['paid'];
+    }
+
     private static function runningLicenceNote(Organization $organization, int $months): string
     {
         $licence = $organization->currentLicence();
         $endsAt = $licence?->current_period_ends_at;
 
         return __('admin.organizations.licence_running', [
-            'seats' => (int) $licence?->seats_paid,
+            'seats' => app(SeatCapacityService::class)->numbers($licence)['paid'],
             'date' => $endsAt?->format('d.m.Y') ?? '—',
             'until' => $endsAt?->copy()->addMonthsNoOverflow(max(1, $months))->format('d.m.Y') ?? '—',
         ]);
@@ -269,8 +278,18 @@ class OrganizationResource extends Resource
             ->requiresConfirmation()
             ->modalDescription(__('admin.organizations.suspend_description'))
             ->authorize(fn (Organization $record): bool => Auth::user()?->can('manageLicence', $record) === true)
+            ->visible(fn (Organization $record): bool => ! $record->isClosed())
             ->action(function (Organization $record): void {
-                $record->forceFill(['status' => $record->isSuspended() ? 'active' : 'suspended'])->save();
+                $changed = Organization::query()
+                    ->whereKey($record->getKey())
+                    ->where('status', $record->isSuspended() ? 'suspended' : 'active')
+                    ->update(['status' => $record->isSuspended() ? 'active' : 'suspended']);
+
+                if ($changed === 0) {
+                    return;
+                }
+
+                $record->refresh();
 
                 Notification::make()
                     ->success()

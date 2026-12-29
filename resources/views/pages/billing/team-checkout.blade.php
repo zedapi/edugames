@@ -142,6 +142,9 @@
                     @input="clearFieldError($event.target.name)">
                     @csrf
                     <input type="hidden" name="seats" value="{{ (int) $quote['seats'] }}" />
+                    @if ($organization)
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
+                    @endif
 
                     <fieldset class="space-y-4">
                         <legend class="text-base font-semibold text-gray-900 dark:text-white">{{ __('organization.checkout.organization_heading') }}</legend>

@@ -10,7 +10,7 @@ use App\Models\Country;
 use App\Models\Organization;
 use App\Models\OrganizationBillingProfile;
 use App\Models\OrganizationInvoice;
-use App\Models\OrganizationMember;
+use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
@@ -20,13 +20,15 @@ use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationService;
+use App\Services\Organizations\SchoolToBill;
+use App\Services\Organizations\SeatCapacityService;
 use App\Support\Localization;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class TeamCheckoutController extends Controller
@@ -40,6 +42,8 @@ class TeamCheckoutController extends Controller
         private readonly OrganizationLicenceService $licences,
         private readonly OrganizationInvoiceService $invoices,
         private readonly OrganizationInvoiceAvailability $invoiceAvailability,
+        private readonly SchoolToBill $schools,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     public function select(StoreTeamSelectionRequest $request): RedirectResponse|JsonResponse
@@ -75,16 +79,14 @@ class TeamCheckoutController extends Controller
         // billing authority is refused here with the reason. Rendering the plain
         // first-purchase form instead was a dead end: every submit re-resolved their
         // school and answered with an unexplained 403.
-        $this->assertMayBillOwnedOrganization($request);
-
-        $existing = $this->authorizedOrganization($request);
+        $existing = $this->schools->forPage($request);
 
         // A renewal defaults to the number planned for the next period, or to what the
         // school already holds, and never to fewer places than are used today.
         $licence = $existing?->currentLicence();
         $default = $licence === null
             ? (int) $plan->seat_min
-            : min($this->quotes->maxOnlineSeats($plan), max((int) $licence->seats_used, (int) ($licence->seats_next ?? $licence->seats_paid)));
+            : min($this->quotes->maxOnlineSeats($plan), max($this->capacity->numbers($licence)['used'], (int) ($licence->seats_next ?? $licence->seats_paid)));
 
         $seats = max((int) $plan->seat_min, (int) ($selection['seats'] ?? $default));
 
@@ -113,17 +115,18 @@ class TeamCheckoutController extends Controller
         $user = $request->user();
         $seats = (int) $request->integer('seats');
         $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_CARD);
-        $this->assertPeriodPurchasable($request, $plan, $seats);
+        $school = $this->schools->forSubmit($request);
+        $this->assertPeriodPurchasable($school, $plan, $seats);
 
         // A rail refused here leaves nothing behind; refused after the write below it leaves a
         // school and a pending licence with no payment and no reversal.
         $providerCode = $checkout->resolveLicenceProvider((string) $request->input('payment_method'));
 
-        $licence = DB::transaction(function () use ($request, $user, $plan, $quote) {
-            $organization = $this->resolveOrCreateOrganization($request, $user, $request->validated());
-
-            return $this->licences->createPending($organization, $plan, $quote, OrganizationQuoteService::CHANNEL_CARD);
-        });
+        $licence = $this->inSchool(
+            $request,
+            $user,
+            fn (Organization $organization): OrganizationSubscription => $this->licences->createPending($organization, $plan, $quote, OrganizationQuoteService::CHANNEL_CARD),
+        );
 
         $result = $checkout->createOrganizationIntent(
             $user,
@@ -152,11 +155,10 @@ class TeamCheckoutController extends Controller
         $user = $request->user();
         $seats = (int) $request->integer('seats');
         $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
-        $this->assertPeriodPurchasable($request, $plan, $seats);
+        $school = $this->schools->forSubmit($request);
+        $this->assertPeriodPurchasable($school, $plan, $seats);
 
-        $invoice = DB::transaction(function () use ($request, $user, $plan, $quote) {
-            $organization = $this->resolveOrCreateOrganization($request, $user, $request->validated());
-
+        $invoice = $this->inSchool($request, $user, function (Organization $organization) use ($request, $plan, $quote): OrganizationInvoice {
             OrganizationBillingProfile::query()->updateOrCreate(
                 ['organization_id' => $organization->getKey()],
                 [
@@ -195,7 +197,7 @@ class TeamCheckoutController extends Controller
 
         $request->session()->forget(self::SESSION_KEY);
 
-        $target = Localization::path('/dashboard/organization/billing');
+        $target = Localization::path('/dashboard/organization/billing').'?organization='.$invoice->organization->uuid;
         $status = __('organization.flash.invoice_issued', ['number' => $invoice->number]);
 
         if ($request->expectsJson()) {
@@ -238,86 +240,47 @@ class TeamCheckoutController extends Controller
     }
 
     /**
-     * The one selector the console renders and mutates through. There is deliberately
-     * no `owner_user_id` fallback: it ordered newest-first against the console's
-     * manager-first order, so the money path could transact against a school the
-     * console refuses to render.
-     */
-    private function ownedOrganization(Request $request): ?Organization
-    {
-        $member = OrganizationMember::query()
-            ->with('organization')
-            ->forConsole($request->user()?->getKey())
-            ->first();
-
-        return $member?->organization instanceof Organization ? $member->organization : null;
-    }
-
-    /**
-     * Billing authority, not membership: a seat-holding teacher resolves the same
-     * school as its owner, and without this could rewrite its bank requisites, issue
-     * an invoice in its name and cut its next-period seats.
-     */
-    private function authorizedOrganization(Request $request): ?Organization
-    {
-        $organization = $this->ownedOrganization($request);
-
-        if (! $organization instanceof Organization) {
-            return null;
-        }
-
-        return Gate::allows('manageBilling', $organization) ? $organization : null;
-    }
-
-    /**
-     * One refusal for the whole flow, with the reason the generic gate cannot give:
-     * a suspended school and a seat-holding teacher fail the same ability for very
-     * different reasons.
-     */
-    private function assertMayBillOwnedOrganization(Request $request): ?Organization
-    {
-        $organization = $this->ownedOrganization($request);
-
-        if (! $organization instanceof Organization || Gate::allows('manageBilling', $organization)) {
-            return $organization;
-        }
-
-        abort(403, $organization->isSuspended()
-            ? __('organization.errors.organization_suspended')
-            : __('organization.errors.billing_not_allowed'));
-    }
-
-    /**
-     * Resolve-and-create is one critical section per user: two concurrent first-time
-     * checkouts would each find nothing and each create a school, and the console
-     * renders only the lowest-id one, so a paid licence strands on the other.
+     * The school is locked before its licence. The person is locked only to make a first
+     * school once: two first-time purchases would each find none and each create one, and a
+     * paid licence would strand on the other. When another page made it meanwhile, the act
+     * starts again with that school.
      *
-     * @param  array<string, mixed>  $attributes
+     * @template TWritten of object
+     *
+     * @param  Closure(Organization): TWritten  $write
+     * @return TWritten
      */
-    private function resolveOrCreateOrganization(Request $request, User $user, array $attributes): Organization
+    private function inSchool(StoreTeamPurchaseRequest|StoreTeamInvoiceRequest $request, User $user, Closure $write): object
     {
-        User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+        $school = $this->schools->forSubmit($request);
 
-        $organization = $this->assertMayBillOwnedOrganization($request);
+        if (! $school instanceof Organization) {
+            return DB::transaction(function () use ($request, $user, $write): ?object {
+                User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
-        if ($organization instanceof Organization) {
-            // The form renders these fields prefilled and editable, and the billing
-            // profile from the same submit is persisted; dropping the school's own
-            // details silently is the inconsistency.
-            return $this->organizations->updateProfile($organization, $attributes, $user);
+                return $this->schools->forSubmit($request) instanceof Organization
+                    ? null
+                    : $write($this->organizations->create($user, $request->validated()));
+            }) ?? $this->inSchool($request, $user, $write);
         }
 
-        return $this->organizations->create($user, $attributes);
+        return DB::transaction(function () use ($request, $school, $user, $write): object {
+            [$locked] = $this->capacity->lockSchoolAndLicence((int) $school->getKey());
+
+            // The form renders the school's own details prefilled and editable, so what was
+            // changed there is kept.
+            return $write($this->organizations->updateProfile($this->schools->authorize($locked), $request->validated(), $user));
+        }, 3);
     }
 
     /**
      * A running licence buys the next period, so what cannot be bought is refused before
      * anything is written or charged.
      */
-    private function assertPeriodPurchasable(Request $request, Plan $plan, int $seats): void
+    private function assertPeriodPurchasable(?Organization $school, Plan $plan, int $seats): void
     {
         $refusal = $this->licences->purchaseRefusal(
-            $this->authorizedOrganization($request)?->latestLicence(),
+            $school?->latestLicence(),
             $seats,
             (int) $plan->duration_months,
         );

@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Organizations\Schemas;
 use App\Models\Organization;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -64,13 +63,9 @@ class OrganizationForm
                             'suspended' => __('organization.seat_statuses.suspended'),
                         ])
                         ->default('active')
+                        ->hidden(fn (?Organization $record): bool => $record?->isClosed() === true)
                         ->required()
                         ->native(false),
-                    Toggle::make('join_requires_approval')
-                        ->label(__('admin.organizations.join_requires_approval'))
-                        ->helperText(__('admin.organizations.join_requires_approval_help'))
-                        ->default(true)
-                        ->inline(false),
                 ]),
         ]);
     }

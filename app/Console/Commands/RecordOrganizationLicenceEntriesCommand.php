@@ -6,6 +6,7 @@ use App\Enums\OrganizationSubscriptionStatus;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationSubscription;
 use App\Services\Organizations\OrganizationLicenceLedger;
+use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +16,7 @@ class RecordOrganizationLicenceEntriesCommand extends Command
 
     protected $description = 'Show the row each running licence without one would get from its own columns; writes only with --write.';
 
-    public function handle(OrganizationLicenceLedger $ledger): int
+    public function handle(OrganizationLicenceLedger $ledger, SeatCapacityService $capacity): int
     {
         $write = (bool) $this->option('write');
         $rows = [];
@@ -24,11 +25,9 @@ class RecordOrganizationLicenceEntriesCommand extends Command
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->where('current_period_ends_at', '>', now())
             ->lazyById(100)
-            ->each(function (OrganizationSubscription $licence) use ($ledger, $write, &$rows): void {
+            ->each(function (OrganizationSubscription $licence) use ($ledger, $capacity, $write, &$rows): void {
                 $entry = $write
-                    ? DB::transaction(fn (): ?OrganizationLicenceEntry => $ledger->adopt(
-                        OrganizationSubscription::query()->whereKey($licence->getKey())->lockForUpdate()->firstOrFail(),
-                    ))
+                    ? DB::transaction(fn (): ?OrganizationLicenceEntry => $this->write($ledger, $capacity, $licence))
                     : $ledger->applied($licence)->first(fn (OrganizationLicenceEntry $entry): bool => ! $entry->exists);
 
                 if ($entry === null) {
@@ -54,5 +53,12 @@ class RecordOrganizationLicenceEntriesCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function write(OrganizationLicenceLedger $ledger, SeatCapacityService $capacity, OrganizationSubscription $licence): ?OrganizationLicenceEntry
+    {
+        [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
+
+        return $locked instanceof OrganizationSubscription ? $ledger->adopt($ledger->hold($locked)) : null;
     }
 }

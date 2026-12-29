@@ -37,6 +37,7 @@ class OrganizationInvoiceService
         private readonly OrganizationAuditService $audit,
         private readonly OrganizationNotificationService $notifications,
         private readonly OrganizationInvoiceAvailability $availability,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     /**
@@ -135,6 +136,7 @@ class OrganizationInvoiceService
                 : OrganizationSubscription::query()->whereKey($locked->organization_subscription_id)->first();
 
             if ($licence instanceof OrganizationSubscription) {
+                $this->capacity->lockSchoolAndLicence((int) $licence->organization_id);
                 $payment = $this->recordPayment($locked, $licence);
 
                 // The bank transfer has already been received, so a licence that cannot take

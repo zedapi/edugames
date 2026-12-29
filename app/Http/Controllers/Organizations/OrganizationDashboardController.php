@@ -14,6 +14,7 @@ use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationUsageService;
+use App\Services\Organizations\SchoolToBill;
 use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class OrganizationDashboardController extends Controller
         private readonly OrganizationQuoteService $quotes,
         private readonly OrganizationLicenceService $licences,
         private readonly SeatCapacityService $capacity,
+        private readonly SchoolToBill $schools,
     ) {}
 
     public function overview(Request $request): View
@@ -116,11 +118,12 @@ class OrganizationDashboardController extends Controller
 
     public function billing(Request $request, CheckoutService $checkout): View
     {
-        [$organization, $member, $licence] = $this->context($request);
-        Gate::authorize('manageBilling', $organization);
-
+        $organization = $this->schools->authorize($this->schools->forPage($request));
+        $member = $organization->members()->where('user_id', $request->user()?->getKey())->firstOrFail();
+        $licence = $organization->currentLicence();
+        $numbers = $this->capacity->numbers($licence);
         $plan = $licence?->plan;
-        $maxSeats = $plan === null ? (int) ($licence->seats_paid ?? 0) : $this->quotes->maxOnlineSeats($plan);
+        $maxSeats = $plan === null ? $numbers['paid'] : $this->quotes->maxOnlineSeats($plan);
 
         return view('pages.dashboard.organization.billing', [
             'title' => __('organization.console.billing.title'),
@@ -139,10 +142,10 @@ class OrganizationDashboardController extends Controller
             // What may still be bought, not the band ceiling: `addSeatsQuote()` refuses
             // `seats_paid + added` above the band, and an input that offers the ceiling
             // sends the admin to a validation error for a figure the field allowed.
-            'seatHeadroom' => max(0, $maxSeats - (int) ($licence->seats_paid ?? 0)),
+            'seatHeadroom' => $licence?->isUsable() === true ? max(0, $maxSeats - $numbers['paid']) : 0,
             // The renewal figure can never drop below the seats already in use:
             // `setSeatsNext()` clamps there, so the field states the same floor.
-            'minNextSeats' => max(1, (int) $plan?->seat_min, (int) ($licence->seats_used ?? 0)),
+            'minNextSeats' => max(1, (int) $plan?->seat_min, $numbers['used']),
             // The same rails the team purchase page offers; an empty field never picks one.
             'providerOptions' => $checkout->licenceProviderOptions(),
             'defaultProvider' => $checkout->defaultLicenceProvider(),
