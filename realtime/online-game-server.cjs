@@ -177,8 +177,7 @@ function sanitizeTeamName(input, fallback) {
   var text = visibleText(input);
 
   if (!text) text = String(fallback || "Foydalanuvchi");
-  if (text.length > 32) text = text.slice(0, 32);
-  return text;
+  return Array.from(text).slice(0, 32).join("");
 }
 
 function readPlayerName(input) {
@@ -624,6 +623,10 @@ async function assertOnlineStatsTablesReady() {
   onlineStatsSchemaChecked = true;
 }
 
+function startedBy(room, endedAt) {
+  return endedAt ? Math.min(room.startedAt, endedAt) : room.startedAt;
+}
+
 function buildFinishedMatchSnapshot(room) {
   if (!room || room.status !== "finished") return null;
 
@@ -649,7 +652,7 @@ function buildFinishedMatchSnapshot(room) {
     ropeLimit: toFloat(room.rope && room.rope.limit, 0),
     timeLimitSec: toInt(room.timeLimitSec, 0, 0),
     remainingSec: toInt(room.remainingSec, 0, 0),
-    startedAt: sqlDateTime(room.startedAt),
+    startedAt: sqlDateTime(startedBy(room, room.endedAt)),
     endedAt: sqlDateTime(room.endedAt || Date.now()) || sqlDateTime(Date.now()),
     durationMs: 0,
     matchesPlayed: toInt(room.completedMatchCount, 0, 0),
@@ -710,7 +713,7 @@ function buildRoomSnapshot(room, overrides) {
     timeLimitSec: toInt(room.timeLimitSec, 0, 0),
     createdAt: sqlDateTime(room.createdAt || Date.now()) || sqlDateTime(Date.now()),
     joinedAt: sqlDateTime(room.guestJoinedAt),
-    startedAt: sqlDateTime(room.startedAt),
+    startedAt: sqlDateTime(startedBy(room, applied.markClosed ? room.endedAt || lastActivityAt : room.endedAt)),
     endedAt: endedAt,
     lastActivityAt: sqlDateTime(lastActivityAt) || sqlDateTime(Date.now()),
     matchesPlayed: toInt(
@@ -915,7 +918,7 @@ function buildGameResultPayload(room) {
 }
 
 const UNSAVED_RESULTS_PATH = path.resolve(__dirname, "..", "storage", "logs", "online-game-unsaved.jsonl");
-const SAVE_RETRY_MS = [5000, 30000];
+const SAVE_RETRY_MS = [5000, 30000, 60000, 120000];
 const unsavedMatches = new Set();
 
 function newMatch() {
@@ -939,6 +942,11 @@ function hasUnsavedMatch(code) {
   });
 }
 
+function payloadOf(match) {
+  var room = match.room;
+  return room.codeForeign || room.codeUnchecked ? Object.assign({}, match.payload, { room: null }) : match.payload;
+}
+
 function saveMatch(room) {
   var match = room.match;
   match.room = room;
@@ -947,12 +955,10 @@ function saveMatch(room) {
 
   match.saving = true;
   unsavedMatches.add(match);
-  match.done = queueWrite(room.code, function () {
-    return new Promise(function (resolve) {
-      match.settle = resolve;
-      attemptSave(match);
-    });
+  match.done = new Promise(function (resolve) {
+    match.settle = resolve;
   });
+  attemptSave(match);
 }
 
 function settleMatch(match) {
@@ -974,15 +980,15 @@ async function attemptSave(match) {
   match.tries += 1;
 
   try {
-    await withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
-      await checkRoomCode(match.room, connection, isLate);
-      if (isLate() || match.room.codeForeign) return;
-      await storeGameResult(connection, match.payload);
+    await queueWrite(match.room.code, function () {
+      if (!unsavedMatches.has(match)) return;
+      return withDbConnection(DB_ATTEMPT_MS, assertOnlineStatsTablesReady, async function (connection, isLate) {
+        await checkRoomCode(match.room, connection, isLate);
+        if (isLate()) return;
+        await storeGameResult(connection, payloadOf(match));
+      });
     });
-    if (match.room.codeForeign) {
-      giveUpSaving(match, "code_taken");
-      return;
-    }
+    if (!unsavedMatches.has(match)) return;
     match.saved = true;
     settleMatch(match);
   } catch (err) {
@@ -1011,10 +1017,8 @@ function giveUpSaving(match, reason) {
 function deadLetterMatch(match, reason) {
   if (match.saved || match.deadLettered) return;
   var room = match.room;
-  var payload =
-    room.codeForeign || room.codeUnchecked ? Object.assign({}, match.payload, { room: null }) : match.payload;
   try {
-    appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payload);
+    appendDeadLetter(UNSAVED_RESULTS_PATH, reason, payloadOf(match));
     match.deadLettered = true;
     console.error(
       "[online-game:unsaved] room=" +

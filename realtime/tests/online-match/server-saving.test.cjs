@@ -2,20 +2,23 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { openMatch } = require("./room.cjs");
 const { withHarness, finished, forfeitRematch, pass, thirdAttemptHeld, results, RESULT_INSERT } = require("./server-finished.cjs");
 
-function gate(failures = 0) {
+const RETRIES = [5000, 30000, 60000, 120000];
+
+function gate(failures = 0, only = () => true) {
   const state = { held: false, left: failures, attempts: 0 };
   let release;
   const waiting = new Promise((resolve) => (release = resolve));
-  state.db = async (sql) => {
+  state.db = async (sql, params) => {
     if (!sql.startsWith(RESULT_INSERT)) return undefined;
     state.attempts += 1;
     if (state.held) {
       state.held = false;
       await waiting;
     }
-    if (state.left > 0) {
+    if (state.left > 0 && only(params)) {
       state.left -= 1;
       throw new Error("write refused");
     }
@@ -52,19 +55,19 @@ test("20: the write of A is held, B is played to its end, then both are stored o
 });
 
 test("20: A fails into the dead letter and B is stored after it (S-18)", () => {
-  const db = gate(3);
+  let first = null;
+  const db = gate(100, (params) => (first ??= params[18]) === params[18]);
   db.held = true;
   return withHarness({ db: db.db }, async (harness) => {
     harness.makeLogDirectory();
     await twoMatches(harness);
     db.release();
     await harness.settle();
-    for (const pause of [5000, 30000]) {
-      assert.equal(results(harness).length, 0);
+    for (const pause of RETRIES) {
       harness.elapse(pause);
       await harness.settle();
     }
-    assert.equal(db.attempts, 4);
+    assert.equal(db.attempts, 6);
     assert.equal(results(harness).length, 1);
     const lost = harness.unsavedResults();
     assert.deepEqual([lost.length, lost[0].reason, lost[0].payload.room.matches_played], [1, "abandoned", 1]);
@@ -93,6 +96,65 @@ test("a failed write is tried after 5 s and after 30 s and a success leaves no d
     assert.deepEqual(harness.unsavedResults(), []);
   });
 });
+
+test("a database away for a minute loses nothing: a match lost in its first second is stored by itself", () => {
+  let backAt = Infinity;
+  let harnessClock = null;
+  const db = async (sql) => {
+    if (sql.startsWith(RESULT_INSERT) && harnessClock.now < backAt) throw new Error("database away");
+    return undefined;
+  };
+  return withHarness({ db, health: true }, async (harness) => {
+    harness.makeLogDirectory();
+    harnessClock = harness.clock;
+    const match = await openMatch(harness);
+    await match.join();
+    await match.start();
+    backAt = harness.clock.now + 60000;
+    await match.clients.guest.call("room:leave", {});
+    await harness.settle();
+    for (const ms of RETRIES.slice(0, 3)) await pass(harness, ms);
+    assert.deepEqual([results(harness).length, harness.healthRooms(), harness.unsavedResults().length], [1, 0, 0]);
+  });
+});
+
+test("a rematch is stored without waiting for the retries of the match before it", () => {
+  let first = null;
+  const db = gate(1, (params) => (first ??= params[18]) === params[18]);
+  return withHarness({ db: db.db, health: true }, async (harness) => {
+    await twoMatches(harness);
+    assert.deepEqual([db.attempts, results(harness).length, harness.healthRooms()], [2, 1, 1]);
+    await pass(harness, 5000);
+    assert.deepEqual([results(harness).length, harness.healthRooms(), harness.roomUpserts().at(-1).matches_played], [2, 0, 1]);
+  });
+});
+
+test("a name of 32 emoji is stored whole", () => {
+  const name = "Ab" + "\u{1F600}".repeat(30);
+  return withHarness({}, async (harness) => {
+    const match = await openMatch(harness);
+    match.clients.guest = harness.connect({ uid: 9, sid: "guest-session" });
+    assert.equal((await match.clients.guest.call("room:join", { code: match.code, teamName: name })).ok, true);
+    await match.start();
+    await match.clients.guest.call("room:leave", {});
+    await harness.settle();
+    assert.equal(results(harness)[0].params[8], name);
+  });
+});
+
+test("a match left in the countdown is not stored as starting after it ended", () =>
+  withHarness({}, async (harness) => {
+    const match = await openMatch(harness);
+    await match.join();
+    assert.equal((await match.clients.host.call("room:start", {})).ok, true);
+    harness.elapse(500);
+    await match.clients.guest.call("room:leave", {});
+    await harness.settle();
+    const { params } = results(harness)[0];
+    assert.equal(params[17], params[18]);
+    const room = harness.lastRoomUpsert();
+    assert.equal(room.started_at, room.ended_at);
+  }));
 
 test("the clean-up waits for a running write", () => {
   const db = thirdAttemptHeld();

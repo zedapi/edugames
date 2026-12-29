@@ -9,15 +9,16 @@ const { openMatch } = require("./room.cjs");
 const LOOKUP = "SELECT 1 FROM online_game_rooms ";
 
 test("a write that never answers is cut at 10 s, its connection destroyed, and the room is freed", () => {
-  let hung = 3;
-  const db = (sql) => (sql.startsWith(RESULT_INSERT) && hung-- > 0 ? new Promise(() => {}) : undefined);
+  let first = null;
+  const db = (sql, params) =>
+    sql.startsWith(RESULT_INSERT) && (first ??= params[18]) === params[18] ? new Promise(() => {}) : undefined;
   return withHarness({ db, health: true }, async (harness) => {
     harness.makeLogDirectory();
     const match = await finished(harness);
     await forfeitRematch(harness, match);
-    for (const ms of [10000, 5000, 10000, 30000, 10000]) await pass(harness, ms);
+    for (const ms of [10000, 5000, 10000, 30000, 10000, 60000, 10000, 120000, 10000]) await pass(harness, ms);
     assert.equal(results(harness).length, 1);
-    assert.equal(harness.connections.destroyed, 3);
+    assert.equal(harness.connections.destroyed, 5);
     const lost = harness.unsavedResults();
     assert.deepEqual([lost.length, lost[0].reason], [1, "abandoned"]);
     assert.equal(harness.healthRooms(), 0);
