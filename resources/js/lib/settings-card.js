@@ -10,6 +10,12 @@ const swallow = (event) => {
     event.stopPropagation();
 };
 
+const holdOnce = (event) => {
+    if (event.repeat && HELD_KEYS.includes(event.key)) {
+        event.preventDefault();
+    }
+};
+
 function raiseShield(before, after) {
     dropShield?.();
 
@@ -28,7 +34,7 @@ function raiseShield(before, after) {
         height: `${Math.max(before.bottom, after.bottom) - top}px`,
     });
     SHIELDED_EVENTS.forEach((type) => shield.addEventListener(type, swallow, { passive: false }));
-    document.body.append(shield);
+    (fullscreenElement() ?? document.body).append(shield);
 
     const timer = window.setTimeout(() => dropShield?.(), SHIELD_MS);
 
@@ -237,9 +243,10 @@ export function createSettingsCard({ cluster, toggle, panel, keepsOpen = '', hol
         }
     });
 
+    toggle.addEventListener('keydown', holdOnce, true);
     panel.addEventListener('keydown', (event) => {
-        if (event.repeat && HELD_KEYS.includes(event.key) && event.target.closest?.(PAGE_CONTROLS)) {
-            event.preventDefault();
+        if (event.target.closest?.(PAGE_CONTROLS)) {
+            holdOnce(event);
         }
     }, true);
 

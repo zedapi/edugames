@@ -638,6 +638,35 @@ test.describe('the settings card on a phone', () => {
         }
     });
 
+    const holdDown = async (page, key, locator) => {
+        await locator.focus();
+        await page.keyboard.down(key);
+        await page.keyboard.down(key);
+        await page.keyboard.up(key);
+    };
+
+    for (const key of ['Enter', 'Space']) {
+        test(`keeps the card closed for a held ${key} on the close button of the page`, async ({ page }) => {
+            await start(page);
+            await openBg(page);
+
+            await holdDown(page, key, page.locator('#gameBgPage [data-settings-close]'));
+
+            await expect(page.locator('#viewSettingsBtn')).toBeFocused();
+            await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'false');
+            await expect(page.locator(PANEL)).toBeHidden();
+        });
+
+        test(`opens the card once for a held ${key} on the gear`, async ({ page }) => {
+            await start(page);
+
+            await holdDown(page, key, page.locator('#viewSettingsBtn'));
+
+            await expect(page.locator('#viewSettingsBtn')).toHaveAttribute('aria-expanded', 'true');
+            await expect(page.locator(PANEL)).toBeVisible();
+        });
+    }
+
     test('says the ground that stands after a press on the mixed tile, and names the switch by its label', async ({ page }) => {
         await start(page);
         await openBg(page);
