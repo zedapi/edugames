@@ -10,7 +10,7 @@ export function matchSeconds(state, now) {
     if (state.endsAt) {
         return secondsLeft(state.endsAt, Math.max(now, state.startsAt || 0));
     }
-    return state.remainingSec || state.timeLimitSec;
+    return state.remainingSec;
 }
 
 export function createTicker({ clock, schedule = (callback, ms) => setTimeout(callback, ms), cancel = clearTimeout }) {

@@ -38,6 +38,33 @@ test("7: no question exists before startsAt, after start, rematch and resume (G-
   await countdown("rematch", () => match.rematch());
 }));
 
+test("CR-04: the seconds sent are the whole time before the first question and what is left in every stop after it", withServer(async (harness) => {
+  const match = await openMatch(harness, { timeLimitSec: 60 });
+  const seconds = () => match.state().remainingSec;
+  assert.equal(match.created.state.remainingSec, 60);
+  await match.join();
+  assert.deepEqual([match.state().status, seconds()], ["ready", 60]);
+  await match.clients.host.call("room:start", {});
+  assert.deepEqual([match.state().phase, match.state().endsAt, seconds()], ["countdown", null, 60]);
+  harness.elapse(13000);
+  await match.turn("host", true);
+  await match.turn("guest", true);
+
+  const { token } = await match.clients.host.call("room:watch:create", {});
+  match.drop("guest");
+  const viewer = harness.connect({ uid: 11, sid: "viewer-session" });
+  const seen = (await viewer.call("room:watch:join", { token })).state;
+  assert.deepEqual([seen.status, seen.endsAt, seen.remainingSec], ["paused", null, 50]);
+  match.back("guest");
+  await harness.settle();
+  assert.deepEqual([match.state().phase, seconds()], ["countdown", 50]);
+  harness.elapse(3000);
+  harness.elapse(match.state().endsAt - harness.clock.now + 250);
+  assert.equal(match.state().phase, "tiebreak");
+  match.drop("guest");
+  assert.deepEqual([match.state().status, match.state().endsAt, seconds()], ["paused", null, 0]);
+}));
+
 test("8: a blocked process loses no time (G-09)", withServer(async (harness) => {
   const match = await started(harness);
   harness.advance(5000);

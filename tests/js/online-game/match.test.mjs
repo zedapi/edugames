@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { answerLine, createSpeaker, noticeOf, questionLine } from "../../../resources/game-online/room/messages.js";
 import { rowsFor, watchUrl } from "../../../resources/game-online/room/settings.js";
 import { canAnswer, initialState, reduce } from "../../../resources/game-online/room/state.js";
+import { matchSeconds } from "../../../resources/game-online/room/timer.js";
 
 const t = (key, params = {}) => [key.split(".").at(-1), ...Object.values(params).filter((value) => value !== undefined)].join("|");
 const question = { seq: 1, text: "2 + 2 = ?", options: ["4", "5", "6"] };
@@ -89,6 +90,17 @@ test("G-06: the notice of the deciding question follows the word of the server, 
     const spent = follow(deciding({ attemptUsed: true }), ["match:countdown", { why: "tiebreak", startsAt: 5000, matchId: "m1" }]);
     assert.equal(noticeOf(spent).text, "tiebreak_used");
     assert.equal(follow(spent, ["match:countdown", { why: "rematch", startsAt: 9000, matchId: "m2" }]).attemptUsed, false);
+});
+
+test("CR-04: a clock that stands shows the seconds of the server, also when none are left", () => {
+    const standing = (status, phase, remainingSec) => matchSeconds(follow(playing(), ["room:state", room(status, phase, { endsAt: null, remainingSec })]), 40000);
+
+    assert.equal(matchSeconds(playing(), 40000), 50);
+    assert.equal(standing("ready", null, 180), 180);
+    assert.equal(standing("active", "countdown", 180), 180);
+    assert.equal(standing("paused", null, 50), 50);
+    assert.equal(standing("paused", null, 0), 0);
+    assert.equal(standing("finished", null, 0), 0);
 });
 
 test("S-08: the same question after a pause is a new one, without the old choice, and is told again", () => {

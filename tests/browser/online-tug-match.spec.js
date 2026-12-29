@@ -380,6 +380,24 @@ test('CR-01: a module that did not arrive is told, and the next press asks for i
     expect(await tracks()).toEqual(['live']);
 });
 
+test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the deciding question', async ({ page }) => {
+    await openMatch(page);
+    const value = page.locator('[data-clock-value]');
+
+    await page.evaluate(() => {
+        window.stage.pause();
+    });
+    await expect(value).toHaveText('2:42');
+    await page.evaluate(() => {
+        window.stage.play({ endsAt: null, remainingSec: 0, status: 'paused', phase: null, pausedUntil: Date.now() + 30_000 });
+    });
+    await expect(value).toHaveText('0:00');
+    await page.evaluate(() => {
+        window.stage.end({ winner: 'host', reason: 'time', over: { remainingSec: 0 } });
+    });
+    await expect(value).toHaveText('0:00');
+});
+
 test('UI-11: the link for watching goes to the share sheet where there is one, and to the clipboard otherwise', async ({ page }) => {
     await page.addInitScript(() => {
         window.shared = [];
