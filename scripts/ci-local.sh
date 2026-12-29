@@ -217,7 +217,8 @@ else
   fi
   analysis "hashed media"         php scripts/check-hashed-media.php
   analysis "entry chunk graph"    php scripts/check-entry-chunks.php
-  suite "browser tests"           npm run test:browser
+  suite "browser tests"           npm run test:browser -- --project=chromium
+  suite "turning cases, webkit"   npm run test:browser -- --project=webkit --fully-parallel --workers=2
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
   # on this machine shares them and both runs report failures neither can reproduce alone.
   [ $skip_suites -eq 1 ] || echo "  (php suite: no other artisan test may be running on this machine)"
