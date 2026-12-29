@@ -210,7 +210,7 @@ test("5: a drop during a countdown cancels it and pauses (G-08)", withServer(asy
   harness.elapse(5000);
   assert.equal(harness.emitted.some((entry) => entry.event === "game:question"), false);
   match.back("guest");
-  assert.equal(match.toRoom("match:countdown").at(-1).why, "resume");
+  assert.equal(match.toRoom("match:countdown").at(-1).why, "start");
 }));
 
 test("E-04: every event of a match carries its matchId, and the set carries its language (W-04)", withServer(async (harness) => {

@@ -30,6 +30,7 @@ async function startedMatch(harness, opponentType = "human") {
     assert.equal((await clients.guest.call("room:join", { code: created.code, teamName: "Guest" })).ok, true);
   }
   if (opponentType === "human") assert.equal((await clients.host.call("room:start", {})).ok, true);
+  harness.elapse(3000);
   await harness.settle();
 
   const sentToRoom = (event) =>

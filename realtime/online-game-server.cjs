@@ -2481,7 +2481,7 @@ function pausedUntilOf(room, atMs) {
     })
     .map(function (side) {
       var player = room.players[side];
-      var graceEnds = player.disconnectedAt + cfg.matchGraceSeconds * 1000;
+      var graceEnds = player.disconnectedAt + graceLeftMs(room, player);
       return Math.min(graceEnds, atMs + pauseBudgetMs() - pauseUsedMs(player, atMs));
     });
   return deadlines.length ? Math.min.apply(null, deadlines) : null;
@@ -2700,7 +2700,7 @@ function clearDisconnectTimer(room, side) {
 }
 
 function setDisconnectTimer(room, side, callback) {
-  setRoomTimer(room, "absence:" + side, cfg.matchGraceSeconds * 1000, callback);
+  setRoomTimer(room, "absence:" + side, graceLeftMs(room, room.players[side]), callback);
 }
 
 const CODE_LOOKUP_MS = 1500;
@@ -3019,6 +3019,8 @@ function freshMatchSeat() {
     mistakes: [],
     tiebreakUsed: false,
     tiebreakDrops: 0,
+    droppedAt: 0,
+    openingAwayMs: 0,
     asked: [],
     left: false,
     causedPause: false,
@@ -3795,12 +3797,22 @@ function goOnWhenAllBack(room) {
   });
 }
 
+function isOpening(room) {
+  return !room.deciding && !room.players.host.seq && !room.players.guest.seq;
+}
+
+function graceLeftMs(room, player) {
+  return Math.max(0, cfg.matchGraceSeconds * 1000 - (isOpening(room) ? player.openingAwayMs : 0));
+}
+
 function goOn(room) {
+  var opening = isOpening(room);
   var charge = room.deciding ? TIEBREAK_INTRO_MS : COUNTDOWN_MS;
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
     stopPauseClock(player);
-    if (player.causedPause) player.pauseUsedMs += charge;
+    if (opening) player.pauseUsedMs = 0;
+    else if (player.causedPause) player.pauseUsedMs += charge;
     player.causedPause = false;
     if (!player.connected) {
       player.absenceSpent = false;
@@ -3813,7 +3825,7 @@ function goOn(room) {
     startTiebreak(room);
     return;
   }
-  beginCountdown(room, "resume");
+  beginCountdown(room, opening ? "start" : "resume");
 }
 
 function settleSpentPause(room, atMs) {
@@ -3878,6 +3890,7 @@ function loseSeatSocket(room, side, identityId) {
       room.status === "active" &&
       room.endsAt !== null &&
       player.disconnectedAt >= room.endsAt - LATE_ANSWER_MS;
+    player.droppedAt = player.disconnectedAt;
     dropHeldQuestion(player);
     if (!closing && room.deciding && isNeeded(room, side) && spendTiebreakDrop(room, side)) return;
     if (closing || (room.status === "active" && !isNeeded(room, side))) {
@@ -3928,6 +3941,14 @@ function releaseReplacedSocket(socketId, room) {
   socket.leave(room.code);
 }
 
+function noteReturn(room, player) {
+  if (!player.droppedAt) return;
+  var awayMs = Date.now() - player.droppedAt;
+  player.droppedAt = 0;
+  if (room.status !== "active" && room.status !== "paused") return;
+  if (isOpening(room)) player.openingAwayMs += awayMs;
+}
+
 function attachSocketToRoomSide(socket, room, side, identityId) {
   var player = room.players[side];
   if (!player) return;
@@ -3942,6 +3963,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
     clearIdentityPresenceLink(player.identityId, room.code, side);
   }
 
+  noteReturn(room, player);
   player.identityId = identityId;
   player.connected = true;
   player.left = false;
