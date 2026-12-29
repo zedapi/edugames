@@ -58,7 +58,7 @@ it('marks every part the broadcast shows or hides', function (): void {
 
     expect(matchNodes($html, "//header//button[not(ancestor-or-self::*[@data-part='private'])]")->length)->toBe(0)
         ->and(matchNodes($html, "//*[@data-part='answers']//button[@data-answer]")->length)->toBe(4)
-        ->and(matchNodes($html, "//*[@data-side]//i[@data-step]")->length)->toBe(12);
+        ->and(matchNodes($html, '//*[@data-side]//i[@data-step]')->length)->toBe(12);
 });
 
 it('gives every control and region of the match a name in the language of the page', function (string $locale): void {
@@ -90,9 +90,9 @@ it('gives a viewer fields to read instead of buttons, and one named choice whose
         ->and(matchNodes($html, "//*[@data-part='answers']//button")->length)->toBe(0)
         ->and(matchNodes($html, "//header//input[@type='radio'][@data-follow]")->length)->toBe(3)
         ->and(matchNodes($html, "//header//*[@role='radiogroup'][@aria-labelledby='ogFollow'][@data-part='private']")->length)->toBe(1)
-        ->and(matchNodes($html, "//*[@data-turn]")->length)->toBe(1)
+        ->and(matchNodes($html, '//*[@data-turn]')->length)->toBe(1)
         ->and(matchNodes($html, '//*[@aria-keyshortcuts] | //*[@data-spent] | //*[@data-sending]')->length)->toBe(0)
-        ->and(matchNodes(matchMarkup('uz'), "//button[@data-answer][@aria-keyshortcuts]")->length)->toBe(4)
+        ->and(matchNodes(matchMarkup('uz'), '//button[@data-answer][@aria-keyshortcuts]')->length)->toBe(4)
         ->and(matchNodes(matchMarkup('uz'), '//*[@data-follow] | //*[@data-turn] | //*[@data-viewer]')->length)->toBe(0);
 });
 

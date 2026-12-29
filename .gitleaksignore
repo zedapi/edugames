@@ -6,3 +6,7 @@
 0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:26
 0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:27
 0d9e496919acabde6ae457e67c4c7351c9996ce3:tests/Feature/BrowserPushDeliveryRetryTest.php:generic-api-key:29
+# tests/js/online-game-invite-url.test.mjs: a made-up invitation code of a page test, "abcdef" and
+# six digits, as this branch first added it. The working tree uses a value the rule does not take
+# for a key. Waived 2026-12-29 as history, not as an allowed pattern.
+4cc29eef8d50e46cbd47edb61dfe204382216599:tests/js/online-game-invite-url.test.mjs:generic-api-key:38

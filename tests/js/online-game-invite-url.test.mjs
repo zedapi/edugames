@@ -41,7 +41,7 @@ async function lobby(mode, connection = "online", locale = "", { notice = "", si
     const view = createLobbyView({
         root,
         t: (key) => key,
-        actions: { invite: async () => ({ ok: true, token: "abcdef123456", expiresAt: 900000 }) },
+        actions: { invite: async () => ({ ok: true, token: "aaaabbbbcccc", expiresAt: 900000 }) },
         clock: { now: () => 0, remaining: () => 0 },
         config,
         routing,
@@ -77,14 +77,14 @@ describe("the online room invite link", () => {
         for (const mode of ["math", "subject"]) {
             const { shared, qr } = await lobby(mode);
             assert.equal(shared, `https://edugames.uz/uz/games/online/123456?m=${mode}`);
-            assert.equal(qr, await qrOf(`https://edugames.uz/uz/games/online/invite/abcdef123456?m=${mode}`));
+            assert.equal(qr, await qrOf(`https://edugames.uz/uz/games/online/invite/aaaabbbbcccc?m=${mode}`));
         }
     });
 
     it("CR-09: follows the chosen language on the shared link and in the QR picture", async () => {
         const { shared, qr } = await lobby("math", "online", "ru");
         assert.equal(shared, "https://edugames.uz/ru/games/online/123456?m=math");
-        assert.equal(qr, await qrOf("https://edugames.uz/ru/games/online/invite/abcdef123456?m=math"));
+        assert.equal(qr, await qrOf("https://edugames.uz/ru/games/online/invite/aaaabbbbcccc?m=math"));
     });
 
     it("QA-06: tells the host that the full list made his game private, and only him", async () => {
@@ -96,7 +96,7 @@ describe("the online room invite link", () => {
     it("leaves the mode out rather than guessing one when the room state does not carry it", async () => {
         const { shared, qr } = await lobby("");
         assert.equal(shared, "https://edugames.uz/uz/games/online/123456");
-        assert.equal(qr, await qrOf("https://edugames.uz/uz/games/online/invite/abcdef123456"));
+        assert.equal(qr, await qrOf("https://edugames.uz/uz/games/online/invite/aaaabbbbcccc"));
     });
 
     it("tells a lost connection, not the first connect", async () => {
