@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class OrganizationInvoiceService
 {
@@ -35,6 +36,7 @@ class OrganizationInvoiceService
         private readonly OrganizationLicenceService $licences,
         private readonly OrganizationAuditService $audit,
         private readonly OrganizationNotificationService $notifications,
+        private readonly OrganizationInvoiceAvailability $availability,
     ) {}
 
     /**
@@ -46,9 +48,16 @@ class OrganizationInvoiceService
         array $quote,
         string $kind = OrganizationInvoice::KIND_NEW,
     ): OrganizationInvoice {
-        $dueDays = max(1, (int) config('organizations.invoice_due_days', 10));
+        if (! $this->availability->isOpen()) {
+            throw ValidationException::withMessages([
+                'channel' => __('organization.errors.invoice_unavailable'),
+            ]);
+        }
 
-        $invoice = DB::transaction(function () use ($organization, $licence, $quote, $kind, $dueDays): OrganizationInvoice {
+        $dueDays = max(1, (int) config('organizations.invoice_due_days', 10));
+        $months = LicenceOrder::months($quote['duration_months'] ?? null, $licence->plan?->duration_months);
+
+        $invoice = DB::transaction(function () use ($organization, $licence, $quote, $kind, $dueDays, $months): OrganizationInvoice {
             $number = $this->allocateNumber();
 
             return OrganizationInvoice::query()->create([
@@ -59,6 +68,7 @@ class OrganizationInvoiceService
                 'status' => OrganizationInvoiceStatus::Issued->value,
                 'kind' => $kind,
                 'seats' => (int) $quote['seats'],
+                'duration_months' => $months,
                 'unit_price_minor' => (int) $quote['unit_price_minor'],
                 'subtotal_minor' => (int) $quote['net_minor'],
                 'vat_rate_bp' => (int) $quote['vat_rate_bp'],
@@ -101,6 +111,7 @@ class OrganizationInvoiceService
         $deferral = null;
 
         return DB::transaction(function () use ($invoice, $admin, $paymentReference, &$deferral): OrganizationInvoice {
+            $deferral = null;
             $locked = OrganizationInvoice::query()
                 ->whereKey($invoice->getKey())
                 ->lockForUpdate()
@@ -124,41 +135,25 @@ class OrganizationInvoiceService
                 : OrganizationSubscription::query()->whereKey($locked->organization_subscription_id)->first();
 
             if ($licence instanceof OrganizationSubscription) {
-                $this->recordPayment($locked, $licence);
+                $payment = $this->recordPayment($locked, $licence);
 
-                $quote = [
-                    'seats' => (int) $locked->seats,
-                    'unit_price_minor' => (int) $locked->unit_price_minor,
-                    'total_gross_minor' => (int) $locked->total_minor,
-                    // `deferReduction()` issues a renewal below the paid seats only at the recorded seats_next.
-                    OrganizationLicenceService::QUOTED_SEATS_NEXT => $locked->kind === OrganizationInvoice::KIND_RENEWAL
-                        ? (int) $locked->seats
-                        : null,
-                ];
+                // The bank transfer has already been received, so a licence that cannot take
+                // it is held for our staff and the confirmation stands — the same contract
+                // CheckoutService applies to a captured card payment.
+                $deferral = $this->licences->settle($licence, LicenceOrder::fromInvoice($locked, $payment));
 
-                try {
-                    $locked->kind === OrganizationInvoice::KIND_RENEWAL
-                        ? $this->licences->renew($licence, $quote)
-                        : $this->licences->activate($licence, $quote);
-                } catch (SeatConflictException $exception) {
-                    $deferral = $exception;
-
-                    // The bank transfer has already been received. Rolling the
-                    // confirmation back would discard the paid status, the Payment row
-                    // and the audit entry, and every retry would fail identically, so
-                    // the licence is left for reconciliation instead — the same
-                    // contract CheckoutService applies to a captured card payment.
+                if ($deferral !== null) {
                     Log::error('organization.invoice.licence_activation_deferred', [
                         'organization_id' => (int) $locked->organization_id,
                         'invoice_id' => (int) $locked->getKey(),
                         'licence_id' => (int) $licence->getKey(),
-                        'reason' => $exception->reason,
+                        'reason' => $deferral->reason,
                     ]);
 
                     $this->audit->record($locked->organization_id, 'invoice.licence_activation_deferred', (int) $admin->getKey(), null, [
                         'invoice_id' => (int) $locked->getKey(),
                         'licence_id' => (int) $licence->getKey(),
-                        'reason' => $exception->reason,
+                        'reason' => $deferral->reason,
                     ]);
                 }
             }
@@ -174,14 +169,14 @@ class OrganizationInvoiceService
 
             $organization = Organization::query()->find($locked->organization_id);
 
-            if ($organization instanceof Organization) {
+            if ($organization instanceof Organization && $deferral === null) {
                 foreach ($this->notifications->managers($organization) as $admin) {
                     $this->notifications->invoicePaid($admin, $organization, $locked->number);
                 }
             }
 
             return $locked->refresh();
-        });
+        }, 3);
     }
 
     /**
@@ -235,7 +230,9 @@ class OrganizationInvoiceService
 
     private function licenceDurationMonths(OrganizationInvoice $invoice): int
     {
-        return max(1, (int) ($invoice->licence?->duration_months ?: 12));
+        $invoice->loadMissing('licence.plan');
+
+        return LicenceOrder::months($invoice->duration_months, $invoice->licence?->plan?->duration_months);
     }
 
     private function purgeStaleDocuments(OrganizationInvoice $invoice, string $document, string $locale, string $keep): void
@@ -411,7 +408,7 @@ class OrganizationInvoiceService
         return sprintf('%s-%s-%06d', $prefix, $year, $next);
     }
 
-    private function recordPayment(OrganizationInvoice $invoice, OrganizationSubscription $licence): void
+    private function recordPayment(OrganizationInvoice $invoice, OrganizationSubscription $licence): ?Payment
     {
         $existing = Payment::query()
             ->where('organization_subscription_id', $licence->getKey())
@@ -419,13 +416,13 @@ class OrganizationInvoiceService
             ->first();
 
         if ($existing instanceof Payment) {
-            return;
+            return $existing;
         }
 
         $organization = $invoice->organization ?: Organization::query()->find($invoice->organization_id);
 
         if (! $organization instanceof Organization) {
-            return;
+            return null;
         }
 
         // `billing:open-rail` is the one writer that opens a rail; a lazily created row stays
@@ -435,7 +432,7 @@ class OrganizationInvoiceService
             ['name' => 'Bank Transfer', 'is_active' => false],
         );
 
-        Payment::query()->create([
+        return Payment::query()->create([
             'public_id' => (string) Str::ulid(),
             'user_id' => $organization->owner_user_id,
             'plan_id' => $licence->plan_id,

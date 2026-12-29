@@ -6,6 +6,7 @@ use App\Enums\OrganizationSubscriptionStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -110,6 +111,11 @@ class Organization extends Model
         return $this->hasMany(OrganizationSubscription::class);
     }
 
+    public function licenceEntries(): HasManyThrough
+    {
+        return $this->hasManyThrough(OrganizationLicenceEntry::class, OrganizationSubscription::class);
+    }
+
     public function activeLicence(): HasOne
     {
         return $this->hasOne(OrganizationSubscription::class)
@@ -152,6 +158,17 @@ class Organization extends Model
             ->orderByDesc('current_period_ends_at')
             ->orderByDesc('id')
             ->first();
+
+        return $licence instanceof OrganizationSubscription ? $licence : null;
+    }
+
+    /**
+     * The licence row whatever its state: a school whose licence ran out or waits for a
+     * payment under review has no current one.
+     */
+    public function latestLicence(): ?OrganizationSubscription
+    {
+        $licence = $this->licences()->with('plan')->orderByDesc('id')->first();
 
         return $licence instanceof OrganizationSubscription ? $licence : null;
     }

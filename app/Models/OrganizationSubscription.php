@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Plan|null $plan
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Subscription> $seatSubscriptions
  * @property-read \Illuminate\Database\Eloquent\Collection<int, OrganizationInvoice> $invoices
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, OrganizationLicenceEntry> $entries
  */
 class OrganizationSubscription extends Model
 {
@@ -114,12 +115,17 @@ class OrganizationSubscription extends Model
         return $this->hasMany(OrganizationInvoice::class);
     }
 
+    public function entries(): HasMany
+    {
+        return $this->hasMany(OrganizationLicenceEntry::class);
+    }
+
     public function grantsAccess(): bool
     {
         return OrganizationSubscriptionStatus::normalize($this->status)->grantsAccess();
     }
 
-    public function isUsable(): bool
+    public function isUsable(?\Illuminate\Support\Carbon $at = null): bool
     {
         if (! $this->grantsAccess()) {
             return false;
@@ -129,17 +135,15 @@ class OrganizationSubscription extends Model
         // closed, or a row that ever lands without it stays valid forever and is never
         // picked up by the expiry sweep.
         return $this->current_period_ends_at !== null
-            && $this->current_period_ends_at->greaterThan(now());
+            && $this->current_period_ends_at->greaterThan($at ?? now());
     }
 
     /**
      * The anchor a seat mirror adopts, and therefore the anchor `feature_usages`
-     * keys on. It is not `current_period_starts_at`: that one is clamped to `now()`
-     * by an early renewal because it is the denominator of the add-seats proration,
-     * so reading it here would hand a fresh allowance to every seat that happens to
-     * be re-activated after the school renewed ahead of time. This column moves only
-     * when a period genuinely rolls over. A row predating it falls back to the
-     * clamped anchor, which is what it already meant before the split.
+     * keys on. It is not `current_period_starts_at`: that one moves on when a year paid
+     * ahead begins, while the seats keep the quota period they are already spending.
+     * This column moves only when a licence starts anew after a gap. A row predating it
+     * falls back to the period start.
      */
     public function usagePeriodAnchor(): ?\Illuminate\Support\Carbon
     {

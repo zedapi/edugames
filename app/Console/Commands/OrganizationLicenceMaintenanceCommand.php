@@ -40,6 +40,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         // reminders, overdue chasing, abuse reporting — is suppressed.
         $enabled = OrganizationSupport::isEnabled();
 
+        $advanced = $licences->advancePeriods();
         $promoted = $seats->promoteExpiredReservations();
         $expired = $this->expireLicences($licences);
         $staleInvites = $invites->expireStale();
@@ -53,7 +54,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $abuseSignals = $enabled ? $abuse->sweep() : 0;
 
         $this->info(sprintf(
-            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d',
+            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d advanced_periods=%d',
             (int) $enabled,
             $promoted,
             $reminders,
@@ -65,6 +66,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
             $anonymizedLeads,
             $scrubbedIps,
             $abuseSignals,
+            $advanced,
         ));
 
         return self::SUCCESS;
@@ -171,8 +173,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $expired = 0;
 
         foreach ($licences->licencesDueForExpiry() as $licence) {
-            $licences->expire($licence);
-            $expired++;
+            $expired += (int) ! $licences->expire($licence)->grantsAccess();
         }
 
         return $expired;

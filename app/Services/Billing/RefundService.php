@@ -705,6 +705,7 @@ class RefundService
                     'provider' => $lockedPayment->provider?->code,
                     'settled_minor' => $settledMinor,
                 ]);
+                $this->licences->reportPartialRefund($lockedPayment);
             }
 
             $this->audit->record(
@@ -1216,8 +1217,8 @@ class RefundService
         $subscriptionBefore = $subscription?->statusValue();
         $reason = trim((string) data_get($lockedRefund->payload, 'reason'));
 
-        // G7: a refunded licence takes every seat with it, in this transaction; a
-        // refunded mid-period top-up gives back only the seats it paid for.
+        // G7: a refund takes back what this payment gave the school, in this transaction,
+        // and nothing another payment gave.
         $this->licences->reverseForPayment($lockedPayment, $reason);
 
         $freePlan = RefundRules::freePlan();

@@ -81,7 +81,10 @@ class OrganizationQuoteService
     /**
      * Prorated charge for seats added mid-period. The new unit price applies only to
      * the added seats for the remainder of the period; existing seats keep their
-     * snapshot until renewal, and no retroactive credit is issued.
+     * snapshot until renewal, and no retroactive credit is issued. When the next period
+     * is already paid with more seats, the added seats it covers are charged only until
+     * it begins. Every payment method can carry a whole so'm, so the sum is rounded
+     * once, down to that.
      *
      * @return array<string, mixed>
      */
@@ -91,6 +94,8 @@ class OrganizationQuoteService
         int $addedSeats,
         \Illuminate\Support\Carbon $periodStartsAt,
         \Illuminate\Support\Carbon $periodEndsAt,
+        ?\Illuminate\Support\Carbon $nextPeriodStartsAt = null,
+        int $nextPeriodSeats = 0,
     ): array {
         $this->assertPurchasablePlan($plan);
 
@@ -106,13 +111,33 @@ class OrganizationQuoteService
         $newUnitMinor = $band->unit_price_minor ?? (int) $plan->price_minor;
 
         $now = now();
-        $remainingDays = max(1, (int) ceil(max(0, $periodEndsAt->getTimestamp() - $now->getTimestamp()) / 86400));
         $spanDays = max(1, (int) ceil(max(1, $periodEndsAt->getTimestamp() - $periodStartsAt->getTimestamp()) / 86400));
         $planPeriodEndsAt = $periodStartsAt->copy()->addMonthsNoOverflow(max(1, (int) $plan->duration_months));
         $periodDays = max(1, (int) ceil(max(1, min($periodEndsAt->getTimestamp(), $planPeriodEndsAt->getTimestamp()) - $periodStartsAt->getTimestamp()) / 86400));
-        $remainingDays = min($remainingDays, $spanDays);
+        $daysUntil = static fn (\Illuminate\Support\Carbon $end): int => min(
+            $spanDays,
+            max(1, (int) ceil(max(0, $end->getTimestamp() - $now->getTimestamp()) / 86400)),
+        );
+        $remainingDays = $daysUntil($periodEndsAt);
 
-        $chargeMinor = intdiv($addedSeats * $newUnitMinor * $remainingDays + $periodDays - 1, $periodDays);
+        $untilNextPeriod = $nextPeriodStartsAt === null ? 0 : min($addedSeats, max(0, $nextPeriodSeats - $seatsPaid));
+        $seatParts = array_values(array_filter([
+            ['seats' => $untilNextPeriod, 'ends_at' => $nextPeriodStartsAt],
+            ['seats' => $addedSeats - $untilNextPeriod, 'ends_at' => $periodEndsAt],
+        ], static fn (array $part): bool => $part['seats'] > 0));
+
+        $seatDays = array_map(static fn (array $part): int => $part['seats'] * $daysUntil($part['ends_at'] ?? $periodEndsAt), $seatParts);
+        $chargeMinor = intdiv(array_sum($seatDays) * $newUnitMinor, $periodDays * 100) * 100;
+        $assignedMinor = 0;
+
+        foreach ($seatParts as $index => $part) {
+            $partMinor = $index === array_key_last($seatParts)
+                ? $chargeMinor - $assignedMinor
+                : intdiv($seatDays[$index] * $newUnitMinor, $periodDays);
+            $assignedMinor += $partMinor;
+            $seatParts[$index]['total_minor'] = $partMinor;
+        }
+
         $vat = VatSplit::extract($chargeMinor, $this->vatRateBp());
 
         return [
@@ -120,6 +145,7 @@ class OrganizationQuoteService
             'plan_id' => (int) $plan->getKey(),
             'seats' => $newTotalSeats,
             'added_seats' => $addedSeats,
+            'seat_parts' => $seatParts,
             'unit_price_minor' => $newUnitMinor,
             'list_unit_price_minor' => (int) $plan->price_minor,
             'discount_bp' => $this->discountBp((int) $plan->price_minor, $newUnitMinor),

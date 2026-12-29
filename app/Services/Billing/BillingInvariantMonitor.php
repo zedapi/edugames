@@ -6,7 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\SeatStatus;
 use App\Enums\SubscriptionStatus;
 use App\Models\Organization;
-use App\Models\OrganizationAuditLog;
+use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\Payment;
@@ -313,15 +313,24 @@ class BillingInvariantMonitor
             ->count();
 
         return [
+            // A refund and a smaller year take no seat from anybody, so used above paid is
+            // an expected state after either and a fault only without them.
             'organization_licences_oversold' => OrganizationSubscription::query()
                 ->whereColumn('seats_used', '>', 'seats_paid')
+                ->whereDoesntHave('entries', fn (Builder $entries) => $entries
+                    ->where('status', OrganizationLicenceEntry::STATUS_REVERSED)
+                    ->orWhere('ends_at', '<=', now()))
                 ->count(),
-            // A captured team payment whose fulfilment was deferred and needs an admin:
-            // the licence never started a period, or a renewal or top-up on a started
-            // licence was refused after capture (card intent or confirmed bank transfer).
+            // A captured team payment that gave nothing and waits for our staff: its row is
+            // held, or it has no row at all because the licence never started or the row
+            // itself could not be written. Nothing but their decision takes it off.
             'organization_paid_without_active_licence' => Payment::query()
                 ->where('status', 'paid')
                 ->whereNotNull('organization_subscription_id')
+                ->whereNotExists(fn ($entries) => $entries
+                    ->select(DB::raw(1))
+                    ->from('organization_licence_entries')
+                    ->whereColumn('organization_licence_entries.payment_id', 'payments.id'))
                 ->where(fn (Builder $deferred) => $deferred
                     ->whereHas('organizationSubscription', fn ($query) => $query
                         ->whereNull('current_period_starts_at'))
@@ -329,8 +338,9 @@ class BillingInvariantMonitor
                         ->where('status', 'paid')
                         ->whereNotNull('metadata->licence_activation_error')))
                 ->count()
-                + OrganizationAuditLog::query()
-                    ->where('action', 'invoice.licence_activation_deferred')
+                + OrganizationLicenceEntry::query()
+                    ->where('part', 1)
+                    ->where('status', OrganizationLicenceEntry::STATUS_DEFERRED)
                     ->count(),
             'organization_seats_used_drift' => $seatsUsedDrift,
             'organization_active_seats_without_mirror' => OrganizationMember::query()

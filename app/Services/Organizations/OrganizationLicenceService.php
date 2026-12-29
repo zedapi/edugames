@@ -6,8 +6,10 @@ use App\Enums\OrganizationSubscriptionStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SeatStatus;
 use App\Exceptions\Organizations\SeatConflictException;
+use App\Jobs\SendLicenceReviewAlertJob;
+use App\Jobs\SendPaymentReceiptEmailJob;
 use App\Models\Organization;
-use App\Models\OrganizationAuditLog;
+use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\Payment;
@@ -15,23 +17,39 @@ use App\Models\PaymentIntent;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
-use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PaymentReceiptService;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class OrganizationLicenceService
 {
+    use DetectsConcurrencyErrors;
+
     public const ACTION_SEATS_REVERSED = 'licence.seats_reversed';
 
     public const ACTION_SEATS_REVERSAL_INCOMPLETE = 'licence.seats_reversal_incomplete';
 
-    public const QUOTED_SEATS_NEXT = 'seats_next_quoted';
+    public const ACTION_REFUND_REVIEW = 'licence.refund_review';
+
+    public const REVIEW_PARTIAL_REFUND = 'partial_refund';
+
+    public const REVIEW_REFUND_WITHOUT_ENTRY = 'refund_without_entry';
+
+    public const REVIEW_REFUND_LEFT_GAP = 'refund_left_gap';
+
+    public const REVIEW_SEATS_WITHOUT_PERIOD = 'seats_without_period';
 
     public function __construct(
         private readonly SeatService $seats,
         private readonly OrganizationQuoteService $quotes,
         private readonly OrganizationAuditService $audit,
+        private readonly OrganizationLicenceLedger $ledger,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     /**
@@ -40,8 +58,7 @@ class OrganizationLicenceService
      *
      * A live licence is returned untouched — a renewal is priced from the intent, not
      * from this row. A licence that grants nothing (pending, expired, cancelled) is
-     * re-quoted, because activation falls back to these columns when the intent
-     * carries no seat count of its own.
+     * re-quoted.
      *
      * @param  array<string, mixed>  $quote
      */
@@ -54,130 +71,28 @@ class OrganizationLicenceService
             // instead of surfacing as a 1062 the caller cannot act on.
             Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->upsertPendingLicence($organization, $plan, $quote, $channel);
+            $existing = OrganizationSubscription::query()
+                ->where('organization_id', $organization->getKey())
+                ->orderByDesc('id')
+                ->first();
+
+            return $existing instanceof OrganizationSubscription && $existing->grantsAccess()
+                ? $existing
+                : $this->ledger->quotePending($organization, $existing, $plan, $quote, $channel);
         });
     }
 
     /**
-     * @param  array<string, mixed>  $quote
-     */
-    private function upsertPendingLicence(Organization $organization, Plan $plan, array $quote, string $channel): OrganizationSubscription
-    {
-        $existing = OrganizationSubscription::query()
-            ->where('organization_id', $organization->getKey())
-            ->orderByDesc('id')
-            ->first();
-
-        if ($existing instanceof OrganizationSubscription) {
-            if ($existing->grantsAccess()) {
-                return $existing;
-            }
-
-            $existing->forceFill([
-                'plan_id' => $plan->getKey(),
-                'status' => OrganizationSubscriptionStatus::Pending->value,
-                'seats_paid' => (int) $quote['seats'],
-                'unit_price_minor' => (int) $quote['unit_price_minor'],
-                'total_price_minor' => (int) $quote['total_gross_minor'],
-                'currency' => (string) $quote['currency'],
-                'billing_period' => (string) ($plan->billing_period ?: 'yearly'),
-                'duration_months' => max(1, (int) $plan->duration_months),
-                'purchase_channel' => $channel,
-            ])->save();
-
-            return $existing->refresh();
-        }
-
-        return OrganizationSubscription::query()->create([
-            'organization_id' => $organization->getKey(),
-            'active_organization_id' => null,
-            'plan_id' => $plan->getKey(),
-            'status' => OrganizationSubscriptionStatus::Pending->value,
-            'seats_paid' => (int) $quote['seats'],
-            'seats_used' => 0,
-            'unit_price_minor' => (int) $quote['unit_price_minor'],
-            'total_price_minor' => (int) $quote['total_gross_minor'],
-            'currency' => (string) $quote['currency'],
-            'billing_period' => (string) ($plan->billing_period ?: 'yearly'),
-            'duration_months' => max(1, (int) $plan->duration_months),
-            'purchase_channel' => $channel,
-        ]);
-    }
-
-    /**
-     * Turn a paid licence live. Idempotent: a licence already access-granting for the
-     * same period is returned untouched, which is what makes a webhook replay safe.
+     * Opens a licence that gives nothing yet; on a running one it buys the next period.
      *
      * @param  array<string, mixed>  $quote
      */
     public function activate(OrganizationSubscription $licence, array $quote, ?int $grantedByAdminId = null): OrganizationSubscription
     {
         return DB::transaction(function () use ($licence, $quote, $grantedByAdminId): OrganizationSubscription {
-            $locked = OrganizationSubscription::query()
-                ->whereKey($licence->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+            $locked = $this->lock($licence);
 
-            if ($locked->grantsAccess()) {
-                return $this->renew($locked, $quote);
-            }
-
-            $now = now();
-            $endsAt = $now->copy()->addMonthsNoOverflow(max(1, (int) $locked->duration_months));
-
-            $locked->forceFill([
-                'status' => OrganizationSubscriptionStatus::Active->value,
-                'active_organization_id' => $locked->organization_id,
-                'seats_paid' => (int) ($quote['seats'] ?? $locked->seats_paid),
-                'unit_price_minor' => (int) ($quote['unit_price_minor'] ?? $locked->unit_price_minor),
-                'total_price_minor' => (int) ($quote['total_gross_minor'] ?? $locked->total_price_minor),
-                'current_period_starts_at' => $now,
-                'usage_period_starts_at' => $now,
-                'current_period_ends_at' => $endsAt,
-                'starts_at' => $locked->starts_at ?: $now,
-                'ends_at' => $endsAt,
-                'cancel_at_period_end' => false,
-                'cancelled_at' => null,
-                'cancellation_reason' => null,
-                'granted_by_admin_id' => $grantedByAdminId,
-            ])->save();
-
-            $this->activateOwnerSeat($locked);
-            $this->restoreExpiredSeats($locked);
-
-            $this->audit->record($locked->organization_id, 'licence.activated', $grantedByAdminId, null, [
-                'licence_id' => (int) $locked->getKey(),
-                'seats_paid' => (int) $locked->seats_paid,
-            ]);
-
-            Log::info('organization.licence.activated', [
-                'organization_id' => (int) $locked->organization_id,
-                'licence_id' => (int) $locked->getKey(),
-                'seats_paid' => (int) $locked->seats_paid,
-            ]);
-
-            return $locked->refresh();
-        });
-    }
-
-    /**
-     * Admin-granted licence, for a school that arranged the deal off-platform. The
-     * price is still quoted from the ladder so the seat total the admin sees is the
-     * one the invoice would have charged, and the grant is attributed for audit.
-     */
-    public function grantByAdmin(Organization $organization, Plan $plan, int $seats, ?int $durationMonths, User $admin): OrganizationSubscription
-    {
-        $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
-
-        return DB::transaction(function () use ($organization, $plan, $quote, $durationMonths, $admin): OrganizationSubscription {
-            $licence = $this->createPending($organization, $plan, $quote, 'admin');
-
-            $licence->forceFill([
-                'purchase_channel' => 'admin',
-                'duration_months' => max(1, $durationMonths ?: (int) $plan->duration_months),
-            ])->save();
-
-            return $this->activate($licence, $quote, (int) $admin->getKey());
+            return $this->applyPeriod($locked, LicenceOrder::period($quote, $locked->plan?->duration_months, $grantedByAdminId));
         });
     }
 
@@ -186,130 +101,470 @@ class OrganizationLicenceService
      */
     public function renew(OrganizationSubscription $licence, array $quote): OrganizationSubscription
     {
+        return $this->activate($licence, $quote);
+    }
+
+    /**
+     * Admin-granted licence, for a school that arranged the deal off-platform. The
+     * price is still quoted from the ladder so the seat total the admin sees is the
+     * one the invoice would have charged, and the grant is attributed for audit. The
+     * same grant number gives nothing a second time.
+     */
+    public function grantByAdmin(Organization $organization, Plan $plan, int $seats, ?int $durationMonths, User $admin, ?string $grantKey = null): OrganizationSubscription
+    {
+        $quote = $this->quotes->quote($plan, $seats, OrganizationQuoteService::CHANNEL_INVOICE);
+        $quote['duration_months'] = $durationMonths ?: (int) $plan->duration_months;
+
+        return DB::transaction(function () use ($organization, $plan, $quote, $admin, $grantKey): OrganizationSubscription {
+            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+
+            $granted = $grantKey === null
+                ? null
+                : OrganizationLicenceEntry::query()->where('grant_key', $grantKey)->first()?->licence;
+
+            if ($granted instanceof OrganizationSubscription) {
+                return $granted;
+            }
+
+            $locked = $this->lock($this->createPending($organization, $plan, $quote, 'admin'));
+
+            return $this->applyPeriod(
+                $locked,
+                LicenceOrder::period($quote, (int) $plan->duration_months, (int) $admin->getKey(), $grantKey),
+            );
+        }, 3);
+    }
+
+    /**
+     * Mid-period seat addition. The added seats are charged prorated at the band the
+     * new total reaches and run to the ends the order was priced for.
+     *
+     * @param  array<string, mixed>  $quote
+     */
+    public function addSeats(OrganizationSubscription $licence, array $quote): OrganizationSubscription
+    {
         return DB::transaction(function () use ($licence, $quote): OrganizationSubscription {
-            $locked = OrganizationSubscription::query()
-                ->whereKey($licence->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+            $locked = $this->lock($licence);
+            $seats = max(1, (int) ($quote['added_seats'] ?? 0));
+            $totalMinor = (int) ($quote['total_gross_minor'] ?? 0);
 
-            $seatsPending = $locked->seats_next === null ? null : (int) $locked->seats_next;
-            $seatsRequested = (int) ($quote['seats'] ?? $seatsPending ?? $locked->seats_paid);
-
-            // Seats already paid for cannot be dropped by a renewal bought while the
-            // licence is still live; a reduction is deferred to seats_next by the
-            // checkout, which takes no payment for it. "Live" is `isUsable()`, not
-            // `grantsAccess()`: between the period ending and the hourly sweep flipping
-            // the status the school is entitled to nothing, so clamping up there would
-            // hand back seats the renewal did not pay for.
-            //
-            // A renewal bought at exactly the recorded `seats_next` is the one case the
-            // clamp must not catch: that figure is the school's own request for the next
-            // period and this renewal opens it. Clamping it too left the reduction
-            // deferred forever, since nothing else ever applied it.
-            $quotedSeatsNext = isset($quote[self::QUOTED_SEATS_NEXT]) ? (int) $quote[self::QUOTED_SEATS_NEXT] : null;
-
-            // A payment priced at the recorded reduction must not be clamped up once that figure moved.
-            if ($locked->isUsable()
-                && $seatsRequested === $quotedSeatsNext
-                && $seatsRequested < (int) $locked->seats_paid
-                && $seatsPending !== $quotedSeatsNext) {
-                throw SeatConflictException::of(SeatConflictException::SEATS_NEXT_CHANGED);
-            }
-
-            $seatsNew = $locked->isUsable() && $seatsRequested !== $seatsPending
-                ? max($seatsRequested, (int) $locked->seats_paid)
-                : $seatsRequested;
-
-            if ($seatsNew < $locked->seats_used) {
-                throw SeatConflictException::of(SeatConflictException::SEATS_BELOW_USED, [
-                    'used' => (int) $locked->seats_used,
-                ]);
-            }
-
-            $now = now();
-            // A late renewal restarts from now rather than back-dating a period the
-            // school could not use.
-            $baseEnd = $locked->current_period_ends_at && $locked->current_period_ends_at->greaterThan($now)
-                ? $locked->current_period_ends_at->copy()
-                : $now->copy();
-            $newEnd = $baseEnd->copy()->addMonthsNoOverflow(max(1, (int) $locked->duration_months));
-
-            // feature_usages, the reassignment window and the expiry grace all key on
-            // this anchor, so it can never be in the future: a renewal bought before the
-            // period ends adds its days to $newEnd instead of opening a new period.
-            $extendsLivePeriod = $baseEnd->greaterThan($now);
-            $periodStart = $extendsLivePeriod ? $now->copy() : $baseEnd->copy();
-
-            // The quota anchor is the one thing the clamp above must not move: an
-            // extension keeps the period the seats are already spending, so a seat
-            // released and re-activated afterwards rejoins that same bucket instead
-            // of being handed a fresh allowance.
-            $usageStart = $extendsLivePeriod
-                ? ($locked->usagePeriodAnchor() ?: $periodStart)
-                : $periodStart;
-
-            $locked->forceFill([
-                'status' => OrganizationSubscriptionStatus::Active->value,
-                'active_organization_id' => $locked->organization_id,
-                'seats_paid' => $seatsNew,
-                // A pending reduction survives a renewal that did not carry it out:
-                // clearing it unconditionally silently discards the figure the console
-                // told the school it had saved.
-                'seats_next' => $seatsPending === $seatsNew ? null : $seatsPending,
-                'unit_price_minor' => (int) ($quote['unit_price_minor'] ?? $locked->unit_price_minor),
-                'total_price_minor' => (int) ($quote['total_gross_minor'] ?? $locked->total_price_minor),
-                'current_period_starts_at' => $periodStart,
-                'usage_period_starts_at' => $usageStart,
-                'current_period_ends_at' => $newEnd,
-                'starts_at' => $locked->starts_at ?: $now,
-                'ends_at' => $newEnd,
-                'cancel_at_period_end' => false,
-                'cancelled_at' => null,
-                'cancellation_reason' => null,
-            ])->save();
-
-            $mirrorIds = OrganizationMember::query()
-                ->where('organization_id', $locked->organization_id)
-                ->whereIn('seat_status', SeatStatus::seatConsumingValues())
-                ->whereNotNull('subscription_id')
-                ->pluck('subscription_id')
-                ->all();
-
-            // Advancing a mirror's period anchor is what gives each teacher a fresh
-            // feature_usages bucket, so only a period that actually rolled over may do
-            // it; an extended period keeps the bucket the seat is already spending.
-            Subscription::query()
-                ->whereIn('id', $mirrorIds)
-                ->get()
-                ->each(function (Subscription $mirror) use ($extendsLivePeriod, $periodStart, $newEnd): void {
-                    $anchor = $mirror->current_period_starts_at;
-
-                    if (! $extendsLivePeriod || $anchor === null || $anchor->greaterThan($periodStart)) {
-                        $anchor = $periodStart;
-                    }
-
-                    Subscription::query()
-                        ->whereKey($mirror->getKey())
-                        ->update([
-                            'current_period_starts_at' => $anchor,
-                            'current_period_ends_at' => $newEnd,
-                            'ends_at' => $newEnd,
-                            'updated_at' => now(),
-                        ]);
-                });
-
-            $this->activateOwnerSeat($locked);
-            $restored = $this->restoreExpiredSeats($locked);
-
-            $this->audit->record($locked->organization_id, 'licence.renewed', null, null, [
-                'licence_id' => (int) $locked->getKey(),
-                'seats_paid' => $seatsNew,
-                'seats_requested' => $seatsRequested,
-                'restored_seats' => $restored,
-            ]);
-
-            return $locked->refresh();
+            return $this->applySeats($locked, new LicenceOrder(
+                kind: OrganizationLicenceEntry::KIND_SEATS,
+                seats: $seats,
+                unitPriceMinor: (int) ($quote['unit_price_minor'] ?? 0),
+                totalMinor: $totalMinor,
+                parts: $quote['seat_parts'] ?? [[
+                    'seats' => $seats,
+                    'ends_at' => $this->ledger->termAt($locked, now())->endsAt,
+                    'total_minor' => $totalMinor,
+                ]],
+            ));
         });
+    }
+
+    /**
+     * What a captured payment bought is applied, or held for our staff with its reason. It
+     * never throws anything but a database concurrency error, which the caller retries
+     * whole: the money is recorded whatever happens to the licence.
+     */
+    public function settle(OrganizationSubscription $licence, LicenceOrder $order): ?SeatConflictException
+    {
+        try {
+            return DB::transaction(fn (): ?SeatConflictException => $this->settleLocked($this->lock($licence), $order));
+        } catch (Throwable $exception) {
+            if ($this->causedByConcurrencyError($exception)) {
+                throw $exception;
+            }
+
+            Log::error('organization.licence.settlement_failed', [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => $order->paymentId,
+                'invoice_id' => $order->invoiceId,
+                'exception' => $exception::class,
+            ]);
+            report($exception);
+            $this->alertStaff($licence, $order->paymentId, SeatConflictException::PROCESSING_FAILED);
+
+            return SeatConflictException::of(SeatConflictException::PROCESSING_FAILED);
+        }
+    }
+
+    private function settleLocked(OrganizationSubscription $locked, LicenceOrder $order): ?SeatConflictException
+    {
+        $recorded = $this->entriesOfOrder($order);
+
+        if ($recorded->isNotEmpty()) {
+            $held = $recorded->firstWhere('status', OrganizationLicenceEntry::STATUS_DEFERRED);
+
+            return $held === null ? null : SeatConflictException::of((string) $held->reason);
+        }
+
+        try {
+            DB::transaction(fn (): OrganizationSubscription => $order->kind === OrganizationLicenceEntry::KIND_SEATS
+                ? $this->applySeats($locked, $order)
+                : $this->applyPeriod($locked, $order));
+
+            return null;
+        } catch (SeatConflictException $exception) {
+            $conflict = $exception;
+        } catch (Throwable $exception) {
+            if ($this->causedByConcurrencyError($exception)) {
+                throw $exception;
+            }
+
+            report($exception);
+            $conflict = SeatConflictException::of(SeatConflictException::PROCESSING_FAILED);
+        }
+
+        $this->ledger->defer($locked->refresh(), $order, $conflict->reason);
+
+        $this->audit->record($locked->organization_id, 'licence.payment_held', null, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $order->paymentId,
+            'invoice_id' => $order->invoiceId,
+            'reason' => $conflict->reason,
+        ]);
+
+        Log::error('organization.licence.activation_deferred', [
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $order->paymentId,
+            'invoice_id' => $order->invoiceId,
+            'reason' => $conflict->reason,
+        ]);
+
+        $this->alertStaff($locked, $order->paymentId, $conflict->reason);
+
+        return $conflict;
+    }
+
+    /**
+     * Why this order could not be applied if its money came now. Read without a lock, so a
+     * provider that asks before it takes the money can be told no; the settlement asks the
+     * same question again under the lock.
+     */
+    public function orderRefusal(PaymentIntent $intent): ?SeatConflictException
+    {
+        $licence = OrganizationSubscription::query()->with('plan')->find($intent->organization_subscription_id);
+
+        if (! $licence instanceof OrganizationSubscription) {
+            return SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+        }
+
+        $order = LicenceOrder::fromIntent($intent);
+
+        if ($this->awaitsReview($licence, $order->kind)) {
+            return SeatConflictException::of(SeatConflictException::PAYMENT_UNDER_REVIEW);
+        }
+
+        return $order->kind === OrganizationLicenceEntry::KIND_SEATS
+            ? $this->seatsConflict($licence, $this->partsOf($licence, $order), now())
+            : $this->periodConflict($licence, $order->seats ?: (int) $licence->seats_paid, $order->months, now(), true);
+    }
+
+    /**
+     * What a page asks before it offers or takes a payment for a period.
+     */
+    public function purchaseRefusal(?OrganizationSubscription $licence, ?int $seats = null, int $months = 12): ?SeatConflictException
+    {
+        if (! $licence instanceof OrganizationSubscription) {
+            return null;
+        }
+
+        if ($this->awaitsReview($licence, OrganizationLicenceEntry::KIND_PERIOD)) {
+            return SeatConflictException::of(SeatConflictException::PAYMENT_UNDER_REVIEW);
+        }
+
+        return $this->periodConflict($licence, $seats ?? max((int) $licence->seats_paid, (int) $licence->seats_used), $months, now(), true);
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws SeatConflictException
+     */
+    public function seatsQuote(OrganizationSubscription $licence, Plan $plan, int $addedSeats): array
+    {
+        $now = now();
+        $entries = $this->ledger->applied($licence);
+        $term = $this->ledger->term($entries, $now);
+
+        if (! $licence->isUsable($now) || $term->period?->starts_at === null || $term->endsAt === null) {
+            throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+        }
+
+        if ($this->awaitsReview($licence, OrganizationLicenceEntry::KIND_SEATS)) {
+            throw SeatConflictException::of(SeatConflictException::PAYMENT_UNDER_REVIEW);
+        }
+
+        $nextStartsAt = $term->next?->starts_at;
+
+        $quote = $this->quotes->addSeatsQuote(
+            $plan,
+            $term->seats,
+            $addedSeats,
+            $term->period->starts_at,
+            $term->endsAt,
+            $nextStartsAt?->lessThan($term->endsAt) ? $nextStartsAt : null,
+            $nextStartsAt === null ? 0 : $this->ledger->term($entries, $nextStartsAt)->seats,
+        );
+
+        if (($conflict = $this->seatsConflict($licence, $quote['seat_parts'], $now)) !== null) {
+            throw $conflict;
+        }
+
+        return $quote;
+    }
+
+    private function applyPeriod(
+        OrganizationSubscription $locked,
+        LicenceOrder $order,
+        ?OrganizationLicenceEntry $held = null,
+        ?int $decidedByAdminId = null,
+    ): OrganizationSubscription {
+        $now = now()->startOfSecond();
+        $order = $order->seats > 0 ? $order : $order->withSeats((int) $locked->seats_paid);
+        $conflict = $this->periodConflict($locked, $order->seats, $order->months, $now, $order->isPaid(), $held !== null);
+
+        if ($conflict !== null) {
+            throw $conflict;
+        }
+
+        $wasGranting = $locked->grantsAccess();
+        $this->ledger->adopt($locked);
+        $runsUntil = $this->ledger->termAt($locked, $now)->endsAt;
+        $startsAnew = $runsUntil === null || ! $wasGranting;
+
+        $this->ledger->recordPeriod($locked, $order, $runsUntil ?? $now, $held, $decidedByAdminId);
+
+        $locked->forceFill([
+            'status' => OrganizationSubscriptionStatus::Active->value,
+            'active_organization_id' => $locked->organization_id,
+            'seats_next' => null,
+            'starts_at' => $locked->starts_at ?: $now,
+            'cancel_at_period_end' => false,
+            'cancelled_at' => null,
+            'cancellation_reason' => null,
+        ]);
+
+        if ($startsAnew) {
+            $locked->forceFill([
+                'usage_period_starts_at' => $now,
+                'granted_by_admin_id' => $order->adminId ?? ($wasGranting ? $locked->granted_by_admin_id : null),
+            ]);
+        }
+
+        $this->ledger->writeColumns($locked, $now);
+        $this->syncMirrors($locked, $startsAnew, $now);
+
+        $restored = $startsAnew ? $this->seatPeople($locked) : 0;
+
+        $this->audit->record($locked->organization_id, $wasGranting ? 'licence.renewed' : 'licence.activated', $order->adminId, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'seats_paid' => $order->seats,
+            'restored_seats' => $restored,
+        ]);
+
+        Log::info($wasGranting ? 'organization.licence.renewed' : 'organization.licence.activated', [
+            'organization_id' => (int) $locked->organization_id,
+            'licence_id' => (int) $locked->getKey(),
+            'seats_paid' => $order->seats,
+        ]);
+
+        return $locked->refresh();
+    }
+
+    /**
+     * @param  Collection<int, OrganizationLicenceEntry>|null  $held
+     */
+    private function applySeats(
+        OrganizationSubscription $locked,
+        LicenceOrder $order,
+        ?Collection $held = null,
+        ?int $decidedByAdminId = null,
+    ): OrganizationSubscription {
+        $now = now()->startOfSecond();
+        $parts = $this->partsOf($locked, $order);
+        $conflict = $this->seatsConflict($locked, $parts, $now, $held !== null);
+
+        if ($conflict !== null) {
+            throw $conflict;
+        }
+
+        $this->ledger->adopt($locked);
+
+        foreach ($parts as $index => $part) {
+            $this->ledger->recordSeats(
+                $locked,
+                $order,
+                $part,
+                $index + 1,
+                $now,
+                $held?->firstWhere('part', $index + 1),
+                $decidedByAdminId,
+            );
+        }
+
+        $this->ledger->writeColumns($locked, $now);
+
+        $this->audit->record($locked->organization_id, 'licence.seats_added', null, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'added_seats' => $order->seats,
+            'seats_paid' => (int) $locked->seats_paid,
+        ]);
+
+        return $locked->refresh();
+    }
+
+    private function periodConflict(
+        OrganizationSubscription $licence,
+        int $seats,
+        int $months,
+        Carbon $now,
+        bool $paid,
+        bool $decided = false,
+    ): ?SeatConflictException {
+        $entries = $this->ledger->applied($licence);
+        $term = $this->ledger->term($entries, $now);
+        $startsAt = $term->endsAt ?? $now;
+        $endsAt = $startsAt->copy()->addMonthsNoOverflow(max(1, $months));
+        $periods = $entries->where('kind', OrganizationLicenceEntry::KIND_PERIOD);
+        $overlapsLater = $periods->contains(fn (OrganizationLicenceEntry $entry): bool => $entry->starts_at?->greaterThan($startsAt) === true
+            && $entry->starts_at->lessThan($endsAt));
+
+        if ($overlapsLater || ($paid && ! $decided && $term->next !== null)) {
+            return SeatConflictException::of(SeatConflictException::NEXT_YEAR_PAID, [
+                'date' => $periods->last()?->ends_at?->format('d.m.Y') ?? '—',
+            ]);
+        }
+
+        if (! $decided && $seats < (int) $licence->seats_used) {
+            return SeatConflictException::of(SeatConflictException::SEATS_BELOW_USED, [
+                'used' => (int) $licence->seats_used,
+            ]);
+        }
+
+        $stillRunning = $entries
+            ->where('kind', OrganizationLicenceEntry::KIND_SEATS)
+            ->filter(fn (OrganizationLicenceEntry $entry): bool => $entry->ends_at?->greaterThan($startsAt) === true)
+            ->sum('seats');
+
+        return $seats + (int) $stillRunning > $this->maxSeats($licence) ? $this->overLimit($licence) : null;
+    }
+
+    /**
+     * @param  list<array{seats: int, ends_at: Carbon|null, total_minor: int}>  $parts
+     */
+    private function seatsConflict(OrganizationSubscription $licence, array $parts, Carbon $now, bool $decided = false): ?SeatConflictException
+    {
+        $entries = $this->ledger->applied($licence);
+        $term = $this->ledger->term($entries, $now);
+
+        if (! $licence->isUsable($now) || $term->endsAt === null) {
+            return SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+        }
+
+        foreach ($parts as $part) {
+            if ($part['ends_at'] === null
+                || $part['ends_at']->lessThanOrEqualTo($now)
+                || (! $decided && $part['ends_at']->greaterThan($term->endsAt))) {
+                return SeatConflictException::of(SeatConflictException::PRICED_TERM_PASSED);
+            }
+        }
+
+        $moments = $entries
+            ->where('kind', OrganizationLicenceEntry::KIND_PERIOD)
+            ->pluck('starts_at')
+            ->filter(fn (?Carbon $startsAt): bool => $startsAt?->greaterThan($now) === true)
+            ->push($now);
+
+        foreach ($moments as $moment) {
+            $added = array_sum(array_map(
+                static fn (array $part): int => $part['ends_at']?->greaterThan($moment) === true ? $part['seats'] : 0,
+                $parts,
+            ));
+
+            if ($added > 0 && $this->ledger->term($entries, $moment)->seats + $added > $this->maxSeats($licence)) {
+                return $this->overLimit($licence);
+            }
+        }
+
+        return null;
+    }
+
+    private function maxSeats(OrganizationSubscription $licence): int
+    {
+        return $licence->plan instanceof Plan
+            ? $this->quotes->maxOnlineSeats($licence->plan)
+            : (int) config('organizations.seats_max_online', 99);
+    }
+
+    private function overLimit(OrganizationSubscription $licence): SeatConflictException
+    {
+        return SeatConflictException::of(SeatConflictException::SEATS_OVER_LIMIT, ['max' => $this->maxSeats($licence)]);
+    }
+
+    /**
+     * @return list<array{seats: int, ends_at: Carbon|null, total_minor: int}>
+     */
+    private function partsOf(OrganizationSubscription $licence, LicenceOrder $order): array
+    {
+        return $order->parts ?? [[
+            'seats' => $order->seats,
+            'ends_at' => $order->orderedAt === null ? null : $this->ledger->endKnownAt($licence, $order->orderedAt),
+            'total_minor' => (int) $order->totalMinor,
+        ]];
+    }
+
+    private function lock(OrganizationSubscription $licence): OrganizationSubscription
+    {
+        return OrganizationSubscription::query()
+            ->whereKey($licence->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    private function seatPeople(OrganizationSubscription $locked): int
+    {
+        $this->activateOwnerSeat($locked);
+        $restored = $this->restoreExpiredSeats($locked);
+        $this->capacity->withdrawBeyondCapacity($locked->refresh());
+
+        return $restored;
+    }
+
+    /**
+     * Advancing a mirror's period anchor is what gives each teacher a fresh
+     * feature_usages bucket, so only a licence that starts anew may do it; a year paid
+     * ahead keeps the bucket the seat is already spending.
+     */
+    private function syncMirrors(OrganizationSubscription $locked, bool $restartAnchor, Carbon $now): void
+    {
+        $mirrorIds = OrganizationMember::query()
+            ->where('organization_id', $locked->organization_id)
+            ->whereIn('seat_status', SeatStatus::seatConsumingValues())
+            ->whereNotNull('subscription_id')
+            ->pluck('subscription_id')
+            ->all();
+
+        Subscription::query()
+            ->whereIn('id', $mirrorIds)
+            ->get()
+            ->each(function (Subscription $mirror) use ($locked, $restartAnchor, $now): void {
+                $anchor = $mirror->current_period_starts_at;
+
+                if ($restartAnchor || $anchor === null || $anchor->greaterThan($now)) {
+                    $anchor = $now;
+                }
+
+                Subscription::query()
+                    ->whereKey($mirror->getKey())
+                    ->update([
+                        'current_period_starts_at' => $anchor,
+                        'current_period_ends_at' => $locked->current_period_ends_at,
+                        'ends_at' => $locked->current_period_ends_at,
+                        'updated_at' => now(),
+                    ]);
+            });
     }
 
     /**
@@ -355,12 +610,9 @@ class OrganizationLicenceService
     }
 
     /**
-     * G7: a reversed organization payment must take the licence and every seat with
-     * it, in the caller's transaction. A refunded school keeping working seats is the
-     * failure this closes.
-     *
-     * A reversed mid-period seat top-up is the one exception: it paid for added seats,
-     * not for the licence, so only those seats are taken back.
+     * A refund takes back exactly the rows its payment wrote, in the caller's transaction,
+     * and nobody loses a seat through it unless the running period itself goes. A payment
+     * without a row changes nothing and goes to our staff.
      */
     public function reverseForPayment(Payment $payment, string $reason): ?OrganizationSubscription
     {
@@ -377,131 +629,350 @@ class OrganizationLicenceService
             return null;
         }
 
-        $refundedSeats = $this->refundedTopUpSeats($payment);
+        $entries = OrganizationLicenceEntry::query()
+            ->where('payment_id', $payment->getKey())
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
 
-        if ($refundedSeats > 0) {
-            return $this->reverseSeatTopUp($licence, $payment, $refundedSeats);
-        }
+        if ($entries->isEmpty()) {
+            $this->requestRefundReview($licence, $payment, self::REVIEW_REFUND_WITHOUT_ENTRY);
 
-        $this->expire($licence);
-
-        $licence->forceFill([
-            'status' => OrganizationSubscriptionStatus::Cancelled->value,
-            'active_organization_id' => null,
-            'cancelled_at' => now(),
-            'cancellation_reason' => $reason,
-        ])->save();
-
-        $this->audit->record($licence->organization_id, 'licence.reversed', null, null, [
-            'licence_id' => (int) $licence->getKey(),
-            'payment_id' => (int) $payment->getKey(),
-        ]);
-
-        return $licence->refresh();
-    }
-
-    /**
-     * Seats a refunded payment bought as a mid-period top-up. A payment whose intent
-     * is missing or carries no add-seats action reads as 0, so an unreadable reversal
-     * falls back to taking the whole licence rather than trimming it.
-     */
-    private function refundedTopUpSeats(Payment $payment): int
-    {
-        $payment->loadMissing('intent');
-        $metadata = $payment->intent?->metadata;
-
-        if (data_get($metadata, 'licence_action') !== CheckoutService::LICENCE_ACTION_ADD_SEATS) {
-            return 0;
-        }
-
-        return max(0, (int) data_get($metadata, 'added_seats', 0));
-    }
-
-    /**
-     * Removes only the refunded seats, floored at the seats currently occupied so no
-     * working teacher is evicted, and reverses the top-up's charge on the licence
-     * total. The licence keeps its status, its period and every other seat.
-     */
-    private function reverseSeatTopUp(
-        OrganizationSubscription $licence,
-        Payment $payment,
-        int $refundedSeats,
-    ): OrganizationSubscription {
-        if ($this->seatTopUpAlreadyReversed($licence, $payment)) {
             return $licence;
         }
 
-        $seatsBefore = (int) $licence->seats_paid;
-        $seatsAfter = max((int) $licence->seats_used, $seatsBefore - $refundedSeats);
-        $removedSeats = $seatsBefore - $seatsAfter;
+        $this->ledger->adopt($licence);
+        $now = now();
 
-        $licence->forceFill([
-            'seats_paid' => $seatsAfter,
-            'total_price_minor' => max(0, (int) $licence->total_price_minor - (int) $payment->amount_minor),
-        ])->save();
+        foreach ($entries as $entry) {
+            if ($entry->status === OrganizationLicenceEntry::STATUS_REVERSED) {
+                continue;
+            }
 
-        $this->audit->record($licence->organization_id, self::ACTION_SEATS_REVERSED, null, null, [
-            'licence_id' => (int) $licence->getKey(),
-            'payment_id' => (int) $payment->getKey(),
-            'refunded_seats' => $refundedSeats,
-            'removed_seats' => $removedSeats,
-            'seats_paid' => $seatsAfter,
-        ]);
+            if ($entry->status === OrganizationLicenceEntry::STATUS_APPLIED
+                && $entry->kind === OrganizationLicenceEntry::KIND_PERIOD
+                && $entry->covers($now)
+                && $this->ledger->termAt($licence, $now)->next !== null) {
+                if ($entry->reason !== OrganizationLicenceEntry::REASON_REFUND_WAITS) {
+                    $entry->forceFill(['reason' => OrganizationLicenceEntry::REASON_REFUND_WAITS])->save();
+                    $this->requestRefundReview($licence, $payment, OrganizationLicenceEntry::REASON_REFUND_WAITS);
+                }
 
-        // A fully occupied licence keeps every seat the refund was meant to remove, so
-        // the money went back and the capacity did not. That is a reconciliation case,
-        // not a normal outcome, and it must not pass silently.
-        if ($removedSeats < $refundedSeats) {
-            $this->audit->record($licence->organization_id, self::ACTION_SEATS_REVERSAL_INCOMPLETE, null, null, [
-                'licence_id' => (int) $licence->getKey(),
-                'payment_id' => (int) $payment->getKey(),
-                'refunded_seats' => $refundedSeats,
-                'removed_seats' => $removedSeats,
-                'shortfall_seats' => $refundedSeats - $removedSeats,
-                'seats_paid' => $seatsAfter,
-                'seats_used' => (int) $licence->seats_used,
-            ]);
+                continue;
+            }
 
-            Log::warning('organization.licence.seats_reversal_incomplete', [
-                'organization_id' => (int) $licence->organization_id,
-                'licence_id' => (int) $licence->getKey(),
-                'payment_id' => (int) $payment->getKey(),
-                'refunded_seats' => $refundedSeats,
-                'removed_seats' => $removedSeats,
-                'shortfall_seats' => $refundedSeats - $removedSeats,
-                'seats_used' => (int) $licence->seats_used,
-            ]);
+            $this->takeBack($licence, $entry, OrganizationLicenceEntry::REASON_REFUNDED, $reason, $now);
         }
-
-        Log::info('organization.licence.seats_reversed', [
-            'organization_id' => (int) $licence->organization_id,
-            'licence_id' => (int) $licence->getKey(),
-            'payment_id' => (int) $payment->getKey(),
-            'removed_seats' => $removedSeats,
-            'seats_paid' => $seatsAfter,
-        ]);
 
         return $licence->refresh();
     }
 
-    private function seatTopUpAlreadyReversed(OrganizationSubscription $licence, Payment $payment): bool
+    public function reportPartialRefund(Payment $payment): void
     {
-        return OrganizationAuditLog::query()
-            ->where('organization_id', $licence->organization_id)
-            ->where('action', self::ACTION_SEATS_REVERSED)
-            ->where('context->payment_id', (int) $payment->getKey())
-            ->exists();
+        $licence = $payment->organization_subscription_id === null
+            ? null
+            : OrganizationSubscription::query()->find($payment->organization_subscription_id);
+
+        if ($licence instanceof OrganizationSubscription) {
+            $this->requestRefundReview($licence, $payment, self::REVIEW_PARTIAL_REFUND);
+        }
     }
 
-    public function expire(OrganizationSubscription $licence): OrganizationSubscription
+    private function takeBack(
+        OrganizationSubscription $locked,
+        OrganizationLicenceEntry $entry,
+        string $entryReason,
+        string $closingReason,
+        Carbon $now,
+        ?int $decidedByAdminId = null,
+    ): void {
+        $wasApplied = $entry->status === OrganizationLicenceEntry::STATUS_APPLIED;
+        $wasRunning = $wasApplied && $entry->covers($now);
+        $wasAhead = $wasApplied && $entry->starts_at?->greaterThan($now) === true;
+        $seatsBefore = (int) $locked->seats_paid;
+
+        $this->ledger->reverse($entry, $entryReason, $decidedByAdminId);
+
+        if (! $wasRunning && ! $wasAhead) {
+            return;
+        }
+
+        if ($entry->kind === OrganizationLicenceEntry::KIND_PERIOD && $wasRunning) {
+            $this->closeForRefund($locked, $entry, $closingReason, $now);
+
+            return;
+        }
+
+        if (! $locked->grantsAccess()) {
+            return;
+        }
+
+        $term = $this->ledger->writeColumns($locked, $now);
+        $this->syncMirrors($locked, false, $now);
+        $this->capacity->withdrawBeyondCapacity($locked);
+
+        $shortfall = max(0, (int) $locked->seats_used - (int) $locked->seats_paid);
+        $context = [
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $entry->payment_id,
+            'refunded_seats' => (int) $entry->seats,
+            'removed_seats' => max(0, $seatsBefore - (int) $locked->seats_paid),
+            'seats_paid' => (int) $locked->seats_paid,
+        ];
+
+        $this->audit->record(
+            $locked->organization_id,
+            $entry->kind === OrganizationLicenceEntry::KIND_SEATS ? self::ACTION_SEATS_REVERSED : 'licence.period_reversed',
+            $decidedByAdminId,
+            null,
+            $context,
+        );
+
+        if ($shortfall > 0) {
+            $this->audit->record($locked->organization_id, self::ACTION_SEATS_REVERSAL_INCOMPLETE, $decidedByAdminId, null, $context + [
+                'shortfall_seats' => $shortfall,
+                'seats_used' => (int) $locked->seats_used,
+            ]);
+
+            Log::warning('organization.licence.seats_reversal_incomplete', $context + [
+                'organization_id' => (int) $locked->organization_id,
+                'shortfall_seats' => $shortfall,
+                'seats_used' => (int) $locked->seats_used,
+            ]);
+        }
+
+        if ($term->endsAt !== null && $term->next?->starts_at?->greaterThan($term->endsAt) === true) {
+            $this->requestRefundReview($locked, $entry->payment, self::REVIEW_REFUND_LEFT_GAP);
+        }
+
+        Log::info('organization.licence.entry_reversed', $context + [
+            'organization_id' => (int) $locked->organization_id,
+            'kind' => $entry->kind,
+        ]);
+    }
+
+    private function closeForRefund(OrganizationSubscription $locked, OrganizationLicenceEntry $entry, string $reason, Carbon $now): void
     {
-        return DB::transaction(function () use ($licence): OrganizationSubscription {
-            $locked = OrganizationSubscription::query()
-                ->whereKey($licence->getKey())
+        if (! $locked->grantsAccess()) {
+            return;
+        }
+
+        $locked->forceFill([
+            'status' => OrganizationSubscriptionStatus::Cancelled->value,
+            'active_organization_id' => null,
+            'cancelled_at' => $now,
+            'cancellation_reason' => mb_substr($reason, 0, 255),
+        ])->save();
+
+        $this->releaseSeats($locked);
+
+        $this->audit->record($locked->organization_id, 'licence.reversed', null, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $entry->payment_id,
+        ]);
+
+        Log::info('organization.licence.closed_by_refund', [
+            'organization_id' => (int) $locked->organization_id,
+            'licence_id' => (int) $locked->getKey(),
+            'payment_id' => $entry->payment_id,
+        ]);
+
+        $addedSeatsRemain = $locked->entries()
+            ->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
+            ->where('kind', OrganizationLicenceEntry::KIND_SEATS)
+            ->where('ends_at', '>', $now)
+            ->exists();
+
+        if ($addedSeatsRemain) {
+            $this->requestRefundReview($locked, $entry->payment, self::REVIEW_SEATS_WITHOUT_PERIOD);
+        }
+    }
+
+    private function requestRefundReview(OrganizationSubscription $licence, ?Payment $payment, string $reason): void
+    {
+        $paymentId = $payment === null ? null : (int) $payment->getKey();
+
+        $this->audit->record($licence->organization_id, self::ACTION_REFUND_REVIEW, null, null, [
+            'licence_id' => (int) $licence->getKey(),
+            'payment_id' => $paymentId,
+            'reason' => $reason,
+        ]);
+
+        Log::warning('organization.licence.refund_review', [
+            'organization_id' => (int) $licence->organization_id,
+            'licence_id' => (int) $licence->getKey(),
+            'payment_id' => $paymentId,
+            'reason' => $reason,
+        ]);
+
+        $this->alertStaff($licence, $paymentId, $reason);
+    }
+
+    private function alertStaff(OrganizationSubscription $licence, ?int $paymentId, string $reason): void
+    {
+        $organizationId = (int) $licence->organization_id;
+
+        DB::afterCommit(static function () use ($organizationId, $paymentId, $reason): void {
+            try {
+                SendLicenceReviewAlertJob::dispatch($organizationId, $paymentId, $reason);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    /**
+     * Our staff end a wait: "Apply" gives what was paid for, "Money returned" takes it back.
+     * Returns false when somebody else has already decided.
+     *
+     * @throws SeatConflictException
+     */
+    public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply): bool
+    {
+        return DB::transaction(function () use ($entry, $admin, $apply): bool {
+            $payment = $entry->payment_id === null
+                ? null
+                : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
+            $licence = OrganizationSubscription::query()
+                ->whereKey($entry->organization_subscription_id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! $locked->grantsAccess()) {
+            Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
+
+            $waiting = $this->waitingWith($entry);
+
+            if ($waiting->isEmpty()) {
+                return false;
+            }
+
+            $adminId = (int) $admin->getKey();
+            $first = $waiting->firstOrFail();
+            $wasDeferred = $first->status === OrganizationLicenceEntry::STATUS_DEFERRED;
+
+            if (! $apply) {
+                $this->ledger->adopt($licence);
+                $now = now();
+
+                $waiting->each(fn (OrganizationLicenceEntry $waits) => $this->takeBack(
+                    $licence,
+                    $waits,
+                    OrganizationLicenceEntry::REASON_RETURNED,
+                    OrganizationLicenceEntry::REASON_RETURNED,
+                    $now,
+                    $adminId,
+                ));
+            } elseif (! $wasDeferred) {
+                $waiting->each(fn (OrganizationLicenceEntry $waits) => $waits->forceFill([
+                    'reason' => null,
+                    'decided_by_admin_id' => $adminId,
+                ])->save());
+            } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
+                throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
+            } else {
+                $this->applyHeld($licence, $waiting, $adminId);
+            }
+
+            $this->audit->record($licence->organization_id, $apply ? 'licence.payment_applied' : 'licence.payment_returned', $adminId, null, [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => $first->payment_id,
+                'invoice_id' => $first->organization_invoice_id,
+            ]);
+
+            if ($apply && $wasDeferred && $payment instanceof Payment) {
+                DB::afterCommit(function () use ($payment): void {
+                    app(PaymentReceiptService::class)->discardRendered($payment);
+
+                    if ($payment->payment_intent_id !== null) {
+                        SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey());
+                    }
+                });
+            }
+
+            return true;
+        }, 3);
+    }
+
+    /**
+     * @param  Collection<int, OrganizationLicenceEntry>  $held
+     */
+    private function applyHeld(OrganizationSubscription $locked, Collection $held, int $adminId): void
+    {
+        $first = $held->firstOrFail();
+        $endsKnown = $held->every(fn (OrganizationLicenceEntry $entry): bool => $entry->ends_at !== null);
+        $runsUntil = $this->ledger->termAt($locked, now())->period?->ends_at;
+
+        $order = new LicenceOrder(
+            kind: $first->kind,
+            seats: (int) ($first->kind === OrganizationLicenceEntry::KIND_SEATS ? $held->sum('seats') : $first->seats),
+            months: (int) $first->months,
+            unitPriceMinor: (int) $first->unit_price_minor,
+            totalMinor: (int) $held->sum('total_price_minor'),
+            parts: $first->kind === OrganizationLicenceEntry::KIND_SEATS
+                ? array_values($held->sortBy('part')->map(fn (OrganizationLicenceEntry $entry): array => [
+                    'seats' => (int) $entry->seats,
+                    'ends_at' => $endsKnown ? $entry->ends_at : $runsUntil,
+                    'total_minor' => (int) $entry->total_price_minor,
+                ])->all())
+                : null,
+            paymentId: $first->payment_id,
+            invoiceId: $first->organization_invoice_id,
+            adminId: $first->granted_by_admin_id,
+        );
+
+        $first->kind === OrganizationLicenceEntry::KIND_SEATS
+            ? $this->applySeats($locked, $order, $held, $adminId)
+            : $this->applyPeriod($locked, $order, $first, $adminId);
+    }
+
+    /**
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    private function waitingWith(OrganizationLicenceEntry $entry): Collection
+    {
+        return OrganizationLicenceEntry::query()
+            ->where('organization_subscription_id', $entry->organization_subscription_id)
+            ->where(fn ($same) => $same
+                ->whereKey($entry->getKey())
+                ->when($entry->payment_id !== null, fn ($query) => $query->orWhere('payment_id', $entry->payment_id)))
+            ->awaitingDecision()
+            ->orderBy('part')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    private function entriesOfOrder(LicenceOrder $order): Collection
+    {
+        if (! $order->isPaid()) {
+            return collect();
+        }
+
+        return OrganizationLicenceEntry::query()
+            ->where(fn ($entries) => $order->paymentId !== null
+                ? $entries->where('payment_id', $order->paymentId)
+                : $entries->where('organization_invoice_id', $order->invoiceId))
+            ->get();
+    }
+
+    /**
+     * Ends the licence the caller saw run out. The end is compared under the lock: a year
+     * paid between the read and the lock moves it, and that year must not be closed.
+     */
+    public function expire(OrganizationSubscription $licence): OrganizationSubscription
+    {
+        return DB::transaction(function () use ($licence): OrganizationSubscription {
+            $locked = $this->lock($licence);
+            $now = now();
+            $endsAt = $locked->current_period_ends_at;
+
+            if (! $locked->grantsAccess()
+                || $endsAt === null
+                || $endsAt->greaterThan($now)
+                || $licence->current_period_ends_at?->equalTo($endsAt) !== true
+                || $this->ledger->termAt($locked, $now)->period !== null) {
                 return $locked;
             }
 
@@ -510,19 +981,7 @@ class OrganizationLicenceService
                 'active_organization_id' => null,
             ])->save();
 
-            // Chunked, not loaded whole: the release stays inside this transaction
-            // because `RefundService` requires a refunded licence to take its seats
-            // with it atomically, so only the working set is bounded here.
-            OrganizationMember::query()
-                ->where('organization_id', $locked->organization_id)
-                ->whereIn('seat_status', SeatStatus::seatConsumingValues())
-                ->chunkById(50, function ($members): void {
-                    foreach ($members as $member) {
-                        $this->seats->release($member, OrganizationMember::RELEASE_LICENCE_EXPIRED);
-                    }
-                });
-
-            $locked->forceFill(['seats_used' => 0])->save();
+            $this->releaseSeats($locked);
 
             $this->audit->record($locked->organization_id, 'licence.expired', null, null, [
                 'licence_id' => (int) $locked->getKey(),
@@ -537,70 +996,119 @@ class OrganizationLicenceService
         });
     }
 
-    /**
-     * Mid-period seat addition. The added seats are charged prorated at the band the
-     * new total reaches; existing seats keep their snapshot until renewal.
-     *
-     * @param  array<string, mixed>  $quote
-     */
-    public function addSeats(OrganizationSubscription $licence, array $quote): OrganizationSubscription
+    private function releaseSeats(OrganizationSubscription $locked): void
     {
-        return DB::transaction(function () use ($licence, $quote): OrganizationSubscription {
-            $locked = OrganizationSubscription::query()
-                ->whereKey($licence->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        // Chunked, not loaded whole: the release stays inside this transaction
+        // because `RefundService` requires a refunded licence to take its seats
+        // with it atomically, so only the working set is bounded here.
+        OrganizationMember::query()
+            ->where('organization_id', $locked->organization_id)
+            ->whereIn('seat_status', SeatStatus::seatConsumingValues())
+            ->chunkById(50, function ($members): void {
+                foreach ($members as $member) {
+                    $this->seats->release($member, OrganizationMember::RELEASE_LICENCE_EXPIRED);
+                }
+            });
 
-            if (! $locked->isUsable()) {
-                throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
-            }
+        $locked->forceFill(['seats_used' => 0])->save();
+    }
 
-            $added = max(1, (int) ($quote['added_seats'] ?? 0));
+    /**
+     * Licences whose rows say something else than their columns because time has passed: a
+     * year paid ahead has begun, or added seats have run out.
+     */
+    public function advancePeriods(): int
+    {
+        $advanced = 0;
 
+        OrganizationSubscription::query()
+            ->whereHas('entries', fn ($entries) => $entries->where('status', OrganizationLicenceEntry::STATUS_APPLIED))
+            ->with(['entries' => fn ($entries) => $entries->where('status', OrganizationLicenceEntry::STATUS_APPLIED)])
+            ->lazyById(100)
+            ->each(function (OrganizationSubscription $licence) use (&$advanced): void {
+                if (! $this->mustAdvance($licence, now())) {
+                    return;
+                }
+
+                $advanced += (int) DB::transaction(function () use ($licence): bool {
+                    $locked = $this->lock($licence);
+                    $now = now();
+
+                    if (! $this->mustAdvance($locked, $now)) {
+                        return false;
+                    }
+
+                    $this->advance($locked, $now);
+
+                    return true;
+                }, 3);
+            });
+
+        return $advanced;
+    }
+
+    private function mustAdvance(OrganizationSubscription $licence, Carbon $now): bool
+    {
+        $term = $this->ledger->termAt($licence, $now);
+
+        return $term->period !== null
+            && (! $licence->grantsAccess() || $this->ledger->differsFromColumns($licence, $term));
+    }
+
+    private function advance(OrganizationSubscription $locked, Carbon $now): void
+    {
+        $opens = ! $locked->grantsAccess();
+        $periodBefore = $locked->current_period_starts_at;
+
+        $this->ledger->adopt($locked);
+
+        if ($opens) {
             $locked->forceFill([
-                'seats_paid' => (int) $locked->seats_paid + $added,
-                'total_price_minor' => (int) $locked->total_price_minor + (int) ($quote['total_gross_minor'] ?? 0),
-            ])->save();
-
-            $this->audit->record($locked->organization_id, 'licence.seats_added', null, null, [
-                'licence_id' => (int) $locked->getKey(),
-                'added_seats' => $added,
-                'seats_paid' => (int) $locked->seats_paid,
+                'status' => OrganizationSubscriptionStatus::Active->value,
+                'active_organization_id' => $locked->organization_id,
+                'usage_period_starts_at' => $now->copy()->startOfSecond(),
+                'cancel_at_period_end' => false,
+                'cancelled_at' => null,
+                'cancellation_reason' => null,
             ]);
+        }
 
-            return $locked->refresh();
-        });
+        $this->ledger->writeColumns($locked, $now);
+        $this->syncMirrors($locked, $opens, $now);
+
+        $opens ? $this->seatPeople($locked) : $this->capacity->withdrawBeyondCapacity($locked);
+
+        if (! $opens && $periodBefore?->equalTo($locked->current_period_starts_at) === true) {
+            return;
+        }
+
+        $this->audit->record($locked->organization_id, 'licence.period_started', null, null, [
+            'licence_id' => (int) $locked->getKey(),
+            'seats_paid' => (int) $locked->seats_paid,
+        ]);
+
+        Log::info('organization.licence.period_started', [
+            'organization_id' => (int) $locked->organization_id,
+            'licence_id' => (int) $locked->getKey(),
+            'seats_paid' => (int) $locked->seats_paid,
+        ]);
+    }
+
+    /**
+     * True until our staff have decided: neither a later grant nor a later payment hides a
+     * payment that is still held.
+     */
+    public function awaitsReview(OrganizationSubscription $licence, ?string $kind = null): bool
+    {
+        return $licence->entries()
+            ->where('status', OrganizationLicenceEntry::STATUS_DEFERRED)
+            ->when($kind !== null, fn ($entries) => $entries->where('kind', $kind))
+            ->exists();
     }
 
     public function renewalAwaitsReview(OrganizationSubscription $licence): bool
     {
-        $intent = PaymentIntent::query()
-            ->where('organization_subscription_id', $licence->getKey())
-            ->where('status', 'paid')
-            ->where(fn ($renewal) => $renewal
-                ->whereNull('metadata->licence_action')
-                ->orWhere('metadata->licence_action', '!=', CheckoutService::LICENCE_ACTION_ADD_SEATS))
-            ->orderByDesc('confirmed_at')
-            ->orderByDesc('id')
-            ->first();
-
-        if (! $intent instanceof PaymentIntent || blank(data_get($intent->metadata, 'licence_activation_error'))) {
-            return false;
-        }
-
-        if (! Payment::query()
-            ->where('payment_intent_id', $intent->getKey())
-            ->where('status', PaymentStatus::Paid->value)
-            ->exists()) {
-            return false;
-        }
-
-        $paidAt = $intent->confirmed_at ?? $intent->updated_at;
-        $periodStart = $licence->current_period_starts_at;
-
-        return ! $paidAt instanceof Carbon
-            || ! $periodStart instanceof Carbon
-            || $periodStart->lessThan($paidAt);
+        return $this->awaitsReview($licence);
     }
 
     public function setSeatsNext(OrganizationSubscription $licence, ?int $seatsNext): OrganizationSubscription
@@ -639,7 +1147,7 @@ class OrganizationLicenceService
         return OrganizationSubscription::query()
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->whereNotNull('current_period_ends_at')
-            ->where('current_period_ends_at', '<', $reference)
+            ->where('current_period_ends_at', '<=', $reference)
             ->lazyById(100);
     }
 

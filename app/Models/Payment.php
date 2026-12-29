@@ -48,6 +48,7 @@ use Illuminate\Support\Str;
  * @property-read Subscription|null $subscription
  * @property-read PaymentIntent|null $intent
  * @property-read PaymentProvider|null $provider
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, OrganizationLicenceEntry> $licenceEntries
  */
 class Payment extends Model
 {
@@ -288,6 +289,11 @@ class Payment extends Model
     public function organizationSubscription(): BelongsTo
     {
         return $this->belongsTo(OrganizationSubscription::class, 'organization_subscription_id');
+    }
+
+    public function licenceEntries(): HasMany
+    {
+        return $this->hasMany(OrganizationLicenceEntry::class);
     }
 
     public function intent(): BelongsTo
