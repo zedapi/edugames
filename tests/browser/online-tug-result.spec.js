@@ -361,7 +361,7 @@ test('the open list of mistakes gets the room of a low window, closing brings th
     }
 });
 
-test('each name stands beside its own number, the numbers around the middle', async ({ page }) => {
+test('each name stands beside its own number, the numbers around the middle, or under each other for long names', async ({ page }) => {
     const names = [
         { host: 'Aziza', guest: 'Bekzod' },
         { host: 'Abdurahmonovagulchehrabo', guest: 'Al' },
@@ -389,6 +389,20 @@ test('each name stands beside its own number, the numbers around the middle', as
                         return Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight));
                     });
                     const middle = teams.left + teams.width / 2;
+                    const heart = ({ top, height }) => top + height / 2;
+
+                    if (document.querySelector('#ogResult').dataset.names === 'rows') {
+                        return {
+                            order: left.right <= blue.left && right.right <= red.left && left.bottom <= right.top + 1,
+                            halves: Math.abs(blue.right - red.right),
+                            level: [[left, blue], [right, red]].some(([name, score]) => heart(score) < name.top || heart(score) > Math.max(name.bottom, you.top > name.top ? you.bottom : 0)) ? 1 : 0,
+                            inside: left.left >= teams.left - 1 && blue.right <= teams.right + 1,
+                            lines: Math.max(...lines),
+                            mine: you.bottom <= right.top + 1 ? 'host' : you.top >= left.bottom - 1 ? 'guest' : '',
+                            you: document.querySelector('.og-result__you').textContent,
+                            rows: true,
+                        };
+                    }
 
                     return {
                         order: left.right <= blue.left && blue.right < middle && middle < red.left && red.right <= right.left,
@@ -398,6 +412,7 @@ test('each name stands beside its own number, the numbers around the middle', as
                         lines: Math.max(...lines),
                         mine: you.left >= teams.left - 1 && you.right <= blue.left ? 'host' : you.left >= red.right ? 'guest' : '',
                         you: document.querySelector('.og-result__you').textContent,
+                        rows: false,
                     };
                 });
 
@@ -405,6 +420,7 @@ test('each name stands beside its own number, the numbers around the middle', as
                 expect.soft(seen, where).toMatchObject({ order: true, level: 0, inside: true, mine: side, you: mark });
                 expect.soft(seen.halves, where).toBeLessThanOrEqual(1);
                 expect.soft(seen.lines, where).toBeLessThanOrEqual(2);
+                expect.soft(seen.rows && given.host === 'Aziza', `${where}: short names stay beside the score`).toBe(false);
             }
         }
     }

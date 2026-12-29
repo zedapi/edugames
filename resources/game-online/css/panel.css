@@ -328,7 +328,7 @@
     line-height: 1.375;
     white-space: nowrap;
     pointer-events: none;
-    translate: -50% -50%;
+    translate: -50% -70%;
 }
 
 .og-sending[hidden] {
