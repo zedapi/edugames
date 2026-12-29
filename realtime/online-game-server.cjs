@@ -1161,6 +1161,8 @@ const httpServer = http.createServer(function (req, res) {
       JSON.stringify({
         ok: true,
         service: "game-online",
+        client_outdated: healthCounts.client_outdated,
+        matches_finished: healthCounts.matches_finished,
         rooms: liveRoomCount(roomsThatHoldARelease(), function (room) {
           return !hasUnsavedMatch(room.code);
         }),
@@ -2652,6 +2654,8 @@ function setDisconnectTimer(room, side, callback) {
   setRoomTimer(room, "absence:" + side, graceLeftMs(room, room.players[side]), callback);
 }
 
+const SHORT_DROP_MS = 5000;
+const healthCounts = { client_outdated: 0, matches_finished: 0 };
 const CODE_LOOKUP_MS = 1500;
 const DB_ATTEMPT_MS = 10000;
 const CODE_LOOKUP_TRIES = 5;
@@ -2970,6 +2974,10 @@ function freshMatchSeat() {
     tiebreakUsed: false,
     tiebreakDrops: 0,
     droppedAt: 0,
+    drops: {},
+    shortDrops: 0,
+    pauseTotalMs: 0,
+    tooEarly: 0,
     openingAwayMs: 0,
     asked: [],
     left: false,
@@ -3038,6 +3046,8 @@ function finalizeGame(room, reason, stayed) {
 
   clearRoomInviteTokens(room.code);
   if (room.finishReason !== "unfinished") room.completedMatchCount += 1;
+  healthCounts.matches_finished += 1;
+  logMatch(room);
 
   emitRoomState(room);
   emitGameEnded(room, {
@@ -3199,8 +3209,46 @@ function resetMatchState(room) {
   room.pausedAt = 0;
 }
 
+function matchKind(room, why) {
+  if (why === "rematch") return "rematch";
+  if (room.bot) return "bot";
+  return isRoomPublic(room) ? "public" : "friend";
+}
+
+function bySide(room, read) {
+  return { host: read(room.players.host), guest: read(room.players.guest) };
+}
+
+function logMatch(room) {
+  console.log("[online-game:match] " + JSON.stringify({
+    ending: room.finishReason,
+    kind: room.match.kind,
+    seconds: Math.max(0, Math.round((room.endedAt - room.startedAt) / 1000)),
+    answered: bySide(room, function (player) { return player.answered; }),
+    drops: bySide(room, function (player) { return player.drops; }),
+    short_drops: bySide(room, function (player) { return player.shortDrops; }),
+    pause_ms: bySide(room, function (player) { return pauseTotalMs(player, room.endedAt); }),
+    too_early: bySide(room, function (player) { return player.tooEarly; }),
+  }));
+}
+
+function logRoomWithoutMatch(room) {
+  if (room.startedAt) return;
+  console.log("[online-game:room] " + JSON.stringify({
+    reason: room.finishReason || "other",
+    seconds: Math.max(0, Math.round((Date.now() - room.createdAt) / 1000)),
+    had_guest: !!room.guestJoinedAt,
+  }));
+}
+
+function pauseTotalMs(player, atMs) {
+  return player.pauseTotalMs + (player.pauseSince ? atMs - player.pauseSince : 0);
+}
+
 function beginMatch(room, why) {
+  var kind = matchKind(room, why);
   resetMatchState(room);
+  room.match.kind = kind;
   linkSeats(room);
   beginCountdown(room, why);
 }
@@ -3581,6 +3629,7 @@ function pauseUsedMs(player, atMs) {
 }
 
 function stopPauseClock(player) {
+  player.pauseTotalMs = pauseTotalMs(player, Date.now());
   player.pauseUsedMs = pauseUsedMs(player, Date.now());
   player.pauseSince = 0;
 }
@@ -3822,7 +3871,14 @@ function spendTiebreakDrop(room, side) {
   return true;
 }
 
-function loseSeatSocket(room, side, identityId) {
+const DROP_REASONS = ["ping timeout", "transport close", "client namespace disconnect", "transport error", "server namespace disconnect"];
+
+function countDrop(player, reason) {
+  var key = DROP_REASONS.indexOf(reason) === -1 ? "other" : reason.replace(/ /g, "_");
+  player.drops[key] = (player.drops[key] || 0) + 1;
+}
+
+function loseSeatSocket(room, side, identityId, reason) {
   var player = room.players[side];
   if (!room.players[side === "host" ? "guest" : "host"].connected) {
     settleSpentPause(room, Date.now());
@@ -3841,6 +3897,7 @@ function loseSeatSocket(room, side, identityId) {
       room.endsAt !== null &&
       player.disconnectedAt >= room.endsAt - LATE_ANSWER_MS;
     player.droppedAt = player.disconnectedAt;
+    countDrop(player, reason);
     dropHeldQuestion(player);
     if (!closing && room.deciding && isNeeded(room, side) && spendTiebreakDrop(room, side)) return;
     if (closing || (room.status === "active" && !isNeeded(room, side))) {
@@ -3895,6 +3952,7 @@ function noteReturn(room, player) {
   var awayMs = Date.now() - player.droppedAt;
   player.droppedAt = 0;
   if (room.status !== "active" && room.status !== "paused") return;
+  if (awayMs < SHORT_DROP_MS) player.shortDrops += 1;
   if (isOpening(room)) player.openingAwayMs += awayMs;
 }
 
@@ -4039,6 +4097,7 @@ function destroyRoom(code) {
   if (!room) return;
 
   delistRoom(room);
+  logRoomWithoutMatch(room);
   room.lastActivityAt = Date.now();
   persistRoomSnapshot(room, {
     status: room.status === "finished" ? "finished" : "closed",
@@ -4837,6 +4896,8 @@ io.on("connection", function (socket) {
     if (!hitRateLimit(socket, String(packet[0]), ack)) {
       if (typeof ack === "function") ack(refusal("client_outdated"));
       emitSocketEvent(socket.id, "room:closed", { redirectToMain: true, reason: "client_outdated" });
+      if (!socket.data.toldOutdated) healthCounts.client_outdated += 1;
+      socket.data.toldOutdated = true;
     }
     if (isSocketEventRateLimited(socket.id, "client_outdated")) socket.disconnect(true);
   });
@@ -6205,6 +6266,7 @@ io.on("connection", function (socket) {
     }
 
     if (player.nextAt && now < player.nextAt) {
+      player.tooEarly += 1;
       reply(refusal("answer_too_early", { nextAt: player.nextAt }));
       return;
     }
@@ -6338,7 +6400,7 @@ io.on("connection", function (socket) {
     reply({ ok: true });
   });
 
-  on(socket, "disconnect", function () {
+  on(socket, "disconnect", function (reason) {
     clearSocketEventRate(socket.id);
     removeNotificationSubscription(socket.id);
     removeSupportSubscription(socket.id);
@@ -6362,7 +6424,7 @@ io.on("connection", function (socket) {
       return;
     }
 
-    loseSeatSocket(room, side, presence.identityId);
+    loseSeatSocket(room, side, presence.identityId, reason);
   });
 });
 

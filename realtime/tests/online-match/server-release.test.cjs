@@ -184,6 +184,85 @@ test("SR-08: a failed query at the identity check is server_error and the sweep 
   }
 });
 
+test("SR-06: a finished match leaves one line without names, ids or codes", withServer(async (harness) => {
+  const match = await started(harness, { timeLimitSec: 600 });
+  await match.answer("host", false);
+  assert.equal(await codeOf(match.clients.host, "game:answer", { matchId: match.state().matchId, seq: 1, optionIndex: 0 }), "answer_too_early");
+  match.clients.guest.drop("ping timeout");
+  harness.elapse(2000);
+  match.back("guest");
+  harness.elapse(3000);
+  match.clients.guest.drop("transport close");
+  harness.elapse(10000);
+  match.back("guest");
+  harness.elapse(3000);
+  await match.clients.guest.call("room:leave", {});
+  await harness.settle();
+  match.back("guest");
+  await match.rematch();
+  await match.clients.guest.call("room:leave", {});
+  const lines = printed(harness, "[online-game:match]");
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines[0], {
+    ending: "forfeit",
+    kind: "friend",
+    seconds: 18,
+    answered: { host: 1, guest: 0 },
+    drops: { host: {}, guest: { ping_timeout: 1, transport_close: 1 } },
+    short_drops: { host: 0, guest: 1 },
+    pause_ms: { host: 0, guest: 12000 },
+    too_early: { host: 1, guest: 0 },
+  });
+  assert.equal(lines[1].kind, "rematch");
+  assert.equal(harness.prints.join("").includes(match.code), false);
+  assert.equal(harness.prints.join("").includes("Guest"), false);
+}));
+
+test("SR-06: bot and public matches are told apart", withServer(async (harness) => {
+  const match = await openMatch(harness, { bot: { difficulty: "2" } });
+  harness.elapse(3000);
+  await match.clients.host.call("room:leave", {});
+  assert.equal(printed(harness, "[online-game:match]")[0].kind, "bot");
+}));
+
+test("SR-06: a room that ends without a match leaves its reason", withServer(async (harness) => {
+  const match = await openMatch(harness);
+  await match.join();
+  harness.elapse(5000);
+  await match.clients.host.call("room:leave", {});
+  assert.deepEqual(printed(harness, "[online-game:room]"), [{ reason: "host_left", seconds: 5, had_guest: true }]);
+  assert.equal(printed(harness, "[online-game:match]").length, 0);
+}));
+
+test("SR-06: /healthz counts matches finished and pages turned away", async () => {
+  let serve;
+  const harness = loadGameServer({
+    stubs: { http: { createServer: (handler) => ((serve = handler), { listen() {}, close() {}, on() {} }) } },
+  });
+  const health = () => {
+    let body = "";
+    serve({ url: "/healthz", headers: {} }, { setHeader() {}, end: (text) => (body = text) });
+    return JSON.parse(body);
+  };
+  try {
+    assert.deepEqual([health().client_outdated, health().matches_finished], [0, 0]);
+    const old = harness.connect({ uid: 8, proto: 0 });
+    for (const event of ["room:ready", "room:close", "watch:resolve", "room:resume"]) {
+      old.send(event, [{}]);
+    }
+    assert.deepEqual([health().client_outdated, health().matches_finished], [1, 0]);
+    const told = harness.emitted.filter((entry) => entry.to === old.id && entry.event === "room:closed");
+    assert.equal(told.length, 4);
+    assert.equal(told[0].payload.redirectToMain, true);
+    const host = harness.connect({ uid: 7 });
+    await host.call("room:create", { ...MATH, opponentType: "bot", bot: { difficulty: "2" } });
+    await host.call("room:leave", {});
+    assert.equal(health().matches_finished, 1);
+  } finally {
+    harness.dispose();
+  }
+});
+
 test("SR-11: a created room carries no notice beside its visibility", withServer(async (harness) => {
   const match = await openMatch(harness);
   assert.equal("visibilityNotice" in match.created, false);

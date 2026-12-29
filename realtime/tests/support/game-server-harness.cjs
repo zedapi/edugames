@@ -31,6 +31,7 @@ function loadGameServer(options = {}) {
   let timeoutSeq = 0;
   const emitted = [];
   const logs = [];
+  const prints = [];
   const writes = [];
   const sockets = new Map();
   const seatedCodes = new Map();
@@ -160,7 +161,7 @@ function loadGameServer(options = {}) {
     pid: 1,
   };
   const fakeConsole = {
-    log() {},
+    log: (message) => prints.push(String(message)),
     warn: (message) => logs.push(String(message)),
     error: (message) => {
       if (broken.log) throw new Error("log failed");
@@ -272,11 +273,11 @@ function loadGameServer(options = {}) {
         },
       }),
     };
-    const leave = () => {
+    const leave = (reason) => {
       socket.connected = false;
       sockets.delete(id);
       const handler = handlers.get("disconnect");
-      if (handler) handler();
+      if (handler) handler(reason);
     };
     socket.data.identityId = identityId;
     socket.silent = identity.muted === true;
@@ -316,6 +317,7 @@ function loadGameServer(options = {}) {
     clock,
     connections,
     logs,
+    prints,
     emitted,
     exits,
     broken,
