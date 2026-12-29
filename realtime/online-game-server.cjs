@@ -2500,6 +2500,7 @@ function playerState(player) {
     answered: player.answered,
     total: player.questionQueue.length,
     away: !!player.identityId && !player.connected,
+    left: !!player.left,
   };
 }
 
@@ -3941,6 +3942,7 @@ function attachSocketToRoomSide(socket, room, side, identityId) {
 
   player.identityId = identityId;
   player.connected = true;
+  player.left = false;
   player.disconnectedAt = 0;
   player.voiceEnabled = false;
   if (!isVoiceAllowed(room)) setPlayerVoiceEnabled(room, "host", false);
@@ -4417,6 +4419,7 @@ function leaveOtherRooms(socket, identityId, target) {
     clearIdentityPresenceLink(identityId, finished.code, presence.side);
     finished.players[presence.side].connected = false;
     finished.players[presence.side].socketId = "";
+    finished.players[presence.side].left = true;
     closeRematch(finished, "left", presence.side);
     emitRoomState(finished);
   }
@@ -6468,6 +6471,7 @@ io.on("connection", function (socket) {
     emitVoicePresence(room);
 
     if (room.status === "finished") {
+      player.left = true;
       closeRematch(room, "left", side);
       emitRoomState(room);
       reply({ ok: true });
@@ -6548,6 +6552,7 @@ io.on("connection", function (socket) {
       player.disconnectedAt = Date.now();
       player.ready = false;
       player.voiceEnabled = false;
+      player.left = true;
     }
 
     closeRematch(room, "left", side);

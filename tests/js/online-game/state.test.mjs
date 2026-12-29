@@ -6,7 +6,7 @@ import {
 
 const player = (over = {}) => ({
     name: "Ali", score: 0, connected: true, ready: true, exhausted: false, voiceEnabled: false,
-    isBot: false, nextAt: null, wrong: 0, answered: 0, total: 20, away: false, ...over,
+    isBot: false, nextAt: null, wrong: 0, answered: 0, total: 20, away: false, left: false, ...over,
 });
 
 const room = (status, phase = null, over = {}) => ({
