@@ -647,7 +647,6 @@ html.dark .view-controls--card [data-game-bg-value="plain"] .game-bg-swatch__pre
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: normal;
-  word-break: keep-all;
 }
 
 .view-controls--card .game-bg-swatch.is-selected .game-bg-swatch__preview {
