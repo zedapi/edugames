@@ -1,7 +1,7 @@
 export const TRUE_FALSE_HEIGHT_CAPS = [
-    { maxViewport: 480, height: 200 },
-    { maxViewport: 640, height: 220 },
-    { maxViewport: null, height: 280 },
+    { maxViewport: 480, height: 260 },
+    { maxViewport: 640, height: 320 },
+    { maxViewport: null, height: 520 },
 ];
 
 export function heightCappedSizes(width, height, caps, viewportShare = 92) {

@@ -6,7 +6,7 @@ describe('heightCappedSizes', () => {
     it('sizes a landscape image by its height cap at every breakpoint', () => {
         assert.equal(
             heightCappedSizes(1600, 1200, TRUE_FALSE_HEIGHT_CAPS),
-            '(max-width: 480px) min(92vw, 267px), (max-width: 640px) min(92vw, 293px), min(92vw, 373px)',
+            '(max-width: 480px) min(92vw, 347px), (max-width: 640px) min(92vw, 427px), min(92vw, 693px)',
         );
     });
 

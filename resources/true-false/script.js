@@ -1,3 +1,4 @@
+        import { motionAllowed } from "../js/game-background/motion.js";
         import { isCsrfMismatch, sendWithCsrfRetry } from "../js/lib/csrf-session.js";
         import * as homeCardRound from "../js/lib/home-cards-play.js";
         import { goHomeOrBack } from "../js/lib/home-nav.js";
@@ -5,6 +6,11 @@
         import { bindPressFeedback } from "../js/lib/press-feedback.js";
         import { createResultWindow } from "../js/lib/result-window.js";
         import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
+        import { createStars } from "./effects.js";
+        import { roundPoints } from "./score.js";
+
+        const SWIPE_AIM = 50;
+        const TYPING_PLACES = 'input, textarea, select, [contenteditable], dialog, [role="dialog"]';
 
         class ZoomController {
             constructor(config = {}) {
@@ -113,8 +119,10 @@
         class YesOrNoGame {
             constructor() {
                 this.currentRound = 0;
-                this.score = 0;
                 this.correctAnswers = 0;
+                this.streak = 0;
+                this.stars = createStars();
+                this.preloaded = null;
                 this.isProcessing = false;
                 this.round = 0;
                 this.pendingTimeout = null;
@@ -131,16 +139,13 @@
                 this.resizeTimer = null;
                 this.fitFrame = 0;
                 this.textObserver = typeof ResizeObserver === "function"
-                    ? new ResizeObserver((entries) => window.requestAnimationFrame(() => {
-                        entries.forEach(({ target }) => this.fitCardContent(target.closest(".question-card")));
-                    }))
+                    ? new ResizeObserver((entries) => this.refitCards(entries))
+                    : null;
+                this.formulaObserver = typeof MutationObserver === "function"
+                    ? new MutationObserver((records) => this.refitCards(records))
                     : null;
                 this.navbarObserver = null;
                 this.stageObserver = null;
-                this.iconTemplates = new Map(
-                    [...document.querySelectorAll("[data-icon-template]")]
-                        .map((template) => [template.dataset.iconTemplate, template]),
-                );
 
                 const boot = window.__TRUE_FALSE__ || {};
                 this.boot = boot;
@@ -150,10 +155,13 @@
                     answerFalse: i18n.answerFalse || "False",
                     questionAlt: i18n.questionAlt || "Question",
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
+                    verdictRight: i18n.verdictRight || "Your answer is right",
+                    verdictWrong: i18n.verdictWrong || "Your answer is wrong",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
                     checkStale: i18n.checkStale || "This page is out of date. Reload it.",
                     roundOver: i18n.roundOver || "Round complete",
                     noCorrect: i18n.noCorrect || "Unfortunately, no correct answers were given",
+                    streak: i18n.streak || ":count in a row!",
                 };
                 const soundBase = (boot.soundBase || "/assets/true-false/sound").replace(/\/+$/, "");
 
@@ -174,19 +182,12 @@
                 this.falloSound.preload = "auto";
 
                 this.config = {
-                    pointsPerCorrect: 10000,
                     questions: Array.isArray(boot.questions) ? boot.questions : [],
                 };
 
                 this.questions = this.shuffleQuestions(this.config.questions);
 
                 this.init();
-            }
-
-            icon(name) {
-                const template = this.iconTemplates.get(name);
-
-                return template ? template.content.cloneNode(true) : document.createDocumentFragment();
             }
 
             shuffleQuestions(questions) {
@@ -208,6 +209,7 @@
                 this.startTimer();
                 this.loadQuestion();
                 this.startHomeCardRound();
+                document.fonts?.ready.then(() => this.scheduleContentFit());
             }
 
             startHomeCardRound() {
@@ -308,6 +310,7 @@
                     this.elapsedTime = Math.floor((Date.now() - this.startTime) / 1000);
                     const minutes = Math.floor(this.elapsedTime / 60);
                     const seconds = this.elapsedTime % 60;
+                    this.setRing("timeDisc", ((this.elapsedTime % 60) / 60) * 100);
                     const timerValue = document.getElementById("timerValue");
                     if (timerValue) {
                         timerValue.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
@@ -391,7 +394,11 @@
                     keepsOpen: ".answer-btn",
                 });
                 bindFullscreenSwitch(document.getElementById("fullscreenBtn"));
-                bindPressFeedback(document.getElementById("cardStack"), ".answer-btn");
+                bindPressFeedback(document.querySelector(".tf-board"), ".answer-btn");
+                const yesBtn = document.getElementById("yesBtn");
+                const noBtn = document.getElementById("noBtn");
+                if (yesBtn) yesBtn.onclick = () => this.handleAnswer(true);
+                if (noBtn) noBtn.onclick = () => this.handleAnswer(false);
                 this.resultWindow = createResultWindow(document.getElementById("resultWindow"), { confetti: true });
 
                 document.getElementById("replayBtn")?.addEventListener("click", () => this.resetGame());
@@ -400,9 +407,16 @@
                 document.querySelector("[data-check-status-reload]")
                     ?.addEventListener("click", () => window.location.reload());
 
+                document.querySelector(".tf-board")?.addEventListener("keydown", (e) => {
+                    if (e.repeat && (e.key === "Enter" || e.key === " ") && e.target.closest(".answer-btn")) e.preventDefault();
+                });
+
                 document.addEventListener("keydown", (e) => {
                     if (e.repeat || this.isProcessing) return;
+                    if (e.ctrlKey || e.altKey || e.metaKey) return;
                     if (this.resultWindow?.isOpen) return;
+                    if (e.target?.closest?.(TYPING_PLACES)) return;
+                    if (this.settingsCard?.isOpen && document.getElementById("viewCluster")?.contains(e.target)) return;
 
                     if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
                         this.handleAnswer(false);
@@ -421,10 +435,6 @@
 
             handleDragStart(e) {
                 if (this.isProcessing) return;
-
-                if (e.target.closest(".button-container")) {
-                    return;
-                }
 
                 const touch = !e.type.includes("mouse");
                 this.mayScroll = touch && e.target.closest(".question-content.is-scrollable") !== null;
@@ -481,46 +491,46 @@
                 this.dragCurrentY = clientY;
 
                 const deltaX = this.dragCurrentX - this.dragStartX;
-                const deltaY = this.dragCurrentY - this.dragStartY;
-                const rotation = deltaX / 15;
-
                 const questionCard = document.getElementById("questionCard");
-                const leftIndicator = document.getElementById("swipeIndicatorLeft");
-                const rightIndicator = document.getElementById("swipeIndicatorRight");
 
                 if (questionCard) {
                     questionCard.style.transition = "none";
-                    questionCard.style.transform = `translate(-50%, -50%) translateX(${deltaX}px) translateY(${deltaY}px) rotate(${rotation}deg)`;
+                    questionCard.style.translate = `${deltaX}px 0`;
+                    questionCard.style.rotate = `${deltaX / 40}deg`;
                 }
 
-                if (leftIndicator && rightIndicator) {
-                    const swipeThreshold = 50;
+                this.aim(Math.abs(this.swipe()) > SWIPE_AIM ? deltaX > 0 : null);
+            }
 
-                    if (deltaX < -swipeThreshold) {
-                        leftIndicator.style.opacity = Math.min(Math.abs(deltaX) / 150, 1);
-                        rightIndicator.style.opacity = 0;
-                    } else if (deltaX > swipeThreshold) {
-                        rightIndicator.style.opacity = Math.min(deltaX / 150, 1);
-                        leftIndicator.style.opacity = 0;
-                    } else {
-                        leftIndicator.style.opacity = 0;
-                        rightIndicator.style.opacity = 0;
-                    }
-                }
+            swipe() {
+                const deltaX = this.dragCurrentX - this.dragStartX;
+
+                return Math.abs(deltaX) > Math.abs(this.dragCurrentY - this.dragStartY) ? deltaX : 0;
+            }
+
+            aim(choice) {
+                document.getElementById("yesBtn")?.classList.toggle("is-aimed", choice === true);
+                document.getElementById("noBtn")?.classList.toggle("is-aimed", choice === false);
+            }
+
+            returnCard(card) {
+                card.style.transition = "translate 0.2s ease-out, rotate 0.2s ease-out";
+                card.style.translate = "";
+                card.style.rotate = "";
             }
 
             handleDragEnd(e) {
                 if (!this.isDragging || this.isProcessing) return;
 
                 this.isDragging = false;
-                const deltaX = this.dragCurrentX - this.dragStartX;
+                const deltaX = this.swipe();
                 const questionCard = document.getElementById("questionCard");
-                const leftIndicator = document.getElementById("swipeIndicatorLeft");
-                const rightIndicator = document.getElementById("swipeIndicatorRight");
 
                 if (questionCard) {
                     questionCard.classList.remove("dragging");
                 }
+
+                this.aim(null);
 
                 const threshold = 150;
 
@@ -530,20 +540,26 @@
                     } else {
                         this.handleSwipe("left");
                     }
-                } else {
-                    if (leftIndicator) leftIndicator.style.opacity = 0;
-                    if (rightIndicator) rightIndicator.style.opacity = 0;
-
-                    if (questionCard) {
-                        questionCard.style.transition = "transform 0.2s ease-out";
-                        questionCard.style.transform = "translate(-50%, -50%)";
-                        setTimeout(() => {
-                            if (questionCard && questionCard.style) {
-                                questionCard.style.transition = "none";
-                            }
-                        }, 200);
-                    }
+                } else if (questionCard) {
+                    this.returnCard(questionCard);
+                    setTimeout(() => {
+                        if (questionCard && questionCard.style) {
+                            questionCard.style.transition = "none";
+                        }
+                    }, 200);
                 }
+            }
+
+            showVerdict(card, isCorrect) {
+                const badge = document.createElement("span");
+                const icon = document.querySelector(isCorrect ? "#yesBtn svg" : "#noBtn svg");
+                const status = document.getElementById("answerVerdict");
+
+                badge.className = "tf-verdict";
+                badge.setAttribute("aria-hidden", "true");
+                if (icon) badge.append(icon.cloneNode(true));
+                card.append(badge);
+                if (status) status.textContent = isCorrect ? this.labels.verdictRight : this.labels.verdictWrong;
             }
 
             handleSwipe(direction) {
@@ -551,7 +567,11 @@
             }
 
             loadQuestion() {
-                if (this.currentRound >= this.questions.length) {
+                const total = this.questions.length;
+
+                this.setRing("roundDisc", total > 0 ? (this.currentRound / total) * 100 : 0);
+
+                if (this.currentRound >= total) {
                     this.endGame();
                     return;
                 }
@@ -564,10 +584,20 @@
                 }
 
                 if (totalRoundsEl) {
-                    totalRoundsEl.textContent = this.questions.length;
+                    totalRoundsEl.textContent = total;
                 }
 
+                const verdict = document.getElementById("answerVerdict");
+                if (verdict) verdict.textContent = "";
+
                 this.renderCards();
+            }
+
+            refitCards(changes) {
+                window.requestAnimationFrame(() => {
+                    new Set(changes.map(({ target }) => target.closest?.(".question-card")))
+                        .forEach((card) => this.fitCardContent(card));
+                });
             }
 
             fitVisibleCardContents() {
@@ -576,57 +606,183 @@
                 });
             }
 
+            stageSize() {
+                const stage = document.querySelector(".game-container");
+
+                return {
+                    width: stage?.clientWidth || window.innerWidth,
+                    height: stage?.clientHeight || window.innerHeight,
+                };
+            }
+
+            startFontSize(length, picture) {
+                const stage = this.stageSize();
+                let size = length < 22 ? 56 : length < 40 ? 46 : 38;
+
+                if (stage.width < 820) size *= 0.72;
+                else if (stage.width < 1100) size *= 0.86;
+                else if (stage.width > 1500 && stage.height > 860) size *= 1.3;
+                if (stage.height < 460) size *= 0.72;
+                if (picture) size *= 0.78;
+
+                return Math.round(size);
+            }
+
+            overflows(content) {
+                return content.scrollHeight - content.clientHeight > 1 || content.scrollWidth - content.clientWidth > 1;
+            }
+
             fitCardContent(card) {
-                if (!card) return;
+                const content = card?.querySelector(".question-content");
+                if (!content || !card.isConnected) return;
 
-                const wrapper = card.querySelector(".question-content-wrapper");
-                const content = card.querySelector(".question-content");
-                if (!wrapper || !content) return;
-
+                const scrolled = content.scrollTop;
                 content.classList.remove("is-scrollable");
 
                 if (content.classList.contains("question-content--image")) {
-                    this.fitCaption(content);
-                    return;
+                    this.fitPicture(card, content);
+                } else {
+                    this.fitText(card, content);
                 }
 
-                content.style.fontSize = "";
+                if (this.overflows(content)) {
+                    content.classList.add("is-scrollable");
+                }
 
-                const { paddingTop, paddingBottom } = window.getComputedStyle(wrapper);
-                const room = wrapper.clientHeight - Math.abs(parseFloat(paddingTop) - parseFloat(paddingBottom));
+                content.scrollTop = scrolled;
+                this.placeUnderPlate(card);
+            }
+
+            fitText(card, content) {
                 const minFontSize = window.innerWidth <= 480 ? 18 : window.innerWidth <= 768 ? 20 : 22;
-                let fontSize = parseFloat(window.getComputedStyle(content).fontSize);
+                let fontSize = Math.max(minFontSize, this.startFontSize(Number(card.dataset.length), false));
 
-                while (
-                    (content.scrollHeight > room || content.scrollWidth > wrapper.clientWidth) &&
-                    fontSize > minFontSize
-                ) {
+                content.style.whiteSpace = "";
+                content.style.fontSize = `${fontSize}px`;
+
+                while (this.overflows(content) && fontSize > minFontSize) {
                     fontSize -= 1;
                     content.style.fontSize = `${fontSize}px`;
                 }
 
-                if (content.scrollHeight > room || content.scrollWidth > wrapper.clientWidth) {
-                    content.classList.add("is-scrollable");
+                if (Number(card.dataset.length) < 22) {
+                    this.fitOneLine(content, fontSize, Math.max(minFontSize, Math.ceil(fontSize * 0.75)));
                 }
             }
 
-            fitCaption(content) {
+            fitOneLine(content, startSize, minFontSize) {
+                content.style.whiteSpace = "nowrap";
+
+                for (let fontSize = startSize; fontSize >= minFontSize; fontSize -= 1) {
+                    content.style.fontSize = `${fontSize}px`;
+                    if (!this.overflows(content)) return;
+                }
+
+                content.style.whiteSpace = "";
+                content.style.fontSize = `${startSize}px`;
+            }
+
+            pictureBox(card, content, image) {
+                const naturalWidth = Number(card.dataset.width) || image.naturalWidth;
+                const naturalHeight = Number(card.dataset.height) || image.naturalHeight;
+
+                if (!(naturalWidth > 0) || !(naturalHeight > 0)) return null;
+
+                const stack = document.getElementById("cardStack");
+                const stage = this.stageSize();
+                const padding = window.getComputedStyle(card.querySelector(".question-content-wrapper"));
+                const room = stack.clientHeight - parseFloat(window.getComputedStyle(stack).paddingBottom)
+                    - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+                const width = Math.min(stack.clientWidth, stage.width > 1500 ? 1000 : 760)
+                    - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+                const ratio = naturalWidth / naturalHeight;
+                const side = content.querySelector(".question-caption") !== null
+                    && stage.width > 820 && (room < 390 || ratio < 0.83);
+
+                content.classList.toggle("question-content--side", side);
+
+                const beside = side ? width - parseFloat(window.getComputedStyle(content).columnGap) - 200 : width;
+                const cap = TRUE_FALSE_HEIGHT_CAPS
+                    .find(({ maxViewport }) => maxViewport === null || window.innerWidth <= maxViewport).height;
+                const ideal = Math.max(1, Math.min(room, cap, (naturalWidth * 1.5) / ratio, beside / ratio));
+                const small = window.innerWidth <= 640 || window.innerHeight < 480;
+                const floor = Math.min(ideal, room < 250 ? 40 : small ? 56 : 96);
+
+                return { ratio, ideal, floor, preferred: Math.max(floor, Math.min(ideal, room * 0.5)) };
+            }
+
+            fitPicture(card, content) {
+                const image = content.querySelector("img");
                 const caption = content.querySelector(".question-caption");
-                if (!caption) return;
+                const box = image ? this.pictureBox(card, content, image) : null;
+                let height = box?.ideal ?? 0;
 
-                caption.style.fontSize = "";
-                const styles = window.getComputedStyle(caption);
-                const minFontSize = parseFloat(styles.getPropertyValue("--tf-caption-min"));
-                let fontSize = parseFloat(styles.fontSize);
+                const resize = (next) => {
+                    if (!box) return;
 
-                while (content.scrollHeight > content.clientHeight && fontSize > minFontSize) {
-                    fontSize -= 1;
+                    height = next;
+                    image.style.height = `${height.toFixed(2)}px`;
+                    image.style.width = `${(height * box.ratio).toFixed(2)}px`;
+                };
+                const shrinkPicture = (least) => {
+                    const over = content.scrollHeight - content.clientHeight;
+
+                    if (box && over > 1 && height > least) {
+                        resize(Math.max(least, height - over));
+                    }
+                };
+
+                let fontSize = 0;
+                let minFontSize = 0;
+
+                if (caption) {
+                    minFontSize = parseFloat(window.getComputedStyle(caption).getPropertyValue("--tf-caption-min"));
+                    fontSize = Math.max(minFontSize, this.startFontSize(Number(card.dataset.length), true));
                     caption.style.fontSize = `${fontSize}px`;
                 }
 
-                if (content.scrollHeight > content.clientHeight) {
-                    content.classList.add("is-scrollable");
+                resize(height);
+                shrinkPicture(box?.preferred);
+
+                while (caption && this.overflows(content) && fontSize > minFontSize) {
+                    fontSize -= 1;
+                    caption.style.fontSize = `${fontSize}px`;
+                    resize(box?.ideal);
+                    shrinkPicture(box?.preferred);
                 }
+
+                shrinkPicture(box?.floor);
+            }
+
+            placeUnderPlate(card) {
+                const stack = document.getElementById("cardStack");
+                const under = stack?.querySelector(".tf-under");
+                if (!under) return;
+
+                const bottom = card.offsetTop + card.offsetHeight;
+                under.hidden = stack.clientHeight - bottom < 12;
+                under.style.top = `${bottom - 40}px`;
+                under.style.width = `${Math.min(400, card.offsetWidth * 0.84)}px`;
+            }
+
+            applySources(image, question) {
+                const imageSizes = heightCappedSizes(question.content_width, question.content_height, TRUE_FALSE_HEIGHT_CAPS);
+
+                if (question.content_srcset && imageSizes !== "") {
+                    image.sizes = imageSizes;
+                    image.srcset = question.content_srcset;
+                }
+
+                image.src = question.content;
+            }
+
+            preloadNext() {
+                const next = this.questions[this.currentRound + 1];
+
+                if (!next || next.type === "text" || next.image_unavailable || typeof Image !== "function") return;
+
+                this.preloaded = new Image();
+                this.applySources(this.preloaded, next);
             }
 
             unavailableNote() {
@@ -658,46 +814,32 @@
 
                 cardStack.innerHTML = "";
                 this.textObserver?.disconnect();
+                this.formulaObserver?.disconnect();
 
-                for (let i = 0; i < 3; i++) {
-                    const questionIndex = this.currentRound + i;
-                    if (questionIndex >= this.questions.length) break;
+                const question = this.questions[this.currentRound];
+                const card = document.createElement("div");
+                card.className = "question-card";
+                card.id = "questionCard";
 
-                    const question = this.questions[questionIndex];
-                    const card = document.createElement("div");
-                    card.className = "question-card";
-                    card.setAttribute("data-index", i);
-                    card.id = i === 0 ? "questionCard" : `questionCard${i}`;
+                const contentWrapper = document.createElement("div");
+                contentWrapper.className = "question-content-wrapper";
 
-                    const leftIndicator = document.createElement("div");
-                    leftIndicator.className = "swipe-indicator left";
-                    leftIndicator.id =
-                        i === 0 ? "swipeIndicatorLeft" : `swipeIndicatorLeft${i}`;
-                    const leftLabel = document.createElement("span");
-                    leftLabel.textContent = this.labels.answerFalse;
-                    leftIndicator.append(this.icon("x"), leftLabel);
+                const content = document.createElement("div");
+                content.className = "question-content";
 
-                    const rightIndicator = document.createElement("div");
-                    rightIndicator.className = "swipe-indicator right";
-                    rightIndicator.id =
-                        i === 0 ? "swipeIndicatorRight" : `swipeIndicatorRight${i}`;
-                    const rightLabel = document.createElement("span");
-                    rightLabel.textContent = this.labels.answerTrue;
-                    rightIndicator.append(this.icon("check"), rightLabel);
+                const picture = question.type !== "text";
+                card.classList.toggle("has-picture", picture);
+                card.dataset.length = String(String((picture ? question.caption : question.content) ?? "").length);
+                card.dataset.width = String((picture && question.content_width) || "");
+                card.dataset.height = String((picture && question.content_height) || "");
 
-                    const contentWrapper = document.createElement("div");
-                    contentWrapper.className = "question-content-wrapper";
-
-                    const content = document.createElement("div");
-                    content.className = "question-content";
-
+                const fillContent = () => {
                     if (question.type === "text") {
                         if (window.QuizMathJax && window.QuizMathJax.renderRichText) {
                             window.QuizMathJax.renderRichText(content, question.content, { displayAuto: true });
                         } else {
                             content.textContent = question.content;
                         }
-                        this.textObserver?.observe(content);
                     } else if (question.image_unavailable) {
                         content.classList.add("question-content--image");
                         content.appendChild(this.unavailableNote());
@@ -705,81 +847,51 @@
                     } else {
                         content.classList.add("question-content--image");
                         const img = document.createElement("img");
-                        const imageSizes = heightCappedSizes(question.content_width, question.content_height, TRUE_FALSE_HEIGHT_CAPS);
-                        if (question.content_srcset && imageSizes !== "") {
-                            img.srcset = question.content_srcset;
-                            img.sizes = imageSizes;
-                        }
+                        img.addEventListener("load", () => this.fitCardContent(card));
                         img.addEventListener("error", () => {
                             img.replaceWith(this.unavailableNote());
+                            content.classList.remove("question-content--side");
                             this.fitCardContent(card);
                         });
-                        img.src = question.content;
+                        this.applySources(img, question);
                         img.alt = this.labels.questionAlt;
                         content.appendChild(img);
                         this.appendCaption(content, question.caption);
                     }
+                };
 
-                    contentWrapper.appendChild(content);
+                fillContent();
 
-                    const buttonContainer = document.createElement("div");
-                    buttonContainer.className = "button-container";
+                this.textObserver?.observe(content);
+                this.formulaObserver?.observe(content, { childList: true, characterData: true, subtree: true });
 
-                    const noButton = document.createElement("button");
-                    noButton.className = "answer-btn no-btn";
-                    noButton.id = i === 0 ? "noBtn" : `noBtn${i}`;
-                    noButton.append(this.icon("x"));
-                    noButton.setAttribute("aria-label", this.labels.answerFalse);
-                    if (i === 0) {
-                        noButton.onclick = () => this.handleAnswer(false);
-                    }
+                contentWrapper.appendChild(content);
+                card.appendChild(contentWrapper);
 
-                    const yesButton = document.createElement("button");
-                    yesButton.className = "answer-btn yes-btn";
-                    yesButton.id = i === 0 ? "yesBtn" : `yesBtn${i}`;
-                    yesButton.append(this.icon("check"));
-                    yesButton.setAttribute("aria-label", this.labels.answerTrue);
-                    if (i === 0) {
-                        yesButton.onclick = () => this.handleAnswer(true);
-                    }
-
-                    buttonContainer.appendChild(noButton);
-                    buttonContainer.appendChild(yesButton);
-
-                    card.appendChild(leftIndicator);
-                    card.appendChild(rightIndicator);
-                    card.appendChild(contentWrapper);
-                    card.appendChild(buttonContainer);
-
-                    cardStack.appendChild(card);
-
-                    if (i === 0) {
-                        card.addEventListener("mousedown", (e) => this.handleDragStart(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("mousemove", (e) => this.handleDragMove(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("mouseup", (e) => this.handleDragEnd(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("mouseleave", (e) => this.handleDragEnd(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("touchstart", (e) => this.handleDragStart(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("touchmove", (e) => this.handleDragMove(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("touchend", (e) => this.handleDragEnd(e), {
-                            passive: false,
-                        });
-                        card.addEventListener("touchcancel", (e) => this.handleDragEnd(e), {
-                            passive: false,
-                        });
-                    }
+                if (this.currentRound + 1 < this.questions.length) {
+                    const under = document.createElement("div");
+                    under.className = "tf-under";
+                    under.setAttribute("aria-hidden", "true");
+                    under.hidden = true;
+                    cardStack.appendChild(under);
                 }
+
+                cardStack.appendChild(card);
+
+                for (const [type, handler] of [
+                    ["mousedown", "handleDragStart"],
+                    ["mousemove", "handleDragMove"],
+                    ["mouseup", "handleDragEnd"],
+                    ["mouseleave", "handleDragEnd"],
+                    ["touchstart", "handleDragStart"],
+                    ["touchmove", "handleDragMove"],
+                    ["touchend", "handleDragEnd"],
+                    ["touchcancel", "handleDragEnd"],
+                ]) {
+                    card.addEventListener(type, (e) => this[handler](e), { passive: false });
+                }
+
+                this.preloadNext();
 
                 requestAnimationFrame(() => {
                     this.fitVisibleCardContents();
@@ -911,8 +1023,6 @@
                 const questionCard = document.getElementById("questionCard");
                 const yesBtn = document.getElementById("yesBtn");
                 const noBtn = document.getElementById("noBtn");
-                const leftIndicator = document.getElementById("swipeIndicatorLeft");
-                const rightIndicator = document.getElementById("swipeIndicatorRight");
 
                 if (!questionCard) {
                     this.isProcessing = false;
@@ -925,6 +1035,11 @@
 
                 this.clearCheckStatus();
 
+                const pressed = [yesBtn, noBtn].find((button) => button && button === document.activeElement && button.matches(":focus-visible"));
+                const giveFocusBack = () => {
+                    if (document.activeElement === document.body) pressed?.focus({ preventScroll: true });
+                };
+
                 if (yesBtn) yesBtn.disabled = true;
                 if (noBtn) noBtn.disabled = true;
 
@@ -936,17 +1051,7 @@
 
                 questionCard.style.transition = "none";
                 questionCard.classList.remove("dragging");
-
-                if (leftIndicator) leftIndicator.style.opacity = 0;
-                if (rightIndicator) rightIndicator.style.opacity = 0;
-
-                if (yesBtn) yesBtn.classList.remove("active");
-                if (noBtn) noBtn.classList.remove("active");
-
-                const cardStack = document.getElementById("cardStack");
-                if (cardStack) {
-                    cardStack.classList.add("answering");
-                }
+                this.aim(null);
 
                 const isCorrect = await verdict;
 
@@ -960,12 +1065,11 @@
                     questionCard.classList.remove("is-answered", "is-correct", "is-wrong");
                     // A drag that reached the threshold left the card off-centre;
                     // without this the unresolved round keeps it there.
-                    questionCard.style.transition = "transform 0.2s ease-out";
-                    questionCard.style.transform = "translate(-50%, -50%)";
+                    this.returnCard(questionCard);
 
-                    if (cardStack) cardStack.classList.remove("answering");
                     if (yesBtn) yesBtn.disabled = false;
                     if (noBtn) noBtn.disabled = false;
+                    giveFocusBack();
 
                     this.isProcessing = false;
                     this.announceCheckFailure(isCorrect === "closed");
@@ -974,18 +1078,12 @@
                 }
 
                 if (isCorrect === "stale") {
-                    questionCard.classList.remove("is-answered", "is-correct", "is-wrong");
+                    if (yesBtn) yesBtn.disabled = false;
+                    if (noBtn) noBtn.disabled = false;
+                    giveFocusBack();
 
-                    if (cardStack) cardStack.classList.remove("answering");
-                    if (yesBtn) {
-                        yesBtn.disabled = false;
-                        yesBtn.classList.remove("active");
-                    }
-                    if (noBtn) {
-                        noBtn.disabled = false;
-                        noBtn.classList.remove("active");
-                    }
-
+                    this.streak = 0;
+                    this.showStreak();
                     this.currentRound++;
                     this.isProcessing = false;
                     this.loadQuestion();
@@ -993,14 +1091,25 @@
                     return;
                 }
 
+                pendingBtn?.classList.add("is-chosen");
+
                 if (isCorrect) {
-                    this.score += this.config.pointsPerCorrect;
+                    const before = this.points();
                     this.correctAnswers++;
+                    this.streak++;
                     this.updateScore();
+                    this.showGain(this.points() - before);
                     this.playPuntosSound();
+                    if (pendingBtn && motionAllowed()) {
+                        this.stars.burst(pendingBtn.querySelector(".answer-btn__disc") ?? pendingBtn);
+                    }
                 } else {
+                    this.streak = 0;
                     this.playFalloSound();
                 }
+
+                this.showStreak();
+                this.showVerdict(questionCard, isCorrect);
 
                 // One class set drives the whole exit: the tint runs on the card's
                 // overlay layer and the swipe on the card, both from CSS, so the
@@ -1032,18 +1141,10 @@
                     this.currentRound++;
                     this.isProcessing = false;
 
-                    if (yesBtn) {
-                        yesBtn.disabled = false;
-                        yesBtn.classList.remove("active");
-                    }
-                    if (noBtn) {
-                        noBtn.disabled = false;
-                        noBtn.classList.remove("active");
-                    }
-
-                    if (cardStack) {
-                        cardStack.classList.remove("answering");
-                    }
+                    if (yesBtn) yesBtn.disabled = false;
+                    if (noBtn) noBtn.disabled = false;
+                    pendingBtn?.classList.remove("is-chosen");
+                    giveFocusBack();
 
                     this.loadQuestion();
                 };
@@ -1063,11 +1164,41 @@
                 this.pendingTimeout = fallbackTimer;
             }
 
+            points() {
+                return roundPoints(this.correctAnswers, this.questions.length);
+            }
+
+            setRing(discId, percent) {
+                document.getElementById(discId)?.style.setProperty("--o", String(100 - Math.max(0, Math.min(100, percent))));
+            }
+
             updateScore() {
                 const scoreValueMini = document.getElementById("scoreValueMini");
                 if (scoreValueMini) {
-                    scoreValueMini.textContent = this.score.toLocaleString();
+                    scoreValueMini.textContent = String(this.points());
                 }
+
+                this.setRing("scoreDisc", this.points());
+            }
+
+            showGain(gain) {
+                const disc = document.getElementById("scoreDisc");
+                const chip = document.getElementById("scoreGain");
+                if (!disc || !chip) return;
+
+                chip.textContent = `+${gain}`;
+                disc.classList.remove("pop");
+                void disc.offsetWidth;
+                disc.classList.add("pop");
+            }
+
+            showStreak() {
+                const chip = document.getElementById("streakChip");
+                if (!chip) return;
+
+                const shown = this.streak >= 3;
+                chip.hidden = !shown;
+                chip.textContent = shown ? this.labels.streak.replace(":count", String(this.streak)) : "";
             }
 
             endGame() {
@@ -1076,13 +1207,15 @@
                 const total = this.questions.length;
                 setTimeout(() => {
                     const won = this.correctAnswers > 0;
+                    const points = this.points();
 
                     this.settingsCard?.setOpen(false);
                     this.resultWindow?.open({
                         tone: won ? "won" : "lost",
                         title: this.labels.roundOver,
                         message: won ? "" : this.labels.noCorrect,
-                        score: this.score.toLocaleString(),
+                        score: String(points),
+                        confetti: points >= 60 && motionAllowed(),
                         facts: {
                             time: this.formatTime(this.elapsedTime),
                             correct: `${this.correctAnswers}/${total}`,
@@ -1099,8 +1232,14 @@
                     this.pendingTimeout = null;
                 }
                 this.currentRound = 0;
-                this.score = 0;
                 this.correctAnswers = 0;
+                this.streak = 0;
+                this.stars.clear();
+                this.showStreak();
+                this.aim(null);
+                document.getElementById("scoreDisc")?.classList.remove("pop");
+                document.getElementById("yesBtn")?.classList.remove("is-chosen");
+                document.getElementById("noBtn")?.classList.remove("is-chosen");
                 this.isProcessing = true;
                 this.questions = this.shuffleQuestions(this.config.questions);
                 this.stopTimer();

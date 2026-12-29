@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 const RESOURCES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../resources');
 const ORIGIN = 'https://true-false-day-harness.test';
-const SERVED = /^\/(true-false|js\/lib|css\/components)\/[\w.-]+\.(js|css)$/;
+const SERVED = /^\/(true-false|js\/lib|js\/game-background|css\/components)\/[\w.-]+\.(js|css)$/;
 const DAY = '2026-12-25';
 const NOTICE_MS = 2500;
 
@@ -35,9 +35,16 @@ const harness = (statementDay, checkStale) => `<!doctype html>
     <span data-check-status-text></span>
     <button type="button" class="check-status__reload" data-check-status-reload hidden>RELOAD</button>
 </div>
-<template data-icon-template="x"><svg viewBox="0 0 24 24"><path d="M4 4l16 16"/></svg></template>
-<template data-icon-template="check"><svg viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></svg></template>
-<div class="zoom-wrapper"><main class="game-container"><div class="game-wrapper" id="cardStack"></div></main></div>
+<div class="zoom-wrapper"><main class="game-container"><div class="tf-board">
+<div class="tf-hud">
+    <div class="tf-disc tf-disc--time" id="timeDisc"><strong id="timerValue">00:00</strong></div>
+    <div class="tf-disc tf-disc--round" id="roundDisc"><strong><span id="currentRound">1</span><span class="tf-disc__of">/</span><span id="totalRounds">1</span></strong></div>
+    <div class="tf-disc tf-disc--score" id="scoreDisc"><strong id="scoreValueMini">0</strong></div>
+</div>
+<button class="answer-btn no-btn" id="noBtn" type="button" aria-label="Noto'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span class="answer-btn__word">Noto'g'ri</span></button>
+<div class="game-wrapper" id="cardStack" aria-live="polite"></div>
+<button class="answer-btn yes-btn" id="yesBtn" type="button" aria-label="To'g'ri"><span class="answer-btn__disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12l5 5 9-10"/></svg></span><span class="answer-btn__word">To'g'ri</span></button>
+</div></main></div>
 </body></html>`;
 
 async function openGame(page, answers, { statementDay = DAY, checkStale = 'STALE', renewedToken = '' } = {}) {
@@ -68,6 +75,13 @@ async function openGame(page, answers, { statementDay = DAY, checkStale = 'STALE
             return route.fulfill(renewedToken
                 ? { contentType: 'application/json', body: JSON.stringify({ token: renewedToken }) }
                 : { status: 401, contentType: 'application/json', body: '{}' });
+        }
+
+        if (pathname.startsWith('/public/fonts/app-onest/')) {
+            return route.fulfill({
+                contentType: pathname.endsWith('.css') ? 'text/css' : 'font/woff2',
+                path: path.join(RESOURCES, '..', pathname),
+            });
         }
 
         if (SERVED.test(pathname)) {

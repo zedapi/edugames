@@ -39,10 +39,7 @@
     --ma-ink: var(--game-accent-strong);
     --ma-ring: var(--color-gray-500);
     --ma-size: 1;
-    --ma-veil: 255, 255, 255;
-    --ma-veil-near: 0.95;
-    --ma-veil-mid: 0.9;
-    --ma-veil-far: 0.72;
+    --ma-card: #fff;
 
     --fs-modal-title: clamp(1.12rem, 3vw, 1.32rem);
 }
@@ -51,19 +48,65 @@
     --game-success: #34d399;
     --ma-ink: var(--color-brand-300);
     --ma-ring: var(--color-gray-400);
-    --ma-veil: 16, 24, 40;
-    --ma-veil-near: 0.95;
-    --ma-veil-mid: 0.92;
-    --ma-veil-far: 0.82;
+    --ma-card: #121c33;
 }
 
-html[data-game-bg-active] .free-game-shell {
-    background: radial-gradient(
-        ellipse at center,
-        rgba(var(--ma-veil), var(--ma-veil-near)) 0%,
-        rgba(var(--ma-veil), var(--ma-veil-mid)) 55%,
-        rgba(var(--ma-veil), var(--ma-veil-far)) 100%
-    );
+html[data-game-bg-active] .free-game-app .ma-stage {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    align-self: stretch;
+    width: min(100% - 16px, 160dvh);
+    margin: 8px auto;
+}
+
+html[data-game-bg-active] .free-game-app .ma-board {
+    border-radius: 24px;
+    background: var(--ma-card);
+    box-shadow: var(--shadow-float);
+}
+
+html[data-game-bg-active] .free-game-app .ma-abacus-panel {
+    position: relative;
+    isolation: isolate;
+}
+
+html[data-game-bg-active] .free-game-app .ma-abacus-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 16px;
+    background: var(--ma-card);
+    box-shadow: 0 0 0 8px var(--ma-card);
+    clip-path: inset(-8px -2px round 24px);
+    pointer-events: none;
+}
+
+html[data-game-bg-active] .free-game-app ~ .free-game-about {
+    background: var(--ma-card);
+}
+
+@media (min-width: 1024px) {
+    html[data-game-bg-active] .free-game-app .ma-stage {
+        width: min(90%, 160dvh);
+    }
+
+    html[data-game-bg-active] .free-game-app .ma-abacus-panel {
+        box-sizing: border-box;
+        width: min(90%, 160dvh);
+        margin-inline: auto;
+        padding-inline: 12px;
+    }
+
+    html[data-game-bg-active] .free-game-app .ma-abacus-panel::before {
+        clip-path: inset(-8px 0 round 24px);
+    }
+}
+
+@media (max-height: 480px) {
+    html[data-game-bg-active] .free-game-app .ma-stage {
+        margin-block: 4px;
+    }
 }
 
 .free-game-fullscreen.free-game-app:fullscreen {

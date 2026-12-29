@@ -471,12 +471,17 @@ class I18n {
       page.imageUnavailable,
     );
 
-    const { title, options } = page.background;
+    const { title, options, groups, motion, motionSystem } = page.background;
     setAttr(
-      "[data-game-bg-panel], .game-bg-swatches, .view-group--background",
+      "[data-game-bg-panel], .view-group--background",
       "aria-label",
       title,
     );
+    Object.keys(groups).forEach((group) => {
+      setText(`[data-game-bg-group="${group}"]`, groups[group]);
+    });
+    setText("[data-game-bg-motion-switch] .game-settings__label", motion);
+    setText("[data-game-bg-motion-note]", motionSystem);
 
     Object.keys(options).forEach((id) => {
       const swatch = `[data-game-bg-value="${id}"]`;
