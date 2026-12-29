@@ -6,6 +6,7 @@ use App\Filament\Resources\Organizations\Pages\EditOrganization;
 use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Organizations\RelationManagers\LicenceReviewsRelationManager;
+use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Jobs\SendLicenceReviewAlertJob;
 use App\Models\AdminAuditLog;
@@ -463,3 +464,16 @@ it('reads nothing before the school is locked, so a claim committed meanwhile is
 
     expect($before)->toBe(['payments', 'payment_transactions']);
 })->with(['refund', 'try again', 'by hand']);
+
+it('calls an empty list of a school by its own words', function (string $locale, string $payments, string $members): void {
+    securityStaff();
+    app()->setLocale($locale);
+    $school = OrganizationTestSupport::organization();
+    $school->members()->delete();
+
+    foreach ([LicenceReviewsRelationManager::class => $payments, MembersRelationManager::class => $members] as $list => $heading) {
+        Livewire::test($list, ['ownerRecord' => $school, 'pageClass' => ViewOrganization::class])
+            ->assertSee($heading)
+            ->assertDontSee(['licence entry', 'licence entries', 'organization member']);
+    }
+})->with([['uz', "Tekshiruvda to'lov yo'q", "A'zo topilmadi"], ['en', 'No payment under check', 'No members found']]);

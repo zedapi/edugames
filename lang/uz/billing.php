@@ -150,6 +150,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay yoki Cash App Pay',
             'checkout_caption' => 'Lemon Squeezy orqali',
         ],
+        'bank_transfer' => [
+            'title' => 'Bank yoki naqd pul',
+        ],
         'admin_grant' => [
             'title' => 'Admin biriktirish',
             'description' => 'Admin panel orqali tasdiqlangan yozuv.',

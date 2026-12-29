@@ -147,6 +147,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay или Cash App Pay',
             'checkout_caption' => 'Обработка через Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Банк или наличные',
+        ],
         'admin_grant' => [
             'title' => 'Ручное назначение админом',
             'description' => 'Назначено администратором.',

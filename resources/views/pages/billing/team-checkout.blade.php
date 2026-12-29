@@ -78,7 +78,7 @@
                 </div>
             </div>
 
-            <div class="px-5 py-6 sm:px-6" @if ($purchaseRefusal === null) x-data="organizationForm(@js($formState))" @endif>
+            <div class="px-5 py-6 sm:px-6"@if ($purchaseRefusal === null) x-data="organizationForm(@js($formState))"@endif>
                 @if ($purchaseRefusal === null)
                 <div id="org-error-summary" x-ref="errorSummary" role="alert" tabindex="-1"
                     class="mb-5 items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500/40 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200 @if ($errors->any()) flex @else hidden @endif"

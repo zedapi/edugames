@@ -150,6 +150,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay or Cash App Pay',
             'checkout_caption' => 'Processed by Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Bank or cash',
+        ],
         'admin_grant' => [
             'title' => 'Admin grant',
             'description' => 'Confirmed entry created from the admin panel.',

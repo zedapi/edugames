@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Billing\RefundService;
+use App\Services\Billing\AdminPaymentAnalyticsService;
 use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Payments\Pages\ListPayments;
@@ -302,8 +304,32 @@ it('takes the money in the window of a grant', function (): void {
 
     Livewire::test(ListPayments::class)
         ->assertTableColumnStateSet('external_transaction_id', 'MT-7', Payment::query()->sole())
-        ->assertTableColumnStateSet('fee_minor', __('admin.payments.settlement_rate_unknown_short'), Payment::query()->sole());
+        ->assertTableColumnStateSet('fee_minor', 0, Payment::query()->sole())
+        ->assertTableColumnStateSet('net_minor', 100_000_000, Payment::query()->sole());
 });
+
+it('names our own rail, takes no fee on it and says that we return the money ourselves', function (string $locale, string $label, string $reason): void {
+    offsiteGrant(OrganizationTestSupport::organization(), offsiteStaff(), money: offsiteMoney());
+    app()->setLocale($locale);
+    $payment = Payment::query()->sole();
+    $rail = app(AdminPaymentAnalyticsService::class)->providers(Payment::query(), 'UZS')->firstWhere('code', 'bank_transfer');
+
+    expect($rail['name'])->toBe($label)
+        ->and($rail['fee_unknown'])->toBeFalse()
+        ->and((float) $rail['fee_amount'])->toBe(0.0)
+        ->and($rail['net_amount'])->toBe($rail['paid_amount']);
+
+    app(RefundService::class)->refund($payment, 'refund');
+
+    Livewire::test(ListPayments::class)
+        ->assertSee($label)
+        ->assertDontSee('Bank Transfer')
+        ->assertTableColumnStateSet('refund_review_reason', $reason, $payment->fresh());
+    expect(data_get($payment->transactions()->sole()->payload, 'gateway.review_reason'))->toBe('provider_not_supported');
+})->with([
+    ['uz', 'Bank yoki naqd pul', "Pulni o'zimiz qaytaramiz, so'ng shu yerda belgilaymiz"],
+    ['en', 'Bank or cash', 'We return the money ourselves, then record it here'],
+]);
 
 it('offers the separate entry only for a period our staff gave and nobody paid for', function (): void {
     ['school' => $school, 'staff' => $staff, 'entry' => $entry] = offsiteLicence();

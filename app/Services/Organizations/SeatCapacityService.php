@@ -2,8 +2,8 @@
 
 namespace App\Services\Organizations;
 
+use App\Support\EmailAddress;
 use App\Enums\SeatStatus;
-use App\Http\Controllers\EmailPreferenceController;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationMember;
@@ -185,7 +185,7 @@ class SeatCapacityService
         $addresses = collect($withdrawn)
             ->map(fn (OrganizationInvite $invite): string => (string) $invite->email)
             ->unique()
-            ->map(EmailPreferenceController::maskEmail(...))
+            ->map(EmailAddress::mask(...))
             ->implode(', ');
 
         foreach ($this->notifications->managers($organization) as $manager) {

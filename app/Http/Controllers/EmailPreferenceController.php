@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\EmailAddress;
 use App\Enums\EmailNotificationCategory;
 use App\Models\User;
 use App\Models\UserEmailPreference;
@@ -165,16 +166,7 @@ class EmailPreferenceController extends Controller
      */
     public static function maskEmail(string $email): string
     {
-        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
-
-        if ($local === '' || $domain === '') {
-            return '';
-        }
-
-        $visible = mb_substr($local, 0, 1);
-        $masked = $visible.str_repeat('*', max(1, mb_strlen($local) - 1));
-
-        return $masked.'@'.$domain;
+        return EmailAddress::mask($email);
     }
 
     /**

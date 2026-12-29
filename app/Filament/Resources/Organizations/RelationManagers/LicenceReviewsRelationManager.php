@@ -86,6 +86,7 @@ class LicenceReviewsRelationManager extends RelationManager
                     ->color('danger')
                     ->modalDescription(__('admin.organizations.review_returned_description')),
             ])
+            ->emptyStateHeading(__('admin.organizations.review_empty'))
             ->defaultSort('organization_licence_entries.id');
     }
 

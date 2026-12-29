@@ -147,6 +147,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay oder Cash App Pay',
             'checkout_caption' => 'Abwicklung über Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Bank oder Bargeld',
+        ],
         'admin_grant' => [
             'title' => 'Manuelle Admin-Zuweisung',
             'description' => 'Von einem Administrator vergeben.',

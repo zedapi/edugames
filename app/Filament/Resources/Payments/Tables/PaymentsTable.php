@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Payments\Tables;
 
+use App\Services\Organizations\LicencePaymentWriter;
 use App\Enums\PaymentStatus;
 use App\Filament\Support\BillingPresentation;
 use App\Models\Payment;
@@ -121,7 +122,7 @@ class PaymentsTable
                     ->placeholder('-'),
                 TextColumn::make('refund_review_reason')
                     ->label(__('admin.payments.refund_review_reason'))
-                    ->getStateUsing(fn (Payment $record): ?string => self::refundReviewReason(self::pendingRefund($record)))
+                    ->getStateUsing(fn (Payment $record): ?string => self::refundReviewReason($record, self::pendingRefund($record)))
                     ->badge()
                     ->color('danger')
                     ->placeholder('-')
@@ -582,15 +583,17 @@ class PaymentsTable
         return $refund instanceof PaymentTransaction && RefundService::awaitsProviderConfirmation($refund) ? $refund : null;
     }
 
-    private static function refundReviewReason(?PaymentTransaction $refund): ?string
+    private static function refundReviewReason(Payment $payment, ?PaymentTransaction $refund): ?string
     {
         if (! $refund instanceof PaymentTransaction) {
             return null;
         }
 
-        return data_get($refund->payload, 'stale_processing') !== null
-            ? __('admin.payments.refund_review_provider_verification')
-            : __('admin.payments.refund_review_configuration');
+        return __(match (true) {
+            data_get($refund->payload, 'stale_processing') !== null => 'admin.payments.refund_review_provider_verification',
+            $payment->provider?->code === LicencePaymentWriter::PROVIDER_CODE => 'admin.payments.refund_review_by_hand',
+            default => 'admin.payments.refund_review_configuration',
+        });
     }
 
     private static function actor(): ?User

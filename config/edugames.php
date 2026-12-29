@@ -682,8 +682,9 @@ return [
                 'paynet' => 100,
                 'global_pay' => 750,
                 'admin_grant' => 100,
+                'bank_transfer' => 0,
             ],
-            'no_fee_codes' => ['import_card', 'import_cash', 'import_transfer', 'bank_transfer'],
+            'no_fee_codes' => ['import_card', 'import_cash', 'import_transfer'],
             'fee_returned_within_hours' => [
                 'click' => 72,
                 'click_card' => 72,
