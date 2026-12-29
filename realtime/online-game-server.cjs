@@ -5459,6 +5459,18 @@ io.on("connection", function (socket) {
     }
   });
 
+  function createdReply(room) {
+    var answer = {
+      ok: true,
+      code: room.code,
+      youSide: "host",
+      visibility: room.visibility,
+      state: makeState(room, false, "host"),
+    };
+    if (room.visibilityChanged) answer.visibilityChanged = true;
+    return answer;
+  }
+
   function recoverCreatedRoom(room, reply) {
     if (!socket.connected) return;
     if (refuseSpectator(socket, reply)) return;
@@ -5474,14 +5486,7 @@ io.on("connection", function (socket) {
     }
     socket.data.roomCodeHint = room.code;
     takeSeat(socket, room, "host", identityId);
-    reply({
-      ok: true,
-      code: room.code,
-      youSide: "host",
-      visibility: room.visibility,
-      recovered: true,
-      state: makeState(room, false, "host"),
-    });
+    reply(Object.assign(createdReply(room), { recovered: true }));
   }
 
   async function createRoom(payload, reply) {
@@ -5514,6 +5519,7 @@ io.on("connection", function (socket) {
     }
 
     var opponentType = normalizeOpponentType(payload && payload.opponentType);
+    var listFull = false;
 
     if (visibility === "public") {
       // The flag is resolved before any directory work, never after.
@@ -5526,6 +5532,7 @@ io.on("connection", function (socket) {
         return;
       } else if (lobby.isFull(lobbyDirectory)) {
         visibility = "private";
+        listFull = true;
       }
     }
 
@@ -5737,12 +5744,14 @@ io.on("connection", function (socket) {
       if (room.visibility === "public") {
         var published = publishLobbyEntry(room);
         if (!published.ok) {
+          listFull = published.reason === "full";
           room.visibility = "private";
           room.waitDeadlineAt =
             room.createdAt + cfg.roomWaitTimeoutSeconds * 1000;
         }
       }
 
+      room.visibilityChanged = listFull;
       if (botConfig) {
         beginMatch(room, "start");
       }
@@ -5754,13 +5763,7 @@ io.on("connection", function (socket) {
       }
       emitVoicePresence(room);
 
-      reply({
-        ok: true,
-        code: code,
-        youSide: "host",
-        visibility: room.visibility,
-        state: makeState(room, false, "host"),
-      });
+      reply(createdReply(room));
     } catch (err) {
       logServerError("room:create", err);
       reply(refusal("server_error"));
