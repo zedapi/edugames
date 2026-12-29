@@ -72,6 +72,7 @@ export function createConnection({
     let openCreate = null;
     let cancelRetry = null;
     let cancelRotation = null;
+    let tokenEndsAt = 0;
     const waiters = new Set();
     const statusListeners = new Set();
     const eventListeners = new Set();
@@ -249,9 +250,9 @@ export function createConnection({
     function scheduleRotation(expiresAtSec) {
         cancelRotation?.();
         cancelRotation = null;
-        const expiresAt = Number(expiresAtSec || 0);
-        if (expiresAt > 0) {
-            rotateIn(Math.max(ROTATION_MIN_MS, expiresAt * 1000 - clock.now() - ROTATION_LEAD_MS));
+        tokenEndsAt = Number(expiresAtSec || 0);
+        if (tokenEndsAt > 0) {
+            rotateIn(Math.max(ROTATION_MIN_MS, tokenEndsAt * 1000 - clock.now() - ROTATION_LEAD_MS));
         }
     }
 
@@ -338,7 +339,7 @@ export function createConnection({
         transportRefusals = 0;
         emit("room:sync", answer);
         setStatus("online");
-        clock.start();
+        clock.start(() => scheduleRotation(tokenEndsAt));
         settleWaiters({ ok: true, sync: answer });
     }
 
