@@ -432,6 +432,63 @@ test('SEC-16: a permission given after the end of the match leaves no live micro
     }
 });
 
+test('SEC-15: both players are told how many watch, a viewer and a lobby are not', async ({ page }) => {
+    const sign = page.locator('[data-match] [data-watchers]');
+    const count = (spectatorCount, status = 'play') => page.evaluate(([value, name]) => {
+        const over = { spectatorCount: value };
+
+        return name === 'end' ? window.stage.end({ winner: 'host', over }) : window.stage.play(over);
+    }, [spectatorCount, status]);
+    const told = () => page.evaluate(() => window.game.said.splice(0).filter((line) => /tomosha/.test(line)));
+
+    for (const side of ['host', 'guest']) {
+        await openMatch(page, { side });
+        await count(0);
+        await expect(sign).toBeHidden();
+        expect(await told()).toEqual([]);
+        await count(1);
+        await expect(sign).toBeVisible();
+        await expect(sign).toHaveText('1');
+        await expect(page.getByRole('img', { name: '1 kishi tomosha qilmoqda', exact: true })).toBeVisible();
+        await expect(sign).toHaveAttribute('title', '1 kishi tomosha qilmoqda');
+        expect(await told()).toEqual(['1 kishi tomosha qilmoqda']);
+        await count(3);
+        await expect(sign).toHaveAttribute('aria-label', '3 kishi tomosha qilmoqda');
+        await count(3, 'end');
+        await page.evaluate(() => window.stage.countdown('rematch'));
+        await count(1);
+        expect(await told()).toEqual([]);
+        await count(0);
+        await expect(sign).toBeHidden();
+        expect(await told()).toEqual([]);
+        await count(2);
+        expect(await told()).toEqual(['2 kishi tomosha qilmoqda']);
+    }
+
+    await openMatch(page, { side: 'spectator' });
+    await count(4);
+    await expect(sign).toBeHidden();
+    expect(await told()).toEqual([]);
+});
+
+test('SEC-15: the number of viewers is told in the right form of each language', async ({ page }) => {
+    const words = {
+        uz: ['1 kishi tomosha qilmoqda', '2 kishi tomosha qilmoqda', '5 kishi tomosha qilmoqda', '21 kishi tomosha qilmoqda', '120 kishi tomosha qilmoqda'],
+        ru: ['1 человек смотрит', '2 человека смотрят', '5 человек смотрят', '21 человек смотрит', '120 человек смотрят'],
+        en: ['1 person is watching', '2 people are watching', '5 people are watching', '21 people are watching', '120 people are watching'],
+        de: ['1 Person schaut zu', '2 Personen schauen zu', '5 Personen schauen zu', '21 Personen schauen zu', '120 Personen schauen zu'],
+        es: ['1 persona está mirando', '2 personas están mirando', '5 personas están mirando', '21 personas están mirando', '120 personas están mirando'],
+    };
+
+    for (const [locale, lines] of Object.entries(words)) {
+        await openMatch(page, { locale });
+        expect(await page.evaluate(() => [1, 2, 5, 21, 120].map((spectatorCount) => {
+            window.stage.play({ spectatorCount });
+            return document.querySelector('[data-match] [data-watchers]').title;
+        })), locale).toEqual(lines);
+    }
+});
+
 test('CR-04: the clock stands at 0:00 when the time is up and in a pause of the deciding question', async ({ page }) => {
     await openMatch(page);
     const value = page.locator('[data-clock-value]');

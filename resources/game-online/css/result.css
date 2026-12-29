@@ -61,6 +61,31 @@
     display: none;
 }
 
+.og-result .og-watchers {
+    --og-art-end: 0%;
+
+    position: absolute;
+    top: 12px;
+    left: calc((100% - var(--og-art-end)) / 2);
+    z-index: 1;
+    padding: 5px 12px;
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--og-card) 90%, transparent);
+    color: var(--og-ink);
+    translate: -50%;
+}
+
+.og-result .game-result__art:has([data-moment='blue-win']) + .og-watchers {
+    right: calc(var(--og-art-end) + 12px);
+    left: auto;
+    translate: none;
+}
+
+.og-result .game-result__art:has([data-moment='red-win']) + .og-watchers {
+    left: 12px;
+    translate: none;
+}
+
 .og-result .game-result__title,
 .og-result .game-result__message,
 .og-result .game-result__teams,
@@ -646,6 +671,10 @@
         margin: 0 0 calc(16px - 100dvh) -66.667%;
     }
 
+    .og-result .og-watchers {
+        --og-art-end: 60%;
+    }
+
     .og-result .game-result__title {
         margin-top: auto;
         padding-top: 8px;
@@ -726,7 +755,7 @@
     display: none;
 }
 
-.og-result:is([data-tight='2'], [data-tight='3']) .game-result__art,
+.og-result:is([data-tight='2'], [data-tight='3']) :is(.game-result__art, .og-watchers),
 .og-result[data-tight='3'] .game-result__facts {
     display: none;
 }
@@ -734,6 +763,10 @@
 @media (orientation: landscape) and (min-width: 480px) and (max-height: 500px) {
     .og-result[data-tight='2'] .game-result__art {
         display: block;
+    }
+
+    .og-result[data-tight='2'] .og-watchers:not([hidden]) {
+        display: flex;
     }
 
     .og-result[data-tight='2'] .game-result__facts {
@@ -750,7 +783,7 @@
         padding-inline-start: 0;
     }
 
-    .og-result:has(.og-mistakes[open]) :is(.game-result__art, .game-result__message, .game-result__teams, .game-result__facts) {
+    .og-result:has(.og-mistakes[open]) :is(.game-result__art, .game-result__message, .game-result__teams, .game-result__facts, .og-watchers) {
         display: none;
     }
 

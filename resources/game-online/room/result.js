@@ -6,6 +6,7 @@ import { endingOf, playedSeconds, rematchIsOver, rematchOf } from "./ending.js";
 import { rightAnswers } from "./state.js";
 import { clockText } from "../shared.js";
 import { createTicker } from "./timer.js";
+import { createWatchers } from "./watchers.js";
 
 const TOO_LATE = ["rematch_expired", "not_in_room", "room_not_found"];
 const PRESS_GUARD_MS = 600;
@@ -39,6 +40,8 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     const names = [...root.querySelectorAll(".game-result__team-name")];
     const you = root.ownerDocument.createElement("span");
     const behind = root.parentElement.querySelector('[data-view="match"]');
+    const sign = find("watchers");
+    const watchers = createWatchers({ sign, t, locale });
     const arena = createArena(root.querySelector('[data-part="arena"]'));
     const ticker = createTicker({ clock });
     const layer = root.parentElement.querySelector("[data-report-dialog]");
@@ -47,6 +50,7 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
         pressGuardMs: PRESS_GUARD_MS,
     });
     you.className = "og-result__you";
+    root.querySelector(".game-result__art").after(sign);
     let state = null;
     let timer = null;
     let played = "";
@@ -179,6 +183,7 @@ export function createResultView({ root, t, actions, clock, config, i18n, sound 
     function draw() {
         const ending = endingOf(state, t, locale(), !!config?.air);
         const seconds = playedSeconds(state);
+        watchers.render(state);
         drawMistakes();
         drawActions();
         root.querySelectorAll("[data-result-fact-item]").forEach((item) => {

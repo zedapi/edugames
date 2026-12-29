@@ -122,6 +122,16 @@ const layout = (page, scrolling = true) => page.evaluate((scrolling) => {
         }
     }
 
+    const sign = root.querySelector('[data-watchers]');
+
+    if (seen(sign)) {
+        const [own, picture] = [rect(sign), rect(art)];
+
+        if (! pictured || own.left < picture.left || own.right > picture.right || own.top < picture.top || own.bottom > picture.bottom) {
+            faults.push(`the sign of the viewers is off the picture: ${JSON.stringify(own)}`);
+        }
+    }
+
     if (pictured && (rect(art).height < 80 || rect(art).width < 120)) {
         faults.push(`picture ${rect(art).width}x${rect(art).height}`);
     }
@@ -209,6 +219,81 @@ for (const [locale, theme] of [['de', 'light'], ['ru', 'dark'], ['uz', 'light'],
         expect(errors).toEqual([]);
     });
 }
+
+test(`SEC-15: the result tells how many watch, on the picture, and moves nothing${inSafari(true)}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const sign = page.locator('#ogResult [data-watchers]');
+    const places = () => page.evaluate(() => [...document.querySelectorAll('#ogResult :is(.game-result__window, .game-result__art, .game-result__title, .game-result__message, .game-result__score, .game-result__team-name, .game-result__fact, button)')].map((node) => {
+        const { left, top, width, height } = node.getBoundingClientRect();
+
+        return [left, top, width, height].map(Math.round).join();
+    }));
+    const beside = () => page.evaluate(() => {
+        const [own, picture] = ['[data-watchers]', '.game-result__art'].map((name) => document.querySelector(`#ogResult ${name}`).getBoundingClientRect());
+        const off = Math.round(own.left - picture.left - (picture.right - own.right));
+
+        return Math.abs(off) < 2 ? 'middle' : off > 0 ? 'right' : 'left';
+    });
+    const watched = (spectatorCount) => page.evaluate((count) => window.stage.after({ spectatorCount: count }), spectatorCount);
+
+    for (const [side, winner, theme] of [['host', 'host', 'light'], ['guest', 'host', 'dark'], ['host', 'guest', 'light'], ['guest', 'draw', 'light']]) {
+        const errors = await openMatch(page, { side, theme });
+
+        await end(page, { winner, reason: winner === 'draw' ? 'time' : 'rope' }, winner === 'draw' ? [3, 3] : [4, 2]);
+        await opened(page);
+
+        for (const size of [...SIZES, '1920x1064']) {
+            await sized(page, size);
+            await watched(0);
+            await settled(page);
+            await expect(sign).toBeHidden();
+            const alone = await places();
+
+            for (const count of [1, 120]) {
+                await watched(count);
+                await expect(sign, `${size} ${winner}`).toBeVisible();
+                await expect(sign).toHaveText(count > 99 ? '99+' : String(count));
+                await expect(sign).toHaveAttribute('aria-label', `${count} kishi tomosha qilmoqda`);
+                expect.soft(await layout(page, false), `${size} ${winner} ${count}`).toEqual([]);
+                expect.soft(await places(), `${size} ${winner} ${count}: nothing moves`).toEqual(alone);
+                expect.soft(await beside(), `${size} ${winner} ${count}: away from the children who jump`).toBe({ host: 'right', guest: 'left', draw: 'middle' }[winner]);
+            }
+        }
+
+        await expect(result(page).getByRole('img', { name: '120 kishi tomosha qilmoqda' })).toBeVisible();
+        expect(errors).toEqual([]);
+    }
+
+    await openMatch(page, { side: 'spectator' });
+    await end(page, { winner: 'host', over: { spectatorCount: 3 } });
+    await opened(page);
+    await expect(sign).toBeHidden();
+});
+
+test('SEC-15: the sign goes with the picture and never lies on the words', async ({ page }) => {
+    const sign = page.locator('#ogResult [data-watchers]');
+
+    for (const scale of [1, 2]) {
+        await openMatch(page, { scale, locale: 'de', names: LONG_NAMES, side: 'guest' });
+        await end(page, { winner: 'host', reason: 'rope', mistakes: MISTAKES, over: { visibility: 'public', spectatorCount: 12 } }, [12, 6]);
+        await opened(page);
+
+        for (const open of [false, true]) {
+            await page.locator('[data-mistakes]').evaluate((node, value) => {
+                node.open = value;
+            }, open);
+
+            for (const size of SIZES) {
+                await sized(page, size);
+                await settled(page);
+                const place = `${size}, ${scale}${open ? ', mistakes open' : ''}`;
+
+                expect.soft(await sign.isVisible(), place).toBe(await page.locator('#ogResult .game-result__art').isVisible());
+                expect.soft((await layout(page)).filter((fault) => fault.includes('viewers')), place).toEqual([]);
+            }
+        }
+    }
+});
 
 test('U-40: usual names stand in the window without a scroll', async ({ page }) => {
     await openMatch(page, { side: 'guest' });

@@ -340,6 +340,31 @@ test("the broadcast can send what it likes and is not counted, and its loss free
   assert.equal(game.exited, null);
 });
 
+test("SEC-15: both players are told of every viewer who comes and goes, and the broadcast is none of them", async (t) => {
+  const { game, host, guest, code } = await twoPeople(t);
+  const told = (client) => client.last("room:state").spectatorCount;
+  const both = (count, label) => until(() => told(host) === count && told(guest) === count, label);
+  await host.ask("room:start");
+  const live = await game.onAir(code);
+  const seen = host.of("room:state").length;
+  await answer(host, true);
+  await until(() => host.of("room:state").length > seen, "a state after the broadcast came");
+  assert.deepEqual([told(host), told(guest)], [0, 0]);
+
+  const { token } = await host.ask("room:watch:create");
+  const viewers = [await game.player({ gid: "viewer-1" }), await game.player({ gid: "viewer-2" })];
+  for (const [index, viewer] of viewers.entries()) {
+    assert.equal((await viewer.ask("room:watch:join", { token })).ok, true);
+    await both(index + 1, "viewer " + (index + 1));
+  }
+  await viewers[0].ask("room:leave");
+  await both(1, "one viewer left");
+  viewers[1].disconnect();
+  await both(0, "the last viewer gone");
+  assert.equal(live.connected, true);
+  assert.equal(live.of("room:state").some((state) => "spectatorCount" in state), false);
+});
+
 test("the test server reaches its own stand-in and nothing else", async (t) => {
   const { game } = await twoPeople(t);
   const seen = await game.seen();
