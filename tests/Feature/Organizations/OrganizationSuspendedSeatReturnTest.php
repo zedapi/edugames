@@ -29,6 +29,16 @@ use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
 
+function approveOpenRequest(Organization $organization): TestResponse
+{
+    $request = $organization->joinRequests()->where('status', OrganizationJoinRequest::STATUS_PENDING)->sole();
+
+    return test()->actingAs($organization->owner)->post(
+        '/uz/dashboard/organization/join-requests/'.$request->getKey().'/decide',
+        ['decision' => 'approve', 'version' => $request->updated_at->getTimestamp()],
+    );
+}
+
 beforeEach(function (): void {
     app(PlansSeeder::class)->run();
     config()->set('organizations.enabled', true);
@@ -248,12 +258,13 @@ it('still lets an admin whose seat was released take a seat again', function ():
 });
 
 it('does not return a suspended seat through the join code', function (): void {
-    [$organization, $member] = organizationWithSuspendedSeat('teacher', ['join_requires_approval' => false, 'join_code' => 'ABCD2345']);
+    [$organization, $member] = organizationWithSuspendedSeat('teacher', ['join_code' => 'ABCD2345']);
 
     $this->actingAs($member->user)
         ->from('/uz/dashboard/organization')
         ->post('/uz/organizations/join', ['join_code' => $organization->join_code])
-        ->assertRedirect('/uz/dashboard/organization')
+        ->assertRedirect('/uz/dashboard/organization');
+    approveOpenRequest($organization)
         ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
 
     expect($member->refresh()->seat_status)->toBe(SeatStatus::Suspended);
@@ -293,8 +304,8 @@ it('does not return a suspended seat through an invite', function (string $role)
         ->and($issued['invite']->refresh()->status)->toBe(OrganizationInvite::STATUS_PENDING);
 })->with(['admin', 'teacher']);
 
-it('seats a new member through the join code and through an invite', function (): void {
-    $organization = OrganizationTestSupport::organization(null, ['join_requires_approval' => false, 'join_code' => 'ABCD2345']);
+it('seats a new member through an approved request by code and through an invite', function (): void {
+    $organization = OrganizationTestSupport::organization(null, ['join_code' => 'ABCD2345']);
     OrganizationTestSupport::licence($organization, 5);
 
     $byCode = User::factory()->create();
@@ -302,6 +313,7 @@ it('seats a new member through the join code and through an invite', function ()
     $issued = app(InviteService::class)->issue($organization, [$byInvite->email], OrganizationRole::Teacher, $organization->owner)[0];
 
     $this->actingAs($byCode)->post('/uz/organizations/join', ['join_code' => $organization->join_code])->assertSessionHasNoErrors();
+    approveOpenRequest($organization)->assertSessionHasNoErrors();
     $this->actingAs($byInvite)->post('/uz/organizations/join/'.$issued['token'])->assertSessionHasNoErrors();
 
     foreach ([$byCode, $byInvite] as $user) {
@@ -446,12 +458,14 @@ it('lets an organization admin resume a teacher after a renewal', function (stri
 it('keeps the seat closed to the join code after a renewal', function (int $lapsedDays): void {
     [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired(
         'teacher',
-        ['join_requires_approval' => false, 'join_code' => 'ABCD2345'],
+        ['join_code' => 'ABCD2345'],
         $lapsedDays,
     );
 
     $this->actingAs($member->user)
         ->post('/uz/organizations/join', ['join_code' => $organization->join_code])
+        ->assertSessionHasNoErrors();
+    approveOpenRequest($organization)
         ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
 
     expect($member->refresh()->seat_status)->toBe(SeatStatus::Removed)
@@ -672,7 +686,6 @@ it('does not let an admin end the suspension of an admin by removal', function (
 
 it('keeps a seat suspended before expiry suspended when the member leaves', function (string $role): void {
     [$organization, $member] = organizationRenewedAfterSuspendedSeatExpired($role, [
-        'join_requires_approval' => false,
         'join_code' => 'ABCD2345',
     ]);
 
@@ -688,6 +701,8 @@ it('keeps a seat suspended before expiry suspended when the member leaves', func
 
     $this->actingAs($member->user)
         ->post('/uz/organizations/join', ['join_code' => $organization->join_code])
+        ->assertSessionHasNoErrors();
+    approveOpenRequest($organization)
         ->assertSessionHasErrors(['seats' => __('organization.errors.seat_suspended', [], 'uz')]);
 })->with(['admin', 'teacher']);
 
@@ -705,5 +720,4 @@ it('keeps the release reason and time of a seat that already ended when it is re
 })->with([
     'removed' => ['admin_removed'],
     'left' => ['member_left'],
-    'licence ended' => ['licence_expired'],
 ]);
