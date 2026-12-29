@@ -19,6 +19,8 @@ return [
         'answer_true' => 'Richtig',
         'answer_false' => 'Falsch',
         'question_alt' => 'Frage',
+        'verdict_right' => 'Richtig beantwortet',
+        'verdict_wrong' => 'Falsch beantwortet',
         'check_failed' => 'Die Antwort konnte nicht geprüft werden. Versuchen Sie es erneut.',
         'check_stale' => 'Diese Seite ist veraltet. Lade sie neu.',
         'reload' => 'Neu laden',

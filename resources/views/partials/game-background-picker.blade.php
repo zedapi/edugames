@@ -36,7 +36,7 @@
             </div>
         @endforeach
         <x-game.settings-switch :label="__('game_background.motion')" tone="screen" icon="play" data-game-bg-motion-switch :checked="true" />
-        <span class="game-bg-motion-note" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
+        <span class="game-bg-motion-note" id="gameBgMotionNote" data-game-bg-motion-note hidden>{{ __('game_background.motion_system') }}</span>
     </div>
 </div>
 <script nonce="{{ $cspNonce }}">
@@ -89,8 +89,10 @@
 
             if (still) {
                 motionSwitch.setAttribute('aria-disabled', 'true');
+                motionSwitch.setAttribute('aria-describedby', motionNote.id);
             } else {
                 motionSwitch.removeAttribute('aria-disabled');
+                motionSwitch.removeAttribute('aria-describedby');
             }
 
             motionNote.hidden = !(scene && still);

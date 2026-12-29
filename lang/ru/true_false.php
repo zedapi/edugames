@@ -19,6 +19,8 @@ return [
         'answer_true' => 'Правда',
         'answer_false' => 'Ложь',
         'question_alt' => 'Вопрос',
+        'verdict_right' => 'Ответ верный',
+        'verdict_wrong' => 'Ответ неверный',
         'check_failed' => 'Не удалось проверить ответ. Повторите попытку.',
         'check_stale' => 'Страница устарела. Обновите её.',
         'reload' => 'Обновить',

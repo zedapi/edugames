@@ -19,6 +19,8 @@ return [
         'answer_true' => "To'g'ri",
         'answer_false' => "Noto'g'ri",
         'question_alt' => 'Savol',
+        'verdict_right' => 'Javobingiz to\'g\'ri',
+        'verdict_wrong' => 'Javobingiz xato',
         'check_failed' => "Javobni tekshirib bo'lmadi. Qayta urinib ko'ring.",
         'check_stale' => 'Sahifa eskirgan. Uni yangilang.',
         'reload' => 'Yangilash',

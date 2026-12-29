@@ -7,8 +7,7 @@
     The choice is global to the user (one key, every game) and lives in
     `edugames:game:background`. The identifier is validated against the config
     allowlist here and only ever set as a `data-game-bg` attribute value — it is
-    never interpolated into CSS, so an unknown value simply matches no rule and
-    falls back to plain. The curated CSS below is compiled from trusted config.
+    never interpolated into CSS; an unknown value opens the default ground. The curated CSS below is compiled from trusted config.
 
     Params:
       $scope  'page'    - standalone full-bleed game pages (own <html>); the

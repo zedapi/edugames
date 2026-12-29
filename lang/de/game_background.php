@@ -6,7 +6,7 @@ return [
         'general' => 'Allgemein',
         'national' => 'National',
     ],
-    'motion' => 'Bewegter Hintergrund',
+    'motion' => 'Bewegung',
     'motion_system' => 'Auf diesem Gerät ist Bewegung ausgeschaltet',
     'options' => [
         'plain' => 'Schlicht',

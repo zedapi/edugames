@@ -291,6 +291,28 @@ body {
     transition: none !important;
 }
 
+.tf-verdict {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    background: var(--tf-hit);
+    color: #fff;
+    translate: -50% 50%;
+    animation: tfPop 0.3s ease;
+}
+
+.tf-verdict svg {
+    width: 26px;
+    height: 26px;
+}
+
 .tf-under {
     position: absolute;
     left: 50%;
@@ -666,6 +688,18 @@ body {
         font-size: 16px;
     }
 
+    .tf-disc--score {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .tf-disc--score .tf-disc__icon {
+        display: block;
+        width: 14px;
+        height: 14px;
+    }
+
     .question-content-wrapper,
     .has-picture .question-content-wrapper {
         padding: 10px 16px;
@@ -792,6 +826,18 @@ body {
         font-size: 16px;
     }
 
+    .tf-disc--score {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .tf-disc--score .tf-disc__icon {
+        display: block;
+        width: 14px;
+        height: 14px;
+    }
+
     .question-content-wrapper,
     .has-picture .question-content-wrapper {
         padding: 10px 14px;
@@ -875,7 +921,7 @@ body {
     .question-card.swipe-right {
         --tf-swipe-x: 0%;
         --tf-swipe-rotate: 0deg;
-        --tf-flash-duration: 100ms;
+        --tf-flash-duration: 500ms;
         --tf-swipe-duration: 160ms;
     }
 

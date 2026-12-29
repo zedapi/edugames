@@ -19,6 +19,8 @@ return [
         'answer_true' => 'True',
         'answer_false' => 'False',
         'question_alt' => 'Question',
+        'verdict_right' => 'Your answer is right',
+        'verdict_wrong' => 'Your answer is wrong',
         'check_failed' => 'Could not check the answer. Try again.',
         'check_stale' => 'This page is out of date. Reload it.',
         'reload' => 'Reload',

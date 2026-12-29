@@ -302,6 +302,55 @@ test.describe('true or false: counting and cheering', () => {
         await expect.poll(checks).toBe(1);
     });
 
+    for (const [verdict, word] of [[true, "Javobingiz to'g'ri"], [false, 'Javobingiz xato']]) {
+        test(`the verdict ${verdict ? 'right' : 'wrong'} has a sign on the card and is said in words`, async ({ page }) => {
+            await open(page, round, { size: [1366, 768], verdicts: [verdict] });
+            await page.addStyleTag({ content: ':root, body { --tf-flash-duration: 3s !important; }' });
+            const status = page.locator('#answerVerdict');
+            await expect(status).toHaveText('');
+            await page.keyboard.press('ArrowRight');
+
+            await expect(status).toHaveText(word);
+            const sign = page.locator('#questionCard .tf-verdict');
+            await expect(sign).toBeVisible();
+            const drawn = await sign.locator('svg').innerHTML();
+            expect(drawn).toBe(await page.locator(verdict ? '#yesBtn svg' : '#noBtn svg').innerHTML());
+            await expect(page.locator('.tf-verdict')).toHaveCount(0, { timeout: 8000 });
+            await expect(status).toHaveText('');
+        });
+    }
+
+    test('the button pressed from the keyboard keeps the focus for the next statement', async ({ page }) => {
+        await open(page, round, { size: [1366, 768] });
+        await page.locator('body').press('Tab');
+        for (let step = 0; step < 12 && !await page.locator('#yesBtn').evaluate((node) => node === document.activeElement); step += 1) {
+            await page.keyboard.press('Tab');
+        }
+        await expect(page.locator('#yesBtn')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#currentRound')).toHaveText('2');
+        await expect(page.locator('#yesBtn')).toBeFocused();
+    });
+
+    test('a short statement stands on one line on a phone', async ({ page }) => {
+        const lines = () => page.locator('.question-content').evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        });
+        await open(page, statements(KINDS['a short statement']), { size: [390, 844] });
+        await settle(page);
+        expect(await lines()).toBe(1);
+        expect(await page.locator('.question-content').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    });
+
+    test('the score keeps its star on a low screen', async ({ page }) => {
+        await open(page, round, { size: [844, 390] });
+        await expect(page.locator('#scoreDisc .tf-disc__icon')).toBeVisible();
+        await expect(page.locator('#timeDisc .tf-disc__icon')).toBeHidden();
+    });
+
     test('a drag that goes more down than sideways is no answer, one sideways is', async ({ page }) => {
         const { requests } = await open(page, round, { size: [1366, 768] });
         const checks = () => requests.filter(({ path }) => path.endsWith('/check')).length;

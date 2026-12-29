@@ -56,6 +56,8 @@
                 answerFalse: @json(__('true_false.play.answer_false'), \App\Support\Json::SCRIPT),
                 questionAlt: @json(__('true_false.play.question_alt'), \App\Support\Json::SCRIPT),
                 imageUnavailable: @json(__('uploads.image_unavailable'), \App\Support\Json::SCRIPT),
+                verdictRight: @json(__('true_false.play.verdict_right'), \App\Support\Json::SCRIPT),
+                verdictWrong: @json(__('true_false.play.verdict_wrong'), \App\Support\Json::SCRIPT),
                 checkFailed: @json(__('true_false.play.check_failed'), \App\Support\Json::SCRIPT),
                 checkStale: @json(__('true_false.play.check_stale'), \App\Support\Json::SCRIPT),
                 roundOver: @json(__('true_false.play.round_over'), \App\Support\Json::SCRIPT),
@@ -114,6 +116,7 @@
                     <span class="answer-btn__word">{{ __('true_false.play.answer_false') }}</span>
                 </button>
                 <div class="game-wrapper" id="cardStack" aria-live="polite"></div>
+                <span class="sr-only" id="answerVerdict" role="status"></span>
                 <button class="answer-btn yes-btn" id="yesBtn" type="button" aria-label="{{ __('true_false.play.answer_true') }}">
                     <span class="answer-btn__disc"><x-menu.icon name="check" aria-hidden="true" /></span>
                     <span class="answer-btn__word">{{ __('true_false.play.answer_true') }}</span>

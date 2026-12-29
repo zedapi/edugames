@@ -332,3 +332,37 @@ for (const role of ['host', 'player']) {
         live.close();
     });
 }
+
+for (const role of ['host', 'player']) {
+    for (const size of [[390, 844], [667, 375], [740, 360], [844, 390], [932, 430]]) {
+        test(`${role} ${size.join('x')}: every ground and the motion switch can be pressed`, async ({ page }) => {
+            const live = await enter(page, role, 'meadow', { size });
+            await page.locator('[data-oq-settings]:visible').click();
+            await expect(page.locator(`#oqSettingsModal ${ROW}`)).toBeVisible();
+            const covered = await page.locator(`#oqSettingsModal ${ROW}`).evaluate((row) => [...row.querySelectorAll('.game-bg-swatch, .game-settings__row')].filter((node) => {
+                node.scrollIntoView({ block: 'center' });
+                const box = node.getBoundingClientRect();
+
+                return !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+            }).map((node) => node.dataset.gameBgValue ?? 'motion'));
+            expect(covered).toEqual([]);
+            live.close();
+        });
+    }
+}
+
+for (const size of [[1366, 768], [390, 844]]) {
+    test(`host ${size.join('x')}: the plate of the question is as high as the question`, async ({ page }) => {
+        const live = await enter(page, 'host', 'meadow', { size });
+        await advance(page, live, 'host', 'question');
+        const seen = await page.locator('#oqQuestionText').evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+
+            return { spare: node.getBoundingClientRect().height - range.getBoundingClientRect().height, plate: getComputedStyle(node).backgroundColor, font: parseFloat(getComputedStyle(node).fontSize) };
+        });
+        expect(seen.spare).toBeLessThan(seen.font * 1.6);
+        expect(seen.plate).toBe('rgb(255, 255, 255)');
+        live.close();
+    });
+}

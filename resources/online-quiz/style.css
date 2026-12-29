@@ -13342,6 +13342,15 @@ body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-r
   border-radius: 16px;
 }
 
+body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] #oqQuestionText {
+  align-self: center;
+  height: auto;
+}
+
+.online-quiz-app.is-room-active[data-room-scene] {
+  --oq-room-plate: var(--oq-white);
+}
+
 body.oq-live-room-active .online-quiz-app.is-room-active[data-room-scene][data-room-cover] #oqTimerCircleValue {
   color: var(--oq-room-plate-ink) !important;
 }
@@ -13415,6 +13424,12 @@ body .online-quiz-app .oq-settings-card .oq-room-ground .game-settings__tile {
 .oq-settings-card .oq-room-ground .game-bg-picker .game-bg-swatch__check {
   top: 4px;
   right: 4px;
+}
+
+.oq-settings-card .oq-room-ground .game-bg-picker .game-settings__row {
+  position: static;
+  grid-column: 1 / -1;
+  width: 100%;
 }
 
 body .online-quiz-app .oq-settings-card .oq-room-ground .game-bg-swatch__check {

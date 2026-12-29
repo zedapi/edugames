@@ -155,6 +155,8 @@
                     answerFalse: i18n.answerFalse || "False",
                     questionAlt: i18n.questionAlt || "Question",
                     imageUnavailable: i18n.imageUnavailable || "Image unavailable",
+                    verdictRight: i18n.verdictRight || "Your answer is right",
+                    verdictWrong: i18n.verdictWrong || "Your answer is wrong",
                     checkFailed: i18n.checkFailed || "Check failed. Try again.",
                     checkStale: i18n.checkStale || "This page is out of date. Reload it.",
                     roundOver: i18n.roundOver || "Round complete",
@@ -544,6 +546,18 @@
                 }
             }
 
+            showVerdict(card, isCorrect) {
+                const badge = document.createElement("span");
+                const icon = document.querySelector(isCorrect ? "#yesBtn svg" : "#noBtn svg");
+                const status = document.getElementById("answerVerdict");
+
+                badge.className = "tf-verdict";
+                badge.setAttribute("aria-hidden", "true");
+                if (icon) badge.append(icon.cloneNode(true));
+                card.append(badge);
+                if (status) status.textContent = isCorrect ? this.labels.verdictRight : this.labels.verdictWrong;
+            }
+
             handleSwipe(direction) {
                 this.handleAnswer(direction === "right");
             }
@@ -568,6 +582,9 @@
                 if (totalRoundsEl) {
                     totalRoundsEl.textContent = total;
                 }
+
+                const verdict = document.getElementById("answerVerdict");
+                if (verdict) verdict.textContent = "";
 
                 this.renderCards();
             }
@@ -636,12 +653,29 @@
                 const minFontSize = window.innerWidth <= 480 ? 18 : window.innerWidth <= 768 ? 20 : 22;
                 let fontSize = Math.max(minFontSize, this.startFontSize(Number(card.dataset.length), false));
 
+                content.style.whiteSpace = "";
                 content.style.fontSize = `${fontSize}px`;
 
                 while (this.overflows(content) && fontSize > minFontSize) {
                     fontSize -= 1;
                     content.style.fontSize = `${fontSize}px`;
                 }
+
+                if (Number(card.dataset.length) < 22) {
+                    this.fitOneLine(content, fontSize, Math.max(minFontSize, Math.ceil(fontSize * 0.75)));
+                }
+            }
+
+            fitOneLine(content, startSize, minFontSize) {
+                content.style.whiteSpace = "nowrap";
+
+                for (let fontSize = startSize; fontSize >= minFontSize; fontSize -= 1) {
+                    content.style.fontSize = `${fontSize}px`;
+                    if (!this.overflows(content)) return;
+                }
+
+                content.style.whiteSpace = "";
+                content.style.fontSize = `${startSize}px`;
             }
 
             pictureBox(card, content, image) {
@@ -997,6 +1031,8 @@
 
                 this.clearCheckStatus();
 
+                const pressed = [yesBtn, noBtn].find((button) => button?.matches(":focus-visible"));
+
                 if (yesBtn) yesBtn.disabled = true;
                 if (noBtn) noBtn.disabled = true;
 
@@ -1064,6 +1100,7 @@
                 }
 
                 this.showStreak();
+                this.showVerdict(questionCard, isCorrect);
 
                 // One class set drives the whole exit: the tint runs on the card's
                 // overlay layer and the swipe on the card, both from CSS, so the
@@ -1098,6 +1135,7 @@
                     if (yesBtn) yesBtn.disabled = false;
                     if (noBtn) noBtn.disabled = false;
                     pendingBtn?.classList.remove("is-chosen");
+                    if (document.activeElement === document.body) pressed?.focus({ preventScroll: true });
 
                     this.loadQuestion();
                 };
