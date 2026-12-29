@@ -4,6 +4,7 @@ import { ROOT, read, viteTags } from './play-page.mjs';
 
 export const ORIGIN = 'https://online-tug-match.test';
 export const LOCALES = ['uz', 'ru', 'en', 'de', 'es'];
+export const inSafari = (chosen) => (chosen ? ' @turn' : '');
 
 const FIXTURE = JSON.parse(read('tests/browser/support/online-tug-match.fixture.json'));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };

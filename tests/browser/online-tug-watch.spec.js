@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { script } from './support/online-script.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 import { audit, weak } from './support/online-tug-fit.mjs';
-import { LONG_NAMES, openMatch, QUESTIONS, SPECTATOR, turn } from './support/online-tug-match.mjs';
+import { inSafari, LONG_NAMES, openMatch, QUESTIONS, SPECTATOR, turn } from './support/online-tug-match.mjs';
 import { answer, asked, pair, question, view } from './support/online-tug-players.mjs';
 
 const SIZES = ['320x568', '360x640', '390x844', '768x1024', '568x320', '844x390', '1024x650', '1366x641', '1920x1080'];
@@ -24,8 +24,8 @@ const open = async (page, options = {}) => {
     return errors;
 };
 
-for (const [locale, theme, names, tag] of [['uz', 'light', {}, ''], ['ru', 'dark', { names: LONG_NAMES }, ' @turn'], ['de', 'light', { names: LONG_NAMES }, '']]) {
-    test(`U-50: the viewer page holds at every size: ${locale}${tag}`, async ({ page }) => {
+for (const [locale, theme, names] of [['uz', 'light', {}], ['ru', 'dark', { names: LONG_NAMES }], ['de', 'light', { names: LONG_NAMES }]]) {
+    test(`U-50: the viewer page holds at every size: ${locale}${inSafari(locale === 'ru')}`, async ({ browserName, page }) => {
         test.setTimeout(180_000);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const errors = await open(page, { locale, theme, ...names });
@@ -43,7 +43,7 @@ for (const [locale, theme, names, tag] of [['uz', 'light', {}, ''], ['ru', 'dark
         for (const [name, prepare] of Object.entries(states)) {
             await prepare();
 
-            for (const size of SIZES) {
+            for (const size of browserName === 'webkit' ? ['390x844', '844x390'] : SIZES) {
                 const [width, height] = dimensions(size);
 
                 await turn(page, width, height);

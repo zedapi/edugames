@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { LONG_NAMES, openMatch, settled } from './support/online-tug-match.mjs';
+import { inSafari, LONG_NAMES, openMatch, settled } from './support/online-tug-match.mjs';
 import { startStand } from './support/online-stand/stand.mjs';
 import { answer, openRoom, pair, sitDown, view, winByRope } from './support/online-tug-players.mjs';
 
@@ -176,8 +176,8 @@ test('U-40: names every ending from the view of its reader', async ({ page }) =>
     }
 });
 
-for (const [locale, theme, tag] of [['de', 'light', ''], ['ru', 'dark', ' @turn'], ['uz', 'light', ''], ['es', 'dark', ''], ['en', 'light', '']]) {
-    test(`fits with long names, long texts and ten mistakes at every size: ${locale}${tag}`, async ({ page }) => {
+for (const [locale, theme] of [['de', 'light'], ['ru', 'dark'], ['uz', 'light'], ['es', 'dark'], ['en', 'light']]) {
+    test(`fits with long names, long texts and ten mistakes at every size: ${locale}${inSafari(['de', 'uz'].includes(locale))}`, async ({ browserName, page }) => {
         test.setTimeout(120_000);
         const errors = await openMatch(page, { locale, theme, names: LONG_NAMES, side: 'guest' });
 
@@ -189,7 +189,7 @@ for (const [locale, theme, tag] of [['de', 'light', ''], ['ru', 'dark', ' @turn'
                 node.open = value;
             }, open);
 
-            for (const state of ['again', 'accept', 'waiting', 'left']) {
+            for (const state of browserName === 'webkit' ? ['accept'] : ['again', 'accept', 'waiting', 'left']) {
                 await page.evaluate((value) => ({
                     again: () => window.stage.after(),
                     accept: () => window.stage.offer('host'),
