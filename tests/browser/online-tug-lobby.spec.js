@@ -535,3 +535,28 @@ test('removing the opponent asks nothing, frees the seat and tells him', async (
     await host.context.close();
     await guest.context.close();
 });
+
+test('REG-02: Enter held on "Send" does not start the match when the friend sits down', async ({ browser }) => {
+    const host = await openRoom(browser);
+    const main = host.page.locator('[data-lobby-main]');
+
+    await host.page.evaluate(() => {
+        navigator.share = undefined;
+        navigator.clipboard.writeText = async () => {};
+    });
+    await main.focus();
+    await host.page.keyboard.down('Enter');
+    const guest = await sitDown(browser, host.code);
+
+    await expect(main).toHaveAttribute('data-kind', 'start');
+    await expect(main).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(main).toBeFocused();
+    await host.page.keyboard.down('Enter');
+    await host.page.keyboard.down('Enter');
+    await host.page.waitForTimeout(1500);
+    await expect(host.page.locator('[data-view="lobby"]')).toBeVisible();
+    await expect(guest.page.locator('[data-view="match"]')).toBeHidden();
+    await host.page.keyboard.up('Enter');
+    await host.context.close();
+    await guest.context.close();
+});

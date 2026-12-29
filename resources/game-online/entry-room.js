@@ -9,6 +9,7 @@ import { createRouting } from "./routing.js";
 import { createSound } from "./room/sound.js";
 import { storageOf } from "./shared.js";
 import { createAnnouncer, createQuestionDialog, createRoomApp } from "./room/view.js";
+import { bindHoldGuard } from "../js/lib/hold-guard.js";
 import { bindPressFeedback } from "../js/lib/press-feedback.js";
 
 const modules = import.meta.glob(["./lobby/join.js", "./lobby/invite.js", "./room/match.js", "./room/result.js"], { eager: true });
@@ -67,6 +68,7 @@ function start(routing, air) {
 }
 
 if (root) {
+    bindHoldGuard(document);
     const routing = createRouting({ config, history: window.history, location: window.location, storage: storageOf("sessionStorage") });
 
     if (order && routing.screen === "watch") {

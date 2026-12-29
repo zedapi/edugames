@@ -301,11 +301,6 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
             }
         });
     });
-    answers.box.addEventListener("keydown", (event) => {
-        if (event.repeat && ["Enter", " "].includes(event.key)) {
-            event.preventDefault();
-        }
-    });
     notice.action.addEventListener("click", runNotice);
     part("leave").addEventListener("click", () => actions.leave());
     page.addEventListener("keydown", pressKey);
