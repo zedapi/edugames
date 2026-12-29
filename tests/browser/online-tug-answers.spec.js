@@ -180,6 +180,34 @@ test('U-25: signs of comparison stand in their order', async ({ page }) => {
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
 });
 
+test('U-24: the bar runs as long as the wait the server gives, two seconds or five', async ({ page }) => {
+    await openMatch(page);
+
+    for (const wait of [2000, 5000]) {
+        await ask(page, QUESTIONS.plain);
+        const course = await page.evaluate(async (ms) => {
+            const bar = document.querySelector('[data-wait]');
+            const share = () => (bar.firstElementChild.getBoundingClientRect().right - bar.getBoundingClientRect().left) / bar.getBoundingClientRect().width;
+            const seen = [];
+            const from = performance.now();
+
+            window.stage.choose(0);
+            window.stage.answer(0, 1, ms);
+
+            while (performance.now() - from < ms - 100) {
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+                seen.push(Math.abs(share() - (1 - (performance.now() - from) / ms)));
+            }
+
+            return { shown: bar.checkVisibility(), off: Math.max(...seen), looks: seen.length };
+        }, wait);
+
+        expect(course.shown).toBe(true);
+        expect(course.looks).toBeGreaterThan(10);
+        expect(course.off, `${wait} ms`).toBeLessThan(0.1);
+    }
+});
+
 test('no answer can be pressed while waiting, in a pause, at a countdown and at the end', async ({ page }) => {
     await openMatch(page);
     const states = {

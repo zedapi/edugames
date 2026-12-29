@@ -577,6 +577,12 @@ test('U-23: the card stays in the window at every size and in every language', a
                     list.push(`card ${JSON.stringify(box)}`);
                 }
 
+                panel.querySelectorAll('#ogLanguages .og-choice').forEach((node) => {
+                    if (node.getBoundingClientRect().height < 44) {
+                        list.push(`low: ${node.textContent} ${node.getBoundingClientRect().height}`);
+                    }
+                });
+
                 for (const node of panel.querySelectorAll('.game-settings__label, .og-choice, .view-label')) {
                     if (node.checkVisibility() && (node.scrollWidth > node.clientWidth + 1 || parseFloat(getComputedStyle(node).fontSize) < 16)) {
                         list.push(`cut or small: ${node.textContent}`);

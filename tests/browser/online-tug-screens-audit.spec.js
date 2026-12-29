@@ -148,13 +148,16 @@ test('UI-04: a lost connection is told above the start button', async ({ browser
 
 test('UI-06, UI-07: the guest reads the last two minutes, a seated friend replaces the code', async ({ browser }) => {
     test.setTimeout(150_000);
-    const short = await startStand({ env: { GAME_ONLINE_ROOM_WAIT_TIMEOUT_SECONDS: '110' } });
+    const short = await startStand({ env: { GAME_ONLINE_ROOM_WAIT_TIMEOUT_SECONDS: '140' } });
     const host = await openRoom(browser, { server: short });
     await expect(host.page.locator('[data-lobby-codes]')).toBeVisible();
-    await expect(host.page.locator('[data-lobby-time]')).toContainText('Kod yana 1:');
+    await expect(host.page.locator('[data-lobby-time]')).toContainText('Kod yana 2:');
     const guest = await sitDown(browser, host.code, { server: short });
+    const left = guest.page.locator('[data-lobby-time]');
 
-    await expect(guest.page.locator('[data-lobby-time]')).toContainText("O'yin yana 1:");
+    await expect(left).toBeHidden();
+    await expect(left).toHaveText(/^O'yin yana (2:00|1:59) /, { timeout: 30_000 });
+    await expect(left).toHaveText(/^O'yin yana 1:5/);
     await expect(host.page.locator('[data-lobby-codes]')).toBeHidden();
     await expect(host.page.locator('[data-lobby-title]')).toHaveText('Raqib tayyor');
     await expect(host.page.locator('[data-lobby-time]')).toContainText("O'yin yana 1:");
