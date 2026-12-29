@@ -555,9 +555,13 @@ test('the rendered page of the server opens, plays and leaves by its home button
     await settings(page);
     for (const row of ['[data-sound]', '[data-fullscreen]', '[data-groups]', '[data-restart]']) await expect(page.locator(row)).toBeVisible();
     await page.locator('[data-sound]').click();
-    await expect(page.locator('[data-sound]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-sound]')).toHaveAttribute('aria-checked', 'false');
     await page.keyboard.press('Escape');
     await start(page);
     await expect(top(page)).toBeVisible();
     await expect(page.locator('.game-play-topbar__pill:visible')).toHaveCount(3);
+
+    const home = new URL(await page.locator('.grouping-game').getAttribute('data-home-url'), page.url()).pathname;
+
+    await Promise.all([page.waitForRequest((request) => request.isNavigationRequest() && new URL(request.url()).pathname === home), page.locator('[data-home]').click()]);
 });
