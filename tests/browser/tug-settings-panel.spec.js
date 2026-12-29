@@ -538,7 +538,7 @@ test.describe('the settings card on a phone', () => {
         });
     }
 
-    for (const [width, height, locale] of [[844, 390, 'uz'], [844, 390, 'ru'], [844, 390, 'en'], [667, 375, 'ru'], [667, 375, 'en'], [667, 375, 'es']]) {
+    for (const [width, height, locale] of [[844, 390, 'uz'], [844, 390, 'ru'], [844, 390, 'en']]) {
         test(`shows both rows of the general tiles whole in the sideways card at ${width}x${height}, in ${locale}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             await start(page);
@@ -766,6 +766,18 @@ test.describe('the settings card on a phone', () => {
         await expect.poll(async () => [await fill(page.locator('.game-bg-tabs')), await fill(tab(page, 'general'))])
             .toEqual(['rgb(16, 24, 40)', 'rgb(52, 64, 84)']);
     });
+
+    for (const locale of ['ru', 'en', 'es']) {
+        test(`needs no scrolling for the general tiles at 667x375 in true or false, in ${locale}`, async ({ page }) => {
+            await page.setViewportSize({ width: 667, height: 375 });
+            await openGame(page, { game: 'true-false', locale, size: [667, 375] });
+            await page.locator('#viewSettingsBtn').tap();
+            await page.locator(ROW).tap();
+            await lifted(page);
+
+            expect(await page.locator('.game-bg-lists').evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+        });
+    }
 
     test('changes the tabs in a browser that does not know inert', async ({ page }) => {
         await page.addInitScript(() => { delete HTMLElement.prototype.inert; });
