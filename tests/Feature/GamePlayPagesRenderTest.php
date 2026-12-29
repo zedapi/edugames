@@ -47,6 +47,43 @@ function gamePlayPageDocument(string $html): string
     return str_replace([$origin, str_replace('/', '\/', $origin)], ['/', '\/'], $html);
 }
 
+function gamePlayPageClusters(DOMDocument $document): int
+{
+    $cluster = 'contains(concat(" ", normalize-space(@class), " "), " view-controls ")';
+
+    return (new DOMXPath($document))->query('//*[@data-part="bar"] | //*['.$cluster.'][not(ancestor-or-self::*[@data-part="bar"])]')->length;
+}
+
+it('renders the online tug pages without a second set of view controls', function (): void {
+    $owner = User::factory()->create(['name' => 'Harness Teacher']);
+    $paths = [
+        'games/online' => [null, 0],
+        'games/online/new' => [$owner, 0],
+        'games/online/123456' => [null, 1],
+        'games/online/invite/harnessinvite' => [null, 1],
+    ];
+
+    foreach ($paths as $path => [$user, $clusters]) {
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+
+        if ($user !== null) {
+            $this->actingAs($user);
+        }
+
+        $response = $this->get('/uz/'.$path);
+
+        expect($response->status())->toBe(200, $path);
+
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML((string) $response->getContent());
+        libxml_clear_errors();
+
+        expect(gamePlayPageClusters($document))->toBe($clusters, $path);
+    }
+});
+
 it('renders every game play page', function (): void {
     $owner = User::factory()->create(['name' => 'Harness Teacher']);
     $directory = (string) getenv('GAME_PAGES_OUT');
@@ -78,7 +115,7 @@ it('renders every game play page', function (): void {
             'flags' => ['games/flags', 1],
             'mental-arithmetic' => ['games/mental-arithmetic', 1],
             'speed-reading' => ['games/speed-reading/'.$passage, 0],
-            'online' => ['games/online', 1],
+            'online' => ['games/online/watch', 1],
             'online-quiz' => ['games/online-quiz/live?room=123456', 1],
         ];
 
@@ -96,8 +133,7 @@ it('renders every game play page', function (): void {
             $document->loadHTML($html);
             libxml_clear_errors();
 
-            expect((new DOMXPath($document))->query('//*[contains(concat(" ", normalize-space(@class), " "), " view-controls ")]')->length)
-                ->toBe($clusters, $game.' '.$locale);
+            expect(gamePlayPageClusters($document))->toBe($clusters, $game.' '.$locale);
 
             if ($directory !== '') {
                 expect(file_put_contents($directory.'/'.$game.'.'.$locale.'.html', gamePlayPageDocument($html)))->toBeGreaterThan(0);

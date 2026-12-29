@@ -38,7 +38,7 @@ test("each server reports its own result bookkeeping to the drain", () => {
 
   assert.match(
     source("online-game-server.cjs"),
-    /liveRoomCount\(rooms, function \(room\) \{\s*return room\.resultPersisted === true \|\| buildFinishedMatchSnapshot\(room\) === null;\s*\}\)/,
+    /liveRoomCount\(roomsThatHoldARelease\(\), function \(room\) \{\s*return !hasUnsavedMatch\(room\.code\);\s*\}\)/,
   );
   assert.match(
     source("online-quiz-server.cjs"),

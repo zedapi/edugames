@@ -912,6 +912,8 @@ check "unfit target: it is not written under the failed release" test -z "$(grep
 refused "unfit target: the artifact of a release staging found unhealthy" "release $STAGE_HELD of release-$SHORT_E.tar.gz failed or was rolled back in $PV_BASE/release.log; nothing was deployed" deploy --artifact="$ART_GOOD"
 
 check "config: production requires the staging release log" grep -qx 'REQUIRE_RELEASED_IN="/www/wwwroot/lara-edugames/release.log"' deploy/release/edugames.uz.conf
+check "config: production restarts the online room server before the queue" grep -q '^UNITS="edugames-game-online.service ' deploy/release/edugames.uz.conf
+check "config: staging restarts the online room server before the queue" grep -q '^UNITS="lara-edugames-game-online.service ' deploy/release/lara.edugames.uz.conf
 
 put() {
     mkdir -p "$(dirname "$REMOTE/$1")"

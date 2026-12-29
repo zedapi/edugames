@@ -7,7 +7,6 @@ const { resolveWinner } = require("../lib/winner.cjs");
 const LIMIT_SEC = 60;
 const ROPE_LIMIT = 300;
 const ROPE_STEP = 50;
-const WRONG_STEP = ROPE_STEP / 3;
 const FEEDBACK_MS = 1000;
 const OPTIONS = 4;
 const DEAL_ATTEMPTS = 12;
@@ -81,7 +80,15 @@ function createDemoMatch(options) {
   function createSide(key, direction) {
     const side = {
       alias: { key, n: between(10, 99) },
-      bot: buildBotConfig({ difficulty: "medium" }),
+      bot: buildBotConfig({
+        difficulty: "medium",
+        minDelayMs: 1400,
+        maxDelayMs: 3000,
+        accuracy: 0.75,
+        jitterMs: 650,
+        hesitationChance: 0.2,
+        streakRecovery: 0.06,
+      }),
       direction,
       score: 0,
       wrongStreak: 0,
@@ -111,7 +118,7 @@ function createDemoMatch(options) {
     side.question.picked = answer.optionIndex;
     side.nextAt = at + FEEDBACK_MS;
     if (answer.isCorrect) side.score += 1;
-    position += side.direction * (answer.isCorrect ? ROPE_STEP : -WRONG_STEP);
+    if (answer.isCorrect) position += side.direction * ROPE_STEP;
     position = Math.max(-ROPE_LIMIT, Math.min(ROPE_LIMIT, position));
     if (Math.abs(position) >= ROPE_LIMIT) finish("rope", at);
   }

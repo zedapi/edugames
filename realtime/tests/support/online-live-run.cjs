@@ -146,21 +146,22 @@ async function startGame(t, options = {}) {
     }
     await new Promise((resolve) => app.close(resolve));
     fs.rmSync(folder, { recursive: true, force: true });
-    if (!alive) throw new Error("the game server stopped: " + game.log);
-    if (seen.refused.length || seen.drivers) throw new Error("a real driver or address was used");
+    if (!alive && !game.stopping) throw new Error("the game server stopped: " + game.log);
+    if (seen && (seen.refused.length || seen.drivers)) throw new Error("a real driver or address was used");
     for (const code of game.codes) if (game.log.includes(code)) throw new Error("the log holds the code of a room");
   });
 
-  function open(namespace, auth) {
+  function open(namespace, auth, transports = ["websocket"]) {
     const client = openClient("http://127.0.0.1:" + port + namespace, {
-      auth,
-      transports: ["websocket"],
+      auth: { proto: 2, ...auth },
+      transports,
       reconnection: false,
       forceNew: true,
       timeout: 5000,
       extraHeaders: { origin: "http://127.0.0.1:" + appPort },
     });
     clients.push(client);
+    client.on("room:alive", (answer) => answer());
     client.events = [];
     client.frames = [];
     client.onAny((name, payload) => client.events.push([name, payload]));
@@ -207,8 +208,9 @@ async function startGame(t, options = {}) {
       return { status: reply.status, signed, text: reply.text, body: signed ? JSON.parse(reply.text) : null };
     },
     raw: (requestOptions, body) => rawRequest(port, requestOptions, body),
-    async player(claims) {
-      const client = open("/", { token: mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims }) });
+    async player(claims, roomCode, transports) {
+      const token = mintToken({ sid: hmac("session-" + (claims.session || 1)), ...claims });
+      const client = open("/", roomCode ? { token, roomCode } : { token }, transports);
       if ((await client.settled) !== "connected") throw new Error("a player was refused");
       return client;
     },
@@ -249,15 +251,15 @@ async function startGame(t, options = {}) {
 
 function hasNewQuestion(player) {
   const question = player.last("game:question");
-  return Boolean(question) && !question.exhausted && question.seq !== player.answered;
+  return Boolean(question) && !question.exhausted && question.matchId + ":" + question.seq !== player.answered;
 }
 
 async function answer(player, right) {
   await until(() => hasNewQuestion(player), "a question");
-  const { seq, options } = player.last("game:question");
+  const { matchId, seq, options } = player.last("game:question");
   const optionIndex = options.findIndex((option) => option.startsWith("right") === right);
-  player.answered = seq;
-  const reply = await player.ask("game:answer", { seq, optionIndex });
+  player.answered = matchId + ":" + seq;
+  const reply = await player.ask("game:answer", { matchId, seq, optionIndex });
   if (!reply.ok) throw new Error("answer refused: " + reply.error);
 }
 
@@ -270,11 +272,11 @@ async function win(player) {
   }
 }
 
-const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt"];
+const TIMES = ["waitDeadlineAt", "waitRemainingSec", "remainingSec", "finishedAt", "joinedAt", "serverNow", "startsAt", "endsAt", "nextAt", "pausedUntil", "matchId", "expiresAt", "rematchUntil"];
 
 function transcript(client) {
   return client.events
-    .filter(([name]) => name !== "session:ready" && name !== "game:tick")
+    .filter(([name]) => !["session:ready", "game:tick"].includes(name))
     .map((event) => JSON.parse(JSON.stringify(event, (key, value) => (TIMES.includes(key) ? 0 : value))));
 }
 
@@ -291,9 +293,11 @@ async function watchedMatch(game, putOnAir) {
   if (!joined.ok) throw new Error("watching refused: " + joined.error);
   await answer(guest, true);
   await answer(guest, false);
+  await until(() => hasNewQuestion(guest), "the next question of the guest");
   await answer(host, false);
   await win(host);
-  await host.ask("room:rematch");
+  await host.ask("room:rematch:offer");
+  await guest.ask("room:rematch:accept");
   await answer(host, true);
   await guest.ask("room:leave");
   await until(() => viewer.of("game:ended").length === 2, "the second end");

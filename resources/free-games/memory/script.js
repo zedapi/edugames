@@ -4,7 +4,7 @@ import { bindPressFeedback } from '../../js/lib/press-feedback.js';
 import { normalizePlayerName, readSharedPlayerName as readStoredPlayerName, persistSharedPlayerName as persistPlayerName } from '../shared/player-name';
 import { createRoundProgressReporter } from '../shared/round-progress';
 import { createPlayTokenStore, usernameRefusal } from '../shared/play-token';
-import { sendFreeGameRequest, withTimeout } from '../shared/round-request';
+import { sendFreeGameRequest } from '../shared/round-request';
 import { playClip } from '../shared/sound';
 import { GAME_TIME_SECONDS, PREP_TIME_SECONDS, buildSequence } from './core';
 import { startMultiplayerSession } from './multiplayer';
@@ -12,6 +12,7 @@ import { createSetupSteps } from '../../js/lib/setup-steps';
 import { initBoardsSetup } from '../shared/boards-setup';
 import { createStageLine, focusIfFree, noticeAside } from '../shared/stage.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
+import { containsBadWord, loadBadWords } from '../../js/lib/bad-words.js';
 
 let level = 1;
 let mpSettings = null;
@@ -91,10 +92,8 @@ let roundStart = null;
 let pendingAutoStart = false;
 let serverBest = null;
 const BAD_WORDS_ENDPOINT = String(FREE_GAME_CONFIG.badWordsUrl || '/api/free-games/bad-words');
-const BAD_WORDS_WAIT_MS = 8000;
 const ASSET_BASE = String(FREE_GAME_CONFIG.assetBase || '');
 let badWordsList = null;
-let badWordsLoading = null;
 let playerNameValue = '';
 const soundPath = (file) => ASSET_BASE ? `${ASSET_BASE}/sound/${file}` : `sound/${file}`;
 
@@ -310,86 +309,18 @@ function playWrongSequence() {
     setTimeout(playOver, 1800);
 }
 
-function normalizeForFilter(value) {
-    const raw = String(value || '').toLowerCase();
-    const spaced = raw.replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
-    if (!spaced) {
-        return {
-            spaced: '',
-            compact: '',
-            tokens: []
-        };
-    }
-    return {
-        spaced,
-        compact: spaced.replace(/ /g, ''),
-        tokens: spaced.split(' ')
-    };
-}
+function ensureBadWords() {
+    return loadBadWords(BAD_WORDS_ENDPOINT).then((entries) => {
+        badWordsList = entries;
 
-function extractBadWords(payload) {
-    if (!Array.isArray(payload)) return [];
-    return payload
-        .map((item) => {
-            if (item && typeof item === 'object') return String(item.word || '');
-            return String(item || '');
-        })
-        .map((word) => word.trim())
-        .filter((word) => word !== '');
-}
-
-function loadBadWords() {
-    if (Array.isArray(badWordsList)) {
-        return Promise.resolve(badWordsList);
-    }
-    if (badWordsLoading) {
-        return badWordsLoading;
-    }
-    const deadline = withTimeout(BAD_WORDS_WAIT_MS);
-    badWordsLoading = fetch(BAD_WORDS_ENDPOINT, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        signal: deadline.signal
-    })
-        .then((res) => res.ok ? res.json() : null)
-        .then((data) => {
-            badWordsList = extractBadWords(data);
-            return badWordsList;
-        })
-        .catch(() => {
-            badWordsList = [];
-            return badWordsList;
-        })
-        .finally(() => {
-            deadline.clear();
-            badWordsLoading = null;
-        });
-    return badWordsLoading;
-}
-
-function containsBadWord(name) {
-    if (!Array.isArray(badWordsList) || badWordsList.length === 0) return false;
-    const normalized = normalizeForFilter(name);
-    if (!normalized.compact) return false;
-
-    for (const word of badWordsList) {
-        const bad = normalizeForFilter(word);
-        if (!bad.compact) continue;
-        if (bad.compact.length <= 2) {
-            if (normalized.tokens.includes(bad.compact)) return true;
-            continue;
-        }
-        if (normalized.compact.includes(bad.compact)) return true;
-        if (bad.spaced && normalized.spaced.includes(bad.spaced)) return true;
-    }
-
-    return false;
+        return entries;
+    });
 }
 
 function isNameAllowed(name) {
     if (!name || !normalizePlayerName(name) || serverRefusedNames.has(name)) return false;
     if (!Array.isArray(badWordsList)) return true;
-    return !containsBadWord(name);
+    return !containsBadWord(name, badWordsList);
 }
 
 function setupSecurityMeasures() {
@@ -639,7 +570,7 @@ function openNameModal({ focusInput = true } = {}) {
 
     syncNameModalDraft();
     nameModalUi?.openModal();
-    loadBadWords().then(() => {
+    ensureBadWords().then(() => {
         updateNameState(draftPlayerName());
     });
 
@@ -1151,7 +1082,7 @@ async function startMultiplayer() {
     mpPending = selection;
     readyBtn?.setAttribute('aria-busy', 'true');
     try {
-        await loadBadWords();
+        await ensureBadWords();
         if (mpPending !== selection) return;
         const refused = mpSettings.refuseNames(
             selection,

@@ -36,7 +36,7 @@ it('keeps typed names out of session replay on the rendered page', function (str
     'memory' => ['/uz/games/memory', ['player-name', 'mp-name-1', 'mp-name-2']],
     'flags' => ['/uz/games/flags', ['player-name']],
     'mental arithmetic' => ['/uz/games/mental-arithmetic', ['player-name']],
-    'online game' => ['/uz/games/online', ['hostTeamInput', 'guestTeamInput']],
+    'online game' => ['/uz/games/online/627248', ['onlineJoinName', 'onlineJoinCode']],
     'quiz host' => ['/uz/games/online-quiz/live', ['oqHostName']],
     'quiz join' => ['/uz/games/online-quiz/room', ['oqPlayerName']],
 ]);
@@ -48,6 +48,8 @@ it('keeps typed names out of session replay in the play templates', function (st
         ->and(preg_match_all('/\sclass="([^"]*)"/', $tags[0][0], $class))->toBe(1)
         ->and(explode(' ', $class[1][0]))->toContain('ym-disable-keys');
 })->with([
+    'online tug name' => ['views/pages/games/online/create.blade.php', 'id="onlineSetupName"'],
+    'online tug join name' => ['views/pages/games/online/partials/join.blade.php', 'id="onlineJoinName"'],
     'class list name' => ['views/pages/games/baraban.blade.php', 'id="rosterNameInput"'],
     'class list pupils' => ['views/pages/games/baraban.blade.php', 'id="rosterStudentsInput"'],
     'odd one out' => ['views/pages/games/odd-one-out.blade.php', 'name="username"'],

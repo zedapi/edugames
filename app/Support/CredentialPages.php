@@ -10,7 +10,7 @@ final class CredentialPages
      * A single-use credential in the URL is also in the DOM of the page it opens, so no
      * third-party script runs there.
      */
-    private const CREDENTIAL_PARAMETERS = ['token', 'signature', 'code', 'hash', 'email'];
+    private const CREDENTIAL_PARAMETERS = ['token', 'signature', 'code', 'hash', 'email', 'watch'];
 
     /**
      * The code-based reset and verify screens type or print a credential without carrying one in

@@ -704,8 +704,25 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
     Route::get('/games/online', [OnlineGameController::class, 'show'])
         ->name('games.online');
 
+    Route::get('/games/online/new', [OnlineGameController::class, 'create'])
+        ->name('games.online.create');
+
     Route::get('/games/online/watch', [OnlineGameController::class, 'watch'])
         ->name('games.online.watch');
+
+    Route::get('/games/online/invite/{token}', [OnlineGameController::class, 'invite'])
+        ->where('token', '[A-Za-z0-9_-]{8,80}')
+        ->name('games.online.invite');
+
+    Route::get('/games/online/{code}', [OnlineGameController::class, 'room'])
+        ->where('code', '[0-9]{6}')
+        ->name('games.online.room');
+
+    Route::get('/game/online', function (string $locale) {
+        $query = (string) request()->getQueryString();
+
+        return redirect()->to(route('games.online', ['locale' => $locale], false).($query !== '' ? '?'.$query : ''), 301);
+    });
 
     Route::get('/games/online-quiz', [OnlineQuizController::class, 'index'])
         ->name('games.online-quiz.hub');

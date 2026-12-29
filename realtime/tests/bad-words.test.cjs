@@ -18,9 +18,15 @@ test("a listed word in a room name is refused and a clean name passes", () => {
   assert.equal(containsBadWord("Matematika 5-sinf", words), false);
 });
 
-test("a short word only matches as a whole token", () => {
+test("a word matches whole words only unless its entry says inside", () => {
   assert.equal(containsBadWord("am", ["Am"]), true);
   assert.equal(containsBadWord("Amaliyot", ["Am"]), false);
+  assert.equal(containsBadWord("Jamol", [{ word: "Mol" }]), false);
+  assert.equal(containsBadWord("Katta mol miyya bola", [{ word: "Mol miyya" }]), true);
+  assert.equal(containsBadWord("Katta mol miyyalar", [{ word: "Mol miyya" }]), false);
+  assert.equal(containsBadWord("Jamol", [{ word: "Mol", inside: true }]), true);
+  assert.equal(containsBadWord("J.a m o l", [{ word: "Mol", inside: true }]), true);
+  assert.equal(containsBadWord("Jamol", [{ word: "Mol", inside: "true" }]), false);
 });
 
 test("an unreadable list refuses nothing", () => {
@@ -34,4 +40,13 @@ test("the server filters names through the shared list and passes no path of its
   assert.doesNotMatch(server, /loadBadWords|bad_words\.json|DEFAULT_PATH/);
   assert.deepEqual(cachedBadWords(), loadBadWords(DEFAULT_PATH));
   assert.ok(cachedBadWords().length > 0);
+});
+
+const playerNames = require("../../tests/fixtures/player-names.json");
+
+test("the shared table of player names is judged the same way here as in PHP and the browser", () => {
+  const words = loadBadWords();
+
+  assert.deepEqual(playerNames.allowed.filter((name) => containsBadWord(name, words)), []);
+  assert.deepEqual(playerNames.refused.filter((name) => !containsBadWord(name, words)), []);
 });

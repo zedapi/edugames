@@ -1,5 +1,7 @@
 "use strict";
 
+const { refusal } = require("./online-match/codes.cjs");
+
 function createRoomReportHandler(dependencies) {
   return async function handleRoomReport(payload, ack) {
     var reply = typeof ack === "function" ? ack : function () {};
@@ -10,28 +12,19 @@ function createRoomReportHandler(dependencies) {
 
     var reporterUserId = dependencies.toInt(session.uid, 0, 0);
     if (!session.authenticated || reporterUserId <= 0) {
-      reply({
-        ok: false,
-        error: "Ochiq roomda shikoyat uchun tizimga kiring.",
-      });
+      reply(refusal("report_sign_in"));
       return;
     }
 
     var presence = dependencies.socketPresence.get(socket.id);
     if (!presence || presence.side === "spectator") {
-      reply({
-        ok: false,
-        error: "Shikoyat faqat o'yin xonasida beriladi.",
-      });
+      reply(refusal("report_not_in_room"));
       return;
     }
 
     var room = dependencies.rooms.get(presence.roomCode);
     if (!room || !dependencies.isRoomPublic(room)) {
-      reply({
-        ok: false,
-        error: "Shikoyat faqat ochiq roomda beriladi.",
-      });
+      reply(refusal("report_not_public"));
       return;
     }
 
@@ -39,7 +32,7 @@ function createRoomReportHandler(dependencies) {
       payload && payload.reason,
     );
     if (!reason) {
-      reply({ ok: false, error: "Shikoyat sababi noto'g'ri." });
+      reply(refusal("report_reason"));
       return;
     }
 
@@ -49,15 +42,12 @@ function createRoomReportHandler(dependencies) {
       ? dependencies.toInt(other.userId, 0, 0)
       : 0;
     if (reportedUserId <= 0) {
-      reply({
-        ok: false,
-        error: "Shikoyat qilinadigan o'yinchi yo'q.",
-      });
+      reply(refusal("report_nobody"));
       return;
     }
 
     if (reporterUserId === reportedUserId) {
-      reply({ ok: false, error: "O'zingizga shikoyat qilib bo'lmaydi." });
+      reply(refusal("report_self"));
       return;
     }
 
@@ -75,7 +65,7 @@ function createRoomReportHandler(dependencies) {
       reply({ ok: true });
     } catch (err) {
       dependencies.logServerError("room:report", err);
-      reply({ ok: false, error: "Shikoyatni saqlab bo'lmadi." });
+      reply(refusal("report_failed"));
     } finally {
       if (connection) connection.release();
     }

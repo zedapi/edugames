@@ -44,6 +44,8 @@ class ReturnableGamePath
         'materials.topic.create',
         'materials.presentation.create',
         'games.online',
+        'games.online.create',
+        'games.online.room',
         'games.online-quiz.live',
         'games.speed-reading.hub',
         'games.speed-reading.play',

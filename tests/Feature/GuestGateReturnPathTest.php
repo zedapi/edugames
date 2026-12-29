@@ -271,6 +271,8 @@ dataset('gate pages', [
     'math crossword builder' => ['/uz/materials/math-crossword/create'],
     'presentation builder' => ['/uz/materials/presentation/create'],
     'online game' => ['/uz/games/online'],
+    'online game setup' => ['/uz/games/online/new'],
+    'online game room' => ['/uz/games/online/627248'],
     'quiz' => ['/uz/games/online-quiz/live'],
     'reading catalogue' => ['/uz/games/speed-reading'],
     'reading passage' => ['/uz/games/speed-reading/0b0f5a52-3c1e-4f0c-9a55-0d6b7f3c2a11'],
@@ -316,6 +318,7 @@ it('keeps an older destination when another site or no known page asks', functio
     'a saved material' => ['same-origin', '/uz/materials/saved'],
     'the reading history' => ['same-origin', '/uz/games/speed-reading/history'],
     'a watched room' => ['same-origin', '/uz/games/online/watch'],
+    'a one-time invitation' => ['same-origin', '/uz/games/online/invite/abcdef123456'],
     'the blog index' => ['same-origin', '/uz/blog'],
 ]);
 
@@ -397,3 +400,26 @@ it('still refuses a crowded address at the Google gate', function () {
 
     $this->get('/uz/games/continue/google')->assertStatus(429);
 });
+
+it('brings a visitor back to the online address after signing in, keeping no token', function (string $address) {
+    $user = App\Models\User::factory()->create([
+        'password' => Illuminate\Support\Facades\Hash::make('secret123'),
+        'email_verified_at' => now(),
+    ]);
+
+    $gate = $address === '/uz/games/online/new'
+        ? (string) $this->get($address.'?opponent=bot')->assertStatus(302)->headers->get('Location')
+        : '/uz/games/continue/login?path='.urlencode($address);
+
+    expect(urldecode($gate))->toContain('/uz/games/continue/login?path='.$address)->not->toContain('opponent');
+
+    $this->get($gate)->assertRedirect('http://localhost/uz/login');
+
+    expect(session('url.intended'))->toBe('http://localhost'.$address);
+
+    $this->post('/uz/login', ['username' => $user->email, 'password' => 'secret123'])
+        ->assertRedirect('http://localhost'.$address);
+})->with([
+    'the setup' => ['/uz/games/online/new'],
+    'a room' => ['/uz/games/online/627248'],
+]);

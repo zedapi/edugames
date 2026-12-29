@@ -13,6 +13,7 @@ import { createAbacus } from './abacus.js';
 import { createAbacusScreen } from './abacus-screen.js';
 import { STAGES, isStageNumber, matchesLegacyDefaults, nextStage, readPassedStages, resumeStage, stageSettings } from './stages.js';
 import { armGuestGate, flushGuestGate, gateRefusalError, gateRefusedRound } from '../shared/guest-gate-rail.js';
+import { containsBadWord, loadBadWords } from '../../js/lib/bad-words.js';
 
 const FREE_GAME_CONFIG = window.__FREE_GAME_CONFIG__ || {};
 const LEADERBOARD_ENDPOINT = typeof LEADERBOARD_API !== 'undefined' && LEADERBOARD_API ? LEADERBOARD_API : String(FREE_GAME_CONFIG.leaderboardUrl || '');
@@ -466,7 +467,6 @@ let leaderboardModalUi = null;
 let playerNameValue = '';
 let pendingAutoStart = false;
 let badWordsList = null;
-let badWordsLoading = null;
 let analyticsPinged = false;
 
 function normalizeFormulaSet(value, all) {
@@ -2003,61 +2003,18 @@ function setPlayerName(name) {
     }
 }
 
-function normalizeForFilter(value) {
-    const raw = String(value || '').toLowerCase();
-    const spaced = raw.replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
-    if (!spaced) return { spaced: '', compact: '', tokens: [] };
-    return { spaced, compact: spaced.replace(/ /g, ''), tokens: spaced.split(' ') };
-}
+function ensureBadWords() {
+    return loadBadWords(BAD_WORDS_ENDPOINT).then((entries) => {
+        badWordsList = entries;
 
-function extractBadWords(payload) {
-    if (!Array.isArray(payload)) return [];
-    return payload
-        .map((item) => (item && typeof item === 'object' ? String(item.word || '') : String(item || '')))
-        .map((word) => word.trim())
-        .filter((word) => word !== '');
-}
-
-function loadBadWords() {
-    if (Array.isArray(badWordsList)) return Promise.resolve(badWordsList);
-    if (badWordsLoading) return badWordsLoading;
-    badWordsLoading = fetch(BAD_WORDS_ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-            badWordsList = extractBadWords(data);
-            return badWordsList;
-        })
-        .catch(() => {
-            badWordsList = [];
-            return badWordsList;
-        })
-        .finally(() => {
-            badWordsLoading = null;
-        });
-    return badWordsLoading;
-}
-
-function containsBadWord(name) {
-    if (!Array.isArray(badWordsList) || badWordsList.length === 0) return false;
-    const normalized = normalizeForFilter(name);
-    if (!normalized.compact) return false;
-    for (const word of badWordsList) {
-        const bad = normalizeForFilter(word);
-        if (!bad.compact) continue;
-        if (bad.compact.length <= 2) {
-            if (normalized.tokens.includes(bad.compact)) return true;
-            continue;
-        }
-        if (normalized.compact.includes(bad.compact)) return true;
-        if (bad.spaced && normalized.spaced.includes(bad.spaced)) return true;
-    }
-    return false;
+        return entries;
+    });
 }
 
 function isNameAllowed(name) {
     if (!name || !normalizePlayerName(name) || serverRefusedNames.has(name)) return false;
     if (!Array.isArray(badWordsList)) return true;
-    return !containsBadWord(name);
+    return !containsBadWord(name, badWordsList);
 }
 
 function showNameRequired() {
@@ -2116,7 +2073,7 @@ function openNameModal({ focusInput = true } = {}) {
     if (nameInput) nameInput.value = playerNameValue;
     clearNameHint();
     nameModalUi?.openModal();
-    loadBadWords().then(() => updateNameState(draftPlayerName()));
+    ensureBadWords().then(() => updateNameState(draftPlayerName()));
     if (focusInput) {
         window.setTimeout(() => {
             nameInput?.focus();

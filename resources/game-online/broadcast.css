@@ -1,92 +1,69 @@
-html[data-live-broadcast] {
+html[data-live-broadcast],
+html[data-live-broadcast] body {
   overflow: hidden;
-  background: #f5f7fc;
-}
-
-html[data-live-broadcast] body *:not(:has(#roomShell), #roomShell, #roomShell *),
-html[data-live-broadcast] :is(
-  .room-code-box,
-  .room-spectators,
-  .room-actions,
-  .leave-btn,
-  .view-controls,
-  .spectator-follow-controls,
-  .result-tag,
-  .waiting-note,
-  .spectator-feedback-row:has(.is-pending),
-  .game-result__choices
-) {
-  display: none !important;
+  background: var(--color-brand-25);
 }
 
 html[data-live-broadcast] body {
   height: 1064px;
   min-height: 0;
-  overflow: hidden;
-  background: #f5f7fc;
 }
 
-html[data-live-broadcast] body #roomShell {
+html[data-live-broadcast] body *:not(:has(#online-game), #online-game, #online-game *),
+html[data-live-broadcast] #online-game [data-result-detail],
+html[data-live-broadcast] [data-part='private'] {
+  display: none !important;
+}
+
+html[data-live-broadcast] #online-game {
   position: fixed;
   z-index: 1;
   top: 0;
   left: 0;
-  display: block;
   width: 1920px;
   height: 1064px;
   min-height: 0;
-  padding: 20px;
   overflow: hidden;
-  background: #f5f7fc;
+  background: var(--color-brand-25);
 }
 
-html[data-live-broadcast] #roomStage {
-  display: grid;
-  grid-template-rows: 80px 164px minmax(0, 1fr);
-  gap: 16px;
-  width: 100%;
+html[data-live-broadcast] .og-match {
+  --og-gap: 12px;
+  --og-pad: 12px 20px 16px;
+  --og-number: 104px;
+  --og-panel-pad: 32px 32px 20px;
+  --og-panel-gap: 16px;
+  --og-answer-gap: 12px;
+  --og-answer-pad: 14px 20px;
+  --og-badge: 44px;
+  --og-picture: 100%;
+  --og-notice-title: 64px;
+  --q: var(--live-question, 22px);
+  --a: var(--live-option, 22px);
+  --h: 72px;
+
   max-width: none;
-  height: 100%;
-  min-height: 0;
-  zoom: 1;
-  transform: none;
+  height: 1064px;
 }
 
-html[data-live-broadcast] #roomTopbar {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
+html[data-live-broadcast] .og-match:is([data-options='long'], [data-picture]) {
+  --columns: 2;
+}
+
+html[data-live-broadcast] #online-game [data-part='bar'] {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 32px;
-  min-height: 0;
-  padding: 0 28px;
-}
-
-html[data-live-broadcast] .room-topbar-main {
-  display: flex;
-  grid-column: 1 / -1;
-  grid-row: 1;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  width: 100%;
-}
-
-html[data-live-broadcast] .room-brand {
-  display: inline-flex;
-  height: 52px;
-}
-
-html[data-live-broadcast] .room-brand-logo {
-  height: 46px;
+  height: 64px;
 }
 
 html[data-live-broadcast] .live-caption {
-  grid-column: 1;
-  grid-row: 1;
-  max-width: 660px;
+  grid-area: 1 / 1;
+  max-width: 760px;
   margin: 0;
-  color: #1e293b;
-  font: 700 26px/1.2 Onest, sans-serif;
+  color: var(--og-ink);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -95,373 +72,278 @@ html[data-live-broadcast] .live-caption[hidden] {
   display: none;
 }
 
-html[data-live-broadcast] :is(.room-timer, .room-status) {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
+html[data-live-broadcast] [data-part='clock'] {
+  grid-area: 1 / 2;
+  font-size: 52px;
+}
+
+html[data-live-broadcast] [data-part='clock'] svg {
+  width: 56px;
   height: 56px;
-  padding: 0 22px;
-  font-size: 26px;
-  font-weight: 600;
 }
 
-html[data-live-broadcast] .room-timer strong {
-  font-size: 34px;
-  font-variant-numeric: tabular-nums;
+html[data-live-broadcast] [data-part='bar'] > .og-bar__start {
+  grid-area: 1 / 3;
+  justify-self: end;
+  max-width: calc(100% - 310px);
+  margin-inline-end: 310px;
 }
 
-html[data-live-broadcast] .room-timer svg {
-  display: block;
-  width: 30px;
-  height: 30px;
-}
-
-html[data-live-broadcast] .status-dot {
-  width: 14px;
-  height: 14px;
-}
-
-html[data-live-broadcast] #scoreboard {
-  grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr);
-  min-height: 0;
-}
-
-html[data-live-broadcast] #scoreboard .sb-side {
-  gap: 24px;
-  padding: 14px 28px;
-}
-
-html[data-live-broadcast] #scoreboard .team-avatar {
-  flex: none;
-  width: 92px;
-  height: 92px;
-}
-
-html[data-live-broadcast] #scoreboard .team-avatar svg {
-  width: 46px;
-  height: 46px;
-}
-
-html[data-live-broadcast] .sb-player-info {
-  display: grid;
-  grid-template-rows: 38px auto;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px 16px;
-}
-
-html[data-live-broadcast] .sb-role {
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-html[data-live-broadcast] #scoreboard .sb-name {
+html[data-live-broadcast] .og-set {
   display: -webkit-box;
-  grid-column: 1 / -1;
-  grid-row: 2;
-  max-width: none;
-  overflow: hidden;
-  font-size: 38px;
-  line-height: 1.15;
+  font-size: 24px;
+  line-height: 1.2;
   overflow-wrap: anywhere;
+  text-align: end;
+  text-wrap: balance;
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-html[data-live-broadcast] .spectator-answer-pill {
-  justify-self: start;
-  gap: 8px;
-  max-width: 100%;
-  margin: 0;
-  padding: 4px 14px;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.3;
+html[data-live-broadcast] .live-brand {
+  grid-area: 1 / 3;
+  justify-self: end;
 }
 
-html[data-live-broadcast] .spectator-answer-pill svg {
-  width: 22px;
-  height: 22px;
-}
-
-html[data-live-broadcast] .conn-badge {
-  flex: none;
-  padding: 8px 18px;
-  font-size: 22px;
-}
-
-html[data-live-broadcast] .sb-center {
-  gap: 18px;
-  min-width: 0;
-}
-
-html[data-live-broadcast] .sb-score {
-  min-width: 96px;
-  font-size: 96px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-html[data-live-broadcast] .sb-vs-sep {
-  font-size: 72px;
-}
-
-html[data-live-broadcast] .play-area {
-  display: grid;
-  grid-template-columns: 820px minmax(0, 1fr);
-  gap: 16px;
-  min-height: 0;
-}
-
-html[data-live-broadcast] :is(.arena-card, .question-card) {
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-}
-
-html[data-live-broadcast] .arena-card {
-  gap: 14px;
-  padding: 20px;
-}
-
-html[data-live-broadcast] .arena-status {
-  gap: 10px;
-  min-height: 32px;
-  font-size: 24px;
-  line-height: 1.3;
-}
-
-html[data-live-broadcast] .arena-status svg {
-  width: 26px;
-  height: 26px;
-}
-
-html[data-live-broadcast] .arena-board {
-  height: auto;
-  min-height: 0;
-}
-
-html[data-live-broadcast] .arena-board:not(.is-idle) .arena-video {
-  filter: none;
-  transform: translateX(calc(-50% + 0.7 * var(--arena-rope-offset, 0px)));
-}
-
-html[data-live-broadcast] .arena-idle-pill {
-  padding: 18px 36px;
-  font-size: 34px;
-  line-height: 1.25;
-}
-
-html[data-live-broadcast] #questionCard {
-  --live-question: 22px;
-  --live-option: 22px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px 24px 24px;
-  overflow: hidden;
-}
-
-html[data-live-broadcast] .question-head {
-  display: flex;
-  flex: none;
-  gap: 14px;
-  min-height: 44px;
-  padding: 0;
-}
-
-html[data-live-broadcast] .subject-tag {
+html[data-live-broadcast] .live-brand img {
   display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 6px 18px;
-  overflow: hidden;
-  font-size: 24px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: auto;
+  height: 46px;
 }
 
-html[data-live-broadcast] .subject-tag svg {
-  display: inline-block;
-  width: 24px;
-  height: 24px;
-  vertical-align: -4px;
-}
-
-html[data-live-broadcast] .spectator-feedback-row {
+html[data-live-broadcast] .og-stage {
   flex: none;
-  max-width: 730px;
-  margin: 0 0 0 auto;
-}
-
-html[data-live-broadcast] .spectator-feedback-tag {
-  display: block;
-  max-width: 100%;
-  padding: 6px 18px;
-  overflow: hidden;
-  font-size: 24px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-html[data-live-broadcast] .question-body {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-html[data-live-broadcast] .waiting-icon {
-  width: 132px;
-  height: 132px;
-  font-size: 60px;
-}
-
-html[data-live-broadcast] .waiting-text {
-  max-width: 22ch;
-  font-size: 40px;
-  line-height: 1.3;
-}
-
-html[data-live-broadcast] .question-text {
-  flex: 1 0 auto;
-  align-content: center;
-  min-height: 0;
-  font-size: var(--live-question) !important;
-  line-height: 1.3;
-  overflow-wrap: normal;
-  text-align: center;
-  text-wrap: wrap;
-  word-break: normal;
-}
-
-html[data-live-broadcast] .question-text:has(~ .question-image:not(.hidden)),
-html[data-live-broadcast] .question-text:has(~ .question-image-unavailable:not(.hidden)) {
-  flex: 0 0 auto;
-}
-
-html[data-live-broadcast] .question-image {
-  flex: 1 1 0;
-  width: 100%;
-  min-height: 260px;
+  height: 448px;
   max-height: none;
-  object-fit: contain;
+  --arena-head: 132px;
+}
+
+html[data-live-broadcast] .og-count {
+  width: 184px;
+  font-size: 128px;
+}
+
+html[data-live-broadcast] [data-part='scores'] {
+  inset: 12px 12px auto;
+}
+
+html[data-live-broadcast] .og-plate {
+  --plate-end: 28px;
+
+  gap: 20px;
+  padding-block: 8px;
+  padding-inline-start: 8px;
+}
+
+html[data-live-broadcast] .og-plate[data-side='guest'] {
+  padding-inline: var(--plate-end) 8px;
+}
+
+html[data-live-broadcast] .og-plate__number {
+  font-size: 76px;
+}
+
+html[data-live-broadcast] .og-plate__plus {
+  right: -22px;
+  bottom: -38px;
+  padding: 6px 14px;
+  font-size: 32px;
+}
+
+html[data-live-broadcast] .og-plate[data-side='guest'] .og-plate__plus {
+  right: auto;
+  left: -22px;
+}
+
+html[data-live-broadcast] .og-plate__plus svg {
+  width: 38px;
+  height: 38px;
+}
+
+html[data-live-broadcast] .og-plate__words {
+  max-width: 640px;
+}
+
+html[data-live-broadcast] .og-plate__name {
+  font-size: 32px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html[data-live-broadcast] .og-plate__role {
   font-size: 24px;
 }
 
-html[data-live-broadcast] .question-image-unavailable {
-  display: grid;
-  flex: 1 1 0;
-  place-items: center;
-  min-height: 120px;
-  font-size: 28px;
+html[data-live-broadcast] .og-plate__steps {
+  gap: 6px;
+  margin-top: 8px;
 }
 
-html[data-live-broadcast] #answersGrid {
-  display: grid;
-  flex: 0 0 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: auto;
-  gap: 12px;
-  height: auto;
-  min-height: 0;
+html[data-live-broadcast] .og-plate__steps i {
+  width: 34px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+html[data-live-broadcast] .og-panel {
+  flex: 1 1 0;
   overflow: visible;
 }
 
-html[data-live-broadcast] #answersGrid.answers-grid--compare {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+html[data-live-broadcast] .og-panel::after {
+  content: none;
 }
 
-html[data-live-broadcast] .answer-btn {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  height: auto;
-  min-height: calc(var(--live-option) * 1.3 + 48px);
-  padding: 11px 16px;
-  opacity: 1;
-  text-align: left;
-  transition: none;
+html[data-live-broadcast] [data-part='question'] {
+  overflow: visible;
 }
 
-html[data-live-broadcast] .answer-badge {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  font-size: 24px;
-}
-
-html[data-live-broadcast] .answer-value {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--live-option);
+html[data-live-broadcast] .og-question,
+html[data-live-broadcast] .og-answer {
   line-height: 1.3;
-  overflow-wrap: normal;
-  white-space: normal;
-  word-break: normal;
 }
 
-html[data-live-broadcast] .is-breaking-words :is(.question-text, .answer-value) {
+html[data-live-broadcast] .og-question,
+html[data-live-broadcast] .og-answer__text {
+  overflow-wrap: normal;
+}
+
+html[data-live-broadcast] [data-live-breaks] :is(.og-question, .og-answer__text) {
   overflow-wrap: anywhere;
 }
 
-html[data-live-broadcast] #winnerModal {
+html[data-live-broadcast] .og-answer {
+  gap: 16px;
+}
+
+html[data-live-broadcast] .og-answer__text {
+  flex: 1;
+}
+
+html[data-live-broadcast] .og-answer__badge {
+  font-size: 24px;
+}
+
+html[data-live-broadcast] .og-answer__badge svg {
+  width: 28px;
+  height: 28px;
+}
+
+html[data-live-broadcast] :is([data-options='long'], [data-picture])[data-count='3'] .og-answer:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+html[data-live-broadcast] .og-picture__missing {
+  font-size: 28px;
+}
+
+html[data-live-broadcast] .og-picture__missing svg {
+  width: 48px;
+  height: 48px;
+}
+
+html[data-live-broadcast] .og-turn {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  z-index: 2;
+  gap: 12px;
+  max-width: 1400px;
+  padding: 7px 24px;
+  border: 2px solid var(--og-card);
+  font-size: 26px;
+  transform: translateX(-50%);
+}
+
+html[data-live-broadcast] .og-turn svg {
+  width: 32px;
+  height: 32px;
+}
+
+html[data-live-broadcast] .og-notice {
+  gap: 32px;
+}
+
+html[data-live-broadcast] .og-notice__icon {
+  width: 128px;
+  height: 128px;
+}
+
+html[data-live-broadcast] .og-notice__icon svg {
+  width: 64px;
+  height: 64px;
+}
+
+html[data-live-broadcast] .og-notice__text {
+  font-size: 34px;
+}
+
+html[data-live-broadcast] .og-notice__time {
+  font-size: 56px;
+}
+
+html[data-live-broadcast] #online-game [data-part='result'] {
+  --og-inner: 48px;
   --result-pad-top: 20px;
   --result-pad-bottom: 20px;
+
   inset: 0 0 auto;
   height: 1064px;
   overflow: hidden;
 }
 
-html[data-live-broadcast] .game-result__window {
-  width: 1100px;
+html[data-live-broadcast] .og-result .game-result__window {
+  width: 1240px;
 }
 
-html[data-live-broadcast] .game-result__summary {
-  gap: 14px;
+html[data-live-broadcast] .og-result .game-result__art {
+  flex: 0 1 520px;
 }
 
-html[data-live-broadcast] .game-result__trophy svg {
-  width: 150px;
-  height: 150px;
+html[data-live-broadcast] .og-result .game-result__title {
+  margin-top: 28px;
+  font-size: 84px;
 }
 
-html[data-live-broadcast] .game-result__eyebrow {
-  font-size: 30px;
+html[data-live-broadcast] .og-result .game-result__message {
+  margin-top: 12px;
+  font-size: 36px;
 }
 
-html[data-live-broadcast] .game-result__title {
-  font-size: 104px;
-}
+html[data-live-broadcast] .og-result .game-result__teams {
+  --og-score: 112px;
 
-html[data-live-broadcast] .game-result__message {
-  font-size: 42px;
-}
-
-html[data-live-broadcast] .game-result__teams {
-  gap: 24px;
-  width: 760px;
+  gap: 0 24px;
   margin-top: 24px;
 }
 
-html[data-live-broadcast] .game-result__team {
-  gap: 10px;
-  padding: 24px 20px 20px;
-  border-width: 4px;
-  border-radius: 32px;
+html[data-live-broadcast] .og-result .game-result__team {
+  gap: 0 32px;
 }
 
-html[data-live-broadcast] .game-result__score {
-  font-size: 104px;
+html[data-live-broadcast] .og-result .game-result__team-name {
+  font-size: 34px;
 }
 
-html[data-live-broadcast] .game-result__team-name {
+html[data-live-broadcast] .og-result .game-result__facts {
+  margin-top: 20px;
+}
+
+html[data-live-broadcast] .og-result .game-result__fact dt {
+  font-size: 28px;
+}
+
+html[data-live-broadcast] .og-result .game-result__fact dd {
   font-size: 32px;
 }
 
-html[data-live-broadcast] .game-result__confetti span {
-  width: 18px;
-  height: 28px;
+html[data-live-broadcast] .og-result .game-result__fact svg {
+  width: 30px;
+  height: 30px;
+}
+
+html[data-live-broadcast] .og-result .game-result__choices {
+  padding: 0 0 36px;
 }

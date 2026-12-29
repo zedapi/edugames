@@ -153,7 +153,7 @@ test("a changed name ends the subscription before the name is sent", async (t) =
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
   assert.equal(live.connected, true);
 
-  await game.join(await game.player({ uid: 9, session: 2 }), code, "Yangi ism");
+  await game.join(await game.player({ uid: 9, session: 1 }), code, "Yangi ism");
   await closedWith(live, "people_changed");
   assert.equal(live.frames.join("").includes("Yangi ism"), false);
   const renamed = await game.onAir(code, { choice: 2 });
@@ -166,7 +166,7 @@ test("the same person coming back under the same name keeps the confirmation", a
   const live = await game.onAir(code);
   guest.disconnect();
   await until(() => live.last("room:state").players.guest.connected === false, "the guest to be away");
-  const again = await game.player({ gid: "first" });
+  const again = await game.player({ gid: "first" }, code);
   await until(() => live.last("room:state").players.guest.connected === true, "the guest to be back");
   assert.equal(live.connected, true);
 
@@ -217,11 +217,11 @@ test("people who changed between ticket and opening are not shown", async (t) =>
 
 test("a whole match with loss of a player, end and rematch reaches the broadcast without the code of the room", async (t) => {
   const { game, host, guest, code } = await twoPeople(t);
-  await guest.ask("room:ready", { ready: false });
+  await guest.ask("room:join", { code, teamName: "Bobur", ready: false });
   const live = await game.onAir(code);
   assert.equal(live.last("room:state").status, "waiting");
   await beats(live);
-  await guest.ask("room:ready", { ready: true });
+  await guest.ask("room:join", { code, teamName: "Bobur", ready: true });
   await until(() => live.last("room:state").status === "ready", "the ready state");
   await beats(live);
 
@@ -239,9 +239,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   host.disconnect();
   await until(() => live.last("room:state").status === "paused", "the pause");
   await beats(live);
-  const back = await game.player({ uid: 7 });
+  const back = await game.player({ uid: 7 }, code);
   await until(() => back.last("room:state"), "the host to be back");
-  assert.equal((await back.ask("room:resume")).ok, true);
 
   await win(back);
   await until(() => live.of("game:ended").length === 1, "the end");
@@ -249,7 +248,8 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   assert.equal(live.last("room:state").status, "finished");
   await beats(live);
 
-  assert.equal((await back.ask("room:rematch")).ok, true);
+  assert.equal((await back.ask("room:rematch:offer")).ok, true);
+  assert.equal((await guest.ask("room:rematch:accept")).ok, true);
   await until(() => live.last("room:state").status === "active", "the rematch");
   await win(back);
   await until(() => live.of("game:ended").length === 2, "the second end");
@@ -258,6 +258,9 @@ test("a whole match with loss of a player, end and rematch reaches the broadcast
   const received = live.frames.join("\n").replace(/\d{13}/g, "");
   assert.ok(live.frames.length > 60);
   assert.equal(received.includes(code), false);
+  assert.equal(/matchId|mistakes/.test(live.frames.join("")), false);
+  const played = live.of("room:state").find((state) => state.phase === "play");
+  assert.deepEqual([played.stepsToWin, played.lead, typeof played.serverNow], [6, 0, "number"]);
   assert.deepEqual(new Set(live.events.map((event) => event[0])), new Set([
     "room:state",
     "live:beat",
@@ -309,7 +312,7 @@ test("what another room does never reaches the broadcast", async (t) => {
   await game.room(other, { teamName: "Aziz", opponentType: "bot", bot: { name: "Robot" } });
   await other.ask("room:start");
   await win(other);
-  await other.ask("room:close");
+  await other.ask("room:leave");
   assert.equal(count(), before);
   assert.equal(live.frames.join("").includes("Aziz"), false);
 });
@@ -335,6 +338,31 @@ test("the broadcast can send what it likes and is not counted, and its loss free
   const again = await game.onAir(code);
   assert.equal(again.connected, true);
   assert.equal(game.exited, null);
+});
+
+test("SEC-15: both players are told of every viewer who comes and goes, and the broadcast is none of them", async (t) => {
+  const { game, host, guest, code } = await twoPeople(t);
+  const told = (client) => client.last("room:state").spectatorCount;
+  const both = (count, label) => until(() => told(host) === count && told(guest) === count, label);
+  await host.ask("room:start");
+  const live = await game.onAir(code);
+  const seen = host.of("room:state").length;
+  await answer(host, true);
+  await until(() => host.of("room:state").length > seen, "a state after the broadcast came");
+  assert.deepEqual([told(host), told(guest)], [0, 0]);
+
+  const { token } = await host.ask("room:watch:create");
+  const viewers = [await game.player({ gid: "viewer-1" }), await game.player({ gid: "viewer-2" })];
+  for (const [index, viewer] of viewers.entries()) {
+    assert.equal((await viewer.ask("room:watch:join", { token })).ok, true);
+    await both(index + 1, "viewer " + (index + 1));
+  }
+  await viewers[0].ask("room:leave");
+  await both(1, "one viewer left");
+  viewers[1].disconnect();
+  await both(0, "the last viewer gone");
+  assert.equal(live.connected, true);
+  assert.equal(live.of("room:state").some((state) => "spectatorCount" in state), false);
 });
 
 test("the test server reaches its own stand-in and nothing else", async (t) => {
