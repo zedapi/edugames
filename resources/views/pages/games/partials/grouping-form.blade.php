@@ -1,4 +1,6 @@
 @php
+    use App\Support\GameBackground;
+    use App\Support\GroupPicture;
     use App\Support\UploadPolicy;
 
     $isEdit = $formMethod === 'PUT';
@@ -13,6 +15,8 @@
     $contentLanguages = \App\Support\ContentLanguages::all();
     $quickLanguages = \App\Support\ContentLanguages::quick();
     $quickLanguageCodes = \App\Support\ContentLanguages::quickCodes();
+    $pictureCatalogue = GroupPicture::catalogue();
+    $pictureTabs = GroupPicture::tabs();
 @endphp
 
 <div
@@ -20,6 +24,9 @@
         initial: @js($builderInitial),
         subjects: @js($subjectOptions),
         limits: @js($limits),
+        pictures: @js($pictureCatalogue),
+        pictureTabs: @js($pictureTabs),
+        grounds: @js(GameBackground::ids()),
         imageUploadUrl: @js($imageUploadUrl),
         mediaStateUrlTemplate: @js(route('games.temp-media.state', ['locale' => app()->getLocale(), 'mediaAsset' => '__MEDIA__'], false)),
         coverUploadUrl: @js($coverUploadUrl),
@@ -40,6 +47,7 @@
             imageProcessing: @js(__('uploads.image_processing')),
             draftSuperseded: @js(__('games.draft_superseded')),
             colors: @js(__('grouping.colors')),
+            group: @js(__('grouping.group')),
             limitReached: @js(__('games.errors.question_limit_reached', ['max' => (int) ($limits['max_elements'] ?? 100)])),
             titleRequired: @js(__('games.validation.title_required')),
             titleMin: @js(__('games.validation.title_min')),
@@ -252,7 +260,7 @@
                                 >
                                     <span class="flex min-w-0 items-center gap-2">
                                         <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-300"><x-menu.icon name="book-open" class="h-3.5 w-3.5" /></span>
-                                        <span class="truncate" x-text="(availableSubjects().find(s => String(s.id) === String(form.subject_id)) || {}).name || ((selectedGradeIds().length || hasGradeOther()) ? @js(__('games.select_subject')) : @js(__('games.select_grade_first'))))"></span>
+                                        <span class="truncate" x-text="(availableSubjects().find(s => String(s.id) === String(form.subject_id)) || {}).name || ((selectedGradeIds().length || hasGradeOther()) ? @js(__('games.select_subject')) : @js(__('games.select_grade_first')))"></span>
                                     </span>
                                     <x-menu.icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400" />
                                 </button>
@@ -303,6 +311,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('pages.games.partials.grouping-ground')
             </div>
         </section>
 
@@ -321,23 +331,66 @@
                         <input type="hidden" :name="groupBackgroundField(index, group, 'temp_background')" :value="group.tempId">
                         <input type="hidden" :name="groupBackgroundField(index, group, 'existing_background')" :value="group.existingId">
                         <input type="hidden" :name="'groups['+index+'][remove_background]'" :value="group.remove ? 1 : 0">
+                        <input type="hidden" :name="'groups['+index+'][picture]'" :value="group.picture">
                         <div class="flex items-start gap-3">
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-sm font-bold text-brand-600 dark:bg-brand-500/10 dark:text-brand-300" x-text="index + 1"></span>
                             <label class="relative min-w-0 flex-1" data-fx-field><span class="sr-only">{{ __('grouping.group_name') }}</span><input :name="'groups['+index+'][name]'" x-model="group.name" maxlength="120" required data-builder-control="name" :aria-invalid="isMarked(itemErrorKey(group, 'name')) ? 'true' : null" :aria-describedby="isMarked(itemErrorKey(group, 'name')) ? `${group.clientId}-name-error` : null" class="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 pr-12 text-base text-gray-800 sm:text-sm outline-none focus:border-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white" placeholder="{{ __('grouping.builder.group_placeholder') }}"><x-games.fx-button class="fx-open absolute right-1.5 top-1/2 -translate-y-1/2" /></label>
                             <button type="button" @click="removeGroup(index)" :disabled="groups.length <= minGroups" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-400 hover:bg-error-50 hover:text-error-600 disabled:opacity-30 dark:hover:bg-error-500/10" aria-label="{{ __('grouping.builder.remove_group') }}"><x-menu.icon name="trash-can" class="h-4 w-4" /></button>
                         </div>
                         <p :id="`${group.clientId}-name-error`" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="submissionAttempted && groupNameIssue(group)" x-text="groupNameIssue(group)" x-cloak></p>
-                        <div class="mt-3 grid gap-3 sm:mt-4 sm:grid-cols-[140px_1fr]">
-                            <label><span class="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-gray-500"><x-menu.icon name="sparkles" class="h-3.5 w-3.5" />{{ __('grouping.builder.color') }}</span><select :name="'groups['+index+'][color]'" x-model="group.color" class="h-11 w-full rounded-xl border border-gray-200 bg-white px-2 text-base sm:text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"><template x-for="color in palette" :key="color"><option :value="color" :selected="color === group.color" x-text="colorLabel(color)"></option></template></select></label>
-                            <div>
-                                <span class="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-gray-500"><x-menu.icon name="upload" class="h-3.5 w-3.5" />{{ __('grouping.builder.background') }}</span>
-                                <div class="flex gap-2">
-                                    <label class="relative inline-flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white px-3 text-sm font-medium sm:text-xs text-gray-600 hover:border-brand-300 hover:text-brand-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 has-[input:focus-visible]:border-brand-400 has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-brand-500/20"><x-menu.icon name="upload" class="h-4 w-4" /><span x-text="group.uploading ? @js(__('grouping.builder.uploading')) : (group.nameOfFile || @js(__('grouping.builder.upload_background')))"></span><input type="file" data-builder-control="background" accept="{{ implode(',', UploadPolicy::displayImageAccept()) }}" class="sr-only" :aria-label="group.url ? @js(__('games.builder.replace_image')) : @js(__('grouping.builder.upload_background'))" @change="upload($event, group, 'group')"></label>
-                                    <button type="button" x-show="group.url" @click="clearMedia(group, 'group')" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-error-200 text-error-500 transition hover:bg-error-50 dark:border-error-500/30 dark:hover:bg-error-500/10" aria-label="{{ __('grouping.builder.remove_background') }}"><x-menu.icon name="trash-can" class="h-4 w-4" aria-hidden="true" /></button>
+                        <div class="mt-3 grid gap-3 sm:mt-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+                            <div
+                                data-group-preview
+                                :style="{ '--tone': groupTone(group) }"
+                                class="relative aspect-video overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--tone)_18%,white)] ring-1 ring-gray-900/10 ring-inset sm:aspect-[4/3] dark:bg-[color-mix(in_srgb,var(--tone)_38%,#101828)] dark:ring-white/15"
+                            >
+                                <template x-if="groupPictureUrl(group)">
+                                    <img :src="groupPictureUrl(group)" alt="" class="absolute inset-0 h-full w-full object-cover">
+                                </template>
+                                <span
+                                    aria-hidden="true"
+                                    class="absolute inset-x-2 top-2 truncate rounded-lg px-2.5 py-1.5 text-sm font-semibold"
+                                    :class="groupPictureUrl(group) ? 'bg-white text-gray-900 shadow-theme-xs' : 'bg-(--tone) text-white'"
+                                    x-text="group.name || @js(__('grouping.group')) + ' ' + (index + 1)"
+                                ></span>
+                                <span x-show="group.uploading" x-cloak class="absolute inset-0 grid place-items-center bg-gray-950/45" aria-hidden="true">
+                                    <span class="h-8 w-8 animate-spin rounded-full border-3 border-white border-t-transparent motion-reduce:animate-none"></span>
+                                </span>
+                                <button
+                                    type="button"
+                                    data-group-picture-remove
+                                    x-show="groupPictureUrl(group) || group.uploading"
+                                    x-cloak
+                                    @click="setGroupPicture(group, ''); $nextTick(() => $el.closest('[data-builder-item]').querySelector('[data-group-pictures]')?.focus())"
+                                    class="absolute bottom-2 right-2 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-error-600 shadow-theme-md transition hover:bg-error-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gray-900 dark:text-error-400 dark:hover:bg-gray-800"
+                                    aria-label="{{ __('grouping.builder.remove_background') }}"
+                                    title="{{ __('grouping.builder.remove_background') }}"
+                                ><x-menu.icon name="trash-can" class="h-5 w-5" aria-hidden="true" /></button>
+                            </div>
+                            <div class="min-w-0 space-y-3">
+                                <label class="block"><span class="mb-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-300"><x-menu.icon name="sparkles" class="h-4 w-4" aria-hidden="true" />{{ __('grouping.builder.color') }}</span><select :name="'groups['+index+'][color]'" x-model="group.color" class="h-11 w-full rounded-xl border border-gray-200 bg-white px-2 text-base sm:text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"><template x-for="color in palette" :key="color"><option :value="color" :selected="color === group.color" x-text="colorLabel(color)"></option></template></select></label>
+                                <div role="group" :aria-label="@js(__('grouping.builder.background')) + (group.name ? ': ' + group.name : '')">
+                                    <span class="mb-1.5 flex min-w-0 items-center gap-1.5 text-sm font-medium text-gray-600 dark:text-gray-300"><x-menu.icon name="image" class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="shrink-0">{{ __('grouping.builder.background') }}</span><span data-group-picture-name role="status" class="ms-auto min-w-0 truncate ps-2 font-normal text-gray-500 dark:text-gray-400" x-text="group.uploading ? @js(__('grouping.builder.uploading')) : groupPictureName(group)"></span></span>
+                                    <div class="flex flex-wrap gap-2">
+                                        @if ($pictureTabs !== [])
+                                            <button
+                                                type="button"
+                                                data-group-pictures
+                                                @click="openPicturePicker(group)"
+                                                aria-haspopup="dialog"
+                                                class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                                                :class="group.picture ? 'border-brand-400 bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10'"
+                                            ><x-menu.icon name="layout-grid" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ __('grouping.material.our_pictures') }}</button>
+                                        @endif
+                                        <label
+                                            data-group-upload
+                                            class="relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 text-sm font-semibold transition has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-500"
+                                            :class="group.url ? 'border-brand-400 bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10'"
+                                        ><x-menu.icon name="upload" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ __('grouping.material.own_picture') }}<input type="file" data-builder-control="background" accept="{{ implode(',', UploadPolicy::displayImageAccept()) }}" class="sr-only" :aria-label="group.url ? @js(__('games.builder.replace_image')) : @js(__('grouping.builder.upload_background'))" @change="upload($event, group, 'group')"></label>
+                                    </div>
+                                    <p class="mt-2 text-sm text-gray-600 dark:text-gray-300" role="status" x-show="group.processing" x-cloak x-text="labels.imageProcessing"></p>
+                                    <p class="mt-2 text-sm text-error-600 dark:text-error-300" role="alert" data-group-picture-error x-show="group.error" x-cloak x-text="group.error"></p>
                                 </div>
-                                <img x-show="group.url" :src="group.url" alt="" class="mt-3 h-24 w-full rounded-xl object-cover">
-                                <p class="mt-2 text-xs text-gray-500 dark:text-gray-400" role="status" x-show="group.processing" x-cloak x-text="labels.imageProcessing"></p>
-                                <p class="mt-2 text-xs text-error-600" x-show="group.error" x-text="group.error"></p>
                             </div>
                         </div>
                     </article>
@@ -353,7 +406,7 @@
                     <p id="groupingElementLimit" class="text-xs font-medium text-warning-600 dark:text-warning-300 sm:text-right" role="status" tabindex="-1" x-ref="elementLimitHint" x-show="atElementLimit() && labels.limitReached" x-text="labels.limitReached" x-cloak></p>
                 </div>
             </header>
-            <div class="grid gap-3 p-3 sm:gap-4 sm:p-6 lg:grid-cols-2 2xl:grid-cols-3">
+            <div class="grid gap-3 p-3 sm:gap-4 sm:p-6 lg:grid-cols-2 2xl:grid-cols-3" x-effect="markSameCards()">
                 <template x-for="(element, index) in elements" :key="element.clientId">
                     <article class="builder-anchor flex flex-col rounded-2xl border border-gray-200 p-3 sm:p-4 dark:border-gray-700" :data-builder-item="element.clientId" tabindex="-1" :data-invalid="isItemMarked(element) ? 'true' : null">
                         <input type="hidden" :name="'questions['+index+'][id]'" :value="element.id">
@@ -374,6 +427,7 @@
                             <p class="mt-2 text-xs text-error-600" x-show="element.error" x-text="element.error"></p>
                         </div>
                         <label class="mt-auto pt-3"><span class="mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium" :class="isMarked(itemErrorKey(element, 'group')) ? 'text-error-600 dark:text-error-400' : 'text-gray-500'"><x-menu.icon name="layout-grid" class="h-3.5 w-3.5" />{{ __('grouping.group') }}</span><select :name="'questions['+index+'][group_key]'" x-model="element.groupKey" required data-builder-control="group" :aria-invalid="isMarked(itemErrorKey(element, 'group')) ? 'true' : null" :aria-describedby="isMarked(itemErrorKey(element, 'group')) ? `${element.clientId}-group-error` : null" class="h-11 w-full rounded-xl border border-gray-200 bg-transparent px-2 text-base text-gray-800 sm:text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"><template x-for="group in groups" :key="group.key"><option :value="group.key" :selected="group.key === element.groupKey" x-text="group.name || @js(__('grouping.group'))"></option></template></select></label>
+                        <p class="mt-2 flex items-start gap-2 rounded-xl bg-warning-50 px-3 py-2 text-sm font-medium text-warning-700 dark:bg-warning-500/10 dark:text-warning-300" role="status" data-same-card x-show="sameCards[element.clientId]" x-cloak><x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span x-text="sameCards[element.clientId] ? @js(__('grouping.material.same_cards')) + ': ' + sameCards[element.clientId] : ''"></span></p>
                         <p :id="`${element.clientId}-group-error`" class="mt-2 text-xs text-error-600 dark:text-error-300" x-show="submissionAttempted && elementGroupIssue(element)" x-text="elementGroupIssue(element)" x-cloak></p>
                     </article>
                 </template>
@@ -387,4 +441,6 @@
             </div>
         </x-games.builder-footer>
     </form>
+
+    @includeWhen($pictureTabs !== [], 'pages.games.partials.grouping-picture-dialog')
 </div>
