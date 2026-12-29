@@ -6,6 +6,7 @@ import { bindFullscreenSwitch, createSettingsCard } from "./lib/settings-card.js
 import "../css/guest-gate.css";
 import "./lib/play-record.js";
 import * as homeCardRound from "./lib/home-cards-play.js";
+import "./game-background/index.js";
 
 const config = window.__BARABAN__ ?? null;
 

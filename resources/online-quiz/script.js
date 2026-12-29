@@ -285,7 +285,10 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     viewControlsToggle: document.querySelector("[data-oq-view-settings]"),
     viewControlsPanel: document.querySelector("[data-oq-view-panel]"),
     soundBtn: document.getElementById("oqSoundBtn"),
+    groundRow: document.querySelector("[data-oq-view-panel] .view-group--background"),
+    settingsGrid: document.querySelector("#oqSettingsModal .oq-settings-grid"),
   };
+  var roomGroundBox = null;
   var activeModal = null;
   var modalReturnFocus = null;
   var modalFocusableSelector =
@@ -320,6 +323,23 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     state.lobbyLaunchingAlert = on;
   }
 
+  function placeGroundPicker(inRoom) {
+    if (!el.groundRow || !el.settingsGrid || !el.viewControlsPanel) return;
+    if (inRoom) {
+      if (!roomGroundBox) {
+        roomGroundBox = document.createElement("div");
+        roomGroundBox.className = "view-controls--card oq-room-ground";
+      }
+      if (el.groundRow.parentNode === roomGroundBox) return;
+      roomGroundBox.appendChild(el.groundRow);
+      el.settingsGrid.appendChild(roomGroundBox);
+      return;
+    }
+    if (!roomGroundBox || el.groundRow.parentNode !== roomGroundBox) return;
+    el.viewControlsPanel.appendChild(el.groundRow);
+    roomGroundBox.remove();
+  }
+
   function setRoomShellState(isActive) {
     if (!el.appShell) return;
     var active = !!isActive;
@@ -351,11 +371,12 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
         "data-room-status",
         String(state.currentStatus || ""),
       );
-      return;
+    } else {
+      el.appShell.removeAttribute("data-room-role");
+      el.appShell.removeAttribute("data-room-status");
     }
-
-    el.appShell.removeAttribute("data-room-role");
-    el.appShell.removeAttribute("data-room-status");
+    syncRoomGround();
+    placeGroundPicker(active);
   }
 
   function clearRoomTheme() {
@@ -378,6 +399,7 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     el.appShell.removeAttribute("data-room-cover");
     el.appShell.removeAttribute("data-room-logo-tone");
     el.appShell.removeAttribute("data-room-bar-tone");
+    syncRoomGround();
   }
 
   function parseHexColor(value) {
@@ -427,8 +449,9 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
       return;
     }
 
+    var coverUrl = String(theme.coverImageUrl || "").trim();
     var coverImage =
-      theme.useCoverImage && String(theme.coverImageUrl || "").trim()
+      theme.useCoverImage && coverUrl && coverUrl !== refusedCoverUrl
         ? 'url("' +
           String(theme.coverImageUrl || "").replace(/"/g, "%22") +
           '")'
@@ -480,15 +503,13 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
       "data-room-theme",
       String(theme.preset || "yellow"),
     );
-    el.appShell.setAttribute(
-      "data-room-cover",
-      theme.useCoverImage && coverImage !== "none" ? "on" : "off",
-    );
     el.appShell.setAttribute("data-room-logo-tone", roomLogoTone(theme));
+    syncRoomGround();
     confirmRoomCover(coverImage === "none" ? "" : theme.coverImageUrl);
   }
 
   var pendingCoverUrl = "";
+  var refusedCoverUrl = "";
 
   // The cover is painted in place of the theme gradient, so one this viewer cannot fetch would
   // leave the room with no ground at all rather than an unstyled picture
@@ -501,10 +522,23 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     var probe = new Image();
     probe.onerror = function () {
       if (pendingCoverUrl !== url) return;
-      el.appShell.setAttribute("data-room-cover", "off");
+      refusedCoverUrl = url;
       el.appShell.style.setProperty("--oq-room-theme-image", "none");
+      syncRoomGround();
     };
     probe.src = url;
+  }
+
+  function syncRoomGround() {
+    if (!el.appShell) return;
+    var root = document.documentElement;
+    var image = el.appShell.style.getPropertyValue("--oq-room-theme-image").trim();
+    var ownCover = image !== "" && image !== "none";
+    var active = el.appShell.classList.contains("is-room-active");
+    var scene = active && !ownCover && root.hasAttribute("data-game-bg-active");
+    el.appShell.setAttribute("data-room-cover", ownCover || scene ? "on" : "off");
+    el.appShell.toggleAttribute("data-room-scene", scene);
+    root.toggleAttribute("data-game-bg-hold", active && ownCover);
   }
 
   function themePresets() {
@@ -7937,6 +7971,8 @@ import { createSettingsCard, setSwitch } from "../js/lib/settings-card.js";
     loadSubjects();
     connectSocket();
     document.addEventListener("keydown", handleModalKeydown);
+
+    window.addEventListener("game-bg:change", syncRoomGround);
 
     window.addEventListener("pointerdown", unlockAudio, {
       once: true,

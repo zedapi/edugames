@@ -17,6 +17,7 @@ import { createResultWindow } from './lib/result-window.js';
 import { createSettingsCard } from './lib/settings-card.js';
 import './lib/play-record.js';
 import { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors } from './lib/builder-error-reveal.js';
+import './game-background/index.js';
 
 let uidCounter = 0;
 const nextUid = () => `tk-${++uidCounter}`;

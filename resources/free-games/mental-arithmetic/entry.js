@@ -5,3 +5,4 @@ import './abacus.css';
 import './setup.css';
 import './play.css';
 import './script.js';
+import '../../js/game-background/index.js';
