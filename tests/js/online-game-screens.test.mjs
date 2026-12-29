@@ -133,13 +133,25 @@ test("every way of not getting in has one state and one way on", () => {
         [{ screen: "session_ended" }, "message", "screens.match.session_ended", "reload"],
     ];
     for (const [state, kind, title, run] of rows) {
-        const card = joinCard(state);
+        const card = joinCard(state, { signedIn: true });
+        if (title === "screens.join.public_sign_in") {
+            assert.equal(joinCard(state).primary.run, run, title);
+            continue;
+        }
         assert.equal(card.kind, kind, title);
         assert.equal(card.title, title);
         assert.equal(card.primary?.run, run, title);
     }
     assert.equal(joinCard(refused("room_not_found")).codeField, true);
     assert.equal(joinCard(refused("already_in_room", { status: "open", code: "222222" })).secondary.run, "go-room");
+});
+
+test("UI-09: a visitor finds the code field before the wall and is told about it", () => {
+    for (const state of [refused("room_full"), refused("room_finished"), { screen: "closed", closed: { code: "kicked" } }]) {
+        const card = joinCard(state);
+        assert.deepEqual([card.primary, card.secondary.run, card.codeField, card.visitor], [undefined, "new", true, "screens.join.visitor_create"]);
+        assert.equal(joinCard(state, { signedIn: true }).visitor, undefined);
+    }
 });
 
 test("U-50: a viewer reads why he sees nothing, and his one way leads to the entry page", () => {

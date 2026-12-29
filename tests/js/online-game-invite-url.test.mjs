@@ -22,12 +22,13 @@ function canvas() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-async function lobby(mode) {
-    globalThis.window = { matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
+async function lobby(mode, connection = "online") {
+    globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), location: { href: "https://edugames.uz/uz/games/online/123456" } };
     const root = fakeNode();
     const drawn = canvas();
     root.querySelector("[data-qr-inline]").querySelector = () => drawn;
     root.querySelector("[data-qr-dialog]").hidden = true;
+    root.querySelector("[data-lobby-head]").style = {};
     const config = {
         roomUrlTemplate: "https://edugames.uz/uz/games/online/__CODE__",
         inviteUrlTemplate: "https://edugames.uz/uz/games/online/invite/__TOKEN__",
@@ -47,7 +48,7 @@ async function lobby(mode) {
             code: "123456",
             mode,
             mySide: "host",
-            connection: "online",
+            connection,
             opponentType: "human",
             players: { host: { name: "Anvar" }, guest: null },
         },
@@ -57,7 +58,7 @@ async function lobby(mode) {
     view.destroy();
     delete globalThis.window;
     const shared = new URL(root.querySelector("[data-share-telegram]").href).searchParams.get("url");
-    return { shared, qr: drawn.pixels };
+    return { shared, qr: drawn.pixels, offline: !root.querySelector("[data-lobby-offline]").hidden };
 }
 
 async function qrOf(url) {
@@ -79,6 +80,11 @@ describe("the online room invite link", () => {
         const { shared, qr } = await lobby("");
         assert.equal(shared, "https://edugames.uz/uz/games/online/123456");
         assert.equal(qr, await qrOf("https://edugames.uz/uz/games/online/invite/abcdef123456"));
+    });
+
+    it("tells a lost connection, not the first connect", async () => {
+        assert.equal((await lobby("math", "connecting")).offline, false);
+        assert.equal((await lobby("math", "reconnecting")).offline, true);
     });
 
     it("ships no console call", () => {

@@ -119,6 +119,9 @@
                                 <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
                                 <span>{{ $text('create') }}</span>
                             </a>
+                            @guest
+                                <p class="og-panel__text og-panel__gate">{{ $text('gate') }}</p>
+                            @endguest
                             <a href="{{ $createUrl }}?opponent=bot" class="og-button og-button--quiet" data-create-bot data-press>
                                 <x-menu.icon name="robot" class="h-4 w-4" aria-hidden="true" />
                                 <span>{{ $text('bot') }}</span>

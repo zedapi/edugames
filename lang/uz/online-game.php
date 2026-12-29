@@ -320,6 +320,7 @@ return [
             'filter_any' => 'Barchasi',
             'mode_math' => 'Matematika',
             'mode_subject' => 'Savollar to\'plami',
+            'gate' => 'O\'yin ochish uchun kiring. Kod bilan qo\'shilishga hisob shart emas.',
         ],
         'join' => [
             'back' => 'Onlayn arqon sahifasiga qaytish',
@@ -341,6 +342,7 @@ return [
             'replaced' => 'O\'yin boshqa oynada ochildi.',
             'continue_here' => 'Shu yerda davom etish',
             'updating' => 'O\'yin yangilanmoqda',
+            'visitor_create' => 'Yangi o\'yin ochish uchun kiring. Kod bilan qo\'shilishga hisob shart emas.',
         ],
         'lobby' => [
             'leave' => 'Chiqish',
@@ -370,6 +372,14 @@ return [
             'away' => 'Ulanishi uzildi',
             'kick' => 'Chiqarish',
             'kick_name' => ':name ismli raqibni chiqarish',
+            'joined_self' => 'Siz o\'yinga qo\'shildingiz.',
+            'joined_said' => ':name qo\'shildi.',
+            'left_said' => ':name endi o\'yinda emas.',
+            'host_back' => 'Xona egasi qaytdi',
+            'stands' => 'O\'yin yana :time ochiq turadi',
+            'copied_link' => 'Havola nusxalandi',
+            'copy_failed' => 'Havola nusxalanmadi. Raqibingizga o\'yin kodini ayting.',
+            'goal' => 'Kim :count qadam oldinga o\'tsa, yutadi',
         ],
         'dialogs' => [
             'leave_match_title' => 'O\'yindan chiqasizmi?',
@@ -386,6 +396,7 @@ return [
             'busy_title' => 'Siz hozir boshqa o\'yindasiz.',
             'busy_text' => 'Yangi o\'yin ochish uchun avval uni tugating.',
             'busy_yes' => 'O\'yinga qaytish',
+            'leave_host_text_friend' => ':name o\'yindan chiqariladi, kod va taklif havolasi ishlamay qoladi.',
         ],
         'messages' => [
             'reconnecting' => 'Ulanish uzildi, qayta ulanmoqda',

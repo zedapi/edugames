@@ -280,9 +280,11 @@ export function createRoomApp({
             const place = leavable(state);
             if (place) {
                 const kind = place === "match" ? place : state.mySide;
+                const friend = state.players?.guest;
+                const named = kind === "host" && state.opponentType !== "bot" && (friend?.connected || friend?.away);
                 const agreed = await dialog.ask({
                     title: t(`screens.dialogs.leave_${kind}_title`),
-                    text: t(`screens.dialogs.leave_${kind}_text`),
+                    text: named ? t("screens.dialogs.leave_host_text_friend", { name: friend.name }) : t(`screens.dialogs.leave_${kind}_text`),
                     confirm: t("screens.dialogs.leave"),
                     cancel: t("screens.dialogs.stay"),
                 });
