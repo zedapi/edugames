@@ -1031,7 +1031,7 @@
 
                 this.clearCheckStatus();
 
-                const pressed = [yesBtn, noBtn].find((button) => button?.matches(":focus-visible"));
+                const pressed = [yesBtn, noBtn].find((button) => button && button === document.activeElement && button.matches(":focus-visible"));
 
                 if (yesBtn) yesBtn.disabled = true;
                 if (noBtn) noBtn.disabled = true;
