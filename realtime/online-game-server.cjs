@@ -2964,6 +2964,7 @@ function startRematch(room, askingSide, reply) {
     }
     if (silent.length) {
       dropSilent(asked, silent);
+      if (room.rematch === offer) expireRematchAfter(room, offer.expiresAt - Date.now());
       reply(refusal("opponent_offline"));
       return;
     }
@@ -5474,6 +5475,7 @@ io.on("connection", function (socket) {
   });
 
   function recoverCreatedRoom(room, reply) {
+    if (!socket.connected) return;
     if (refuseSpectator(socket, reply)) return;
     var presence = socketPresence.get(socket.id);
     if (presence && (presence.roomCode !== room.code || presence.side !== "host")) {

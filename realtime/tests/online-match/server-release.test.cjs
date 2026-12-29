@@ -50,3 +50,50 @@ test("SR-05: a rematch before its first question starts again with why start", w
   away(harness, match, "guest", 1000);
   assert.equal(countdown(match).why, "start");
 }));
+
+test("SEC-12: an offer survives a replaced silent socket only until its twenty seconds", withServer(async (harness) => {
+  const match = await started(harness);
+  await match.answer("host", true);
+  await match.clients.guest.call("room:leave", {});
+  await harness.settle();
+  match.back("guest");
+  await match.clients.host.call("room:rematch:offer", {});
+  match.clients.host.mute();
+  const reply = match.clients.guest.call("room:rematch:accept", {});
+  match.back("host");
+  harness.elapse(2000);
+  assert.equal((await reply).error_code, "opponent_offline");
+  assert.notEqual(match.state().rematch, null);
+  harness.elapse(18000);
+  assert.equal(match.state().rematch, null);
+  harness.elapse(300000);
+  await harness.settle();
+  assert.equal(await codeOf(match.clients.host, "room:sync"), "not_in_room");
+}));
+
+test("SEC-13: a socket that dropped while its requestId waited takes no seat", async () => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  const harness = loadGameServer({
+    async db(sql) {
+      if (sql.includes("online_game_rooms")) await held;
+      return undefined;
+    },
+  });
+  try {
+    const first = newTab(harness, HOST);
+    const pending = first.call("room:create", { ...MATH, requestId: "r" });
+    await harness.settle();
+    const second = newTab(harness, HOST);
+    second.call("room:create", { ...MATH, requestId: "r" });
+    await harness.settle();
+    second.drop();
+    release();
+    const created = await pending;
+    await harness.settle();
+    assert.equal(harness.emitted.some((entry) => entry.event === "seat:replaced"), false);
+    assert.equal((await first.call("room:sync", {})).code, created.code);
+  } finally {
+    harness.dispose();
+  }
+});
