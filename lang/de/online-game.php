@@ -50,7 +50,6 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'invite_invalid' => 'Diese Einladung ist veraltet oder falsch.',
         'invite_closed' => 'Diese Einladung ist geschlossen.',
         'watch_invalid' => 'Der Zuschauerlink ist veraltet oder falsch.',
-        'watch_ended' => 'Das Spiel ist beendet, der Zuschauerlink ist geschlossen.',
         'watch_own_match' => 'Sie können Ihrem eigenen Spiel nicht zuschauen.',
         'public_disabled' => 'Öffentliche Spiele sind derzeit geschlossen.',
         'public_bot' => 'In einem öffentlichen Spiel kann kein Bot der Gegner sein.',

@@ -355,7 +355,7 @@ test("CR-03: a result stays when the question of the viewer gets no answer", asy
 });
 
 test("U-50: a viewer who has a refusal is not sent to the server again", async () => {
-    for (const error_code of ["watch_invalid", "watch_ended", "kicked"]) {
+    for (const error_code of ["watch_invalid", "room_not_found", "kicked"]) {
         const h = harness({ screen: "watch", replies: { "room:watch:join": { ok: false, error_code } } });
         await h.app.start();
         await settle();
@@ -368,7 +368,7 @@ test("U-50: a viewer who has a refusal is not sent to the server again", async (
 });
 
 test("U-50: the link that ran out while the connection was away ends the watching", async () => {
-    const answers = [seat("active"), { ok: false, error_code: "watch_ended" }];
+    const answers = [seat("active"), { ok: false, error_code: "watch_invalid" }];
     const h = harness({ screen: "watch", replies: { "room:watch:join": () => answers.shift() } });
     await h.app.start();
     await settle();
@@ -376,7 +376,7 @@ test("U-50: the link that ran out while the connection was away ends the watchin
     h.setStatus("online");
     await settle();
 
-    assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", "watch_ended"]);
+    assert.deepEqual([h.app.state().screen, h.app.state().refusal.error_code], ["refused", "watch_invalid"]);
     assert.deepEqual(shown(h.elements), ["join"]);
 });
 

@@ -50,7 +50,6 @@ return array_replace_recursive(require __DIR__.'/../en/online-game.php', [
         'invite_invalid' => 'Esta invitación ha caducado o no es correcta.',
         'invite_closed' => 'Esta invitación está cerrada.',
         'watch_invalid' => 'El enlace de espectador ha caducado o no es correcto.',
-        'watch_ended' => 'La partida ha terminado y el enlace de espectador está cerrado.',
         'watch_own_match' => 'No puedes ver tu propia partida como espectador.',
         'public_disabled' => 'Las partidas públicas están cerradas por ahora.',
         'public_bot' => 'En una partida pública el rival no puede ser un bot.',

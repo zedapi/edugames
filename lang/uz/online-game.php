@@ -50,7 +50,6 @@ return [
         'invite_invalid' => 'Bu taklif eskirgan yoki noto\'g\'ri.',
         'invite_closed' => 'Bu taklif yopilgan.',
         'watch_invalid' => 'Tomosha havolasi eskirgan yoki noto\'g\'ri.',
-        'watch_ended' => 'O\'yin tugagan, tomosha havolasi yopilgan.',
         'watch_own_match' => 'O\'z o\'yiningizni tomosha qilib bo\'lmaydi.',
         'public_disabled' => 'Ommaviy o\'yinlar hozircha yopiq.',
         'public_bot' => 'Ommaviy o\'yinda bot bilan o\'ynab bo\'lmaydi.',

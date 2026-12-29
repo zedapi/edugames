@@ -51,7 +51,6 @@ return [
         'invite_invalid' => 'This invitation is out of date or wrong.',
         'invite_closed' => 'This invitation is closed.',
         'watch_invalid' => 'This viewer link is out of date or wrong.',
-        'watch_ended' => 'The game is over, so the viewer link is closed.',
         'watch_own_match' => 'You cannot watch your own game.',
         'public_disabled' => 'Public games are closed for now.',
         'public_bot' => 'A public game cannot have a bot as the opponent.',

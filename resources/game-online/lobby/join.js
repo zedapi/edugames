@@ -11,7 +11,6 @@ const OVER_THE_ROOM = ["replaced", "updating", "session_ended"];
 const WATCH_REFUSALS = {
     watch_invalid: "screens.watch.expired",
     room_not_found: "screens.watch.expired",
-    watch_ended: "errors.watch_ended",
     watch_own_match: "errors.watch_own_match",
     kicked: "closed.kicked",
 };
