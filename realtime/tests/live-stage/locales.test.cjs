@@ -60,7 +60,7 @@ test("the shared terms are the ones the site already uses", () => {
     incorrect: ["Noto'g'ri", "true_false"],
     draw: ["Durang", "online-game"],
     winner: ["G'olib", "tug_of_war"],
-    bot: ["Bot", "online-game"],
+    bot: ["Bot", "admin"],
   };
   const words = read("uz");
   for (const [key, [term, file]] of Object.entries(terms)) {
