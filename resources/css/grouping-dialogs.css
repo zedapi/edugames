@@ -3,7 +3,7 @@
 
 .gg-streak {
     position: absolute;
-    z-index: 45;
+    z-index: 6;
     top: calc(var(--card-top) - 14px);
     left: 50%;
     border-radius: 99px;
@@ -95,6 +95,10 @@
 .gg-setup .game-setup__options {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gg-setup .game-setup__option {
+    min-width: 0;
 }
 
 .gg-setup .game-setup__option[aria-disabled='true'] {
@@ -223,7 +227,12 @@
     color: #9cb9ff;
 }
 
+.grouping-game .game-result__facts {
+    flex-wrap: nowrap;
+}
+
 .grouping-game .game-result__fact {
+    flex: 1 1 auto;
     align-content: end;
 }
 
@@ -246,19 +255,20 @@
     }
 }
 
+@media (max-width: 479.98px), (max-height: 479.98px) {
+    .grouping-game .game-result__fact dt svg {
+        display: none;
+    }
+}
+
 @media (max-width: 359.98px) {
     .grouping-game .game-result__facts {
-        flex-wrap: nowrap;
         gap: 4px;
         padding-inline: 8px;
     }
 
     .grouping-game .game-result__fact dt {
         font-size: 13px;
-    }
-
-    .grouping-game .game-result__fact dt svg {
-        display: none;
     }
 }
 

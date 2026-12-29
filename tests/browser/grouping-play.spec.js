@@ -272,6 +272,13 @@ test('every button label is whole in five languages at 320 px, in the panel, the
         .filter((node) => node.getBoundingClientRect().width > 0)
         .filter((node) => node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > innerWidth + 0.5 || node.getBoundingClientRect().left < -0.5)
         .map((node) => node.textContent.trim()));
+    const crossed = () => page.evaluate(() => {
+        const boxes = [...document.querySelectorAll('[data-rules] .game-setup__option')].map((node) => [node.textContent.trim(), node.getBoundingClientRect()]);
+
+        return boxes.flatMap(([name, a], index) => boxes.slice(index + 1)
+            .filter(([, b]) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+            .map(([other]) => `${name} / ${other}`));
+    });
 
     for (const base of LANGUAGES) {
         await openBoard(page, sized(4, 4, { base }), { rules: { ...NOW, check: 'end' } });
@@ -281,6 +288,7 @@ test('every button label is whole in five languages at 320 px, in the panel, the
         await does(page, 'rules').click();
         await expect(page.locator('[data-rules]')).toBeVisible();
         expect(await broken(), `${base} rules`).toEqual([]);
+        expect(await crossed(), `${base} rules`).toEqual([]);
         await page.locator('[data-rules-start]').click();
         await expect(does(page, 'start')).toHaveCount(0);
         await press(page, 4);
