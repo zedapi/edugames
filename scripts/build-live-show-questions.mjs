@@ -95,8 +95,16 @@ function assertSound(locale, level, questions) {
     });
 }
 
+const readStruck = (base) => JSON.parse(readFileSync(path.join(base, 'realtime/live/show/questions/struck.json'), 'utf8'));
+
+export function struckIn(locale, base = root) {
+    const struck = readStruck(base);
+
+    return collect(locale, base).map(({ id }) => id).filter((id) => struck.includes(id)).sort();
+}
+
 export function buildQuestions(base = root) {
-    const struck = JSON.parse(readFileSync(path.join(base, 'realtime/live/show/questions/struck.json'), 'utf8'));
+    const struck = readStruck(base);
     const all = LOCALES.map((locale) => [locale, collect(locale, base)]);
     const known = new Set(all.flatMap(([, questions]) => questions.map(({ id }) => id)));
     const unknown = struck.filter((id) => !known.has(id));
