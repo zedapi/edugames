@@ -1044,7 +1044,16 @@ class TugOfWarGame {
         .map((o) => (o ?? "").toString().trim())
         .filter(Boolean);
 
-      if (!question || hashes.length === 0 || optionsRaw.length === 0) continue;
+      const imageUrl =
+        typeof item?.imageUrl === "string" ? item.imageUrl.trim() : "";
+
+      if (
+        (!question && !imageUrl) ||
+        hashes.length === 0 ||
+        optionsRaw.length === 0
+      ) {
+        continue;
+      }
 
       const seen = new Set();
       const uniqueOptions = [];
@@ -1060,8 +1069,6 @@ class TugOfWarGame {
         options: uniqueOptions,
       };
 
-      const imageUrl =
-        typeof item?.imageUrl === "string" ? item.imageUrl.trim() : "";
       if (imageUrl) {
         entry.imageUrl = imageUrl;
       } else if (item?.imageUnavailable === true) {
