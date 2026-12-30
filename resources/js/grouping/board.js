@@ -66,7 +66,7 @@ export function createBoard({ team, teams, groups, language, element, labels, ic
     streak.hidden = true;
     [[later, hooks.later], [undo, hooks.undo]].forEach(([tool, run]) => tool.addEventListener('click', (event) => {
         run();
-        if (event.detail > 0 || tool.style.visibility === 'hidden') host.focus({ preventScroll: true });
+        if (event.detail > 0) host.focus({ preventScroll: true });
     }));
 
     const trays = groups.map((group, index) => {
@@ -395,6 +395,7 @@ export function createBoard({ team, teams, groups, language, element, labels, ic
             later.style.visibility = now.deck.length + (now.held === null ? 0 : 1) > 1 && ! now.closed && ! host.classList.contains('is-idle') ? '' : 'hidden';
             undo.hidden = ! now.atEnd;
             undo.style.visibility = now.lastPlaced !== null && ! now.closed && ! now.batch ? '' : 'hidden';
+            if ([later, undo].some((tool) => tool.style.visibility === 'hidden' && tool === document.activeElement)) host.focus({ preventScroll: true });
         },
 
         send(move, index) {
