@@ -304,3 +304,84 @@ it('ships every picture in three widths within its size', function (): void {
         }
     }
 });
+
+function savedCards(ContentSet $set): array
+{
+    return $set->items()->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->orderBy('sort_order')->get()
+        ->map(static fn (ContentItem $item): array => [
+            'id' => $item->getKey(),
+            'group_key' => $item->answer_payload['group_key'],
+            'type' => $item->answer_payload['content_type'],
+            'text' => $item->answer_payload['content_type'] === 'text' ? $item->prompt : $item->answer_payload['caption'],
+        ])->all();
+}
+
+function savedRows(ContentSet $set): array
+{
+    return [
+        $set->fresh()->getAttributes(),
+        $set->items()->orderBy('id')->get()->map->getAttributes()->all(),
+        App\Models\MediaAsset::query()->orderBy('id')->get()->map->getAttributes()->all(),
+    ];
+}
+
+it('refuses one identifier in two rows and leaves the set as it was', function (string $rows, bool $asText, string $attribute): void {
+    $set = materialSet($this->owner, [
+        'groups' => materialGroups(['temp_background_uuid' => materialUpload($this->owner)]),
+        'questions' => [
+            ['group_key' => 'wild', 'type' => 'image', 'text' => 'Sher', 'temp_image_uuid' => materialUpload($this->owner, 'sher.png')],
+            ['group_key' => 'home', 'type' => 'image', 'text' => 'Mushuk', 'temp_image_uuid' => materialUpload($this->owner, 'mushuk.png')],
+            ...array_map(static fn (int $i): array => ['group_key' => $i % 2 ? 'wild' : 'home', 'type' => 'text', 'text' => 'Karta '.$i], range(3, 10)),
+        ],
+    ]);
+    $payload = materialPayload(['groups' => savedGroups($set, []), 'questions' => savedCards($set)]);
+    $before = savedRows($set);
+    $payload[$rows][1]['id'] = $asText ? (string) $payload[$rows][0]['id'] : $payload[$rows][0]['id'];
+
+    app()->setLocale('uz');
+
+    $message = __('validation.distinct', ['attribute' => __($attribute)]);
+    $response = $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, $payload)
+        ->assertSessionHasErrors([$rows.'.0.id' => $message, $rows.'.1.id' => $message]);
+
+    expect(savedRows($set))->toBe($before)
+        ->and(implode(' ', $response->baseResponse->getSession()->get('errors')->all()))->not->toContain($rows)->not->toContain('.id');
+
+    $this->actingAs($this->owner)->post('/uz/games', $payload)
+        ->assertSessionHasErrors([$rows.'.1.id' => $message]);
+    expect(ContentSet::query()->count())->toBe(1);
+})->with([
+    'two groups' => ['groups', false, 'grouping.group'],
+    'two groups, a text beside a number' => ['groups', true, 'grouping.group'],
+    'two cards' => ['questions', false, 'grouping.element_content'],
+    'two cards, a text beside a number' => ['questions', true, 'grouping.element_content'],
+]);
+
+it('saves several new groups and cards that carry no identifier', function (array $blank): void {
+    config(['games.questions.free_max' => 60]);
+    $set = materialSet($this->owner);
+    $kept = savedCards($set);
+
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, materialPayload([
+        'groups' => [
+            ...savedGroups($set, []),
+            ['key' => 'sea', 'name' => 'Dengiz', 'color' => 'blue', ...$blank],
+            ['key' => 'sky', 'name' => 'Osmon', 'color' => 'rose', ...$blank],
+        ],
+        'questions' => [
+            ...$kept,
+            ...array_map(static fn (string $key): array => ['group_key' => $key, 'type' => 'text', 'text' => 'Yangi '.$key, ...$blank], ['sea', 'sky', 'wild']),
+        ],
+    ]))->assertRedirect()->assertSessionHasNoErrors();
+
+    $cards = savedCards($set);
+
+    expect($set->items()->where('type', GameContentService::ITEM_GROUPING_GROUP)->count())->toBe(4)
+        ->and($cards)->toHaveCount(13)
+        ->and(array_slice($cards, 0, 10))->toBe($kept)
+        ->and(array_column(array_slice($cards, 10), 'group_key'))->toBe(['sea', 'sky', 'wild']);
+})->with([
+    'missing' => [[]],
+    'null' => [['id' => null]],
+    'empty' => [['id' => '']],
+]);

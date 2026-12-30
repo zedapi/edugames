@@ -438,6 +438,10 @@ class UpdateGameContentSetRequest extends FormRequest
             'ground' => __('grouping.material.set_ground'),
             'questions.*.group_key' => __('grouping.group'),
             'questions.*.text' => __('grouping.element_content'),
+            ...($this->isGroupingGame() ? [
+                'groups.*.id' => __('grouping.group'),
+                'questions.*.id' => __('grouping.element_content'),
+            ] : []),
         ];
     }
 
