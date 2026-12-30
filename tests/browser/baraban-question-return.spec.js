@@ -1,0 +1,205 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+import { expandPlayTopbar } from './support/play-topbar.mjs';
+import { expandSettingsCard } from './support/settings-card.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
+const ORIGIN = 'https://baraban-harness.test';
+
+const read = (relative) => readFileSync(path.join(ROOT, relative), 'utf8');
+
+const renderBlade = (source) => expandSettingsCard(expandPlayTopbar(source))
+    .replace(/\{!![\s\S]*?!!\}/g, '')
+    .replace(/@json\(\\App\\Support\\LegalDocuments[^;]*;/g, "'2026-01-01';")
+    .replace(/\{\{\s*__\('([^']+)'[^}]*\}\}/g, '$1')
+    .replace(/\{\{[\s\S]*?\}\}/g, '')
+    .replace(/^\s*@(foreach|endforeach|auth|endauth)\b.*$/gm, '')
+    .replace(/<x-menu\.icon\s+name="[^"]*"([^>]*?)\s*\/>/g, '<svg viewBox="0 0 24 24"$1></svg>');
+
+const pageBody = () => {
+    const blade = read('resources/views/pages/games/baraban.blade.php');
+    const body = blade.slice(blade.indexOf('<body>') + '<body>'.length, blade.indexOf('</body>'));
+
+    return renderBlade(body.replace(/^\s*@include\(.*$/gm, ''));
+};
+
+const translations = (locale) => {
+    const entries = {};
+    const pattern = /'([a-z0-9_]+)'\s*=>\s*'((?:\\'|[^'])*)'/g;
+
+    for (const [, key, value] of read(`lang/${locale}/baraban.php`).matchAll(pattern)) {
+        entries[key] = value.replace(/\\'/g, "'");
+    }
+
+    return entries;
+};
+
+const I18N = translations('en');
+
+const harnessHtml = () => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>baraban harness</title>
+<link rel="stylesheet" href="/resources/css/baraban.css">
+<script>window.__BARABAN__ = ${JSON.stringify({
+    locale: 'en',
+    title: 'Harness set',
+    questionsUrl: `${ORIGIN}/questions`,
+    answerUrl: `${ORIGIN}/answer`,
+    rostersIndexUrl: `${ORIGIN}/rosters`,
+    rostersStoreUrl: `${ORIGIN}/rosters`,
+    rosterUpdateUrlTemplate: `${ORIGIN}/rosters/__ROSTER__`,
+    rosterDeleteUrlTemplate: `${ORIGIN}/rosters/__ROSTER__`,
+    rosterDivideUrlTemplate: `${ORIGIN}/rosters/__ROSTER__/divide`,
+    hubUrl: `${ORIGIN}/hub`,
+    setUrl: `${ORIGIN}/set`,
+    homeUrl: `${ORIGIN}/`,
+    localeOptions: [],
+    currentLocale: { code: 'en', label: 'English', flag: 'us', url: `${ORIGIN}/` },
+    i18n: I18N,
+})};</script>
+<script type="module" src="/resources/js/baraban.js"></script>
+</head><body>${pageBody()}</body></html>`;
+
+const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
+
+const serve = async (page) => {
+    const server = { bundles: 0, answers: 0, loseNextAnswer: false };
+    const tokens = new Map();
+
+    const bundle = () => {
+        server.bundles += 1;
+        const token = `token-${server.bundles}`;
+        const options = ['1', '2', '3', '4'].map((text) => ({ id: `o${server.bundles}-${text}`, text }));
+
+        tokens.set(token, options[0].id);
+
+        return {
+            success: true,
+            answer_salt: `salt-${server.bundles}`,
+            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Only prompt', options, grade_token: token }],
+        };
+    };
+
+    const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+    await page.route(`${ORIGIN}/**`, (route) => {
+        const { pathname } = new URL(route.request().url());
+
+        if (pathname === '/') {
+            return route.fulfill({ status: 200, contentType: 'text/html', body: harnessHtml() });
+        }
+
+        if (pathname.endsWith('/guest-gate.css')) {
+            return route.fulfill({
+                status: 200,
+                contentType: 'text/javascript',
+                body: `const style = document.createElement('style');\nstyle.textContent = ${JSON.stringify(read('resources/css/guest-gate.css'))};\ndocument.head.append(style);\nexport default "";`,
+            });
+        }
+
+        if (pathname.startsWith('/resources/')) {
+            const file = path.join(ROOT, pathname);
+
+            return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'text/plain', body: readFileSync(file) });
+        }
+
+        if (pathname === '/questions') {
+            return json(route, bundle());
+        }
+
+        if (pathname === '/answer') {
+            const { grade_token: token, option_id: optionId } = route.request().postDataJSON();
+            const correctId = tokens.get(token);
+
+            server.answers += 1;
+
+            if (!correctId) {
+                return json(route, { success: false }, 409);
+            }
+
+            tokens.delete(token);
+
+            if (server.loseNextAnswer) {
+                server.loseNextAnswer = false;
+
+                return route.abort();
+            }
+
+            return json(route, { success: true, correct: optionId === correctId, correct_option_ids: [correctId] });
+        }
+
+        if (pathname === '/rosters') {
+            return json(route, { data: [{ uuid: 'class-1', name: 'Class', student_count: 2, students: [{ name: 'Ali' }, { name: 'Vali' }] }] });
+        }
+
+        return route.fulfill({ status: 404, body: '' });
+    });
+
+    await page.goto(`${ORIGIN}/`);
+    await expect(page.locator('#spinButton')).toBeEnabled();
+    await expect(page.locator('#sourceStudentsBtn')).toBeEnabled();
+
+    return server;
+};
+
+const openQuestion = async (page) => {
+    for (let spin = 0; spin < 8; spin += 1) {
+        await page.locator('#spinButton').click();
+        await expect(page.locator('#winnerModal')).toBeVisible({ timeout: 15000 });
+        await page.locator('#openQuestionBtn').click();
+
+        if (await page.locator('#questionModal').isVisible()) {
+            return;
+        }
+    }
+
+    throw new Error('the wheel never landed on a question');
+};
+
+const press = (page) => page.locator('#questionOptions .baraban-option').filter({ hasText: '1' }).click();
+
+const expectGraded = async (page) => {
+    await expect(page.locator('#continueQuestionBtn')).toBeVisible();
+    await expect(page.getByText(I18N.answer_check_failed)).toHaveCount(0);
+};
+
+test('grades a question that returns after the wheel source was switched', async ({ page }) => {
+    test.setTimeout(90000);
+    await serve(page);
+
+    await openQuestion(page);
+    await press(page);
+    await expectGraded(page);
+    await page.locator('#continueQuestionBtn').click();
+    await expect(page.locator('#questionModal')).toBeHidden();
+
+    await page.locator('#sourceStudentsBtn').click();
+    await expect(page.locator('#sourceStudentsBtn')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('#sourceQuestionsBtn').click();
+    await expect(page.locator('#sourceQuestionsBtn')).toHaveAttribute('aria-selected', 'true');
+
+    await openQuestion(page);
+    await press(page);
+    await expectGraded(page);
+});
+
+test('grades the second press after the response to the first one was lost', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page);
+    server.loseNextAnswer = true;
+
+    await openQuestion(page);
+    await press(page);
+    await expect(page.getByText(I18N.answer_check_failed)).toBeVisible();
+    await expect(page.locator('#continueQuestionBtn')).toBeHidden();
+    await expect(page.getByText(I18N.answer_check_failed)).toHaveCount(0, { timeout: 20000 });
+
+    await press(page);
+    await expectGraded(page);
+    expect(server.bundles).toBe(2);
+    expect(server.answers).toBe(3);
+});
