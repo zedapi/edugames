@@ -6,11 +6,14 @@ use App\Models\ContentSet;
 use App\Models\User;
 use App\Services\Games\Projection\CanonicalSet;
 use App\Services\Games\Projection\CanonicalSetReader;
+use App\Services\Games\Projection\GroupingState;
 use App\Services\Games\Projection\ProjectionEligibility;
 use App\Services\Games\Projection\ProjectionPolicy;
 use App\Services\Games\Projection\Projectors;
 use App\Services\Games\Projection\StatementGenerator;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Arr;
+use Random\Randomizer;
 
 /**
  * Lets a set be *played* as a game it was not authored for, by projecting its
@@ -120,10 +123,71 @@ final class GameProjectionService
             : null;
     }
 
-    public function dealsDailyStatements(ContentSet $set): bool
+    /**
+     * @return array{groups: list<array<string, mixed>>, elements: list<array<string, mixed>>, second_order: list<int>, play_revision: string, statement_day: string|null}
+     */
+    public function groupingRound(ContentSet $set, ?string $locale, Session $session): array
     {
-        return ! $this->isNative($set, GameContentService::GAME_GROUPING)
-            && $this->playable($set, GameContentService::GAME_GROUPING)->groupingMode === ProjectionPolicy::GROUPING_STATEMENTS;
+        $native = $this->isNative($set, GameContentService::GAME_GROUPING);
+
+        if (! $native) {
+            $this->beginStatementPass($set, $session);
+        }
+
+        $day = $native ? null : $this->statementDay($set, $session);
+        $state = $this->groupingState($set, day: $day);
+        $payload = $native
+            ? $this->games->groupingData($set, $locale)
+            : $this->projectors->grouping(
+                $this->playable($set, GameContentService::GAME_GROUPING, $locale),
+                $this->statementSeed($set, null, $day),
+            );
+        $cards = array_values($payload['elements']);
+        $groups = array_map(static fn (array $card): string => trim((string) ($card['group_key'] ?? '')), $cards);
+        $first = $this->openingOrder($groups);
+        $second = $this->openingOrder($groups, $first);
+
+        return [
+            'groups' => array_values($payload['groups']),
+            'elements' => array_map(static fn (int $position): array => Arr::except($cards[$position], ['group_key']), $first),
+            'second_order' => array_map(static fn (int $position): int => (int) $cards[$position]['id'], $second),
+            'play_revision' => $state->revision(),
+            'statement_day' => $state->day,
+        ];
+    }
+
+    public function groupingState(ContentSet $set, ?Session $session = null, ?string $day = null): GroupingState
+    {
+        if ($this->isNative($set, GameContentService::GAME_GROUPING)) {
+            return GroupingState::stored($set->items()->get(['id', 'type', 'prompt', 'answer_payload', 'media_id']));
+        }
+
+        $day ??= $this->statementDay($set, $session);
+
+        return GroupingState::projected(
+            $this->playable($set, GameContentService::GAME_GROUPING),
+            $this->statementSeed($set, null, $day),
+            $day,
+        );
+    }
+
+    /**
+     * @param  list<string>  $groups
+     * @param  list<int>|null  $taken
+     * @return list<int>
+     */
+    private function openingOrder(array $groups, ?array $taken = null): array
+    {
+        $positions = array_keys($groups);
+        $mixable = count($groups) > 3 && count(array_unique($groups)) > 1;
+        $randomizer = new Randomizer;
+
+        do {
+            $order = $randomizer->shuffleArray($positions);
+            $opening = array_unique(array_map(static fn (int $position): string => $groups[$position], array_slice($order, 0, 3)));
+        } while (($mixable && count($opening) === 1) || (count($positions) > 1 && $order === $taken));
+
+        return $order;
     }
 
     /**
@@ -199,70 +263,6 @@ final class GameProjectionService
             GameContentService::GAME_TICKETS => $this->games->ticketsBoard($set),
             default => $this->games->tugOfWarQuestions($set),
         };
-    }
-
-    /**
-     * Re-derives the projected grouping answer key server-side. Never trusts a
-     * client-supplied mapping; mirrors
-     * `GameContentService::groupingPlacementIsCorrect`.
-     */
-    public function projectedGroupingPlacementIsCorrect(ContentSet $set, int $elementId, string $groupKey, ?Session $session = null, ?string $day = null): bool
-    {
-        $expected = $this->projectedGroupingKey($set, $session, $day)[$elementId] ?? null;
-
-        return $expected !== null && hash_equals($expected, trim($groupKey));
-    }
-
-    /**
-     * @param  array<int, array{element_id: int, group_key: string}>  $placements
-     * @return array<string, mixed>
-     */
-    public function projectedGroupingPlacementResults(ContentSet $set, array $placements, ?Session $session = null, ?string $day = null): array
-    {
-        $expected = $this->projectedGroupingKey($set, $session, $day);
-
-        $submittedIds = collect($placements)->pluck('element_id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
-        $expectedIds = collect(array_keys($expected))->sort()->values()->all();
-
-        if ($submittedIds !== $expectedIds) {
-            return ['valid_submission' => false, 'results' => [], 'correct_count' => 0, 'incorrect_count' => 0, 'all_correct' => false];
-        }
-
-        $results = [];
-        $correct = 0;
-
-        foreach ($placements as $placement) {
-            $elementId = (int) $placement['element_id'];
-            $isCorrect = hash_equals($expected[$elementId] ?? '', trim((string) $placement['group_key']));
-            $correct += $isCorrect ? 1 : 0;
-            $results[] = ['element_id' => $elementId, 'correct' => $isCorrect];
-        }
-
-        return [
-            'valid_submission' => true,
-            'results' => $results,
-            'correct_count' => $correct,
-            'incorrect_count' => count($results) - $correct,
-            'all_correct' => $correct === count($results),
-        ];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function projectedGroupingKey(ContentSet $set, ?Session $session, ?string $day = null): array
-    {
-        $layout = Projectors::groupingLayout(
-            $this->playable($set, GameContentService::GAME_GROUPING),
-            $this->statementSeed($set, $session, $day),
-        );
-        $expected = [];
-
-        foreach ($layout['elements'] as $entry) {
-            $expected[$entry['item']->sourceId] = $entry['key'];
-        }
-
-        return $expected;
     }
 
     private function playable(ContentSet $set, string $gameKey, ?string $locale = null): CanonicalSet

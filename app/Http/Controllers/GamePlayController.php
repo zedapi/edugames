@@ -30,7 +30,6 @@ use App\Support\StructuredData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Fluent;
@@ -849,11 +848,9 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
 
-        if (! $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING)) {
-            $this->projection->beginStatementPass($contentSet, $request->session());
-        }
-
-        $grouping = $this->projection->payloadFor($contentSet, GameContentService::GAME_GROUPING, $locale, $request->session());
+        // The player is the one being graded, so the answer key stays server-side
+        // and placements are scored through games.grouping.check.
+        $grouping = $this->projection->groupingRound($contentSet, $locale, $request->session());
 
         $playRecord = null;
 
@@ -866,13 +863,6 @@ class GamePlayController extends Controller
             );
         }
 
-        // The player is the one being graded, so the answer key stays server-side
-        // and placements are scored through games.grouping.check.
-        $grouping['elements'] = array_map(
-            static fn (array $element): array => Arr::except($element, ['group_key']),
-            $grouping['elements'],
-        );
-
         return view('pages.games.grouping-play', [
             'seo' => $this->setSeo($contentSet),
             'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_GROUPING),
@@ -880,11 +870,9 @@ class GamePlayController extends Controller
             'title' => __('grouping.play_title', ['title' => $contentSet->title]),
             'contentSet' => $contentSet,
             'grouping' => $grouping,
-            'statementDay' => $this->projection->dealsDailyStatements($contentSet)
-                ? $this->projection->statementDay($contentSet, $request->session())
-                : null,
+            'statementDay' => $grouping['statement_day'],
             'checkUrl' => route('games.grouping.check', [
-                'locale' => $locale,
+                'locale' => app()->getLocale(),
                 'contentSet' => $contentSet,
             ]),
             'loadRecaptcha' => false,
@@ -943,6 +931,19 @@ class GamePlayController extends Controller
     {
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_GROUPING);
 
+        try {
+            $response = $this->gradeGrouping($request, $contentSet);
+        } catch (ValidationException $exception) {
+            throw_unless($request->expectsJson(), $exception);
+
+            $response = ApiResponse::validation($exception);
+        }
+
+        return $response->header('Cache-Control', 'private, no-store, max-age=0');
+    }
+
+    private function gradeGrouping(Request $request, ContentSet $contentSet): JsonResponse
+    {
         $native = $this->projection->isNative($contentSet, GameContentService::GAME_GROUPING);
         $statementDay = $native ? null : $this->submittedStatementDay($request);
 
@@ -950,53 +951,60 @@ class GamePlayController extends Controller
             return $this->closedStatementDay('grouping.play_ui.check_stale');
         }
 
-        if ($request->exists('placements')) {
-            $validated = $request->validate([
+        $state = $this->projection->groupingState($contentSet, $request->session(), $statementDay);
+        $partial = $request->exists('scope');
+        $pinned = $partial || $request->exists('play_revision');
+
+        if ($pinned && ! $state->hasRevision($request->validate(['play_revision' => ['required', 'string']])['play_revision'])) {
+            return ApiResponse::error('set_changed', 'grouping.round.set_changed', 409);
+        }
+
+        if ($partial) {
+            $request->validate(['scope' => ['required', 'string', Rule::in(['partial'])]]);
+        }
+
+        if ($partial || $request->exists('placements')) {
+            $request->validate([
                 'placements' => ['required', 'array', 'min:1', 'max:'.(int) config('games.grouping.max_elements', 100)],
+            ]);
+            $placements = $request->validate([
                 'placements.*.element_id' => ['required', 'integer', 'distinct:strict'],
                 'placements.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
-            ]);
-            $result = $native
-                ? $this->games->groupingPlacementResults($contentSet, $validated['placements'])
-                : $this->projection->projectedGroupingPlacementResults($contentSet, $validated['placements'], $request->session(), $statementDay);
+            ])['placements'];
+            $cardIds = array_values(array_map(static fn (array $placement): int => (int) $placement['element_id'], $placements));
+            $knownGroups = collect($placements)->every(static fn (array $placement): bool => $state->hasGroup($placement['group_key']));
 
-            if (! $result['valid_submission']) {
+            if (! ($partial ? $state->isPartOfDeck($cardIds) : $state->isWholeDeck($cardIds)) || (($native || $pinned) && ! $knownGroups)) {
                 throw ValidationException::withMessages([
-                    'placements' => __('grouping.validation.complete_submission'),
+                    'placements' => $partial
+                        ? __('validation.exists', ['attribute' => 'placements'])
+                        : __('grouping.validation.complete_submission'),
                 ]);
             }
 
-            unset($result['valid_submission']);
+            $result = $state->grade($placements);
 
-            return response()
-                ->json(['data' => $result])
-                ->header('Cache-Control', 'private, no-store, max-age=0');
+            return response()->json(['data' => $partial ? $result : [...$result, 'all_correct' => $result['incorrect_count'] === 0]]);
         }
 
         $validated = $request->validate([
             'element_id' => ['required', 'integer'],
             'group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
         ]);
+        $cardId = (int) $validated['element_id'];
 
-        return response()
-            ->json([
-                'data' => [
-                    'correct' => $native
-                        ? $this->games->groupingPlacementIsCorrect(
-                            $contentSet,
-                            (int) $validated['element_id'],
-                            (string) $validated['group_key'],
-                        )
-                        : $this->projection->projectedGroupingPlacementIsCorrect(
-                            $contentSet,
-                            (int) $validated['element_id'],
-                            (string) $validated['group_key'],
-                            $request->session(),
-                            $statementDay,
-                        ),
-                ],
-            ])
-            ->header('Cache-Control', 'private, no-store, max-age=0');
+        if ($pinned) {
+            $unknown = array_filter([
+                'element_id' => $state->hasCard($cardId) ? null : __('validation.exists', ['attribute' => 'element_id']),
+                'group_key' => $state->hasGroup($validated['group_key']) ? null : __('grouping.validation.group_invalid'),
+            ]);
+
+            if ($unknown !== []) {
+                throw ValidationException::withMessages($unknown);
+            }
+        }
+
+        return response()->json(['data' => ['correct' => $state->isRight($cardId, $validated['group_key'])]]);
     }
 
     public function playTugOfWarDemo(Request $request, string $locale, string $slug, MathsContent $maths): View|RedirectResponse

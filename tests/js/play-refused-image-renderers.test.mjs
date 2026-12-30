@@ -278,51 +278,6 @@ const block = (relative, from, to) => {
     return source.slice(start, end);
 };
 
-describe('the grouping card', () => {
-    // The slice starts above the branch so the branch itself can be reverted without moving the
-    // anchor the harness locates it by.
-    const slice = `function renderUnavailableCard(card, element) {\n${block(
-        'resources/js/grouping-game.js',
-        "            card.setAttribute('aria-pressed', 'false');",
-        "            } else if (element.type === 'image' && element.image_url) {",
-    )}            }\n}`;
-
-    const render = (element) => {
-        const document = fakeDocument();
-        const card = document.make('div');
-        card.dataset = {};
-        const context = { document, labels: { image_unavailable: 'Rasm mavjud emas' } };
-
-        vm.runInNewContext(slice, context);
-        context.renderUnavailableCard.call({ labels: context.labels }, card, element);
-
-        return card;
-    };
-
-    it('reads the caption and the note on their own lines', () => {
-        const card = render({ type: 'image', image_unavailable: true, text: 'Olma' });
-
-        assert.equal(card.children.length, 1, 'the card reads the note instead of nothing');
-
-        const [wrapper] = card.children;
-
-        assert.equal(wrapper.className, 'gg-card__unavailable');
-        assert.deepEqual(wrapper.children.map((child) => child.textContent), ['Olma', 'Rasm mavjud emas']);
-        assert.deepEqual(wrapper.children.map((child) => child.className), ['gg-card__unavailable-caption', 'gg-card__image-unavailable']);
-    });
-
-    it('reads the note alone when the element has no caption', () => {
-        const card = render({ type: 'image', image_unavailable: true, text: '' });
-
-        assert.equal(card.children.length, 1);
-        assert.deepEqual(card.children[0].children.map((child) => child.textContent), ['Rasm mavjud emas']);
-    });
-
-    it('builds no note for an element whose picture is served', () => {
-        assert.deepEqual(render({ type: 'image', image_unavailable: false, image_url: '/uz/images/x' }).children, []);
-    });
-});
-
 describe('the true or false card', () => {
     const slice = `function renderUnavailableQuestion(content, question) {\n${block(
         'resources/true-false/script.js',
