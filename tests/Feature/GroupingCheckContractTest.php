@@ -625,3 +625,15 @@ it('draws every order that opens mixed and no other', function (): void {
     expect($drawn)->toHaveCount(18)
         ->and(array_count_values($drawn))->toEqual([0 => 6, 1 => 6, 2 => 6]);
 });
+
+it('refuses an oversized list by its size alone', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_GROUPING);
+    $placements = array_fill(0, (int) config('games.grouping.max_elements', 100) + 1, ['element_id' => 'x', 'group_key' => '?']);
+
+    $errors = $this->withHeaders(trustedBrowserApiHeaders())
+        ->postJson('/uz/games/grouping/'.$set->uuid.'/check', ['placements' => $placements])
+        ->assertStatus(422)
+        ->json('errors');
+
+    expect(array_keys($errors))->toBe(['placements']);
+});

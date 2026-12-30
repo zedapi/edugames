@@ -964,8 +964,10 @@ class GamePlayController extends Controller
         }
 
         if ($partial || $request->exists('placements')) {
-            $placements = $request->validate([
+            $request->validate([
                 'placements' => ['required', 'array', 'min:1', 'max:'.(int) config('games.grouping.max_elements', 100)],
+            ]);
+            $placements = $request->validate([
                 'placements.*.element_id' => ['required', 'integer', 'distinct:strict'],
                 'placements.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             ])['placements'];
