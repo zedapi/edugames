@@ -728,3 +728,27 @@ test('rules chosen on a device that cannot store them are the rules of the round
     await expect(board(page, 1).locator('.gg-chip[data-id]')).toHaveCount(1);
     expect(requests).toHaveLength(0);
 });
+
+test('two teams at the end: equal scores are a draw without times when the clock sent the cards of one side', async ({ page }) => {
+    const requests = await ready(page, 2, { cards: 2, size: [1366, 768], clock: true, rules: { check: 'end', time: 1, teams: 2 } });
+    const windowOf = page.locator('#teamsWindow');
+
+    for (const team of [1, 2]) {
+        for (let index = 0; index < 2; index += 1) {
+            await press(page, 2, { team });
+            await page.clock.runFor(400);
+        }
+    }
+    await board(page, 1).locator('[data-do="check"]').click();
+    await expect.poll(() => requests.length).toBe(1);
+    await page.clock.runFor(3000);
+    await expect(board(page, 1).locator('.gg-seat')).toHaveAttribute('data-kind', 'ready');
+    for (let index = 0; index < 70 && ! await windowOf.isVisible(); index += 1) {
+        await page.clock.runFor(1000);
+        await page.waitForTimeout(10);
+    }
+    expect(requests).toHaveLength(2);
+    await expect(windowOf.locator('[data-result-title]')).toHaveText(words.draw);
+    await expect(windowOf).toContainText('100');
+    expect(await windowOf.textContent()).not.toMatch(/\d\d:\d\d/);
+});
