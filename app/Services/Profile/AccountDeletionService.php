@@ -20,6 +20,7 @@ use App\Services\Games\GameHubCacheService;
 use App\Services\Games\OnlineGameService;
 use App\Services\Legal\ConsentService;
 use App\Services\Media\MediaUploadService;
+use App\Services\Organizations\InviteService;
 use App\Services\Organizations\SeatService;
 use App\Support\AccountDeletionWindow;
 use App\Support\MediaAssetReferences;
@@ -105,6 +106,7 @@ class AccountDeletionService
         private readonly DailyAnalyticsService $analytics,
         private readonly ClickCardTokenGateway $cardTokens,
         private readonly SeatService $seats,
+        private readonly InviteService $invites,
         private readonly ProviderCancellationService $providerCancellations,
     ) {}
 
@@ -141,6 +143,10 @@ class AccountDeletionService
         // is released, never deleted: it is the organization's own record, and the lifecycle it
         // belongs to owns the paused plan behind it.
         $this->releaseOrganizationSeats($userId);
+
+        if ($user->email_verified_at !== null) {
+            $this->withdrawOrganizationInvites($email);
+        }
 
         $rankingEntries = [];
         $cardTokens = [];
@@ -236,8 +242,11 @@ class AccountDeletionService
 
     public function ownsOrganization(int $userId): bool
     {
-        return $this->hasColumns('organizations', ['owner_user_id', 'deleted_at'])
-            && Organization::query()->where('owner_user_id', $userId)->exists();
+        return $this->hasColumns('organizations', ['owner_user_id', 'status', 'deleted_at'])
+            && Organization::query()
+                ->where('owner_user_id', $userId)
+                ->where('status', '!=', Organization::STATUS_CLOSED)
+                ->exists();
     }
 
     private function assertOwnsNoOrganization(int $userId): void
@@ -680,6 +689,21 @@ class AccountDeletionService
                     ]);
                 }
             });
+    }
+
+    private function withdrawOrganizationInvites(string $email): void
+    {
+        if (! $this->hasColumns('organization_invites', ['email', 'status'])) {
+            return;
+        }
+
+        try {
+            $this->invites->withdrawAddress($email);
+        } catch (Throwable $exception) {
+            Log::warning('profile.account_close_invite_withdrawal_failed', [
+                'exception' => $exception::class,
+            ]);
+        }
     }
 
     /**

@@ -57,6 +57,15 @@ class OrganizationPolicy
         return $this->staffCanManage($user);
     }
 
+    /**
+     * Money taken outside the site is entered by whoever may also see it and return it.
+     */
+    public function enterLicencePayment(User $user, Organization $organization): bool
+    {
+        return $this->manageLicence($user, $organization)
+            && $this->hasPermission($user, config('admin.permissions.payments_manage'));
+    }
+
     public function transferOwnership(User $user, Organization $organization): bool
     {
         return OrganizationRole::normalize($this->membership($user, $organization)?->role) === OrganizationRole::Owner;
@@ -112,6 +121,10 @@ class OrganizationPolicy
 
     private function membership(User $user, Organization $organization): ?OrganizationMember
     {
+        if ($organization->isClosed()) {
+            return null;
+        }
+
         return OrganizationMember::query()
             ->where('organization_id', $organization->getKey())
             ->where('user_id', $user->getKey())

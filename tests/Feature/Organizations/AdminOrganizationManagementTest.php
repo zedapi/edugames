@@ -53,7 +53,6 @@ it('lets an admin create an organization with a join code and an owner membershi
             'region_label' => 'Toshkent',
             'district_label' => 'Chilonzor',
             'status' => 'active',
-            'join_requires_approval' => true,
         ])
         ->call('create')
         ->assertHasNoFormErrors();
@@ -191,7 +190,7 @@ it('refuses an admin licence grant to staff without billing permissions', functi
     expect($manager->fresh()->can('manageLicence', $organization))->toBeTrue();
 });
 
-it('keeps an admin grant idempotent when a licence is already live', function (): void {
+it('adds a further grant to the one licence row as its next period', function (): void {
     $admin = organizationAdmin();
     $organization = OrganizationTestSupport::organization();
     $plan = OrganizationTestSupport::teamPlan();
@@ -202,5 +201,7 @@ it('keeps an admin grant idempotent when a licence is already live', function ()
 
     expect((int) $second->getKey())->toBe((int) $first->getKey())
         ->and(App\Models\OrganizationSubscription::query()->where('organization_id', $organization->getKey())->count())->toBe(1)
-        ->and($second->seats_paid)->toBe(8);
+        ->and($second->seats_paid)->toBe(5)
+        ->and($second->current_period_ends_at->equalTo($first->current_period_ends_at->copy()->addMonthsNoOverflow(12)))->toBeTrue()
+        ->and($second->entries()->orderBy('starts_at')->pluck('seats')->all())->toBe([5, 8]);
 });

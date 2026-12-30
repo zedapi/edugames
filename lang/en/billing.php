@@ -150,6 +150,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay or Cash App Pay',
             'checkout_caption' => 'Processed by Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Bank or cash',
+        ],
         'admin_grant' => [
             'title' => 'Admin grant',
             'description' => 'Confirmed entry created from the admin panel.',
@@ -505,4 +508,5 @@ return [
         'local_period_unused' => 'Your current paid period is still running. It must end before you switch to a payment method that renews automatically; until then, choose another payment method.',
     ],
     'provider_cancel_alert' => "Subscription #:id was not cancelled at the provider\n:url",
+    'licence_review_alert' => "School #:id: payment #:payment needs a decision (:reason)\n:url",
 ];

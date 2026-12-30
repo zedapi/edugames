@@ -34,6 +34,7 @@ beforeEach(function (): void {
     app(PlansSeeder::class)->run();
     activeLocalPaymentProviders();
     config()->set('organizations.enabled', true);
+    OrganizationTestSupport::openInvoices();
 });
 
 function licenceIntegrityIntent(User $owner, int $licenceId, int $seats, int $amountMinor, array $metadata = []): PaymentIntent
@@ -85,7 +86,7 @@ it('confirms a mid-period seat top-up as added seats instead of a full renewal',
         $licence->current_period_ends_at,
     );
 
-    $result = app(CheckoutService::class)->createOrganizationIntent($owner, $licence, $plan, $quote, 'paynet');
+    $result = app(CheckoutService::class)->createOrganizationIntent($owner, $licence, $plan, $quote, 'click');
     $intent = $result['intent'];
 
     $periodEndsBefore = $licence->refresh()->current_period_ends_at?->toIso8601String();
@@ -114,8 +115,6 @@ it('records a captured team payment even when the licence cannot be activated', 
 
     expect($licence->refresh()->seats_used)->toBe(2);
 
-    // A renewal can no longer drop below the seats already paid for, so the conflict
-    // this test needs is the drift state the hourly reconciler exists to repair.
     $licence->forceFill(['seats_used' => 5])->save();
 
     $intent = licenceIntegrityIntent($owner, (int) $licence->getKey(), 1, 19_900_000);
@@ -346,36 +345,27 @@ it('restores the same mirror row with the new period bucket after a late renewal
         ->and($snapshot['used'])->toBe(0);
 });
 
-it('applies a recorded seat reduction when the renewal is bought at that figure', function (): void {
+it('gives a renewal its own number of seats from the day the running year ends', function (int $seats): void {
     $organization = OrganizationTestSupport::organization();
     $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
-
-    // The clamp exists so a live licence cannot shrink under it, but the school's own
-    // recorded figure is the one boundary it must not catch: nothing else applied it,
-    // so the reduction was deferred forever.
-    $renewed = app(OrganizationLicenceService::class)->renew($licence, [
-        'seats' => 5,
-        'unit_price_minor' => 19_900_000,
-        'total_gross_minor' => 99_500_000,
-    ]);
-
-    expect((int) $renewed->seats_paid)->toBe(5)
-        ->and($renewed->seats_next)->toBeNull();
-});
-
-it('still clamps a live licence up when the renewal asks for a figure it never recorded', function (): void {
-    $organization = OrganizationTestSupport::organization();
-    $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
+    $endsAt = $licence->current_period_ends_at->copy();
 
     $renewed = app(OrganizationLicenceService::class)->renew($licence, [
-        'seats' => 4,
+        'seats' => $seats,
         'unit_price_minor' => 19_900_000,
-        'total_gross_minor' => 79_600_000,
+        'total_gross_minor' => $seats * 19_900_000,
     ]);
 
     expect((int) $renewed->seats_paid)->toBe(10)
-        ->and((int) $renewed->seats_next)->toBe(5);
-});
+        ->and($renewed->seats_next)->toBeNull();
+
+    $this->travelTo($endsAt);
+    app(OrganizationLicenceService::class)->advancePeriods();
+
+    expect((int) $renewed->refresh()->seats_paid)->toBe($seats)
+        ->and($renewed->current_period_starts_at->equalTo($endsAt))->toBeTrue()
+        ->and($renewed->isUsable())->toBeTrue();
+})->with(['the planned number' => 5, 'a smaller number' => 4, 'a larger number' => 12]);
 
 it('reads an unreadable seat status as the least privileged state', function (): void {
     expect(SeatStatus::normalize(null))->toBe(SeatStatus::Removed)
@@ -384,48 +374,35 @@ it('reads an unreadable seat status as the least privileged state', function ():
         ->and(SeatStatus::normalize('suspended'))->toBe(SeatStatus::Suspended);
 });
 
-it('defers a card renewal when seats_next moved after the quote it was priced against', function (?int $seatsNextAtSettlement, bool $deferred): void {
+it('applies the seats that were paid for whatever number is planned in between', function (?int $planned): void {
     $owner = User::factory()->create();
     $organization = OrganizationTestSupport::organization($owner);
     $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
     $plan = OrganizationTestSupport::teamPlan();
-    $endsBefore = $licence->current_period_ends_at?->toIso8601String();
+    $endsBefore = $licence->current_period_ends_at->copy();
 
     $quote = app(OrganizationQuoteService::class)->quote($plan, 5, OrganizationQuoteService::CHANNEL_CARD);
-    $intent = app(CheckoutService::class)->createOrganizationIntent($owner, $licence, $plan, $quote, 'paynet')['intent'];
+    $intent = app(CheckoutService::class)->createOrganizationIntent($owner, $licence, $plan, $quote, 'click')['intent'];
 
-    app(OrganizationLicenceService::class)->setSeatsNext($licence->fresh(), $seatsNextAtSettlement);
+    app(OrganizationLicenceService::class)->setSeatsNext($licence->fresh(), $planned);
 
     app(CheckoutService::class)->confirmPaid($intent, 'ext-seats-next-moved', []);
 
     $licence->refresh();
-    $intent->refresh();
 
-    expect($intent->payment->refresh()->status->value)->toBe('paid');
-
-    if (! $deferred) {
-        expect((int) $licence->seats_paid)->toBe(5)
-            ->and($licence->current_period_ends_at?->toIso8601String())->not->toBe($endsBefore)
-            ->and(data_get($intent->metadata, 'licence_activation_error'))->toBeNull();
-
-        return;
-    }
-
-    expect($licence->current_period_ends_at?->toIso8601String())->toBe($endsBefore)
+    expect($intent->payment->refresh()->status->value)->toBe('paid')
+        ->and(data_get($intent->refresh()->metadata, 'licence_activation_error'))->toBeNull()
         ->and((int) $licence->seats_paid)->toBe(10)
-        ->and(data_get($intent->metadata, 'licence_activation_error'))->toBe('seats_next_changed')
-        ->and(app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'])->toBe(1);
-})->with([
-    'moved up' => [6, true],
-    'cleared' => [null, true],
-    'unchanged' => [5, false],
-]);
+        ->and($licence->current_period_ends_at->equalTo($endsBefore->copy()->addYearNoOverflow()))->toBeTrue()
+        ->and((int) $licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->seats)->toBe(5)
+        ->and(app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'])->toBe(0);
+})->with(['moved up' => 6, 'cleared' => null, 'unchanged' => 5]);
 
-it('defers a renewal invoice when seats_next moved before the transfer was confirmed', function (): void {
+it('holds a renewal invoice when more seats are used than it paid for', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
     $owner = User::factory()->create();
     $organization = OrganizationTestSupport::organization($owner);
-    $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
+    $licence = OrganizationTestSupport::licence($organization, 10);
     $endsBefore = $licence->current_period_ends_at?->toIso8601String();
 
     $quote = app(OrganizationQuoteService::class)->quote(
@@ -435,7 +412,7 @@ it('defers a renewal invoice when seats_next moved before the transfer was confi
     );
     $invoice = app(OrganizationInvoiceService::class)->issue($organization, $licence, $quote, OrganizationInvoice::KIND_RENEWAL);
 
-    app(OrganizationLicenceService::class)->setSeatsNext($licence->fresh(), 6);
+    $licence->forceFill(['seats_used' => 6])->save();
 
     $staff = User::factory()->create();
     $staff->assignRole(config('admin.roles.superadmin'));
@@ -445,9 +422,10 @@ it('defers a renewal invoice when seats_next moved before the transfer was confi
 
     expect($licence->current_period_ends_at?->toIso8601String())->toBe($endsBefore)
         ->and((int) $licence->seats_paid)->toBe(10)
+        ->and($licence->entries()->awaitingDecision()->sole()->organization_invoice_id)->toBe((int) $invoice->getKey())
         ->and(OrganizationAuditLog::query()
             ->where('action', 'invoice.licence_activation_deferred')
-            ->where('context->reason', 'seats_next_changed')
+            ->where('context->reason', 'seats_below_used')
             ->count())->toBe(1)
         ->and(app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'])->toBe(1);
 });
@@ -479,14 +457,18 @@ it('tells the school owner that a deferred licence payment activated nothing', f
     expect(data_get($intent->metadata, 'licence_activation_error'))->not->toBeNull();
 
     if ($case !== 'deferred') {
-        $licence->forceFill(['current_period_starts_at' => now()->addMinute()])->save();
+        $licence->forceFill(['seats_used' => 1])->save();
+        app(OrganizationLicenceService::class)->renew($licence->refresh(), ['seats' => 3]);
     }
 
-    if ($case === 'seats') {
-        $intent->forceFill(['metadata' => array_merge($intent->metadata, ['licence_action' => CheckoutService::LICENCE_ACTION_ADD_SEATS])])->save();
+    if ($case === 'applied by our staff') {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $staff = User::factory()->create();
+        $staff->assignRole(config('admin.roles.superadmin'));
+        app(OrganizationLicenceService::class)->decide($licence->entries()->awaitingDecision()->sole(), $staff->fresh(), true);
     }
 
-    $state = $case === 'activated later' ? 'paid' : 'licence_deferred';
+    $state = $case === 'applied by our staff' ? 'paid' : 'licence_deferred';
 
     $this->actingAs($owner)
         ->get(route('payments.return', ['locale' => 'uz', 'provider' => 'paynet', 'intent' => $intent->public_id]))
@@ -494,7 +476,7 @@ it('tells the school owner that a deferred licence payment activated nothing', f
         ->assertViewHas('state', $state)
         ->assertSee(__('billing.result.'.$state.'.title', [], 'uz'))
         ->assertSee(__('billing.receipt.download', [], 'uz'));
-})->with(['deferred', 'seats', 'activated later']);
+})->with(['deferred', 'renewed by a grant since', 'applied by our staff']);
 
 it('announces a team payment as active only when the licence was activated', function (bool $deferred): void {
     Illuminate\Support\Facades\Bus::fake([App\Jobs\SendPaymentReceiptEmailJob::class]);

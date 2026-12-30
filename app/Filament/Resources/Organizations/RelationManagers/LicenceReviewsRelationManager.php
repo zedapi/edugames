@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Filament\Resources\Organizations\RelationManagers;
+
+use Illuminate\Support\Carbon;
+use App\Exceptions\Organizations\SeatConflictException;
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use App\Models\Organization;
+use App\Models\OrganizationLicenceEntry;
+use App\Models\User;
+use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\SeatCapacityService;
+use App\Support\AdminIcon;
+use App\Support\Money;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+
+class LicenceReviewsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'licenceEntries';
+
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('admin.organizations.review_title');
+    }
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return Auth::user()?->can('view', $ownerRecord) === true;
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('id')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->awaitingDecision()->with(['payment', 'invoice:id,number', 'licence']))
+            ->columns([
+                TextColumn::make('payment_id')
+                    ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.organizations.review_payment')))
+                    ->state(fn (OrganizationLicenceEntry $record): string => $record->invoice->number
+                        ?? $record->payment?->displayReference()
+                        ?? '—')
+                    ->description(fn (OrganizationLicenceEntry $record): ?string => $record->payment === null
+                        ? null
+                        : Money::format((int) $record->payment->amount_minor, (string) $record->payment->currency)),
+                TextColumn::make('seats')
+                    ->label(AdminIcon::label('heroicon-o-users', __('admin.organizations.review_bought')))
+                    ->state(fn (OrganizationLicenceEntry $record): string => $record->kind === OrganizationLicenceEntry::KIND_SEATS
+                        ? __('admin.organizations.review_seats', [
+                            'seats' => $record->seats,
+                            'date' => $record->ends_at?->format('d.m.Y') ?? '—',
+                        ])
+                        : __('admin.organizations.review_period', [
+                            'seats' => $record->seats,
+                            'months' => (int) $record->months,
+                        ])),
+                TextColumn::make('reason')
+                    ->label(AdminIcon::label('heroicon-o-exclamation-triangle', __('admin.organizations.review_reason')))
+                    ->wrap()
+                    ->formatStateUsing(fn (OrganizationLicenceEntry $record): string => $this->reason($record)),
+                TextColumn::make('created_at')
+                    ->label(AdminIcon::label('heroicon-o-calendar', __('admin.fields.created_at')))
+                    ->dateTime('d.m.Y H:i'),
+            ])
+            ->recordActions([
+                $this->decision('applyEntry', true)
+                    ->label(__('admin.organizations.review_apply'))
+                    ->icon('heroicon-o-check-circle')
+                    ->modalDescription(function (OrganizationLicenceEntry $record): string {
+                        $returned = $record->payment?->settledRefundMinor() ?? 0;
+
+                        return __('admin.organizations.review_apply_description').($record->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $returned === 0
+                            ? ''
+                            : ' '.__('admin.organizations.review_partly_returned', [
+                                'sum' => Money::format($returned, (string) $record->payment?->currency),
+                            ]));
+                    }),
+                $this->decision('returnEntry', false)
+                    ->label(__('admin.organizations.review_returned'))
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('danger')
+                    ->modalDescription(__('admin.organizations.review_returned_description')),
+            ])
+            ->emptyStateHeading(__('admin.organizations.review_empty'))
+            ->defaultSort('organization_licence_entries.id');
+    }
+
+    private function decision(string $name, bool $apply): Action
+    {
+        return Action::make($name)
+            ->requiresConfirmation()
+            ->authorize(fn (): bool => $this->canDecide())
+            ->action(function (OrganizationLicenceEntry $record) use ($apply): void {
+                $admin = Auth::user();
+
+                if (! $admin instanceof User) {
+                    return;
+                }
+
+                try {
+                    $decided = app(OrganizationLicenceService::class)->decide($record, $admin, $apply);
+                } catch (SeatConflictException $exception) {
+                    Notification::make()
+                        ->danger()
+                        ->title(__($apply ? 'admin.organizations.review_not_applied' : 'admin.organizations.review_not_closed'))
+                        ->body($exception->translatedMessage())
+                        ->send();
+
+                    return;
+                }
+
+                $this->dispatch(ViewOrganization::LICENCE_CHANGED);
+
+                $decided
+                    ? Notification::make()->success()->title(__($apply
+                        ? 'admin.organizations.review_applied'
+                        : 'admin.organizations.review_closed'))->send()
+                    : Notification::make()->warning()->title(__('admin.organizations.review_already_decided'))->send();
+            });
+    }
+
+    private function reason(OrganizationLicenceEntry $record): string
+    {
+        return match ($record->reason) {
+            OrganizationLicenceEntry::REASON_REFUND_WAITS => __('admin.organizations.review_refund_waits'),
+            SeatConflictException::SEATS_BELOW_USED => __('organization.errors.seats_below_used', [
+                'used' => app(SeatCapacityService::class)->numbers($record->licence)['used'],
+            ]),
+            SeatConflictException::SEATS_OVER_LIMIT => __('organization.errors.seats_over_limit', [
+                'max' => (int) config('organizations.seats_max_online', 99),
+            ]),
+            SeatConflictException::PERIOD_TOO_LONG => __('organization.errors.period_too_long', [
+                'date' => Carbon::parse(OrganizationLicenceService::LAST_DAY)->format('d.m.Y'),
+            ]),
+            SeatConflictException::NEXT_YEAR_PAID => __('organization.errors.next_year_paid', [
+                'date' => $record->licence?->current_period_ends_at?->format('d.m.Y') ?? '—',
+            ]),
+            default => __('organization.errors.'.$record->reason),
+        };
+    }
+
+    private function canDecide(): bool
+    {
+        $organization = $this->getOwnerRecord();
+
+        return $organization instanceof Organization
+            && Auth::user()?->can('manageLicence', $organization) === true;
+    }
+}

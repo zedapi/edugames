@@ -47,7 +47,9 @@ use Illuminate\Support\Str;
  * @property-read Plan|null $plan
  * @property-read Subscription|null $subscription
  * @property-read PaymentIntent|null $intent
+ * @property-read OrganizationSubscription|null $organizationSubscription
  * @property-read PaymentProvider|null $provider
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, OrganizationLicenceEntry> $licenceEntries
  */
 class Payment extends Model
 {
@@ -59,6 +61,20 @@ class Payment extends Model
      * currencies.
      */
     public const WITHDRAWAL_BALANCE_CURRENCY = 'UZS';
+
+    /**
+     * Opens the note of money our staff entered for a school's licence; the row of the
+     * licence it pays for follows.
+     */
+    public const LICENCE_ENTRY_NOTE_PREFIX = 'organization-licence-entry:';
+
+    /**
+     * The same money entered before a licence had rows: the payment of the first period our
+     * staff gave, named by the licence.
+     */
+    public const LICENCE_GRANT_NOTE_PREFIX = 'organization-grant:licence:';
+
+    private const ENTERED_BY_HAND_NOTES = [self::LICENCE_ENTRY_NOTE_PREFIX, self::LICENCE_GRANT_NOTE_PREFIX];
 
     private const SETTLED_REFUNDS_SELECT = 'payment_id, SUM(amount_minor) as refunded_minor, SUM(CASE WHEN fee_returned = 1 THEN amount_minor ELSE 0 END) as fee_returned_minor';
 
@@ -196,8 +212,33 @@ class Payment extends Model
             ->where('status', 'refunded');
     }
 
+    /**
+     * A school's captured payment no row of its licence knows, though rows existed by then.
+     */
+    public function scopePaidAfterFirstRow(Builder $query): Builder
+    {
+        return $query
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereDoesntHave('licenceEntries')
+            ->whereExists(fn ($first) => $first
+                ->selectRaw('1')
+                ->from('organization_licence_entries')
+                ->whereColumn('organization_licence_entries.organization_subscription_id', 'payments.organization_subscription_id')
+                ->whereColumn('organization_licence_entries.created_at', '<', 'payments.paid_at'));
+    }
+
     public function scopeVisibleToOwner(Builder $query): Builder
     {
+        // Money entered by hand has no document for the payer, and the page would name a
+        // person as the buyer of a school's licence.
+        $query->where(fn (Builder $noted) => $noted
+            ->whereNull('note')
+            ->orWhere(function (Builder $others): void {
+                foreach (self::ENTERED_BY_HAND_NOTES as $prefix) {
+                    $others->where('note', 'not like', $prefix.'%');
+                }
+            }));
+
         return $query->where(fn (Builder $visible) => $visible
             ->where(fn (Builder $shown) => $shown
                 ->whereIn('status', PaymentStatus::ownerHistoryValues())
@@ -220,6 +261,11 @@ class Payment extends Model
         return $this->status === PaymentStatus::Pending && $this->intent?->expires_at?->isPast()
             ? PaymentStatus::Expired->value
             : $this->status->value;
+    }
+
+    public function isEnteredByHand(): bool
+    {
+        return Str::startsWith((string) $this->note, self::ENTERED_BY_HAND_NOTES);
     }
 
     public function isSynthetic(): bool
@@ -288,6 +334,11 @@ class Payment extends Model
     public function organizationSubscription(): BelongsTo
     {
         return $this->belongsTo(OrganizationSubscription::class, 'organization_subscription_id');
+    }
+
+    public function licenceEntries(): HasMany
+    {
+        return $this->hasMany(OrganizationLicenceEntry::class);
     }
 
     public function intent(): BelongsTo

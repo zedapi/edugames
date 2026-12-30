@@ -12,6 +12,7 @@ use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Feature\Organizations\OrganizationTestSupport;
@@ -85,12 +86,24 @@ it('tells the school manager on the console when a paid card renewal was deferre
     'billing' => ['/dashboard/organization/billing'],
 ]);
 
-it('hides the deferred renewal notice once the licence reflects the renewal', function (): void {
+it('keeps the deferred renewal notice through a later grant until our staff decide', function (): void {
     ['owner' => $owner, 'licence' => $licence] = deferredCardRenewal();
 
     $this->travel(1)->minutes();
     $licence->forceFill(['seats_used' => 1])->save();
-    app(OrganizationLicenceService::class)->renew($licence, ['seats' => 3]);
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    app(OrganizationLicenceService::class)->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 3, 12, $staff->fresh());
+
+    $this->actingAs($owner)
+        ->get('/uz/dashboard/organization')
+        ->assertOk()
+        ->assertSee(__('organization.console.renewal_awaiting_review', [], 'uz'));
+
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $held->payment->forceFill(['status' => 'refunded'])->save();
+    app(OrganizationLicenceService::class)->decide($held, $staff->fresh(), false);
 
     $this->actingAs($owner)
         ->get('/uz/dashboard/organization')

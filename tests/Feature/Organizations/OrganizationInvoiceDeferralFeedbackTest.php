@@ -20,6 +20,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     app(PlansSeeder::class)->run();
     config()->set('organizations.enabled', true);
+    OrganizationTestSupport::openInvoices();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $staff = User::factory()->create();
@@ -36,7 +37,7 @@ it('warns the operator instead of announcing an active licence when the renewal 
     $quote = app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 5, OrganizationQuoteService::CHANNEL_INVOICE);
     $invoice = app(OrganizationInvoiceService::class)->issue($organization, $licence, $quote, OrganizationInvoice::KIND_RENEWAL);
 
-    app(OrganizationLicenceService::class)->setSeatsNext($licence->fresh(), 6);
+    $licence->forceFill(['seats_used' => 6])->save();
 
     Livewire::test(ListOrganizationInvoices::class)
         ->callAction(TestAction::make('markPaid')->table($invoice), ['payment_reference' => 'MT-940-DEFER'])
@@ -45,7 +46,7 @@ it('warns the operator instead of announcing an active licence when the renewal 
             ->warning()
             ->title(__('admin.organization_invoices.marked_paid_licence_deferred'))
             ->body(__('admin.organization_invoices.licence_deferred_body', [
-                'reason' => __('organization.errors.seats_next_changed'),
+                'reason' => __('organization.errors.seats_below_used', ['used' => 6]),
             ])));
 
     expect($licence->fresh()->current_period_ends_at?->toIso8601String())->toBe($endsBefore);

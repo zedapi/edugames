@@ -2,6 +2,7 @@
 
 namespace App\Services\Organizations;
 
+use App\Jobs\SendOrganizationLeadAlertJob;
 use App\Models\OrganizationLead;
 use App\Support\LegalDocuments;
 use App\Support\Localization;
@@ -51,6 +52,10 @@ class OrganizationLeadService
             'teacher_count' => (int) $lead->teacher_count,
             'region_id' => $lead->region_id,
         ]);
+
+        if (trim((string) config('edugames.contact.telegram_chat_id')) !== '') {
+            SendOrganizationLeadAlertJob::dispatch((int) $lead->getKey())->afterCommit();
+        }
 
         return $lead;
     }

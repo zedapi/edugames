@@ -41,6 +41,10 @@
         'payment_method' => 'org-payment-method',
     ];
 
+    if ($nextPeriodStartsAt !== null) {
+        $errorAnchors['seats'] = 'org-seats';
+    }
+
     foreach ($invoiceFields as [$invoiceField]) {
         $errorAnchors[$invoiceField] = 'org-'.$invoiceField;
     }
@@ -74,11 +78,14 @@
                             <h1 class="dashboard-page-title">{{ __('organization.checkout.title') }}</h1>
                         </div>
                     </div>
+                    @if ($purchaseRefusal === null)
                     <p class="dashboard-page-subtitle">{{ __('organization.checkout.organization_description') }}</p>
+                    @endif
                 </div>
             </div>
 
-            <div class="px-5 py-6 sm:px-6" x-data="organizationForm(@js($formState))">
+            <div class="px-5 py-6 sm:px-6"@if ($purchaseRefusal === null) x-data="organizationForm(@js($formState))"@endif>
+                @if ($purchaseRefusal === null)
                 <div id="org-error-summary" x-ref="errorSummary" role="alert" tabindex="-1"
                     class="mb-5 items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500/40 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200 @if ($errors->any()) flex @else hidden @endif"
                     :class="{ flex: hasErrors, hidden: ! hasErrors }">
@@ -113,8 +120,10 @@
                         </ul>
                     </div>
                 </div>
+                @endif
 
-                <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
+                @if ($purchaseRefusal === null)
+                <div class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-gray-50/60 px-4 py-3 text-sm dark:border-gray-800 dark:bg-white/[0.03]"@if ($nextPeriodStartsAt !== null) id="org-seats" tabindex="-1"@endif>
                     <x-menu.icon name="layout-grid" class="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
                     <span class="font-semibold text-gray-900 dark:text-white">
                         {{ __('organization.checkout.summary', [
@@ -124,12 +133,48 @@
                         ]) }}
                     </span>
                 </div>
+                @endif
 
+                @if ($purchaseRefusal !== null)
+                    <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200" data-purchase-refused>
+                        <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0">{{ $purchaseRefusal }}</span>
+                    </div>
+
+                    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        @if (! $isInvoice && $enquiryHelps)
+                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
+                                {{ __('organization.pricing.invoice_enquiry') }}
+                            </a>
+                        @endif
+                        <a href="{{ Localization::path('/dashboard/organization/billing') }}?organization={{ $organization?->uuid }}"
+                            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:ml-auto sm:w-auto">
+                            <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+                            {{ __('organization.checkout.open_billing') }}
+                        </a>
+                    </div>
+                @elseif ($nextPeriodStartsAt !== null)
+                    <p class="mb-5 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300" data-next-period>
+                        <x-menu.icon name="calendar" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                        <span class="min-w-0">
+                            {{ __('organization.checkout.next_period_note', ['date' => $nextPeriodStartsAt->format('d.m.Y')]) }}
+                            @if ($raisedFrom !== null)
+                                <span data-seats-raised>{{ __('organization.checkout.seats_raised', ['chosen' => $raisedFrom, 'seats' => (int) $quote['seats']]) }}</span>
+                            @endif
+                            <a href="{{ Localization::path('/dashboard/organization/billing') }}?organization={{ $organization?->uuid }}" class="font-semibold text-brand-600 underline underline-offset-2 hover:no-underline dark:text-brand-300">{{ __('organization.checkout.seats_change') }}</a>
+                        </span>
+                    </p>
+                @endif
+
+                @if ($purchaseRefusal === null)
                 <form method="POST" action="{{ $action }}" class="space-y-6"
                     @submit.prevent="submit"
                     @input="clearFieldError($event.target.name)">
                     @csrf
                     <input type="hidden" name="seats" value="{{ (int) $quote['seats'] }}" />
+                    @if ($organization)
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
+                    @endif
 
                     <fieldset class="space-y-4">
                         <legend class="text-base font-semibold text-gray-900 dark:text-white">{{ __('organization.checkout.organization_heading') }}</legend>
@@ -374,6 +419,10 @@
                                 @endforeach
                             </div>
 
+                            @if ($providerOptions === [])
+                                <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('organization.checkout.no_provider') }}</p>
+                            @endif
+
                             <p id="org-payment-method-error" aria-live="polite"
                                 class="items-start gap-1.5 text-xs text-error-600 dark:text-error-400 @error('payment_method') flex @else hidden @enderror"
                                 :class="fieldErrorClass('payment_method')">
@@ -383,15 +432,23 @@
                         </fieldset>
                     @endif
 
-                    <div class="flex justify-end border-t border-gray-100 pt-5 dark:border-gray-800">
-                        <button type="submit" :disabled="submitting"
-                            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-                            <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
-                            <x-menu.icon :name="$isInvoice ? 'article' : 'credit-card'" class="h-4 w-4" x-show="! submitting" aria-hidden="true" />
-                            <span x-text="submitting ? @js(__('organization.checkout.saving')) : @js($isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card'))">{{ $isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card') }}</span>
-                        </button>
+                    <div class="flex {{ $isInvoice ? 'justify-end' : 'flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between' }} border-t border-gray-100 pt-5 dark:border-gray-800">
+                        @unless ($isInvoice)
+                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300">
+                                {{ __('organization.pricing.invoice_enquiry') }}
+                            </a>
+                        @endunless
+                        @if ($isInvoice || $providerOptions !== [])
+                            <button type="submit" :disabled="submitting"
+                                class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                                <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
+                                <x-menu.icon :name="$isInvoice ? 'article' : 'credit-card'" class="h-4 w-4" x-show="! submitting" aria-hidden="true" />
+                                <span x-text="submitting ? @js(__('organization.checkout.saving')) : @js($isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card'))">{{ $isInvoice ? __('organization.checkout.submit_invoice') : __('organization.checkout.submit_card') }}</span>
+                            </button>
+                        @endif
                     </div>
                 </form>
+                @endif
             </div>
         </section>
     </div>

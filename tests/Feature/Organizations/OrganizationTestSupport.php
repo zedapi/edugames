@@ -10,6 +10,7 @@ use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\User;
+use App\Services\Organizations\OrganizationInvoiceAvailability;
 use Illuminate\Support\Str;
 
 /**
@@ -18,6 +19,28 @@ use Illuminate\Support\Str;
  */
 class OrganizationTestSupport
 {
+    public static function runOut(OrganizationSubscription $licence): OrganizationSubscription
+    {
+        $licence->forceFill(['current_period_ends_at' => now()->subSecond(), 'ends_at' => now()->subSecond()])->save();
+
+        return $licence->refresh();
+    }
+
+    /**
+     * No configuration value opens the bank invoice, so a test of its papers and its
+     * confirmation replaces the one class that answers for it.
+     */
+    public static function openInvoices(): void
+    {
+        app()->instance(OrganizationInvoiceAvailability::class, new class extends OrganizationInvoiceAvailability
+        {
+            public function isOpen(): bool
+            {
+                return true;
+            }
+        });
+    }
+
     public static function teamPlan(): Plan
     {
         return Plan::query()->where('code', 'team')->firstOrFail();

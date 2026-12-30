@@ -7,12 +7,15 @@ use App\Enums\SeatStatus;
 use App\Enums\SubscriptionStatus;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Models\Organization;
+use App\Models\OrganizationInvite;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\FreeSubscriptionService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -30,30 +33,165 @@ class SeatService
      */
     public const PERSONAL_PAUSED_REASON = 'organization_seat_active';
 
-    /** @var array<int, Organization|null> */
-    private array $organizations = [];
-
     public function __construct(
         private readonly FreeSubscriptionService $freeSubscriptions,
         private readonly OrganizationAuditService $audit,
         private readonly OrganizationNotificationService $notifications,
         private readonly OrganizationAbuseService $abuse,
         private readonly InviteService $invites,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     /**
      * @throws SeatConflictException
      */
-    public function activate(OrganizationMember $member, bool $forfeitPersonal = false, bool $ignoreCooldown = false, bool $resuming = false): OrganizationMember
+    public function acceptInvite(OrganizationInvite $invite, User $user): OrganizationMember
     {
-        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown, $resuming): OrganizationMember {
-            $licence = $this->lockLicence($member);
-            $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+        return DB::transaction(fn (): OrganizationMember => $this->activate($this->invites->accept($invite, $user)), 3);
+    }
+
+    /**
+     * @throws SeatConflictException
+     */
+    public function change(OrganizationMember $member, User $actor, ?OrganizationRole $role, string $seatAction): OrganizationMember
+    {
+        return DB::transaction(function () use ($member, $actor, $role, $seatAction): OrganizationMember {
+            [$organization, $member, $open] = $this->lockForHead($member, $actor);
+
+            if ($role instanceof OrganizationRole) {
+                Gate::forUser($actor)->authorize('changeRole', $member);
+                $this->changeRole($organization, $member, $role, $open, $actor);
+            }
+
+            if ($seatAction === '') {
+                return $member;
+            }
+
+            Gate::forUser($actor)->authorize('manage', $member);
+
+            // Each seat method no-ops outside its own state, so the state is resolved here;
+            // otherwise a rejected action still reports success.
+            $status = SeatStatus::normalize($member->seat_status);
+
+            if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
+                Gate::forUser($actor)->authorize('suspendOrResume', $member);
+            }
+
+            return match (true) {
+                $seatAction === 'suspend' && $status === SeatStatus::Active => $this->suspend($member),
+                $seatAction === 'resume' && $member->awaitsResume() => $this->resume($member),
+                $seatAction === 'resume' && $status === SeatStatus::Removed => $this->activate($member, countPromised: true),
+                default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
+            };
+        }, 3);
+    }
+
+    /**
+     * @throws SeatConflictException
+     */
+    public function remove(OrganizationMember $member, User $actor, bool $requireHeld = false): OrganizationMember
+    {
+        return DB::transaction(function () use ($member, $actor, $requireHeld): OrganizationMember {
+            [, $member] = $this->lockForHead($member, $actor);
+            Gate::forUser($actor)->authorize('delete', $member);
+
+            // A management role outlives its seat, and a seat that ended with the licence comes
+            // back by itself, so neither is a membership with nothing left to remove.
+            if ($requireHeld && ! $member->hasConsoleAccess() && ! $member->expiredWhileSuspended() && ! $member->endedWithLicence()) {
+                throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD);
+            }
+
+            return $this->release($member, OrganizationMember::RELEASE_ADMIN_REMOVED);
+        }, 3);
+    }
+
+    public function leave(OrganizationMember $member, User $actor): OrganizationMember
+    {
+        return DB::transaction(function () use ($member, $actor): OrganizationMember {
+            [, , $member] = $this->lockMember($member);
+            Gate::forUser($actor)->authorize('leave', $member);
+
+            return $this->release($member, OrganizationMember::RELEASE_MEMBER_LEFT);
+        }, 3);
+    }
+
+    /**
+     * @return array{0: Organization, 1: OrganizationMember, 2: Collection<int, OrganizationInvite>}
+     */
+    private function lockForHead(OrganizationMember $member, User $actor): array
+    {
+        [$organization, , $locked, $open] = $this->lockMember($member);
+
+        abort_unless($organization instanceof Organization, 404);
+        Gate::forUser($actor)->authorize('manage', $organization);
+
+        return [$organization, $locked, $open];
+    }
+
+    /**
+     * The common order of locks: school, licence, invitations, member. The user and the
+     * subscriptions follow in the method that needs them.
+     *
+     * @return array{0: Organization|null, 1: OrganizationSubscription|null, 2: OrganizationMember, 3: Collection<int, OrganizationInvite>}
+     */
+    private function lockMember(OrganizationMember $member, bool $withInvites = true): array
+    {
+        [$organization, $licence] = $this->capacity->lockSchoolAndLicence((int) $member->organization_id);
+        $open = $withInvites
+            ? $this->invites->lockOpenAround((int) $member->organization_id, (int) $member->user_id)
+            : new Collection;
+        $locked = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+
+        return [$organization, $licence, $locked, $open];
+    }
+
+    /**
+     * @param  Collection<int, OrganizationInvite>  $open
+     */
+    private function changeRole(Organization $organization, OrganizationMember $member, OrganizationRole $role, Collection $open, User $actor): void
+    {
+        $from = OrganizationRole::normalize($member->role);
+
+        if ($from === $role) {
+            if ($role === OrganizationRole::Teacher) {
+                $promotions = $open->filter(fn (OrganizationInvite $invite): bool => OrganizationRole::normalize($invite->role) === OrganizationRole::Admin);
+                $this->invites->withdrawAfterLoss($organization, $member, $promotions, $actor);
+            }
+
+            return;
+        }
+
+        $member->forceFill(['role' => $role->value])->save();
+        $lowered = $role === OrganizationRole::Teacher;
+
+        if ($lowered) {
+            $this->invites->withdrawAfterLoss($organization, $member, $open, $actor);
+        }
+
+        $this->audit->record($organization, $lowered ? 'member.role_revoked' : 'member.role_promoted', (int) $actor->getKey(), (int) $member->user_id, [
+            'member_id' => (int) $member->getKey(),
+            'from' => $from->value,
+            'to' => $role->value,
+        ]);
+    }
+
+    /**
+     * @throws SeatConflictException
+     */
+    public function activate(
+        OrganizationMember $member,
+        bool $forfeitPersonal = false,
+        bool $ignoreCooldown = false,
+        bool $resuming = false,
+        bool $countPromised = false,
+    ): OrganizationMember {
+        $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown, $resuming, $countPromised): OrganizationMember {
+            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false);
 
             // A suspended school takes no new seats. Live seats are left alone: ending
             // a teacher's entitlement mid-period is a licence decision, not a
             // moderation one, and `release()` is the path that does it.
-            if (! $licence->isUsable() || $this->organizationIsSuspended($member)) {
+            if ($licence?->isUsable() !== true || $organization?->isSuspended() !== false) {
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
             }
 
@@ -70,6 +208,10 @@ class SeatService
                 throw SeatConflictException::of(SeatConflictException::NO_FREE_SEAT);
             }
 
+            if ($countPromised && ! $this->capacity->fitsSeat($licence, $member)) {
+                throw SeatConflictException::of(SeatConflictException::NO_FREE_SEAT);
+            }
+
             $this->assertUserHoldsNoOtherSeat($member);
 
             if (! $ignoreCooldown) {
@@ -78,10 +220,10 @@ class SeatService
 
             $user = User::query()->whereKey($member->user_id)->lockForUpdate()->firstOrFail();
             $paidPersonal = $this->livePersonalSubscriptions($user)
-                ->first(fn (Subscription $personal): bool => $this->isPaidSubscription($personal));
+                ->filter(fn (Subscription $personal): bool => $this->isPaidSubscription($personal));
             $reserving = ! $member->consumesSeat();
 
-            if ($paidPersonal instanceof Subscription && ! $forfeitPersonal) {
+            if ($paidPersonal->isNotEmpty() && ! $forfeitPersonal) {
                 if (SeatStatus::normalize($member->seat_status) === SeatStatus::PendingPersonalExpiry) {
                     return $member;
                 }
@@ -100,6 +242,13 @@ class SeatService
                 $this->audit->record($member->organization_id, 'seat.reserved', null, (int) $member->user_id, [
                     'member_id' => (int) $member->getKey(),
                 ]);
+
+                $opensAt = $paidPersonal
+                    ->map(fn (Subscription $personal) => $personal->current_period_ends_at ?: $personal->ends_at)
+                    ->filter()
+                    ->max();
+
+                $this->notifications->seatReserved($user, $organization, $this->actorBesides($user), $opensAt?->format('d.m.Y') ?? '—');
 
                 return $member->refresh();
             }
@@ -134,10 +283,10 @@ class SeatService
                 'seats_used' => (int) $licence->seats_used,
             ]);
 
-            $this->notify($member, $user, 'activated');
+            $this->notifications->seatActivated($user, $organization, $this->actorBesides($user));
 
             return $member->refresh();
-        });
+        }, 3);
 
         // §6.6 reports rotation, it never blocks it, so the review runs after the seat
         // is committed and its outcome cannot fail the activation.
@@ -165,32 +314,40 @@ class SeatService
     public function release(OrganizationMember $member, string $reason): OrganizationMember
     {
         return DB::transaction(function () use ($member, $reason): OrganizationMember {
-            // One lock order for every path that touches these three rows: invite,
-            // then licence, then member. A redemption is one outer transaction taking
-            // exactly that order, so acquiring the licence first here would leave a
-            // removal waiting on the invite while the redemption waits on the licence.
-            $this->invites->lockPendingManagementInvites($member->loadMissing('user'));
-            $licence = $this->lockLicence($member, required: false);
-            $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            $endsMembership = in_array($reason, [
+                OrganizationMember::RELEASE_ADMIN_REMOVED,
+                OrganizationMember::RELEASE_MEMBER_LEFT,
+            ], true);
 
-            // Releasing the seat is not the same as revoking the role, and the two
-            // are decided here rather than after the early return: a member whose
-            // seat expired first would otherwise keep `admin` forever, because a
-            // later removal no-ops on the seat check below.
-            $this->revokeManagementRole($member, $reason);
+            [$organization, $licence, $member, $open] = $this->lockMember($member, withInvites: $endsMembership);
+
+            if ($endsMembership) {
+                // Releasing the seat is not the same as revoking the role, and the two
+                // are decided here rather than after the early return: a member whose
+                // seat expired first would otherwise keep `admin` forever, because a
+                // later removal no-ops on the seat check below.
+                $this->revokeManagementRole($member, $reason);
+
+                if ($organization instanceof Organization) {
+                    $this->invites->withdrawAfterLoss($organization, $member, $open, auth()->user());
+                }
+            }
 
             if (! $member->consumesSeat()) {
-                return $reason === OrganizationMember::RELEASE_ADMIN_REMOVED && $member->expiredWhileSuspended()
-                    ? $this->removeExpiredSuspendedSeat($member)
+                return $endsMembership && $this->comesBackByItself($member, $reason)
+                    ? $this->cancelReturn($member, $reason)
                     : $member;
             }
 
-            if ($reason === OrganizationMember::RELEASE_LICENCE_EXPIRED
+            $notice = $reason;
+
+            if (in_array($reason, [OrganizationMember::RELEASE_LICENCE_EXPIRED, OrganizationMember::RELEASE_LICENCE_REVERSED], true)
                 && SeatStatus::normalize($member->seat_status) === SeatStatus::Suspended) {
                 $reason = OrganizationMember::RELEASE_EXPIRED_WHILE_SUSPENDED;
             }
 
             $now = now();
+            $user = User::query()->whereKey($member->user_id)->lockForUpdate()->first();
 
             if ($member->subscription_id !== null) {
                 Subscription::query()
@@ -219,8 +376,6 @@ class SeatService
                 $licence->forceFill(['seats_used' => max(0, $licence->seats_used - 1)])->save();
             }
 
-            $user = User::query()->whereKey($member->user_id)->first();
-
             if ($user instanceof User) {
                 // Hand back the personal plan the seat interrupted, then fall through
                 // to the one-time grant for a teacher who arrived with no subscription
@@ -239,29 +394,39 @@ class SeatService
                 'reason' => $reason,
             ]);
 
-            if ($user instanceof User) {
-                $this->notify($member, $user, 'removed');
+            if ($user instanceof User && $organization instanceof Organization) {
+                match ($notice) {
+                    OrganizationMember::RELEASE_LICENCE_EXPIRED => $this->notifications->licenceEnded($user, $organization),
+                    OrganizationMember::RELEASE_LICENCE_REVERSED => $this->notifications->licenceRefunded($user, $organization),
+                    default => $this->notifications->seatRemoved($user, $organization, $this->actorBesides($user)),
+                };
             }
 
             return $member->refresh();
-        });
+        }, 3);
     }
 
-    private function removeExpiredSuspendedSeat(OrganizationMember $member): OrganizationMember
+    private function comesBackByItself(OrganizationMember $member, string $reason): bool
+    {
+        return $member->endedWithLicence()
+            || ($reason === OrganizationMember::RELEASE_ADMIN_REMOVED && $member->expiredWhileSuspended());
+    }
+
+    private function cancelReturn(OrganizationMember $member, string $reason): OrganizationMember
     {
         $member->forceFill([
             'seat_released_at' => now(),
-            'seat_released_reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+            'seat_released_reason' => $reason,
         ])->save();
 
         $this->audit->record($member->organization_id, 'seat.released', null, (int) $member->user_id, [
             'member_id' => (int) $member->getKey(),
-            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+            'reason' => $reason,
         ]);
 
         Log::info('organization.seat.released', [
             'organization_id' => (int) $member->organization_id,
-            'reason' => OrganizationMember::RELEASE_ADMIN_REMOVED,
+            'reason' => $reason,
         ]);
 
         return $member->refresh();
@@ -270,12 +435,13 @@ class SeatService
     public function suspend(OrganizationMember $member): OrganizationMember
     {
         return DB::transaction(function () use ($member): OrganizationMember {
-            $this->lockLicence($member, required: false);
-            $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            [$organization, , $member] = $this->lockMember($member, withInvites: false);
 
             if (SeatStatus::normalize($member->seat_status) !== SeatStatus::Active) {
                 return $member;
             }
+
+            $user = User::query()->whereKey($member->user_id)->lockForUpdate()->first();
 
             if ($member->subscription_id !== null) {
                 // Period columns are left alone on purpose: feature_usages is keyed on
@@ -295,8 +461,6 @@ class SeatService
                 'held_seat_user_id' => $member->user_id,
             ])->save();
 
-            $user = User::query()->whereKey($member->user_id)->first();
-
             if ($user instanceof User) {
                 // A suspension is reversible, but entitlement stops now, so the paused
                 // personal plan comes back exactly as it does on a release. No free
@@ -313,22 +477,21 @@ class SeatService
                 'organization_id' => (int) $member->organization_id,
             ]);
 
-            if ($user instanceof User) {
-                $this->notify($member, $user, 'suspended');
+            if ($user instanceof User && $organization instanceof Organization) {
+                $this->notifications->seatSuspended($user, $organization, $this->actorBesides($user));
             }
 
             return $member->refresh();
-        });
+        }, 3);
     }
 
     public function resume(OrganizationMember $member): OrganizationMember
     {
         return DB::transaction(function () use ($member): OrganizationMember {
-            $licence = $this->lockLicence($member);
-            $member = OrganizationMember::query()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false);
 
             if ($member->expiredWhileSuspended()) {
-                return $this->activate($member, resuming: true);
+                return $this->activate($member, resuming: true, countPromised: true);
             }
 
             if (SeatStatus::normalize($member->seat_status) !== SeatStatus::Suspended) {
@@ -337,7 +500,7 @@ class SeatService
 
             // Resuming re-arms the mirror subscription, so it hands back entitlement
             // exactly as `activate()` does and answers to the same suspension guard.
-            if (! $licence->isUsable() || $this->organizationIsSuspended($member)) {
+            if ($licence?->isUsable() !== true || $organization?->isSuspended() !== false) {
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
             }
 
@@ -376,7 +539,7 @@ class SeatService
             ]);
 
             return $member->refresh();
-        });
+        }, 3);
     }
 
     /**
@@ -444,35 +607,11 @@ class SeatService
             ->addDays(max(0, (int) config('organizations.seat_rejoin_cooldown_days', 30)));
     }
 
-    private function notify(OrganizationMember $member, User $target, string $event): void
+    private function actorBesides(User $target): ?User
     {
-        $organization = $this->organization((int) $member->organization_id);
-
-        if (! $organization instanceof Organization) {
-            return;
-        }
-
         $actor = auth()->user();
-        $actor = $actor instanceof User && (int) $actor->getKey() !== (int) $target->getKey() ? $actor : null;
 
-        match ($event) {
-            'activated' => $this->notifications->seatActivated($target, $organization, $actor),
-            'suspended' => $this->notifications->seatSuspended($target, $organization, $actor),
-            default => $this->notifications->seatRemoved($target, $organization, $actor),
-        };
-    }
-
-    /**
-     * Read once per service instance: a licence expiry releases every seat in one loop
-     * and every one of them names the same school.
-     */
-    private function organization(int $organizationId): ?Organization
-    {
-        if (! array_key_exists($organizationId, $this->organizations)) {
-            $this->organizations[$organizationId] = Organization::query()->find($organizationId);
-        }
-
-        return $this->organizations[$organizationId];
+        return $actor instanceof User && (int) $actor->getKey() !== (int) $target->getKey() ? $actor : null;
     }
 
     private function assertCooldownPassed(OrganizationMember $member): void
@@ -518,9 +657,9 @@ class SeatService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Subscription>
+     * @return Collection<int, Subscription>
      */
-    private function livePersonalSubscriptions(User $user): \Illuminate\Support\Collection
+    private function livePersonalSubscriptions(User $user): Collection
     {
         return $this->personalSubscriptionsLiveOrQueued($user)->lockForUpdate()->get();
     }
@@ -673,11 +812,6 @@ class SeatService
         ]);
     }
 
-    private function organizationIsSuspended(OrganizationMember $member): bool
-    {
-        return Organization::query()->whereKey($member->organization_id)->first()?->isSuspended() === true;
-    }
-
     /**
      * A removal or a departure ends the person's authority over the school, not just
      * their seat: `OrganizationPolicy::manage()` and `managers()` both read `role`
@@ -687,15 +821,6 @@ class SeatService
      */
     private function revokeManagementRole(OrganizationMember $member, string $reason): void
     {
-        $revokes = in_array($reason, [
-            OrganizationMember::RELEASE_ADMIN_REMOVED,
-            OrganizationMember::RELEASE_MEMBER_LEFT,
-        ], true);
-
-        if (! $revokes) {
-            return;
-        }
-
         $role = OrganizationRole::normalize($member->role);
 
         if ($role === OrganizationRole::Owner || $role === OrganizationRole::Teacher) {
@@ -703,29 +828,12 @@ class SeatService
         }
 
         $member->forceFill(['role' => OrganizationRole::Teacher->value])->save();
-        $this->invites->revokeOutrankedBy($member, auth()->user());
 
         $this->audit->record($member->organization_id, 'member.role_revoked', null, (int) $member->user_id, [
             'member_id' => (int) $member->getKey(),
             'from' => $role->value,
             'reason' => $reason,
         ]);
-    }
-
-    private function lockLicence(OrganizationMember $member, bool $required = true): ?OrganizationSubscription
-    {
-        $licence = OrganizationSubscription::query()
-            ->where('organization_id', $member->organization_id)
-            ->orderByRaw('CASE WHEN active_organization_id IS NULL THEN 1 ELSE 0 END')
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->first();
-
-        if (! $licence instanceof OrganizationSubscription && $required) {
-            throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
-        }
-
-        return $licence;
     }
 
     private function isPaidSubscription(Subscription $subscription): bool

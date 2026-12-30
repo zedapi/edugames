@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Enums\PaymentStatus;
 use App\Models\Notification;
 use App\Models\NotificationRecipient;
+use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentTransaction;
@@ -161,7 +162,7 @@ class RefundService
 
     public function retryPending(PaymentTransaction $refund): PaymentTransaction
     {
-        $refund->loadMissing('payment');
+        $refund->loadMissing('payment.organizationSubscription');
         if (! $refund->payment instanceof Payment) {
             throw ValidationException::withMessages(['refund' => __('admin.payments.errors.not_refundable')]);
         }
@@ -171,13 +172,7 @@ class RefundService
         $this->assertPaynetRetryApproval($refund);
 
         $locked = DB::transaction(function () use ($refund, $payment): PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if ($locked->status !== RefundGatewayResult::PENDING_MANUAL_REVIEW) {
                 throw ValidationException::withMessages([
@@ -205,7 +200,7 @@ class RefundService
 
     public function confirmStaleSettlement(User $actor, PaymentTransaction $refund, string $providerRefundId): PaymentTransaction
     {
-        $refund->loadMissing(['payment.provider']);
+        $refund->loadMissing(['payment.provider', 'payment.organizationSubscription']);
         $payment = $refund->payment;
 
         if (! $payment instanceof Payment || $refund->type !== 'refund') {
@@ -219,13 +214,7 @@ class RefundService
         $this->assertPaynetRetryApproval($refund);
 
         $claimed = DB::transaction(function () use ($actor, $refund, $payment): PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if (! self::awaitsProviderConfirmation($locked)) {
                 throw ValidationException::withMessages([
@@ -287,7 +276,7 @@ class RefundService
      */
     public function abandonHeld(User $actor, PaymentTransaction $refund, string $reason): array
     {
-        $refund->loadMissing(['payment.provider']);
+        $refund->loadMissing(['payment.provider', 'payment.organizationSubscription']);
         $payment = $refund->payment;
 
         if (! $payment instanceof Payment || $refund->type !== 'refund') {
@@ -307,13 +296,7 @@ class RefundService
         }
 
         return DB::transaction(function () use ($actor, $refund, $payment, $reason): array {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if (! self::isAbandonable($locked)) {
                 throw ValidationException::withMessages([
@@ -406,7 +389,7 @@ class RefundService
      */
     public function settleManually(PaymentTransaction $refund, string $reference, ?string $note = null): PaymentTransaction
     {
-        $refund->loadMissing(['payment.provider']);
+        $refund->loadMissing(['payment.provider', 'payment.organizationSubscription']);
         $payment = $refund->payment;
 
         if (! $payment instanceof Payment || $refund->type !== 'refund') {
@@ -427,13 +410,7 @@ class RefundService
         $actor = Auth::user();
 
         $claimed = DB::transaction(function () use ($refund, $payment): ?PaymentTransaction {
-            $this->lockAccount($payment);
-
-            $refundQuery = PaymentTransaction::query()
-                ->whereKey($refund->getKey())
-                ->where('type', 'refund');
-            $refundQuery->getQuery()->lockForUpdate();
-            $locked = $refundQuery->firstOrFail();
+            $locked = $this->lockToClaim($payment, $refund);
 
             if ($locked->status === RefundGatewayResult::REFUNDED) {
                 return null;
@@ -563,7 +540,7 @@ class RefundService
         }
 
         $recorded = DB::transaction(function () use ($payment, $reportedCumulativeMinor, $externalId, $reason, $key): ?PaymentTransaction {
-            $this->lockAccount($payment);
+            $this->lockAccountToSettle($payment);
             $paymentQuery = Payment::query()
                 ->with(['provider', 'user', 'plan', 'intent'])
                 ->whereKey($payment->getKey());
@@ -705,6 +682,7 @@ class RefundService
                     'provider' => $lockedPayment->provider?->code,
                     'settled_minor' => $settledMinor,
                 ]);
+                $this->licences->reportPartialRefund($lockedPayment);
             }
 
             $this->audit->record(
@@ -734,7 +712,7 @@ class RefundService
             $this->syncCommittedWithdrawalReviewFlags();
 
             return $refund;
-        });
+        }, 3);
 
         $this->restoreFreeGrant($payment->user);
 
@@ -749,13 +727,18 @@ class RefundService
      * On the Paynet path the open-request check below is defence in depth —
      * `refund_requests.open_user_id` already refuses a second open request per account.
      * It is not dead on the other providers, whose settlements carry no linked request.
+     * A school has no such requests, and the personal one of whoever paid is not its own.
      */
     private function assertAccountAllowsSettlement(Payment $payment, PaymentTransaction $refund): void
     {
         if (RefundRules::allowanceIsSpent($payment, $refund)) {
             throw ValidationException::withMessages([
-                'refund' => __('admin.payments.errors.refund_allowance_spent'),
+                'refund' => __(RefundRules::allowanceRefusalKey($payment)),
             ]);
+        }
+
+        if ($payment->organization_subscription_id !== null) {
+            return;
         }
 
         $reviewedRequestId = RefundRequest::query()
@@ -877,9 +860,19 @@ class RefundService
         return $sum % 10 === 0;
     }
 
+    /**
+     * A school's payment never gets a refund request, so its old Paynet order would have no
+     * way back at all.
+     */
+    private static function needsApprovedRequest(?Payment $payment): bool
+    {
+        return strtolower(trim((string) $payment?->provider?->code)) === 'paynet'
+            && $payment?->organization_subscription_id === null;
+    }
+
     private function assertPaynetSupportApproval(Payment $payment, ?RefundRequest $request): void
     {
-        if (strtolower(trim((string) $payment->provider?->code)) !== 'paynet') {
+        if (! self::needsApprovedRequest($payment)) {
             return;
         }
 
@@ -901,9 +894,7 @@ class RefundService
 
     private function assertPaynetRetryApproval(PaymentTransaction $refund): void
     {
-        $providerCode = strtolower(trim((string) $refund->payment?->provider?->code));
-
-        if ($providerCode !== 'paynet') {
+        if (! self::needsApprovedRequest($refund->payment)) {
             return;
         }
 
@@ -967,26 +958,34 @@ class RefundService
         ?string $idempotencyKey,
         ?RefundRequest $supportRequest = null,
     ): array {
-        return DB::transaction(function () use ($payment, $reason, $amount, $idempotencyKey, $supportRequest): array {
-            $this->lockAccount($payment);
+        $payment->loadMissing('organizationSubscription');
 
-            $paymentQuery = Payment::query()
-                ->with(['provider', 'user', 'plan', 'intent'])
-                ->whereKey($payment->getKey());
+        return DB::transaction(function () use ($payment, $reason, $amount, $idempotencyKey, $supportRequest): array {
+            if ($payment->organization_subscription_id === null) {
+                $this->lockAccount($payment);
+            }
+
+            $paymentQuery = Payment::query()->whereKey($payment->getKey());
             $paymentQuery->getQuery()->lockForUpdate();
             $lockedPayment = $paymentQuery->firstOrFail();
-
-            Gate::authorize('refund', $lockedPayment);
-
-            if (! in_array($lockedPayment->status, [PaymentStatus::Paid, PaymentStatus::Refunded], true)) {
-                throw ValidationException::withMessages(['refund' => __('admin.payments.errors.not_refundable')]);
-            }
 
             $refundQuery = PaymentTransaction::query()
                 ->where('payment_id', $lockedPayment->getKey())
                 ->where('type', 'refund');
             $refundQuery->getQuery()->lockForUpdate();
             $refundRows = $refundQuery->get();
+
+            if ($payment->organization_subscription_id !== null) {
+                $this->lockSchool($payment);
+            }
+
+            $lockedPayment->load(['provider', 'user', 'plan', 'intent']);
+            Gate::authorize('refund', $lockedPayment);
+
+            if (! in_array($lockedPayment->status, [PaymentStatus::Paid, PaymentStatus::Refunded], true)) {
+                throw ValidationException::withMessages(['refund' => __('admin.payments.errors.not_refundable')]);
+            }
+
             $explicitKey = mb_substr(trim((string) $idempotencyKey), 0, 191);
 
             if ($explicitKey !== '') {
@@ -1004,7 +1003,7 @@ class RefundService
                 ]);
 
                 throw ValidationException::withMessages([
-                    'refund' => __('admin.payments.errors.refund_allowance_spent'),
+                    'refund' => __(RefundRules::allowanceRefusalKey($lockedPayment)),
                 ]);
             }
 
@@ -1125,7 +1124,7 @@ class RefundService
         $actor ??= Auth::user();
 
         $settled = DB::transaction(function () use ($actor, $refund, $result): PaymentTransaction {
-            $this->lockAccount($refund->payment ?? Payment::query()->findOrFail($refund->payment_id));
+            $this->lockAccountToSettle($refund->payment ?? Payment::query()->findOrFail($refund->payment_id));
             // `payments` before `payment_transactions` on every refund path: the provider
             // recorder takes them in that order, so the reverse here is a deadlock seam.
             $paymentQuery = Payment::query()
@@ -1172,7 +1171,7 @@ class RefundService
                 $payload,
                 [],
             );
-        });
+        }, 3);
 
         $this->restoreFreeGrant($settled->loadMissing('payment.user')->payment?->user);
 
@@ -1216,8 +1215,8 @@ class RefundService
         $subscriptionBefore = $subscription?->statusValue();
         $reason = trim((string) data_get($lockedRefund->payload, 'reason'));
 
-        // G7: a refunded licence takes every seat with it, in this transaction; a
-        // refunded mid-period top-up gives back only the seats it paid for.
+        // G7: a refund takes back what this payment gave the school, in this transaction,
+        // and nothing another payment gave.
         $this->licences->reverseForPayment($lockedPayment, $reason);
 
         $freePlan = RefundRules::freePlan();
@@ -1475,12 +1474,57 @@ class RefundService
         );
     }
 
-    // Lock order on every refund path: `users`, then `payments`, then `payment_transactions`.
+    /**
+     * A personal refund locks `users`, then `payments`, then `payment_transactions`. A
+     * refund for a school locks `payments`, `payment_transactions`, then the school, which is
+     * what its one refund is counted by. Nothing is read before that lock: a plain read would
+     * fix the snapshot and hide a claim another payment of the school has just committed.
+     */
+    private function lockToClaim(Payment $payment, PaymentTransaction $refund): PaymentTransaction
+    {
+        $forSchool = $payment->organization_subscription_id !== null;
+
+        if ($forSchool) {
+            $paymentQuery = Payment::query()->whereKey($payment->getKey());
+            $paymentQuery->getQuery()->lockForUpdate();
+            $paymentQuery->firstOrFail();
+        } else {
+            $this->lockAccount($payment);
+        }
+
+        $refundQuery = PaymentTransaction::query()
+            ->whereKey($refund->getKey())
+            ->where('type', 'refund');
+        $refundQuery->getQuery()->lockForUpdate();
+        $locked = $refundQuery->firstOrFail();
+
+        if ($forSchool) {
+            $this->lockSchool($payment);
+        }
+
+        return $locked;
+    }
+
+    private function lockSchool(Payment $payment): void
+    {
+        $schoolQuery = Organization::withTrashed()->whereKey($payment->organizationSubscription?->organization_id);
+        $schoolQuery->getQuery()->lockForUpdate();
+        $schoolQuery->first();
+    }
+
     private function lockAccount(Payment $payment): void
     {
         $userQuery = User::query()->whereKey($payment->user_id);
         $userQuery->getQuery()->lockForUpdate();
         $userQuery->first();
+    }
+
+    // Settling a school's refund takes the school, and no person may be locked before it.
+    private function lockAccountToSettle(Payment $payment): void
+    {
+        if ($payment->organization_subscription_id === null) {
+            $this->lockAccount($payment);
+        }
     }
 
     private function closeSettledRequest(Payment $payment): void

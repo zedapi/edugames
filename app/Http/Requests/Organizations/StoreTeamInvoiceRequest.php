@@ -4,7 +4,9 @@ namespace App\Http\Requests\Organizations;
 
 use App\Http\Requests\Organizations\Concerns\NamesOrganizationAttributes;
 use App\Http\Requests\Organizations\Concerns\ValidatesOrganizationAddress;
+use App\Services\Organizations\OrganizationInvoiceAvailability;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
 class StoreTeamInvoiceRequest extends FormRequest
@@ -15,6 +17,15 @@ class StoreTeamInvoiceRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user() !== null;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $availability = app(OrganizationInvoiceAvailability::class);
+
+        if (! $availability->isOpen()) {
+            throw new HttpResponseException($availability->closedResponse($this));
+        }
     }
 
     /**

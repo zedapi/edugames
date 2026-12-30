@@ -2,6 +2,7 @@
 
 namespace App\Services\Billing;
 
+use App\Models\OrganizationLicenceEntry;
 use App\Models\Payment;
 use App\Models\PaymentReceipt;
 use App\Models\User;
@@ -33,7 +34,7 @@ class PaymentReceiptService
 
     public function generate(Payment $payment, ?string $locale = null): PaymentReceipt
     {
-        $payment->loadMissing(['user.activeSubscription', 'plan', 'provider', 'intent', 'subscription', 'organizationSubscription']);
+        $payment->loadMissing(['user.activeSubscription', 'plan', 'provider', 'intent', 'subscription', 'organizationSubscription', 'licenceEntries']);
         $user = $payment->user;
         $locale = $locale ?: ($user?->locale ?: app()->getLocale());
 
@@ -82,6 +83,20 @@ class PaymentReceiptService
     }
 
     /**
+     * The row stays and its file is rendered anew on the next download, so a receipt read
+     * while the licence was held does not go on saying so.
+     */
+    public function discardRendered(Payment $payment): void
+    {
+        PaymentReceipt::query()
+            ->where('payment_id', $payment->getKey())
+            ->get()
+            ->each(function (PaymentReceipt $receipt): void {
+                Storage::disk($receipt->disk)->delete($receipt->path);
+            });
+    }
+
+    /**
      * @param  array<string, mixed>  $snapshot
      */
     private function claim(Payment $payment, string $locale, array $snapshot): PaymentReceipt
@@ -109,13 +124,13 @@ class PaymentReceiptService
      */
     public function data(Payment $payment, string $locale): array
     {
-        $payment->loadMissing(['user.activeSubscription', 'plan', 'provider', 'intent', 'subscription', 'organizationSubscription']);
+        $payment->loadMissing(['user.activeSubscription', 'plan', 'provider', 'intent', 'subscription', 'organizationSubscription', 'licenceEntries']);
         $user = $payment->user;
         $plan = $payment->plan;
         $intentMetadata = (array) data_get($payment, 'intent.metadata', []);
 
-        // A licence payment is dated by the licence period alone: the owner's personal plan
-        // is not what the money bought, so it is no fallback on that branch.
+        // A licence payment is dated by the licence alone: the owner's personal plan is not
+        // what the money bought, so it is no fallback on that branch.
         $periodStartsAt = $this->period($payment, $user, 'current_period_starts_at');
         $endDate = $this->period($payment, $user, 'current_period_ends_at');
         $paidAt = $payment->paid_at ?: $payment->created_at;
@@ -133,7 +148,7 @@ class PaymentReceiptService
         $withheldNotice = $this->translated('billing.receipt.activation_withheld', $locale, fallbackLiteral: 'Payment received, but this payment did not activate a plan. Please contact support.');
         $security = $this->security($payment, $locale, $isActivation);
 
-        if ($payment->intent !== null && app(CheckoutService::class)->licenceActivationDeferred($payment->intent)) {
+        if ($payment->organization_subscription_id !== null && $this->licenceDeferred($payment)) {
             $withheld = true;
             $withheldNotice = $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not been applied to the school licence yet. Please contact support.');
         }
@@ -213,10 +228,25 @@ class PaymentReceiptService
         return $days < 1 ? '' : (string) trans_choice('billing.receipt.days', $days, ['count' => $days], $locale);
     }
 
+    private function licenceDeferred(Payment $payment): bool
+    {
+        return $payment->licenceEntries->contains('status', OrganizationLicenceEntry::STATUS_DEFERRED)
+            || ($payment->licenceEntries->isNotEmpty() && $payment->licenceEntries->every(fn (OrganizationLicenceEntry $entry): bool => $entry->applied_at === null))
+            || ($payment->intent !== null && app(CheckoutService::class)->licenceActivationDeferred($payment->intent));
+    }
+
+    /**
+     * A licence payment is dated by the rows it wrote, so a later year never moves the
+     * dates on an earlier receipt; a payment older than the rows reads the licence.
+     */
     private function period(Payment $payment, ?User $user, string $column): mixed
     {
         if ($payment->organization_subscription_id !== null) {
-            return data_get($payment, 'organizationSubscription.'.$column);
+            $given = $payment->licenceEntries->whereNotNull('applied_at');
+
+            return $given->isEmpty()
+                ? data_get($payment, 'organizationSubscription.'.$column)
+                : ($column === 'current_period_starts_at' ? $given->min('starts_at') : $given->max('ends_at'));
         }
 
         return data_get($payment, 'subscription.'.$column)

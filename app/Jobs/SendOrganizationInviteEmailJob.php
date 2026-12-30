@@ -5,12 +5,13 @@ namespace App\Jobs;
 use App\Mail\Organizations\OrganizationInviteMail;
 use App\Models\OrganizationInvite;
 use App\Services\Mail\EmailDomainGuard;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
-class SendOrganizationInviteEmailJob implements ShouldQueue
+class SendOrganizationInviteEmailJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
@@ -37,7 +38,7 @@ class SendOrganizationInviteEmailJob implements ShouldQueue
             return;
         }
 
-        if ($invite->status !== OrganizationInvite::STATUS_PENDING) {
+        if ($invite->status !== OrganizationInvite::STATUS_PENDING || $invite->organization?->isSuspended() !== false) {
             return;
         }
 

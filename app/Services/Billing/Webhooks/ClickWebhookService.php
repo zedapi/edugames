@@ -169,7 +169,9 @@ class ClickWebhookService
             return $this->ignored($auditId, $payload, -4, 'Already paid', $ids);
         }
 
-        if ($this->checkout->refusesUpgradeCredit($intent) || $this->checkout->refusesBesideProviderRenewal($intent)) {
+        if ($this->checkout->refusesUpgradeCredit($intent)
+            || $this->checkout->refusesBesideProviderRenewal($intent)
+            || $this->checkout->refusesLicenceOrder($intent)) {
             return $this->ignored($auditId, $payload, -9, 'Transaction cancelled', $ids);
         }
 

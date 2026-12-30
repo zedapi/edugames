@@ -13,6 +13,7 @@ use App\Models\FeatureUsage;
 use App\Models\Notification;
 use App\Models\NotificationRecipient;
 use App\Models\OrganizationMember;
+use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationSubscription;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
@@ -37,6 +38,7 @@ use App\Services\Billing\Providers\LemonSqueezyStores;
 use App\Services\Billing\Providers\PaymentProviderContract;
 use App\Services\Billing\Providers\PaynetPaymentProvider;
 use App\Services\Billing\Webhooks\WebhookSourceGate;
+use App\Services\Organizations\LicenceOrder;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Support\AuditTrace;
 use App\Support\LegalDocuments;
@@ -96,6 +98,8 @@ class CheckoutService
      * construction and the figure the page shows is the figure the rail can carry.
      */
     private const WHOLE_UNIT_PROVIDERS = ['click', 'click_card'];
+
+    private const PERSONAL_ONLY_PROVIDERS = ['paynet'];
 
     public const RESUMABLE_PROVIDERS = ['click', 'paynet'];
 
@@ -310,6 +314,26 @@ class CheckoutService
             $this->providerOptions(),
             fn (array $option): bool => $option['renews'] !== true,
         );
+    }
+
+    /**
+     * The rails a school may pay on, for a licence and for added seats alike. Paynet's
+     * terminal knows only the personal tariffs, so it is not one of them; an order already
+     * begun there is still settled.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function licenceProviderOptions(): array
+    {
+        return array_diff_key($this->oneTimeProviderOptions(), array_flip(self::PERSONAL_ONLY_PROVIDERS));
+    }
+
+    public function defaultLicenceProvider(): string
+    {
+        $codes = array_keys($this->licenceProviderOptions());
+        $default = $this->defaultProvider();
+
+        return in_array($default, $codes, true) ? $default : (string) ($codes[0] ?? '');
     }
 
     public function providerRenewsAutomatically(?string $providerCode): bool
@@ -3272,7 +3296,8 @@ class CheckoutService
             if ($locked->organization_subscription_id === null) {
                 $subscription = $this->activateSubscription($locked, $activation, (bool) $taken);
             } else {
-                $this->activateOrganizationLicence($locked);
+                $this->activateOrganizationLicence($locked, $payment);
+                $activation = $this->licenceActivation($payment);
                 $licenceDeferred = filled(data_get($locked->metadata, 'licence_activation_error'));
             }
 
@@ -4453,11 +4478,11 @@ class CheckoutService
      */
     public function resolveLicenceProvider(string $providerCode): string
     {
-        $providerCode = $this->resolveRequestedProvider($providerCode);
+        $providerCode = $this->normalizeProvider($providerCode) === ''
+            ? $this->defaultLicenceProvider()
+            : $this->resolveRequestedProvider($providerCode);
 
-        // A licence is bought once; a rail that charges the card again by itself carries
-        // no renewal acceptance on the team form, so it is never entered from here.
-        if ($this->providerRenewsAutomatically($providerCode)) {
+        if (! array_key_exists($providerCode, $this->licenceProviderOptions())) {
             throw ValidationException::withMessages([
                 'payment_method' => __('billing.errors.provider_not_configured'),
             ]);
@@ -4519,7 +4544,11 @@ class CheckoutService
                     ? self::LICENCE_ACTION_ADD_SEATS
                     : self::LICENCE_ACTION_PURCHASE,
                 'added_seats' => (int) ($quote['added_seats'] ?? 0),
-                OrganizationLicenceService::QUOTED_SEATS_NEXT => $licence->seats_next === null ? null : (int) $licence->seats_next,
+                'seat_parts' => array_map(static fn (array $part): array => [
+                    'seats' => $part['seats'],
+                    'ends_at' => $part['ends_at']?->toIso8601String(),
+                    'total_minor' => $part['total_minor'],
+                ], $quote['seat_parts'] ?? []),
             ];
 
             $intent = PaymentIntent::query()->create([
@@ -4579,69 +4608,74 @@ class CheckoutService
         ];
     }
 
+    /**
+     * True until our staff decide on the held row. A refusal whose row could not be written
+     * is still held: nobody has decided it.
+     */
     public function licenceActivationDeferred(PaymentIntent $intent): bool
     {
         if (blank(data_get($intent->metadata, 'licence_activation_error'))) {
             return false;
         }
 
-        if (data_get($intent->metadata, 'licence_action') === self::LICENCE_ACTION_ADD_SEATS) {
-            return true;
-        }
+        $statuses = OrganizationLicenceEntry::query()
+            ->whereHas('payment', fn (Builder $payment) => $payment->where('payment_intent_id', $intent->getKey()))
+            ->pluck('status');
 
-        $startsAt = OrganizationSubscription::query()->find($intent->organization_subscription_id)?->current_period_starts_at;
-
-        return $startsAt === null || $intent->confirmed_at === null || $startsAt->lessThan($intent->confirmed_at);
+        return $statuses->isEmpty() || $statuses->contains(OrganizationLicenceEntry::STATUS_DEFERRED);
     }
 
-    private function activateOrganizationLicence(PaymentIntent $intent): void
+    /**
+     * An order for a licence that could no longer be applied is refused before its money is
+     * taken.
+     */
+    public function refusesLicenceOrder(PaymentIntent $intent): bool
+    {
+        return $intent->organization_subscription_id !== null
+            && app(OrganizationLicenceService::class)->orderRefusal($intent) !== null;
+    }
+
+    /**
+     * The provider has already captured the money, so a licence that cannot take it is held
+     * for our staff instead of rolling the confirmation back, and counted by
+     * BillingInvariantMonitor::organization_paid_without_active_licence.
+     */
+    private function activateOrganizationLicence(PaymentIntent $intent, Payment $payment): void
     {
         $licence = OrganizationSubscription::query()
             ->whereKey($intent->organization_subscription_id)
             ->first();
 
-        if (! $licence instanceof OrganizationSubscription) {
-            throw new \RuntimeException('A paid team payment intent must reference a licence.');
+        $conflict = $licence instanceof OrganizationSubscription
+            ? app(OrganizationLicenceService::class)->settle($licence, LicenceOrder::fromIntent($intent, $payment))
+            : SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
+
+        if ($conflict === null) {
+            return;
         }
 
-        $licences = app(OrganizationLicenceService::class);
-        $addedSeats = (int) data_get($intent->metadata, 'added_seats', 0);
-        $isTopUp = data_get($intent->metadata, 'licence_action') === self::LICENCE_ACTION_ADD_SEATS
-            && $addedSeats > 0;
+        $intent->forceFill([
+            'metadata' => array_merge($intent->metadata ?: [], [
+                'licence_activation_error' => $conflict->reason,
+            ]),
+        ])->save();
+    }
 
-        try {
-            if ($isTopUp) {
-                $licences->addSeats($licence, [
-                    'added_seats' => $addedSeats,
-                    'total_gross_minor' => (int) $intent->amount_minor,
-                ]);
+    /**
+     * What a school's payment bought, read from the rows it wrote, as the receipt does.
+     *
+     * @return array{mode: string, starts_at: \Illuminate\Support\Carbon|null, ends_at: \Illuminate\Support\Carbon|null, previous_ends_at: null}
+     */
+    private function licenceActivation(Payment $payment): array
+    {
+        $given = $payment->licenceEntries()->whereNotNull('applied_at')->get();
 
-                return;
-            }
-
-            $licences->activate($licence, [
-                'seats' => (int) ($intent->seats ?: $licence->seats_paid),
-                'unit_price_minor' => (int) data_get($intent->metadata, 'unit_price_minor', $licence->unit_price_minor),
-                'total_gross_minor' => (int) $intent->amount_minor,
-                OrganizationLicenceService::QUOTED_SEATS_NEXT => data_get($intent->metadata, OrganizationLicenceService::QUOTED_SEATS_NEXT),
-            ]);
-        } catch (SeatConflictException $exception) {
-            // The provider has already captured the money. Rolling the confirmation
-            // back would leave the payment unrecorded and the provider retrying
-            // forever, so the licence is left for reconciliation instead and counted
-            // by BillingInvariantMonitor::organization_paid_without_active_licence.
-            Log::error('organization.licence.activation_deferred', [
-                'payment_intent_id' => (int) $intent->getKey(),
-                'licence_id' => (int) $licence->getKey(),
-                'reason' => $exception->reason,
-            ]);
-
-            $intent->forceFill([
-                'metadata' => array_merge($intent->metadata ?: [], [
-                    'licence_activation_error' => $exception->reason,
-                ]),
-            ])->save();
-        }
+        return [
+            'mode' => 'started',
+            'starts_at' => $given->min('starts_at'),
+            'ends_at' => $given->max('ends_at'),
+            'previous_ends_at' => null,
+        ];
     }
 
     /**
@@ -5529,7 +5563,8 @@ class CheckoutService
         App::setLocale($locale);
 
         try {
-            $subscription = Subscription::query()
+            // A school's payment never bought the payer's own subscription, so it has no fallback.
+            $subscription = $intent->organization_subscription_id !== null ? null : Subscription::query()
                 ->where('user_id', $user->getKey())
                 ->whereIn('status', SubscriptionStatus::accessGrantingValues())
                 ->latest('current_period_ends_at')

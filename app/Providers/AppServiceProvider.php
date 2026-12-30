@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\OrganizationRole;
 use App\Http\Middleware\EnsureTrustedBrowserApiRequest;
 use App\Jobs\RefreshSearchDocumentJob;
 use App\Listeners\ApplyMailReturnPath;
@@ -722,8 +723,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('org.invites', function (Request $request) {
             // Keyed on the organization, not the acting admin: two admins must not
-            // double the school's hourly invite budget. A caller without a console
-            // organization falls back to its own identity, never to a shared literal.
+            // double the school's hourly invite budget. A caller who may not invite falls
+            // back to its own identity: its refused posts must not spend the school's.
             $user = $request->user();
 
             if ($user === null) {
@@ -736,8 +737,13 @@ class AppServiceProvider extends ServiceProvider
             $scope = (string) $request->attributes->get($attribute, '');
 
             if ($scope === '') {
+                $named = $request->route('organization') ?? $request->input('organization');
+                $uuid = $named instanceof Organization ? $named->uuid : (is_string($named) ? $named : '');
                 $organizationId = (string) (OrganizationMember::query()
+                    ->when($uuid !== '', fn ($memberships) => $memberships
+                        ->whereHas('organization', fn ($school) => $school->where('uuid', $uuid)))
                     ->forConsole($user->getAuthIdentifier())
+                    ->whereIn('role', OrganizationRole::managerValues())
                     ->value('organization_id') ?: '');
 
                 $scope = $organizationId !== ''
@@ -757,13 +763,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('org.join', function (Request $request) {
-            $ip = $request->ip() ?: 'unknown';
             $userKey = (string) (optional($request->user())->getAuthIdentifier() ?: 'guest');
 
-            return [
-                $this->apiLimit('org.join.ip|'.$ip, 1, 5),
-                $this->apiLimit('org.join.user|'.$userKey, 60, 20),
-            ];
+            return $this->apiLimit('org.join.user|'.$userKey, 60, 20);
         });
 
         RateLimiter::for('org.lead', function (Request $request) {

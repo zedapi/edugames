@@ -19,6 +19,8 @@ class OrganizationMetricsService
 {
     public const MAU_WINDOW_DAYS = 30;
 
+    public function __construct(private readonly SeatCapacityService $capacity) {}
+
     /**
      * @return array{
      *     seats_paid: int,
@@ -36,9 +38,17 @@ class OrganizationMetricsService
         $active = OrganizationSubscription::query()
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues());
 
-        $paid = (int) (clone $active)->sum('seats_paid');
-        $used = (int) (clone $active)->sum('seats_used');
-        $licences = (clone $active)->count();
+        $paid = 0;
+        $used = 0;
+        $licences = 0;
+
+        foreach ($active->where('current_period_ends_at', '>', now())->lazyById(100) as $licence) {
+            $numbers = $this->capacity->numbers($licence);
+            $paid += $numbers['paid'];
+            $used += $numbers['used'];
+            $licences++;
+        }
+
         $staleAfter = max(1, (int) config('organizations.invite_ttl_days', 14));
 
         return [
@@ -74,9 +84,7 @@ class OrganizationMetricsService
      */
     public function forOrganization(Organization $organization): array
     {
-        $licence = $organization->currentLicence();
-        $paid = (int) ($licence->seats_paid ?? 0);
-        $used = (int) ($licence->seats_used ?? 0);
+        ['paid' => $paid, 'used' => $used] = $this->capacity->numbers($organization->currentLicence());
         $staleAfter = max(1, (int) config('organizations.invite_ttl_days', 14));
 
         return [

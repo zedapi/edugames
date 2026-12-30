@@ -147,6 +147,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay o Cash App Pay',
             'checkout_caption' => 'Procesado por Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Banco o efectivo',
+        ],
         'admin_grant' => [
             'title' => 'Asignación manual de admin',
             'description' => 'Asignado por un administrador.',
@@ -505,4 +508,5 @@ return [
         'local_period_unused' => 'Su período de pago actual aún está en curso. Debe finalizar antes de cambiar a un método de pago con renovación automática; hasta entonces, elija otro método de pago.',
     ],
     'provider_cancel_alert' => "La suscripción #:id no se canceló en el proveedor\n:url",
+    'licence_review_alert' => "Centro #:id: el pago #:payment necesita una decisión (:reason)\n:url",
 ];
