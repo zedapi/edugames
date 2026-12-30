@@ -159,8 +159,7 @@ for (const [name, act] of [
         await page.mouse.down();
         await page.mouse.move(tx, ty, { steps: 8 });
         await act(page);
-        await page.waitForTimeout(400);
-        expect(await page.locator('.gg-card.is-held').count()).toBe(0);
+        await expect(page.locator('.gg-card.is-held')).toHaveCount(0);
         await page.mouse.up();
         await page.waitForTimeout(300);
         expect(requests).toHaveLength(0);
