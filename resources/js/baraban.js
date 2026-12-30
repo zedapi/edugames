@@ -1868,59 +1868,71 @@ class BarabanApp {
     }
 
     async renewAnswerKeys() {
-        const fresh = await this.fetchQuestions();
+        const { questions: fresh } = await this.fetchQuestions();
+        const sameLength = fresh.length === this.state.questions.length;
+        const taken = new Set();
 
-        if (fresh.questions.length !== this.state.questions.length) {
-            throw new Error(this.i18n.question_error);
-        }
-
-        const pairs = this.state.questions.map((question, index) => {
-            const next = fresh.questions[index];
-            const options = question.options ?? [];
-            const unused = [...(next.options ?? [])];
-
-            if (
-                question.type !== next.type
-                || question.prompt !== next.prompt
-                || question.imageUrl !== next.imageUrl
-                || options.length !== unused.length
-            ) {
-                throw new Error(this.i18n.question_error);
+        this.state.questions.forEach((question, index) => {
+            if (this.isOpenQuestion(question)) {
+                return;
             }
 
-            const optionIds = new Map(options.map((option) => {
+            const next = sameLength
+                ? fresh[index]
+                : fresh.find((candidate) => !taken.has(candidate) && candidate.type === question.type && candidate.prompt === question.prompt);
+
+            if (!next?.gradeToken) {
+                return;
+            }
+
+            taken.add(next);
+            this.renewQuestion(question, next);
+        });
+    }
+
+    renewQuestion(question, next) {
+        const options = question.options ?? [];
+        const unused = [...(next.options ?? [])];
+        const optionIds = new Map();
+        const fits = question.type === next.type
+            && question.prompt === next.prompt
+            && options.length === unused.length
+            && options.every((option) => {
                 const match = unused.findIndex((candidate) => candidate.text === option.text && candidate.imageUrl === option.imageUrl);
 
                 if (match === -1) {
-                    throw new Error(this.i18n.question_error);
+                    return false;
                 }
 
-                return [option.id, unused.splice(match, 1)[0].id];
-            }));
+                optionIds.set(option.id, unused.splice(match, 1)[0].id);
 
-            return { question, next, optionIds };
-        });
-
-        const current = this.state.currentQuestion;
-
-        pairs.forEach(({ question, next, optionIds }) => {
-            const targets = current?.id === question.id ? [question, current] : [question];
-
-            targets.forEach((target) => {
-                target.gradeToken = next.gradeToken;
-                target.answerHashes = next.answerHashes;
-                target.options?.forEach((option) => {
-                    option.id = optionIds.get(option.id);
-                });
+                return true;
             });
+        const current = this.state.currentQuestion;
+        const isCurrent = current?.id === question.id;
 
-            if (current?.id === question.id) {
-                this.state.selectedOptionId = optionIds.get(this.state.selectedOptionId) ?? this.state.selectedOptionId;
+        this.state.knownAnswers.delete(question.id);
+
+        if (!fits) {
+            Object.assign(question, next, { id: question.id, number: question.number });
+
+            if (isCurrent) {
+                this.state.currentQuestion = this.prepareQuestionForPlay(question);
             }
+
+            return;
+        }
+
+        (isCurrent ? [question, current] : [question]).forEach((target) => {
+            target.gradeToken = next.gradeToken;
+            target.options?.forEach((option) => {
+                option.id = optionIds.get(option.id);
+            });
         });
 
-        this.state.answerSalt = fresh.answerSalt;
-        this.state.knownAnswers = new Map();
+        if (isCurrent) {
+            this.state.selectedOptionId = optionIds.get(this.state.selectedOptionId) ?? this.state.selectedOptionId;
+        }
     }
 
     resetQuestions() {
@@ -3260,6 +3272,7 @@ class BarabanApp {
             return { refused: true };
         }
 
+        const spentToken = question.gradeToken;
         const send = () => sendWithCsrfRetry((csrf) => this.postChoiceAnswer(question.gradeToken, selectedOption?.id ?? "", csrf));
         let graded = await send();
 
@@ -3267,6 +3280,10 @@ class BarabanApp {
             try {
                 await this.renewAnswerKeys();
             } catch (error) {
+                return { refused: true };
+            }
+
+            if (question.gradeToken === spentToken) {
                 return { refused: true };
             }
 
@@ -3405,6 +3422,10 @@ class BarabanApp {
                 this.state.answerResult = null;
                 this.toast(this.i18n.answer_check_failed, "danger");
 
+                return;
+            }
+
+            if (this.state.currentQuestion !== question) {
                 return;
             }
 
