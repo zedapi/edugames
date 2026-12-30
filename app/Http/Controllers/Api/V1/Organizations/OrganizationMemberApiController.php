@@ -9,21 +9,20 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\UpdateOrganizationMemberRequest;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
-use App\Services\Organizations\InviteService;
-use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationUsageService;
 use App\Services\Organizations\SeatService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class OrganizationMemberApiController extends Controller
 {
     public function __construct(
         private readonly OrganizationUsageService $usage,
-        private readonly OrganizationQuoteService $quotes,
+        private readonly OrganizationLicenceService $licences,
+        private readonly SeatService $seats,
     ) {}
 
     public function index(Request $request, Organization $organization): JsonResponse
@@ -70,13 +69,11 @@ class OrganizationMemberApiController extends Controller
             return ApiResponse::error('licence_inactive', 'organization.errors.licence_inactive', 409);
         }
 
-        $quote = $this->quotes->addSeatsQuote(
-            $licence->plan,
-            (int) $licence->seats_paid,
-            max(1, (int) $request->integer('seats')),
-            $licence->current_period_starts_at ?: now(),
-            $licence->current_period_ends_at ?: now()->addMonthNoOverflow(),
-        );
+        try {
+            $quote = $this->licences->seatsQuote($licence, $licence->plan, max(1, (int) $request->integer('seats')));
+        } catch (SeatConflictException $exception) {
+            return ApiResponse::error($exception->reason, 'organization.errors.'.$exception->reason, 409, replace: $exception->context);
+        }
 
         return ApiResponse::success('seat_quote', 'organization.quote_ready', [
             'added_seats' => $quote['added_seats'],
@@ -96,37 +93,12 @@ class OrganizationMemberApiController extends Controller
         try {
             // One unit of work, like the web sibling: a refused seat action must not
             // leave the role change applied while the response reports the conflict.
-            DB::transaction(function () use ($request, $member): void {
-                if ($request->filled('role')) {
-                    Gate::authorize('changeRole', $member);
-                    $member->forceFill(['role' => OrganizationRole::normalize($request->input('role'))->value])->save();
-                    app(InviteService::class)->revokeOutrankedBy($member, $request->user());
-                }
-
-                $action = (string) $request->input('seat_action', '');
-
-                if ($action === '') {
-                    return;
-                }
-
-                Gate::authorize('manage', $member);
-                $seats = app(SeatService::class);
-
-                // Each seat service call no-ops outside its own state, so the state is
-                // resolved here; otherwise a rejected action still answers 200 success.
-                $status = SeatStatus::normalize($member->seat_status);
-
-                if ($status !== SeatStatus::Removed || $member->expiredWhileSuspended()) {
-                    Gate::authorize('suspendOrResume', $member);
-                }
-
-                match (true) {
-                    $action === 'suspend' && $status === SeatStatus::Active => $seats->suspend($member),
-                    $action === 'resume' && $member->awaitsResume() => $seats->resume($member),
-                    $action === 'resume' && $status === SeatStatus::Removed => $seats->activate($member),
-                    default => throw SeatConflictException::of(SeatConflictException::SEAT_NOT_HELD),
-                };
-            });
+            $this->seats->change(
+                $member,
+                $request->user(),
+                $request->filled('role') ? OrganizationRole::normalize($request->input('role')) : null,
+                (string) $request->input('seat_action', ''),
+            );
         } catch (SeatConflictException $exception) {
             // Answered in this endpoint's own envelope rather than the exception's, so
             // the JSON contract stays the one the console already parses.
@@ -146,20 +118,12 @@ class OrganizationMemberApiController extends Controller
     {
         Gate::authorize('manage', $organization);
         abort_unless((int) $member->organization_id === (int) $organization->getKey(), 404);
-        Gate::authorize('delete', $member);
 
-        // A management role outlives its seat, so refusing on the seat alone leaves a
-        // seatless admin — the state an ownership transfer produces — unremovable here
-        // while `manage` still answers yes for them.
-        if (! $member->hasConsoleAccess() && ! $member->expiredWhileSuspended()) {
-            return ApiResponse::error(
-                'seat_not_held',
-                'organization.errors.seat_not_held',
-                409,
-            );
+        try {
+            $this->seats->remove($member, $request->user(), requireHeld: true);
+        } catch (SeatConflictException $exception) {
+            return ApiResponse::error($exception->reason, 'organization.errors.'.$exception->reason, 409);
         }
-
-        app(SeatService::class)->release($member, OrganizationMember::RELEASE_ADMIN_REMOVED);
 
         return ApiResponse::success('seat_released', 'organization.flash.member_removed', [
             'seat_status' => SeatStatus::Removed->value,

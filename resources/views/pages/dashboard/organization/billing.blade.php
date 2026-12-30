@@ -8,6 +8,7 @@
 @section('content')
     <div class="dashboard-page space-y-6">
         <x-organization.console
+            :organization="$organization"
             active="billing"
             icon="credit-card"
             :heading="__('organization.console.billing.title')"
@@ -22,12 +23,21 @@
                     </div>
                 @endif
 
-                <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <x-organization.over-used :summary="$seatSummary" />
+
+                @php
+                    $period = $terms['running']->period;
+                    $endsSoon = $licence->current_period_ends_at?->lessThanOrEqualTo(now()->addDays(30)) === true;
+                    $seatsError = $errors->first('seats') ?: $errors->first('added_seats');
+                @endphp
+
+                <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ([
                         ['label' => __('organization.console.billing.plan'), 'value' => $licence->plan?->name ?: '—', 'icon' => 'crown'],
-                        ['label' => __('organization.console.billing.period'), 'value' => ($licence->current_period_starts_at?->format('d.m.Y') ?: '—').' – '.($licence->current_period_ends_at?->format('d.m.Y') ?: '—'), 'icon' => 'calendar'],
-                        ['label' => __('organization.console.billing.unit_price'), 'value' => Money::format((int) $licence->unit_price_minor, $licence->currency), 'icon' => 'banknote'],
-                        ['label' => __('organization.console.billing.total_price'), 'value' => Money::format((int) $licence->total_price_minor, $licence->currency), 'icon' => 'credit-card'],
+                        ['label' => __('organization.console.billing.period'), 'value' => (($period?->starts_at ?? $licence->current_period_starts_at)?->format('d.m.Y') ?: '—').' – '.(($period?->ends_at ?? $licence->current_period_ends_at)?->format('d.m.Y') ?: '—'), 'icon' => 'calendar'],
+                        ['label' => __('organization.console.billing.period_seats'), 'value' => $period === null ? (int) $licence->seats_paid : $terms['running']->seats, 'icon' => 'users'],
+                        ['label' => __('organization.console.billing.unit_price'), 'value' => Money::format((int) ($period ?? $licence)->unit_price_minor, $licence->currency), 'icon' => 'banknote'],
+                        ['label' => __('organization.console.billing.total_price'), 'value' => Money::format($period === null ? (int) $licence->total_price_minor : $terms['running']->totalPriceMinor, $licence->currency), 'icon' => 'credit-card'],
                     ] as $card)
                         <div class="rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03]">
                             <dt class="flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -39,21 +49,39 @@
                     @endforeach
                 </dl>
 
+                <x-organization.next-period :term="$terms['next']" class="mt-4" />
+
                 <div class="mt-6 grid gap-4 lg:grid-cols-2">
                     <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
                         @csrf
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                         <label for="added-seats" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.billing.add_seats') }}<span class="text-error-500">*</span></label>
                         <input id="added-seats" name="added_seats" type="number" min="1" max="{{ $seatHeadroom }}" value="1"
-                            @if ($seatHeadroom < 1) disabled @endif
-                            class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white" />
+                            @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
+                            @if ($seatsError !== '') aria-invalid="true" aria-describedby="added-seats-error" @endif
+                            class="h-11 w-full rounded-xl border bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:bg-white/[0.03] dark:text-white {{ $seatsError !== '' ? 'border-error-300 dark:border-error-500/50' : 'border-gray-300 dark:border-gray-700' }}" />
 
+                        @if ($seatsError !== '')
+                            <p id="added-seats-error" aria-live="polite" class="mt-2 flex items-start gap-1.5 text-xs text-error-600 dark:text-error-400">
+                                <x-menu.icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>{{ $seatsError }}</span>
+                            </p>
+                        @endif
+
+                        @if ($seatHeadroom < 1 && ! $seatsAwaitReview && $licence->isUsable())
+                            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300" data-seats-at-limit>{{ __('organization.errors.seats_over_limit', ['max' => $maxSeats]) }}</p>
+                        @endif
+
+                        @if ($providerOptions === [])
+                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ __('organization.checkout.no_provider') }}</p>
+                        @else
                         <label for="seat-payment-method" class="mb-1.5 mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.checkout.provider') }}<span class="text-error-500">*</span></label>
                         <select id="seat-payment-method" name="payment_method" required
-                            @if ($seatHeadroom < 1 || $providerOptions === []) disabled @endif
+                            @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
                             @error('payment_method') aria-invalid="true" aria-describedby="seat-payment-method-error" @enderror
                             class="h-11 w-full rounded-xl border bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:bg-white/[0.03] dark:text-white @error('payment_method') border-error-300 dark:border-error-500/50 @else border-gray-300 dark:border-gray-700 @enderror">
                             @foreach ($providerOptions as $code => $provider)
-                                <option value="{{ $code }}" @selected(old('payment_method') === $code)>{{ $provider['title'] }}</option>
+                                <option value="{{ $code }}" @selected(old('payment_method', $defaultProvider) === $code)>{{ $provider['title'] }}</option>
                             @endforeach
                         </select>
 
@@ -63,21 +91,25 @@
                                 <span>{{ $message }}</span>
                             </p>
                         @enderror
+                        @endif
 
-                        <button type="submit" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
-                            <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('organization.console.billing.add_seats') }}
-                        </button>
+                        @unless ($seatsAwaitReview || $seatHeadroom < 1 || $providerOptions === [])
+                            <button type="submit" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
+                                <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('organization.console.billing.add_seats') }}
+                            </button>
+                        @endunless
 
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('organization.console.billing.add_seats_hint') }}</p>
                     </form>
 
                     <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
                         @csrf
+                        <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                         <label for="seats-next" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.billing.seats_next') }}<span class="text-error-500">*</span></label>
                         <div class="flex gap-2">
                             <input id="seats-next" name="seats_next" type="number" min="{{ $minNextSeats }}" max="{{ $maxSeats }}"
-                                value="{{ $licence->seats_next ?? $licence->seats_paid }}"
+                                value="{{ $nextSeats }}"
                                 class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white" />
                             <button type="submit" class="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                 <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
@@ -95,6 +127,14 @@
                         @endif
 
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('organization.console.billing.seats_next_hint') }}</p>
+
+                        @if ($canPayNextPeriod)
+                            <a href="{{ Localization::path('/checkout/team') }}?organization={{ $organization->uuid }}" data-pay-next-period
+                                class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition {{ $endsSoon ? 'bg-brand-500 text-white shadow-theme-sm hover:bg-brand-600' : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]' }}">
+                                <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+                                {{ __('organization.console.billing.pay_next_period') }}
+                            </a>
+                        @endif
                     </form>
                 </div>
             @elseif ($renewalAwaitsReview)

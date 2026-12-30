@@ -1,4 +1,4 @@
-@props(['active', 'icon', 'heading', 'description', 'canManage' => false])
+@props(['active', 'icon', 'heading', 'description', 'canManage' => false, 'organization' => null])
 
 @php
     use App\Support\Localization;
@@ -7,7 +7,7 @@
         ['key' => 'overview', 'label' => __('organization.console.overview.title'), 'icon' => 'dashboard', 'href' => Localization::path('/dashboard/organization')],
         $canManage ? ['key' => 'members', 'label' => __('organization.console.members.title'), 'icon' => 'users', 'href' => Localization::path('/dashboard/organization/members')] : null,
         $canManage ? ['key' => 'usage', 'label' => __('organization.console.usage.title'), 'icon' => 'bar-chart', 'href' => Localization::path('/dashboard/organization/usage')] : null,
-        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing')] : null,
+        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing').($organization ? '?organization='.$organization->uuid : '')] : null,
     ]));
 @endphp
 
@@ -50,7 +50,7 @@
         @endif
 
         @if ($errors->any())
-            <div class="mb-5 flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
+            <div role="alert" tabindex="-1" x-data x-init="$nextTick(() => $el.focus())" class="mb-5 flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-error-500/40 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
                 <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <ul class="min-w-0 space-y-1">
                     @foreach ($errors->all() as $message)

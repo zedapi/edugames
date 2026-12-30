@@ -162,15 +162,22 @@
                             </button>
                         </form>
 
-                        <form method="POST" action="{{ Localization::path('/checkout/team/select') }}">
-                            @csrf
-                            <input type="hidden" name="channel" value="invoice" />
-                            <input type="hidden" name="seats" :value="quotedSeats" />
-                            <button type="submit" class="{{ $ctaClass }} {{ $secondaryCtaClass }}">
+                        @if (app(\App\Services\Organizations\OrganizationInvoiceAvailability::class)->isOpen())
+                            <form method="POST" action="{{ Localization::path('/checkout/team/select') }}">
+                                @csrf
+                                <input type="hidden" name="channel" value="invoice" />
+                                <input type="hidden" name="seats" :value="quotedSeats" />
+                                <button type="submit" class="{{ $ctaClass }} {{ $secondaryCtaClass }}">
+                                    <x-menu.icon name="clipboard-list" class="h-4 w-4" aria-hidden="true" />
+                                    <span>{{ __('organization.pricing.invoice') }}</span>
+                                </button>
+                            </form>
+                        @else
+                            <a href="{{ Localization::path('/organizations/enquiry') }}" class="{{ $ctaClass }} {{ $secondaryCtaClass }}">
                                 <x-menu.icon name="clipboard-list" class="h-4 w-4" aria-hidden="true" />
-                                <span>{{ __('organization.pricing.invoice') }}</span>
-                            </button>
-                        </form>
+                                <span>{{ __('organization.pricing.invoice_enquiry') }}</span>
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>

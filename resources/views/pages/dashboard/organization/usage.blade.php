@@ -3,6 +3,7 @@
 @section('content')
     <div class="dashboard-page space-y-6">
         <x-organization.console
+            :organization="$organization"
             active="usage"
             icon="bar-chart"
             :heading="__('organization.console.usage.title')"

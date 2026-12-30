@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Payments\Tables;
 
+use App\Services\Organizations\LicencePaymentWriter;
 use App\Enums\PaymentStatus;
 use App\Filament\Support\BillingPresentation;
 use App\Models\Payment;
@@ -121,7 +122,7 @@ class PaymentsTable
                     ->placeholder('-'),
                 TextColumn::make('refund_review_reason')
                     ->label(__('admin.payments.refund_review_reason'))
-                    ->getStateUsing(fn (Payment $record): ?string => self::refundReviewReason(self::pendingRefund($record)))
+                    ->getStateUsing(fn (Payment $record): ?string => self::refundReviewReason($record, self::pendingRefund($record)))
                     ->badge()
                     ->color('danger')
                     ->placeholder('-')
@@ -327,6 +328,47 @@ class PaymentsTable
 
                         ($refund->status === RefundGatewayResult::REFUNDED ? $notification->success() : $notification->warning())->send();
                     }),
+                Action::make('settle_licence_refund')
+                    ->label(__('admin.refund_requests.settle'))
+                    ->icon('heroicon-o-banknotes')
+                    ->color('warning')
+                    ->authorize(fn (Payment $record): bool => Gate::allows('refund', $record))
+                    ->visible(fn (Payment $record): bool => self::settleableLicenceRefund($record) instanceof PaymentTransaction)
+                    ->requiresConfirmation()
+                    ->modalHeading(__('admin.refund_requests.settle_heading'))
+                    ->modalDescription(__('admin.payments.settle_licence_refund_description'))
+                    ->modalSubmitActionLabel(__('admin.refund_requests.settle'))
+                    ->modalCancelActionLabel(__('admin.actions.cancel'))
+                    ->form([
+                        TextInput::make('reference')
+                            ->label(__('admin.refund_requests.settle_reference'))
+                            ->helperText(__('admin.refund_requests.settle_reference_help'))
+                            ->required()
+                            ->maxLength(191),
+                    ])
+                    ->action(function (Payment $record, array $data): void {
+                        $refund = self::settleableLicenceRefund($record);
+
+                        if (! $refund instanceof PaymentTransaction) {
+                            Notification::make()->danger()->title(__('admin.payments.errors.refund_not_pending_review'))->send();
+
+                            return;
+                        }
+
+                        try {
+                            app(RefundService::class)->settleManually($refund, (string) ($data['reference'] ?? ''));
+                        } catch (ValidationException $exception) {
+                            Notification::make()->danger()->title((string) collect($exception->errors())->flatten()->first())->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('admin.refund_requests.settled_title'))
+                            ->body(__('admin.payments.licence_refund_settled_body'))
+                            ->send();
+                    }),
                 Action::make('confirm_stale_refund')
                     ->label(__('admin.actions.confirm_stale_refund'))
                     ->icon('heroicon-o-check-badge')
@@ -423,11 +465,13 @@ class PaymentsTable
 
     /**
      * Paynet has no refund API and `RefundService` refuses every direct call for it,
-     * so the button stays visible but inert with the reason attached to it.
+     * so the button stays visible but inert with the reason attached to it. A school has no
+     * refund request to go through, so its old order is returned like any other.
      */
     private static function isPaynet(Payment $payment): bool
     {
-        return strtolower(trim((string) $payment->provider?->code)) === 'paynet';
+        return $payment->organization_subscription_id === null
+            && strtolower(trim((string) $payment->provider?->code)) === 'paynet';
     }
 
     private static function settlementFigure(mixed $state, Payment $record): string
@@ -512,6 +556,19 @@ class PaymentsTable
             : null;
     }
 
+    /**
+     * A school's refund has no refund request to be settled from, and no rail returns the
+     * money by itself while its contract is uncertified, so the hand transfer is recorded here.
+     */
+    private static function settleableLicenceRefund(Payment $payment): ?PaymentTransaction
+    {
+        if ($payment->organization_subscription_id === null) {
+            return null;
+        }
+
+        return self::staleRefund($payment) instanceof PaymentTransaction ? null : self::pendingRefund($payment);
+    }
+
     private static function abandonableRefund(Payment $payment): ?PaymentTransaction
     {
         $refund = self::pendingRefund($payment);
@@ -526,15 +583,17 @@ class PaymentsTable
         return $refund instanceof PaymentTransaction && RefundService::awaitsProviderConfirmation($refund) ? $refund : null;
     }
 
-    private static function refundReviewReason(?PaymentTransaction $refund): ?string
+    private static function refundReviewReason(Payment $payment, ?PaymentTransaction $refund): ?string
     {
         if (! $refund instanceof PaymentTransaction) {
             return null;
         }
 
-        return data_get($refund->payload, 'stale_processing') !== null
-            ? __('admin.payments.refund_review_provider_verification')
-            : __('admin.payments.refund_review_configuration');
+        return __(match (true) {
+            data_get($refund->payload, 'stale_processing') !== null => 'admin.payments.refund_review_provider_verification',
+            $payment->provider?->code === LicencePaymentWriter::PROVIDER_CODE => 'admin.payments.refund_review_by_hand',
+            default => 'admin.payments.refund_review_configuration',
+        });
     }
 
     private static function actor(): ?User

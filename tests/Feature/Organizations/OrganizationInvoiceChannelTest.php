@@ -26,6 +26,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     app(PlansSeeder::class)->run();
     config()->set('organizations.enabled', true);
+    OrganizationTestSupport::openInvoices();
 });
 
 function issuedInvoice(int $seats = 5): array

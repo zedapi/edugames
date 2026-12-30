@@ -28,7 +28,7 @@ class StoreOrganizationSeatsRequest extends FormRequest
                 'required_with:added_seats',
                 'nullable',
                 'string',
-                Rule::in(array_keys(app(CheckoutService::class)->oneTimeProviderOptions())),
+                Rule::in(array_keys(app(CheckoutService::class)->licenceProviderOptions())),
             ],
         ];
     }

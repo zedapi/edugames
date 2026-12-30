@@ -35,6 +35,36 @@ class OrganizationNotificationService
         $this->send($target, $organization, $actor, 'seat_removed', 'warning', '/pricing', email: true);
     }
 
+    public function seatReserved(User $target, Organization $organization, ?User $actor, string $date): void
+    {
+        $this->send($target, $organization, $actor, 'seat_reserved', 'success', '/dashboard', email: true, extra: ['date' => $date]);
+    }
+
+    public function licenceEnded(User $target, Organization $organization): void
+    {
+        $this->send($target, $organization, null, 'licence_ended', 'warning', '/dashboard', email: true);
+    }
+
+    public function licenceRefunded(User $target, Organization $organization): void
+    {
+        $this->send($target, $organization, null, 'licence_refunded', 'warning', '/dashboard', email: true);
+    }
+
+    public function joinRefused(User $requester, Organization $organization, ?User $actor = null): void
+    {
+        $this->send($requester, $organization, $actor, 'join_refused', 'warning', '/dashboard', email: true);
+    }
+
+    /**
+     * On the site only: the text names the addresses, and an address never enters the queue.
+     */
+    public function invitesWithdrawn(User $admin, Organization $organization, string $addresses): void
+    {
+        $this->send($admin, $organization, null, 'invites_withdrawn', 'warning', '/dashboard/organization/members', extra: [
+            'emails' => $addresses,
+        ]);
+    }
+
     public function joinRequested(User $admin, Organization $organization, User $requester): void
     {
         $this->send($admin, $organization, $requester, 'join_request', 'info', '/dashboard/organization/members');
@@ -136,6 +166,10 @@ class OrganizationNotificationService
         bool $email = false,
         array $extra = [],
     ): void {
+        if ($organization->isClosed()) {
+            return;
+        }
+
         $locale = $target->preferredLocale();
         $messageKey = 'organization.notifications.'.$key;
 

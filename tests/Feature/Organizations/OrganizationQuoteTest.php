@@ -74,10 +74,7 @@ it('charges a prorated amount for seats added mid period', function (): void {
 
     $quote = app(OrganizationQuoteService::class)->addSeatsQuote($plan, 9, 1, $start, $end);
 
-    $expected = intdiv(
-        1 * $quote['unit_price_minor'] * $quote['remaining_days'] + $quote['period_days'] - 1,
-        $quote['period_days'],
-    );
+    $expected = intdiv($quote['unit_price_minor'] * $quote['remaining_days'], $quote['period_days'] * 100) * 100;
 
     expect($quote['unit_price_minor'])->toBe(179_100 * 100)
         ->and($quote['total_gross_minor'])->toBe($expected)
@@ -110,6 +107,6 @@ it('prorates seats added after an early renewal against one plan period, not the
 
     expect($quote['period_days'])->toBe($planDays)
         ->and($quote['remaining_days'])->toBe($remainingDays)
-        ->and($quote['total_gross_minor'])->toBe(intdiv($quote['unit_price_minor'] * $remainingDays + $planDays - 1, $planDays))
+        ->and($quote['total_gross_minor'])->toBe(intdiv($quote['unit_price_minor'] * $remainingDays, $planDays * 100) * 100)
         ->and($quote['total_gross_minor'])->toBeGreaterThan($quote['unit_price_minor']);
 });

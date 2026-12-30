@@ -100,6 +100,7 @@ class MembersRelationManager extends RelationManager
                         Notification::make()->success()->title(__('organization.flash.member_removed'))->send();
                     }),
             ])
+            ->emptyStateHeading(__('admin.organizations.members_empty'))
             ->defaultSort('id');
     }
 

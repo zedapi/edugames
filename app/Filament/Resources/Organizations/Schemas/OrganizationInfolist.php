@@ -2,7 +2,12 @@
 
 namespace App\Filament\Resources\Organizations\Schemas;
 
+use App\Filament\Resources\Organizations\OrganizationResource;
 use App\Models\Organization;
+use App\Models\OrganizationSubscription;
+use App\Services\Organizations\LicenceTerm;
+use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\SeatCapacityService;
 use App\Support\Money;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -22,7 +27,11 @@ class OrganizationInfolist
                         ->label(__('admin.fields.type'))
                         ->formatStateUsing(fn (?string $state): string => __('organization.types.'.($state ?: 'other')))
                         ->badge(),
-                    TextEntry::make('status')->label(__('admin.fields.status'))->badge(),
+                    TextEntry::make('status')
+                        ->label(__('admin.fields.status'))
+                        ->badge()
+                        ->formatStateUsing(fn (?string $state): string => OrganizationResource::statusLabel($state))
+                        ->color(fn (?string $state): string => OrganizationResource::statusColor($state)),
                     TextEntry::make('owner.name')->label(__('admin.organizations.owner')),
                     TextEntry::make('contact_phone')->label(__('admin.fields.phone')),
                     TextEntry::make('region_label')
@@ -54,23 +63,47 @@ class OrganizationInfolist
                         ->label(__('admin.sections.seats'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : $licence->seats_used.' / '.$licence->seats_paid),
+                            : OrganizationResource::seatsOf($licence))
+                        ->helperText(function (Organization $record): ?string {
+                            ['paid' => $paid, 'used' => $used] = app(SeatCapacityService::class)->numbers($record->currentLicence());
+
+                            return $used > $paid ? __('admin.organizations.licence_over_used', ['count' => $used - $paid]) : null;
+                        }),
                     TextEntry::make('licence_period')
                         ->label(__('organization.console.billing.period'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : ($licence->current_period_starts_at?->format('d.m.Y').' – '.$licence->current_period_ends_at?->format('d.m.Y'))),
+                            : self::period($licence)),
+                    TextEntry::make('licence_next_period')
+                        ->label(__('admin.organizations.licence_next_period'))
+                        ->state(fn (Organization $record): ?string => ($licence = $record->currentLicence()) === null
+                            ? null
+                            : app(OrganizationLicenceService::class)->terms($licence)['next']?->announcement())
+                        ->placeholder('—'),
                     TextEntry::make('licence_unit_price')
                         ->label(__('organization.console.billing.unit_price'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : Money::format((int) $licence->unit_price_minor, (string) $licence->currency)),
+                            : Money::format((int) (self::running($licence)->period ?? $licence)->unit_price_minor, (string) $licence->currency)),
                     TextEntry::make('licence_total_price')
                         ->label(__('organization.console.billing.total_price'))
                         ->state(fn (Organization $record): string => ($licence = $record->currentLicence()) === null
                             ? '—'
-                            : Money::format((int) $licence->total_price_minor, (string) $licence->currency)),
+                            : Money::format(self::running($licence)->period === null ? (int) $licence->total_price_minor : self::running($licence)->totalPriceMinor, (string) $licence->currency)),
                 ]),
         ]);
+    }
+
+    private static function running(OrganizationSubscription $licence): LicenceTerm
+    {
+        return app(OrganizationLicenceService::class)->terms($licence)['running'];
+    }
+
+    private static function period(OrganizationSubscription $licence): string
+    {
+        $period = self::running($licence)->period;
+
+        return ($period?->starts_at ?? $licence->current_period_starts_at)?->format('d.m.Y')
+            .' – '.($period?->ends_at ?? $licence->current_period_ends_at)?->format('d.m.Y');
     }
 }

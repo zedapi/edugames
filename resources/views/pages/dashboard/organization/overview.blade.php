@@ -11,6 +11,7 @@
 @section('content')
     <div class="dashboard-page space-y-6">
         <x-organization.console
+            :organization="$organization"
             active="overview"
             icon="users"
             :heading="__('organization.console.overview.title')"
@@ -40,6 +41,10 @@
                         <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                         <span class="min-w-0">{{ __('organization.console.renewal_awaiting_review') }}</span>
                     </div>
+                @endif
+
+                @if ($canManage)
+                    <x-organization.over-used :summary="$seatSummary" :billing-url="Localization::path('/dashboard/organization/billing').'?organization='.$organization->uuid" />
                 @endif
 
                 @if ($daysLeft !== null && $daysLeft <= 30)
@@ -81,6 +86,7 @@
                                 </p>
                             </div>
                         </div>
+                        <x-organization.next-period :term="$nextTerm" class="mt-3" />
                     </div>
 
                     @if ($canManage && $organization->join_code)
@@ -97,6 +103,7 @@
                             <p class="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{{ __('organization.console.overview.join_code_hint') }}</p>
                             <form method="POST" action="{{ Localization::path('/dashboard/organization/join-code/rotate') }}" class="mt-3">
                                 @csrf
+                                <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                                 <button type="submit" class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-semibold text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.06]">
                                     <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
                                     {{ __('organization.console.overview.rotate_code') }}

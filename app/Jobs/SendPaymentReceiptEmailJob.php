@@ -50,7 +50,7 @@ class SendPaymentReceiptEmailJob implements ShouldBeUnique, ShouldQueue
             ->with(['user.activeSubscription', 'plan', 'provider', 'intent'])
             ->find($this->paymentId);
 
-        if (! $payment) {
+        if (! $payment || $payment->isEnteredByHand()) {
             return;
         }
 

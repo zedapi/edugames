@@ -3,6 +3,7 @@
 use App\Models\Organization;
 use App\Models\OrganizationBillingProfile;
 use App\Models\OrganizationInvoice;
+use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
@@ -20,6 +21,7 @@ beforeEach(function (): void {
     // The purchase request admits only an offered rail, so the refusals under test
     // need one to exist before they can be reached.
     activeLocalPaymentProviders();
+    OrganizationTestSupport::openInvoices();
 });
 
 function teamPurchasePayload(array $overrides = []): array
@@ -31,7 +33,7 @@ function teamPurchasePayload(array $overrides = []): array
         'region_label' => 'Toshkent',
         'district_label' => 'Chilonzor',
         'contact_phone' => '+998901234567',
-        'payment_method' => 'paynet',
+        'payment_method' => 'click',
     ], $overrides);
 }
 
@@ -110,46 +112,34 @@ it('refuses the checkout page to a member without billing authority instead of o
         ->assertViewHas('organization', fn (?Organization $shown): bool => $shown?->getKey() === $organization->getKey());
 });
 
-it('defers a mid-period reduction on the json path instead of charging it', function (): void {
+it('sells a smaller next period on the json path without touching the seats of today', function (): void {
     $organization = OrganizationTestSupport::organization();
-    $licence = OrganizationTestSupport::licence($organization, 10);
+    $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 6]);
 
     $this->actingAs($organization->owner)
         ->postJson('/uz/checkout/team', teamPurchasePayload(['seats' => 4]))
-        ->assertOk()
-        ->assertJsonPath('redirect', '/uz/dashboard/organization/billing');
+        ->assertOk();
 
-    expect((int) $licence->fresh()->seats_next)->toBe(4)
+    $intent = PaymentIntent::query()->where('organization_subscription_id', $licence->getKey())->sole();
+
+    expect((int) $intent->seats)->toBe(4)
+        ->and((int) $intent->amount_minor)->toBe(4 * 19_900_000)
         ->and((int) $licence->fresh()->seats_paid)->toBe(10)
         ->and($organization->fresh()->licences()->count())->toBe(1);
 });
 
-it('buys the renewal at the reduction the school already recorded instead of deferring it again', function (): void {
+it('invoices the number of seats that was sent, whatever number was planned', function (int $seats): void {
     $organization = OrganizationTestSupport::organization();
     $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
 
-    // The checkout defaults to the pending figure, so re-deferring it made the renewal
-    // unbuyable: the same default came back on every submit and no payment was taken.
     $this->actingAs($organization->owner)
-        ->post('/uz/checkout/team/invoice', teamInvoicePayload(['seats' => 5]))
-        ->assertRedirect('/uz/dashboard/organization/billing');
+        ->post('/uz/checkout/team/invoice', teamInvoicePayload(['seats' => $seats]))
+        ->assertRedirect('/uz/dashboard/organization/billing?organization='.$organization->uuid);
 
-    expect(OrganizationInvoice::query()->where('organization_id', $organization->getKey())->count())->toBe(1)
+    expect((int) OrganizationInvoice::query()->where('organization_id', $organization->getKey())->sole()->seats)->toBe($seats)
         ->and((int) $licence->fresh()->seats_paid)->toBe(10)
         ->and((int) $licence->fresh()->seats_next)->toBe(5);
-});
-
-it('still defers a reduction the school has not recorded yet', function (): void {
-    $organization = OrganizationTestSupport::organization();
-    $licence = OrganizationTestSupport::licence($organization, 10, ['seats_next' => 5]);
-
-    $this->actingAs($organization->owner)
-        ->post('/uz/checkout/team/invoice', teamInvoicePayload(['seats' => 4]))
-        ->assertRedirect('/uz/dashboard/organization/billing');
-
-    expect(OrganizationInvoice::query()->where('organization_id', $organization->getKey())->count())->toBe(0)
-        ->and((int) $licence->fresh()->seats_next)->toBe(4);
-});
+})->with(['the planned number' => 5, 'another number' => 4]);
 
 it('never reaches a school the console refuses to render', function (): void {
     // Owner of record with no membership row: the console is closed, and the removed

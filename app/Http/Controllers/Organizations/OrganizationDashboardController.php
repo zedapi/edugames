@@ -7,12 +7,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationJoinRequest;
+use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\PublicPricingCatalogService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationUsageService;
+use App\Services\Organizations\SchoolToBill;
+use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +32,8 @@ class OrganizationDashboardController extends Controller
         private readonly OrganizationUsageService $usage,
         private readonly OrganizationQuoteService $quotes,
         private readonly OrganizationLicenceService $licences,
+        private readonly SeatCapacityService $capacity,
+        private readonly SchoolToBill $schools,
     ) {}
 
     public function overview(Request $request): View
@@ -40,7 +46,8 @@ class OrganizationDashboardController extends Controller
             'member' => $member,
             'licence' => $licence,
             'canManage' => $member->managesOrganization(),
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
+            'nextTerm' => $licence === null ? null : $this->licences->terms($licence)['next'],
             'renewalAwaitsReview' => $member->managesOrganization() && $this->renewalAwaitsReview($organization, $licence),
             'recentAudit' => $member->managesOrganization()
                 ? $organization->auditLogs()->with('actor:id,name')->limit(10)->get()
@@ -59,7 +66,7 @@ class OrganizationDashboardController extends Controller
             'member' => $member,
             'licence' => $licence,
             'canManage' => true,
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
             'members' => OrganizationMember::query()
                 ->with(['user:id,name,email,is_verified,last_login_at'])
                 ->where('organization_id', $organization->getKey())
@@ -111,21 +118,26 @@ class OrganizationDashboardController extends Controller
         ]);
     }
 
-    public function billing(Request $request, CheckoutService $checkout): View
+    public function billing(Request $request, CheckoutService $checkout, PublicPricingCatalogService $catalog): View
     {
-        [$organization, $member, $licence] = $this->context($request);
-        Gate::authorize('manageBilling', $organization);
-
+        $organization = $this->schools->authorize($this->schools->forPage($request));
+        $member = $organization->members()->where('user_id', $request->user()?->getKey())->firstOrFail();
+        $licence = $organization->currentLicence();
+        $numbers = $this->capacity->numbers($licence);
         $plan = $licence?->plan;
-        $maxSeats = $plan === null ? (int) ($licence->seats_paid ?? 0) : $this->quotes->maxOnlineSeats($plan);
+        $maxSeats = $plan === null ? $numbers['paid'] : $this->quotes->maxOnlineSeats($plan);
+        $minNextSeats = max(1, (int) $plan?->seat_min, $numbers['used']);
+        $providerOptions = $checkout->licenceProviderOptions();
+        $offered = $catalog->teamPlan();
 
         return view('pages.dashboard.organization.billing', [
             'title' => __('organization.console.billing.title'),
             'organization' => $organization,
             'member' => $member,
             'licence' => $licence,
+            'terms' => $licence === null ? null : $this->licences->terms($licence),
             'canManage' => true,
-            'seatSummary' => $this->seatSummary($organization, $licence),
+            'seatSummary' => $this->seatSummary($licence),
             'renewalAwaitsReview' => $this->renewalAwaitsReview($organization, $licence),
             'invoices' => $organization->invoices()
                 ->orderByDesc('id')
@@ -136,13 +148,20 @@ class OrganizationDashboardController extends Controller
             // What may still be bought, not the band ceiling: `addSeatsQuote()` refuses
             // `seats_paid + added` above the band, and an input that offers the ceiling
             // sends the admin to a validation error for a figure the field allowed.
-            'seatHeadroom' => max(0, $maxSeats - (int) ($licence->seats_paid ?? 0)),
+            'seatHeadroom' => $licence?->isUsable() === true ? max(0, $maxSeats - $numbers['paid']) : 0,
             // The renewal figure can never drop below the seats already in use:
             // `setSeatsNext()` clamps there, so the field states the same floor.
-            'minNextSeats' => max(1, (int) $plan?->seat_min, (int) ($licence->seats_used ?? 0)),
-            // A seat top-up is bought once, so the form offers the same one-time rails the
-            // team purchase page does and never lets an empty field pick the default rail.
-            'providerOptions' => $checkout->oneTimeProviderOptions(),
+            'minNextSeats' => $minNextSeats,
+            'nextSeats' => $licence === null || $plan === null ? $minNextSeats : max($minNextSeats, $this->licences->seatsForNextPeriod($licence, $plan)),
+            'canPayNextPeriod' => $licence?->isUsable() === true
+                && $offered !== null
+                && $providerOptions !== []
+                && $this->licences->purchaseRefusal($licence, $this->licences->seatsForNextPeriod($licence, $offered), (int) $offered->duration_months) === null,
+            // The same rails the team purchase page offers; an empty field never picks one.
+            'providerOptions' => $providerOptions,
+            'defaultProvider' => $checkout->defaultLicenceProvider(),
+            'seatsAwaitReview' => $licence instanceof OrganizationSubscription
+                && $this->licences->awaitsReview($licence, OrganizationLicenceEntry::KIND_SEATS),
         ]);
     }
 
@@ -177,18 +196,18 @@ class OrganizationDashboardController extends Controller
     }
 
     /**
-     * @return array{paid:int, used:int, available:int, percent:int}
+     * @return array{paid:int, used:int, reserved:int, available:int, percent:int}
      */
-    private function seatSummary(Organization $organization, ?OrganizationSubscription $licence): array
+    private function seatSummary(?OrganizationSubscription $licence): array
     {
-        $paid = (int) ($licence->seats_paid ?? 0);
-        $used = (int) ($licence->seats_used ?? 0);
+        $numbers = $this->capacity->numbers($licence);
 
         return [
-            'paid' => $paid,
-            'used' => $used,
-            'available' => max(0, $paid - $used),
-            'percent' => $paid > 0 ? (int) min(100, round($used / $paid * 100)) : 0,
+            'paid' => $numbers['paid'],
+            'used' => $numbers['used'],
+            'reserved' => $numbers['reserved'],
+            'available' => $numbers['free'],
+            'percent' => $numbers['paid'] > 0 ? (int) min(100, round($numbers['used'] / $numbers['paid'] * 100)) : 0,
         ];
     }
 }

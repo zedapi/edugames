@@ -24,7 +24,25 @@ class SeatConflictException extends RuntimeException
 
     public const SEATS_BELOW_USED = 'seats_below_used';
 
-    public const SEATS_NEXT_CHANGED = 'seats_next_changed';
+    public const SEATS_OVER_LIMIT = 'seats_over_limit';
+
+    public const PAYMENT_NOT_RETURNED = 'payment_not_returned';
+
+    public const SCHOOL_SUSPENDED = 'organization_suspended';
+
+    public const SCHOOL_CLOSED = 'organization_closed';
+
+    public const PERIOD_TOO_LONG = 'period_too_long';
+
+    public const NEXT_YEAR_PAID = 'next_year_paid';
+
+    public const PRICED_TERM_PASSED = 'priced_term_passed';
+
+    public const PAYMENT_UNDER_REVIEW = 'payment_under_review';
+
+    public const PAYMENT_RETURNED = 'payment_returned';
+
+    public const PROCESSING_FAILED = 'processing_failed';
 
     public const LICENCE_MISMATCH = 'licence_mismatch';
 

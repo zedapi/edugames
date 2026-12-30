@@ -9,10 +9,13 @@ use App\Jobs\CheckEmailDomainJob;
 use App\Jobs\SendOrganizationInviteEmailJob;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
+use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\User;
 use App\Support\Localization;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -20,6 +23,7 @@ class InviteService
 {
     public function __construct(
         private readonly OrganizationAuditService $audit,
+        private readonly SeatCapacityService $capacity,
     ) {}
 
     /**
@@ -76,21 +80,14 @@ class InviteService
     }
 
     /**
-     * The capacity check and the batch it admits run under the organization row, then the
-     * licence. Every `seats_used` writer and every redemption takes the licence, so neither the
-     * seat count nor a pending → accepted flip can commit between the two reads at any isolation
-     * level (ARCH-06, DB-01); the licence is re-validated under its lock (CR-01). No invite range
-     * is locked ahead of the licence: `OrganizationLicenceService::expire()` takes the licence
-     * before invites, and the reverse order would deadlock with it (DB-02). Two cycles remain,
-     * and this side retries both (DB-04, QA-02): re-inviting an address whose invite is being
-     * redeemed or removed at that moment, and any licence-first transaction for this
-     * organization that then writes an audit row, an invite status or a member row, because
-     * each of those writes takes a shared lock on the organization row held here.
+     * The right of the sender, the capacity check and the batch it admits run under the
+     * school row, then the licence, so of two acts for the last seat one succeeds.
      *
      * @param  array<int, string>  $emails
      * @return array<int, array{invite: OrganizationInvite, token: string}>|null null when the batch does not fit
      *
      * @throws SeatConflictException when the licence is no longer usable
+     * @throws AuthorizationException when the sender may no longer give this role
      */
     public function issueWithinSeats(
         Organization $organization,
@@ -100,44 +97,61 @@ class InviteService
         User $actor,
     ): ?array {
         return DB::transaction(function () use ($organization, $licence, $emails, $role, $actor): ?array {
-            Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
+            [$school, $locked] = $this->capacity->lockSchoolAndLicence((int) $organization->getKey());
 
-            $locked = OrganizationSubscription::query()->whereKey($licence->getKey())->lockForUpdate()->first();
-
-            if (! $locked instanceof OrganizationSubscription
-                || (int) $locked->organization_id !== (int) $organization->getKey()
+            if (! $school instanceof Organization
+                || $school->isSuspended()
+                || ! $locked instanceof OrganizationSubscription
+                || (int) $locked->getKey() !== (int) $licence->getKey()
                 || ! $locked->isUsable()) {
                 throw SeatConflictException::of(SeatConflictException::LICENCE_INACTIVE);
             }
 
-            if (! $this->fitsAvailableSeats($organization, $locked, $emails)) {
+            if (! $this->mayGive($school, $role, (int) $actor->getKey())) {
+                throw new AuthorizationException;
+            }
+
+            if (! $this->fitsAvailableSeats($school, $locked, $emails)) {
                 return null;
             }
 
-            return $this->issue($organization, $emails, $role, $actor);
+            return $this->issue($school, $emails, $role, $actor);
         }, 3);
     }
 
     /**
-     * A pending invite holds no seat of its own, so a capacity check against
-     * `seatsAvailable()` alone lets batch after batch be issued against the same free
-     * seat and every redemption after the first fail at `activate()`. Addresses in this
-     * batch are excluded because `issue()` revokes their outstanding invite.
-     *
      * @param  array<int, string>  $emails
      */
     public function fitsAvailableSeats(Organization $organization, OrganizationSubscription $licence, array $emails): bool
     {
-        $requested = $this->normalizeEmails($emails);
+        return (int) $licence->organization_id === (int) $organization->getKey()
+            && $this->capacity->fitsInvites($licence, $this->normalizeEmails($emails));
+    }
 
-        $pending = OrganizationInvite::query()
+    public function mayGive(Organization $organization, OrganizationRole $role, ?int $giverId): bool
+    {
+        if ($giverId === null || $organization->isClosed()) {
+            return false;
+        }
+
+        if ($role === OrganizationRole::Admin) {
+            return (int) $organization->owner_user_id === $giverId;
+        }
+
+        return OrganizationMember::query()
             ->where('organization_id', $organization->getKey())
-            ->where('status', OrganizationInvite::STATUS_PENDING)
-            ->where('expires_at', '>', now())
-            ->whereNotIn('email', $requested === [] ? [''] : $requested)
-            ->count();
+            ->where('user_id', $giverId)
+            ->whereIn('role', OrganizationRole::managerValues())
+            ->exists();
+    }
 
-        return count($requested) + $pending <= $licence->seatsAvailable();
+    public function isOpenFor(OrganizationInvite $invite): bool
+    {
+        $organization = $invite->organization;
+
+        return $invite->isRedeemable()
+            && $organization instanceof Organization
+            && $this->mayGive($organization, OrganizationRole::normalize($invite->role), $invite->invited_by_user_id);
     }
 
     public function findByToken(string $token): ?OrganizationInvite
@@ -155,30 +169,44 @@ class InviteService
 
     /**
      * The invite grants membership; the seat itself is taken by SeatService, which is
-     * where the licence lock and the seat-conflict rules live.
+     * where the seat-conflict rules live. Accepting closes the open request of the same
+     * person for this school without a letter.
      */
     public function accept(OrganizationInvite $invite, User $user): OrganizationMember
     {
         return DB::transaction(function () use ($invite, $user): OrganizationMember {
+            [$organization] = $this->capacity->lockSchoolAndLicence((int) $invite->organization_id);
+
             $locked = OrganizationInvite::query()
                 ->whereKey($invite->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            abort_unless($locked->isRedeemable(), 404);
+            $request = OrganizationJoinRequest::query()
+                ->where('organization_id', $locked->organization_id)
+                ->where('user_id', $user->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($organization instanceof Organization && $this->isOpenFor($locked->setRelation('organization', $organization)), 404);
+
+            $user = User::query()->whereKey($user->getKey())->firstOrFail();
 
             // The address check belongs beside the redeemability check, not only at the one
             // caller that happens to make it today: a forwarded link is a valid token held
             // by the wrong person, and an `admin` invite would hand them the school.
             abort_unless($locked->addressedTo($user), 403, __('organization.errors.invite_email_mismatch'));
 
-            $member = OrganizationMember::query()->firstOrNew([
-                'organization_id' => $locked->organization_id,
-                'user_id' => $user->getKey(),
-            ]);
+            $member = OrganizationMember::query()
+                ->where('organization_id', $locked->organization_id)
+                ->where('user_id', $user->getKey())
+                ->lockForUpdate()
+                ->first();
 
-            if (! $member->exists) {
-                $member->fill([
+            if (! $member instanceof OrganizationMember) {
+                $member = new OrganizationMember([
+                    'organization_id' => $locked->organization_id,
+                    'user_id' => $user->getKey(),
                     'role' => OrganizationRole::normalize($locked->role)->value,
                     'seat_status' => SeatStatus::Removed->value,
                     'joined_via' => 'invite',
@@ -209,6 +237,13 @@ class InviteService
                 'accepted_at' => now(),
             ])->save();
 
+            if ($request?->status === OrganizationJoinRequest::STATUS_PENDING) {
+                $request->forceFill([
+                    'status' => OrganizationJoinRequest::STATUS_WITHDRAWN,
+                    'decided_at' => now(),
+                ])->save();
+            }
+
             $this->audit->record($locked->organization_id, 'invite.accepted', (int) $user->getKey(), (int) $user->getKey(), [
                 'invite_id' => (int) $locked->getKey(),
             ]);
@@ -220,31 +255,35 @@ class InviteService
     public function revoke(OrganizationInvite $invite, ?User $actor): OrganizationInvite
     {
         DB::transaction(function () use ($invite, $actor): void {
+            $this->capacity->lockSchoolAndLicence((int) $invite->organization_id);
+
             $locked = OrganizationInvite::query()
                 ->whereKey($invite->getKey())
                 ->lockForUpdate()
                 ->first();
 
-            if (! $locked instanceof OrganizationInvite || $locked->status !== OrganizationInvite::STATUS_PENDING) {
-                return;
+            if ($locked instanceof OrganizationInvite && $locked->status === OrganizationInvite::STATUS_PENDING) {
+                $this->withdraw(collect([$locked]), $actor);
             }
-
-            $locked->forceFill(['status' => OrganizationInvite::STATUS_REVOKED])->save();
-
-            $this->audit->record($locked->organization_id, 'invite.revoked', $actor?->getKey() !== null ? (int) $actor->getKey() : null, null, [
-                'invite_id' => (int) $locked->getKey(),
-            ]);
-        });
+        }, 3);
 
         return $invite->refresh();
     }
 
     public function expireStale(): int
     {
-        return OrganizationInvite::query()
+        $stale = OrganizationInvite::query()
             ->where('status', OrganizationInvite::STATUS_PENDING)
-            ->where('expires_at', '<', now())
-            ->update(['status' => OrganizationInvite::STATUS_EXPIRED]);
+            ->where('expires_at', '<', now());
+
+        // One row at a time by its id: a sweep over the status takes rows a licence act
+        // already waits for, in another order.
+        return (int) (clone $stale)
+            ->select('id')
+            ->lazyById(100)
+            ->sum(fn (OrganizationInvite $invite): int => (clone $stale)
+                ->whereKey($invite->getKey())
+                ->update(['status' => OrganizationInvite::STATUS_EXPIRED]));
     }
 
     public function acceptUrl(string $token, ?string $locale = null): string
@@ -255,60 +294,81 @@ class InviteService
     }
 
     /**
-     * Takes the invite lock before its caller takes the licence and member-row locks, the
-     * invite → licence → member order `accept()` uses; `release()` locked them the other way
-     * round, and the pair deadlocked. Two paths still take the licence first: a licence expiry
-     * (through `release()`) and `issueWithinSeats()`, which holds the organization row, touches
-     * only the re-invited address's invites and retries a deadlock (DB-04, QA-02).
+     * @return Collection<int, OrganizationInvite>
      */
-    public function lockPendingManagementInvites(OrganizationMember $member): void
+    public function lockOpenAround(int $organizationId, int $userId): Collection
     {
-        $email = strtolower(trim((string) $member->user?->email));
+        $email = $this->addressOf($userId);
 
-        if ($email === '') {
-            return;
-        }
-
-        OrganizationInvite::query()
-            ->where('organization_id', $member->organization_id)
-            ->where('email', $email)
+        return OrganizationInvite::query()
+            ->where('organization_id', $organizationId)
             ->where('status', OrganizationInvite::STATUS_PENDING)
-            ->where('role', OrganizationRole::Admin->value)
+            ->where(fn ($touching) => $touching
+                ->where('invited_by_user_id', $userId)
+                ->when($email !== '', fn ($own) => $own->orWhere('email', $email)))
+            ->orderBy('id')
             ->lockForUpdate()
-            ->get();
+            ->get()
+            ->toBase();
     }
 
     /**
-     * A role change is fresher intent than any invite that predates it, so when a
-     * member is set back to teacher, a pending admin invite for their address is
-     * revoked rather than left to re-promote them on accept. The actor is null
-     * when the demote comes from a seat lifecycle sweep rather than a person.
+     * @param  Collection<int, OrganizationInvite>  $open
      */
-    public function revokeOutrankedBy(OrganizationMember $member, ?User $actor): void
+    public function withdrawAfterLoss(Organization $organization, OrganizationMember $member, Collection $open, ?User $actor): void
     {
-        if (OrganizationRole::normalize($member->role) !== OrganizationRole::Teacher) {
-            return;
-        }
+        $userId = (int) $member->user_id;
+        $email = $this->addressOf($userId);
 
-        $email = strtolower(trim((string) $member->user?->email));
+        $this->withdraw($open->filter(fn (OrganizationInvite $invite): bool => ($email !== '' && strcasecmp((string) $invite->email, $email) === 0)
+            || ! $this->mayGive($organization, OrganizationRole::normalize($invite->role), $userId)), $actor);
+    }
+
+    /**
+     * @param  Collection<int, OrganizationInvite>  $open
+     */
+    public function withdrawTeacherInvites(int $userId, Collection $open, ?User $actor): void
+    {
+        $email = $this->addressOf($userId);
+
+        $this->withdraw($open->filter(fn (OrganizationInvite $invite): bool => $email !== ''
+            && strcasecmp((string) $invite->email, $email) === 0
+            && OrganizationRole::normalize($invite->role) === OrganizationRole::Teacher), $actor);
+    }
+
+    public function withdrawAddress(string $email): void
+    {
+        $email = strtolower(trim($email));
 
         if ($email === '') {
             return;
         }
 
-        // Locked in the same order `accept()` takes them — invite before member row.
-        // Reading them unlocked here let a removal and a redemption acquire the two rows
-        // in opposite orders and deadlock, and the loser of that race is a 500.
         OrganizationInvite::query()
-            ->where('organization_id', $member->organization_id)
             ->where('email', $email)
             ->where('status', OrganizationInvite::STATUS_PENDING)
-            ->where('role', OrganizationRole::Admin->value)
-            ->lockForUpdate()
+            ->orderBy('organization_id')
             ->get()
-            ->each(function (OrganizationInvite $invite) use ($actor): void {
-                $this->revoke($invite, $actor);
-            });
+            ->each(fn (OrganizationInvite $invite) => $this->revoke($invite, null));
+    }
+
+    /**
+     * @param  Collection<int, OrganizationInvite>  $invites
+     */
+    private function withdraw(Collection $invites, ?User $actor): void
+    {
+        $invites->each(function (OrganizationInvite $invite) use ($actor): void {
+            $invite->forceFill(['status' => OrganizationInvite::STATUS_REVOKED])->save();
+
+            $this->audit->record((int) $invite->organization_id, 'invite.revoked', $actor instanceof User ? (int) $actor->getKey() : null, null, [
+                'invite_id' => (int) $invite->getKey(),
+            ]);
+        });
+    }
+
+    private function addressOf(int $userId): string
+    {
+        return strtolower(trim((string) User::query()->whereKey($userId)->value('email')));
     }
 
     /**

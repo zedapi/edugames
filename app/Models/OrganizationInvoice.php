@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property OrganizationInvoiceStatus $status
  * @property string $kind
  * @property int $seats
+ * @property int|null $duration_months
  * @property int $unit_price_minor
  * @property int $subtotal_minor
  * @property int $vat_rate_bp
@@ -47,6 +48,7 @@ class OrganizationInvoice extends Model
         'status',
         'kind',
         'seats',
+        'duration_months',
         'unit_price_minor',
         'subtotal_minor',
         'vat_rate_bp',
@@ -69,6 +71,7 @@ class OrganizationInvoice extends Model
             'organization_subscription_id' => 'integer',
             'status' => OrganizationInvoiceStatus::class,
             'seats' => 'integer',
+            'duration_months' => 'integer',
             'unit_price_minor' => 'integer',
             'subtotal_minor' => 'integer',
             'vat_rate_bp' => 'integer',

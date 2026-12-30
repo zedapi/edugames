@@ -41,6 +41,10 @@ class RefundRules
      * two held claims, of either kind, can still settle.
      * A row that moved no money (synthetic, zero-amount, or an admin grant) spends nothing.
      *
+     * A payment for a licence is counted by its school over all its licences, whoever paid,
+     * and never beside the personal payments of that person. One that gave the school nothing
+     * is always returned and spends nothing.
+     *
      * An automatic renewal is a charge the buyer did not initiate, so it neither spends
      * that lifetime allowance nor is refused by one already spent: it carries its own
      * window, capped per rolling year. The branch is on payment type and never on
@@ -53,8 +57,26 @@ class RefundRules
             ? self::claimPosition((int) $payment->getKey())
             : null;
 
+        $forSchool = $payment->organization_subscription_id !== null;
+        $schoolId = $forSchool ? $payment->organizationSubscription()->value('organization_id') : null;
+
+        if ($forSchool && ! self::gaveLicence(Payment::query()->whereKey($payment->getKey()))->exists()) {
+            return false;
+        }
+
+        if ($forSchool && $schoolId === null) {
+            return true;
+        }
+
         $refunded = Payment::query()
-            ->where('user_id', $payment->user_id)
+            ->when(
+                $forSchool,
+                fn (Builder $ofSchool): Builder => self::gaveLicence($ofSchool)
+                    ->whereHas('organizationSubscription', fn (Builder $licence): Builder => $licence->where('organization_id', $schoolId)),
+                fn (Builder $personal): Builder => $personal
+                    ->where('user_id', $payment->user_id)
+                    ->whereNull('organization_subscription_id'),
+            )
             ->whereKeyNot($payment->getKey())
             ->where(fn (Builder $spent): Builder => $spent
                 ->where('status', PaymentStatus::Refunded)
@@ -72,6 +94,10 @@ class RefundRules
                 || $row->status === PaymentStatus::Refunded
                 || self::precedes(self::claimPosition((int) $row->getKey()), $position));
 
+        if ($forSchool) {
+            return $refunded->isNotEmpty();
+        }
+
         if (! self::isAutomaticRenewal($payment)) {
             return $refunded->contains(fn (Payment $row): bool => ! self::isAutomaticRenewal($row));
         }
@@ -85,6 +111,29 @@ class RefundRules
             ->filter(fn (Payment $row): bool => $row->refunded_at === null
                 || $row->refunded_at->greaterThanOrEqualTo($windowStart))
             ->count() >= self::RENEWAL_REFUNDS_PER_YEAR;
+    }
+
+    /**
+     * Leaves out money that is or was only held: no row of it was ever applied, or none could
+     * be written because the settlement failed.
+     *
+     * @param  Builder<Payment>  $payments
+     * @return Builder<Payment>
+     */
+    private static function gaveLicence(Builder $payments): Builder
+    {
+        return $payments->where(fn (Builder $gave): Builder => $gave
+            ->whereHas('licenceEntries', fn (Builder $entry): Builder => $entry->whereNotNull('applied_at'))
+            ->orWhere(fn (Builder $unwritten): Builder => $unwritten
+                ->whereDoesntHave('licenceEntries')
+                ->whereDoesntHave('intent', fn (Builder $order): Builder => $order->whereNotNull('metadata->licence_activation_error'))));
+    }
+
+    public static function allowanceRefusalKey(Payment $payment): string
+    {
+        return $payment->organization_subscription_id === null
+            ? 'admin.payments.errors.refund_allowance_spent'
+            : 'admin.payments.errors.refund_allowance_spent_school';
     }
 
     public static function hasOpenClaim(int $paymentId, bool $locked = false): bool

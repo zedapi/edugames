@@ -47,13 +47,13 @@ it('names the refund request method by its title in the admin language, not the 
 ]);
 
 it('falls back to the provider code on the admin refund requests list when the method has neither title nor row name', function (): void {
-    PaymentProvider::query()->create(['code' => 'bank_transfer', 'name' => '', 'is_active' => false]);
-    RefundRequestTestSupport::pendingRequest(providerCode: 'bank_transfer');
+    PaymentProvider::query()->create(['code' => 'import_card', 'name' => '', 'is_active' => false]);
+    RefundRequestTestSupport::pendingRequest(providerCode: 'import_card');
 
     $this->actingAs(providerTitleAdmin('uz'), 'admin')
         ->get('/admin/refund-requests')
         ->assertOk()
-        ->assertSee('bank_transfer');
+        ->assertSee('import_card');
 });
 
 it('names the method of a recent payment on the admin user page by its title in the admin language', function (string $locale, string $title): void {
@@ -71,26 +71,26 @@ it('names the method of a recent payment on the admin user page by its title in 
 ]);
 
 it('falls back to the headline of the provider code on the admin user page when the method has neither title nor row name', function (): void {
-    PaymentProvider::query()->create(['code' => 'bank_transfer', 'name' => '', 'is_active' => false]);
-    ['user' => $payer] = RefundRequestTestSupport::scenario(providerCode: 'bank_transfer');
+    PaymentProvider::query()->create(['code' => 'import_card', 'name' => '', 'is_active' => false]);
+    ['user' => $payer] = RefundRequestTestSupport::scenario(providerCode: 'import_card');
 
     $this->actingAs(providerTitleAdmin('uz'), 'admin')
         ->get('/admin/users/'.$payer->getKey())
         ->assertOk()
-        ->assertSee('Bank Transfer');
+        ->assertSee('Import Card');
 });
 
 it('lists the provider filter options of every admin billing table by title, falling back to the row name', function (string $page): void {
     $clickCard = providerTitleClickCardRow();
     $paynet = PaymentProvider::query()->create(['code' => 'paynet', 'name' => 'PAYNET UZ', 'is_active' => true]);
-    $bank = PaymentProvider::query()->create(['code' => 'bank_transfer', 'name' => 'Bank Transfer', 'is_active' => false]);
+    $untitled = PaymentProvider::query()->create(['code' => 'import_card', 'name' => 'Bank Transfer', 'is_active' => false]);
     $lemon = PaymentProvider::query()->where('code', 'lemon_squeezy')->sole();
 
-    expect(PaymentProvider::query()->orderBy('id')->pluck('code')->all())->toBe(['lemon_squeezy', 'click_card', 'paynet', 'bank_transfer']);
+    expect(PaymentProvider::query()->orderBy('id')->pluck('code')->all())->toBe(['lemon_squeezy', 'click_card', 'paynet', 'import_card']);
 
     $expectedByLocale = [
-        'uz' => [$bank->getKey() => 'Bank Transfer', $clickCard->getKey() => 'Click karta', $lemon->getKey() => 'Lemon Squeezy', $paynet->getKey() => 'Paynet'],
-        'en' => [$bank->getKey() => 'Bank Transfer', $clickCard->getKey() => 'Click card', $lemon->getKey() => 'Lemon Squeezy', $paynet->getKey() => 'Paynet'],
+        'uz' => [$untitled->getKey() => 'Bank Transfer', $clickCard->getKey() => 'Click karta', $lemon->getKey() => 'Lemon Squeezy', $paynet->getKey() => 'Paynet'],
+        'en' => [$untitled->getKey() => 'Bank Transfer', $clickCard->getKey() => 'Click card', $lemon->getKey() => 'Lemon Squeezy', $paynet->getKey() => 'Paynet'],
     ];
 
     foreach ($expectedByLocale as $locale => $expected) {

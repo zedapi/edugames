@@ -361,7 +361,7 @@ it('names the method in the failed payment mail by its title in the reader langu
 ]);
 
 it('falls back to the provider row name, then to the unknown method wording, in the failed payment mail when the method has no title', function (string $name, string $shown): void {
-    $provider = App\Models\PaymentProvider::query()->create(['code' => 'bank_transfer', 'name' => $name, 'is_active' => false]);
+    $provider = App\Models\PaymentProvider::query()->create(['code' => 'import_card', 'name' => $name, 'is_active' => false]);
     $user = User::factory()->create(['locale' => 'uz']);
     $payment = Payment::query()->create([
         'public_id' => (string) Illuminate\Support\Str::ulid(),

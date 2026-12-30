@@ -2,32 +2,32 @@
 
 namespace App\Http\Controllers\Organizations;
 
-use App\Enums\OrganizationRole;
 use App\Enums\SeatStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\JoinOrganizationRequest;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
-use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationMember;
 use App\Services\Organizations\InviteService;
-use App\Services\Organizations\OrganizationNotificationService;
 use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
+use App\Support\ApiResponse;
 use App\Support\Localization;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 class OrganizationJoinController extends Controller
 {
+    private const WRONG_CODES_A_MINUTE = 5;
+
     public function __construct(
         private readonly InviteService $invites,
         private readonly OrganizationService $organizations,
         private readonly SeatService $seats,
-        private readonly OrganizationNotificationService $notifications,
     ) {}
 
     /**
@@ -43,7 +43,7 @@ class OrganizationJoinController extends Controller
     {
         $invite = $this->invites->findByToken($token);
 
-        abort_unless($invite instanceof OrganizationInvite && $invite->isRedeemable(), 404);
+        abort_unless($invite instanceof OrganizationInvite && $this->invites->isOpenFor($invite), 404);
 
         return view('pages.organizations.invite', [
             'title' => __('organization.invite.title'),
@@ -53,11 +53,13 @@ class OrganizationJoinController extends Controller
         ]);
     }
 
-    public function accept(Request $request, string $locale, string $token): RedirectResponse
+    public function accept(Request $request, string $locale, string $token): RedirectResponse|JsonResponse
     {
         $invite = $this->invites->findByToken($token);
 
-        abort_unless($invite instanceof OrganizationInvite && $invite->isRedeemable(), 404);
+        if (! $invite instanceof OrganizationInvite || ! $this->invites->isOpenFor($invite)) {
+            return $this->wrongCodeLimit($request) ?? abort(404);
+        }
 
         // The token is a delivery mechanism, not an identity. A forwarded link must not
         // seat a stranger on a paid seat, and an `admin` invite would hand them the
@@ -66,17 +68,14 @@ class OrganizationJoinController extends Controller
 
         // One unit of work: a seat conflict must roll the invite back to pending, or
         // the single-use token is burnt and the teacher can never redeem the link.
-        DB::transaction(function () use ($invite, $request): void {
-            $member = $this->invites->accept($invite, $request->user());
-            $this->seats->activate($member);
-        });
+        $this->seats->acceptInvite($invite, $request->user());
 
         return redirect()
             ->to(Localization::path('/dashboard/organization'))
             ->with('status', __('organization.flash.seat_activated'));
     }
 
-    public function join(JoinOrganizationRequest $request): RedirectResponse
+    public function join(JoinOrganizationRequest $request): RedirectResponse|JsonResponse
     {
         $organization = $this->organizations->findByJoinCode($request->joinCode());
 
@@ -84,65 +83,26 @@ class OrganizationJoinController extends Controller
             // The attempted code is never logged: it is a shared secret.
             Log::info('organization.join.rejected', ['user_id' => (int) $request->user()->getKey()]);
 
-            return back()->withErrors(['join_code' => __('organization.errors.join_code_invalid')]);
+            return $this->wrongCodeLimit($request)
+                ?? back()->withErrors(['join_code' => __('organization.errors.join_code_invalid')]);
         }
 
-        // A manager of this school has nothing to request, and queuing one exposes their
-        // membership row to the rejection path's cleanup.
-        $holdsManagement = OrganizationMember::query()
-            ->where('organization_id', $organization->getKey())
-            ->where('user_id', $request->user()->getKey())
-            ->whereIn('role', OrganizationRole::managerValues())
-            ->exists();
+        return $this->organizations->requestToJoin($organization, $request->user())
+            ? back()->with('status', __('organization.flash.join_request_sent'))
+            : redirect()->to(Localization::path('/dashboard/organization'));
+    }
 
-        if ($holdsManagement) {
-            return redirect()->to(Localization::path('/dashboard/organization'));
+    private function wrongCodeLimit(Request $request): ?JsonResponse
+    {
+        $key = 'org.join.wrong|'.($request->ip() ?: 'unknown');
+
+        if (RateLimiter::tooManyAttempts($key, self::WRONG_CODES_A_MINUTE)) {
+            return ApiResponse::rateLimit(RateLimiter::availableIn($key));
         }
 
-        if ($organization->join_requires_approval) {
-            // No membership row until the request is approved: `OrganizationPolicy::view`
-            // grants on row existence, so creating one here hands the school console to
-            // anyone who guessed the code, and a rejection would not take it back.
-            OrganizationJoinRequest::query()->updateOrCreate(
-                [
-                    'organization_id' => $organization->getKey(),
-                    'user_id' => $request->user()->getKey(),
-                ],
-                [
-                    'status' => OrganizationJoinRequest::STATUS_PENDING,
-                    'decided_by_user_id' => null,
-                    'decided_at' => null,
-                ],
-            );
+        RateLimiter::hit($key);
 
-            foreach ($this->notifications->managers($organization) as $admin) {
-                $this->notifications->joinRequested($admin, $organization, $request->user());
-            }
-
-            return back()->with('status', __('organization.flash.join_request_sent'));
-        }
-
-        // One unit of work, like `accept()`: a seat conflict must not leave a bare
-        // membership row behind, which `OrganizationPolicy::view()` grants on.
-        DB::transaction(function () use ($organization, $request): void {
-            $member = OrganizationMember::query()->firstOrCreate(
-                [
-                    'organization_id' => $organization->getKey(),
-                    'user_id' => $request->user()->getKey(),
-                ],
-                [
-                    'role' => OrganizationRole::Teacher->value,
-                    'seat_status' => SeatStatus::Removed->value,
-                    'joined_via' => 'join_code',
-                ],
-            );
-
-            $this->seats->activate($member);
-        });
-
-        return redirect()
-            ->to(Localization::path('/dashboard/organization'))
-            ->with('status', __('organization.flash.seat_activated'));
+        return null;
     }
 
     /**
@@ -153,6 +113,7 @@ class OrganizationJoinController extends Controller
         $member = OrganizationMember::query()
             ->where('user_id', $request->user()->getKey())
             ->where('seat_status', SeatStatus::PendingPersonalExpiry->value)
+            ->when($request->filled('member'), fn ($own) => $own->whereKey((int) $request->input('member')))
             ->first();
 
         abort_unless($member instanceof OrganizationMember, 404);

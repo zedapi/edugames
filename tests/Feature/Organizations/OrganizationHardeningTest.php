@@ -97,7 +97,7 @@ it('keeps a released row carrying seat_released_at and its mirror through a reje
         ->assertRedirect();
     $decide = fn (string $decision) => $this->actingAs($owner)->post(
         '/uz/dashboard/organization/join-requests/'.OrganizationJoinRequest::query()->where('user_id', $teacher->getKey())->value('id').'/decide',
-        ['decision' => $decision],
+        ['decision' => $decision, 'version' => OrganizationJoinRequest::query()->where('user_id', $teacher->getKey())->sole()->updated_at->getTimestamp()],
     );
 
     $requestToJoin();
@@ -119,6 +119,7 @@ it('keeps a released row carrying seat_released_at and its mirror through a reje
         ->and((int) $row->subscription_id)->toBe((int) $released->subscription_id)
         ->and($row->seat_released_at?->toIso8601String())->toBe($released->seat_released_at?->toIso8601String());
 
+    $this->travel(25)->hours();
     $requestToJoin();
     $decide('approve')->assertSessionHasErrors('seats');
 

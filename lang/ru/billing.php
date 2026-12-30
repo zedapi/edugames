@@ -147,6 +147,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay или Cash App Pay',
             'checkout_caption' => 'Обработка через Lemon Squeezy',
         ],
+        'bank_transfer' => [
+            'title' => 'Банк или наличные',
+        ],
         'admin_grant' => [
             'title' => 'Ручное назначение админом',
             'description' => 'Назначено администратором.',
@@ -505,4 +508,5 @@ return [
         'local_period_unused' => 'Ваш текущий оплаченный период ещё не закончился. Он должен завершиться, прежде чем вы перейдёте на способ оплаты с автопродлением; до тех пор выберите другой способ оплаты.',
     ],
     'provider_cancel_alert' => "Подписка #:id не отменена у провайдера\n:url",
+    'licence_review_alert' => "Школа #:id: по платежу #:payment нужно решение (:reason)\n:url",
 ];

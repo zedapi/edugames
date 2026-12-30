@@ -30,7 +30,7 @@ class StoreTeamPurchaseRequest extends FormRequest
             'contact_phone' => ['required', 'string', 'max:32'],
             'student_count' => ['nullable', 'integer', 'min:0', 'max:16777215'],
             'job_title' => ['nullable', 'string', 'max:120'],
-            'payment_method' => ['required', 'string', Rule::in(array_keys(app(CheckoutService::class)->oneTimeProviderOptions()))],
+            'payment_method' => ['required', 'string', Rule::in(array_keys(app(CheckoutService::class)->licenceProviderOptions()))],
         ], $this->addressRules());
     }
 }

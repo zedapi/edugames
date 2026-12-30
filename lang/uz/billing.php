@@ -150,6 +150,9 @@ return [
             'checkout_description' => 'Visa, Mastercard, PayPal, Google Pay yoki Cash App Pay',
             'checkout_caption' => 'Lemon Squeezy orqali',
         ],
+        'bank_transfer' => [
+            'title' => 'Bank yoki naqd pul',
+        ],
         'admin_grant' => [
             'title' => 'Admin biriktirish',
             'description' => 'Admin panel orqali tasdiqlangan yozuv.',
@@ -505,4 +508,5 @@ return [
         'local_period_unused' => "Joriy to'langan davringiz hali tugamagan. Avtomatik uzayadigan to'lov usuliga o'tishdan oldin u tugashi kerak; ungacha boshqa to'lov usulini tanlang.",
     ],
     'provider_cancel_alert' => "#:id obuna provayderda bekor qilinmadi\n:url",
+    'licence_review_alert' => "Maktab #:id: #:payment to'lov bo'yicha qaror kerak (:reason)\n:url",
 ];

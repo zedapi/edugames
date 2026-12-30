@@ -176,7 +176,8 @@ it('offers only one-time rails on the team checkout page', function (): void {
         ->get('/uz/checkout/team')
         ->assertOk()
         ->assertViewHas('providerOptions', fn (array $options): bool => ! array_key_exists('lemon_squeezy', $options)
-            && array_key_exists('paynet', $options));
+            && ! array_key_exists('paynet', $options)
+            && array_key_exists('click', $options));
 });
 
 it('refuses a team purchase on the renewing rail even while it is active', function (): void {
@@ -301,7 +302,8 @@ it('names the one-time rails on the seat form', function (): void {
         ->get('/uz/dashboard/organization/billing')
         ->assertOk()
         ->assertViewHas('providerOptions', fn (array $options): bool => ! array_key_exists('lemon_squeezy', $options)
-            && array_key_exists('paynet', $options))
+            && ! array_key_exists('paynet', $options)
+            && array_key_exists('click', $options))
         ->assertSee('name="payment_method"', false);
 });
 
@@ -326,7 +328,7 @@ it('creates no school and no licence when the licence rail is refused at submit'
         ->assertRedirect();
 
     $this->actingAs($owner)
-        ->postJson('/uz/checkout/team', railGuardTeamPayload('paynet'))
+        ->postJson('/uz/checkout/team', railGuardTeamPayload('click'))
         ->assertStatus(422)
         ->assertJsonValidationErrors('payment_method');
 

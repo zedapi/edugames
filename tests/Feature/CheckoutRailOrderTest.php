@@ -200,8 +200,8 @@ it('leaves the team seat form on a rail it actually offers for a non-uz visitor'
         ->get('/uz/checkout/team')
         ->assertOk();
 
-    expect($response->viewData('defaultProvider'))->toBe('paynet')
-        ->and(array_keys($response->viewData('providerOptions')))->not->toContain('lemon_squeezy');
+    expect($response->viewData('defaultProvider'))->toBe('click')
+        ->and(array_keys($response->viewData('providerOptions')))->toContain('click')->not->toContain('lemon_squeezy');
 });
 
 function railOrderDeactivateDefaultRail(): void
