@@ -6,8 +6,8 @@ const readResults = (results, ids) => {
     const verdicts = new Map();
 
     for (const result of results) {
-        if (typeof result?.correct !== 'boolean') return null;
-        verdicts.set(Number(result.element_id), result.correct);
+        if (typeof result?.correct !== 'boolean' || ! Number.isSafeInteger(result.element_id) || result.element_id < 1) return null;
+        verdicts.set(result.element_id, result.correct);
     }
 
     return ids.every((id) => verdicts.has(Number(id))) && verdicts.size === ids.length ? verdicts : null;
