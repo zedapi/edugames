@@ -187,18 +187,21 @@ test('at the end: wrong cards stay readable before they go back, without stars @
     await page.evaluate(() => {
         window.reading = new Promise((done) => {
             const seen = { from: 0, most: 0, right: 0, stars: 0 };
-            const look = (now) => {
+            const watcher = new MutationObserver(() => {
+                const now = performance.now();
                 const wrong = document.querySelectorAll('.gg-tray .gg-chip.is-bad').length;
 
                 seen.most = Math.max(seen.most, wrong);
                 seen.right = Math.max(seen.right, document.querySelectorAll('.gg-chip.is-ok').length);
                 seen.stars = Math.max(seen.stars, document.querySelectorAll('.tf-stars').length);
                 if (wrong && ! seen.from) seen.from = now;
-                if (! wrong && seen.from) done({ ...seen, lasted: now - seen.from });
-                else requestAnimationFrame(look);
-            };
+                if (wrong || ! seen.from) return;
 
-            requestAnimationFrame(look);
+                watcher.disconnect();
+                done({ ...seen, lasted: now - seen.from });
+            });
+
+            watcher.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
         });
     });
     await does(page, 'check').click();
