@@ -1,5 +1,6 @@
 {
   "source": "uz-grouping-shapes",
+  "cover": "covers/uz-grouping-shapes.webp",
   "game_key": "grouping",
   "title": "Geometrik shakllar",
   "description": "Har bir shaklni o'z guruhiga joylang: kvadrat, uchburchak, yulduz va to'g'ri to'rtburchak. Rangiga emas, shakliga qarang.",
