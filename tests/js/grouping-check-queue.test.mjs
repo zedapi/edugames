@@ -463,6 +463,7 @@ describe('reading an answer', () => {
 
     it('takes a batch only with exactly the cards that were sent', () => {
         assert.deepEqual([...readAnswer({ status: 200, body: list([2, false], [1, true]) }, batch).verdict], [[2, false], [1, true]]);
+        [[1], '1', '1e0', 1.5, null, -1, true].forEach((id) => assert.equal(readAnswer({ status: 200, body: list([id, true], [2, true]) }, batch).kind, 'again', JSON.stringify(id)));
         [list([1, true]), list([1, true], [3, true]), list([1, true], [1, true]), list([1, true], [2, 'yes']), list([1, true], [2, true], [3, true]), right()]
             .forEach((body) => assert.equal(readAnswer({ status: 200, body }, batch).kind, 'again'));
     });
