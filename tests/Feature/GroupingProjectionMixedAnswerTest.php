@@ -64,9 +64,10 @@ it('accepts a complete grouping submission for a match pairs set with an image a
 
     expect($placements)->not->toBeEmpty();
 
-    $result = $projection->projectedGroupingPlacementResults($set->fresh(), $placements);
+    $state = $projection->groupingState($set->fresh());
+    $result = $state->grade($placements);
 
-    expect($result['valid_submission'])->toBeTrue()
-        ->and($result['all_correct'])->toBeTrue()
+    expect($state->isWholeDeck(array_column($placements, 'element_id')))->toBeTrue()
+        ->and($result['incorrect_count'])->toBe(0)
         ->and($result['correct_count'])->toBe(count($placements));
 });

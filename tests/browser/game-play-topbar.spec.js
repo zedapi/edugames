@@ -21,7 +21,7 @@ const LONG_COUNTERS = {
     baraban: { '[data-correct-count]': '128', '[data-wrong-count]': '112', '[data-used-count]': '140', '[data-total-count]': '140' },
     'baraban-guest': { '[data-correct-count]': '128', '[data-wrong-count]': '112', '[data-used-count]': '140', '[data-total-count]': '140' },
     'jeopardy-native': { '#chipAnswered': '120' },
-    grouping: { '[data-progress]': '100%', '[data-correct]': '128', '[data-mistakes]': '145', '[data-remaining]': '120' },
+    grouping: { '[data-time]': '12:45', '[data-left]': '120', '[data-hearts]': '3', '[data-score]': '100' },
     'odd-one-out': { '#timerValue': '12:45', '#currentRound': '118', '#totalRounds': '120', '#scoreValueMini': '12500' },
     tickets: { '.game-play-topbar strong': '120' },
     'mental-arithmetic': { '#score-val': '12500', '#high-score-val': '98000' },

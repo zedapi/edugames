@@ -11,6 +11,7 @@ return [
     'motion' => 'Moving background',
     'motion_system' => 'Motion is turned off on this device',
     'motion_none' => 'This one does not move',
+    'teacher_ground' => "Back to the teacher's ground",
     'options' => [
         'plain' => 'Plain',
         'classroom' => 'Classroom',

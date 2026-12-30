@@ -147,11 +147,13 @@ function groupingPlayBoard(string $html, array $content): string
         '/(<script type="application\/json" data-game-payload>)(.*?)(<\/script>)/s',
         function (array $match) use ($content): string {
             $payload = json_decode($match[2], true, flags: JSON_THROW_ON_ERROR);
-            expect(array_keys(Arr::except($payload, 'statement_day')))->toEqualCanonicalizing([...array_keys($content), 'labels'])
+            expect(array_keys(Arr::except($payload, 'statement_day')))->toEqualCanonicalizing([...array_keys($content), 'labels', 'play_revision', 'second_order'])
+                ->and($payload['play_revision'])->toBeString()->not->toBe('')
+                ->and($payload['second_order'])->toEqualCanonicalizing(array_column($payload['elements'], 'id'))
                 ->and(array_keys($payload['groups'][0]))->toEqualCanonicalizing(array_keys(groupingPlayGroup(0, '', '')))
                 ->and(array_keys($payload['elements'][0]))->toEqualCanonicalizing(array_keys(groupingPlayElement(0, '')));
 
-            $payload = [...$content, 'labels' => $payload['labels'], ...(isset($payload['statement_day']) ? ['statement_day' => '2030-01-01'] : [])];
+            $payload = [...$content, 'second_order' => array_reverse(array_column($content['elements'], 'id')), 'play_revision' => 'harness-revision', 'labels' => $payload['labels'], ...(isset($payload['statement_day']) ? ['statement_day' => '2030-01-01'] : [])];
 
             return $match[1].json_encode($payload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).$match[3];
         },
@@ -396,7 +398,7 @@ it('keeps the grouping play fixture equal to the rendered screen', function (): 
     expect(array_keys($stored['boards']))->toBe(array_keys($boards))
         ->and($stored['entries'] ?? null)->toBe($fixture['entries'])
         ->and($fixture['entries'])->toContain('resources/js/grouping-game.js', 'resources/js/app.js')
-        ->and($boards['uz'])->toContain('id="groupingGame"', 'data-check', 'id="cookieConsentBanner"', '</script>', 'game-bg-picker', 'data-settings-page', 'data-game-bg-value="mix"')
+        ->and($boards['uz'])->toContain('id="groupingGame"', 'data-boards', 'id="teamsWindow"', 'data-rules-start', 'id="cookieConsentBanner"', '</script>', 'game-bg-picker', 'data-settings-page', 'data-game-bg-value="mix"')
         ->and($boards['uz'])->not->toContain('data-guest-gate-dialog', 'data-game-projection-note')
         ->and($boards['uz_gate'])->toContain('data-guest-gate-dialog')
         ->and($boards['uz_note'])->toContain('data-game-projection-note');

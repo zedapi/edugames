@@ -892,6 +892,12 @@
         </svg>
         @break
 
+    @case('heart-solid')
+        <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 20.6C11.6 20.6 11.2 20.5 10.9 20.2C6.2 16.5 2.8 13.5 2.8 9.6C2.8 6.6 5.1 4.3 8 4.3C9.6 4.3 11.1 5 12 6.2C12.9 5 14.4 4.3 16 4.3C18.9 4.3 21.2 6.6 21.2 9.6C21.2 13.5 17.8 16.5 13.1 20.2C12.8 20.5 12.4 20.6 12 20.6Z" fill="currentColor"></path>
+        </svg>
+        @break
+
     @case('star-solid')
         <svg {{ $attributes }} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z" fill="currentColor"></path>
