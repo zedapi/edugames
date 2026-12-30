@@ -148,22 +148,26 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'grouping' => [
             'title' => '¿Cómo se juega a Agrupación?',
-            'what' => 'Agrupación es un juego en el que hay que colocar tarjetas en los grupos correctos. En pantalla hay tarjetas y varias cajas de grupo: el jugador arrastra una tarjeta a un grupo, o selecciona una tarjeta y luego pulsa el grupo. Cuando todas las tarjetas están colocadas, se comprueban las respuestas, las mal colocadas se marcan en rojo y se pueden mover a otro grupo.',
+            'what' => 'Agrupación es un juego en el que hay que colocar tarjetas en los grupos correctos. Las tarjetas salen una a una en el centro de la pantalla y los grupos están alrededor: el jugador arrastra la tarjeta a un grupo o simplemente pulsa el grupo. La respuesta se comprueba al momento, y una tarjeta mal colocada vuelve y sale de nuevo más tarde.',
             'steps' => [
                 'Elige un conjunto y abre el juego en la pizarra o el proyector.',
                 'Lee en voz alta los nombres de los grupos con la clase.',
                 'Llama a los alumnos por turnos y pide a cada uno que coloque una tarjeta.',
-                'Cuando todas las tarjetas estén colocadas, comprueba las respuestas y corrige los errores con la clase.',
+                'Cuando todas las tarjetas estén colocadas, repasa el resultado con la clase.',
             ],
             'fit' => 'Encaja con cualquier tema que necesite clasificar: categorías gramaticales, animales y plantas, continentes, fracciones y números enteros, etc. Las tarjetas pueden ser texto o imágenes. También puedes dar el juego a grupos pequeños y comparar después los resultados con toda la clase. Puedes jugarlo con cualquier conjunto público o con uno que hayas creado tú.',
             'faq' => [
                 [
                     'question' => '¿Las tarjetas pueden mostrar imágenes?',
-                    'answer' => 'Sí, una tarjeta puede ser texto o imagen, y la imagen puede llevar un pie. Un grupo también puede tener su propia imagen de fondo.',
+                    'answer' => 'Sí, una tarjeta puede ser texto o imagen, y la imagen puede llevar un pie. Un grupo puede tener una de las imágenes preparadas o una imagen tuya.',
                 ],
                 [
                     'question' => '¿Cómo se muestran los errores?',
-                    'answer' => 'Tras la comprobación, las tarjetas que están en un grupo equivocado se marcan en rojo. Muévelas al grupo correcto y vuelve a comprobar.',
+                    'answer' => 'Una tarjeta mal colocada se marca en rojo, vuelve y sale de nuevo más tarde. Si en «Reglas» eliges «Al final», todas las tarjetas se comprueban juntas.',
+                ],
+                [
+                    'question' => '¿Pueden jugar dos equipos?',
+                    'answer' => 'Sí. En una pantalla grande abre «Reglas» y elige «Dos equipos»: cada equipo juega en su mitad con las mismas tarjetas. Allí también puedes activar un límite de tiempo y tres corazones.',
                 ],
             ],
         ],

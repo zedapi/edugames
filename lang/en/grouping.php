@@ -22,7 +22,7 @@ return [
         'ground_player' => 'The player chooses',
         'no_picture' => 'No picture',
         'done' => 'Done',
-        'same_cards' => 'The same card stands in two groups',
+        'same_cards' => 'Elements :numbers are the same but stand in different groups',
     ],
     'pictures' => [
         'tabs' => [

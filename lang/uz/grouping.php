@@ -34,7 +34,7 @@ return [
         'ground_player' => "O'yinchi tanlaydi",
         'no_picture' => 'Rasmsiz',
         'done' => 'Tayyor',
-        'same_cards' => 'Bir xil karta ikki xil guruhda turibdi',
+        'same_cards' => 'Elementlar :numbers bir xil, guruhlari esa har xil',
     ],
     'pictures' => [
         'tabs' => [
