@@ -95,7 +95,9 @@ export function fitNames({ names, boxes, measure }) {
         const { width, most, max } = boxes[index];
         const large = fitText({ text: name, width, height: Infinity, min: 16, max, most: Math.min(2, most), measure });
 
-        return { text: name, ...(large.fits ? large : fitText({ text: name, width, height: Infinity, min: 16, max: Math.min(max, 20), most, measure })) };
+        const best = large.fits ? large : fitText({ text: name, width, height: Infinity, min: 16, max: Math.min(max, 20), most, measure });
+
+        return { text: name, ...best, split: best.fits && countLines(name, (width - 1) / best.size, measure).broken };
     });
     const cut = fitted.map((name, index) => (name.fits || hasFormula(name.text)
         ? null

@@ -6,6 +6,7 @@ export class Clock {
         this.spent = 0;
         this.since = null;
         this.running = false;
+        this.resting = false;
         this.reasons = new Set();
     }
 
@@ -14,7 +15,7 @@ export class Clock {
     }
 
     turn(now) {
-        const going = this.running && ! this.still;
+        const going = this.running && ! this.still && ! this.resting;
 
         if (going && this.since === null) this.since = now;
 
@@ -44,6 +45,11 @@ export class Clock {
         this.turn(now);
     }
 
+    rest(on, now) {
+        this.resting = on;
+        this.turn(now);
+    }
+
     elapsed(now) {
         return this.spent + (this.since === null ? 0 : Math.max(0, now - this.since));
     }
@@ -58,8 +64,9 @@ export class Clock {
 }
 
 export class Side {
-    constructor({ round, team, order, rules }) {
+    constructor({ round, team, order, rules, clock = new Clock() }) {
         this.round = round;
+        this.clock = clock;
         this.team = team;
         this.total = order.length;
         this.atEnd = rules.check === 'end';
@@ -76,7 +83,7 @@ export class Side {
         this.mistakes = 0;
         this.batch = null;
         this.closed = null;
-        this.doneAt = null;
+        this.doneIn = null;
     }
 
     count(where) {
@@ -112,6 +119,10 @@ export class Side {
         return this.closed === null && ! this.done && ! this.canMove && this.open > 0;
     }
 
+    get reading() {
+        return this.atEnd && this.closed === null && this.count('back') > 0;
+    }
+
     get canAsk() {
         return this.atEnd && this.closed === null && this.batch === null && this.left === 0 && ! this.done;
     }
@@ -145,7 +156,7 @@ export class Side {
         if (! this.canMove) return null;
 
         const id = this.held ?? this.deck.shift();
-        const move = { round: this.round, team: this.team, seq: this.seq += 1, element_id: id, group, at, soft };
+        const move = { round: this.round, team: this.team, seq: this.seq += 1, element_id: id, group, at, spent: this.clock.elapsed(at), soft };
 
         this.held = null;
         Object.assign(this.cards.get(id), { where: this.atEnd ? 'placed' : 'checking', group, seq: move.seq });
@@ -217,7 +228,7 @@ export class Side {
             if (this.hearts === 0) this.close('hearts');
         }
 
-        if (this.done) this.doneAt = this.batch?.at ?? Math.max(...[...this.moves.values()].map(({ at }) => at));
+        if (this.done) this.doneIn = this.batch?.spent ?? Math.max(...[...this.moves.values()].map(({ spent }) => spent));
 
         return { move, id, group: card.group, correct, streak: this.streak };
     }
@@ -231,7 +242,7 @@ export class Side {
         const full = placed.length + right.length === this.total;
         const ids = full ? [...right, ...placed] : placed;
 
-        this.batch = { round: this.round, team: this.team, seq: this.seq += 1, at, full, ids: placed };
+        this.batch = { round: this.round, team: this.team, seq: this.seq += 1, at, spent: this.clock.elapsed(at), full, ids: placed };
 
         return { ...this.batch, placements: ids.map((id) => ({ element_id: id, group_key: this.cards.get(id).group })) };
     }
@@ -271,7 +282,7 @@ export class Round {
         this.id = id;
         this.rules = rules;
         this.clock = new Clock(rules.time * 60000);
-        this.sides = orders.map((order, team) => new Side({ round: id, team, order, rules }));
+        this.sides = orders.map((order, team) => new Side({ round: id, team, order, rules, clock: this.clock }));
         this.stopped = false;
     }
 
@@ -291,6 +302,10 @@ export class Round {
         return this.sides.some((side) => side.stuck);
     }
 
+    get reading() {
+        return this.sides.some((side) => side.reading);
+    }
+
     expire(now) {
         if (this.clock.accepts(now) || ! this.clock.running) return null;
 
@@ -304,9 +319,9 @@ export class Round {
         const [one, two] = this.sides;
 
         if (one.score !== two.score) return one.score > two.score ? 0 : 1;
-        if (! one.done || ! two.done || one.doneAt === two.doneAt) return null;
+        if (! one.done || ! two.done || one.doneIn === two.doneIn) return null;
 
-        return one.doneAt < two.doneAt ? 0 : 1;
+        return one.doneIn < two.doneIn ? 0 : 1;
     }
 }
 

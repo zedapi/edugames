@@ -152,8 +152,7 @@ export function createCheckQueue({
         jobs.forEach((job) => job.sending?.abort());
         jobs = [];
         active = 0;
-        restUntil = 0;
-        refusals = 0;
+        refusals = now() < restUntil ? 1 : 0;
         halted = false;
         forget(wake);
         wake = null;

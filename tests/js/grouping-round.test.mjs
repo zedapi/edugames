@@ -213,6 +213,77 @@ describe('the clock', () => {
     });
 });
 
+describe('wrong cards being read', () => {
+    const asked = (rules = {}, orders = [ids(4)]) => {
+        const round = new Round({ id: 1, orders, rules: { ...END, time: 1, ...rules } });
+        const [side] = round.sides;
+
+        round.clock.start(0);
+        for (let index = 0; index < 4; index += 1) side.place('a', 100 * index);
+
+        return { round, side, answer: (wrong) => side.markAll(side.ask(1000).seq, new Map(ids(4).map((id) => [id, ! wrong.includes(id)]))) };
+    };
+
+    it('stand still in time until the last one is back, and the clock goes on from there', () => {
+        const { round, side, answer } = asked();
+
+        assert.equal(round.reading, false);
+        answer([1, 2]);
+        assert.equal(round.reading, true);
+        round.clock.rest(round.reading, 1000);
+        assert.equal(round.clock.elapsed(2600), 1000);
+        side.returned(1);
+        round.clock.rest(round.reading, 2600);
+        assert.equal(round.clock.elapsed(2800), 1000);
+        side.returned(2);
+        round.clock.rest(round.reading, 2800);
+        assert.equal(round.reading, false);
+        assert.equal(round.clock.elapsed(3000), 1200);
+    });
+
+    it('cannot run out of time, and leave the other side open', () => {
+        const { round, answer } = asked({ teams: 2 }, [ids(4), ids(4)]);
+
+        answer([1]);
+        round.clock.rest(round.reading, 1000);
+        assert.equal(round.expire(70000), null);
+        assert.equal(round.opens(70000), true);
+        assert.equal(round.sides[0].canMove, false);
+        assert.equal(round.sides[1].canMove, true);
+    });
+
+    it('are not waited for when all are right, when time is over or when each card is checked at once', () => {
+        const right = asked();
+
+        right.answer([]);
+        assert.equal(right.round.reading, false);
+
+        const late = asked();
+
+        late.side.close('time');
+        late.answer([1]);
+        assert.equal(late.round.reading, false);
+
+        const now = new Round({ id: 1, orders: [ids(2)], rules: NOW });
+
+        now.sides[0].mark(now.sides[0].place('a', 1).seq, false);
+        assert.equal(now.sides[0].count('back'), 1);
+        assert.equal(now.reading, false);
+    });
+
+    it('go on standing still under a pause of another kind', () => {
+        const { round, answer } = asked();
+
+        answer([1]);
+        round.clock.rest(true, 1000);
+        round.clock.pause('settings', 1200);
+        round.clock.rest(false, 2000);
+        assert.equal(round.clock.elapsed(5000), 1000);
+        round.clock.resume('settings', 5000);
+        assert.equal(round.clock.elapsed(5100), 1100);
+    });
+});
+
 describe('time over', () => {
     const over = (placed, rules) => {
         const round = new Round({ id: 1, orders: [ids(12)], rules: { ...rules, time: 1 } });
@@ -278,6 +349,8 @@ describe('checking at the end', () => {
     it('sends every placement each time and counts only the new answers', () => {
         const side = sideOf(4, END);
 
+        side.clock.start(0);
+
         ids(4).forEach((at) => side.place(at > 2 ? 'b' : 'a', at));
         assert.equal(side.canAsk, true);
 
@@ -300,7 +373,7 @@ describe('checking at the end', () => {
         assert.deepEqual(second.placements.map(({ element_id: id }) => id).sort(), ids(4));
         side.markAll(second.seq, new Map(ids(4).map((id) => [id, true])));
         assert.equal(side.done, true);
-        assert.equal(side.doneAt, 30);
+        assert.equal(side.doneIn, 30);
         assert.equal(side.score, 75);
         assert.equal(side.mistakes, 1);
     });
@@ -319,7 +392,13 @@ describe('checking at the end', () => {
 });
 
 describe('two teams', () => {
-    const pair = (rules = NOW) => new Round({ id: 1, orders: [ids(2), [2, 1]], rules });
+    const pair = (rules = NOW) => {
+        const round = new Round({ id: 1, orders: [ids(2), [2, 1]], rules });
+
+        round.clock.start(0);
+
+        return round;
+    };
     const play = (side, verdicts, from) => verdicts.forEach((verdict, at) => {
         const move = side.place('a', from + at);
 
@@ -354,6 +433,19 @@ describe('two teams', () => {
         play(unfinished.sides[1], [true], 2);
         unfinished.sides.forEach((side) => side.close('time'));
         assert.equal(unfinished.winner, null);
+    });
+
+    it('keep the round time of their last move, pauses left out', () => {
+        const round = pair();
+        const [one, two] = round.sides;
+
+        play(one, [true, true], 1000);
+        round.clock.pause('settings', 2000);
+        round.clock.resume('settings', 11000);
+        play(two, [true, true], 11500);
+        round.clock.stop(14000);
+        assert.deepEqual([one.doneIn, two.doneIn], [1001, 2501]);
+        assert.equal(round.winner, 0);
     });
 
     it('lose the last heart for themselves only', () => {

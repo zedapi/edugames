@@ -21,7 +21,8 @@
                     "data-check-url": "/uz/games/grouping/00000000-0000-0000-0000-000000000000/check",
                     "data-home-url": "/uz",
                     "data-sounds": "/assets/true-false/sound",
-                    "data-title": "Guruhlash to'plami"
+                    "data-title": "Guruhlash to'plami",
+                    "data-language": "uz"
                 }
             }
         ],

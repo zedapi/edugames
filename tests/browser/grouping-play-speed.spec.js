@@ -248,9 +248,22 @@ test('never more than four cards of the deck are in the page', async ({ page }) 
 
 test('scripts and styles of the first load stay within the limit before packing', () => {
     const manifest = JSON.parse(readFileSync(path.join(BUILD_DIR, 'manifest.json'), 'utf8'));
-    const { file, css } = manifest['resources/js/grouping-game.js'];
+    const entry = 'resources/js/grouping-game.js';
+    const { css } = manifest[entry];
+    const reach = (key, seen = new Set()) => {
+        if (! seen.has(key)) {
+            seen.add(key);
+            manifest[key].imports?.forEach((next) => reach(next, seen));
+        }
+
+        return seen;
+    };
+    const others = new Set(Object.keys(manifest).filter((key) => manifest[key].isEntry && key !== entry).flatMap((key) => [...reach(key)]));
+    const scripts = [...reach(entry)].filter((key) => ! others.has(key)).map((key) => manifest[key].file);
     const own = css.filter((name) => name.includes('grouping-game'));
-    const files = [file, ...own].map((name) => path.join(BUILD_DIR, name));
+    const files = [...scripts, ...own].map((name) => path.join(BUILD_DIR, name));
+
+    expect(scripts).toContain(manifest[entry].file);
 
     expect(files.every((name) => existsSync(name))).toBe(true);
 

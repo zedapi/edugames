@@ -8,14 +8,18 @@ export const storedRules = () => readRules(storage);
 let dressed = null;
 
 export const dress = () => {
-    dressed ??= import('../../css/grouping-dialogs.css').catch(() => {
+    dressed ??= Promise.all([import('./lists.js'), import('../../css/grouping-dialogs.css')]).then(([lists]) => lists).catch(() => {
         dressed = null;
+
+        return null;
     });
 
     return dressed;
 };
 
 export const openDialog = (name) => dress().then(() => tell('open', name));
+
+export const closeDialog = () => tell('open', '');
 
 export const groupingDialogs = (groups) => ({
     shown: '',

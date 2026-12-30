@@ -25,7 +25,7 @@ export function createSeat(host, { icon }) {
             return shown;
         },
 
-        show(kind, { title = '', text = '', symbol = null, actions = [], bare = false }) {
+        show(kind, { title = '', text = '', hint = '', symbol = null, actions = [], bare = false }) {
             const key = JSON.stringify([kind, title, text, actions.map(({ label }) => label)]);
 
             if (node?.dataset.key === key) return;
@@ -43,6 +43,14 @@ export function createSeat(host, { icon }) {
                 const line = document.createElement('p');
 
                 line.textContent = text;
+                words.push(line);
+            }
+
+            if (hint) {
+                const line = document.createElement('p');
+
+                line.className = 'gg-panel__hint';
+                line.textContent = hint;
                 words.push(line);
             }
 

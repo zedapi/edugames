@@ -20,6 +20,7 @@
         data-home-url="{{ \App\Support\Localization::path('/', app()->getLocale()) }}"
         data-sounds="{{ asset('assets/true-false/sound') }}"
         data-title="{{ $contentSet->title }}"
+        data-language="{{ $contentSet->language }}"
         x-data="groupingDialogs({{ count($grouping['groups']) }})"
     >
         @php
