@@ -2,7 +2,7 @@
   "source": "uz-grouping-shapes",
   "game_key": "grouping",
   "title": "Geometrik shakllar",
-  "description": "Har bir shaklni o'z guruhiga joylang: kvadrat, uchburchak, yulduz va to'rtburchak. Rangiga emas, shakliga qarang.",
+  "description": "Har bir shaklni o'z guruhiga joylang: kvadrat, uchburchak, yulduz va to'g'ri to'rtburchak. Rangiga emas, shakliga qarang.",
   "language": "uz",
   "subject_code": "matematika",
   "grades": [
@@ -28,7 +28,7 @@
     },
     {
       "key": "tortburchak",
-      "name": "To‘rtburchak",
+      "name": "To'g'ri to'rtburchak",
       "color": "violet"
     }
   ],
