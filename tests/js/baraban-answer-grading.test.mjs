@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import vm from 'node:vm';
@@ -12,7 +13,10 @@ const IDLE_THRESHOLD_MS = 45 * 60 * 1000;
 
 const ANSWER_URL = 'https://edugames.test/uz/games/baraban/answer';
 const SESSION_TOKEN_URL = '/session-token';
+const QUESTIONS_URL = 'https://edugames.test/uz/games/baraban/questions';
 const GRADE_TOKEN = 'a'.repeat(40);
+
+const NEXT_GRADE_TOKEN = 'b'.repeat(40);
 
 const ANSWER_CHECK_FAILED = 'Javobni tekshirib bo\'lmadi.';
 
@@ -37,6 +41,9 @@ function choiceQuestion() {
         options: [{ id: 'o1' }, { id: 'o2' }],
     };
 }
+
+const spentToken = jsonResponse(409, { success: false });
+const gradedAs = (correct, ...ids) => jsonResponse(200, { success: true, correct, correct_option_ids: ids });
 
 function loadApp(handlers = {}) {
     const calls = [];
@@ -90,12 +97,17 @@ function loadApp(handlers = {}) {
         URL,
         AbortController,
         Uint8Array,
+        TextEncoder,
         crypto: globalThis.crypto,
         renderRich: (value) => String(value ?? ''),
         goHomeOrBack: () => {},
         fetch: async (url, options = {}) => {
-            const target = String(url) === SESSION_TOKEN_URL ? SESSION_TOKEN_URL : ANSWER_URL;
-            calls.push({ url: target, token: options.headers?.['X-CSRF-TOKEN'] ?? null });
+            const target = [SESSION_TOKEN_URL, QUESTIONS_URL].includes(String(url)) ? String(url) : ANSWER_URL;
+            calls.push({
+                url: target,
+                token: options.headers?.['X-CSRF-TOKEN'] ?? null,
+                body: options.body ? JSON.parse(options.body) : null,
+            });
             const handler = handlers[target];
             const queue = Array.isArray(handler) ? handler : [handler];
             const step = queue.length > 1 ? queue.shift() : queue[0];
@@ -104,7 +116,7 @@ function loadApp(handlers = {}) {
                 throw new Error(`unexpected fetch ${target}`);
             }
 
-            return typeof step === 'function' ? step() : step;
+            return typeof step === 'function' ? step(options) : step;
         },
     };
 
@@ -112,7 +124,7 @@ function loadApp(handlers = {}) {
 
     const app = Object.create(context.BarabanApp.prototype);
 
-    app.config = { answerUrl: ANSWER_URL };
+    app.config = { answerUrl: ANSWER_URL, questionsUrl: QUESTIONS_URL };
     app.i18n = { answer_check_failed: ANSWER_CHECK_FAILED, question_error: 'Savollarni yuklab bo\'lmadi.' };
     app.elements = { questionAnswerInput: null };
     app.state = {
@@ -126,6 +138,10 @@ function loadApp(handlers = {}) {
         correctAnswersCount: 0,
         wrongAnswersCount: 0,
         consumedQuestionIds: new Set(),
+        knownAnswers: new Map(),
+        questions: [],
+        questionQueue: [],
+        answerSalt: 'salt-old',
         wheelSource: 'questions',
         activeStudents: [],
     };
@@ -134,6 +150,10 @@ function loadApp(handlers = {}) {
     app.renderCounts = () => {};
     app.refreshWheelEntries = () => {};
     app.playSoundEffect = () => {};
+    app.renderAll = () => {};
+    app.openModal = () => {};
+    app.closeModal = () => {};
+    app.isCoarsePointer = () => false;
     app.toast = (message, type) => toasts.push({ message, type });
 
     return {
@@ -155,6 +175,136 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 const answerCalls = (calls) => calls.filter((call) => call.url === ANSWER_URL);
 const refreshCalls = (calls) => calls.filter((call) => call.url === SESSION_TOKEN_URL);
+const renewalCalls = (calls) => calls.filter((call) => call.url === QUESTIONS_URL);
+
+const openHash = (salt, value) => createHash('sha256').update(`${salt}:${value}`).digest('hex');
+
+function bundle(generation, salt, token) {
+    const option = (id, text) => ({ id: `${generation}-${id}`, text });
+
+    return {
+        answer_salt: salt,
+        questions: [
+            {
+                id: `${generation}-q1`,
+                type: 'single_choice',
+                prompt: 'Two plus two?',
+                grade_token: token,
+                options: [option('o1', 'Four'), option('o2', 'Five'), option('o3', 'Six')],
+            },
+            {
+                id: `${generation}-q2`,
+                type: 'open',
+                prompt: 'Capital?',
+                answer_hashes: [openHash(salt, 'tashkent')],
+            },
+            {
+                id: `${generation}-q3`,
+                type: 'single_choice',
+                prompt: 'Three plus three?',
+                grade_token: `${token.slice(0, -1)}3`,
+                options: [option('p1', 'Six'), option('p2', 'Nine')],
+            },
+        ],
+    };
+}
+
+function renewedBundle() {
+    const next = bundle('new', 'salt-new', NEXT_GRADE_TOKEN);
+
+    next.questions[0].options.reverse();
+
+    return jsonResponse(200, next);
+}
+
+function seedQuestions(app, index = 0) {
+    const first = bundle('old', 'salt-old', GRADE_TOKEN);
+
+    app.state.questions = first.questions
+        .map((question, position) => app.normalizeQuestion(question, position))
+        .map((question, position) => ({ ...question, number: position + 1 }));
+    openQuestion(app, index);
+}
+
+function openQuestion(app, index) {
+    app.state.currentQuestionSource = app.state.questions[index];
+    app.state.currentQuestion = app.prepareQuestionForPlay(app.state.currentQuestionSource);
+    app.state.selectedOptionId = '';
+    app.state.answerResolved = false;
+    app.state.answerResult = null;
+}
+
+const optionId = (app, text) => app.state.currentQuestion.options.find((option) => option.text === text).id;
+
+const choice = (prompt, options, extra = {}) => ({ type: 'single_choice', prompt, options, ...extra });
+const openAnswer = (prompt, answer) => ({ type: 'open', prompt, answer });
+
+function oneUseServer(...bundles) {
+    const valid = new Map();
+    let served = 0;
+
+    const questions = () => {
+        const specs = bundles[Math.min(served, bundles.length - 1)];
+        served += 1;
+        const salt = `salt-${served}`;
+
+        return jsonResponse(200, {
+            answer_salt: salt,
+            questions: specs.map((spec, index) => {
+                const id = `g${served}-q${index + 1}`;
+
+                if (spec.type === 'open') {
+                    return { id, type: 'open', prompt: spec.prompt, answer_hashes: [openHash(salt, spec.answer)] };
+                }
+
+                const options = spec.options.map((option, position) => ({
+                    id: `${id}-o${position + 1}`,
+                    ...(typeof option === 'string' ? { text: option } : option),
+                }));
+
+                valid.set(`${id}-token`, options[0].id);
+
+                return { id, type: spec.type, prompt: spec.prompt, imageUrl: spec.imageUrl, grade_token: `${id}-token`, options };
+            }),
+        });
+    };
+
+    const answer = ({ body }) => {
+        const { grade_token: token, option_id: chosen } = JSON.parse(body);
+        const correct = valid.get(token);
+
+        if (correct === undefined) {
+            return spentToken;
+        }
+
+        valid.delete(token);
+
+        return gradedAs(chosen === correct, correct);
+    };
+
+    return { expire: () => valid.clear(), handlers: { [QUESTIONS_URL]: questions, [ANSWER_URL]: answer } };
+}
+
+async function loadedApp(...bundles) {
+    const server = oneUseServer(...bundles);
+    const harness = loadApp(server.handlers);
+
+    await harness.app.loadQuestions();
+    server.expire();
+
+    return { ...harness, server };
+}
+
+async function openByWheel(app, index) {
+    app.clearRoundState();
+    app.state.currentWinner = `Question ${index + 1}`;
+    app.state.currentWheelEntry = { type: 'question', question: app.state.questions[index] };
+    await app.openQuestionForWinner();
+}
+
+const press = (app, text) => app.answerQuestion(optionId(app, text));
+
+const refusal = { message: ANSWER_CHECK_FAILED, type: 'danger' };
 
 describe('baraban choice grading never scores a refusal as a wrong answer', () => {
     it('refreshes the token and keeps the correct answer when the session was recycled', async () => {
@@ -229,8 +379,8 @@ describe('baraban choice grading never scores a refusal as a wrong answer', () =
     });
 
     it('reports a transport failure and a spent grade token instead of a wrong answer', async () => {
-        for (const refusal of [() => { throw new TypeError('Failed to fetch'); }, jsonResponse(409, { success: false }), jsonResponse(500)]) {
-            const { app, calls, toasts } = loadApp({ [ANSWER_URL]: refusal });
+        for (const refusal of [() => { throw new TypeError('Failed to fetch'); }, spentToken, jsonResponse(500)]) {
+            const { app, calls, toasts } = loadApp({ [ANSWER_URL]: refusal, [QUESTIONS_URL]: jsonResponse(500) });
 
             await app.answerQuestion('o1');
 
@@ -262,6 +412,7 @@ describe('baraban choice grading never scores a refusal as a wrong answer', () =
 
         app.state.answerResolved = false;
         app.state.answerPending = false;
+        app.state.knownAnswers.clear();
         await app.answerQuestion('o1');
 
         assert.equal(refreshCalls(calls).length, 3);
@@ -280,6 +431,290 @@ describe('baraban choice grading never scores a refusal as a wrong answer', () =
         assert.equal(app.state.consumedQuestionIds.has('q1'), true);
         assert.deepEqual(toasts, []);
         assert.equal(refreshCalls(calls).length, 0);
+    });
+});
+
+describe('baraban grades a question that comes back', () => {
+    it('grades a kept question again, right and wrong, without a second request', async () => {
+        const { app, calls, toasts } = loadApp({ [ANSWER_URL]: [gradedWrong, spentToken] });
+        app.state.currentRoundEffect = 'keep_question';
+
+        await app.answerQuestion('o2');
+        assert.equal(app.state.consumedQuestionIds.has('q1'), false);
+
+        app.state.answerResolved = false;
+        await app.answerQuestion('o2');
+        assert.equal(app.state.answerResolved, true);
+        assert.equal(app.state.answerResult.correct, false);
+        assert.equal(app.state.wrongAnswersCount, 2);
+        assert.equal(app.state.consumedQuestionIds.has('q1'), false);
+
+        app.state.answerResolved = false;
+        await app.answerQuestion('o1');
+        assert.equal(app.state.answerResult.correct, true);
+        assert.deepEqual(app.state.answerResult.correctOptionIds, ['o1']);
+        assert.equal(app.state.correctAnswersCount, 1);
+        assert.equal(app.state.consumedQuestionIds.has('q1'), true);
+        assert.equal(answerCalls(calls).length, 1);
+        assert.deepEqual(toasts, []);
+    });
+
+    it('renews a spent token once and grades the chosen text in the new questions', async () => {
+        const { app, calls, toasts } = loadApp({
+            [ANSWER_URL]: [spentToken, gradedAs(true, 'new-o1')],
+            [QUESTIONS_URL]: renewedBundle(),
+        });
+        seedQuestions(app);
+        app.state.consumedQuestionIds.add('old-q3');
+        app.state.questionQueue = [app.state.questions[1], app.state.questions[0]];
+
+        const questions = [...app.state.questions];
+        const queue = app.state.questionQueue;
+        const order = app.state.currentQuestion.options.map((option) => `${option.key}:${option.text}`);
+
+        await app.answerQuestion(optionId(app, 'Four'));
+
+        assert.equal(renewalCalls(calls).length, 1);
+        assert.deepEqual(answerCalls(calls).map((call) => call.body), [
+            { grade_token: GRADE_TOKEN, option_id: 'old-o1' },
+            { grade_token: NEXT_GRADE_TOKEN, option_id: 'new-o1' },
+        ]);
+        assert.equal(app.state.selectedOptionId, 'new-o1');
+        assert.equal(app.state.answerResult.correct, true);
+        assert.equal(app.state.correctAnswersCount, 1);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.deepEqual(toasts, []);
+        assert.equal(app.state.answerSalt, 'salt-old');
+        assert.deepEqual([...app.state.consumedQuestionIds], ['old-q3', 'old-q1']);
+        assert.equal(app.state.questionQueue, queue);
+        assert.equal(queue[0], questions[1]);
+        assert.equal(queue[1], questions[0]);
+        questions.forEach((question, index) => assert.equal(app.state.questions[index], question));
+        assert.equal(app.state.questions.map((question) => question.id).join(), 'old-q1,old-q2,old-q3');
+        assert.equal(app.state.questions[0].options.map((option) => option.id).join(), 'new-o1,new-o2,new-o3');
+        assert.equal(app.state.currentQuestion.id, 'old-q1');
+        assert.deepEqual(app.state.currentQuestion.options.map((option) => `${option.key}:${option.text}`), order);
+        assert.equal(optionId(app, 'Five'), 'new-o2');
+    });
+
+    it('reports the refusal when the questions cannot be loaded', async () => {
+        const { app, calls, toasts } = loadApp({ [ANSWER_URL]: spentToken, [QUESTIONS_URL]: jsonResponse(500) });
+        seedQuestions(app);
+
+        await app.answerQuestion(optionId(app, 'Four'));
+
+        assert.equal(renewalCalls(calls).length, 1);
+        assert.equal(answerCalls(calls).length, 1);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.equal(app.state.answerResolved, false);
+        assert.deepEqual(toasts, [{ message: ANSWER_CHECK_FAILED, type: 'danger' }]);
+    });
+
+    it('renews only once when the new token is refused too', async () => {
+        const { app, calls, toasts } = loadApp({ [ANSWER_URL]: spentToken, [QUESTIONS_URL]: renewedBundle() });
+        seedQuestions(app);
+
+        await app.answerQuestion(optionId(app, 'Four'));
+
+        assert.equal(renewalCalls(calls).length, 1);
+        assert.equal(answerCalls(calls).length, 2);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.equal(app.state.answerResolved, false);
+        assert.equal(app.state.selectedOptionId, '');
+        assert.deepEqual(toasts, [{ message: ANSWER_CHECK_FAILED, type: 'danger' }]);
+    });
+
+    it('renews each question on its own when one has another prompt and one another picture', async () => {
+        const one = choice('One?', ['One', 'Ten']);
+        const two = choice('Two?', ['Two', 'Ten']);
+        const three = choice('Three?', ['Three', 'Ten'], { imageUrl: '/a.png' });
+        const moved = choice('Three?', ['Three', 'Ten'], { imageUrl: '/b.png' });
+        const { app, calls, toasts, server } = await loadedApp(
+            [one, two, three],
+            [one, two, moved],
+            [one, choice('Two, reworded?', ['Deux', 'Dix']), moved],
+        );
+
+        await openByWheel(app, 2);
+        await press(app, 'Three');
+        assert.equal(app.state.answerResult?.correct, true);
+        assert.deepEqual(toasts, []);
+
+        server.expire();
+        await openByWheel(app, 1);
+        const shown = app.state.currentQuestion;
+        const before = answerCalls(calls).length;
+        await press(app, 'Two');
+
+        assert.equal(app.state.answerResolved, false);
+        assert.deepEqual(toasts, [refusal]);
+        assert.equal(answerCalls(calls).length, before + 1);
+        assert.notEqual(app.state.currentQuestion, shown);
+        assert.equal(app.state.currentQuestion.prompt, 'Two, reworded?');
+        assert.equal(app.state.currentQuestion.options.map((option) => option.text).sort().join(), 'Deux,Dix');
+        assert.equal(app.state.currentQuestion.id, 'g1-q2');
+        assert.equal(app.state.currentQuestion.number, 2);
+
+        await press(app, 'Deux');
+        assert.equal(app.state.answerResult.correct, true);
+
+        server.expire();
+        await openByWheel(app, 0);
+        await press(app, 'One');
+        assert.equal(app.state.answerResult?.correct, true);
+
+        assert.equal(renewalCalls(calls).length, 4);
+        assert.equal(app.state.correctAnswersCount, 3);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.deepEqual(toasts, [refusal]);
+    });
+
+    it('grades the others when the new bundle has one question less', async () => {
+        const all = [choice('One?', ['One', 'Ten']), choice('Two?', ['Two', 'Ten']), choice('Three?', ['Three', 'Ten'])];
+        const { app, calls, toasts } = await loadedApp(all, all.slice(1));
+
+        for (const [index, text] of [[1, 'Two'], [2, 'Three']]) {
+            await openByWheel(app, index);
+            await press(app, text);
+            assert.equal(app.state.answerResult?.correct, true, text);
+        }
+
+        await openByWheel(app, 0);
+        const before = answerCalls(calls).length;
+        await press(app, 'One');
+
+        assert.equal(answerCalls(calls).length, before + 1);
+        assert.equal(app.state.answerResolved, false);
+        assert.equal(app.state.correctAnswersCount, 2);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.equal(app.state.consumedQuestionIds.has('g1-q1'), false);
+        assert.deepEqual(toasts, [refusal]);
+    });
+
+    it('does not take another type, number of options or option text as fitting', async () => {
+        const old = choice('Two?', ['Two', 'Ten']);
+        const misfits = [
+            choice('Two?', ['Two', 'Ten'], { type: 'true_false' }),
+            choice('Two?', ['Two', 'Ten', 'Six']),
+            choice('Two?', ['Two', 'Nine']),
+        ];
+
+        for (const misfit of misfits) {
+            const { app, calls, toasts } = await loadedApp([old], [misfit]);
+            await openByWheel(app, 0);
+            await press(app, 'Two');
+
+            assert.equal(answerCalls(calls).length, 1);
+            assert.equal(app.state.answerResolved, false);
+            assert.deepEqual(toasts, [refusal]);
+            assert.equal(app.state.currentQuestion.type, misfit.type);
+            assert.equal(app.state.currentQuestion.options.length, misfit.options.length);
+
+            await press(app, 'Two');
+            assert.equal(app.state.answerResult.correct, true);
+        }
+    });
+
+    it('pairs equal options one to one and picture-only options by their picture', async () => {
+        const cat = { text: '', imageUrl: '/cat.png' };
+        const dog = { text: '', imageUrl: '/dog.png' };
+        const { app } = await loadedApp([choice('Pick', ['Same', 'Same', cat, dog])], [choice('Pick', [dog, cat, 'Same', 'Same'])]);
+
+        await openByWheel(app, 0);
+        await press(app, 'Same');
+
+        assert.equal(app.state.questions[0].options.map((option) => option.id).join(), 'g2-q1-o3,g2-q1-o4,g2-q1-o2,g2-q1-o1');
+    });
+
+    it('drops remembered answers when the questions are loaded again', async () => {
+        const served = (first, second) => jsonResponse(200, {
+            answer_salt: 'salt',
+            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Two plus two?', grade_token: GRADE_TOKEN, options: [{ id: 'o1', text: first }, { id: 'o2', text: second }] }],
+        });
+        const { app } = loadApp({
+            [QUESTIONS_URL]: [served('Four', 'Five'), served('Five', 'Four')],
+            [ANSWER_URL]: [gradedAs(true, 'o1'), gradedAs(true, 'o2')],
+        });
+
+        for (let load = 0; load < 2; load += 1) {
+            await app.loadQuestions();
+            await openByWheel(app, 0);
+            await press(app, 'Four');
+            assert.equal(app.state.answerResult.correct, true, `load ${load + 1}`);
+        }
+    });
+
+    it('checks an open answer with the salt of the loaded questions', async () => {
+        const { app } = await loadedApp([openAnswer('Capital?', 'tashkent')]);
+
+        await openByWheel(app, 0);
+        app.elements.questionAnswerInput = { value: 'Tashkent' };
+        await app.answerQuestion();
+
+        assert.equal(app.state.answerResult.correct, true);
+    });
+
+    it('counts and marks nothing for a result that arrives after its round was closed', async () => {
+        let respond;
+        const { app, toasts } = loadApp({
+            [QUESTIONS_URL]: oneUseServer([choice('One?', ['One', 'Ten']), choice('Two?', ['Two', 'Ten'])]).handlers[QUESTIONS_URL],
+            [ANSWER_URL]: () => new Promise((resolve) => { respond = resolve; }),
+        });
+        await app.loadQuestions();
+        await openByWheel(app, 0);
+
+        const pending = press(app, 'One');
+        await openByWheel(app, 1);
+        respond(gradedAs(true, 'g1-q1-o1'));
+        await pending;
+
+        assert.equal(app.state.correctAnswersCount, 0);
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.equal(app.state.consumedQuestionIds.size, 0);
+        assert.equal(app.state.answerResolved, false);
+        assert.equal(app.state.answerResult, null);
+        assert.equal(app.state.currentQuestion.prompt, 'Two?');
+        assert.deepEqual(toasts, []);
+    });
+
+    it('does not renew after a transport failure or a server error', async () => {
+        for (const refusal of [() => { throw new TypeError('Failed to fetch'); }, jsonResponse(500)]) {
+            const { app, calls } = loadApp({ [ANSWER_URL]: refusal, [QUESTIONS_URL]: renewedBundle() });
+            seedQuestions(app);
+
+            await app.answerQuestion(optionId(app, 'Four'));
+
+            assert.equal(renewalCalls(calls).length, 0);
+            assert.equal(answerCalls(calls).length, 1);
+            assert.equal(app.state.answerResolved, false);
+        }
+    });
+
+    it('keeps open questions on the salt of the page and regrades answered ones after a renewal', async () => {
+        const { app, calls, toasts } = loadApp({
+            [ANSWER_URL]: [gradedAs(true, 'old-o1'), spentToken, gradedAs(true, 'new-p1'), gradedAs(true, 'new-o1')],
+            [QUESTIONS_URL]: renewedBundle(),
+        });
+        seedQuestions(app);
+        await app.answerQuestion(optionId(app, 'Four'));
+
+        openQuestion(app, 2);
+        await app.answerQuestion(optionId(app, 'Six'));
+        assert.equal(app.state.answerResolved, true);
+        assert.equal(renewalCalls(calls).length, 1);
+
+        openQuestion(app, 1);
+        app.elements.questionAnswerInput = { value: 'Tashkent' };
+        await app.answerQuestion();
+        assert.equal(app.state.answerResult.correct, true);
+        assert.equal(app.state.answerSalt, 'salt-old');
+
+        openQuestion(app, 0);
+        await app.answerQuestion(optionId(app, 'Four'));
+        assert.equal(app.state.answerResult.correct, true);
+        assert.deepEqual(answerCalls(calls).at(-1).body, { grade_token: NEXT_GRADE_TOKEN, option_id: 'new-o1' });
+        assert.equal(app.state.correctAnswersCount, 4);
+        assert.deepEqual(toasts, []);
     });
 });
 
