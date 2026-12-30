@@ -1,0 +1,81 @@
+{
+  "source": "uz-grouping-hygiene",
+  "cover": "covers/uz-grouping-hygiene.webp",
+  "game_key": "grouping",
+  "title": "Gigiyena buyumlari",
+  "description": "Har bir gigiyena buyumi nima uchun kerak? Tish, tana, soch va tirnoq parvarishi bo'yicha ajrating.",
+  "language": "uz",
+  "subject_code": "tarbiya",
+  "grades": [
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "teeth",
+      "name": "Tish uchun",
+      "color": "cyan"
+    },
+    {
+      "key": "body",
+      "name": "Tana uchun",
+      "color": "emerald"
+    },
+    {
+      "key": "hair",
+      "name": "Soch va tirnoq uchun",
+      "color": "violet"
+    }
+  ],
+  "questions": [
+    {
+      "group": "teeth",
+      "image": "pictures/toothbrush.webp"
+    },
+    {
+      "group": "teeth",
+      "image": "pictures/toothpaste.webp"
+    },
+    {
+      "group": "teeth",
+      "image": "pictures/mouthwash.webp"
+    },
+    {
+      "group": "teeth",
+      "image": "pictures/dental-floss.webp"
+    },
+    {
+      "group": "body",
+      "image": "pictures/soap.webp"
+    },
+    {
+      "group": "body",
+      "image": "pictures/towel.webp"
+    },
+    {
+      "group": "body",
+      "image": "pictures/washcloth.webp"
+    },
+    {
+      "group": "body",
+      "image": "pictures/shower-gel.webp"
+    },
+    {
+      "group": "hair",
+      "image": "pictures/comb.webp"
+    },
+    {
+      "group": "hair",
+      "image": "pictures/shampoo.webp"
+    },
+    {
+      "group": "hair",
+      "image": "pictures/nail-clipper.webp"
+    },
+    {
+      "group": "hair",
+      "image": "pictures/hair-dryer.webp"
+    }
+  ]
+}

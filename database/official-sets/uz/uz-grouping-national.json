@@ -1,0 +1,82 @@
+{
+  "source": "uz-grouping-national",
+  "cover": "covers/uz-grouping-national.webp",
+  "game_key": "grouping",
+  "title": "Milliy boyligimiz",
+  "description": "O'zbek milliy taomlari, kiyimlari va cholg'u asboblarini uch guruhga ajrating.",
+  "language": "uz",
+  "subject_code": "tarbiya",
+  "grades": [
+    2,
+    3,
+    4
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "food",
+      "name": "Milliy taomlar",
+      "color": "orange"
+    },
+    {
+      "key": "clothes",
+      "name": "Milliy kiyimlar",
+      "color": "violet"
+    },
+    {
+      "key": "music",
+      "name": "Milliy cholg'ular",
+      "color": "amber"
+    }
+  ],
+  "questions": [
+    {
+      "group": "food",
+      "image": "pictures/plov.webp"
+    },
+    {
+      "group": "food",
+      "image": "pictures/manti.webp"
+    },
+    {
+      "group": "food",
+      "image": "pictures/lagmon.webp"
+    },
+    {
+      "group": "food",
+      "image": "pictures/uzbek-bread.webp"
+    },
+    {
+      "group": "clothes",
+      "image": "pictures/doppi.webp"
+    },
+    {
+      "group": "clothes",
+      "image": "pictures/chopon.webp"
+    },
+    {
+      "group": "clothes",
+      "image": "pictures/atlas-dress.webp"
+    },
+    {
+      "group": "clothes",
+      "image": "pictures/mahsi-boots.webp"
+    },
+    {
+      "group": "music",
+      "image": "pictures/dutor.webp"
+    },
+    {
+      "group": "music",
+      "image": "pictures/rubob.webp"
+    },
+    {
+      "group": "music",
+      "image": "pictures/karnay.webp"
+    },
+    {
+      "group": "music",
+      "image": "pictures/surnay.webp"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "source": "uz-grouping-seasons",
+  "cover": "covers/uz-grouping-seasons.webp",
+  "game_key": "grouping",
+  "title": "Fasllar",
+  "description": "Har bir rasm qaysi faslga tegishli? Qish, bahor, yoz va kuzga ajrating.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "winter",
+      "name": "Qish",
+      "color": "cyan"
+    },
+    {
+      "key": "spring",
+      "name": "Bahor",
+      "color": "lime"
+    },
+    {
+      "key": "summer",
+      "name": "Yoz",
+      "color": "amber"
+    },
+    {
+      "key": "autumn",
+      "name": "Kuz",
+      "color": "orange"
+    }
+  ],
+  "questions": [
+    {
+      "group": "winter",
+      "image": "pictures/snowman.webp"
+    },
+    {
+      "group": "winter",
+      "image": "pictures/sledge.webp"
+    },
+    {
+      "group": "winter",
+      "image": "pictures/snowflake.webp"
+    },
+    {
+      "group": "winter",
+      "image": "pictures/mittens.webp"
+    },
+    {
+      "group": "spring",
+      "image": "pictures/tulip.webp"
+    },
+    {
+      "group": "spring",
+      "image": "pictures/snowdrop.webp"
+    },
+    {
+      "group": "spring",
+      "image": "pictures/swallow.webp"
+    },
+    {
+      "group": "spring",
+      "image": "pictures/bird-nest.webp"
+    },
+    {
+      "group": "summer",
+      "image": "pictures/sun.webp"
+    },
+    {
+      "group": "summer",
+      "image": "pictures/beach-umbrella.webp"
+    },
+    {
+      "group": "summer",
+      "image": "pictures/hand-fan.webp"
+    },
+    {
+      "group": "summer",
+      "image": "pictures/watermelon.webp"
+    },
+    {
+      "group": "autumn",
+      "image": "pictures/maple-leaf.webp"
+    },
+    {
+      "group": "autumn",
+      "image": "pictures/mushroom.webp"
+    },
+    {
+      "group": "autumn",
+      "image": "pictures/rake.webp"
+    },
+    {
+      "group": "autumn",
+      "image": "pictures/pumpkin.webp"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "source": "uz-grouping-materials",
+  "cover": "covers/uz-grouping-materials.webp",
+  "game_key": "grouping",
+  "title": "Nimadan yasalgan?",
+  "description": "Buyumlarni yasalgan materiali bo'yicha ajrating: metall, yog'och va shisha.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "metal",
+      "name": "Metall",
+      "color": "blue"
+    },
+    {
+      "key": "wood",
+      "name": "Yog'och",
+      "color": "amber"
+    },
+    {
+      "key": "glass",
+      "name": "Shisha",
+      "color": "cyan"
+    }
+  ],
+  "questions": [
+    {
+      "group": "metal",
+      "image": "pictures/key.webp"
+    },
+    {
+      "group": "metal",
+      "image": "pictures/nail.webp"
+    },
+    {
+      "group": "metal",
+      "image": "pictures/horseshoe.webp"
+    },
+    {
+      "group": "metal",
+      "image": "pictures/metal-bucket.webp"
+    },
+    {
+      "group": "wood",
+      "image": "pictures/log.webp"
+    },
+    {
+      "group": "wood",
+      "image": "pictures/wooden-spoon.webp"
+    },
+    {
+      "group": "wood",
+      "image": "pictures/wooden-board.webp"
+    },
+    {
+      "group": "wood",
+      "image": "pictures/broom.webp"
+    },
+    {
+      "group": "glass",
+      "image": "pictures/glass-jar.webp"
+    },
+    {
+      "group": "glass",
+      "image": "pictures/glass-bottle.webp"
+    },
+    {
+      "group": "glass",
+      "image": "pictures/drinking-glass.webp"
+    },
+    {
+      "group": "glass",
+      "image": "pictures/window.webp"
+    }
+  ]
+}

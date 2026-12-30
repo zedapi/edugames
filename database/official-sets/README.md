@@ -4,7 +4,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 9 maths sets with question pictures, 6 maths boards with question pictures, 11 maths sets by grade and 13 grouping sets with picture cards.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 9 maths sets with question pictures, 6 maths boards with question pictures, 11 maths sets by grade and 22 grouping sets with picture cards.
 - `home-card-pools.json` — the sets behind the home page cards, read by `config/home.php`: `pools.<game>.<topic>.<language>` lists identifiers, a `source` of this directory or the `uuid` of a set made in the builder, and `titles` names each `uuid`. Every Baraban set also stands in the tug-of-war or true/false list. `added` lists the 67 sets of 2026-12-24. It is not a set and lies outside the language directories, so the importer never reads it.
 - `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war and jeopardy questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
@@ -102,13 +102,13 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 
 ## Grouping sets with picture cards
 
-`uz/uz-grouping-*` are the 13 Uzbek sets whose cards are drawings from `pictures/`.
+`uz/uz-grouping-*` are the 22 Uzbek sets whose cards are drawings from `pictures/`: 13 for grades 1 to 3 and 9 anchored on the grade 3 and 4 science and `tarbiya` topics.
 
 - A card is a picture alone: the importer gives it no caption, so only the title, the description and the group names are in Uzbek. The same file in another language needs those few strings translated and keeps every picture.
 - A picture card is planned as the relative path of its picture and becomes an image card when the upload is attached, so the plan writes nothing and the builder rules still see a complete payload.
 - Pictures are shared the same way odd-one-out option pictures are: one upload per drawing per owner, recorded in `config.official_pictures`.
 - A re-import keeps the group rows and the card rows on the items they already own, so a room in progress keeps its board.
-- Each of the 13 carries its own cover in `covers/`, drawn in the family of the other covers; see *Cover image production*.
+- Each of the 22 carries its own cover in `covers/`, drawn in the family of the other covers; see *Cover image production*.
 
 ## Content rules (summary of the brief)
 
@@ -131,7 +131,7 @@ Edit the file and re-import it; do not edit the set in the builder.
 - Always do this dry run first and read its table before writing anything.
 - The plan of this version must show, on a site that already holds the earlier files:
   - `create` for six files: `uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts`;
-  - `create` for the 13 `uz/uz-grouping-*` files;
+  - `create` for the 22 `uz/uz-grouping-*` files;
   - `update`, once, for 14 files that gained a cover: the 11 `math-<lang>-arithmetic-board-*` files and `en/en-vocab-everyday-board-a1`, `en/en-vocab-word-power-board-a2` and `en/en-grammar-mixed-board-a2`;
   - `unchanged` for every other file.
 - The 15 grade sets are never imported by directory: a dry run of the directory shows `create` for the 15 maths sets by grade: import each of them alone, as under *Uzbek maths sets by grade*.
@@ -269,7 +269,7 @@ convert <source.png> -resize '1672x941^' -gravity center -extent 1672x941 -strip
 
 Quality was `75` except `ru-grammar-motion-verbs-b1.webp` (`68`) and `ru-grammar-noun-gender-a1.webp` (`83`) so every file stayed near the 100–150 KB target.
 
-### The 13 grouping covers
+### The 22 grouping covers
 
 They were drawn through `ops/scripts/draw-illustration.py` (OpenAI Images, `gpt-image-2.6-flare`, `--opaque --no-style`), with `covers/en-vocab-animals-a1.webp` as the only reference and this shared style appended to every subject:
 
@@ -292,3 +292,12 @@ Each master was then cut to the shared cover size with the command above. The su
 - `covers/uz-grouping-school-toys.webp` — A tidy school desk in a sunny room: on the left a pencil, an open notebook and a green backpack, on the right a teddy bear, a colourful ball and three wooden blocks.
 - `covers/uz-grouping-shapes.webp` — Four large soft rounded 3D geometric shapes standing on a bright clean floor: a square, a triangle, a five-pointed star and a long rectangle, each in a different cheerful colour, each with a happy simple face, arranged in a row across the wide frame.
 - `covers/uz-grouping-transport-kinds.webp` — One bright toy world across the wide frame: a yellow bus on a winding road in the foreground, a small propeller aeroplane in the blue sky above, and a little white boat on calm blue water at the right.
+- `covers/uz-grouping-body-organs.webp` — A cheerful child standing with arms open on a bright floor, and floating beside the child two soft rounded friendly shapes of a heart and a pair of lungs, gentle and not frightening.
+- `covers/uz-grouping-habitats.webp` — One wide scene split into four small worlds from left to right: a green forest with a brown bear, a sandy desert with a camel, blue water with a bright fish, and white snow with a penguin.
+- `covers/uz-grouping-hygiene.webp` — A bright clean bathroom shelf seen from the front: a toothbrush in a cup with a tube of toothpaste, a pink bar of soap with foam, a folded blue towel and a comb.
+- `covers/uz-grouping-light-sound.webp` — A wide scene in two halves: on the left a lit table lamp and a burning candle giving warm light, on the right a golden hand bell and a loudspeaker with soft sound rings around them.
+- `covers/uz-grouping-materials.webp` — Three small groups of objects on a bright wooden table: a golden key with a horseshoe, a cut log with a wooden spoon, and a clear glass jar with a glass bottle.
+- `covers/uz-grouping-national.webp` — A festive Uzbek table seen from the front: a round plate of plov beside a round stamped flat bread, an embroidered black skullcap and a striped quilted robe behind it, and a long necked dutor leaning at the side.
+- `covers/uz-grouping-plant-groups.webp` — A sunny garden showing three plants side by side on the grass: a tall broad tree with a thick trunk, a low round berry bush, and a small flowering herb.
+- `covers/uz-grouping-profession-tools.webp` — A bright workshop wall with three sets of tools hanging: a doctor's stethoscope and thermometer, a builder's hammer and yellow hard hat, and a cook's white hat with a ladle.
+- `covers/uz-grouping-seasons.webp` — One wide scene in four parts from left to right: snow with a small snowman, spring grass with red tulips, a summer sun over a striped beach umbrella, and orange autumn leaves falling.
