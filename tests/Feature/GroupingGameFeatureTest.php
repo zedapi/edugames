@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ContentItem;
 use App\Models\ContentSet;
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
@@ -303,6 +304,31 @@ it('updates grouping groups and elements and removes deleted items', function ()
         ->toBe(['Uyda yashaydi', 'Tabiatda yashaydi'])
         ->and($fresh->items->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->pluck('prompt')->all())
         ->toBe(['It', 'Yo‘lbars']);
+});
+
+it('keeps a stored group picture when the saving form does not know the field', function () {
+    $owner = User::factory()->create();
+    $this->actingAs($owner)->post('/uz/games', groupingPayload())->assertRedirect();
+
+    $set = ContentSet::query()->firstOrFail();
+    $groups = $set->items()->where('type', GameContentService::ITEM_GROUPING_GROUP)->orderBy('sort_order')->get();
+    $groups[0]->forceFill(['answer_payload' => [...$groups[0]->answer_payload, 'picture' => 'savanna']])->save();
+    $set->forceFill(['config' => [...$set->config, 'ground' => 'ocean']])->save();
+
+    $payload = groupingPayload();
+    $payload['groups'] = $groups->map(fn (ContentItem $group): array => [
+        'id' => $group->id,
+        'key' => $group->answer_payload['key'],
+        'name' => 'Yangi '.$group->prompt,
+        'color' => $group->answer_payload['color'],
+    ])->all();
+
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect();
+
+    expect($groups[0]->fresh()->answer_payload)->toBe(['key' => 'domestic', 'color' => 'emerald', 'picture' => 'savanna'])
+        ->and($groups[0]->fresh()->prompt)->toBe('Yangi Uy hayvonlari')
+        ->and($groups[1]->fresh()->answer_payload)->toBe(['key' => 'wild', 'color' => 'amber'])
+        ->and($set->fresh()->config['ground'] ?? null)->toBe('ocean');
 });
 
 it('enforces private access, ownership, validation, and grouping delete redirect', function () {

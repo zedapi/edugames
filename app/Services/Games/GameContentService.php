@@ -1757,10 +1757,11 @@ class GameContentService
                 'type' => self::ITEM_GROUPING_GROUP,
                 'prompt' => trim((string) ($group['name'] ?? '')),
                 'language' => $set->language,
-                'answer_payload' => [
+                'answer_payload' => array_filter([
                     'key' => trim((string) ($group['key'] ?? '')),
                     'color' => trim((string) ($group['color'] ?? 'emerald')),
-                ],
+                    'picture' => $media === null ? data_get($existingItem?->answer_payload, 'picture') : null,
+                ], static fn (mixed $value): bool => $value !== null),
                 'sort_order' => $index,
             ])->save();
             $item->options()->delete();
