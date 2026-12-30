@@ -182,17 +182,31 @@ const checkEnd = async (page, groups, wrong) => {
 
 test('at the end: wrong cards stay readable before they go back, without stars @engines', async ({ page }) => {
     await ready(page, 2, { cards: 6, rules: { check: 'end' } });
-    await checkEnd(page, 2, (index) => index < 2);
-    await expect(bad(page)).toHaveCount(2);
+    await playAll(page, 2, { wrong: (index) => index < 2 });
+    await page.waitForTimeout(260);
+    await page.evaluate(() => {
+        window.reading = new Promise((done) => {
+            const seen = { from: 0, most: 0, right: 0, stars: 0 };
+            const look = (now) => {
+                const wrong = document.querySelectorAll('.gg-tray .gg-chip.is-bad').length;
 
-    const from = Date.now();
+                seen.most = Math.max(seen.most, wrong);
+                seen.right = Math.max(seen.right, document.querySelectorAll('.gg-chip.is-ok').length);
+                seen.stars = Math.max(seen.stars, document.querySelectorAll('.tf-stars').length);
+                if (wrong && ! seen.from) seen.from = now;
+                if (! wrong && seen.from) done({ ...seen, lasted: now - seen.from });
+                else requestAnimationFrame(look);
+            };
 
-    await expect(page.locator('.gg-chip.is-ok')).toHaveCount(4);
-    await page.waitForTimeout(1200);
-    await expect(bad(page)).toHaveCount(2);
-    await expect(page.locator('.tf-stars')).toHaveCount(0);
-    await expect(bad(page)).toHaveCount(0);
-    expect(Date.now() - from).toBeGreaterThan(1400);
+            requestAnimationFrame(look);
+        });
+    });
+    await does(page, 'check').click();
+
+    const { most, right, stars, lasted } = await page.evaluate(() => window.reading);
+
+    expect({ most, right, stars }).toEqual({ most: 2, right: 4, stars: 0 });
+    expect(lasted).toBeGreaterThan(1500);
     await expect(top(page)).toBeVisible();
     await playAll(page, 2);
     await page.waitForTimeout(260);
