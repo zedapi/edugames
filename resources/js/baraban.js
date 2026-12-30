@@ -1713,8 +1713,9 @@ class BarabanApp {
 
         const type = normalizeText(question.type || question.format || "single_choice") || "single_choice";
         const prompt = normalizeText(question.prompt || question.question);
+        const promptImageUrl = normalizeText(question.imageUrl || question.questionImage);
 
-        if (!prompt) {
+        if (!prompt && !promptImageUrl) {
             return null;
         }
 
@@ -1722,7 +1723,7 @@ class BarabanApp {
             id: normalizeText(question.id) || `question-${index + 1}`,
             type,
             prompt,
-            imageUrl: normalizeText(question.imageUrl || question.questionImage),
+            imageUrl: promptImageUrl,
             imageUnavailable: Boolean(question.imageUnavailable),
             answerHashes: Array.isArray(question.answer_hashes)
                 ? question.answer_hashes.map((hash) => normalizeText(hash)).filter(Boolean)

@@ -82,6 +82,21 @@ const refusedImageQuestionsPayload = {
     })),
 };
 
+const pictureOnlyQuestionsPayload = {
+    success: true,
+    answer_salt: 'harness-salt',
+    questions: prompts.map((prompt, index) => ({
+        id: `q${index + 1}`,
+        type: 'single_choice',
+        format: 'image',
+        prompt: '',
+        question: '',
+        options: ['1', '2', '3', '4'].map((text) => ({ id: `q${index + 1}-${text}`, text })),
+        grade_token: `token-${index + 1}`,
+        imageUrl: `${ORIGIN}/card-${index + 1}.svg`,
+    })),
+};
+
 let servedQuestions = questionsPayload;
 
 const harnessHtml = () => `<!doctype html>
@@ -417,4 +432,26 @@ test('keeps the unavailable note out of a question whose picture is served', asy
     await openNextQuestion(page);
 
     await expect(page.locator('#questionImageUnavailable')).toBeHidden();
+});
+
+/**
+ * A grouping set of picture cards carries no caption, so the projected prompt is an image with an
+ * empty text. Every such question was refused at the client's entry gate, which left the wheel with
+ * no questions at all on the 22 published picture sets.
+ */
+test('opens a picture card that carries no caption', async ({ page }) => {
+    test.setTimeout(90000);
+    servedQuestions = pictureOnlyQuestionsPayload;
+    await page.route(`${ORIGIN}/card-*.svg`, (route) => route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="#fd6"/></svg>',
+    }));
+    await openGame(page);
+    await page.locator('[data-cookie-consent="accept"]').tap();
+    await openNextQuestion(page);
+
+    await expect(page.locator('#questionImage')).toBeVisible();
+    await expect(page.locator('#questionImageUnavailable')).toBeHidden();
+    await expect(page.locator('#questionOptions .baraban-option').first()).toBeVisible();
 });

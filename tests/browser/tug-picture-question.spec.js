@@ -542,3 +542,21 @@ test.describe('390x844, pictures ahead', () => {
         expect(asked).toEqual([...new Set(asked)]);
     });
 });
+
+/**
+ * A grouping set of picture cards carries no caption, so the server sends a question whose text is
+ * empty and whose picture is the whole prompt. Every such card was dropped at the client's entry
+ * gate, which left the round with nothing to ask and the advertised game unusable on 22 sets.
+ */
+test.describe('a picture card with no caption', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('still opens the round and shows the picture', async ({ page }) => {
+        await play(page, [[['', ['Mevalar', 'Sabzavotlar']], WIDE]]);
+
+        const image = page.locator('#leftProblemImage');
+        await expect(image).toHaveAttribute('src', WIDE);
+        await expect(page.locator('#leftQuizKeypad .quiz-btn', { hasText: 'Mevalar' })).toBeVisible();
+        await expect(page.locator('#leftProblemText')).toHaveText('');
+    });
+});
