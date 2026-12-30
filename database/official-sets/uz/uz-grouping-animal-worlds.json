@@ -1,0 +1,101 @@
+{
+  "source": "uz-grouping-animal-worlds",
+  "game_key": "grouping",
+  "title": "Hayvonot olami: to‘rt guruh",
+  "description": "Har bir jonivorni o'z guruhiga joylang: sutemizuvchilar, qushlar, hasharotlar va suvda yashovchilar.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "sutemizuvchi",
+      "name": "Sutemizuvchilar",
+      "color": "emerald"
+    },
+    {
+      "key": "qush",
+      "name": "Qushlar",
+      "color": "blue"
+    },
+    {
+      "key": "hasharot",
+      "name": "Hasharotlar",
+      "color": "lime"
+    },
+    {
+      "key": "suv",
+      "name": "Suvda yashovchilar",
+      "color": "cyan"
+    }
+  ],
+  "questions": [
+    {
+      "group": "sutemizuvchi",
+      "image": "pictures/monkey.webp"
+    },
+    {
+      "group": "sutemizuvchi",
+      "image": "pictures/deer.webp"
+    },
+    {
+      "group": "sutemizuvchi",
+      "image": "pictures/zebra.webp"
+    },
+    {
+      "group": "sutemizuvchi",
+      "image": "pictures/rabbit.webp"
+    },
+    {
+      "group": "qush",
+      "image": "pictures/eagle.webp"
+    },
+    {
+      "group": "qush",
+      "image": "pictures/owl.webp"
+    },
+    {
+      "group": "qush",
+      "image": "pictures/stork.webp"
+    },
+    {
+      "group": "qush",
+      "image": "pictures/peacock.webp"
+    },
+    {
+      "group": "hasharot",
+      "image": "pictures/butterfly.webp"
+    },
+    {
+      "group": "hasharot",
+      "image": "pictures/bee.webp"
+    },
+    {
+      "group": "hasharot",
+      "image": "pictures/ant.webp"
+    },
+    {
+      "group": "hasharot",
+      "image": "pictures/ladybug.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/fish.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/shark.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/jellyfish.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/crab.webp"
+    }
+  ]
+}

@@ -823,9 +823,32 @@ function mathSetImportCounts(): array
     ];
 }
 
+function groupingSetCardCounts(): array
+{
+    return [
+        'uz-grouping-animal-worlds' => 16,
+        'uz-grouping-animals-home-wild' => 12,
+        'uz-grouping-clothes-shoes' => 11,
+        'uz-grouping-colors' => 16,
+        'uz-grouping-food-drinks' => 12,
+        'uz-grouping-fruit-vegetables' => 14,
+        'uz-grouping-healthy-food' => 12,
+        'uz-grouping-home-kitchen' => 12,
+        'uz-grouping-living-made' => 12,
+        'uz-grouping-music-sport' => 12,
+        'uz-grouping-school-toys' => 12,
+        'uz-grouping-shapes' => 16,
+        'uz-grouping-transport-kinds' => 12,
+    ];
+}
+
 function officialSetCount(string $source): ?int
 {
-    return $source === 'lesson-uz-g4-order-of-operations' ? 30 : mathSetImportCounts()[$source] ?? null;
+    if ($source === 'lesson-uz-g4-order-of-operations') {
+        return 30;
+    }
+
+    return mathSetImportCounts()[$source] ?? groupingSetCardCounts()[$source] ?? null;
 }
 
 function mathSetImport(string $path, array $options = []): array
@@ -878,7 +901,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 57],
+    'uz' => ['uz', 70],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -904,7 +927,7 @@ it('ships exactly one valid shared cover file per declared cover, 55 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(290)
+    expect($declared)->toHaveCount(303)
         ->and($declared->filter())->toHaveCount(164)
         ->and($files)->toHaveCount(55)
         ->and($declared->filter()->unique()->sort()->values()->all())
@@ -1721,8 +1744,8 @@ it('refuses a wrong question picture', function (string $game, Closure $image, s
         ->and(MediaAsset::query()->count())->toBe(0)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([
-    'a true or false question' => ['true_false', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war or jeopardy set.'],
-    'an odd one out question' => ['odd_one_out', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war or jeopardy set.'],
+    'a true or false question' => ['true_false', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war, jeopardy or grouping set.'],
+    'an odd one out question' => ['odd_one_out', fn (string $dir): string => 'pictures/apple.webp', 'questions.0.image is allowed only in a tug_of_war, jeopardy or grouping set.'],
     'an empty string' => ['tug_of_war', fn (string $dir): string => '  ', 'questions.0.image must be a non-empty relative path.'],
     'not a string' => ['tug_of_war', fn (string $dir): int => 7, 'questions.0.image must be a non-empty relative path.'],
     'a missing file' => ['tug_of_war', fn (string $dir): string => 'pictures/none.webp', 'questions.0.image file does not exist.'],
@@ -2546,4 +2569,221 @@ it('still updates an existing set without the only-new option', function (): voi
 
     expect($status)->toBe(0, $output)
         ->and(officialSetsFor($this->owner)->sole()->title)->toBe('English Vocabulary: Farm Animals — Easy (A1)');
+});
+
+function groupingSet(string $dir, string $source = 'uz-grouping-pictures', array $overrides = []): array
+{
+    $cards = [
+        'home' => ['cat', 'dog', 'cow'],
+        'wild' => ['lion', 'bear', 'fox'],
+    ];
+    $shade = 10;
+    $questions = [];
+
+    foreach ($cards as $group => $names) {
+        foreach ($names as $name) {
+            $questions[] = [
+                'group' => $group,
+                'image' => is_file($dir.'/pictures/'.$name.'.webp')
+                    ? 'pictures/'.$name.'.webp'
+                    : writeOfficialPicture($dir, $name, $shade += 20),
+            ];
+        }
+    }
+
+    return array_replace([
+        'source' => $source,
+        'game_key' => 'grouping',
+        'title' => 'Uy hayvonlari va yovvoyi hayvonlar',
+        'description' => 'Oltita rasmni ikki guruhga ajrating: uy hayvonlari va yovvoyi hayvonlar.',
+        'language' => 'uz',
+        'subject_code' => 'ENGLISH',
+        'grades' => [1, 2],
+        'level' => 'easy',
+        'cefr' => 'A1',
+        'groups' => [
+            ['key' => 'home', 'name' => 'Uy hayvonlari', 'color' => 'emerald'],
+            ['key' => 'wild', 'name' => 'Yovvoyi hayvonlar', 'color' => 'amber'],
+        ],
+        'questions' => $questions,
+    ], $overrides);
+}
+
+function groupingCards(ContentSet $set): array
+{
+    return $set->items()
+        ->where('type', GameContentService::ITEM_GROUPING_ELEMENT)
+        ->orderBy('sort_order')
+        ->get()
+        ->map(fn ($item): array => [
+            'group_key' => data_get($item->answer_payload, 'group_key'),
+            'content_type' => data_get($item->answer_payload, 'content_type'),
+            'caption' => data_get($item->answer_payload, 'caption'),
+            'prompt' => $item->prompt,
+            'media_id' => $item->media_id,
+        ])
+        ->all();
+}
+
+it('imports a grouping set whose cards are pictures', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $groups = $set->items()->where('type', GameContentService::ITEM_GROUPING_GROUP)->orderBy('sort_order')->get();
+    $cards = groupingCards($set);
+
+    expect($set->items_count)->toBe(6)
+        ->and($groups->pluck('prompt')->all())->toBe(['Uy hayvonlari', 'Yovvoyi hayvonlar'])
+        ->and(array_column($cards, 'group_key'))->toBe(['home', 'home', 'home', 'wild', 'wild', 'wild'])
+        ->and(array_unique(array_column($cards, 'content_type')))->toBe(['image'])
+        ->and(array_unique(array_column($cards, 'caption')))->toBe([''])
+        ->and(array_unique(array_column($cards, 'prompt')))->toBe([''])
+        ->and(array_filter(array_column($cards, 'media_id')))->toHaveCount(6)
+        ->and(MediaAsset::query()->count())->toBe(6)
+        ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner)['status'])
+        ->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+});
+
+it('keeps the items of a grouping set when it is imported again', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $before = $set->items()->orderBy('sort_order')->pluck('id')->all();
+    $pictures = array_column(groupingCards($set), 'media_id');
+
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir, overrides: ['title' => 'Uy va yovvoyi hayvonlar']));
+    importOfficialDir($this);
+
+    expect($set->fresh()->items()->orderBy('sort_order')->pluck('id')->all())->toBe($before)
+        ->and(array_column(groupingCards($set->fresh()), 'media_id'))->toBe($pictures)
+        ->and(MediaAsset::query()->count())->toBe(6);
+});
+
+it('replaces one card picture of a grouping set and drops the old one', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $before = array_column(groupingCards($set), 'media_id');
+    $old = MediaAsset::query()->findOrFail($before[1]);
+
+    writeOfficialPicture($this->setsDir, 'dog', 251);
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    importOfficialDir($this);
+    $after = array_column(groupingCards($set->fresh()), 'media_id');
+
+    expect($after[1])->not->toBe($before[1])
+        ->and([$after[0], $after[2], $after[3], $after[4], $after[5]])
+        ->toBe([$before[0], $before[2], $before[3], $before[4], $before[5]])
+        ->and(MediaAsset::withTrashed()->whereKey($old->getKey())->exists())->toBeFalse();
+});
+
+it('takes a grouping set whose cards are text', function (): void {
+    $set = groupingSet($this->setsDir);
+    $set['questions'] = array_map(
+        fn (array $card, int $index): array => ['group' => $card['group'], 'text' => 'Karta '.($index + 1)],
+        $set['questions'],
+        array_keys($set['questions']),
+    );
+    writeOfficialSet($this->setsDir, $set);
+
+    importOfficialDir($this);
+
+    $cards = groupingCards(officialSetsFor($this->owner)->sole());
+
+    expect(array_unique(array_column($cards, 'content_type')))->toBe(['text'])
+        ->and(array_column($cards, 'prompt'))->toBe(['Karta 1', 'Karta 2', 'Karta 3', 'Karta 4', 'Karta 5', 'Karta 6'])
+        ->and(array_filter(array_column($cards, 'media_id')))->toBe([]);
+});
+
+it('refuses a wrongly shaped grouping set', function (Closure $break, string $error): void {
+    writeOfficialSet($this->setsDir, $break(groupingSet($this->setsDir)));
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and(implode("\n", $plan['errors']))->toContain($error);
+})->with([
+    'no groups' => [function (array $set): array {
+        unset($set['groups']);
+
+        return $set;
+    }, 'groups must be a list of 2 to 8 groups.'],
+    'one group' => [fn (array $set): array => [...$set, 'groups' => [$set['groups'][0]]], 'groups must be a list of 2 to 8 groups.'],
+    'a repeated group key' => [fn (array $set): array => [...$set, 'groups' => [$set['groups'][0], [...$set['groups'][1], 'key' => 'home']]], 'groups.1.key duplicates an earlier group.'],
+    'a group key that is not kebab-case' => [fn (array $set): array => [...$set, 'groups' => [[...$set['groups'][0], 'key' => 'Home Pets'], $set['groups'][1]]], 'groups.0.key must be kebab-case.'],
+    'a group name of its own colour' => [fn (array $set): array => [...$set, 'groups' => [[...$set['groups'][0], 'color' => 'turquoise'], $set['groups'][1]]], 'groups.0.color'],
+    'a card of no group' => [function (array $set): array {
+        $set['questions'][0]['group'] = 'sky';
+
+        return $set;
+    }, 'questions.0.group is not one of the group keys.'],
+    'a card with both a picture and a text' => [function (array $set): array {
+        $set['questions'][0]['text'] = 'Mushuk';
+
+        return $set;
+    }, 'questions.0 must carry either an image or a text.'],
+    'a card with neither' => [function (array $set): array {
+        unset($set['questions'][0]['image']);
+        $set['questions'] = array_values($set['questions']);
+
+        return $set;
+    }, 'questions.0 must carry either an image or a text.'],
+    'the same picture twice' => [function (array $set): array {
+        $set['questions'][1]['image'] = $set['questions'][0]['image'];
+
+        return $set;
+    }, 'questions.1 duplicates questions.0.'],
+    'a group of two cards' => [function (array $set): array {
+        $set['questions'][0]['group'] = 'wild';
+
+        return $set;
+    }, 'Group home needs at least 3 cards.'],
+    'a missing picture' => [function (array $set): array {
+        $set['questions'][0]['image'] = 'pictures/none.webp';
+
+        return $set;
+    }, 'questions.0.image file does not exist.'],
+]);
+
+it('imports every committed Uzbek grouping set and lets a guest play it', function (): void {
+    Storage::fake('local');
+    linkOfficialSubjects();
+    $files = glob(base_path('database/official-sets/uz/uz-grouping-*.json'));
+    $importer = app(OfficialSetImporter::class);
+
+    expect($files)->toHaveCount(13);
+
+    foreach ($files as $file) {
+        $document = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+        $set = $importer->apply($this->owner, $importer->plan($file, $this->owner));
+        $cards = groupingCards($set);
+        $name = basename($file);
+
+        $board = $this->get('/uz/games/grouping/'.$set->uuid)->assertOk()->viewData('grouping');
+
+        expect($set->visibility)->toBe('public', $name)
+            ->and($set->language)->toBe('uz', $name)
+            ->and(count($document['groups']))->toBeGreaterThanOrEqual(2, $name)
+            ->and(count($document['groups']))->toBeLessThanOrEqual(4, $name)
+            ->and($cards)->toHaveCount(count($document['questions']), $name)
+            ->and(array_column($cards, 'group_key'))->toBe(array_column($document['questions'], 'group'), $name)
+            ->and(array_unique(array_column($cards, 'content_type')))->toBe(['image'], $name)
+            ->and(array_unique(array_column($cards, 'caption')))->toBe([''], $name)
+            ->and(count(array_unique(array_column($cards, 'media_id'))))->toBe(count($cards), $name)
+            ->and(collect($board['groups'])->pluck('name')->all())->toBe(array_column($document['groups'], 'name'), $name)
+            ->and(collect($board['elements'])->every(fn (array $element): bool => ($element['type'] ?? '') === 'image' && ($element['image_url'] ?? '') !== ''))
+            ->toBeTrue($name)
+            ->and($importer->plan($file, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED, $name);
+
+        $this->get(collect($board['elements'])->first()['image_url'])->assertOk();
+    }
 });

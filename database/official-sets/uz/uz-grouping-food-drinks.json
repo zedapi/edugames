@@ -1,0 +1,75 @@
+{
+  "source": "uz-grouping-food-drinks",
+  "game_key": "grouping",
+  "title": "Taomlar va ichimliklar",
+  "description": "Rasmlarni ikki guruhga ajrating: taomlarni yeymiz, ichimliklarni ichamiz. Dasturxonni to'g'ri tuzing.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "taom",
+      "name": "Taomlar",
+      "color": "orange"
+    },
+    {
+      "key": "ichimlik",
+      "name": "Ichimliklar",
+      "color": "blue"
+    }
+  ],
+  "questions": [
+    {
+      "group": "taom",
+      "image": "pictures/bread.webp"
+    },
+    {
+      "group": "taom",
+      "image": "pictures/samsa.webp"
+    },
+    {
+      "group": "taom",
+      "image": "pictures/cheese.webp"
+    },
+    {
+      "group": "taom",
+      "image": "pictures/egg.webp"
+    },
+    {
+      "group": "taom",
+      "image": "pictures/rice.webp"
+    },
+    {
+      "group": "taom",
+      "image": "pictures/cake.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/water.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/milk.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/tea.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/juice.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/cocoa.webp"
+    },
+    {
+      "group": "ichimlik",
+      "image": "pictures/yogurt.webp"
+    }
+  ]
+}

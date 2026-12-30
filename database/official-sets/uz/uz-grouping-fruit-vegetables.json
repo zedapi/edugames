@@ -1,0 +1,83 @@
+{
+  "source": "uz-grouping-fruit-vegetables",
+  "game_key": "grouping",
+  "title": "Mevalar va sabzavotlar",
+  "description": "Dasturxondagi rasmlarni ikki guruhga ajrating: mevalar daraxtda pishadi, sabzavotlar polizda yetishtiriladi.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "meva",
+      "name": "Mevalar",
+      "color": "rose"
+    },
+    {
+      "key": "sabzavot",
+      "name": "Sabzavotlar",
+      "color": "lime"
+    }
+  ],
+  "questions": [
+    {
+      "group": "meva",
+      "image": "pictures/apple.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/banana.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/grapes.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/pear.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/peach.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/melon.webp"
+    },
+    {
+      "group": "meva",
+      "image": "pictures/pomegranate.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/carrot.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/tomato.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/potato.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/onion.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/cucumber.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/cabbage.webp"
+    },
+    {
+      "group": "sabzavot",
+      "image": "pictures/pepper.webp"
+    }
+  ]
+}

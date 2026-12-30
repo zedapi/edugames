@@ -1,0 +1,101 @@
+{
+  "source": "uz-grouping-shapes",
+  "game_key": "grouping",
+  "title": "Geometrik shakllar",
+  "description": "Har bir shaklni o'z guruhiga joylang: kvadrat, uchburchak, yulduz va to'rtburchak. Rangiga emas, shakliga qarang.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "kvadrat",
+      "name": "Kvadrat",
+      "color": "emerald"
+    },
+    {
+      "key": "uchburchak",
+      "name": "Uchburchak",
+      "color": "blue"
+    },
+    {
+      "key": "yulduz",
+      "name": "Yulduz",
+      "color": "amber"
+    },
+    {
+      "key": "tortburchak",
+      "name": "To‘rtburchak",
+      "color": "violet"
+    }
+  ],
+  "questions": [
+    {
+      "group": "kvadrat",
+      "image": "pictures/red-square.webp"
+    },
+    {
+      "group": "kvadrat",
+      "image": "pictures/blue-square.webp"
+    },
+    {
+      "group": "kvadrat",
+      "image": "pictures/green-square.webp"
+    },
+    {
+      "group": "kvadrat",
+      "image": "pictures/yellow-square.webp"
+    },
+    {
+      "group": "uchburchak",
+      "image": "pictures/red-triangle.webp"
+    },
+    {
+      "group": "uchburchak",
+      "image": "pictures/blue-triangle.webp"
+    },
+    {
+      "group": "uchburchak",
+      "image": "pictures/green-triangle.webp"
+    },
+    {
+      "group": "uchburchak",
+      "image": "pictures/yellow-triangle.webp"
+    },
+    {
+      "group": "yulduz",
+      "image": "pictures/red-star.webp"
+    },
+    {
+      "group": "yulduz",
+      "image": "pictures/blue-star.webp"
+    },
+    {
+      "group": "yulduz",
+      "image": "pictures/green-star.webp"
+    },
+    {
+      "group": "yulduz",
+      "image": "pictures/yellow-star.webp"
+    },
+    {
+      "group": "tortburchak",
+      "image": "pictures/red-rectangle.webp"
+    },
+    {
+      "group": "tortburchak",
+      "image": "pictures/blue-rectangle.webp"
+    },
+    {
+      "group": "tortburchak",
+      "image": "pictures/green-rectangle.webp"
+    },
+    {
+      "group": "tortburchak",
+      "image": "pictures/yellow-rectangle.webp"
+    }
+  ]
+}

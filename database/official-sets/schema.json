@@ -32,7 +32,8 @@
         "true_false",
         "match_pairs",
         "jeopardy",
-        "odd_one_out"
+        "odd_one_out",
+        "grouping"
       ]
     },
     "title": {
@@ -112,6 +113,44 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 120
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "name",
+          "color"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "color": {
+            "enum": [
+              "emerald",
+              "blue",
+              "violet",
+              "amber",
+              "rose",
+              "cyan",
+              "lime",
+              "orange"
+            ]
+          }
+        }
       }
     },
     "questions": {
@@ -212,6 +251,28 @@
             "maxItems": 30,
             "items": {
               "$ref": "#/$defs/jeopardy"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "game_key": {
+            "const": "grouping"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "groups"
+        ],
+        "properties": {
+          "questions": {
+            "minItems": 6,
+            "items": {
+              "$ref": "#/$defs/grouping_element"
             }
           }
         }
@@ -419,6 +480,55 @@
           "maxLength": 120
         },
         "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "$ref": "#/$defs/note"
+        }
+      }
+    },
+    "grouping_element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "image"
+          ],
+          "not": {
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "required": [
+            "text"
+          ],
+          "not": {
+            "required": [
+              "image"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "group": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^pictures/[a-z0-9]+(-[a-z0-9]+)*\\.webp$",
+          "maxLength": 120
+        },
+        "text": {
           "type": "string",
           "minLength": 1,
           "maxLength": 60
