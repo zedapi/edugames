@@ -1,5 +1,5 @@
 import { renderRich } from '../lib/render-rich.js';
-import { cardPicture } from './deck.js';
+import { shownPicture } from './deck.js';
 
 export const make = (tag, name, text = '') => {
     const node = document.createElement(tag);
@@ -21,7 +21,7 @@ function listPart(game, side, head, belongs, team = null) {
         const text = make('span', '');
         const kind = { right: 'ok', back: 'bad', checking: 'wait' }[where];
 
-        if (item.type === 'image' && ! item.lost) row.append(cardPicture(item, { small: true }));
+        row.append(...shownPicture(item, { small: true }));
         renderRich(text, item.name, { displayAuto: true });
         row.append(text);
 
@@ -80,7 +80,7 @@ export function printSheet(game) {
             const row = make('li', '');
             const text = make('span', '');
 
-            if (item.type === 'image' && ! item.lost) row.append(cardPicture(item, { small: true }));
+            row.append(...shownPicture(item, { small: true }));
             renderRich(text, String(item.name), { displayAuto: true });
             row.append(text);
 

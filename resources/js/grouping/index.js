@@ -8,7 +8,7 @@ import { bindFullscreenSwitch, createSettingsCard, setSwitch } from '../lib/sett
 import { calm, createBoard } from './board.js';
 import { createCheckQueue } from './check-queue.js';
 import { BOARD, CHECK, ROUND } from './constants.js';
-import { cardPicture } from './deck.js';
+import { shownPicture } from './deck.js';
 import { closeDialog, dress, openDialog, storedRules } from './dialogs.js';
 import { fitsTeams, planBoard } from './layout.js';
 import { groupsOf, make, printSheet } from './lists.js';
@@ -423,7 +423,7 @@ export class GroupingGame {
 
     place(team, index, at) {
         const side = this.round.sides[team];
-        const move = side.place(String(this.groups[index].key), at, { soft: this.elements.get(side.held ?? side.deck[0]).lost });
+        const move = side.place(String(this.groups[index].key), at, { soft: this.boards[team].lost(side.held ?? side.deck[0]) });
 
         this.placedAt[team] = at;
         this.boards[team].send(move, index);
@@ -818,7 +818,7 @@ export class GroupingGame {
         const body = document.querySelector('[data-gg-read]');
         const text = make('p', '');
 
-        body.replaceChildren(...(item.type === 'image' && ! item.lost ? [cardPicture(item, { sizes: '560px' })] : []), text);
+        body.replaceChildren(...shownPicture(item, { sizes: '560px' }), text);
         renderRich(text, item.text, { displayAuto: true });
         this.show('read');
     }
