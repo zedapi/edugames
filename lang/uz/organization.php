@@ -180,6 +180,7 @@ return [
             'members' => "O'qituvchilarni taklif qilish va o'rinlarni boshqarish",
             'usage' => "Har bir o'qituvchi foydalanishini kuzatish va yuklab olish",
             'invoices' => "Hisob-fakturalar va to'lov hujjatlari",
+            'receipts' => "To'lov cheklari",
         ],
     ],
 

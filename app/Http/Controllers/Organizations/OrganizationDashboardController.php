@@ -12,6 +12,7 @@ use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PublicPricingCatalogService;
+use App\Services\Organizations\OrganizationInvoiceAvailability;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationUsageService;
@@ -118,7 +119,7 @@ class OrganizationDashboardController extends Controller
         ]);
     }
 
-    public function billing(Request $request, CheckoutService $checkout, PublicPricingCatalogService $catalog): View
+    public function billing(Request $request, CheckoutService $checkout, PublicPricingCatalogService $catalog, OrganizationInvoiceAvailability $invoiceAvailability): View
     {
         $organization = $this->schools->authorize($this->schools->forPage($request));
         $member = $organization->members()->where('user_id', $request->user()?->getKey())->firstOrFail();
@@ -129,6 +130,10 @@ class OrganizationDashboardController extends Controller
         $minNextSeats = max(1, (int) $plan?->seat_min, $numbers['used']);
         $providerOptions = $checkout->licenceProviderOptions();
         $offered = $catalog->teamPlan();
+        $invoices = $organization->invoices()
+            ->orderByDesc('id')
+            ->paginate(self::INVOICES_PER_PAGE)
+            ->withQueryString();
 
         return view('pages.dashboard.organization.billing', [
             'title' => __('organization.console.billing.title'),
@@ -139,10 +144,8 @@ class OrganizationDashboardController extends Controller
             'canManage' => true,
             'seatSummary' => $this->seatSummary($licence),
             'renewalAwaitsReview' => $this->renewalAwaitsReview($organization, $licence),
-            'invoices' => $organization->invoices()
-                ->orderByDesc('id')
-                ->paginate(self::INVOICES_PER_PAGE)
-                ->withQueryString(),
+            'invoices' => $invoices,
+            'showInvoices' => $invoiceAvailability->isOpen() || $invoices->total() > 0,
             // No plan is no headroom, never the global maximum.
             'maxSeats' => $maxSeats,
             // What may still be bought, not the band ceiling: `addSeatsQuote()` refuses

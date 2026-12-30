@@ -16,6 +16,7 @@ use App\Models\Plan;
 use App\Models\PlanPriceCampaign;
 use App\Models\PlanProviderPrice;
 use App\Models\Subscription;
+use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Billing\Refunds\RefundGatewayResult;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -328,8 +329,8 @@ class BillingInvariantMonitor
                 ->count(),
             // A captured team payment that gave nothing and waits for our staff: its row is
             // held, or it has no row at all: the licence never started, the row could not be
-            // written, the money came by bank without an order, or a release without rows
-            // took it. Nothing but their decision takes it off.
+            // written, the money came by bank and nothing says it was applied, or a release
+            // without rows took it. Nothing but their decision takes it off.
             'organization_paid_without_active_licence' => Payment::query()
                 ->where('status', 'paid')
                 ->whereNotNull('organization_subscription_id')
@@ -345,7 +346,8 @@ class BillingInvariantMonitor
                         ->whereNot(fn (Builder $before) => $before
                             ->whereNotNull('payments.note')
                             ->where('payments.note', 'like', Payment::LICENCE_GRANT_NOTE_PREFIX.'%')
-                            ->whereDoesntHave('organizationSubscription.entries')))
+                            ->whereDoesntHave('organizationSubscription.entries'))
+                        ->whereNot(fn (Builder $applied) => $this->appliedBeforeRows($applied)))
                     ->orWhere(fn (Builder $sold) => $sold->paidAfterFirstRow())
                     ->orWhereHas('intent', fn ($query) => $query
                         ->where('status', 'paid')
@@ -408,6 +410,33 @@ class BillingInvariantMonitor
                 })
                 ->count(),
         ];
+    }
+
+    /**
+     * A bank transfer an earlier release applied. It wrote `invoice.paid` in one transaction
+     * with the licence, and beside it the reason when the licence could not take the money.
+     *
+     * @param  Builder<Payment>  $transfer
+     * @return Builder<Payment>
+     */
+    private function appliedBeforeRows(Builder $transfer): Builder
+    {
+        $said = fn (string $action): \Closure => fn ($audit) => $audit
+            ->selectRaw('1')
+            ->from('organization_audit_logs')
+            ->whereColumn('organization_audit_logs.organization_id', 'organization_invoices.organization_id')
+            ->where('organization_audit_logs.action', $action)
+            ->whereColumn('organization_audit_logs.context->invoice_id', 'organization_invoices.id');
+
+        return $transfer
+            ->where('payments.note', 'like', OrganizationInvoiceService::PAYMENT_NOTE_PREFIX.'%')
+            ->whereExists(fn ($invoice) => $invoice
+                ->selectRaw('1')
+                ->from('organization_invoices')
+                ->whereColumn('organization_invoices.organization_subscription_id', 'payments.organization_subscription_id')
+                ->whereRaw('organization_invoices.number = SUBSTR(payments.note, ?)', [strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX) + 1])
+                ->whereExists($said('invoice.paid'))
+                ->whereNotExists($said('invoice.licence_activation_deferred')));
     }
 
     public function violations(int $staleMinutes = 30): array

@@ -180,6 +180,7 @@ return [
             'members' => 'Teacher invitations and seat management',
             'usage' => 'Per-teacher usage tracking and download',
             'invoices' => 'Invoices and payment documents',
+            'receipts' => 'Payment receipts',
         ],
     ],
 

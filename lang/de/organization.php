@@ -180,6 +180,7 @@ return [
             'members' => 'Lehrkräfte einladen und Plätze verwalten',
             'usage' => 'Nutzung je Lehrkraft verfolgen und herunterladen',
             'invoices' => 'Rechnungen und Zahlungsbelege',
+            'receipts' => 'Zahlungsbelege',
         ],
     ],
 

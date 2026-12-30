@@ -94,7 +94,7 @@ class TeamCheckoutController extends Controller
 
         $quote = $this->quotes->quote($plan, $seats, $channel);
 
-        $refusal = $this->licences->purchaseRefusal($existing?->latestLicence(), null, (int) $plan->duration_months);
+        $refusal = $this->licences->purchaseRefusal($existing?->latestLicence(), null, (int) $plan->duration_months, $existing);
 
         return view('pages.billing.team-checkout', [
             'title' => __('organization.checkout.title'),
@@ -287,6 +287,7 @@ class TeamCheckoutController extends Controller
             $school?->latestLicence(),
             $seats,
             (int) $plan->duration_months,
+            $school,
         );
 
         if ($refusal !== null) {

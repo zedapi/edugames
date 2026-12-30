@@ -144,6 +144,7 @@
                     </div>
             @endif
 
+            @if ($showInvoices)
             <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('organization.console.billing.invoices') }}</h2>
 
             @if ($invoices->isEmpty())
@@ -205,6 +206,7 @@
                         {{ $invoices->links() }}
                     </div>
                 @endif
+            @endif
             @endif
         </x-organization.console>
     </div>

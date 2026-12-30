@@ -180,6 +180,7 @@ return [
             'members' => 'Invitación de docentes y gestión de plazas',
             'usage' => 'Seguimiento y descarga del uso por docente',
             'invoices' => 'Facturas y documentos de pago',
+            'receipts' => 'Recibos de pago',
         ],
     ],
 
