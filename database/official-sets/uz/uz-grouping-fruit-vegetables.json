@@ -2,7 +2,7 @@
   "source": "uz-grouping-fruit-vegetables",
   "game_key": "grouping",
   "title": "Mevalar va sabzavotlar",
-  "description": "Dasturxondagi rasmlarni ikki guruhga ajrating: mevalar daraxtda pishadi, sabzavotlar polizda yetishtiriladi.",
+  "description": "Dasturxondagi rasmlarni ikki guruhga ajrating: qaysi biri meva, qaysi biri sabzavot? Har bir rasmni o'z guruhiga tashlang.",
   "language": "uz",
   "subject_code": "tabiiy_fanlar",
   "grades": [
@@ -45,7 +45,7 @@
     },
     {
       "group": "meva",
-      "image": "pictures/melon.webp"
+      "image": "pictures/apricot.webp"
     },
     {
       "group": "meva",

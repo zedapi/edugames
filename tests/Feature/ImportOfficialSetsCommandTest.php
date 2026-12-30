@@ -2787,3 +2787,18 @@ it('imports every committed Uzbek grouping set and lets a guest play it', functi
         $this->get(collect($board['elements'])->first()['image_url'])->assertOk();
     }
 });
+
+it('leaves the background a grouping set was given alone when the set is imported again', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $set->forceFill(['config' => [...(array) $set->config, 'ground' => 'forest']])->save();
+
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir, overrides: ['title' => 'Uy va yovvoyi hayvonlar']));
+    importOfficialDir($this);
+
+    expect(data_get($set->fresh()->config, 'ground'))->toBe('forest')
+        ->and($set->fresh()->title)->toBe('Uy va yovvoyi hayvonlar');
+});

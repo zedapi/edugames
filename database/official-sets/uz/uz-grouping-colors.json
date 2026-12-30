@@ -1,7 +1,7 @@
 {
   "source": "uz-grouping-colors",
   "game_key": "grouping",
-  "title": "Ranglar bo‘yicha ajratamiz",
+  "title": "Ranglar bo'yicha ajratamiz",
   "description": "Shakllarni rangiga qarab ajrating: qizil, ko'k, yashil va sariq. Shakli har xil bo'lsa ham, rangi bir xil.",
   "language": "uz",
   "subject_code": "matematika",
@@ -17,7 +17,7 @@
     },
     {
       "key": "kok",
-      "name": "Ko‘k",
+      "name": "Ko'k",
       "color": "blue"
     },
     {

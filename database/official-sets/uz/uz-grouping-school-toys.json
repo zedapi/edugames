@@ -1,7 +1,7 @@
 {
   "source": "uz-grouping-school-toys",
   "game_key": "grouping",
-  "title": "Maktab buyumlari va o‘yinchoqlar",
+  "title": "Maktab buyumlari va o'yinchoqlar",
   "description": "Qaysi buyum darsda kerak, qaysi biri o'ynash uchun? Rasmlarni maktab buyumlari va o'yinchoqlar guruhiga joylang.",
   "language": "uz",
   "subject_code": "tabiiy_fanlar",
@@ -18,7 +18,7 @@
     },
     {
       "key": "oyinchoq",
-      "name": "O‘yinchoqlar",
+      "name": "O'yinchoqlar",
       "color": "rose"
     }
   ],

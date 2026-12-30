@@ -108,6 +108,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - A picture card is planned as the relative path of its picture and becomes an image card when the upload is attached, so the plan writes nothing and the builder rules still see a complete payload.
 - Pictures are shared the same way odd-one-out option pictures are: one upload per drawing per owner, recorded in `config.official_pictures`.
 - A re-import keeps the group rows and the card rows on the items they already own, so a room in progress keeps its board.
+- A set file names no background, so the background a set is given in the builder survives every re-import.
 
 ## Content rules (summary of the brief)
 
