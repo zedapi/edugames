@@ -22,7 +22,7 @@ const sizesFor = (length) => {
     return length > 26 ? [17, 28] : [20, 44];
 };
 
-export function cardPicture(element, { small = false, sizes = '' } = {}) {
+function cardPicture(element, { small = false, sizes = '' } = {}) {
     const image = make('img', small ? 'gg-chip__pic' : 'gg-card__pic');
 
     image.alt = String(element.text || element.name);
@@ -39,9 +39,25 @@ export function cardPicture(element, { small = false, sizes = '' } = {}) {
     return image;
 }
 
+export function shownPicture(element, options, onFail = () => {}) {
+    if (element.type !== 'image' || element.lost) return [];
+
+    const image = cardPicture(element, options);
+
+    image.addEventListener('error', () => {
+        image.remove();
+        onFail();
+    }, { once: true });
+
+    return [image];
+}
+
 export function createDeck({ pile, element, labels, icon, drag, onRead }) {
     let nodes = new Map();
     let size = null;
+    const marks = new Map();
+    const isLost = (id) => marks.get(id) ?? element(id).lost;
+    const isPresent = (node, id) => [undefined, node].includes(nodes.get(id));
 
     const readAll = (id) => {
         const button = make('button', 'gg-card__more');
@@ -95,7 +111,6 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
         const lost = make('span', 'gg-card__lost');
         const word = make('span', '');
 
-        item.lost = true;
         word.textContent = labels.image_unavailable;
         lost.append(icon('image'), word);
 
@@ -105,7 +120,6 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
             again.type = 'button';
             again.textContent = labels.load_again;
             again.addEventListener('click', () => {
-                item.lost = false;
                 lost.replaceWith(picture(node, id));
                 node.parentNode?.closest('.gg-board')?.focus({ preventScroll: true });
                 fit(node, id);
@@ -122,8 +136,14 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
         const image = cardPicture(element(id), { sizes: `${size.width}px` });
 
         image.addEventListener('error', () => {
-            if (node.contains(image)) lose(node, id);
+            if (! node.contains(image)) return;
+
+            if (isPresent(node, id)) marks.set(id, true);
+            lose(node, id);
         }, { once: true });
+        image.addEventListener('load', () => {
+            if (isPresent(node, id)) marks.set(id, false);
+        });
         image.decode?.().catch(() => {});
 
         return image;
@@ -154,7 +174,7 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
         }
 
         if (item.type === 'image') {
-            if (item.image_url && ! item.lost) node.prepend(picture(node, id));
+            if (! isLost(id)) node.prepend(picture(node, id));
             else lose(node, id);
         }
 
@@ -165,6 +185,7 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
 
     return {
         node: (id) => nodes.get(id) ?? null,
+        lost: isLost,
 
         resize(card) {
             size = card;

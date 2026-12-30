@@ -1172,11 +1172,12 @@ class GameContentService
     }
 
     /**
+     * @param  \Illuminate\Support\Collection<int, ContentItem>|null  $items
      * @return array{groups: array<int, array<string, mixed>>, elements: array<int, array<string, mixed>>}
      */
-    public function groupingData(ContentSet $set, ?string $locale = null, bool $editor = false): array
+    public function groupingData(ContentSet $set, ?string $locale = null, bool $editor = false, ?\Illuminate\Support\Collection $items = null): array
     {
-        $items = $set->items()->with('media')->orderBy('sort_order')->get();
+        $items ??= $set->items()->with('media')->orderBy('sort_order')->get();
         $groups = [];
         $elements = [];
 

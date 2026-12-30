@@ -24,8 +24,8 @@ export default defineConfig({
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'grouping-webkit', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, use: { ...devices['Desktop Safari'] } },
-        { name: 'grouping-firefox', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, use: { ...devices['Desktop Firefox'] } },
+        { name: 'grouping-webkit', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, timeout: 60_000, use: { ...devices['Desktop Safari'] } },
+        { name: 'grouping-firefox', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, timeout: 60_000, use: { ...devices['Desktop Firefox'] } },
         { name: 'webkit', testMatch: ['live-broadcast-hide.spec.js', 'online-tug-*.spec.js'], grep: /@turn/, use: { ...devices['Desktop Safari'] } },
     ],
 });

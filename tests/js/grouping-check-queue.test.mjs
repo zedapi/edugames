@@ -24,7 +24,7 @@ const bench = () => {
         now: () => time,
         wall: () => 1000000 + time,
         later: (run, ms) => {
-            const timer = { run, at: time + ms };
+            const timer = { run, at: time + ms, limit: ms === CHECK.timeoutMs };
 
             timers.push(timer);
 
@@ -38,6 +38,7 @@ const bench = () => {
 
     return {
         queue, sent, verdicts, stops, states,
+        waking: () => timers.filter(({ at, limit }) => ! limit && Number.isFinite(at)).length,
         async pass(ms) {
             const until = time + ms;
 
@@ -157,6 +158,78 @@ describe('the queue of checks', () => {
         }
     });
 
+    it('retries both refusals when a parallel success arrives between them', async () => {
+        for (const [header, wait] of [[null, 2300], ['7', 6990]]) {
+            const { queue, sent, add, pass, verdicts } = bench();
+
+            for (const seq of [1, 2, 3]) await add(seq);
+            sent[0].answer(429, null, header);
+            await flush();
+            await pass(5);
+            sent[1].answer(200, right());
+            await flush();
+            await pass(5);
+            sent[2].answer(429, null);
+            await flush();
+
+            assert.equal(queue.state.resting, true);
+            await pass(wait - 1);
+            assert.equal(sent.length, 3);
+            await pass(1);
+            assert.deepEqual(sent.slice(3).map(({ job }) => job.seq), [1, 3]);
+            sent.slice(3).forEach((request) => request.answer(200, right()));
+            await flush();
+            assert.equal(queue.state.open, 0);
+            assert.equal(verdicts.length, 3);
+            queue.clear();
+            await add(4);
+            assert.equal(sent.length, 6);
+        }
+    });
+
+    it('goes on when a request sent before three refusals is refused after "Try again"', async () => {
+        const { queue, sent, add, pass, verdicts } = bench();
+
+        await add(1);
+        await add(2);
+
+        for (const wait of [2300, 4300, 0]) {
+            sent.findLast(({ job }) => job.seq === 1).answer(429, null);
+            await flush();
+            await pass(wait);
+        }
+
+        assert.equal(queue.state.halted, true);
+        queue.retry();
+        await flush();
+        assert.equal(queue.state.halted, false);
+        assert.equal(sent.length, 4);
+        sent[1].answer(429, null);
+        await flush();
+        assert.equal(queue.state.resting, true);
+        await pass(8299);
+        assert.equal(sent.length, 4);
+        await pass(1);
+        assert.deepEqual(sent.slice(4).map(({ job }) => job.seq).sort(), [1, 2]);
+        sent.slice(4).forEach((request) => request.answer(200, right()));
+        await flush();
+        assert.equal(queue.state.open, 0);
+        assert.equal(verdicts.length, 2);
+    });
+
+    it('keeps saying "busy" after a success in the rest', async () => {
+        const { queue, sent, add, pass } = bench();
+
+        for (const seq of [1, 2]) await add(seq);
+        sent[0].answer(429, null);
+        await flush();
+        sent[1].answer(200, right());
+        await flush();
+        assert.deepEqual([queue.state.resting, queue.state.refused], [true, true]);
+        await pass(2300);
+        assert.deepEqual([queue.state.resting, queue.state.refused], [false, false]);
+    });
+
     it('is not shortened by a later refusal that asks for less', async () => {
         const { queue, sent, add, pass } = bench();
 
@@ -255,6 +328,126 @@ describe('the queue of checks', () => {
     });
 });
 
+const dice = (seed) => {
+    let state = seed;
+
+    return () => {
+        state = (state + 0x6D2B79F5) | 0;
+
+        let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+
+        mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+
+        return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+};
+
+const playQueue = async (seed) => {
+    const random = dice(seed);
+    const pick = (items) => items[Math.floor(random() * items.length)];
+    const { queue, sent, add, pass, verdicts, waking } = bench();
+    const settled = new Set();
+    const silent = new Set();
+    const onWay = () => sent.filter((request) => ! settled.has(request) && ! request.signal.aborted);
+    const answers = {
+        right: (request) => request.answer(200, right(random() < 0.5)),
+        refused: (request) => request.answer(429, null),
+        rested: (request) => request.answer(429, null, String(1 + Math.floor(random() * 12))),
+        failed: (request) => request.answer(500, null),
+        broken: (request) => request.answer(200, pick([null, {}, { data: { correct: 'yes' } }])),
+    };
+    const steps = [];
+    let left = 3 + Math.floor(random() * 10);
+    let wanted = [];
+    let seq = 0;
+
+    const check = () => {
+        if (queue.state.open === 0) return;
+
+        assert.ok(onWay().length > 0 || waking() > 0 || queue.state.halted, `seed ${seed} stands still: ${steps.join(', ')}`);
+    };
+    const put = async () => {
+        left -= 1;
+        seq += 1;
+        wanted.push(seq);
+        steps.push(`add ${seq}`);
+        await add(seq, random() < 0.5 ? 0 : 1);
+    };
+    const answer = async (request, kind) => {
+        settled.add(request);
+        steps.push(`${kind} ${request.job.seq}`);
+        answers[kind](request);
+        await flush();
+    };
+
+    for (let step = 0; step < 60; step += 1) {
+        const open = onWay().filter((request) => ! silent.has(request));
+        const chance = random();
+
+        if (left > 0 && chance < 0.35) {
+            await put();
+        } else if (open.length && chance < 0.8) {
+            const request = pick(open);
+            const kind = pick([...Object.keys(answers), 'silent']);
+
+            if (kind === 'silent') {
+                silent.add(request);
+                steps.push(`silent ${request.job.seq}`);
+            } else {
+                await answer(request, kind);
+            }
+        } else if (queue.state.halted && chance < 0.9) {
+            steps.push('retry');
+            queue.retry();
+            await flush();
+        } else if (chance > 0.98) {
+            steps.push('clear');
+            queue.clear();
+            wanted = [];
+            left = Math.max(left, 1);
+            check();
+            await put();
+        } else {
+            const ms = pick([1, 400, 1000, 2300, 6000, CHECK.timeoutMs]);
+
+            steps.push(`pass ${ms}`);
+            await pass(ms);
+        }
+
+        check();
+    }
+
+    while (left > 0) await put();
+
+    for (let turn = 0; turn < 40 && queue.state.open > 0; turn += 1) {
+        for (const request of onWay()) await answer(request, 'right');
+        if (queue.state.halted) queue.retry();
+        await flush();
+        check();
+        await pass(CHECK.timeoutMs);
+    }
+
+    const graded = verdicts.map(([, number]) => number);
+
+    assert.equal(queue.state.open, 0, `seed ${seed} never ends: ${steps.join(', ')}`);
+    assert.equal(new Set(graded).size, graded.length, `seed ${seed} grades a card twice`);
+    assert.deepEqual(wanted.filter((number) => ! graded.includes(number)), [], `seed ${seed} loses a card`);
+
+    return steps;
+};
+
+describe('any answers at any moment', () => {
+    it('never leave the queue standing still, and every card is graded once', async () => {
+        const seen = new Set();
+
+        for (let seed = 1; seed <= 500; seed += 1) {
+            (await playQueue(seed)).forEach((step) => seen.add(step.split(' ')[0]));
+        }
+
+        assert.deepEqual([...seen].sort(), ['add', 'broken', 'clear', 'failed', 'pass', 'refused', 'rested', 'retry', 'right', 'silent']);
+    });
+});
+
 describe('reading an answer', () => {
     const single = {};
     const batch = { ids: [1, 2] };
@@ -270,6 +463,7 @@ describe('reading an answer', () => {
 
     it('takes a batch only with exactly the cards that were sent', () => {
         assert.deepEqual([...readAnswer({ status: 200, body: list([2, false], [1, true]) }, batch).verdict], [[2, false], [1, true]]);
+        [[1], '1', '1e0', 1.5, null, -1, true].forEach((id) => assert.equal(readAnswer({ status: 200, body: list([id, true], [2, true]) }, batch).kind, 'again', JSON.stringify(id)));
         [list([1, true]), list([1, true], [3, true]), list([1, true], [1, true]), list([1, true], [2, 'yes']), list([1, true], [2, true], [3, true]), right()]
             .forEach((body) => assert.equal(readAnswer({ status: 200, body }, batch).kind, 'again'));
     });

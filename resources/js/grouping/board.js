@@ -1,7 +1,7 @@
 import { renderRich } from '../lib/render-rich.js';
 import { ChipShelf } from './chips.js';
 import { CHIP_GAP, DRAG, ROUND, TONES } from './constants.js';
-import { cardPicture, createDeck } from './deck.js';
+import { createDeck, shownPicture } from './deck.js';
 import { createDrag } from './drag.js';
 import { planCard } from './layout.js';
 import { createSeat } from './seat.js';
@@ -227,15 +227,10 @@ export function createBoard({ team, teams, groups, language, element, labels, ic
 
         chip.dataset.id = String(id);
 
-        if (item.type === 'image' && item.image_url && ! item.lost) {
-            const picture = cardPicture(item, { small: true });
-
-            picture.addEventListener('error', () => {
-                picture.remove();
-                if (! item.text) chip.append(make('span', '', item.name));
-            }, { once: true });
-            chip.append(picture);
-        }
+        chip.append(...shownPicture(item, { small: true }, () => {
+            if (! item.text) chip.append(make('span', '', item.name));
+            settle(chip);
+        }));
 
         if (item.text || ! chip.firstChild) {
             const text = make('span', '');
@@ -322,6 +317,7 @@ export function createBoard({ team, teams, groups, language, element, labels, ic
 
     const board = {
         host, tools, later, undo, seat, drag, trays,
+        lost: deck.lost,
 
         apply(plan, order) {
             const card = planCard(plan.deck, hooks.longest);

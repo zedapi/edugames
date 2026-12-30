@@ -135,9 +135,10 @@ final class GameProjectionService
         }
 
         $day = $native ? null : $this->statementDay($set, $session);
-        $state = $this->groupingState($set, day: $day);
-        $payload = $native
-            ? $this->games->groupingData($set, $locale)
+        $items = $native ? $set->items()->with('media')->orderBy('sort_order')->get() : null;
+        $state = $items !== null ? GroupingState::stored($items) : $this->groupingState($set, day: $day);
+        $payload = $items !== null
+            ? $this->games->groupingData($set, $locale, items: $items)
             : $this->projectors->grouping(
                 $this->playable($set, GameContentService::GAME_GROUPING, $locale),
                 $this->statementSeed($set, null, $day),

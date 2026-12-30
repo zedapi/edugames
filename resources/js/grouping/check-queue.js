@@ -6,8 +6,8 @@ const readResults = (results, ids) => {
     const verdicts = new Map();
 
     for (const result of results) {
-        if (typeof result?.correct !== 'boolean') return null;
-        verdicts.set(Number(result.element_id), result.correct);
+        if (typeof result?.correct !== 'boolean' || ! Number.isSafeInteger(result.element_id) || result.element_id < 1) return null;
+        verdicts.set(result.element_id, result.correct);
     }
 
     return ids.every((id) => verdicts.has(Number(id))) && verdicts.size === ids.length ? verdicts : null;
@@ -90,7 +90,7 @@ export function createCheckQueue({
         failed: jobs.some((job) => job.tries > 0),
         resting: ! halted && jobs.length > 0 && now() < restUntil,
         halted: halted || jobs.some((job) => job.readyAt === Infinity),
-        refused: refusals > 0,
+        refused: refusals > 0 || now() < restUntil,
         waiting: new Set(jobs.filter((job) => job.tries > 0 || restUntil > now()).map((job) => `${job.team}:${job.seq}`)),
     });
 
@@ -108,7 +108,7 @@ export function createCheckQueue({
             const at = now();
             const asked = restFor(answer.retryAfter, wall());
 
-            if (at >= restUntil) refusals += 1;
+            if (at >= restUntil || refusals === 0) refusals += 1;
 
             restUntil = Math.max(restUntil, at + (asked === null
                 ? CHECK.rests[Math.min(refusals, CHECK.rests.length) - 1] + random() * CHECK.jitterMs
