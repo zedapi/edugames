@@ -21,7 +21,7 @@ return [
         'ground_player' => 'Spieler wählt',
         'no_picture' => 'Ohne Bild',
         'done' => 'Fertig',
-        'same_cards' => 'Gleiche Karte in zwei Gruppen',
+        'same_cards' => 'Die Elemente :numbers sind gleich, stehen aber in verschiedenen Gruppen',
     ],
     'pictures' => [
         'tabs' => [

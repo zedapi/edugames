@@ -67,7 +67,7 @@ it('renders the error anchors in the page order the builder ranks its errors by'
 })->with([
     'question set' => ['tug_of_war', ['title', 'description', 'grade', 'cover', 'language', 'subject', 'visibility', 'questions', 'legacy']],
     'match pairs' => ['match_pairs', ['title', 'description', 'grade', 'cover', 'language', 'subject', 'visibility', 'pairs']],
-    'grouping' => ['grouping', ['title', 'description', 'grade', 'cover', 'language', 'subject', 'visibility', 'groups', 'elements']],
+    'grouping' => ['grouping', ['title', 'description', 'grade', 'cover', 'language', 'subject', 'visibility', 'ground', 'groups', 'elements']],
     'tickets' => ['tickets', ['title', 'description', 'grade', 'cover', 'language', 'subject', 'visibility', 'tickets']],
 ]);
 

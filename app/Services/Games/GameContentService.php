@@ -14,6 +14,8 @@ use App\Services\Games\Support\ContentHasher;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
+use App\Support\GameBackground;
+use App\Support\GroupPicture;
 use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
@@ -125,6 +127,7 @@ class GameContentService
         [$subjectId, $configPatch] = $this->resolveSubjectSelection($data);
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
+        $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
         $set = DB::transaction(function () use ($owner, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $gameKey = $this->normalizeGameKey($data['game_key'] ?? null);
@@ -229,6 +232,7 @@ class GameContentService
         [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
+        $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
         $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $coverMedia = $this->resolveCoverMedia($owner, $set, $data);
@@ -1185,9 +1189,14 @@ class GameContentService
                     'key' => (string) ($payload['key'] ?? ''),
                     'name' => (string) $item->prompt,
                     'color' => (string) ($payload['color'] ?? 'emerald'),
-                    'background_url' => $this->questionImageVariantUrl($item->media, 'medium', $set, $locale) ?? '',
-                    'background_srcset' => $this->questionImageSrcset($item->media) ?? '',
+                    'background_url' => $item->media instanceof MediaAsset
+                        ? $this->questionImageVariantUrl($item->media, 'medium', $set, $locale) ?? ''
+                        : GroupPicture::url($payload['picture'] ?? null),
+                    'background_srcset' => $item->media instanceof MediaAsset
+                        ? $this->questionImageSrcset($item->media) ?? ''
+                        : GroupPicture::srcset($payload['picture'] ?? null),
                     ...($editor ? [
+                        'picture' => $item->media instanceof MediaAsset ? '' : (string) GroupPicture::resolve($payload['picture'] ?? null),
                         'existing_background_uuid' => $item->media instanceof MediaAsset ? (string) $item->media->uuid : null,
                         'background_name' => $item->media instanceof MediaAsset ? (string) $item->media->original_name : '',
                     ] : []),
@@ -1682,7 +1691,11 @@ class GameContentService
                 'answer_payload' => array_filter([
                     'key' => trim((string) ($group['key'] ?? '')),
                     'color' => trim((string) ($group['color'] ?? 'emerald')),
-                    'picture' => data_get($existingItem?->answer_payload, 'picture'),
+                    'picture' => match (true) {
+                        $media !== null => null,
+                        array_key_exists('picture', $group) => GroupPicture::resolve($group['picture']),
+                        default => data_get($existingItem?->answer_payload, 'picture'),
+                    },
                 ], static fn (mixed $value): bool => $value !== null),
                 'sort_order' => $index,
             ])->save();
@@ -3359,6 +3372,18 @@ class GameContentService
             ->all();
 
         return $config;
+    }
+
+    private function mergeGroupingGround(string $gameKey, array $data, array $config): array
+    {
+        if ($gameKey !== self::GAME_GROUPING || ! array_key_exists('ground', $data)) {
+            return $config;
+        }
+
+        unset($config['ground']);
+        $ground = GameBackground::known($data['ground']);
+
+        return $ground === null ? $config : [...$config, 'ground' => $ground];
     }
 
     private function normalizeJeopardyCategoryName(string $value): string

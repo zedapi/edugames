@@ -15,6 +15,7 @@
               'surface' - dashboard-shell pages (layouts.app); the backdrop is
                           scoped to a `.game-bg-surface` container so it never
                           bleeds behind the sidebar, header or bottom nav.
+      $ground GameBackground::ofSet() of the set, or null: the output is then unchanged.
 --}}
 @php
     use App\Support\GameBackground;
@@ -24,6 +25,7 @@
     $bgIds = GameBackground::ids();
     $bgDefault = GameBackground::default();
     $bgScenes = GameBackground::scenes();
+    $bgSet = $ground ?? null;
 @endphp
 <style nonce="{{ $cspNonce }}">
     /* Full-bleed backdrop for standalone game pages. Both layers sit behind the
@@ -176,6 +178,47 @@
             stored = null;
         }
 
+@if ($bgSet)
+        config.set = @json($bgSet, \App\Support\Json::SCRIPT);
+
+        config.set.kept = function () {
+            try {
+                var kept = JSON.parse(localStorage.getItem('edugames:game:background:sets'));
+
+                return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {};
+            } catch (error) {
+                return {};
+            }
+        };
+
+        config.set.keep = function (value) {
+            var kept = config.set.kept();
+
+            config.set.choice = value;
+            delete kept[config.set.id];
+
+            if (value) {
+                kept[config.set.id] = value;
+            }
+
+            Object.keys(kept).slice(0, -50).forEach(function (id) {
+                delete kept[id];
+            });
+
+            try {
+                localStorage.setItem('edugames:game:background:sets', JSON.stringify(kept));
+            } catch (error) {}
+        };
+
+        config.set.choice = config.set.kept()[config.set.id];
+
+        if (config.set.choice !== 'mix' && !known(config.set.choice)) {
+            config.set.choice = null;
+        }
+
+        stored = config.set.choice || config.set.ground;
+
+@endif
         try {
             contrast = window.matchMedia('(prefers-contrast: more)');
         } catch (error) {
