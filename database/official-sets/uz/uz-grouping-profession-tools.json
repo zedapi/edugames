@@ -1,0 +1,81 @@
+{
+  "source": "uz-grouping-profession-tools",
+  "cover": "covers/uz-grouping-profession-tools.webp",
+  "game_key": "grouping",
+  "title": "Kasb asboblari",
+  "description": "Har bir asbob kimga kerak? Shifokor, quruvchi va oshpaz asboblarini ajrating.",
+  "language": "uz",
+  "subject_code": "tarbiya",
+  "grades": [
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "doctor",
+      "name": "Shifokor",
+      "color": "rose"
+    },
+    {
+      "key": "builder",
+      "name": "Quruvchi",
+      "color": "orange"
+    },
+    {
+      "key": "cook",
+      "name": "Oshpaz",
+      "color": "emerald"
+    }
+  ],
+  "questions": [
+    {
+      "group": "doctor",
+      "image": "pictures/stethoscope.webp"
+    },
+    {
+      "group": "doctor",
+      "image": "pictures/syringe.webp"
+    },
+    {
+      "group": "doctor",
+      "image": "pictures/thermometer.webp"
+    },
+    {
+      "group": "doctor",
+      "image": "pictures/pill-bottle.webp"
+    },
+    {
+      "group": "builder",
+      "image": "pictures/hammer.webp"
+    },
+    {
+      "group": "builder",
+      "image": "pictures/saw.webp"
+    },
+    {
+      "group": "builder",
+      "image": "pictures/trowel.webp"
+    },
+    {
+      "group": "builder",
+      "image": "pictures/hard-hat.webp"
+    },
+    {
+      "group": "cook",
+      "image": "pictures/chef-hat.webp"
+    },
+    {
+      "group": "cook",
+      "image": "pictures/ladle.webp"
+    },
+    {
+      "group": "cook",
+      "image": "pictures/whisk.webp"
+    },
+    {
+      "group": "cook",
+      "image": "pictures/frying-pan.webp"
+    }
+  ]
+}

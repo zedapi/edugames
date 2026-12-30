@@ -768,6 +768,7 @@ function linkOfficialSubjects(): void
         'rus_tili' => range(1, 11),
         'DE_LANG' => range(1, 11),
         'ES_LANG' => range(1, 11),
+        'tarbiya' => range(1, 11),
     ];
 
     foreach ($links as $code => $numbers) {
@@ -828,15 +829,24 @@ function groupingSetCardCounts(): array
     return [
         'uz-grouping-animal-worlds' => 16,
         'uz-grouping-animals-home-wild' => 12,
+        'uz-grouping-body-organs' => 12,
         'uz-grouping-clothes-shoes' => 11,
         'uz-grouping-colors' => 16,
         'uz-grouping-food-drinks' => 12,
         'uz-grouping-fruit-vegetables' => 14,
+        'uz-grouping-habitats' => 16,
         'uz-grouping-healthy-food' => 12,
         'uz-grouping-home-kitchen' => 12,
+        'uz-grouping-hygiene' => 12,
+        'uz-grouping-light-sound' => 12,
         'uz-grouping-living-made' => 12,
+        'uz-grouping-materials' => 12,
         'uz-grouping-music-sport' => 12,
+        'uz-grouping-national' => 12,
+        'uz-grouping-plant-groups' => 12,
+        'uz-grouping-profession-tools' => 12,
         'uz-grouping-school-toys' => 12,
+        'uz-grouping-seasons' => 16,
         'uz-grouping-shapes' => 16,
         'uz-grouping-transport-kinds' => 12,
     ];
@@ -901,7 +911,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 70],
+    'uz' => ['uz', 79],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -919,17 +929,17 @@ it('gives every language its previews from the one shared covers directory', fun
     'ru' => ['ru', 38],
     'de' => ['de', 38],
     'es' => ['es', 38],
-    'uz' => ['uz', 22],
+    'uz' => ['uz', 31],
 ]);
 
-it('ships exactly one valid shared cover file per declared cover, 68 in all', function (): void {
+it('ships exactly one valid shared cover file per declared cover, 77 in all', function (): void {
     $files = glob(base_path('database/official-sets/covers/*.webp'));
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(303)
-        ->and($declared->filter())->toHaveCount(177)
-        ->and($files)->toHaveCount(68)
+    expect($declared)->toHaveCount(312)
+        ->and($declared->filter())->toHaveCount(186)
+        ->and($files)->toHaveCount(77)
         ->and($declared->filter()->unique()->sort()->values()->all())
         ->toBe(collect($files)->map(fn (string $file): string => 'covers/'.basename($file))->sort()->values()->all());
 
@@ -2781,7 +2791,7 @@ it('imports every committed Uzbek grouping set and lets a guest play it', functi
     $files = glob(base_path('database/official-sets/uz/uz-grouping-*.json'));
     $importer = app(OfficialSetImporter::class);
 
-    expect($files)->toHaveCount(13);
+    expect($files)->toHaveCount(22);
 
     foreach ($files as $file) {
         $document = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
