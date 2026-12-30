@@ -18,6 +18,13 @@ const mediaFieldName = (base, value) => `${base}_${isLegacyMediaId(value) ? 'id'
 
 const mediaReference = (uuidValue, legacyValue = '') => text(uuidValue) || text(legacyValue);
 
+const flag = (value) => value === true || ['1', 'true', 'on'].includes(String(value));
+
+const GROUP_TONES = {
+    emerald: '#137A3F', blue: '#2340E6', violet: '#7A2FD0', amber: '#8F6A00',
+    rose: '#C2185B', cyan: '#0B7285', lime: '#4A6B12', orange: '#B4470A',
+};
+
 const GROUPING_DRAFT_VERSION = 1;
 const GROUPING_DRAFT_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 14;
 const DRAFT_WRITE_SUBMIT_WAIT_MS = 3000;
@@ -64,12 +71,17 @@ window.groupingBuilder = (config = {}) => ({
     labels: config.labels || {},
     colorLabels: config.labels?.colors || {},
     subjects: Array.isArray(config.subjects) ? config.subjects : [],
+    pictures: config.pictures && !Array.isArray(config.pictures) ? config.pictures : {},
+    pictureTabs: config.pictureTabs && !Array.isArray(config.pictureTabs) ? config.pictureTabs : {},
+    grounds: Array.isArray(config.grounds) ? config.grounds.map(String) : [],
+    picturePicker: { open: false, clientId: '', tab: Object.keys(config.pictureTabs || {})[0] || '' },
+    sameCards: {},
     groups: [],
     elements: [],
     cover: { mediaId: '', existingId: '', existingUrl: '', existingName: '', url: '', nameOfFile: '', temporary: false, remove: false, uploading: false, error: '' },
     form: {
         game_key: 'grouping', title: '', description: '', language: document.documentElement.lang || 'uz',
-        grade_id: '', grade_ids: [], grade_other: '', subject_id: '', visibility: 'public',
+        grade_id: '', grade_ids: [], grade_other: '', subject_id: '', visibility: 'public', ground: '',
     },
     gradeOtherOpen: false,
     gradeOtherDraft: '',
@@ -114,6 +126,7 @@ window.groupingBuilder = (config = {}) => ({
         this.form.grade_id = this.form.grade_ids[0] || '';
         this.form.subject_id = String(metadata.subject_id || '');
         this.form.grade_other = String(metadata.grade_other || '').trim();
+        this.form.ground = this.knownGround(metadata.ground);
         const coverMediaRef = mediaReference(metadata.cover_media_uuid, metadata.cover_media_id);
         const existingCoverRef = mediaReference(metadata.existing_cover_media_uuid, metadata.existing_cover_media_id);
         const coverShowsExisting = existingCoverRef !== '' && coverMediaRef === '';
@@ -126,7 +139,7 @@ window.groupingBuilder = (config = {}) => ({
             url: String(metadata.cover_url || ''),
             nameOfFile: String(metadata.cover_name || ''),
             temporary: Boolean(coverMediaRef && !existingCoverRef),
-            remove: Boolean(metadata.remove_cover_image),
+            remove: flag(metadata.remove_cover_image),
         };
         this.groups = this.values(initial.groups).map((group, index) => this.normalizeGroup(group, index));
         this.elements = this.values(initial.elements).map((element) => this.normalizeElement(element));
@@ -145,7 +158,10 @@ window.groupingBuilder = (config = {}) => ({
     normalizeGroup(group = {}, index = 0) {
         const tempId = mediaReference(group.temp_background_uuid, group.temp_background_id);
         const existingId = mediaReference(group.existing_background_uuid, group.existing_background_id);
-        const url = String(group.background_url || '');
+        const remove = flag(group.remove_background);
+        const uploaded = tempId !== '' || (existingId !== '' && !remove);
+        const picture = uploaded ? '' : this.knownPicture(group.picture);
+        const url = uploaded ? String(group.background_url || '') : '';
         const nameOfFile = String(group.background_name || '');
         const showsExisting = existingId !== '' && tempId === '';
 
@@ -161,7 +177,9 @@ window.groupingBuilder = (config = {}) => ({
             existingName: String(group.existing_background_name || (showsExisting ? nameOfFile : '')),
             url,
             nameOfFile,
-            remove: Boolean(group.remove_background),
+            picture,
+            remove,
+            settled: { picture, remove },
             uploading: false,
             error: '',
         };
@@ -186,7 +204,7 @@ window.groupingBuilder = (config = {}) => ({
             existingName: String(element.existing_image_name || (showsExisting ? nameOfFile : '')),
             url,
             nameOfFile,
-            remove: Boolean(element.remove_image),
+            remove: flag(element.remove_image),
             uploading: false,
             error: '',
         };
@@ -337,6 +355,116 @@ window.groupingBuilder = (config = {}) => ({
         if (element.type === 'text') element.remove = true;
         else if (element.tempId || element.existingId) element.remove = false;
     },
+    knownGround(value) {
+        const ground = text(value);
+
+        return this.grounds.includes(ground) ? ground : '';
+    },
+    revealGround(strip, ground) {
+        const tile = strip.querySelector(`[data-ground="${ground}"]`);
+
+        if (tile && strip.scrollWidth > strip.clientWidth) {
+            strip.scrollTo({ left: tile.offsetLeft - (strip.clientWidth - tile.offsetWidth) / 2 });
+        }
+    },
+    knownPicture(value) {
+        const key = text(value);
+
+        return Object.prototype.hasOwnProperty.call(this.pictures, key) ? key : '';
+    },
+    groupTone(group) {
+        return GROUP_TONES[group?.color] || GROUP_TONES.emerald;
+    },
+    groupPictureUrl(group) {
+        return group.url || this.pictures[group.picture]?.url || '';
+    },
+    groupPictureName(group) {
+        return group.picture ? this.pictures[group.picture].name : (group.url || group.tempId ? group.nameOfFile : '');
+    },
+    pickerGroup() {
+        return this.groups.find((group) => group.clientId === this.picturePicker.clientId) || null;
+    },
+    pickerGroupName() {
+        const index = this.groups.indexOf(this.pickerGroup());
+
+        return this.groups[index]?.name || (index < 0 ? '' : `${this.labels.group || ''} ${index + 1}`);
+    },
+    openPicturePicker(group) {
+        const tabs = Object.keys(this.pictureTabs);
+        const tab = tabs.find((name) => this.pictureTabs[name].includes(group.picture)) || tabs[0] || '';
+
+        this.picturePicker = { open: true, clientId: group.clientId, tab };
+        this.$nextTick(() => {
+            const root = this.$root.querySelector('[data-picture-dialog]');
+
+            root?.querySelector('[data-picture-scroll]')?.scrollTo({ top: 0 });
+            root?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+            root?.querySelector(`[data-picture="${group.picture || '-'}"]`)?.scrollIntoView({ block: 'nearest' });
+        });
+    },
+    closePicturePicker() {
+        this.picturePicker.open = false;
+    },
+    showPictureTab(tab) {
+        this.picturePicker.tab = tab;
+        this.$nextTick(() => {
+            const root = this.$root.querySelector('[data-picture-dialog]');
+
+            root?.querySelector('[data-picture-scroll]')?.scrollTo({ top: 0 });
+            root?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        });
+    },
+    pickedPicture(key) {
+        const group = this.pickerGroup();
+
+        return Boolean(group) && (key === '' ? !group.picture && !group.url : group.picture === key);
+    },
+    choosePicture(key) {
+        const group = this.pickerGroup();
+
+        if (group) this.setGroupPicture(group, key);
+    },
+    setGroupPicture(group, key) {
+        this.userInteractedSinceInit = true;
+        this.clearMedia(group, 'group');
+        group.picture = this.knownPicture(key);
+        group.settled = { picture: group.picture, remove: true };
+    },
+    takeTurn(target) {
+        target.turn = (target.turn || 0) + 1;
+        target.uploading = false;
+        target.processing = false;
+        target.error = '';
+
+        return target.turn;
+    },
+    cardFace(element) {
+        const words = text(element.text).replace(/\s+/gu, ' ');
+
+        if (element.type !== 'image') return words && `text:${words}`;
+
+        const picture = element.fileMark || element.tempId || (element.remove ? '' : element.existingId);
+
+        return picture && `image:${picture}:${words}`;
+    },
+    markSameCards() {
+        const faces = new Map();
+        const marked = {};
+
+        this.elements.forEach((element, index) => {
+            const face = this.cardFace(element);
+
+            if (face) faces.set(face, [...(faces.get(face) || []), { id: element.clientId, groupKey: element.groupKey, number: index + 1 }]);
+        });
+        faces.forEach((cards) => {
+            if (new Set(cards.map((card) => card.groupKey)).size < 2) return;
+
+            cards.forEach((card) => {
+                marked[card.id] = cards.map(({ number }) => number).join(', ');
+            });
+        });
+        this.sameCards = marked;
+    },
     colorLabel(color) {
         return String(this.colorLabels?.[color] || color);
     },
@@ -359,22 +487,22 @@ window.groupingBuilder = (config = {}) => ({
     async upload(event, target, kind = 'element') {
         const file = event?.target?.files?.[0];
         if (!file) return;
+        event.target.value = '';
         target.error = '';
         const maxKb = kind === 'cover' ? this.coverMaxKb : this.imageMaxKb;
         if (!String(file.type || '').startsWith('image/') || file.size > maxKb * 1024) {
             target.error = file.size > maxKb * 1024
                 ? String(this.labels.imageTooLarge || '').replace(':max', `${Math.ceil(maxKb / 1024)} MB`)
                 : String(this.labels.imageInvalid || 'Invalid image.');
-            event.target.value = '';
             return;
         }
 
-        target.uploading = true;
-
         const replacedTemporary = kind === 'cover'
             ? Boolean(target.temporary) && String(target.mediaId || '') !== ''
-            : String(target.tempId || '') !== '';
-        const previous = {
+            : kind !== 'group' && String(target.tempId || '') !== '';
+        const previous = (kind === 'group' && target.processing && target.earlier) || {
+            picture: String(target.picture || ''),
+            fileMark: String(target.fileMark || ''),
             url: String(target.url || ''),
             nameOfFile: String(target.nameOfFile || ''),
             remove: Boolean(target.remove),
@@ -382,12 +510,19 @@ window.groupingBuilder = (config = {}) => ({
             tempId: String(target.tempId || ''),
             temporary: Boolean(target.temporary),
         };
+        const turn = this.takeTurn(target);
+        const overtaken = () => target.turn !== turn;
         let accepted = false;
+
+        target.earlier = previous;
+        target.uploading = true;
 
         const restorePrevious = () => {
             const lostTemporary = accepted && replacedTemporary;
 
             target.remove = previous.remove;
+            if (kind === 'group') target.picture = previous.picture;
+            target.fileMark = lostTemporary ? '' : previous.fileMark;
             target.temporary = lostTemporary ? false : previous.temporary;
             target.mediaId = lostTemporary && kind === 'cover' ? '' : previous.mediaId;
             target.tempId = lostTemporary ? '' : previous.tempId;
@@ -403,7 +538,7 @@ window.groupingBuilder = (config = {}) => ({
         const body = new FormData();
         body.append('image', file);
         if (target.temporary && target.mediaId) body.append(mediaFieldName('replace_media', target.mediaId), target.mediaId);
-        if (kind !== 'cover' && target.tempId) body.append(mediaFieldName('replace_media', target.tempId), target.tempId);
+        if (kind === 'element' && target.tempId) body.append(mediaFieldName('replace_media', target.tempId), target.tempId);
 
         try {
             const payload = await requestJson(kind === 'cover' ? this.coverUploadUrl : this.imageUploadUrl, {
@@ -411,6 +546,8 @@ window.groupingBuilder = (config = {}) => ({
                 headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
                 body,
             });
+            if (overtaken()) return;
+
             const data = payload.data || {};
             accepted = true;
             if (kind === 'cover') {
@@ -421,26 +558,32 @@ window.groupingBuilder = (config = {}) => ({
             }
             target.url = String(data.preview_url || '');
             target.nameOfFile = String(data.original_name || file.name || '');
+            target.fileMark = `${file.name}:${file.size}:${file.lastModified || 0}`;
             target.remove = false;
+            if (kind === 'group') target.picture = '';
 
             if (String(data.state || '') === 'processing') {
                 await this.followMediaState(target, kind, restorePrevious);
             }
         } catch (error) {
+            if (overtaken()) return;
+
             restorePrevious();
             target.error = String(error?.message || this.labels.uploadFailed || 'Upload failed.');
         } finally {
-            target.uploading = false;
-            event.target.value = '';
+            if (!overtaken()) target.uploading = false;
         }
     },
     async followMediaState(target, kind = 'element', restorePrevious = null) {
+        const turn = target.turn;
         target.processing = true;
         const mediaUuid = kind === 'cover' ? target.mediaId : target.tempId;
         const watch = window.edugamesWatchTemporaryImage;
         const result = typeof watch === 'function'
             ? await watch(this.mediaStateUrlTemplate, mediaUuid, { Accept: 'application/json' })
             : { state: 'processing', previewUrl: '', message: '' };
+
+        if (target.turn !== turn) return;
 
         target.processing = false;
 
@@ -453,6 +596,7 @@ window.groupingBuilder = (config = {}) => ({
 
         if (result.state === 'processing') {
             target.error = '';
+            target.processing = true;
 
             return;
         }
@@ -466,23 +610,27 @@ window.groupingBuilder = (config = {}) => ({
         target.error = String(result.message || this.labels.uploadFailed || '');
     },
     clearMedia(target, kind = 'element') {
+        this.takeTurn(target);
         target.url = '';
         target.nameOfFile = '';
+        target.fileMark = '';
         target.remove = true;
-        target.error = '';
         if (kind === 'cover') target.mediaId = '';
         else target.tempId = '';
     },
     serializeGroup(group) {
+        const { picture, remove } = group.tempId ? group.settled : group;
+
         return {
             id: group.id,
             key: group.key,
             name: group.name,
             color: group.color,
             existing_background_uuid: group.existingId,
-            background_url: group.remove ? '' : group.existingUrl,
-            background_name: group.remove ? '' : group.existingName,
-            remove_background: group.remove,
+            background_url: remove ? '' : group.existingUrl,
+            background_name: remove ? '' : group.existingName,
+            remove_background: remove,
+            picture,
         };
     },
     serializeElement(element) {
@@ -510,6 +658,7 @@ window.groupingBuilder = (config = {}) => ({
                 grade_other: this.gradeOtherLabel(),
                 subject_id: this.form.subject_id,
                 visibility: this.form.visibility,
+                ground: this.form.ground,
             },
             groups: this.groups.map((group) => this.serializeGroup(group)),
             elements: this.elements.map((element) => this.serializeElement(element)),
@@ -598,9 +747,10 @@ window.groupingBuilder = (config = {}) => ({
             grade_other: String(metadata.grade_other || '').trim(),
             subject_id: String(metadata.subject_id || ''),
             visibility: String(metadata.visibility || this.form.visibility),
+            ground: 'ground' in metadata ? this.knownGround(metadata.ground) : this.form.ground,
             game_key: 'grouping',
         };
-        this.groups = groups.map((group, index) => this.normalizeGroup(group, index));
+        this.groups = groups.map((group, index) => this.normalizeGroup('picture' in group ? group : { ...group, picture: this.seededPicture(group) }, index));
         this.elements = elements.map((element) => this.normalizeElement(element));
         while (this.groups.length < this.minGroups) this.addGroup();
         while (this.elements.length < this.minElements) this.addElement();
@@ -608,6 +758,9 @@ window.groupingBuilder = (config = {}) => ({
         this.syncSubjectSelectElement();
 
         return true;
+    },
+    seededPicture(group) {
+        return this.values(config.initial?.groups).find((seed) => text(seed?.key) !== '' && text(seed.key) === text(group.key))?.picture;
     },
     backfillLegacyDraftRows(groups, elements) {
         const isLegacyRow = (row) => Boolean(row) && typeof row === 'object' && !('id' in row);
@@ -1139,6 +1292,7 @@ window.groupingBuilder = (config = {}) => ({
             language: ['language', 4, '[data-builder-field="language"] button', () => this.form.language],
             subject_id: ['subject', 5, '#subject_id', () => [this.form.subject_id, this.selectedGradeIds()]],
             visibility: ['visibility', 6, '[data-builder-field="visibility"] button', () => this.form.visibility],
+            ground: ['ground', 7, '[name="ground"]:checked', () => this.form.ground],
             groups: ['groups', 10, null, () => this.groups.length],
             questions: ['elements', 30, null, () => [this.elements.length, this.elements.map((element) => [element.tempId, element.existingId])]],
         }[key];
@@ -1161,7 +1315,7 @@ window.groupingBuilder = (config = {}) => ({
         if (group) {
             const control = groupMatch[2] === 'name' ? 'name' : 'background';
 
-            return { ...this.itemTarget(group, 20, Number(groupMatch[1]), control, control === 'name' ? 0 : 1), snapshot: () => [group.name, group.tempId, group.existingId, group.remove] };
+            return { ...this.itemTarget(group, 20, Number(groupMatch[1]), control, control === 'name' ? 0 : 1), snapshot: () => [group.name, group.tempId, group.existingId, group.remove, group.picture] };
         }
 
         const elementMatch = key.match(/^questions\.(\d+)\.([a-z_]+)/);

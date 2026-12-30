@@ -14,6 +14,8 @@ use App\Services\Games\Support\ContentHasher;
 use App\Services\Media\CdnMediaRefused;
 use App\Services\Media\ImageUploadService;
 use App\Services\Media\MediaUploadService;
+use App\Support\GameBackground;
+use App\Support\GroupPicture;
 use App\Support\Localization;
 use App\Support\MediaAssetReferences;
 use App\Support\MediaAssetUrl;
@@ -125,6 +127,7 @@ class GameContentService
         [$subjectId, $configPatch] = $this->resolveSubjectSelection($data);
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
+        $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
         $set = DB::transaction(function () use ($owner, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $gameKey = $this->normalizeGameKey($data['game_key'] ?? null);
@@ -229,6 +232,7 @@ class GameContentService
         [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
+        $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
         $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $coverMedia = $this->resolveCoverMedia($owner, $set, $data);
@@ -1185,9 +1189,14 @@ class GameContentService
                     'key' => (string) ($payload['key'] ?? ''),
                     'name' => (string) $item->prompt,
                     'color' => (string) ($payload['color'] ?? 'emerald'),
-                    'background_url' => $this->questionImageVariantUrl($item->media, 'medium', $set, $locale) ?? '',
-                    'background_srcset' => $this->questionImageSrcset($item->media) ?? '',
+                    'background_url' => $item->media instanceof MediaAsset
+                        ? $this->questionImageVariantUrl($item->media, 'medium', $set, $locale) ?? ''
+                        : GroupPicture::url($payload['picture'] ?? null),
+                    'background_srcset' => $item->media instanceof MediaAsset
+                        ? $this->questionImageSrcset($item->media) ?? ''
+                        : GroupPicture::srcset($payload['picture'] ?? null),
                     ...($editor ? [
+                        'picture' => $item->media instanceof MediaAsset ? '' : (string) GroupPicture::resolve($payload['picture'] ?? null),
                         'existing_background_uuid' => $item->media instanceof MediaAsset ? (string) $item->media->uuid : null,
                         'background_name' => $item->media instanceof MediaAsset ? (string) $item->media->original_name : '',
                     ] : []),
@@ -1218,84 +1227,6 @@ class GameContentService
         }
 
         return ['groups' => $groups, 'elements' => $elements];
-    }
-
-    public function groupingPlacementIsCorrect(ContentSet $set, int $elementId, string $groupKey): bool
-    {
-        $item = $set->items()
-            ->whereKey($elementId)
-            ->where('type', self::ITEM_GROUPING_ELEMENT)
-            ->first();
-
-        if (! $item) {
-            return false;
-        }
-
-        $expected = trim((string) data_get($item->answer_payload, 'group_key', ''));
-
-        return $expected !== '' && hash_equals($expected, trim($groupKey));
-    }
-
-    /**
-     * @param  array<int, array{element_id: int, group_key: string}>  $placements
-     * @return array{
-     *     valid_submission: bool,
-     *     results: array<int, array{element_id: int, correct: bool}>,
-     *     correct_count: int,
-     *     incorrect_count: int,
-     *     all_correct: bool
-     * }
-     */
-    public function groupingPlacementResults(ContentSet $set, array $placements): array
-    {
-        $items = $set->items()
-            ->whereIn('type', [self::ITEM_GROUPING_GROUP, self::ITEM_GROUPING_ELEMENT])
-            ->get(['id', 'type', 'answer_payload']);
-        $elements = $items
-            ->where('type', self::ITEM_GROUPING_ELEMENT)
-            ->keyBy(fn (ContentItem $item): int => (int) $item->getKey());
-        $groupKeys = $items
-            ->where('type', self::ITEM_GROUPING_GROUP)
-            ->map(fn (ContentItem $item): string => trim((string) data_get($item->answer_payload, 'key', '')))
-            ->filter()
-            ->values()
-            ->all();
-        $expectedIds = $elements->keys()->map(fn ($id): int => (int) $id)->sort()->values()->all();
-        $submittedIds = collect($placements)
-            ->pluck('element_id')
-            ->map(fn ($id): int => (int) $id)
-            ->sort()
-            ->values()
-            ->all();
-        $validSubmission = $submittedIds === $expectedIds
-            && collect($placements)->every(
-                fn (array $placement): bool => in_array(trim($placement['group_key']), $groupKeys, true),
-            );
-        $results = collect($placements)
-            ->map(function (array $placement) use ($elements): array {
-                $elementId = (int) $placement['element_id'];
-                $item = $elements->get($elementId);
-                $expected = trim((string) data_get($item?->answer_payload, 'group_key', ''));
-                $actual = trim($placement['group_key']);
-
-                return [
-                    'element_id' => $elementId,
-                    'correct' => $item instanceof ContentItem
-                        && $expected !== ''
-                        && hash_equals($expected, $actual),
-                ];
-            })
-            ->values()
-            ->all();
-        $correctCount = collect($results)->where('correct', true)->count();
-
-        return [
-            'valid_submission' => $validSubmission,
-            'results' => $results,
-            'correct_count' => $correctCount,
-            'incorrect_count' => count($results) - $correctCount,
-            'all_correct' => $validSubmission && $correctCount === count($results),
-        ];
     }
 
     /**
@@ -1757,10 +1688,15 @@ class GameContentService
                 'type' => self::ITEM_GROUPING_GROUP,
                 'prompt' => trim((string) ($group['name'] ?? '')),
                 'language' => $set->language,
-                'answer_payload' => [
+                'answer_payload' => array_filter([
                     'key' => trim((string) ($group['key'] ?? '')),
                     'color' => trim((string) ($group['color'] ?? 'emerald')),
-                ],
+                    'picture' => match (true) {
+                        $media !== null => null,
+                        array_key_exists('picture', $group) => GroupPicture::resolve($group['picture']),
+                        default => data_get($existingItem?->answer_payload, 'picture'),
+                    },
+                ], static fn (mixed $value): bool => $value !== null),
                 'sort_order' => $index,
             ])->save();
             $item->options()->delete();
@@ -3436,6 +3372,18 @@ class GameContentService
             ->all();
 
         return $config;
+    }
+
+    private function mergeGroupingGround(string $gameKey, array $data, array $config): array
+    {
+        if ($gameKey !== self::GAME_GROUPING || ! array_key_exists('ground', $data)) {
+            return $config;
+        }
+
+        unset($config['ground']);
+        $ground = GameBackground::known($data['ground']);
+
+        return $ground === null ? $config : [...$config, 'ground' => $ground];
     }
 
     private function normalizeJeopardyCategoryName(string $value): string

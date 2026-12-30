@@ -148,22 +148,26 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         ],
         'grouping' => [
             'title' => 'Wie wird Gruppieren gespielt?',
-            'what' => 'Gruppieren ist ein Spiel, bei dem Karten den richtigen Gruppen zugeordnet werden. Auf dem Bildschirm liegen Karten und mehrere Gruppenfelder: Man zieht eine Karte in eine Gruppe oder wählt eine Karte aus und klickt dann auf die Gruppe. Sind alle Karten verteilt, werden die Antworten geprüft, falsch zugeordnete Karten werden rot markiert und lassen sich in eine andere Gruppe verschieben.',
+            'what' => 'Gruppieren ist ein Spiel, bei dem Karten den richtigen Gruppen zugeordnet werden. Die Karten erscheinen einzeln in der Mitte des Bildschirms, die Gruppen stehen rundherum: Man zieht eine Karte in eine Gruppe oder tippt einfach auf die Gruppe. Die Antwort wird sofort geprüft, eine falsch zugeordnete Karte geht zurück und kommt später noch einmal.',
             'steps' => [
                 'Wählen Sie ein Set und öffnen Sie das Spiel an der Tafel oder am Beamer.',
                 'Lesen Sie die Gruppennamen gemeinsam mit der Klasse vor.',
                 'Rufen Sie Lernende nacheinander auf und lassen Sie jede Person eine Karte zuordnen.',
-                'Wenn alle Karten liegen, prüfen Sie die Antworten und korrigieren Sie die Fehler gemeinsam.',
+                'Wenn alle Karten liegen, besprechen Sie das Ergebnis mit der Klasse.',
             ],
             'fit' => 'Es passt zu jedem Thema, bei dem etwas eingeordnet wird: Wortarten, Tiere und Pflanzen, Kontinente, Brüche und ganze Zahlen und vieles mehr. Karten können Text oder Bilder sein. Sie können das Spiel auch an kleine Gruppen geben und die Ergebnisse danach mit der ganzen Klasse vergleichen. Sie können es mit jedem öffentlichen Set oder mit einem selbst erstellten Set spielen.',
             'faq' => [
                 [
                     'question' => 'Können Karten Bilder zeigen?',
-                    'answer' => 'Ja, eine Karte kann Text oder ein Bild sein, und ein Bild kann eine Beschriftung haben. Auch eine Gruppe kann ein eigenes Hintergrundbild bekommen.',
+                    'answer' => 'Ja, eine Karte kann Text oder ein Bild sein, und ein Bild kann eine Beschriftung haben. Eine Gruppe kann eines der fertigen Bilder oder ein eigenes Bild bekommen.',
                 ],
                 [
                     'question' => 'Wie werden falsche Antworten angezeigt?',
-                    'answer' => 'Nach der Prüfung werden Karten in der falschen Gruppe rot markiert. Verschieben Sie sie in die richtige Gruppe und prüfen Sie erneut.',
+                    'answer' => 'Eine falsch zugeordnete Karte wird rot markiert, geht zurück und kommt später noch einmal. Wenn Sie unter „Regeln“ „Am Ende“ wählen, werden alle Karten zusammen geprüft.',
+                ],
+                [
+                    'question' => 'Können zwei Teams spielen?',
+                    'answer' => 'Ja. Öffnen Sie auf einem großen Bildschirm „Regeln“ und wählen Sie „Zwei Teams“: Jedes Team spielt auf seiner Hälfte mit den gleichen Karten. Dort lassen sich auch ein Zeitlimit und drei Herzen einschalten.',
                 ],
             ],
         ],

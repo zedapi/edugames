@@ -434,6 +434,8 @@ class UpdateGameContentSetRequest extends FormRequest
             'questions.*.right_temp_image_id' => __('games.match_pairs.fields.right_image'),
             'groups' => __('grouping.groups'),
             'groups.*.name' => __('grouping.group_name'),
+            'groups.*.picture' => __('grouping.builder.background'),
+            'ground' => __('grouping.material.set_ground'),
             'questions.*.group_key' => __('grouping.group'),
             'questions.*.text' => __('grouping.element_content'),
         ];

@@ -25,7 +25,8 @@
             'cover_name' => $oldCoverMediaUuid !== '' ? __('games.cover_selected') : '',
             'existing_cover_url' => '',
             'existing_cover_name' => '',
-            'remove_cover_image' => old('remove_cover_image', false),
+            'remove_cover_image' => filter_var(old('remove_cover_image', false), FILTER_VALIDATE_BOOLEAN),
+            'ground' => (string) \App\Support\GameBackground::known(old('ground', '')),
         ];
     @endphp
 

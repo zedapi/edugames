@@ -113,22 +113,26 @@ return [
         ],
         'grouping' => [
             'title' => 'How is Grouping played?',
-            'what' => 'Grouping is a game about sorting cards into the right groups. The screen shows a pool of cards and several group boxes: the player drags a card into a group, or selects a card and then clicks the group. When every card is placed, the answers are checked, wrongly placed cards turn red, and they can be moved to another group.',
+            'what' => 'Grouping is a game about sorting cards into the right groups. Cards come out one by one in the middle of the screen and the groups stand around them: the player drags a card into a group or simply presses the group. The answer is checked at once, and a wrongly placed card goes back and comes up again later.',
             'steps' => [
                 'Choose a set and open the game on the board or projector.',
                 'Read the group names aloud with the class.',
                 'Call learners one at a time and ask each to place one card.',
-                'When all the cards are placed, check the answers and correct the mistakes together.',
+                'When all the cards are placed, go through the result with the class.',
             ],
             'fit' => 'It suits any topic that needs classification: parts of speech, animals and plants, continents, fractions and whole numbers, and so on. Cards can be text or pictures. You can also give the game to small groups and compare the results with the whole class afterwards. You can play it with any public set or with a set you made yourself.',
             'faq' => [
                 [
                     'question' => 'Can cards show pictures?',
-                    'answer' => 'Yes, a card can be text or a picture, and a picture can have a caption. A group can also have its own background picture.',
+                    'answer' => 'Yes, a card can be text or a picture, and a picture can have a caption. A group can have one of the ready pictures or a picture of your own.',
                 ],
                 [
                     'question' => 'How are wrong answers shown?',
-                    'answer' => 'After the check, cards in the wrong group turn red. Move them to the right group and check again.',
+                    'answer' => 'A wrongly placed card turns red, goes back and comes up again later. If you choose "At the end" under "Rules", all the cards are checked together.',
+                ],
+                [
+                    'question' => 'Can two teams play?',
+                    'answer' => 'Yes. On a large screen open "Rules" and choose "Two teams": each team plays the same cards on its own half. A time limit and three hearts can be turned on there too.',
                 ],
             ],
         ],

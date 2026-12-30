@@ -27,7 +27,8 @@
             // on a replay, and a refusal falling back to it would restore a purged row.
             'existing_cover_url' => (string) ($set->cover_url ?? ''),
             'existing_cover_name' => (string) ($set->coverMedia?->original_name ?? ''),
-            'remove_cover_image' => old('remove_cover_image', false),
+            'remove_cover_image' => filter_var(old('remove_cover_image', false), FILTER_VALIDATE_BOOLEAN),
+            'ground' => (string) \App\Support\GameBackground::known(old('ground', data_get($set->config, 'ground', ''))),
         ];
     @endphp
 
