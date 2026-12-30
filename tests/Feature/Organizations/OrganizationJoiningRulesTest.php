@@ -2,6 +2,8 @@
 
 use App\Enums\OrganizationRole;
 use App\Enums\SubscriptionStatus;
+use App\Filament\Resources\Organizations\Pages\EditOrganization;
+use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Jobs\SendOrganizationInviteEmailJob;
 use App\Jobs\SendOrganizationLeadAlertJob;
 use App\Mail\Organizations\OrganizationEventMail;
@@ -28,10 +30,14 @@ use App\Services\Profile\AccountDeletionService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -428,6 +434,30 @@ it('withdraws the invitations of a deleted account in every school', function ()
     expect($entry['invite']->refresh()->status)->toBe('revoked');
 });
 
+it('withdraws the other invitations of a deleted account when one fails and names its school only', function (): void {
+    $teacher = User::factory()->create();
+    [$stuck, $next, $last] = collect(range(1, 3))->map(function () use ($teacher): OrganizationInvite {
+        [$owner, $school] = joiningSchool();
+
+        return invitationFor($school, $owner, $teacher->email)['invite'];
+    })->all();
+    OrganizationInvite::saving(function (OrganizationInvite $invite) use ($stuck, $teacher): void {
+        throw_if($invite->is($stuck), new RuntimeException($teacher->email));
+    });
+    $logged = Log::spy();
+
+    app(AccountDeletionService::class)->delete($teacher);
+
+    expect(User::query()->whereKey($teacher->id)->exists())->toBeFalse()
+        ->and($stuck->refresh()->status)->toBe('pending')
+        ->and($next->refresh()->status)->toBe('revoked')
+        ->and($last->refresh()->status)->toBe('revoked');
+    $logged->shouldHaveReceived('warning')->once()->with('profile.account_close_invite_withdrawal_failed', [
+        'organization_ids' => [$stuck->organization_id],
+        'exception' => RuntimeException::class,
+    ]);
+});
+
 it('does not bring back a person who was removed, left or closed the account after the end', function (string $act): void {
     [$owner, $school, $licence] = joiningSchool();
     $teacher = User::factory()->create();
@@ -534,11 +564,34 @@ it('counts wrong and dead codes for the address and never a valid one', function
             ->assertSessionHasErrors('join_code');
     }
 
-    $this->actingAs(User::factory()->create())->post('/uz/organizations/join', ['join_code' => 'WRONG238'])->assertStatus(429);
-    $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertStatus(429);
+    $refused = __('auth.messages.too_many_attempts', ['minutes' => 1], 'uz');
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG238'])
+        ->assertRedirect('/uz/dashboard')
+        ->assertSessionHasErrors(['join_code' => $refused]);
+    $this->get('/uz/dashboard')->assertOk()->assertSee($refused);
+
+    foreach (['', '/'.str_repeat('x', 48)] as $path) {
+        $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join'.$path, ['join_code' => 'WRONG238'])
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', 60)
+            ->assertJsonPath('code', 'too_many_attempts');
+    }
+
+    $limited = $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48));
+    $limited->assertNotFound()->assertSee('<html', false);
+    expect($limited->headers->has('Retry-After'))->toBeFalse();
     askToJoin($this, User::factory()->create(), $school)->assertSessionHasNoErrors();
     $this->travel(61)->seconds();
     $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertNotFound();
+});
+
+it('counts dead invitations of a browser towards the same limit', function (): void {
+    foreach (range(1, 5) as $try) {
+        $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertNotFound();
+    }
+
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => __('auth.messages.too_many_attempts', ['minutes' => 1], 'uz')]);
 });
 
 it('keeps one person to twenty tries an hour from any address', function (): void {
@@ -582,6 +635,11 @@ it('reads a closed school as no access everywhere', function (): void {
         $this->actingAs($owner)->get('/uz/dashboard/organization'.$page)->assertNotFound();
     }
 
+    $this->actingAs($owner)->get('/uz/checkout/team')->assertOk()
+        ->assertSee('id="org-name"', false)
+        ->assertDontSee($school->name)
+        ->assertDontSee(__('organization.errors.organization_closed', [], 'uz'));
+
     askToJoin($this, $invited, $school)->assertSessionHasErrors('join_code');
     $this->actingAs($invited)->get('/uz/organizations/join/'.$entry['token'])->assertNotFound();
     $this->actingAs($invited)->post('/uz/organizations/join/'.$entry['token'])->assertNotFound();
@@ -595,6 +653,16 @@ it('reads a closed school as no access everywhere', function (): void {
     $before = Notification::query()->count();
     app(App\Services\Organizations\OrganizationNotificationService::class)->licenceExpiring($owner, $school, 7);
     expect(Notification::query()->count())->toBe($before);
+
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($staff->fresh(), 'admin');
+    Filament::setCurrentPanel('admin');
+    Livewire::test(ListOrganizations::class)
+        ->assertActionHidden(TestAction::make('grantLicence')->table($school))
+        ->assertActionHidden(TestAction::make('toggleSuspension')->table($school));
+    Livewire::test(EditOrganization::class, ['record' => $school->getRouteKey()])->assertFormFieldHidden('status');
 
     app(AccountDeletionService::class)->delete($owner);
     expect(User::query()->whereKey($owner->id)->exists())->toBeFalse();
