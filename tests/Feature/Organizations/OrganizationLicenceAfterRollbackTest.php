@@ -276,6 +276,7 @@ it('excuses more used than paid only for what changed in the running period', fu
     [, $licence] = rollbackSchool();
     $licence->forceFill(['seats_used' => 9])->save();
     $row = $licence->entries()->sole()->replicate()->forceFill(['kind' => 'seats', 'granted_by_admin_id' => null, 'grant_key' => null]);
+    $this->travel(1)->days();
     $row->forceFill(match ($case) {
         'reversed now' => ['status' => 'reversed', 'reversed_at' => now()],
         'ended now' => ['ends_at' => now()],
