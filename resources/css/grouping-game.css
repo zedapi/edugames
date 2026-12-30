@@ -341,6 +341,57 @@
     white-space: nowrap;
 }
 
+.gg-chip__pic {
+    width: 56px;
+    height: 34px;
+    flex: none;
+    border-radius: 9px;
+    object-fit: cover;
+}
+
+.gg-chip .gg-chip__pic {
+    width: clamp(48px, 15cqw, 78px);
+    height: clamp(30px, 8.4cqw, 42px);
+    margin-inline-start: -6px;
+}
+
+.gg-chip .gg-chip__pic:last-child {
+    margin-inline-end: -6px;
+}
+
+.gg-chip--more {
+    background: var(--color-gray-900);
+    color: var(--color-white);
+}
+
+.gg-sign {
+    position: absolute;
+    top: -9px;
+    right: -13px;
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--sign);
+    box-shadow: 0 0 0 2px var(--color-white);
+    color: var(--color-white);
+}
+
+.gg-sign svg {
+    width: 15px;
+    height: 15px;
+}
+
+.gg-chip:is(.is-ok, .is-bad) {
+    box-shadow: 0 0 0 2px var(--sign), 0 1px 4px rgb(16 24 40 / 22%);
+}
+
+.gg-chip.is-bad {
+    background: #ffe9e7;
+    color: #7a1a12;
+}
+
 .gg-chip.is-coming {
     opacity: 0;
     transition: none;
@@ -557,6 +608,68 @@
     height: 17px;
 }
 
+.gg-streak {
+    position: absolute;
+    z-index: 6;
+    top: calc(var(--card-top) - 14px);
+    left: 50%;
+    border-radius: 99px;
+    background: #ffc21a;
+    box-shadow: 0 2px 6px rgb(16 24 40 / 20%);
+    color: #3b2a00;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 6px 14px;
+    pointer-events: none;
+    translate: -50% 0;
+    white-space: nowrap;
+}
+
+.gg-line {
+    position: absolute;
+    z-index: 9;
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 16px;
+    background: #fff4d6;
+    box-shadow: 0 0 0 1px rgb(122 81 0 / 25%), 0 8px 20px rgb(16 24 40 / 22%);
+    color: #6b4700;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    padding: 6px 6px 6px 14px;
+}
+
+.gg-line svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+
+.gg-line > span {
+    flex: 1;
+}
+
+.gg-line__again {
+    min-height: 44px;
+    flex: none;
+    border-radius: 12px;
+    background: #6b4700;
+    color: var(--color-white);
+    padding: 0 16px;
+}
+
+.gg-ghost {
+    position: absolute;
+    z-index: 6;
+    container-type: inline-size;
+    pointer-events: none;
+}
+
 .gg-seat {
     position: absolute;
     z-index: 8;
@@ -761,6 +874,77 @@
     }
 }
 
+.tf-stars {
+    position: fixed;
+    z-index: 50;
+    width: 100%;
+    height: 100%;
+    inset: 0;
+    pointer-events: none;
+}
+
+.gg-print {
+    display: none;
+}
+
+.gg-plain .game-setup {
+    max-width: 40rem;
+    max-height: calc(100dvh - 3rem);
+}
+
+.gg-plain .game-setup > [data-modal-body] {
+    overflow-y: auto;
+}
+
+.gg-plain .game-setup > [data-modal-actions] {
+    flex-direction: row;
+}
+
+.gg-plain :is(.game-setup button, .game-result button, .game-result a, .gg-empty__back) {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px solid;
+    border-radius: 12px;
+    padding: 4px 8px;
+}
+
+.gg-plain .game-result :is(.gg-result-art, dt svg) {
+    display: none;
+}
+
+.gg-plain .gg-list__name b {
+    margin-inline-end: 8px;
+}
+
+.gg-plain .game-setup [aria-pressed='true'] {
+    background: var(--color-brand-600);
+    color: var(--color-white);
+}
+
+.gg-plain .game-result:not([hidden]) {
+    position: fixed;
+    z-index: 100120;
+    display: grid;
+    overflow-y: auto;
+    background: #101828;
+    color: var(--color-white);
+    font-size: 18px;
+    inset: 0;
+    padding: 16px;
+    place-items: safe center;
+    text-align: center;
+}
+
+.gg-plain .gg-empty {
+    margin: auto;
+    padding: 16px;
+    text-align: center;
+}
+
 .gg-line[hidden],
 .gg-stage[hidden],
 .gg-streak[hidden],
@@ -781,6 +965,17 @@
     border: 1px solid var(--color-gray-700);
     background: var(--color-gray-800);
     color: var(--color-gray-100);
+}
+
+@media (orientation: landscape) and (min-width: 480px) and (max-width: 639.98px) and (max-height: 500px) {
+    .grouping-game .view-controls--card .view-controls-panel:not([data-settings-view='page']) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 14px;
+    }
+
+    .grouping-game .view-controls--card :is(.game-settings__head, .view-group--background) {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
@@ -809,5 +1004,68 @@
     .gg-chip,
     .gg-tray::after {
         transition-duration: 0.01ms;
+    }
+}
+
+@media print {
+    body > :not(:has(.gg-print)),
+    .game-projection-note,
+    .grouping-game > :not(.gg-print),
+    html[data-game-bg-active]::before,
+    html[data-game-bg-active]::after {
+        display: none !important;
+    }
+
+    html,
+    html body,
+    .grouping-game {
+        display: block;
+        height: auto;
+        overflow: visible;
+        background: #fff !important;
+        color: #101828;
+        padding: 0;
+    }
+
+    .gg-print {
+        display: block;
+    }
+
+    .gg-print h1 {
+        margin-bottom: 14px;
+        font-size: 22px;
+        font-weight: 700;
+    }
+
+    .gg-print__groups,
+    .gg-print__cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .gg-print__groups > li {
+        min-height: 150px;
+        flex: 1 1 40%;
+        border: 2px solid #667085;
+        border-radius: 12px;
+        break-inside: avoid;
+        font-weight: 700;
+        padding: 10px 12px;
+    }
+
+    .gg-print__cards > li {
+        max-width: 100%;
+        border: 1px dashed #667085;
+        border-radius: 10px;
+        break-inside: avoid;
+        padding: 6px 12px;
+    }
+
+    .gg-print__cards img {
+        width: auto;
+        height: 90px;
+        margin-bottom: 4px;
     }
 }

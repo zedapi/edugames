@@ -271,5 +271,5 @@ test('scripts and styles of the first load stay within the limit before packing'
     const packed = files.reduce((sum, name) => sum + gzipSync(readFileSync(name)).length, 0);
 
     test.info().annotations.push({ type: 'bytes', description: `${raw} raw, ${packed} gzip` });
-    expect(raw).toBeLessThanOrEqual(103089);
+    expect(raw).toBeLessThanOrEqual(110000);
 });

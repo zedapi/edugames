@@ -11,6 +11,7 @@ import { BOARD, CHECK, ROUND } from './constants.js';
 import { cardPicture } from './deck.js';
 import { closeDialog, dress, openDialog, storedRules } from './dialogs.js';
 import { fitsTeams, planBoard } from './layout.js';
+import { groupsOf, make, printSheet } from './lists.js';
 import { apartTexts, clockText, dealOrders, Round } from './round.js';
 import { rulesInForce } from './rules.js';
 import { createSeat } from './seat.js';
@@ -25,17 +26,6 @@ const WAIT_MS = 1200;
 const REFOCUS_MS = 60;
 
 const fill = (text, values) => Object.entries(values).reduce((line, [key, value]) => line.replace(`:${key}`, () => String(value)), String(text ?? ''));
-
-const make = (tag, name, text = '') => {
-    const node = document.createElement(tag);
-
-    node.className = name;
-    node.textContent = text;
-
-    return node;
-};
-
-const KIT = { make, renderRich, cardPicture };
 
 export class GroupingGame {
     constructor(root, payload) {
@@ -102,7 +92,7 @@ export class GroupingGame {
             this.layout(true);
         });
         window.setInterval(() => this.tick(), TICK_MS);
-        void this.fetchLists();
+        void dress();
     }
 
     window(id) {
@@ -159,7 +149,7 @@ export class GroupingGame {
         }, true);
         document.addEventListener('visibilitychange', () => this.hold('hidden', document.hidden));
         window.addEventListener('resize', () => this.checkRoom());
-        window.addEventListener('beforeprint', () => this.lists?.printSheet(this, KIT));
+        window.addEventListener('beforeprint', () => printSheet(this));
         window.addEventListener('beforeunload', (event) => {
             if (this.phase !== 'play' || this.round.open === 0) return;
 
@@ -495,6 +485,7 @@ export class GroupingGame {
             this.say(`${this.elements.get(item.id).name}: ${item.correct ? this.labels.correct_state : this.labels.incorrect_state}`);
         });
         if (! side.atEnd) board.streak(side.over || side.closed ? 0 : side.streak);
+        board.refresh();
         this.update();
     }
 
@@ -833,21 +824,23 @@ export class GroupingGame {
     }
 
     show(name) {
-        if (! this.ending) openDialog(name);
+        const { phase, round } = this;
+
+        if (! this.ending) void openDialog(name, () => phase === this.phase && round === this.round && ! this.ending);
     }
 
-    async fetchLists() {
-        this.lists = await dress();
+    showList(at = null) {
+        if (this.ending) return;
 
-        return this.lists;
-    }
+        const list = document.querySelector('[data-gg-list]');
 
-    async showList() {
-        const lists = await this.fetchLists();
-
-        if (! lists || this.ending) return;
-
-        document.querySelector('[data-gg-list]').replaceChildren(...lists.groupsOf(this, KIT));
+        list.replaceChildren(...groupsOf(this));
         this.show('list');
+
+        if (at === null) return;
+
+        const backs = [...list.querySelectorAll('.gg-list__back')];
+
+        (backs[at] ?? backs.at(-1) ?? list).focus();
     }
 }

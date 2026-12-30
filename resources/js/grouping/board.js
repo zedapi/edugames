@@ -344,6 +344,7 @@ export function createBoard({ team, teams, groups, language, element, labels, ic
                 tray.name.style.webkitLineClamp = String(boxes[index].most);
                 tray.name.classList.toggle('is-split', split);
                 renderRich(tray.name, text, { displayAuto: true });
+                if (tray.name.scrollHeight > tray.name.offsetHeight + line / 2) tray.name.classList.remove('is-split');
                 tray.node.style.setProperty('--head', `${Math.max(46, Math.ceil(split ? tray.name.offsetHeight : lines * line) + 16)}px`);
                 label(tray, index);
 

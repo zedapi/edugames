@@ -453,3 +453,71 @@ test('two teams at the end: a window made smaller while wrong cards are read los
     await expect(board(page, 1).locator('.gg-seat')).toHaveAttribute('data-kind', 'ready');
     await expect(board(page, 1).locator('.gg-tray .gg-chip[data-id]')).toHaveCount(4);
 });
+
+test('at the end with one wrong card and no card left the list has no empty "Not placed"', async ({ page }) => {
+    await ready(page, 2, { cards: 4, clock: true, rules: { check: 'end', time: 1 } });
+    for (let index = 0; index < 4; index += 1) {
+        await press(page, 2, { right: index > 0 });
+        await page.clock.runFor(250);
+    }
+    await page.clock.runFor(61000);
+    for (let index = 0; index < 20 && ! await windowOf(page).isVisible(); index += 1) {
+        await page.clock.runFor(200);
+        await page.waitForTimeout(20);
+    }
+    await expect(windowOf(page)).toBeVisible();
+    await page.clock.runFor(400);
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(400);
+    await trays(page).first().click({ position: { x: 20, y: 20 } });
+    await expect(listOf(page)).toBeVisible();
+    await expect(listOf(page).locator('.gg-list__card')).toHaveCount(4);
+    await expect(listOf(page)).not.toContainText(words.not_placed);
+});
+
+test('two teams: "Later" leaves with the last heart of its side', async ({ page }) => {
+    await ready(page, 2, { cards: 6, size: TEAMS.size, rules: { teams: 2, hearts: 3 } });
+
+    const later = (team) => board(page, team).locator('.gg-tools .gg-tool').last();
+
+    for (let index = 0; index < 3; index += 1) {
+        await expect(later(1)).toBeVisible();
+        await press(page, 2, { right: false });
+        await page.waitForTimeout(1300);
+    }
+    await expect(board(page, 1).locator('.gg-seat')).toHaveText(words.hearts_over);
+    await expect(later(1)).toBeHidden();
+    await expect(later(2)).toBeVisible();
+});
+
+test('"Back" in the list hands the focus to the next one, at last to the list @engines', async ({ page }) => {
+    await ready(page, 2, { cards: 6, rules: { check: 'end' } });
+    for (let index = 0; index < 3; index += 1) {
+        await press(page, 2);
+        await page.waitForTimeout(260);
+    }
+    await openSettings(page);
+    await page.locator('[data-groups]').click();
+
+    const backs = listOf(page).locator('.gg-list__back');
+
+    await expect(backs).toHaveCount(3);
+
+    const names = await backs.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
+
+    await page.waitForTimeout(300);
+    await backs.nth(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(backs).toHaveCount(2);
+    await expect(backs.nth(1)).toBeFocused();
+    await expect(backs.nth(1)).toHaveAttribute('aria-label', names[2]);
+    await page.keyboard.press('Enter');
+    await expect(backs).toHaveCount(1);
+    await expect(backs.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(backs).toHaveCount(0);
+    await expect(listOf(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(listOf(page)).toBeHidden();
+    await expect(page.locator('[data-left]')).toHaveText('6');
+});

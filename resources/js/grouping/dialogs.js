@@ -1,25 +1,54 @@
 import { cleanRules, readRules, rulesInForce, saveRules } from './rules.js';
+import lateStyles from '../../css/grouping-dialogs.css?url';
 
+const LATE_MS = 2000;
 const storage = () => window.localStorage;
 const tell = (name, detail) => window.dispatchEvent(new CustomEvent(`grouping:${name}`, { detail }));
 
 export const storedRules = () => readRules(storage);
 
+const plain = (is) => document.documentElement.classList.toggle('gg-plain', is);
+
 let dressed = null;
+let asked = 0;
 
 export const dress = () => {
-    dressed ??= Promise.all([import('./lists.js'), import('../../css/grouping-dialogs.css')]).then(([lists]) => lists).catch(() => {
-        dressed = null;
+    dressed ??= new Promise((done) => {
+        const link = document.createElement('link');
+        const settle = (is) => {
+            window.clearTimeout(timer);
+            plain(is);
+            done();
+        };
+        const timer = window.setTimeout(() => settle(true), LATE_MS);
 
-        return null;
+        link.addEventListener('load', () => settle(false));
+        link.addEventListener('error', () => {
+            link.remove();
+            dressed = null;
+            settle(true);
+        });
+        link.rel = 'stylesheet';
+        link.href = lateStyles;
+        document.head.append(link);
     });
 
     return dressed;
 };
 
-export const openDialog = (name) => dress().then(() => tell('open', name));
+export const openDialog = async (name, wanted) => {
+    asked += 1;
 
-export const closeDialog = () => tell('open', '');
+    const mine = asked;
+
+    await dress();
+    if (mine === asked && wanted()) tell('open', name);
+};
+
+export const closeDialog = () => {
+    asked += 1;
+    tell('open', '');
+};
 
 export const groupingDialogs = (groups) => ({
     shown: '',

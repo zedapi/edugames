@@ -1,4 +1,16 @@
-function listPart(game, { make, renderRich, cardPicture }, side, head, belongs, team = null) {
+import { renderRich } from '../lib/render-rich.js';
+import { cardPicture } from './deck.js';
+
+export const make = (tag, name, text = '') => {
+    const node = document.createElement(tag);
+
+    node.className = name;
+    node.textContent = text;
+
+    return node;
+};
+
+function listPart(game, side, head, belongs, team = null) {
     const section = make('section', 'gg-list__group');
     const list = make('ul', 'gg-list__cards');
     const frees = team !== null && side.atEnd && game.phase === 'play' && ! side.batch;
@@ -27,7 +39,7 @@ function listPart(game, { make, renderRich, cardPicture }, side, head, belongs, 
             back.append(game.icon('undo'));
             back.addEventListener('click', () => {
                 game.takeBack(team, id);
-                game.showList();
+                game.showList([...document.querySelectorAll('[data-gg-list] .gg-list__back')].indexOf(back));
             });
             row.append(back);
         }
@@ -39,8 +51,7 @@ function listPart(game, { make, renderRich, cardPicture }, side, head, belongs, 
     return section;
 }
 
-function listGroup(game, kit, side, team, group, index) {
-    const { make, renderRich } = kit;
+function listGroup(game, side, team, group, index) {
     const head = make('h5', 'gg-list__name');
     const name = make('span', '');
     const number = make('b', '', String(index + 1));
@@ -49,20 +60,18 @@ function listGroup(game, kit, side, team, group, index) {
     renderRich(name, String(group.name), { displayAuto: true });
     head.append(number, name);
 
-    return listPart(game, kit, side, head, (card) => card.group === String(group.key) && ! ['deck', 'held'].includes(card.where), team);
+    return listPart(game, side, head, (card) => card.group === String(group.key) && ! ['deck', 'held'].includes(card.where), team);
 }
 
-export function groupsOf(game, kit) {
-    const { make } = kit;
-
+export function groupsOf(game) {
     return game.round.sides.flatMap((side, team) => [
         ...(game.boards.length > 1 ? [make('h4', 'gg-list__team', game.labels.team[team])] : []),
-        ...game.groups.map((group, index) => listGroup(game, kit, side, team, group, index)),
-        ...(game.phase === 'over' && side.left > 0 ? [listPart(game, kit, side, make('h5', 'gg-list__name', game.labels.not_placed), (card) => card.where === 'deck')] : []),
+        ...game.groups.map((group, index) => listGroup(game, side, team, group, index)),
+        ...(game.phase === 'over' && side.count('deck') > 0 ? [listPart(game, side, make('h5', 'gg-list__name', game.labels.not_placed), (card) => card.where === 'deck')] : []),
     ]);
 }
 
-export function printSheet(game, { make, renderRich, cardPicture }) {
+export function printSheet(game) {
     const sheet = make('section', 'gg-print');
     const list = (name, items) => {
         const node = make('ul', name);
