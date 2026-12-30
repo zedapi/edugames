@@ -29,7 +29,7 @@ class OrganizationInvoiceService
 
     public const OVERDUE_ACTION = 'invoice.overdue';
 
-    private const PAYMENT_NOTE_PREFIX = 'organization-invoice:';
+    public const PAYMENT_NOTE_PREFIX = 'organization-invoice:';
 
     public function __construct(
         private readonly OrganizationLicenceService $licences,

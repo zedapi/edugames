@@ -492,10 +492,17 @@ class OrganizationLicenceService
     }
 
     /**
-     * What a page asks before it offers or takes a payment for a period.
+     * What a page asks before it offers or takes a payment for a period. The school is asked
+     * itself: a superadmin passes the policy that stops other heads.
      */
-    public function purchaseRefusal(?OrganizationSubscription $licence, ?int $seats = null, int $months = 12): ?SeatConflictException
+    public function purchaseRefusal(?OrganizationSubscription $licence, ?int $seats = null, int $months = 12, ?Organization $school = null): ?SeatConflictException
     {
+        $school ??= $licence === null ? null : $this->schoolOf($licence);
+
+        if ($school !== null && ($closed = $this->schoolRefusal($school)) !== null) {
+            return $closed;
+        }
+
         if (! $licence instanceof OrganizationSubscription) {
             return null;
         }
@@ -514,6 +521,10 @@ class OrganizationLicenceService
      */
     public function seatsQuote(OrganizationSubscription $licence, Plan $plan, int $addedSeats): array
     {
+        if (($closed = $this->schoolConflict($licence)) !== null) {
+            throw $closed;
+        }
+
         $now = now();
         $entries = $this->ledger->applied($licence);
         $term = $this->ledger->term($entries, $now);
@@ -647,13 +658,16 @@ class OrganizationLicenceService
         return $locked->refresh();
     }
 
+    private function schoolConflict(OrganizationSubscription $licence, bool $decided = false): ?SeatConflictException
+    {
+        return $this->schoolRefusal($this->schoolOf($licence), $decided);
+    }
+
     /**
      * Our staff may apply money to a suspended school; a closed one takes nothing.
      */
-    private function schoolConflict(OrganizationSubscription $licence, bool $decided = false): ?SeatConflictException
+    private function schoolRefusal(?Organization $school, bool $decided = false): ?SeatConflictException
     {
-        $school = $this->schoolOf($licence);
-
         return match (true) {
             $school === null, $school->isClosed() => SeatConflictException::of(SeatConflictException::SCHOOL_CLOSED),
             ! $decided && $school->isSuspended() => SeatConflictException::of(SeatConflictException::SCHOOL_SUSPENDED),

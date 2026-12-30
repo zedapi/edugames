@@ -13,11 +13,12 @@
     ];
     $quote = $team->quote;
     $features = $team->features;
+    $invoicesOpen = app(\App\Services\Organizations\OrganizationInvoiceAvailability::class)->isOpen();
     $consoleFeatures = [
         'console' => 'dashboard',
         'members' => 'users',
         'usage' => 'bar-chart',
-        'invoices' => 'clipboard-list',
+        $invoicesOpen ? 'invoices' : 'receipts' => 'clipboard-list',
     ];
     $detailHeadingLevel = $headingLevel === 'h2' ? 'h3' : 'h4';
     $groupHeadingLevel = $detailHeadingLevel === 'h3' ? 'h4' : 'h5';
@@ -162,7 +163,7 @@
                             </button>
                         </form>
 
-                        @if (app(\App\Services\Organizations\OrganizationInvoiceAvailability::class)->isOpen())
+                        @if ($invoicesOpen)
                             <form method="POST" action="{{ Localization::path('/checkout/team/select') }}">
                                 @csrf
                                 <input type="hidden" name="channel" value="invoice" />

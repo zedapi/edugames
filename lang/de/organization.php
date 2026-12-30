@@ -180,6 +180,7 @@ return [
             'members' => 'Lehrkräfte einladen und Plätze verwalten',
             'usage' => 'Nutzung je Lehrkraft verfolgen und herunterladen',
             'invoices' => 'Rechnungen und Zahlungsbelege',
+            'receipts' => 'Zahlungsbelege',
         ],
     ],
 
@@ -298,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Abrechnung',
-            'description' => 'Lizenzdaten, Rechnungen und Änderungen an der Platzzahl.',
+            'description' => 'Lizenzdaten, Zahlungen und Änderungen an der Platzzahl.',
             'plan' => 'Tarif',
             'period' => 'Zeitraum',
             'unit_price' => 'Preis je Platz',

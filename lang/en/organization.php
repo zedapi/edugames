@@ -180,6 +180,7 @@ return [
             'members' => 'Teacher invitations and seat management',
             'usage' => 'Per-teacher usage tracking and download',
             'invoices' => 'Invoices and payment documents',
+            'receipts' => 'Payment receipts',
         ],
     ],
 
@@ -298,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Billing',
-            'description' => 'Licence details, invoices and place changes.',
+            'description' => 'Licence details, payments and place changes.',
             'plan' => 'Plan',
             'period' => 'Period',
             'unit_price' => 'Price per place',

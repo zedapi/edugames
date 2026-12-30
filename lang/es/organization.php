@@ -180,6 +180,7 @@ return [
             'members' => 'Invitación de docentes y gestión de plazas',
             'usage' => 'Seguimiento y descarga del uso por docente',
             'invoices' => 'Facturas y documentos de pago',
+            'receipts' => 'Recibos de pago',
         ],
     ],
 
@@ -298,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Facturación',
-            'description' => 'Datos de la licencia, facturas y cambios en las plazas.',
+            'description' => 'Datos de la licencia, pagos y cambios en las plazas.',
             'plan' => 'Plan',
             'period' => 'Periodo',
             'unit_price' => 'Precio por plaza',

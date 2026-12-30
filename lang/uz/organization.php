@@ -180,6 +180,7 @@ return [
             'members' => "O'qituvchilarni taklif qilish va o'rinlarni boshqarish",
             'usage' => "Har bir o'qituvchi foydalanishini kuzatish va yuklab olish",
             'invoices' => "Hisob-fakturalar va to'lov hujjatlari",
+            'receipts' => "To'lov cheklari",
         ],
     ],
 
@@ -298,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => "To'lovlar",
-            'description' => "Litsenziya ma'lumotlari, hisob-fakturalar va o'rin o'zgarishlari.",
+            'description' => "Litsenziya ma'lumotlari, to'lovlar va o'rin o'zgarishlari.",
             'plan' => 'Tarif',
             'period' => 'Davr',
             'unit_price' => "Bir o'rin narxi",
