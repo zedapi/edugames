@@ -13,7 +13,7 @@ import { closeDialog, dress, openDialog, storedRules } from './dialogs.js';
 import { fitsTeams, planBoard } from './layout.js';
 import { groupsOf, make, printSheet } from './lists.js';
 import { apartTexts, clockText, dealOrders, Round } from './round.js';
-import { rulesInForce } from './rules.js';
+import { cleanRules, rulesInForce } from './rules.js';
 import { createSeat } from './seat.js';
 import { createSounds } from './sound.js';
 import { forgetWidths } from './text.js';
@@ -45,6 +45,7 @@ export class GroupingGame {
             }];
         }));
         this.second = Array.isArray(payload.second_order) ? payload.second_order.map(Number) : null;
+        this.chosen = storedRules();
         this.fresh = true;
         this.longest = Math.max(0, ...[...this.elements.values()].map(({ text }) => [...text].length));
         this.phase = 'start';
@@ -132,7 +133,8 @@ export class GroupingGame {
             if (this.phase === 'play' && this.round.sides.length > 1) this.show('restart');
             else this.toStart();
         });
-        window.addEventListener('grouping:rules', () => {
+        window.addEventListener('grouping:rules', ({ detail }) => {
+            this.chosen = cleanRules(detail);
             if (this.phase === 'start') this.layout(true);
         });
         window.addEventListener('grouping:window', ({ detail }) => {
@@ -162,7 +164,7 @@ export class GroupingGame {
     get rules() {
         const room = { groups: this.groups.length, width: window.innerWidth, height: window.innerHeight };
 
-        return this.phase === 'start' ? rulesInForce(storedRules(), room) : this.round.rules;
+        return this.phase === 'start' ? rulesInForce(this.chosen, room) : this.round.rules;
     }
 
     build() {

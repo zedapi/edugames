@@ -683,3 +683,48 @@ test('"Back" waits behind the open settings card and goes on working in the list
     await back.click();
     await expect(left).toHaveText('4');
 });
+
+test('rules chosen on a device that cannot store them are the rules of the round and of the next one', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.clock.install();
+    await openBoard(page, sized(2, 2));
+    await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+            throw new DOMException('full', 'QuotaExceededError');
+        };
+    });
+
+    const requests = await stubCheck(page, 2);
+    const boards = page.locator('.gg-board');
+    const time = page.locator('[data-time]');
+
+    await page.clock.runFor(400);
+    await does(page, 'rules').click();
+    await page.clock.runFor(400);
+    for (const [row, value] of [['check', 'end'], ['time', '1'], ['teams', '2']]) await page.locator(`[data-rule="${row}"] [data-value="${value}"]`).click();
+    await page.locator('[data-modal-cancel]:visible').click();
+    await page.clock.runFor(400);
+    await expect(boards).toHaveCount(2);
+    await expect(time).toHaveText('01:00');
+    await does(page, 'start').click();
+    await page.clock.runFor(400);
+    await press(page, 2);
+    await page.clock.runFor(1500);
+    await expect(board(page, 1).locator('.gg-chip[data-id]')).toHaveCount(1);
+    expect(requests).toHaveLength(0);
+
+    for (let index = 0; index < 70 && ! await page.locator('#teamsWindow').isVisible(); index += 1) {
+        await page.clock.runFor(1000);
+        await page.waitForTimeout(10);
+    }
+    await page.clock.runFor(700);
+    await page.locator('#teamsWindow [data-play-again]').click();
+    await page.clock.runFor(400);
+    await expect(boards).toHaveCount(2);
+    await expect(time).toHaveText('01:00');
+    requests.length = 0;
+    await press(page, 2);
+    await page.clock.runFor(1500);
+    await expect(board(page, 1).locator('.gg-chip[data-id]')).toHaveCount(1);
+    expect(requests).toHaveLength(0);
+});
