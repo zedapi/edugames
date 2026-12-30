@@ -124,7 +124,7 @@ test.describe('our pictures in the builder', () => {
         await expect(warnings).toHaveCount(0);
         await page.locator('textarea[name="questions[1][text]"]').fill('Karta 1');
         await expect(warnings).toHaveCount(2);
-        await expect(warnings.first()).toContainText('1, 2');
+        await expect(warnings.first()).toHaveText('Elementlar 1, 2 bir xil, guruhlari esa har xil');
 
         await page.locator('form[action*="/games"] button[type="submit"]:visible').first().click();
         await expect.poll(() => posts.length).toBe(1);

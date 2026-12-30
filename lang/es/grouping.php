@@ -21,7 +21,7 @@ return [
         'ground_player' => 'Elige el jugador',
         'no_picture' => 'Sin imagen',
         'done' => 'Listo',
-        'same_cards' => 'La misma tarjeta está en dos grupos',
+        'same_cards' => 'Los elementos :numbers son iguales, pero están en grupos distintos',
     ],
     'pictures' => [
         'tabs' => [
