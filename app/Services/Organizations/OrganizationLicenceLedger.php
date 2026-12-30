@@ -105,6 +105,27 @@ class OrganizationLicenceLedger
     }
 
     /**
+     * The most seats held at one moment since just before the running period began. A row
+     * taken back held its seats until then.
+     */
+    public function mostSeatsHeld(OrganizationSubscription $licence, Carbon $now): int
+    {
+        $takenBack = $licence->entries
+            ->where('status', OrganizationLicenceEntry::STATUS_REVERSED)
+            ->map(fn (OrganizationLicenceEntry $entry): OrganizationLicenceEntry => (clone $entry)->forceFill([
+                'ends_at' => collect([$entry->ends_at, $entry->reversed_at])->filter()->min(),
+            ]));
+        $held = $this->ordered($this->applied($licence)->concat($takenBack));
+        $since = $licence->current_period_starts_at?->copy()->subSecond() ?? $now;
+
+        return (int) $held
+            ->pluck('starts_at')
+            ->filter(fn (?Carbon $startsAt): bool => $startsAt?->between($since, $now) === true)
+            ->push($since, $now)
+            ->max(fn (Carbon $moment): int => $this->term($held, $moment)->seats);
+    }
+
+    /**
      * `$returned` is a payment being refunded by the caller: its row is written with it, so
      * the refund finds what to take back.
      */

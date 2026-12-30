@@ -33,9 +33,11 @@ class SchoolToBill
     public function authorize(?Organization $organization): Organization
     {
         abort_unless($organization instanceof Organization, 404);
-        abort_unless(Gate::allows('manageBilling', $organization), 403, __($organization->isSuspended()
-            ? 'organization.errors.organization_suspended'
-            : 'organization.errors.billing_not_allowed'));
+        abort_unless(Gate::allows('manageBilling', $organization), 403, __('organization.errors.'.match (true) {
+            $organization->isClosed() => 'organization_closed',
+            $organization->isSuspended() => 'organization_suspended',
+            default => 'billing_not_allowed',
+        }));
 
         return $organization;
     }

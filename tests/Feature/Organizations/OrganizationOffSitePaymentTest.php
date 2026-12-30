@@ -533,7 +533,13 @@ it('shows the earlier payment of the live school and writes it on its row', func
         ->assertSuccessful();
     $entry = OrganizationLicenceEntry::query()->sole();
 
-    expect($entry->payment_id)->toBe(777)
+    $this->artisan('organizations:record-licence-entries', ['--write' => true])
+        ->expectsOutputToContain('written=0')
+        ->assertSuccessful();
+
+    expect(OrganizationLicenceEntry::query()->count())->toBe(1)
+        ->and($entry->payment_id)->toBe(777)
+        ->and($entry->received_via)->toBeNull()
         ->and($licence->fresh()->getAttributes())->toBe($before)
         ->and($licences->entriesWithoutPayment($school))->toBeEmpty()
         ->and($licences->enterPaymentFor($school, $entry->getKey(), offsiteMoney(day: '2026-12-27'), $staff))->toBeNull()

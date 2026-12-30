@@ -38,7 +38,7 @@ final readonly class ReceivedMoney
     {
         $typed = str_replace([' ', ','], ['', '.'], trim((string) $sum));
 
-        if ($typed !== '' && (! is_numeric($typed) || (float) $typed < 0)) {
+        if ($typed !== '' && preg_match('/^\d+(\.0*)?$/D', $typed) !== 1) {
             throw self::refusal('received_sum', 'received_sum_invalid');
         }
 

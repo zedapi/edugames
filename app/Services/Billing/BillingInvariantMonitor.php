@@ -17,6 +17,7 @@ use App\Models\PlanPriceCampaign;
 use App\Models\PlanProviderPrice;
 use App\Models\Subscription;
 use App\Services\Organizations\OrganizationInvoiceService;
+use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Billing\Refunds\RefundGatewayResult;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -315,17 +316,12 @@ class BillingInvariantMonitor
 
         return [
             // A refund and a smaller year take no seat from anybody, so used above paid is
-            // an expected state after either in the running period and a fault otherwise.
+            // expected up to what the licence held before them, and a fault above that.
             'organization_licences_oversold' => OrganizationSubscription::query()
                 ->whereColumn('seats_used', '>', 'seats_paid')
-                ->whereDoesntHave('entries', fn (Builder $entries) => $entries
-                    ->where(fn (Builder $changed) => $changed
-                        ->where(fn (Builder $reversed) => $reversed
-                            ->where('organization_licence_entries.status', OrganizationLicenceEntry::STATUS_REVERSED)
-                            ->whereColumn('organization_licence_entries.reversed_at', '>=', 'organization_subscriptions.current_period_starts_at'))
-                        ->orWhere(fn (Builder $ended) => $ended
-                            ->where('organization_licence_entries.ends_at', '<=', now())
-                            ->whereColumn('organization_licence_entries.ends_at', '>=', 'organization_subscriptions.current_period_starts_at'))))
+                ->with('entries.payment:id,status')
+                ->lazyById(100)
+                ->filter(fn (OrganizationSubscription $licence): bool => (int) $licence->seats_used > app(OrganizationLicenceLedger::class)->mostSeatsHeld($licence, now()))
                 ->count(),
             // A captured team payment that gave nothing and waits for our staff: its row is
             // held, or it has no row at all: the licence never started, the row could not be
