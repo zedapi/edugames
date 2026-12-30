@@ -1,0 +1,75 @@
+{
+  "source": "uz-grouping-school-toys",
+  "game_key": "grouping",
+  "title": "Maktab buyumlari va o‘yinchoqlar",
+  "description": "Qaysi buyum darsda kerak, qaysi biri o'ynash uchun? Rasmlarni maktab buyumlari va o'yinchoqlar guruhiga joylang.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "maktab",
+      "name": "Maktab buyumlari",
+      "color": "blue"
+    },
+    {
+      "key": "oyinchoq",
+      "name": "O‘yinchoqlar",
+      "color": "rose"
+    }
+  ],
+  "questions": [
+    {
+      "group": "maktab",
+      "image": "pictures/pencil.webp"
+    },
+    {
+      "group": "maktab",
+      "image": "pictures/pen.webp"
+    },
+    {
+      "group": "maktab",
+      "image": "pictures/ruler.webp"
+    },
+    {
+      "group": "maktab",
+      "image": "pictures/eraser.webp"
+    },
+    {
+      "group": "maktab",
+      "image": "pictures/notebook.webp"
+    },
+    {
+      "group": "maktab",
+      "image": "pictures/backpack.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/ball.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/teddy-bear.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/doll.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/blocks.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/kite.webp"
+    },
+    {
+      "group": "oyinchoq",
+      "image": "pictures/spinning-top.webp"
+    }
+  ]
+}

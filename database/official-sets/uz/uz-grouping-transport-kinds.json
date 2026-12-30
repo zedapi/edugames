@@ -1,0 +1,80 @@
+{
+  "source": "uz-grouping-transport-kinds",
+  "game_key": "grouping",
+  "title": "Transport: quruqlik, havo va suv",
+  "description": "Har bir transport vositasi qayerda yuradi? Rasmlarni quruqlik, havo va suv transporti guruhlariga joylang.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "quruqlik",
+      "name": "Quruqlik transporti",
+      "color": "amber"
+    },
+    {
+      "key": "havo",
+      "name": "Havo transporti",
+      "color": "blue"
+    },
+    {
+      "key": "suv",
+      "name": "Suv transporti",
+      "color": "cyan"
+    }
+  ],
+  "questions": [
+    {
+      "group": "quruqlik",
+      "image": "pictures/car.webp"
+    },
+    {
+      "group": "quruqlik",
+      "image": "pictures/bus.webp"
+    },
+    {
+      "group": "quruqlik",
+      "image": "pictures/train.webp"
+    },
+    {
+      "group": "quruqlik",
+      "image": "pictures/tram.webp"
+    },
+    {
+      "group": "havo",
+      "image": "pictures/plane.webp"
+    },
+    {
+      "group": "havo",
+      "image": "pictures/helicopter.webp"
+    },
+    {
+      "group": "havo",
+      "image": "pictures/rocket.webp"
+    },
+    {
+      "group": "havo",
+      "image": "pictures/hot-air-balloon.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/boat.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/ship.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/yacht.webp"
+    },
+    {
+      "group": "suv",
+      "image": "pictures/submarine.webp"
+    }
+  ]
+}

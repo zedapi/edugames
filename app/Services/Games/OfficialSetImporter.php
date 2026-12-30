@@ -57,11 +57,13 @@ class OfficialSetImporter
         GameContentService::GAME_MATCH_PAIRS,
         GameContentService::GAME_JEOPARDY,
         GameContentService::GAME_ODD_ONE_OUT,
+        GameContentService::GAME_GROUPING,
     ];
 
     private const QUESTION_PICTURE_GAMES = [
         GameContentService::GAME_TUG_OF_WAR,
         GameContentService::GAME_JEOPARDY,
+        GameContentService::GAME_GROUPING,
     ];
 
     private const LEVELS = ['easy', 'medium', 'hard'];
@@ -69,6 +71,8 @@ class OfficialSetImporter
     private const PROMPT_MAX = 160;
 
     private const OPTION_MAX = 60;
+
+    private const GROUP_MIN_CARDS = 3;
 
     private const READY_WAIT_SECONDS = 60;
 
@@ -202,13 +206,7 @@ class OfficialSetImporter
         }
 
         if ($existing !== null) {
-            $itemIds = $existing->items()->orderBy('sort_order')->orderBy('id')->pluck('id')->values();
-
-            foreach ($data['questions'] as $index => $question) {
-                if (isset($itemIds[$index])) {
-                    $data['questions'][$index]['id'] = (int) $itemIds[$index];
-                }
-            }
+            $data = $this->withExistingItemIds($existing, $data);
         }
 
         $plan['data'] = $data;
@@ -237,6 +235,39 @@ class OfficialSetImporter
         };
 
         return $plan;
+    }
+
+    /**
+     * Keeps a question on the item it already owns, so a room in progress keeps its questions.
+     * The group rows of a grouping set are numbered apart from its cards.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withExistingItemIds(ContentSet $existing, array $data): array
+    {
+        $items = $existing->items()->orderBy('sort_order')->orderBy('id')->get(['id', 'type']);
+
+        if ($data['game_key'] === GameContentService::GAME_GROUPING) {
+            $groupIds = $items->where('type', GameContentService::ITEM_GROUPING_GROUP)->pluck('id')->values();
+            $cardIds = $items->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->pluck('id')->values();
+
+            foreach (array_keys($data['groups']) as $index) {
+                if (isset($groupIds[$index])) {
+                    $data['groups'][$index]['id'] = (int) $groupIds[$index];
+                }
+            }
+        } else {
+            $cardIds = $items->pluck('id')->values();
+        }
+
+        foreach (array_keys($data['questions']) as $index) {
+            if (isset($cardIds[$index])) {
+                $data['questions'][$index]['id'] = (int) $cardIds[$index];
+            }
+        }
+
+        return $data;
     }
 
     /**
@@ -398,7 +429,60 @@ class OfficialSetImporter
             return $errors;
         }
 
+        if ($document['game_key'] === GameContentService::GAME_GROUPING) {
+            $groupErrors = $this->groupErrors($document);
+
+            if ($groupErrors !== []) {
+                return [...$errors, ...$groupErrors];
+            }
+        }
+
         return [...$errors, ...$this->questionErrors($document)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @return list<string>
+     */
+    private function groupErrors(array $document): array
+    {
+        $groups = $document['groups'] ?? null;
+        $min = (int) config('games.grouping.min_groups', 2);
+        $max = (int) config('games.grouping.max_groups', 8);
+
+        if (! is_array($groups) || ! array_is_list($groups) || count($groups) < $min || count($groups) > $max) {
+            return ["groups must be a list of {$min} to {$max} groups."];
+        }
+
+        $errors = [];
+        $keys = [];
+
+        foreach ($groups as $index => $group) {
+            $at = 'groups.'.$index;
+
+            if (! is_array($group) || ! is_string($group['key'] ?? null) || ! is_string($group['name'] ?? null)) {
+                $errors[] = "{$at} must hold a key and a name.";
+
+                continue;
+            }
+
+            $key = trim($group['key']);
+
+            if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $key) !== 1) {
+                $errors[] = "{$at}.key must be kebab-case.";
+            } elseif (in_array($key, $keys, true)) {
+                $errors[] = "{$at}.key duplicates an earlier group.";
+            }
+
+            $keys[] = $key;
+            $name = trim(preg_replace('/\s+/u', ' ', $group['name']) ?? '');
+
+            if ($name === '' || mb_strlen($name) > self::OPTION_MAX) {
+                $errors[] = "{$at}.name must be 1-".self::OPTION_MAX.' characters.';
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -411,6 +495,10 @@ class OfficialSetImporter
         $seen = [];
         $gameKey = $document['game_key'];
 
+        if ($gameKey === GameContentService::GAME_GROUPING) {
+            return $this->elementErrors($document);
+        }
+
         foreach ($document['questions'] as $index => $question) {
             $at = 'questions.'.$index;
 
@@ -422,7 +510,7 @@ class OfficialSetImporter
 
             if (array_key_exists('image', $question)) {
                 if (! in_array($gameKey, self::QUESTION_PICTURE_GAMES, true)) {
-                    $errors[] = "{$at}.image is allowed only in a tug_of_war or jeopardy set.";
+                    $errors[] = "{$at}.image is allowed only in a tug_of_war, jeopardy or grouping set.";
                 } elseif (! is_string($question['image']) || trim($question['image']) === '') {
                     $errors[] = "{$at}.image must be a non-empty relative path.";
                 }
@@ -477,6 +565,74 @@ class OfficialSetImporter
 
         if ($gameKey === GameContentService::GAME_JEOPARDY) {
             $errors = [...$errors, ...$this->boardErrors($document)];
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @return list<string>
+     */
+    private function elementErrors(array $document): array
+    {
+        $errors = [];
+        $seen = [];
+        $counts = [];
+        $keys = array_map(fn (array $group): string => trim((string) $group['key']), $document['groups']);
+
+        foreach ($document['questions'] as $index => $element) {
+            $at = 'questions.'.$index;
+
+            if (! is_array($element)) {
+                $errors[] = "{$at} must be an object.";
+
+                continue;
+            }
+
+            $group = is_string($element['group'] ?? null) ? trim($element['group']) : '';
+
+            if (! in_array($group, $keys, true)) {
+                $errors[] = "{$at}.group is not one of the group keys.";
+            }
+
+            $counts[$group] = ($counts[$group] ?? 0) + 1;
+            $hasImage = array_key_exists('image', $element);
+            $hasText = array_key_exists('text', $element);
+
+            if ($hasImage === $hasText) {
+                $errors[] = "{$at} must carry either an image or a text.";
+
+                continue;
+            }
+
+            if ($hasImage && (! is_string($element['image']) || trim($element['image']) === '')) {
+                $errors[] = "{$at}.image must be a non-empty relative path.";
+
+                continue;
+            }
+
+            if ($hasText && (! is_string($element['text']) || trim($element['text']) === '' || mb_strlen(trim($element['text'])) > self::OPTION_MAX)) {
+                $errors[] = "{$at}.text must be 1-".self::OPTION_MAX.' characters.';
+
+                continue;
+            }
+
+            $card = $hasImage
+                ? 'image:'.trim((string) $element['image'])
+                : 'text:'.mb_strtolower(trim((string) $element['text']));
+
+            if (isset($seen[$card])) {
+                $errors[] = "{$at} duplicates questions.{$seen[$card]}.";
+            }
+
+            $seen[$card] = $index;
+        }
+
+        foreach ($keys as $key) {
+            if (($counts[$key] ?? 0) < self::GROUP_MIN_CARDS) {
+                $errors[] = "Group {$key} needs at least ".self::GROUP_MIN_CARDS.' cards.';
+            }
         }
 
         return $errors;
@@ -658,6 +814,14 @@ class OfficialSetImporter
             'questions' => array_map(fn (array $question): array => $this->builderQuestion($document['game_key'], $question), $document['questions']),
         ];
 
+        if ($document['game_key'] === GameContentService::GAME_GROUPING) {
+            $payload['groups'] = array_map(fn (array $group): array => [
+                'key' => trim((string) $group['key']),
+                'name' => trim(preg_replace('/\s+/u', ' ', (string) $group['name']) ?? ''),
+                'color' => (string) ($group['color'] ?? ''),
+            ], $document['groups']);
+        }
+
         if ($document['game_key'] === GameContentService::GAME_JEOPARDY) {
             $payload['board_rows'] = $document['board_rows'];
             $payload['point_step'] = $document['point_step'];
@@ -685,6 +849,7 @@ class OfficialSetImporter
                 'right_type' => 'text',
                 'right_text' => trim((string) $question['right']),
             ],
+            GameContentService::GAME_GROUPING => $this->builderElement($question),
             GameContentService::GAME_JEOPARDY => [
                 'category' => (string) $question['category'],
                 'points' => (int) $question['points'],
@@ -700,6 +865,24 @@ class OfficialSetImporter
                 'options' => array_map(fn ($option): array => ['text' => trim((string) $this->optionText($option))], $question['options']),
             ],
         };
+    }
+
+    /**
+     * A picture card is validated as the relative path of its picture and becomes an image card
+     * with an empty caption once withPictures() has attached the upload.
+     *
+     * @param  array<string, mixed>  $element
+     * @return array<string, mixed>
+     */
+    private function builderElement(array $element): array
+    {
+        return [
+            'group_key' => trim((string) $element['group']),
+            'type' => 'text',
+            'text' => array_key_exists('image', $element)
+                ? trim((string) $element['image'])
+                : trim((string) $element['text']),
+        ];
     }
 
     private function storedSet(User $owner, string $source): ?ContentSet
@@ -961,6 +1144,11 @@ class OfficialSetImporter
                     data_set($data, "{$target}.temp_image_uuid", $uploaded[$hash]);
                     $attached[$uploaded[$hash]] = $pictures[$hash]['name'];
                 }
+
+                if ($hash !== null && $data['game_key'] === GameContentService::GAME_GROUPING) {
+                    data_set($data, "{$target}.type", 'image');
+                    data_set($data, "{$target}.text", '');
+                }
             }
         }
 
@@ -1149,6 +1337,7 @@ class OfficialSetImporter
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
+            ->reject(fn (ContentItem $item): bool => $item->type === GameContentService::ITEM_GROUPING_GROUP)
             ->map(fn (ContentItem $item): array => [
                 ...$item->options
                     ->map(fn (ContentItemOption $option): ?int => $option->media_id === null ? null : (int) $option->media_id)

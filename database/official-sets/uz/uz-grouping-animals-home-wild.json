@@ -1,0 +1,75 @@
+{
+  "source": "uz-grouping-animals-home-wild",
+  "game_key": "grouping",
+  "title": "Uy hayvonlari va yovvoyi hayvonlar",
+  "description": "Rasmdagi hayvonlarni ikki guruhga ajrating: uy hayvonlari odam bilan yashaydi, yovvoyi hayvonlar o'rmon va dashtda yashaydi.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "uy",
+      "name": "Uy hayvonlari",
+      "color": "emerald"
+    },
+    {
+      "key": "yovvoyi",
+      "name": "Yovvoyi hayvonlar",
+      "color": "amber"
+    }
+  ],
+  "questions": [
+    {
+      "group": "uy",
+      "image": "pictures/cat.webp"
+    },
+    {
+      "group": "uy",
+      "image": "pictures/dog.webp"
+    },
+    {
+      "group": "uy",
+      "image": "pictures/cow.webp"
+    },
+    {
+      "group": "uy",
+      "image": "pictures/horse.webp"
+    },
+    {
+      "group": "uy",
+      "image": "pictures/sheep.webp"
+    },
+    {
+      "group": "uy",
+      "image": "pictures/goat.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/lion.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/tiger.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/bear.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/wolf.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/fox.webp"
+    },
+    {
+      "group": "yovvoyi",
+      "image": "pictures/elephant.webp"
+    }
+  ]
+}

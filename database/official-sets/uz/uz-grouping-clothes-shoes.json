@@ -1,0 +1,71 @@
+{
+  "source": "uz-grouping-clothes-shoes",
+  "game_key": "grouping",
+  "title": "Kiyim-kechak va poyabzal",
+  "description": "Rasmlarni ikki guruhga ajrating: kiyimlarni ustimizga kiyamiz, poyabzalni oyog'imizga kiyamiz.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "kiyim",
+      "name": "Kiyimlar",
+      "color": "violet"
+    },
+    {
+      "key": "poyabzal",
+      "name": "Poyabzallar",
+      "color": "orange"
+    }
+  ],
+  "questions": [
+    {
+      "group": "kiyim",
+      "image": "pictures/shirt.webp"
+    },
+    {
+      "group": "kiyim",
+      "image": "pictures/t-shirt.webp"
+    },
+    {
+      "group": "kiyim",
+      "image": "pictures/jeans.webp"
+    },
+    {
+      "group": "kiyim",
+      "image": "pictures/skirt.webp"
+    },
+    {
+      "group": "kiyim",
+      "image": "pictures/coat.webp"
+    },
+    {
+      "group": "kiyim",
+      "image": "pictures/jacket.webp"
+    },
+    {
+      "group": "poyabzal",
+      "image": "pictures/shoe.webp"
+    },
+    {
+      "group": "poyabzal",
+      "image": "pictures/boot.webp"
+    },
+    {
+      "group": "poyabzal",
+      "image": "pictures/sneaker.webp"
+    },
+    {
+      "group": "poyabzal",
+      "image": "pictures/sandal.webp"
+    },
+    {
+      "group": "poyabzal",
+      "image": "pictures/slipper.webp"
+    }
+  ]
+}

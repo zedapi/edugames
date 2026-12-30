@@ -4,7 +4,7 @@ Platform-authored game sets imported by `php artisan content:import-official-set
 
 ## Layout
 
-- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 9 maths sets with question pictures, 6 maths boards with question pictures and 11 maths sets by grade.
+- `schema.json` — JSON Schema (draft 2020-12) for authors and editors of files in this repository. The importer does not read the schema. It enforces the same content rules in `OfficialSetImporter` and then the builder rules (`StoreGameContentSetRequest`). The importer accepts any builder language; this directory holds English, Russian, German, Spanish and Uzbek sets. `uz/` holds the 15 Odd One Out word sets, 13 generated maths sets, 9 maths sets with question pictures, 6 maths boards with question pictures, 11 maths sets by grade and 13 grouping sets with picture cards.
 - `home-card-pools.json` — the sets behind the home page cards, read by `config/home.php`: `pools.<game>.<topic>.<language>` lists identifiers, a `source` of this directory or the `uuid` of a set made in the builder, and `titles` names each `uuid`. Every Baraban set also stands in the tug-of-war or true/false list. `added` lists the 67 sets of 2026-12-24. It is not a set and lies outside the language directories, so the importer never reads it.
 - `pictures/<name>.webp` — repository-managed pictures of odd-one-out answer options and of tug-of-war and jeopardy questions. The `image` field (`pictures/<name>.webp`) of an option or a question names one and is looked up exactly like `cover`.
 - `en/plan.md` — the approved list of sets, by phase.
@@ -81,6 +81,8 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 |---|---|---|
 | `source` | `config.official_source` | Idempotency key: a re-import updates the set holding this key instead of creating a new one. |
 | `cover` | `cover_media_id` | Optional `covers/<name>.webp`, looked up in the set's language directory first, then in the shared directory above it; the file must stay inside the directory it was found in and pass the normal cover upload validation. Its content hash participates in idempotency, and sets with the same cover hash share one uploaded media asset. |
+| `groups` | `groups` | Grouping only. Two to eight objects, each a kebab-case `key`, a `name` of 1-60 characters and a `color` out of `emerald`, `blue`, `violet`, `amber`, `rose`, `cyan`, `lime`, `orange`. |
+| grouping `group`, `image` or `text` | `questions.*.group_key`, `type`, `text` | Grouping only. A card names its group and carries exactly one of `image` (`pictures/<name>.webp`) or `text`; every group needs at least three cards and no card repeats inside a set. |
 | `options[].image` | `questions.*.options.*` picture | Odd one out only. An option is a text or `{"text": "Apple", "image": "pictures/apple.webp"}`; the four options of a question all carry a picture or none, with four different pictures. Each picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every option and set of the owner that uses it (`config.official_pictures`). |
 | `questions[].image` | `questions.*` picture | Tug of war and jeopardy only, optional per question: `"image": "pictures/clock.webp"` beside `prompt`. The picture passes the builder's question-image rules, its hash participates in idempotency, and one picture is uploaded once and shared by every question and set of the owner that uses it (`config.official_pictures`). |
 | `game_key`, `title`, `description`, `language` | same | `visibility` is always `public`. |
@@ -97,6 +99,15 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 | `note` | — | Reviewer-facing source note; never imported. |
 
 `ranked` and `indexed` are not part of the payload hash. The importer compares each with the stored value and reports `update` when it differs; a set stored without the keys counts as ranked and indexed.
+
+## Grouping sets with picture cards
+
+`uz/uz-grouping-*` are the 13 Uzbek sets whose cards are drawings from `pictures/`.
+
+- A card is a picture alone: the importer gives it no caption, so only the title, the description and the group names are in Uzbek. The same file in another language needs those few strings translated and keeps every picture.
+- A picture card is planned as the relative path of its picture and becomes an image card when the upload is attached, so the plan writes nothing and the builder rules still see a complete payload.
+- Pictures are shared the same way odd-one-out option pictures are: one upload per drawing per owner, recorded in `config.official_pictures`.
+- A re-import keeps the group rows and the card rows on the items they already own, so a room in progress keeps its board.
 
 ## Content rules (summary of the brief)
 

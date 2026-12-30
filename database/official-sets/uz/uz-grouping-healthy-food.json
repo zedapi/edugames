@@ -1,0 +1,76 @@
+{
+  "source": "uz-grouping-healthy-food",
+  "game_key": "grouping",
+  "title": "Foydali va kamroq foydali taomlar",
+  "description": "Qaysi taom tanaga kuch beradi, qaysi birini kamroq yeyish kerak? Rasmlarni ikki guruhga ajrating.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "foydali",
+      "name": "Foydali taomlar",
+      "color": "emerald"
+    },
+    {
+      "key": "kamroq",
+      "name": "Kamroq foydali taomlar",
+      "color": "rose"
+    }
+  ],
+  "questions": [
+    {
+      "group": "foydali",
+      "image": "pictures/apple.webp"
+    },
+    {
+      "group": "foydali",
+      "image": "pictures/carrot.webp"
+    },
+    {
+      "group": "foydali",
+      "image": "pictures/milk.webp"
+    },
+    {
+      "group": "foydali",
+      "image": "pictures/cucumber.webp"
+    },
+    {
+      "group": "foydali",
+      "image": "pictures/egg.webp"
+    },
+    {
+      "group": "foydali",
+      "image": "pictures/cheese.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/candy.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/chocolate.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/cola.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/ice-cream.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/cake.webp"
+    },
+    {
+      "group": "kamroq",
+      "image": "pictures/lemonade.webp"
+    }
+  ]
+}
