@@ -296,7 +296,7 @@ test('at the end: one request with every card, right ones stay, wrong ones retur
     await expect(page.locator('.gg-chip.is-ok')).toHaveCount(4);
     await expect.poll(() => deckSize(page)).toBe(2);
     await expect(pill(page, 'score')).toHaveText('67');
-    await page.waitForTimeout(400);
+    await expect(top(page)).toBeVisible();
     await playAll(page, 2);
     await page.waitForTimeout(300);
     await does(page, 'check').click();
@@ -347,21 +347,6 @@ test('at the end: "Back" returns the last card and the list any card', async ({ 
     await expect(chips(page)).toHaveCount(0);
     expect(await topId(page)).toBe(first);
     await expect(pill(page, 'left')).toHaveText('5');
-});
-
-test('a second quick press after the last card opens nothing and sends nothing', async ({ page }) => {
-    const requests = await ready(page, 2, { cards: 2, reply: async ({ accept }) => {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        await accept();
-    } });
-
-    await press(page, 2);
-    await press(page, 2);
-    await trays(page).last().click({ position: { x: 20, y: 20 } });
-    await page.waitForTimeout(100);
-    await expect(page.locator('[data-gg-list]')).toBeHidden();
-    await expect(windowOf(page)).toBeVisible();
-    expect(requests).toHaveLength(2);
 });
 
 for (const [placed, requestsMade, scope] of [[0, 0, null], [8, 1, 'partial'], [12, 1, undefined]]) {

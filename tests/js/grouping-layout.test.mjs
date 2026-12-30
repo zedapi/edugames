@@ -29,6 +29,27 @@ const everyPlan = (check) => {
     }
 };
 
+describe('the line of the queue', () => {
+    const controls = { dock: 96, tools: 90, compact: 90 };
+    const lineOf = (width, height, groups = 4) => planBoard({ width, height, groups, controls });
+
+    it('stays in the column of the deck where that is narrow, and over no tray', () => {
+        for (const [width, height] of [[740, 310], [568, 270], [1024, 550], [667, 325]]) {
+            const { line, boards: [{ deck }] } = lineOf(width, height);
+
+            assert.equal(line.form, 'column', `${width}x${height}`);
+            assert.deepEqual([line.x, line.width], [deck.x, deck.width], `${width}x${height}`);
+        }
+    });
+
+    it('is short on a phone and whole where there is room', () => {
+        assert.equal(lineOf(320, 518).line.form, 'short');
+        assert.equal(lineOf(390, 794).line.form, 'short');
+        assert.equal(lineOf(820, 810).line.form, 'whole');
+        assert.equal(lineOf(1440, 850).line.form, 'whole');
+    });
+});
+
 describe('the board of one player', () => {
     it('lays out no tray over another, over the deck or out of the board', () => {
         everyPlan((plan, given, name) => {

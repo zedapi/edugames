@@ -9,7 +9,7 @@ import { calm, createBoard } from './board.js';
 import { createCheckQueue } from './check-queue.js';
 import { BOARD, CHECK, ROUND } from './constants.js';
 import { cardPicture } from './deck.js';
-import { dress, openDialog, storedRules } from './dialogs.js';
+import { closeDialog, dress, openDialog, storedRules } from './dialogs.js';
 import { fitsTeams, planBoard } from './layout.js';
 import { apartTexts, clockText, dealOrders, Round } from './round.js';
 import { rulesInForce } from './rules.js';
@@ -20,6 +20,7 @@ import { createSender } from './transport.js';
 
 const TICK_MS = 100;
 const RESULT_MS = 700;
+const SETTLE_MS = 160;
 const WAIT_MS = 1200;
 const REFOCUS_MS = 60;
 
@@ -33,6 +34,8 @@ const make = (tag, name, text = '') => {
 
     return node;
 };
+
+const KIT = { make, renderRich, cardPicture };
 
 export class GroupingGame {
     constructor(root, payload) {
@@ -60,6 +63,8 @@ export class GroupingGame {
         this.stuckSince = null;
         this.stopReason = '';
         this.small = false;
+        this.ending = false;
+        this.placedAt = [];
         this.icons = new Map([...root.querySelectorAll('[data-icon-template]')].map((node) => [node.dataset.iconTemplate, node]));
         this.icon = (name) => this.icons.get(name)?.content.cloneNode(true) ?? document.createDocumentFragment();
         this.nodes = Object.fromEntries(['stage', 'boards', 'line', 'live', 'empty', 'time', 'left', 'hearts', 'score', 'home', 'restart', 'groups', 'sound'].map((name) => [name, find(name)]));
@@ -78,7 +83,9 @@ export class GroupingGame {
 
         if (this.groups.length < 2 || this.elements.size < 2) {
             this.nodes.stage.hidden = true;
-            this.nodes.empty.hidden = false;
+            void dress().then(() => {
+                this.nodes.empty.hidden = false;
+            });
 
             return;
         }
@@ -95,7 +102,7 @@ export class GroupingGame {
             this.layout(true);
         });
         window.setInterval(() => this.tick(), TICK_MS);
-        void dress();
+        void this.fetchLists();
     }
 
     window(id) {
@@ -132,7 +139,7 @@ export class GroupingGame {
         });
         this.nodes.restart.addEventListener('click', () => {
             this.settings.setOpen(false);
-            if (this.phase === 'play' && this.round.sides.length > 1) openDialog('restart');
+            if (this.phase === 'play' && this.round.sides.length > 1) this.show('restart');
             else this.toStart();
         });
         window.addEventListener('grouping:rules', () => {
@@ -152,7 +159,7 @@ export class GroupingGame {
         }, true);
         document.addEventListener('visibilitychange', () => this.hold('hidden', document.hidden));
         window.addEventListener('resize', () => this.checkRoom());
-        window.addEventListener('beforeprint', () => this.printSheet());
+        window.addEventListener('beforeprint', () => this.lists?.printSheet(this, KIT));
         window.addEventListener('beforeunload', (event) => {
             if (this.phase !== 'play' || this.round.open === 0) return;
 
@@ -203,6 +210,7 @@ export class GroupingGame {
             team,
             teams,
             groups: this.groups,
+            language: this.root.dataset.language,
             element: (id) => this.elements.get(id),
             labels: this.labels,
             icon: this.icon,
@@ -283,6 +291,7 @@ export class GroupingGame {
             board.apply(plan.boards[team], plan.order);
         });
         if (plan.scrolls) scroller.scrollTop = Math.max(0, deck.y + deck.height - plan.view);
+        this.lineForm = plan.line.form;
         Object.assign(line.style, { left: `${plan.line.x}px`, bottom: `${height - plan.line.bottom}px`, width: `${plan.line.width}px` });
         this.update();
     }
@@ -342,6 +351,7 @@ export class GroupingGame {
     refocus() {
         const { activeElement: held, body } = document;
 
+        if (this.oneWindow.isOpen || this.teamsWindow.isOpen) return;
         if (held !== body && ! held.closest('[role="dialog"]')) return;
 
         if (this.phase === 'start') (this.boards.length > 1 ? this.cover : this.boards[0].seat).focus('rules');
@@ -355,6 +365,7 @@ export class GroupingGame {
         this.stars.clear();
         this.phase = 'start';
         this.small = false;
+        this.ending = false;
         this.build();
     }
 
@@ -384,7 +395,7 @@ export class GroupingGame {
         const index = Number(event.key) - 1;
 
         if (this.boards.length > 1 || this.phase !== 'play' || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-        if (! this.groups[index] || ! event.target.closest('.gg-board')) return;
+        if (! this.groups[index] || ! event.target.closest('.gg-board, .gg-tools')) return;
 
         this.send(0, index, event.timeStamp);
     }
@@ -392,8 +403,8 @@ export class GroupingGame {
     press(team, index, at) {
         if (this.settings.isOpen) return;
 
-        if (this.phase !== 'play' || this.round.sides[team].canAsk) this.showList();
-        else this.send(team, index, at);
+        if (this.phase === 'play' && ! this.round.sides[team].canAsk) this.send(team, index, at);
+        else if (! (at - this.placedAt[team] < ROUND.trayGuardMs)) this.showList();
     }
 
     drop(team, target, at) {
@@ -424,6 +435,7 @@ export class GroupingGame {
         const side = this.round.sides[team];
         const move = side.place(String(this.groups[index].key), at, { soft: this.elements.get(side.held ?? side.deck[0]).lost });
 
+        this.placedAt[team] = at;
         this.boards[team].send(move, index);
 
         if (! side.atEnd) {
@@ -472,12 +484,17 @@ export class GroupingGame {
         const side = this.round.sides[job.team];
         const board = this.boards[job.team];
         const settled = job.ids ? side.markAll(job.seq, verdict) : side.mark(job.seq, verdict);
+        const right = settled.filter(({ correct }) => correct);
+        const wrong = settled.filter(({ correct }) => ! correct);
 
-        settled.forEach((item) => {
-            board.judge(item, { closed: side.closed !== null, stays: side.atEnd });
+        if (side.reading) board.reveal(wrong.map(({ id }) => id));
+        [...wrong, ...right].forEach((item) => {
+            board.judge(item, { closed: side.closed !== null, stays: side.atEnd, quiet: side.atEnd && wrong.length > 0 });
+        });
+        [...right, ...wrong].forEach((item) => {
             this.say(`${this.elements.get(item.id).name}: ${item.correct ? this.labels.correct_state : this.labels.incorrect_state}`);
         });
-        if (! side.atEnd) board.streak(side.closed ? 0 : side.streak);
+        if (! side.atEnd) board.streak(side.over || side.closed ? 0 : side.streak);
         this.update();
     }
 
@@ -488,8 +505,9 @@ export class GroupingGame {
         this.stopReason = reason;
         this.round.stopped = true;
         this.round.clock.stop(performance.now());
-        this.boards.forEach(({ drag, host, refresh }) => {
+        this.boards.forEach(({ drag, host, refresh, streak }) => {
             drag.cancel();
+            streak(0);
             host.classList.add('is-idle');
             refresh();
         });
@@ -521,13 +539,16 @@ export class GroupingGame {
 
         if (stalls !== clock.reasons.has('stall')) this.hold('stall', stalls);
 
-        const batches = this.round.expire(now);
+        const late = ! clock.accepts(now);
+        const batches = late && this.late ? this.round.expire(now) : null;
 
+        this.late = late;
         if (batches) {
             this.boards.forEach(({ drag, refresh }) => {
                 drag.cancel();
                 refresh();
             });
+            this.boards.forEach(({ streak }) => streak(0));
             batches.forEach((batch) => this.ask(batch));
         }
 
@@ -545,6 +566,7 @@ export class GroupingGame {
     update() {
         if (! this.boards.length) return;
 
+        this.round.clock.rest(this.round.reading, performance.now());
         this.showCounters();
         this.showSeats();
         this.showLine();
@@ -599,15 +621,16 @@ export class GroupingGame {
         const alone = sides.length === 1;
         const whole = alone ? this.boards[0].seat : cover;
         const again = { label: labels.retry, name: 'retry', symbol: 'refresh', run: () => this.queue.retry() };
-        const leave = { label: labels.leave_no_result, name: 'leave', kind: 'line', run: () => openDialog('leave') };
+        const leave = { label: labels.leave_no_result, name: 'leave', kind: 'line', run: () => this.show('leave') };
 
         if (phase === 'start') {
             whole.show('start', {
                 title: this.root.dataset.title,
                 text: fill(labels.cards_groups, { cards: this.elements.size, groups: this.groups.length }),
+                hint: labels.hint,
                 actions: [
                     { label: labels.start, name: 'start', symbol: 'play', run: () => this.start() },
-                    { label: labels.rules, name: 'rules', kind: 'line', run: () => openDialog('rules') },
+                    { label: labels.rules, name: 'rules', kind: 'line', run: () => this.show('rules') },
                 ],
             });
 
@@ -644,7 +667,7 @@ export class GroupingGame {
                     ? { text: fill(labels.need_internet, { count: side.open }), actions: [again, leave] }
                     : { text: side.closed === 'time' ? fill(labels.time_over_checking, { count: side.open }) : labels.waiting });
             } else if (side.over) {
-                if (! alone) seat.show('ready', { text: fill(labels.team_waits, { team: labels.team[1 - team] }), symbol: 'ok' });
+                if (! alone) seat.show('ready', side.closed === 'hearts' ? { text: labels.hearts_over } : { text: fill(labels.team_waits, { team: labels.team[1 - team] }), symbol: 'ok' });
             } else if (side.canAsk) {
                 seat.show('check', {
                     bare: true,
@@ -677,12 +700,13 @@ export class GroupingGame {
 
     summary(side, alone) {
         const { labels } = this;
+        const missing = side.count('deck');
 
         return {
-            bare: alone && side.left === 0,
+            bare: alone && missing === 0,
             title: alone ? '' : `${labels.score}: ${side.score}`,
-            text: side.left > 0 ? `${labels.not_placed}: ${side.left}` : '',
-            actions: alone ? [{ label: labels.again, name: 'again', symbol: 'refresh', run: () => this.playAgain() }] : [],
+            text: missing > 0 ? `${labels.not_placed}: ${missing}` : '',
+            actions: [{ label: labels.again, name: 'again', symbol: 'refresh', run: () => this.playAgain() }],
         };
     }
 
@@ -691,18 +715,30 @@ export class GroupingGame {
         const { halted, resting, refused } = this.queue.state;
         const awaited = this.round.sides.some((side) => side.closed !== null && side.open > 0);
         const kind = this.phase !== 'play' || awaited ? '' : (halted ? 'halted' : (resting ? 'resting' : ''));
+        const { labels, lineForm: form } = this;
+        const held = line.contains(document.activeElement);
 
-        if (line.dataset.kind === kind) return;
+        if (line.dataset.kind === kind && line.dataset.form === form) return;
 
-        line.dataset.kind = kind;
+        Object.assign(line.dataset, { kind, form });
         line.hidden = kind === '';
         line.replaceChildren();
         if (kind === '') return;
 
-        line.append(this.icon('warning'), make('span', '', refused ? this.labels.busy : this.labels.request_failed));
+        const full = refused ? labels.busy : labels.request_failed;
+        const short = kind === 'resting' ? labels.waiting : (form === 'short' ? labels.no_answer : '');
+        const text = form === 'whole' ? full : short;
+
+        line.append(this.icon('warning'));
+        if (text) line.append(make('span', '', text));
+
+        if (text !== full) {
+            line.lastElementChild.setAttribute('aria-hidden', 'true');
+            line.append(make('span', 'sr-only', full));
+        }
 
         if (kind === 'halted') {
-            const again = make('button', 'gg-line__again', this.labels.retry);
+            const again = make('button', 'gg-line__again', labels.retry);
 
             again.type = 'button';
             again.addEventListener('click', () => {
@@ -710,6 +746,7 @@ export class GroupingGame {
                 this.boards[0].host.focus({ preventScroll: true });
             });
             line.append(again);
+            if (held) again.focus({ preventScroll: true });
         }
     }
 
@@ -722,11 +759,22 @@ export class GroupingGame {
         const { round, labels } = this;
         const [one, two] = round.sides;
 
+        const closeAll = () => {
+            closeDialog();
+            this.settings.setOpen(false);
+        };
+
         this.phase = 'over';
+        this.ending = true;
+        this.small = false;
         round.clock.stop(performance.now());
-        this.settings.setOpen(false);
-        void Promise.all([dress(), new Promise((done) => window.setTimeout(done, calm() ? 0 : RESULT_MS))]).then(() => {
+        ['small', 'stall'].forEach((reason) => this.hold(reason, false));
+        closeAll();
+        void Promise.all([dress(), new Promise((done) => window.setTimeout(done, calm() ? SETTLE_MS : RESULT_MS))]).then(() => {
             if (round !== this.round) return;
+
+            closeAll();
+            this.ending = false;
 
             const spent = round.clock.elapsed(0);
 
@@ -746,9 +794,8 @@ export class GroupingGame {
             }
 
             const { winner } = round;
-            const last = Math.max(one.doneAt, two.doneAt);
             const times = winner !== null && one.score === two.score
-                ? apartTexts(...round.sides.map(({ doneAt }) => Math.max(0, spent - (last - doneAt))))
+                ? apartTexts(one.doneIn, two.doneIn)
                 : [];
 
             this.teamsWindow.open({
@@ -782,92 +829,25 @@ export class GroupingGame {
 
         body.replaceChildren(...(item.type === 'image' && ! item.lost ? [cardPicture(item, { sizes: '560px' })] : []), text);
         renderRich(text, item.text, { displayAuto: true });
-        openDialog('read');
+        this.show('read');
     }
 
-    printSheet() {
-        const sheet = make('section', 'gg-print');
-        const list = (name, items) => {
-            const node = make('ul', name);
-
-            node.append(...items.map((item) => {
-                const row = make('li', '');
-                const text = make('span', '');
-
-                if (item.type === 'image' && ! item.lost) row.append(cardPicture(item, { small: true }));
-                renderRich(text, String(item.name), { displayAuto: true });
-                row.append(text);
-
-                return row;
-            }));
-
-            return node;
-        };
-
-        sheet.append(make('h1', '', this.root.dataset.title), list('gg-print__groups', this.groups), list('gg-print__cards', [...this.elements.values()]));
-        this.root.querySelector('.gg-print')?.remove();
-        this.root.append(sheet);
+    show(name) {
+        if (! this.ending) openDialog(name);
     }
 
-    showList() {
-        document.querySelector('[data-gg-list]').replaceChildren(...this.round.sides.flatMap((side, team) => [
-            ...(this.boards.length > 1 ? [make('h4', 'gg-list__team', this.labels.team[team])] : []),
-            ...this.groups.map((group, index) => this.listGroup(side, team, group, index)),
-            ...(this.phase === 'over' && side.left > 0 ? [this.listPart(side, make('h5', 'gg-list__name', this.labels.not_placed), (card) => card.where === 'deck')] : []),
-        ]));
-        openDialog('list');
+    async fetchLists() {
+        this.lists = await dress();
+
+        return this.lists;
     }
 
-    listGroup(side, team, group, index) {
-        const head = make('h5', 'gg-list__name');
-        const name = make('span', '');
-        const number = make('b', '', String(index + 1));
+    async showList() {
+        const lists = await this.fetchLists();
 
-        number.dataset.tone = this.boards[team].trays[index].node.dataset.tone;
-        renderRich(name, String(group.name), { displayAuto: true });
-        head.append(number, name);
+        if (! lists || this.ending) return;
 
-        return this.listPart(side, head, (card) => card.group === String(group.key) && ! ['deck', 'held'].includes(card.where), team);
-    }
-
-    listPart(side, head, belongs, team = null) {
-        const section = make('section', 'gg-list__group');
-        const list = make('ul', 'gg-list__cards');
-        const frees = team !== null && side.atEnd && this.phase === 'play' && ! side.batch;
-
-        list.append(...[...side.cards].filter(([, card]) => belongs(card)).map(([id, { where }]) => {
-            const item = this.elements.get(id);
-            const row = make('li', 'gg-list__card');
-            const text = make('span', '');
-            const kind = { right: 'ok', back: 'bad', checking: 'wait' }[where];
-
-            if (item.type === 'image' && ! item.lost) row.append(cardPicture(item, { small: true }));
-            renderRich(text, item.name, { displayAuto: true });
-            row.append(text);
-
-            if (kind) {
-                row.classList.add(`is-${kind}`);
-                row.append(this.icon(kind), make('span', 'sr-only', { ok: this.labels.correct_state, bad: this.labels.incorrect_state, wait: this.labels.waiting }[kind]));
-            }
-
-            if (frees && where === 'placed') {
-                const back = make('button', 'gg-list__back');
-
-                back.type = 'button';
-                back.title = this.labels.undo;
-                back.setAttribute('aria-label', `${this.labels.undo}: ${item.name}`);
-                back.append(this.icon('undo'));
-                back.addEventListener('click', () => {
-                    this.takeBack(team, id);
-                    this.showList();
-                });
-                row.append(back);
-            }
-
-            return row;
-        }));
-        section.append(head, ...(list.children.length ? [list] : []));
-
-        return section;
+        document.querySelector('[data-gg-list]').replaceChildren(...lists.groupsOf(this, KIT));
+        this.show('list');
     }
 }

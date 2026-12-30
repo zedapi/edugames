@@ -42,7 +42,7 @@ const nameBox = ({ width, height }, shape) => {
     return { width: width - (shape === 'narrow' ? 34 : 86), most: height >= 180 ? 4 : 2, max };
 };
 
-export function createBoard({ team, teams, groups, element, labels, icon, side, hooks }) {
+export function createBoard({ team, teams, groups, language, element, labels, icon, side, hooks }) {
     const host = make('section', 'gg-board is-idle');
     const pile = make('div', 'gg-pile');
     const streak = make('span', 'gg-streak');
@@ -58,13 +58,16 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
     host.tabIndex = -1;
     host.dataset.team = String(team + 1);
     host.setAttribute('aria-label', teams > 1 ? labels.team[team] : labels.board);
+    host.setAttribute('aria-description', labels.hint);
     later.type = 'button';
     undo.type = 'button';
     undo.title = labels.undo;
     undo.setAttribute('aria-label', labels.undo);
     streak.hidden = true;
-    later.addEventListener('click', () => hooks.later());
-    undo.addEventListener('click', () => hooks.undo());
+    [[later, hooks.later], [undo, hooks.undo]].forEach(([tool, run]) => tool.addEventListener('click', (event) => {
+        run();
+        if (event.detail > 0 || tool.style.visibility === 'hidden') host.focus({ preventScroll: true });
+    }));
 
     const trays = groups.map((group, index) => {
         const chips = make('span', 'gg-tray__chips');
@@ -75,6 +78,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
         const tray = { node, name, count, chips, more, group, picture: null, pressed: false };
 
         node.type = 'button';
+        name.lang = language;
         node.dataset.tone = TONES.includes(group.color) ? group.color : TONES[index % TONES.length];
         node.addEventListener('pointerdown', () => {
             tray.pressed = true;
@@ -166,6 +170,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
         shelf.placed.forEach(({ row, x }, chip) => {
             chip.hidden = false;
             chip.style.translate = `${x}px ${-row * (tray.line + CHIP_GAP)}px`;
+            chip.style.zIndex = String((shelf.rows - row) * shelf.width - x);
         });
         shelf.hidden.forEach(([chip]) => {
             chip.hidden = true;
@@ -285,23 +290,28 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
     });
 
     const flyBack = (chip, tray) => {
-        const from = (seen(chip) ? chip : tray.count).getBoundingClientRect();
+        const shown = seen(chip);
+        const from = (shown ? chip : tray.count).getBoundingClientRect();
         const to = pile.getBoundingClientRect();
         const board = host.getBoundingClientRect();
-        const ghost = chip.cloneNode(true);
+        const card = chip.cloneNode(true);
+        const ghost = make('span', 'gg-ghost', card);
 
         lift(tray, chip);
         recount(tray);
 
         if (calm()) return Promise.resolve();
 
-        ghost.hidden = false;
-        ghost.classList.add('gg-ghost');
-        Object.assign(ghost.style, { bottom: 'auto', translate: 'none' });
-        put(ghost, { x: from.left - board.left, y: from.top - board.top, width: Math.max(44, from.width) });
+        card.hidden = false;
+        card.style.translate = 'none';
+        put(ghost, { x: from.left - board.left, y: from.top - board.top, width: tray.node.offsetWidth, height: from.height });
         host.append(ghost);
 
         const [x, y] = middle(from);
+
+        if (shown) card.style.width = `${from.width}px`;
+        else ghost.style.left = `${Math.max(0, Math.min(board.width - card.offsetWidth, x - board.left - card.offsetWidth / 2))}px`;
+
         const [tx] = middle(to);
 
         return ghost.animate([
@@ -325,14 +335,16 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
             trays.forEach((tray, index) => {
                 const box = plan.trays[index];
-                const { text, size, lines } = names[index];
+                const { text, size, lines, split } = names[index];
+                const line = size * 1.15;
 
                 put(tray.node, box);
                 tray.node.dataset.shape = shapeOf(box);
                 tray.name.style.fontSize = `${size}px`;
                 tray.name.style.webkitLineClamp = String(boxes[index].most);
-                tray.node.style.setProperty('--head', `${Math.max(46, Math.ceil(lines * size * 1.15) + 16)}px`);
+                tray.name.classList.toggle('is-split', split);
                 renderRich(tray.name, text, { displayAuto: true });
+                tray.node.style.setProperty('--head', `${Math.max(46, Math.ceil(split ? tray.name.offsetHeight : lines * line) + 16)}px`);
                 label(tray, index);
 
                 if (tray.picture) {
@@ -406,9 +418,21 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
             board.deal();
         },
 
-        judge({ move, id, correct }, { closed, stays }) {
+        reveal(ids) {
+            trays.forEach((tray) => {
+                const wrong = [...tray.chips.querySelectorAll('[data-id]')].filter((chip) => ids.includes(Number(chip.dataset.id)));
+
+                if (! wrong.some((chip) => chip.hidden)) return;
+
+                tray.chips.append(...wrong);
+                arrange(tray);
+            });
+        },
+
+        judge({ move, id, correct }, { closed, stays, quiet }) {
             const entry = moves.get(move.seq);
             const mine = epoch;
+            const badMs = stays ? ROUND.readMs : ROUND.badMs;
 
             if (! entry) return;
 
@@ -420,8 +444,8 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
                 const shown = seen(chip);
 
                 sign(chip, correct ? 'ok' : 'bad');
-                if (! shown) flag(tray, correct ? 'ok' : 'bad', correct ? ROUND.okMs : ROUND.badMs);
-                hooks.cue(correct, shown ? chip : tray.count);
+                if (! shown && ! (correct && quiet && tray.chips.querySelector('.is-bad'))) flag(tray, correct ? 'ok' : 'bad', correct ? ROUND.okMs : badMs);
+                if (! correct || ! quiet) hooks.cue(correct, shown ? chip : tray.count);
 
                 if (correct) {
                     if (! stays) window.setTimeout(() => host.classList.contains('is-ended') || sign(chip, ''), ROUND.okMs);
@@ -440,7 +464,7 @@ export function createBoard({ team, teams, groups, element, labels, icon, side, 
 
                     await flyBack(chip, tray);
                     if (mine === epoch) hooks.returned(id);
-                }, ROUND.badMs);
+                }, badMs);
             });
         },
 

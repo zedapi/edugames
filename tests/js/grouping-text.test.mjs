@@ -34,4 +34,14 @@ describe('text in a box', () => {
         assert.notEqual(fitted[0].text, fitted[1].text);
         assert.match(fitNames({ names: names.slice(1), boxes, measure })[0].text, /…$/);
     });
+
+    it('marks a name to be divided only when a word of it cannot fit the line at the smallest size', () => {
+        const box = (width) => ({ width, most: 2, max: 20 });
+        const [long, fits, cut] = fitNames({ names: ['Wasserbewohner', 'Wasserbewohner', 'W'.repeat(60)], boxes: [box(101), box(121), box(101)], measure });
+
+        assert.deepEqual([long.split, long.size, long.lines], [true, 16, 2]);
+        assert.equal(fits.split, false);
+        assert.equal(cut.split, false);
+        assert.match(cut.text, /…$/);
+    });
 });

@@ -15,6 +15,8 @@ export const BOARD = {
     trayFloor: 44,
     lowThree: 420,
     longText: 90,
+    lineWhole: 390,
+    lineColumn: 360,
     control: 44,
     divider: 4,
     teamsWidth: 1024,
@@ -55,8 +57,10 @@ export const ROUND = {
     lastSeconds: 10,
     okMs: 900,
     badMs: 500,
+    readMs: 1600,
     shakeMs: 170,
     pressGuardMs: 250,
+    trayGuardMs: 500,
 };
 
 export const CHIP_GAP = 6;

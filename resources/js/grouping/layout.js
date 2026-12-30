@@ -140,7 +140,9 @@ export function planBoard({ width, height, groups, teams = 1, longest = 0, contr
     });
 
     const free = width - gap * 2 - controls.dock - 16 - (teams === 1 ? tools : 0);
-    const band = deck.width >= 360 ? Math.min(deck.width, 560) : Math.min(inner, 420);
+    const inRow = ! inColumn && free >= 420;
+    const narrow = wide && deck.width < BOARD.lineColumn;
+    const band = deck.width >= BOARD.lineColumn || narrow ? Math.min(deck.width, 560) : Math.min(inner, 420);
 
     return {
         wide,
@@ -153,9 +155,14 @@ export function planBoard({ width, height, groups, teams = 1, longest = 0, contr
         dock: { x: start, y: line },
         order: { before: table.before, after: table.trays.map((_, index) => index).filter((index) => ! table.before.includes(index)) },
         boards,
-        line: ! inColumn && free >= 420
-            ? { x: gap + controls.dock + 8, bottom: line + BOARD.control, width: free }
-            : { x: Math.round(boards[0].deck.x + deck.width / 2 - band / 2), bottom: Math.min(line - gap, boards[0].deck.y + deck.height), width: band },
+        line: inRow
+            ? { x: gap + controls.dock + 8, bottom: line + BOARD.control, width: free, form: 'whole' }
+            : {
+                x: Math.round(boards[0].deck.x + deck.width / 2 - band / 2),
+                bottom: Math.min(line - gap, boards[0].deck.y + deck.height),
+                width: band,
+                form: narrow ? 'column' : (band < BOARD.lineWhole ? 'short' : 'whole'),
+            },
     };
 }
 

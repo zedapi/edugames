@@ -157,6 +157,46 @@ describe('the queue of checks', () => {
         }
     });
 
+    it('is not shortened by a later refusal that asks for less', async () => {
+        const { queue, sent, add, pass } = bench();
+
+        await add(1);
+        await add(2);
+        sent[0].answer(429, null, '20');
+        await flush();
+        await pass(1000);
+        sent[1].answer(429, null, '2');
+        await flush();
+        await pass(18999);
+        assert.equal(sent.length, 2);
+        assert.equal(queue.state.resting, true);
+        await pass(1);
+        assert.equal(sent.length, 4);
+    });
+
+    it('is kept when the round is left, and the next refusal still counts from the first', async () => {
+        const { queue, sent, add, pass } = bench();
+
+        await add(1);
+        sent[0].answer(429, null, '30');
+        await flush();
+        await pass(3000);
+        queue.clear();
+        assert.equal(queue.state.resting, false);
+        await add(1);
+        assert.deepEqual([queue.state.resting, queue.state.refused, queue.state.halted], [true, true, false]);
+        await pass(26999);
+        assert.equal(sent.length, 1);
+        await pass(1);
+        assert.equal(sent.length, 2);
+        sent[1].answer(200, right());
+        await flush();
+        queue.clear();
+        await add(2);
+        assert.equal(sent.length, 3);
+        assert.equal(queue.state.refused, false);
+    });
+
     it('counts refusals of one moment as one and stops after three in a row', async () => {
         const { queue, sent, add, pass } = bench();
 
