@@ -238,8 +238,7 @@ class OfficialSetImporter
     }
 
     /**
-     * Keeps a question on the item it already owns, so a room in progress keeps its questions.
-     * The group rows of a grouping set are numbered apart from its cards.
+     * Keeps a question on the item it already owns, the group rows of a grouping set apart from its cards.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -868,8 +867,7 @@ class OfficialSetImporter
     }
 
     /**
-     * A picture card is validated as the relative path of its picture and becomes an image card
-     * with an empty caption once withPictures() has attached the upload.
+     * The card carries its picture's path until withPictures() turns it into an image card.
      *
      * @param  array<string, mixed>  $element
      * @return array<string, mixed>
@@ -1044,6 +1042,22 @@ class OfficialSetImporter
             foreach ($slots as $index => $hashes) {
                 if (count(array_unique($hashes)) !== count($hashes)) {
                     $errors[] = "questions.{$index}.options must carry four different pictures.";
+                }
+            }
+        }
+
+        if ($errors === [] && ($document['game_key'] ?? null) === GameContentService::GAME_GROUPING) {
+            $first = [];
+
+            foreach ($slots as $index => $hashes) {
+                foreach ($hashes as $hash) {
+                    if (array_key_exists($hash, $first)) {
+                        $errors[] = "questions.{$index}.image is the drawing of questions.{$first[$hash]}.image under another name.";
+
+                        continue;
+                    }
+
+                    $first[$hash] = $index;
                 }
             }
         }

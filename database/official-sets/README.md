@@ -108,7 +108,7 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 - A picture card is planned as the relative path of its picture and becomes an image card when the upload is attached, so the plan writes nothing and the builder rules still see a complete payload.
 - Pictures are shared the same way odd-one-out option pictures are: one upload per drawing per owner, recorded in `config.official_pictures`.
 - A re-import keeps the group rows and the card rows on the items they already own, so a room in progress keeps its board.
-- A set file names no background, so the background a set is given in the builder survives every re-import.
+- Each of the 13 carries its own cover in `covers/`, drawn in the family of the other covers; see *Cover image production*.
 
 ## Content rules (summary of the brief)
 
@@ -120,7 +120,8 @@ The 61 maths sets of the home page cards are written by `scripts/build-home-card
 ## Editing an imported set
 
 Edit the file and re-import it; do not edit the set in the builder.
-- A builder edit survives only until the file changes. The next import then overwrites it.
+- A builder edit survives only until the file changes. The next import then overwrites it. A grouping card moved to another group in the builder is the exception the status cannot see: the group key is not a picture and not a file byte, so the set stays `unchanged` until the file itself changes.
+- A background given to a grouping set or to one of its groups in the builder is outside the import's authority: no file names one, so every re-import leaves it in place.
 - A picture changed in the builder on a set with option or question pictures does not wait for the file to change: the next import reports `update` and rewrites the whole set. The same happens when a stored picture is missing or cannot be served, and the import uploads it again.
 - A re-import keeps question ids by position, so in-progress rooms keep their questions. Even so, run content changes outside school hours.
 
@@ -130,6 +131,7 @@ Edit the file and re-import it; do not edit the set in the builder.
 - Always do this dry run first and read its table before writing anything.
 - The plan of this version must show, on a site that already holds the earlier files:
   - `create` for six files: `uz/math-uz-picture-board-shop`, `-time`, `-shapes`, `-fractions`, `-scale` and `-charts`;
+  - `create` for the 13 `uz/uz-grouping-*` files;
   - `update`, once, for 14 files that gained a cover: the 11 `math-<lang>-arithmetic-board-*` files and `en/en-vocab-everyday-board-a1`, `en/en-vocab-word-power-board-a2` and `en/en-grammar-mixed-board-a2`;
   - `unchanged` for every other file.
 - The 15 grade sets are never imported by directory: a dry run of the directory shows `create` for the 15 maths sets by grade: import each of them alone, as under *Uzbek maths sets by grade*.
@@ -158,6 +160,15 @@ Edit the file and re-import it; do not edit the set in the builder.
 
   and the same for `-shop`, `-scale`, `-bus-clock` and `-pizza`.
 - Import the six Uzbek picture boards the same way, one file at a time from `math-uz-picture-board-shop.json` on, with 60 seconds between files.
+- Import the 13 Uzbek grouping sets the same way, one file at a time, dry run then `--apply`, 60 seconds between files; a directory run would replan the other 57 Uzbek files and rewrite any whose hash has drifted:
+
+  ```
+  for f in database/official-sets/uz/uz-grouping-*.json; do
+    php artisan content:import-official-sets "$f"
+  done
+  ```
+
+  Every line must read `create`; only then run the same loop again with `--apply` and a `sleep 60` between files. The sets are public, ranked and indexed, and none of them stands in a home page card pool.
 - A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production
@@ -257,3 +268,27 @@ convert <source.png> -resize '1672x941^' -gravity center -extent 1672x941 -strip
 ```
 
 Quality was `75` except `ru-grammar-motion-verbs-b1.webp` (`68`) and `ru-grammar-noun-gender-a1.webp` (`83`) so every file stayed near the 100–150 KB target.
+
+### The 13 grouping covers
+
+They were drawn through `ops/scripts/draw-illustration.py` (OpenAI Images, `gpt-image-2.6-flare`, `--opaque --no-style`), with `covers/en-vocab-animals-a1.webp` as the only reference and this shared style appended to every subject:
+
+```text
+Style: polished friendly 3D clay-like illustration, rounded soft tactile forms, expressive child-safe design, the same visual family as the reference image, which is a style reference only - do not copy its subjects or its layout. Composition: a wide cinematic scene, one immediately readable idea, balanced foreground and background, generous margins, no border. Lighting: soft warm daylight, gentle global illumination, cheerful and inviting. Colour: bright classroom colours - sky blue, sunny yellow, coral, teal, violet and fresh green - with clean contrast. Absolutely no words, no letters of any alphabet, no numbers, no captions, no labels, no logos and no watermark.
+```
+
+Each master was then cut to the shared cover size with the command above. The subjects, one per file:
+
+- `covers/uz-grouping-animal-worlds.webp` — Four cheerful little animals of four different worlds in one bright scene: a deer standing on the grass, a peacock on a low branch, a big butterfly in the air, and a small orange fish in clear shallow water in the foreground.
+- `covers/uz-grouping-animals-home-wild.webp` — A sunny scene split by a low wooden fence: on the left a friendly cat, a cow and a sheep stand on the grass beside a small red barn, on the right a lion cub, a brown bear and a fox stand among the trees of a forest clearing, all of them looking at the viewer.
+- `covers/uz-grouping-clothes-shoes.webp` — An open children's wardrobe with rounded soft doors: a blue shirt and a red coat hanging on wooden hangers above, a pair of white sneakers and a pair of brown boots on the shelf below.
+- `covers/uz-grouping-colors.webp` — Four tidy groups of soft rounded 3D shapes sorted by colour on a bright clean floor: a red group, a blue group, a green group and a yellow group, each group a small pile of a circle, a square and a star of that one colour.
+- `covers/uz-grouping-food-drinks.webp` — A festive table seen from the front: a round golden loaf of bread and a triangular pastry on a white plate on the left, a tall glass of orange juice and a steaming cup of tea on the right.
+- `covers/uz-grouping-fruit-vegetables.webp` — A sunlit wooden table seen from the front: on the left a woven basket spilling a red apple, a bunch of grapes and a pear, on the right an open crate with a carrot, a tomato and a cucumber.
+- `covers/uz-grouping-healthy-food.webp` — A wide scene in two moods: on the sunlit left a crisp red apple, a carrot and a glass of milk on fresh grass, on the cooler right a frosted cupcake and a bottle of fizzy drink on a plain floor.
+- `covers/uz-grouping-home-kitchen.webp` — A cosy living room corner: a small soft sofa and a round wooden table, and on the table a white plate, a cup and a spoon, with a warm window light behind.
+- `covers/uz-grouping-living-made.webp` — A wide scene split down the middle: on the left a green meadow with a white rabbit, a butterfly and a small bird, on the right a smooth wooden floor with a red toy car, a striped ball and a blue cup.
+- `covers/uz-grouping-music-sport.webp` — On a bright wooden floor: a wooden guitar and a round frame drum on the left, a football and a tennis racket with a shuttlecock on the right.
+- `covers/uz-grouping-school-toys.webp` — A tidy school desk in a sunny room: on the left a pencil, an open notebook and a green backpack, on the right a teddy bear, a colourful ball and three wooden blocks.
+- `covers/uz-grouping-shapes.webp` — Four large soft rounded 3D geometric shapes standing on a bright clean floor: a square, a triangle, a five-pointed star and a long rectangle, each in a different cheerful colour, each with a happy simple face, arranged in a row across the wide frame.
+- `covers/uz-grouping-transport-kinds.webp` — One bright toy world across the wide frame: a yellow bus on a winding road in the foreground, a small propeller aeroplane in the blue sky above, and a little white boat on calm blue water at the right.
