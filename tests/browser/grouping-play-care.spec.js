@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { board, does, frames, json, labelsOf, openBoard, playAll, press, sized, start, stubCheck, top, trays } from './support/grouping-page.mjs';
+import { board, card, does, frames, json, labelsOf, openBoard, playAll, press, sized, start, stubCheck, top, topId, trays, variant } from './support/grouping-page.mjs';
 
 const NOW = { check: 'now', time: 0, hearts: 0, teams: 1 };
 const LANGUAGES = ['uz', 'en', 'ru', 'de', 'es'];
@@ -512,4 +512,142 @@ test('a long German name that divided would be cut stays whole', async ({ page }
             expect(await node.locator('.gg-tray__name').textContent(), `${width}x${height} ${groups}`).toBe(await page.evaluate((at) => document.querySelectorAll('.gg-tray')[at].getAttribute('aria-label').replace(/^\d+\. | \(\d+\)$/g, ''), index));
         }
     }
+});
+
+const PICTURE = '/images/late.webp';
+const SORTED = new URL('../../public/images/games/grouping/sorted.webp', import.meta.url).pathname;
+const pictured = (cards = 2, text = '') => variant(`uz_care_${cards}${text}`, (payload) => {
+    payload.elements = Array.from({ length: cards }, (_, index) => card(index * 2, text, PICTURE));
+    payload.second_order = payload.elements.map(({ id }) => id);
+});
+const hearts = (page, team) => board(page, team).locator('.gg-plate span').nth(1).locator('i');
+const wrongAndBack = async (page, team = 1) => {
+    await press(page, 2, { team, right: false });
+    await expect(board(page, team).locator('.gg-tray .gg-chip.is-bad')).toHaveCount(1);
+    await expect(board(page, team).locator('.gg-tray .gg-chip[data-id]')).toHaveCount(0);
+};
+
+test('two teams: a picture loaded again on one side leaves the failed one of the other side free of charge', async ({ page }) => {
+    let broken = true;
+
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openBoard(page, pictured(), { rules: { ...NOW, hearts: 3, teams: 2 }, files: (path) => (path === PICTURE && ! broken ? SORTED : null) });
+    await stubCheck(page, 2);
+    await start(page);
+    if (await topId(page, 1) !== await topId(page, 2)) await board(page, 2).getByRole('button', { name: words.later }).click();
+    await expect(top(page, 2)).toHaveAttribute('data-id', String(await topId(page, 1)));
+    for (const team of [1, 2]) await expect(top(page, team)).toContainText(words.image_unavailable);
+
+    broken = false;
+    await top(page, 1).locator('.gg-card__more').click();
+    await expect.poll(() => top(page, 1).locator('img').evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
+    await expect(top(page, 2)).toContainText(words.image_unavailable);
+    await wrongAndBack(page, 2);
+    await expect(hearts(page, 2)).toHaveText('3');
+    await wrongAndBack(page, 1);
+    await expect(hearts(page, 1)).toHaveText('2');
+    await expect(hearts(page, 2)).toHaveText('3');
+});
+
+test('a wrong answer while a failed picture loads again costs no heart, and a second failure offers the button again', async ({ page }) => {
+    const waiting = [];
+    let slow = false;
+
+    await openBoard(page, pictured(), { rules: { ...NOW, hearts: 3 } });
+    await page.route(`**${PICTURE}`, (route) => (slow ? waiting.push(route) : route.fulfill({ status: 404, body: '' })));
+    await stubCheck(page, 2);
+    await start(page);
+    await expect(top(page)).toContainText(words.image_unavailable);
+
+    slow = true;
+    await top(page).locator('.gg-card__more').click();
+    await expect.poll(() => waiting.length).toBeGreaterThan(0);
+    await expect(top(page).locator('img')).toHaveCount(1);
+    await Promise.all(waiting.splice(0).map((route) => route.fulfill({ status: 404, body: '' })));
+    await expect(top(page)).toContainText(words.image_unavailable);
+    await expect(top(page).locator('.gg-card__more')).toHaveText(words.load_again);
+
+    await top(page).locator('.gg-card__more').click();
+    await expect.poll(() => waiting.length).toBeGreaterThan(0);
+    await press(page, 2, { right: false });
+    await expect(page.locator('.gg-tray .gg-chip.is-bad')).toHaveCount(1);
+    await expect(page.locator('.gg-tray .gg-chip[data-id]')).toHaveCount(0);
+    await expect(page.locator('[data-hearts]')).toHaveText('3');
+});
+
+test('a picture that fails leaves no broken image in the tray, the list, the reading window or the sheet', async ({ page }) => {
+    const long = 'Bu matn ancha uzun va karta ustiga sig‘maydi. '.repeat(8);
+    const broken = (selector) => page.locator(`${selector} img`);
+    let gone = false;
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBoard(page, pictured(4, long), { rules: { ...NOW, check: 'end' }, files: (path) => (path === PICTURE && ! gone ? SORTED : null) });
+    await start(page);
+    await expect(top(page).locator('img')).toBeVisible();
+
+    gone = true;
+    await page.evaluate((path) => {
+        window.failed = 0;
+        const { set } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+
+        Object.defineProperty(HTMLImageElement.prototype, 'src', {
+            configurable: true,
+            set(value) {
+                this.addEventListener('error', () => {
+                    window.failed += 1;
+                });
+                set.call(this, value === path ? `${value}?again` : value);
+            },
+        });
+    }, PICTURE);
+
+    const failed = () => page.evaluate(() => window.failed);
+
+    await top(page).locator('.gg-card__more').click();
+    await expect(page.locator('[data-gg-read]')).toBeVisible();
+    await expect.poll(failed).toBe(1);
+    await expect(broken('[data-gg-read]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-gg-read]')).toBeHidden();
+
+    await press(page, 2);
+    await expect.poll(failed).toBe(2);
+    await expect(broken('.gg-chip')).toHaveCount(0);
+
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-groups]').click();
+    await expect(page.locator('.gg-list__card')).toHaveCount(1);
+    await expect.poll(failed).toBe(3);
+    await expect(broken('[data-gg-list]')).toHaveCount(0);
+    await expect(page.locator('.gg-list__card')).toContainText('Bu matn');
+
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await expect.poll(failed).toBe(7);
+    await expect(broken('.gg-print')).toHaveCount(0);
+    await expect(page.locator('.gg-print__cards > li')).toHaveCount(4);
+});
+
+test('chips whose picture failed show their names side by side, none over another', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openBoard(page, pictured(6), { rules: { ...NOW, check: 'end' } });
+    await start(page);
+    for (let index = 0; index < 6; index += 1) {
+        await expect(top(page)).toContainText(words.image_unavailable);
+        await press(page, 2);
+        await page.waitForTimeout(250);
+    }
+    await expect(page.locator('.gg-chip img')).toHaveCount(0);
+
+    const { names, crossed } = await page.evaluate(() => {
+        const chips = [...document.querySelectorAll('.gg-chip[data-id]')].filter((chip) => chip.offsetWidth);
+        const boxes = chips.map((chip) => chip.getBoundingClientRect());
+
+        return {
+            names: chips.map((chip) => chip.textContent.trim()),
+            crossed: boxes.flatMap((one, index) => boxes.slice(index + 1).filter((two) => one.left < two.right - 1 && two.left < one.right - 1 && one.top < two.bottom - 1 && two.top < one.bottom - 1)).length,
+        };
+    });
+
+    expect(names).toEqual(Array.from({ length: 6 }, (_, index) => words.card_number.replace(':number', String(index + 1))));
+    expect(crossed).toBe(0);
 });
