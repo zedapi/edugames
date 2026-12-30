@@ -58,3 +58,11 @@ it('gives one set one play bucket however its address is spelled', function (str
     'a set' => ['/uz/games/tug-of-war/2c1b6a6e-4f2f-4a1b-9d2e-8f7a6b5c4d3e/questions', 'GET'],
     'a roster' => ['/uz/api/baraban/rosters/2c1b6a6e-4f2f-4a1b-9d2e-8f7a6b5c4d3e/divide', 'POST'],
 ]);
+
+it('puts every spelling of an address in digits of another script into one play bucket', function (): void {
+    $keys = fn (string $start): array => playBucketKeys('/uz/games/tug-of-war/'.rawurlencode($start).'c1b6a6e-4f2f-4a1b-9d2e-8f7a6b5c4d3e/questions');
+
+    expect($keys('٢'))->not->toBeEmpty()
+        ->and($keys('٢'))->toBe($keys('२'))
+        ->and($keys('٢'))->not->toBe($keys('2'));
+});
