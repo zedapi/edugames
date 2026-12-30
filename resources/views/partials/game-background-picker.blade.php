@@ -69,6 +69,12 @@
             @endforeach
         </div>
         <div class="game-bg-page__foot">
+            <template data-game-bg-teacher>
+                <button class="game-settings__row" type="button" data-game-bg-teacher-row hidden>
+                    <span class="game-settings__tile game-settings__tile--ground" aria-hidden="true"><x-menu.icon name="undo" /></span>
+                    <span class="game-settings__label">{{ __('game_background.teacher_ground') }}</span>
+                </button>
+            </template>
             <button class="game-settings__row" type="button" role="switch" aria-checked="true" aria-labelledby="gameBgMotionLabel" data-game-bg-motion-switch>
                 <span class="game-settings__tile game-settings__tile--screen" aria-hidden="true"><x-menu.icon name="play" /></span>
                 <span class="game-bg-motion__text">
@@ -104,6 +110,7 @@
         var rowName = document.querySelector('[data-game-bg-name]');
         var rowMini = document.querySelector('[data-game-bg-mini]');
         var status = root.querySelector('[data-game-bg-status]');
+        var teacherRow = null;
         var reduced = null;
         var contrast = null;
 
@@ -140,6 +147,10 @@
                 swatch.setAttribute('aria-pressed', on ? 'true' : 'false');
                 swatch.classList.toggle('is-selected', on);
             });
+
+            if (teacherRow) {
+                teacherRow.hidden = !config.set.choice || config.set.choice === config.set.ground;
+            }
 
             var named = tileOf(value);
             var standing = tileOf(currentId());
@@ -244,9 +255,13 @@
                 doc.setAttribute('data-game-bg-active', '');
             }
 
-            try {
-                localStorage.setItem(storageKey, mixed ? 'mix' : id);
-            } catch (error) {}
+            if (config.set) {
+                config.set.keep(mixed ? 'mix' : (id === config.set.ground ? null : id));
+            } else {
+                try {
+                    localStorage.setItem(storageKey, mixed ? 'mix' : id);
+                } catch (error) {}
+            }
 
             status.textContent = mixed ? tileOf(id).querySelector('.game-bg-swatch__label').textContent : '';
             mark();
@@ -259,6 +274,19 @@
                 apply(swatch.getAttribute('data-game-bg-value'));
             });
         });
+
+        if (config.set) {
+            var teacherTemplate = root.querySelector('[data-game-bg-teacher]');
+
+            teacherTemplate.after(teacherTemplate.content.cloneNode(true));
+            teacherRow = root.querySelector('[data-game-bg-teacher-row]');
+            teacherRow.addEventListener('click', function () {
+                apply(config.set.ground);
+                showChosen();
+                revealChosen();
+                tileOf(config.set.ground).focus({ preventScroll: true });
+            });
+        }
 
         motionSwitch.addEventListener('click', function () {
             if (motionSwitch.getAttribute('aria-disabled') === 'true') {

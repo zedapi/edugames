@@ -7,6 +7,8 @@ use App\Models\EducationSubject;
 use App\Models\MediaAsset;
 use App\Services\Games\GameContentService;
 use App\Support\ContentLanguages;
+use App\Support\GameBackground;
+use App\Support\GroupPicture;
 use App\Support\MediaIdentifier;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -52,6 +54,7 @@ trait ValidatesGroupingContent
                 GameContentService::VISIBILITY_PRIVATE,
                 GameContentService::VISIBILITY_PUBLIC,
             ])],
+            'ground' => ['nullable', 'string', Rule::in(GameBackground::ids())],
             'groups' => ['required', 'array', 'min:'.$minGroups, 'max:'.$maxGroups],
             'groups.*.id' => ['nullable', 'integer'],
             'groups.*.key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', 'distinct'],
@@ -59,6 +62,7 @@ trait ValidatesGroupingContent
             'groups.*.color' => ['required', 'string', Rule::in(['emerald', 'blue', 'violet', 'amber', 'rose', 'cyan', 'lime', 'orange'])],
             ...$this->groupBackgroundMediaRules('groups.*.'),
             'groups.*.remove_background' => ['nullable', 'boolean'],
+            'groups.*.picture' => ['nullable', 'string', Rule::in(GroupPicture::ids())],
             'questions' => ['required', 'array', 'min:'.$minElements, 'max:'.$maxElements],
             'questions.*.id' => ['nullable', 'integer'],
             'questions.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],

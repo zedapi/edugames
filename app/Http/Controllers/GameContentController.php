@@ -18,6 +18,7 @@ use App\Services\Games\GameBuilderDraftService;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameSetQuota;
 use App\Support\GameCatalogRoutes;
+use App\Support\GroupPicture;
 use App\Support\Localization;
 use App\Support\MediaIdentifier;
 use App\Support\QueryParam;
@@ -26,6 +27,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\View\View;
@@ -701,7 +703,7 @@ class GameContentController extends Controller
      */
     private function groupingLimits(?User $user, ?ContentSet $contentSet = null): array
     {
-        $limits = (array) config('games.grouping', []);
+        $limits = Arr::except((array) config('games.grouping', []), ['pictures']);
         $limits['max_elements'] = min(
             (int) ($limits['max_elements'] ?? 100),
             $this->maxQuestions($user, GameContentService::GAME_GROUPING, $contentSet),
@@ -944,10 +946,18 @@ class GameContentController extends Controller
             ['temp_image_uuid', 'temp_image_id'],
         ]);
 
-        $groups = collect($oldGroups)->values()->map(function (array $group) use ($contentSet, $locale, $groupMedia): array {
+        $storedPictures = $contentSet
+            ? array_column($this->games->groupingEditorData($contentSet, $locale)['groups'], 'picture', 'id')
+            : [];
+
+        $groups = collect($oldGroups)->values()->map(function (array $group) use ($contentSet, $locale, $groupMedia, $storedPictures): array {
             $temp = $this->oldInputMediaAsset($groupMedia, $group, 'temp_background_uuid', 'temp_background_id');
             $existing = $this->oldInputMediaAsset($groupMedia, $group, 'existing_background_uuid', 'existing_background_id');
-            $asset = $temp ?? $existing;
+            $removed = filter_var($group['remove_background'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $asset = $temp ?? ($removed ? null : $existing);
+            $picture = array_key_exists('picture', $group)
+                ? $group['picture']
+                : ($storedPictures[(int) ($group['id'] ?? 0)] ?? null);
 
             return [
                 ...$this->withoutLegacyMediaKeys($group),
@@ -957,6 +967,8 @@ class GameContentController extends Controller
                 'background_name' => $asset instanceof MediaAsset ? (string) $asset->original_name : '',
                 'existing_background_url' => $this->games->questionImageUrl($existing, $contentSet, $locale) ?? '',
                 'existing_background_name' => $existing instanceof MediaAsset ? (string) $existing->original_name : '',
+                'remove_background' => $removed,
+                'picture' => $asset instanceof MediaAsset ? '' : (string) GroupPicture::resolve($picture),
             ];
         })->all();
         $elements = collect($oldElements)->values()->map(function (array $element) use ($contentSet, $locale, $elementMedia): array {
@@ -972,6 +984,7 @@ class GameContentController extends Controller
                 'image_name' => $asset instanceof MediaAsset ? (string) $asset->original_name : '',
                 'existing_image_url' => $this->games->questionImageUrl($existing, $contentSet, $locale) ?? '',
                 'existing_image_name' => $existing instanceof MediaAsset ? (string) $existing->original_name : '',
+                'remove_image' => filter_var($element['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN),
             ];
         })->all();
 

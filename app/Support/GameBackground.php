@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\ContentSet;
+
 /**
  * Allowlist gate for the curated game backgrounds defined in
  * `config('games.backgrounds')`.
@@ -97,6 +99,23 @@ class GameBackground
             'motionSystem' => $say('game_background.motion_system'),
             'motionNone' => $say('game_background.motion_none'),
         ];
+    }
+
+    public static function known(mixed $id): ?string
+    {
+        $id = is_string($id) ? trim($id) : '';
+
+        return $id !== '' && array_key_exists($id, self::options()) ? $id : null;
+    }
+
+    /**
+     * @return array{id: string, ground: string}|null
+     */
+    public static function ofSet(ContentSet $set): ?array
+    {
+        $ground = self::known(data_get($set->config, 'ground'));
+
+        return $ground === null ? null : ['id' => (string) $set->uuid, 'ground' => $ground];
     }
 
     public static function default(): string
