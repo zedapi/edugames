@@ -1167,7 +1167,7 @@ class AppServiceProvider extends ServiceProvider
             $value = $this->routeParameterKey($request, $parameter, '');
 
             if ($value !== '') {
-                return $name.'|'.strtolower($value);
+                return $name.'|'.(mb_check_encoding($value, 'ASCII') ? strtolower($value) : 'other');
             }
         }
 
