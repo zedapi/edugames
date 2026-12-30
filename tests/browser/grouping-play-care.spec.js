@@ -575,6 +575,28 @@ test('a wrong answer while a failed picture loads again costs no heart, and a se
     await expect(page.locator('[data-hearts]')).toHaveText('3');
 });
 
+test('a picture the server called unavailable is an ordinary one after it has loaded', async ({ page }) => {
+    const set = variant('uz_care_unavailable', (payload) => {
+        payload.elements = [0, 2].map((id) => ({ ...card(id, '', PICTURE), image_unavailable: true }));
+        payload.second_order = payload.elements.map(({ id }) => id);
+    });
+
+    await openBoard(page, set, { rules: { ...NOW, hearts: 3 }, files: (path) => (path === PICTURE ? SORTED : null) });
+    await stubCheck(page, 2);
+    await start(page);
+    await expect(top(page)).toContainText(words.image_unavailable);
+
+    const id = await topId(page);
+
+    await top(page).locator('.gg-card__more').click();
+    await expect.poll(() => top(page).locator('img').evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
+    await wrongAndBack(page);
+    await expect(page.locator('[data-hearts]')).toHaveText('2');
+    await press(page, 2);
+    await expect(top(page)).toHaveAttribute('data-id', String(id));
+    await expect(top(page).locator('img')).toHaveCount(1);
+});
+
 test('a picture that fails leaves no broken image in the tray, the list, the reading window or the sheet', async ({ page }) => {
     const long = 'Bu matn ancha uzun va karta ustiga sig‘maydi. '.repeat(8);
     const broken = (selector) => page.locator(`${selector} img`);
