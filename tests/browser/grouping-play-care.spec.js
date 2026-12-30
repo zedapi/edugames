@@ -472,3 +472,30 @@ test('only a word that cannot fit its line may be divided, by the language of th
         })).toBe(true);
     }
 });
+
+test('a long German name that divided would be cut stays whole', async ({ page }) => {
+    const names = ['Landwirtschaftsmaschinen', 'Wasserbewohner', 'Naturwissenschaften', 'Straßenverkehrsordnung', 'Lebensmittelgeschäfte', 'Vögel', 'Geschwindigkeiten', 'Wilde Tiere'];
+
+    for (const [width, height, groups] of [[320, 568, 4], [320, 568, 8], [568, 320, 4], [390, 844, 8]]) {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await page.setViewportSize({ width, height });
+        await openBoard(page, sized(groups, 8, { base: 'de', names }), { rules: NOW });
+        await page.waitForTimeout(200);
+
+        const cut = await page.locator('.gg-tray__name').evaluateAll((nodes) => nodes.filter((node) => {
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+
+            const last = [...range.getClientRects()].at(-1);
+            const line = parseFloat(getComputedStyle(node).lineHeight);
+
+            return node.scrollHeight > node.clientHeight + line / 2 || last.top + last.height / 2 > node.getBoundingClientRect().bottom;
+        }).map((node) => node.textContent));
+
+        expect(cut, `${width}x${height} ${groups}`).toEqual([]);
+        for (const [index, node] of (await page.locator('.gg-tray').all()).entries()) {
+            expect(await node.locator('.gg-tray__name').textContent(), `${width}x${height} ${groups}`).toBe(await page.evaluate((at) => document.querySelectorAll('.gg-tray')[at].getAttribute('aria-label').replace(/^\d+\. | \(\d+\)$/g, ''), index));
+        }
+    }
+});
