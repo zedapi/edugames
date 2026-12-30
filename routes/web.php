@@ -944,7 +944,7 @@ $localizedRoutes = function () use ($legalRoutes, $localeRedirect) {
         ->name('games.grouping.play');
 
     Route::post('/games/grouping/{contentSet}/check', [GamePlayController::class, 'checkGroupingPlacement'])
-        ->middleware('throttle:games.play')
+        ->middleware('throttle:games.grouping.check')
         ->whereUuid('contentSet')
         ->name('games.grouping.check');
 

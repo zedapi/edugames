@@ -11,6 +11,7 @@ return [
     'motion' => 'Bewegung',
     'motion_system' => 'Auf diesem Gerät ist Bewegung ausgeschaltet',
     'motion_none' => 'Dieses Bild steht still',
+    'teacher_ground' => 'Zurück zum Hintergrund der Lehrkraft',
     'options' => [
         'plain' => 'Schlicht',
         'classroom' => "Klassen\u{AD}zimmer",

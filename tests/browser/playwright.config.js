@@ -10,7 +10,7 @@ export default defineConfig({
     // blog-compact.spec.js is the same kind of spec without a directory of its
     // own: it drives http://127.0.0.1:8000 rather than a served harness, so it
     // needs that server too. Run it the same way, by path.
-    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'chess/**', 'free-games/**', 'game-online/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'speed-reading/**', 'tug-of-war/**', 'worksheet/**'],
+    testIgnore: ['account-support/**', 'admin-dashboard/**', 'app-shell/**', 'blog-compact.spec.js', 'builder-limit/**', 'chess/**', 'free-games/**', 'jeopardy/**', 'mental-arithmetic/**', 'presentation-create/**', 'presentation-deck/**', 'pricing/**', 'search/**', 'speed-reading/**', 'tug-of-war/**', 'worksheet/**'],
     outputDir: '../../test-results',
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
@@ -18,9 +18,13 @@ export default defineConfig({
     workers: 1,
     reporter: [['list']],
     use: {
-        ...devices['Desktop Chrome'],
         trace: 'off',
         screenshot: 'off',
         video: 'off',
     },
+    projects: [
+        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+        { name: 'grouping-webkit', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, use: { ...devices['Desktop Safari'] } },
+        { name: 'grouping-firefox', testMatch: ['grouping-play*.spec.js'], grep: /@engines/, use: { ...devices['Desktop Firefox'] } },
+    ],
 });

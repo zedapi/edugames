@@ -127,11 +127,14 @@ it('still groups a set of two to eight tickets by ticket', function (int $ticket
         ->and($payload['elements'])->toHaveCount($tickets * 3)
         ->and(collect($payload['elements'])->countBy('group_key')->unique()->values()->all())->toBe([3]);
 
-    $result = $projection->projectedGroupingPlacementResults($set, collect($payload['elements'])
+    $state = $projection->groupingState($set);
+    $result = $state->grade(collect($payload['elements'])
         ->map(fn (array $element): array => ['element_id' => $element['id'], 'group_key' => $element['group_key']])
         ->all());
 
-    expect($result['all_correct'])->toBeTrue()
+    expect($state->isWholeDeck(array_column($payload['elements'], 'id')))->toBeTrue()
+        ->and($result['correct_count'])->toBe($tickets * 3)
+        ->and($result['incorrect_count'])->toBe(0)
         ->and($this->actingAs($owner)->get('/uz/games/grouping/'.$set->uuid)->assertOk()->getContent())
         ->not->toContain('statement_day');
 })->with([2, 8]);
@@ -149,12 +152,14 @@ it('falls back to statement groups for nine tickets with distinct answers', func
         ->toBe([(string) __('games.builder.true'), (string) __('games.builder.false')])
         ->and($payload['elements'])->toHaveCount(18);
 
-    $result = $projection->projectedGroupingPlacementResults($set, collect($payload['elements'])
+    $state = $projection->groupingState($set);
+    $result = $state->grade(collect($payload['elements'])
         ->map(fn (array $element): array => ['element_id' => $element['id'], 'group_key' => $element['group_key']])
         ->all());
 
-    expect($result['valid_submission'])->toBeTrue()
-        ->and($result['all_correct'])->toBeTrue();
+    expect($state->isWholeDeck(array_column($payload['elements'], 'id')))->toBeTrue()
+        ->and($result['correct_count'])->toBe(18)
+        ->and($result['incorrect_count'])->toBe(0);
 });
 
 it('groups nine tickets by answer before falling back to statements', function (): void {
@@ -173,8 +178,8 @@ it('groups nine tickets by answer before falling back to statements', function (
     $element = $payload['elements'][0];
     $wrongKey = collect($payload['groups'])->pluck('key')->first(fn (string $key): bool => $key !== $element['group_key']);
 
-    expect($projection->projectedGroupingPlacementIsCorrect($set, $element['id'], $element['group_key']))->toBeTrue()
-        ->and($projection->projectedGroupingPlacementIsCorrect($set, $element['id'], $wrongKey))->toBeFalse();
+    expect($projection->groupingState($set)->isRight($element['id'], $element['group_key']))->toBeTrue()
+        ->and($projection->groupingState($set)->isRight($element['id'], $wrongKey))->toBeFalse();
 });
 
 function groupingPlacements(ContentSet $set): array

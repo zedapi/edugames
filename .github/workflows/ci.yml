@@ -488,6 +488,16 @@ jobs:
         if: needs.scope.outputs.skip_suites != 'true'
         run: npm run test:browser -- --shard=${{ matrix.shard }}/15
 
+      - name: Install the second engine for the grouping cases
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 16 && matrix.shard <= 17
+        timeout-minutes: 5
+        run: npx playwright install --with-deps ${{ matrix.shard == 16 && 'webkit' || 'firefox' }}
+
+      - name: Run the grouping cases in the second engine
+        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 16 && matrix.shard <= 17
+        timeout-minutes: 6
+        run: npm run test:browser -- --project=grouping-${{ matrix.shard == 16 && 'webkit' || 'firefox' }} --fully-parallel --workers=2
+
   browser:
     needs: [scope, browser-shard]
     if: always()
