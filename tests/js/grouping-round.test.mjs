@@ -435,6 +435,62 @@ describe('two teams', () => {
         assert.equal(unfinished.winner, null);
     });
 
+    describe('when the time ends a round checked at the end', () => {
+        const full = (rules) => {
+            const round = pair({ ...rules, time: 1 });
+
+            round.sides.forEach((side, team) => [1, 2].forEach((turn) => side.place('a', turn * 1000 + team)));
+
+            return round;
+        };
+        const right = (side, batch) => side.markAll(batch.seq, new Map([[1, true], [2, true]]));
+
+        it('share the win when the clock sent the cards of one of them', () => {
+            const round = full(END);
+            const pressed = round.sides[0].ask(30000);
+
+            right(round.sides[0], pressed);
+
+            const [sent, ...more] = round.expire(60000);
+
+            assert.deepEqual([sent.team, more.length], [1, 0]);
+            right(round.sides[1], sent);
+            assert.equal(round.over, true);
+            assert.deepEqual(round.sides.map(({ score, doneIn }) => [score, doneIn]), [[100, 30000], [100, null]]);
+            assert.equal(round.winner, null);
+        });
+
+        it('share the win when the clock sent the cards of both', () => {
+            const round = full(END);
+
+            round.expire(60000).reverse().forEach((sent) => right(round.sides[sent.team], sent));
+            assert.equal(round.over, true);
+            assert.deepEqual(round.sides.map(({ score, doneIn }) => [score, doneIn]), [[100, null], [100, null]]);
+            assert.equal(round.winner, null);
+        });
+
+        it('count the moment of a press before the end although its answer comes after it', () => {
+            const round = full(END);
+            const late = round.sides[1].ask(59000);
+            const early = round.sides[0].ask(58000);
+
+            assert.deepEqual(round.expire(60000), []);
+            right(round.sides[1], late);
+            right(round.sides[0], early);
+            assert.deepEqual(round.sides.map(({ doneIn }) => doneIn), [58000, 59000]);
+            assert.equal(round.winner, 0);
+        });
+
+        it('count moves accepted before the end when each card is checked at once', () => {
+            const round = full(NOW);
+
+            assert.deepEqual(round.expire(60000), []);
+            round.sides.forEach((side) => [1, 2].forEach((seq) => side.mark(seq, true)));
+            assert.deepEqual(round.sides.map(({ doneIn }) => doneIn), [2000, 2001]);
+            assert.equal(round.winner, 0);
+        });
+    });
+
     it('keep the round time of their last move, pauses left out', () => {
         const round = pair();
         const [one, two] = round.sides;

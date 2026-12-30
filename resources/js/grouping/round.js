@@ -228,12 +228,12 @@ export class Side {
             if (this.hearts === 0) this.close('hearts');
         }
 
-        if (this.done) this.doneIn = this.batch?.spent ?? Math.max(...[...this.moves.values()].map(({ spent }) => spent));
+        if (this.done && ! this.batch?.sentByClock) this.doneIn = this.batch?.spent ?? Math.max(...[...this.moves.values()].map(({ spent }) => spent));
 
         return { move, id, group: card.group, correct, streak: this.streak };
     }
 
-    ask(at) {
+    ask(at, { sentByClock = false } = {}) {
         const placed = [...this.cards].filter(([, card]) => card.where === 'placed').map(([id]) => id);
         const right = [...this.cards].filter(([, card]) => card.where === 'right').map(([id]) => id);
 
@@ -242,7 +242,7 @@ export class Side {
         const full = placed.length + right.length === this.total;
         const ids = full ? [...right, ...placed] : placed;
 
-        this.batch = { round: this.round, team: this.team, seq: this.seq += 1, at, spent: this.clock.elapsed(at), full, ids: placed };
+        this.batch = { round: this.round, team: this.team, seq: this.seq += 1, at, spent: this.clock.elapsed(at), full, sentByClock, ids: placed };
 
         return { ...this.batch, placements: ids.map((id) => ({ element_id: id, group_key: this.cards.get(id).group })) };
     }
@@ -312,14 +312,14 @@ export class Round {
         this.clock.stop(now);
         this.sides.forEach((side) => side.close('time'));
 
-        return this.sides.map((side) => side.ask(now)).filter(Boolean);
+        return this.sides.map((side) => side.ask(now, { sentByClock: true })).filter(Boolean);
     }
 
     get winner() {
         const [one, two] = this.sides;
 
         if (one.score !== two.score) return one.score > two.score ? 0 : 1;
-        if (! one.done || ! two.done || one.doneIn === two.doneIn) return null;
+        if (one.doneIn === null || two.doneIn === null || one.doneIn === two.doneIn) return null;
 
         return one.doneIn < two.doneIn ? 0 : 1;
     }
