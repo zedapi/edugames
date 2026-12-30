@@ -299,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Billing',
-            'description' => 'Licence details, invoices and place changes.',
+            'description' => 'Licence details, payments and place changes.',
             'plan' => 'Plan',
             'period' => 'Period',
             'unit_price' => 'Price per place',

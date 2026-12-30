@@ -299,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Facturación',
-            'description' => 'Datos de la licencia, facturas y cambios en las plazas.',
+            'description' => 'Datos de la licencia, pagos y cambios en las plazas.',
             'plan' => 'Plan',
             'period' => 'Periodo',
             'unit_price' => 'Precio por plaza',

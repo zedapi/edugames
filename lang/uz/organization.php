@@ -299,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => "To'lovlar",
-            'description' => "Litsenziya ma'lumotlari, hisob-fakturalar va o'rin o'zgarishlari.",
+            'description' => "Litsenziya ma'lumotlari, to'lovlar va o'rin o'zgarishlari.",
             'plan' => 'Tarif',
             'period' => 'Davr',
             'unit_price' => "Bir o'rin narxi",

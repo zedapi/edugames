@@ -299,7 +299,7 @@ return [
         ],
         'billing' => [
             'title' => 'Abrechnung',
-            'description' => 'Lizenzdaten, Rechnungen und Änderungen an der Platzzahl.',
+            'description' => 'Lizenzdaten, Zahlungen und Änderungen an der Platzzahl.',
             'plan' => 'Tarif',
             'period' => 'Zeitraum',
             'unit_price' => 'Preis je Platz',
