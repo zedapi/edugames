@@ -359,7 +359,7 @@
                                 <button
                                     type="button"
                                     data-group-picture-remove
-                                    x-show="groupPictureUrl(group) || group.uploading"
+                                    x-show="groupPictureUrl(group) || group.uploading || group.tempId"
                                     x-cloak
                                     @click="setGroupPicture(group, ''); $nextTick(() => $el.closest('[data-builder-item]').querySelector('[data-group-pictures]')?.focus())"
                                     class="absolute bottom-2 right-2 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-error-600 shadow-theme-md transition hover:bg-error-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:bg-gray-900 dark:text-error-400 dark:hover:bg-gray-800"

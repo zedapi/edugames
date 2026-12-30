@@ -117,6 +117,21 @@ test.describe('our pictures in the builder', () => {
         await expect(card(page, 0).locator('[data-group-preview] img')).toHaveAttribute('src', /savanna-600/);
     });
 
+    test('an upload that is still being checked keeps its name, its note and the remove button', async ({ page }) => {
+        await openBuilder(page, { upload: (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { media_uuid: 'aaaaaaaa-1111-4111-8111-111111111111', preview_url: '', original_name: 'rasm.png', state: 'processing' } }) }) });
+        await page.evaluate(() => {
+            window.edugamesWatchTemporaryImage = async () => ({ state: 'processing', previewUrl: '', message: '' });
+        });
+
+        await card(page, 0).locator('input[type="file"]').setInputFiles(FILE);
+        await expect(card(page, 0).locator('[data-group-picture-name]')).toHaveText('rasm.png');
+        await expect(card(page, 0).getByText('Rasm tekshirilmoqda…')).toBeVisible();
+        await card(page, 0).locator('[data-group-picture-remove]').click();
+        await expect(card(page, 0).getByText('Rasm tekshirilmoqda…')).toBeHidden();
+        await expect(card(page, 0).locator('[data-group-picture-name]')).toHaveText('');
+        expect(await builderState(page, (builder) => builder.groups[0].tempId)).toBe('');
+    });
+
     test('warns at both rows of one card in two groups and still saves', async ({ page }) => {
         const { posts } = await openBuilder(page);
         const warnings = page.locator('[data-same-card]:visible');

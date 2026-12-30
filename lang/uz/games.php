@@ -113,22 +113,26 @@ return [
         ],
         'grouping' => [
             'title' => "Guruhlash o'yini qanday o'ynaladi?",
-            'what' => "Guruhlash — kartalarni to'g'ri guruhlarga ajratish o'yini. Ekranda kartalar va bir nechta guruh qutisi turadi: o'yinchi kartani sudrab guruhga olib boradi yoki kartani tanlab, keyin guruhni bosadi. Barcha kartalar joylashgach javoblar tekshiriladi, noto'g'ri qo'yilgan kartalar qizil rangda belgilanadi va ularni boshqa guruhga ko'chirish mumkin.",
+            'what' => "Guruhlash — kartalarni to'g'ri guruhlarga ajratish o'yini. Kartalar ekran o'rtasidan birma-bir chiqadi, guruhlar esa atrofida turadi: o'yinchi kartani guruhga tortadi yoki guruhning o'zini bosadi. Javob darhol tekshiriladi, noto'g'ri qo'yilgan karta qaytadi va keyinroq yana chiqadi.",
             'steps' => [
                 "To'plamni tanlang va o'yinni doska yoki proyektorda oching.",
                 "Guruh nomlarini sinf bilan birga ovoz chiqarib o'qing.",
                 "O'quvchilarni navbat bilan chaqiring va har biridan bitta kartani joylashtirishni so'rang.",
-                "Barcha kartalar joyiga qo'yilgach, javoblarni tekshiring va xatolarni birga tuzating.",
+                "Barcha kartalar joylashgach, natijani sinf bilan birga ko'rib chiqing.",
             ],
             'fit' => "Tasniflash kerak bo'lgan har qanday mavzuga mos: so'z turkumlari, hayvon va o'simliklar, materiklar, kasr va butun sonlar va hokazo. Kartalar matn yoki rasm bo'lishi mumkin. O'yinni kichik guruhlarga berib, natijalarni keyin butun sinf bilan solishtirish ham mumkin. Har qanday ommaviy to'plam yoki o'zingiz tuzgan to'plam bilan o'ynash mumkin.",
             'faq' => [
                 [
                     'question' => "Kartalarga rasm qo'yish mumkinmi?",
-                    'answer' => "Ha, karta matn yoki rasm bo'lishi mumkin, rasmga izoh ham qo'shiladi. Guruhning o'ziga ham fon rasmi berish mumkin.",
+                    'answer' => "Ha, karta matn yoki rasm bo'lishi mumkin, rasmga izoh ham qo'shiladi. Guruhga tayyor rasmlardan birini yoki o'zingizning rasmingizni qo'yish mumkin.",
                 ],
                 [
                     'question' => "Xato javoblar qanday ko'rsatiladi?",
-                    'answer' => "Tekshiruvdan keyin noto'g'ri guruhga tushgan kartalar qizil rangda belgilanadi. Ularni to'g'ri guruhga ko'chiring va qayta tekshiring.",
+                    'answer' => "Noto'g'ri qo'yilgan karta qizil rangda belgilanadi, qaytadi va keyinroq yana chiqadi. «Qoidalar»da «Oxirida» tanlansa, barcha kartalar bir yo'la tekshiriladi.",
+                ],
+                [
+                    'question' => "Ikki jamoa bo'lib o'ynash mumkinmi?",
+                    'answer' => "Ha. Katta ekranda «Qoidalar»ni ochib, «Ikki jamoa»ni tanlang: har bir jamoa o'z yarmida bir xil kartalar bilan o'ynaydi. O'sha yerda vaqt chegarasi va uchta yurakni ham yoqish mumkin.",
                 ],
             ],
         ],

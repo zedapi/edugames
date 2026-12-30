@@ -379,7 +379,7 @@ window.groupingBuilder = (config = {}) => ({
         return group.url || this.pictures[group.picture]?.url || '';
     },
     groupPictureName(group) {
-        return group.picture ? this.pictures[group.picture].name : (group.url ? group.nameOfFile : '');
+        return group.picture ? this.pictures[group.picture].name : (group.url || group.tempId ? group.nameOfFile : '');
     },
     pickerGroup() {
         return this.groups.find((group) => group.clientId === this.picturePicker.clientId) || null;
@@ -596,6 +596,7 @@ window.groupingBuilder = (config = {}) => ({
 
         if (result.state === 'processing') {
             target.error = '';
+            target.processing = true;
 
             return;
         }
