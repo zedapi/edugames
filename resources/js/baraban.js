@@ -717,6 +717,7 @@ class BarabanApp {
             questionQueue: [],
             wheelEntries: [],
             consumedQuestionIds: new Set(),
+            knownAnswers: new Map(),
             currentQuestion: null,
             currentQuestionSource: null,
             currentWheelEntry: null,
@@ -1803,41 +1804,52 @@ class BarabanApp {
         return prepared;
     }
 
+    async fetchQuestions() {
+        const response = await fetchWithTimeout(this.config.questionsUrl, {
+            credentials: "same-origin",
+            headers: {
+                Accept: "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        });
+
+        const payload = await response.json().catch(() => null);
+        const questions = Array.isArray(payload?.questions)
+            ? payload.questions
+            : Array.isArray(payload)
+                ? payload
+                : [];
+
+        if (!response.ok || !Array.isArray(questions)) {
+            throw new Error(this.i18n.question_error);
+        }
+
+        const answerSalt = normalizeText(payload?.answer_salt);
+
+        if (questions.length > 0 && answerSalt === "") {
+            throw new Error(this.i18n.question_error);
+        }
+
+        return {
+            questions: questions
+                .map((question, index) => this.normalizeQuestion(question, index))
+                .filter(Boolean)
+                .map((question, index) => ({ ...question, number: index + 1 })),
+            answerSalt,
+        };
+    }
+
     async loadQuestions() {
         this.state.questionLoadState = "loading";
         this.setBusy("questions", true);
 
         try {
-            const response = await fetchWithTimeout(this.config.questionsUrl, {
-                credentials: "same-origin",
-                headers: {
-                    Accept: "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                },
-            });
+            const { questions, answerSalt } = await this.fetchQuestions();
 
-            const payload = await response.json().catch(() => null);
-            const questions = Array.isArray(payload?.questions)
-                ? payload.questions
-                : Array.isArray(payload)
-                    ? payload
-                    : [];
-
-            if (!response.ok || !Array.isArray(questions)) {
-                throw new Error(this.i18n.question_error);
-            }
-
-            this.state.answerSalt = normalizeText(payload?.answer_salt);
-
-            if (questions.length > 0 && this.state.answerSalt === "") {
-                throw new Error(this.i18n.question_error);
-            }
-
-            this.state.questions = questions
-                .map((question, index) => this.normalizeQuestion(question, index))
-                .filter(Boolean)
-                .map((question, index) => ({ ...question, number: index + 1 }));
+            this.state.answerSalt = answerSalt;
+            this.state.questions = questions;
             this.state.consumedQuestionIds = new Set();
+            this.state.knownAnswers = new Map();
             this.state.questionLoadState = "ready";
             this.resetQuestions();
         } catch (error) {
@@ -1846,11 +1858,80 @@ class BarabanApp {
             this.state.questionQueue = [];
             this.state.wheelEntries = [];
             this.state.consumedQuestionIds = new Set();
+            this.state.knownAnswers = new Map();
             this.state.questionLoadState = "error";
             this.wheel.setNames([]);
             this.clearQuestionState();
         } finally {
             this.setBusy("questions", false);
+        }
+    }
+
+    async renewAnswerKeys() {
+        const { questions: fresh } = await this.fetchQuestions();
+        const sameLength = fresh.length === this.state.questions.length;
+        const taken = new Set();
+
+        this.state.questions.forEach((question, index) => {
+            if (this.isOpenQuestion(question)) {
+                return;
+            }
+
+            const next = sameLength
+                ? fresh[index]
+                : fresh.find((candidate) => !taken.has(candidate) && candidate.type === question.type && candidate.prompt === question.prompt);
+
+            if (!next?.gradeToken) {
+                return;
+            }
+
+            taken.add(next);
+            this.renewQuestion(question, next);
+        });
+    }
+
+    renewQuestion(question, next) {
+        const options = question.options ?? [];
+        const unused = [...(next.options ?? [])];
+        const optionIds = new Map();
+        const fits = question.type === next.type
+            && question.prompt === next.prompt
+            && options.length === unused.length
+            && options.every((option) => {
+                const match = unused.findIndex((candidate) => candidate.text === option.text && candidate.imageUrl === option.imageUrl);
+
+                if (match === -1) {
+                    return false;
+                }
+
+                optionIds.set(option.id, unused.splice(match, 1)[0].id);
+
+                return true;
+            });
+        const current = this.state.currentQuestion;
+        const isCurrent = current?.id === question.id;
+
+        this.state.knownAnswers.delete(question.id);
+
+        if (!fits) {
+            Object.assign(question, next, { id: question.id, number: question.number });
+
+            if (isCurrent) {
+                this.state.currentQuestion = this.prepareQuestionForPlay(question);
+            }
+
+            return;
+        }
+
+        (isCurrent ? [question, current] : [question]).forEach((target) => {
+            target.gradeToken = next.gradeToken;
+            target.options?.forEach((option) => {
+                option.id = optionIds.get(option.id);
+            });
+        });
+
+        if (isCurrent) {
+            this.state.selectedOptionId = optionIds.get(this.state.selectedOptionId) ?? this.state.selectedOptionId;
         }
     }
 
@@ -3181,24 +3262,49 @@ class BarabanApp {
      * refused instead of scored as a wrong pick.
      */
     async gradeChoiceAnswer(question, selectedOption) {
-        const selectedId = selectedOption?.id ?? "";
-        const token = question.gradeToken ?? "";
+        const known = this.state.knownAnswers.get(question.id);
 
-        if (!token || !this.config.answerUrl) {
+        if (known) {
+            return { correct: known.includes(selectedOption?.id ?? ""), correctOptionIds: known };
+        }
+
+        if (!question.gradeToken || !this.config.answerUrl) {
             return { refused: true };
         }
 
-        const graded = await sendWithCsrfRetry((csrf) => this.postChoiceAnswer(token, selectedId, csrf));
+        const spentToken = question.gradeToken;
+        const send = () => sendWithCsrfRetry((csrf) => this.postChoiceAnswer(question.gradeToken, selectedOption?.id ?? "", csrf));
+        let graded = await send();
+
+        if (graded.payload === null && graded.expired) {
+            try {
+                await this.renewAnswerKeys();
+            } catch (error) {
+                return { refused: true };
+            }
+
+            if (question.gradeToken === spentToken) {
+                return { refused: true };
+            }
+
+            graded = await send();
+        }
 
         if (graded.payload === null) {
             return { refused: true };
         }
 
+        const correctOptionIds = Array.isArray(graded.payload.correct_option_ids)
+            ? graded.payload.correct_option_ids.map((id) => normalizeText(id)).filter(Boolean)
+            : [];
+
+        if (correctOptionIds.length > 0) {
+            this.state.knownAnswers.set(question.id, correctOptionIds);
+        }
+
         return {
             correct: Boolean(graded.payload.correct),
-            correctOptionIds: Array.isArray(graded.payload.correct_option_ids)
-                ? graded.payload.correct_option_ids.map((id) => normalizeText(id)).filter(Boolean)
-                : [],
+            correctOptionIds,
         };
     }
 
@@ -3214,7 +3320,7 @@ class BarabanApp {
             const payload = await response.json().catch(() => ({}));
 
             if (!response.ok || !payload?.success) {
-                return { payload: null, csrfMismatch: isCsrfMismatch(response, payload) };
+                return { payload: null, csrfMismatch: isCsrfMismatch(response, payload), expired: response.status === 409 };
             }
 
             return { payload, csrfMismatch: false };
@@ -3316,6 +3422,10 @@ class BarabanApp {
                 this.state.answerResult = null;
                 this.toast(this.i18n.answer_check_failed, "danger");
 
+                return;
+            }
+
+            if (this.state.currentQuestion !== question) {
                 return;
             }
 
