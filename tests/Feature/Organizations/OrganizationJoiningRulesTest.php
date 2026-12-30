@@ -452,10 +452,10 @@ it('withdraws the other invitations of a deleted account when one fails and name
         ->and($stuck->refresh()->status)->toBe('pending')
         ->and($next->refresh()->status)->toBe('revoked')
         ->and($last->refresh()->status)->toBe('revoked');
-    $logged->shouldHaveReceived('warning')->once()->with('profile.account_close_invite_withdrawal_failed', [
+    $logged->shouldHaveReceived('warning')->with('profile.account_close_invite_withdrawal_failed', [
         'organization_ids' => [$stuck->organization_id],
         'exception' => RuntimeException::class,
-    ]);
+    ])->once();
 });
 
 it('does not bring back a person who was removed, left or closed the account after the end', function (string $act): void {
