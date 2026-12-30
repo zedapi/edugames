@@ -55,8 +55,8 @@ export function shownPicture(element, options, onFail = () => {}) {
 export function createDeck({ pile, element, labels, icon, drag, onRead }) {
     let nodes = new Map();
     let size = null;
-    const failed = new Set();
-    const isLost = (id) => failed.has(id) || element(id).lost;
+    const marks = new Map();
+    const isLost = (id) => marks.get(id) ?? element(id).lost;
     const isPresent = (node, id) => [undefined, node].includes(nodes.get(id));
 
     const readAll = (id) => {
@@ -138,11 +138,11 @@ export function createDeck({ pile, element, labels, icon, drag, onRead }) {
         image.addEventListener('error', () => {
             if (! node.contains(image)) return;
 
-            if (isPresent(node, id)) failed.add(id);
+            if (isPresent(node, id)) marks.set(id, true);
             lose(node, id);
         }, { once: true });
         image.addEventListener('load', () => {
-            if (isPresent(node, id)) failed.delete(id);
+            if (isPresent(node, id)) marks.set(id, false);
         });
         image.decode?.().catch(() => {});
 
