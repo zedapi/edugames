@@ -1,0 +1,76 @@
+{
+  "source": "uz-grouping-living-made",
+  "cover": "covers/uz-grouping-living-made.webp",
+  "game_key": "grouping",
+  "title": "Jonli tabiat va inson yasagan narsalar",
+  "description": "Qaysi biri o'sadi va nafas oladi, qaysi birini inson yasagan? Rasmlarni ikki guruhga ajrating.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "jonli",
+      "name": "Jonli tabiat",
+      "color": "lime"
+    },
+    {
+      "key": "yasalgan",
+      "name": "Inson yasagan narsalar",
+      "color": "blue"
+    }
+  ],
+  "questions": [
+    {
+      "group": "jonli",
+      "image": "pictures/cat.webp"
+    },
+    {
+      "group": "jonli",
+      "image": "pictures/sparrow.webp"
+    },
+    {
+      "group": "jonli",
+      "image": "pictures/fish.webp"
+    },
+    {
+      "group": "jonli",
+      "image": "pictures/butterfly.webp"
+    },
+    {
+      "group": "jonli",
+      "image": "pictures/cow.webp"
+    },
+    {
+      "group": "jonli",
+      "image": "pictures/bee.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/car.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/table.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/cup.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/ball.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/book.webp"
+    },
+    {
+      "group": "yasalgan",
+      "image": "pictures/rocket.webp"
+    }
+  ]
+}

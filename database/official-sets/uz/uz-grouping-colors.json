@@ -1,0 +1,101 @@
+{
+  "source": "uz-grouping-colors",
+  "cover": "covers/uz-grouping-colors.webp",
+  "game_key": "grouping",
+  "title": "Ranglar bo'yicha ajratamiz",
+  "description": "Shakllarni rangiga qarab ajrating: qizil, ko'k, yashil va sariq. Shakli har xil bo'lsa ham, rangi bir xil.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "qizil",
+      "name": "Qizil",
+      "color": "rose"
+    },
+    {
+      "key": "kok",
+      "name": "Ko'k",
+      "color": "blue"
+    },
+    {
+      "key": "yashil",
+      "name": "Yashil",
+      "color": "emerald"
+    },
+    {
+      "key": "sariq",
+      "name": "Sariq",
+      "color": "amber"
+    }
+  ],
+  "questions": [
+    {
+      "group": "qizil",
+      "image": "pictures/red-circle.webp"
+    },
+    {
+      "group": "qizil",
+      "image": "pictures/red-heart.webp"
+    },
+    {
+      "group": "qizil",
+      "image": "pictures/red-square.webp"
+    },
+    {
+      "group": "qizil",
+      "image": "pictures/red-triangle.webp"
+    },
+    {
+      "group": "kok",
+      "image": "pictures/blue-circle.webp"
+    },
+    {
+      "group": "kok",
+      "image": "pictures/blue-heart.webp"
+    },
+    {
+      "group": "kok",
+      "image": "pictures/blue-square.webp"
+    },
+    {
+      "group": "kok",
+      "image": "pictures/blue-triangle.webp"
+    },
+    {
+      "group": "yashil",
+      "image": "pictures/green-circle.webp"
+    },
+    {
+      "group": "yashil",
+      "image": "pictures/green-square.webp"
+    },
+    {
+      "group": "yashil",
+      "image": "pictures/green-triangle.webp"
+    },
+    {
+      "group": "yashil",
+      "image": "pictures/green-rectangle.webp"
+    },
+    {
+      "group": "sariq",
+      "image": "pictures/yellow-heart.webp"
+    },
+    {
+      "group": "sariq",
+      "image": "pictures/yellow-square.webp"
+    },
+    {
+      "group": "sariq",
+      "image": "pictures/yellow-star.webp"
+    },
+    {
+      "group": "sariq",
+      "image": "pictures/yellow-rectangle.webp"
+    }
+  ]
+}

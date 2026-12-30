@@ -1,0 +1,77 @@
+{
+  "source": "uz-grouping-music-sport",
+  "cover": "covers/uz-grouping-music-sport.webp",
+  "game_key": "grouping",
+  "title": "Cholg'u asboblari va sport anjomlari",
+  "description": "Rasmlarni ikki guruhga ajrating: cholg'u asboblari kuy chaladi, sport anjomlari mashq va o'yin uchun kerak.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2,
+    3
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "cholgu",
+      "name": "Cholg'u asboblari",
+      "color": "violet"
+    },
+    {
+      "key": "sport",
+      "name": "Sport anjomlari",
+      "color": "emerald"
+    }
+  ],
+  "questions": [
+    {
+      "group": "cholgu",
+      "image": "pictures/guitar.webp"
+    },
+    {
+      "group": "cholgu",
+      "image": "pictures/violin.webp"
+    },
+    {
+      "group": "cholgu",
+      "image": "pictures/piano.webp"
+    },
+    {
+      "group": "cholgu",
+      "image": "pictures/flute.webp"
+    },
+    {
+      "group": "cholgu",
+      "image": "pictures/drum.webp"
+    },
+    {
+      "group": "cholgu",
+      "image": "pictures/frame-drum.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/soccer-ball.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/basketball.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/racket.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/dumbbell.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/skateboard.webp"
+    },
+    {
+      "group": "sport",
+      "image": "pictures/stopwatch.webp"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "source": "uz-grouping-home-kitchen",
+  "cover": "covers/uz-grouping-home-kitchen.webp",
+  "game_key": "grouping",
+  "title": "Uy jihozlari va idish-tovoq",
+  "description": "Uydagi narsalarni ikki guruhga ajrating: jihozlar xonada turadi, idish-tovoqdan ovqatlanishda foydalanamiz.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    1,
+    2
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "jihoz",
+      "name": "Uy jihozlari",
+      "color": "amber"
+    },
+    {
+      "key": "idish",
+      "name": "Idish-tovoq",
+      "color": "cyan"
+    }
+  ],
+  "questions": [
+    {
+      "group": "jihoz",
+      "image": "pictures/table.webp"
+    },
+    {
+      "group": "jihoz",
+      "image": "pictures/chair.webp"
+    },
+    {
+      "group": "jihoz",
+      "image": "pictures/sofa.webp"
+    },
+    {
+      "group": "jihoz",
+      "image": "pictures/bed.webp"
+    },
+    {
+      "group": "jihoz",
+      "image": "pictures/mirror.webp"
+    },
+    {
+      "group": "jihoz",
+      "image": "pictures/nightstand.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/plate.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/cup.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/spoon.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/fork.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/knife.webp"
+    },
+    {
+      "group": "idish",
+      "image": "pictures/teapot.webp"
+    }
+  ]
+}
