@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameProjectionService;
 use Database\Seeders\EducationSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -521,6 +522,54 @@ it('reads the cards once for the digest and the verdict', function (string $kind
         expect($reads)->toHaveCount(1);
     }
 })->with('checked sets');
+
+it('shows the cards of the state its revision names when a card is changed right after they were read', function (): void {
+    $owner = User::factory()->create();
+    $set = checkContractSet($owner, 'own');
+    $this->actingAs($owner);
+    $card = checkContractRow($set, GameContentService::ITEM_GROUPING_ELEMENT);
+    $old = ['prompt' => $card->prompt, 'answer_payload' => $card->answer_payload];
+    $new = ['prompt' => 'Boshqa karta', 'answer_payload' => [...$card->answer_payload, 'group_key' => 'wild']];
+    $keys = [$old['prompt'] => $old['answer_payload']['group_key'], $new['prompt'] => 'wild'];
+    $revision = checkContractRevision($this, $set);
+    $changed = false;
+
+    expect($keys[$old['prompt']])->not->toBe('wild');
+
+    DB::listen(function (QueryExecuted $query) use (&$changed, $card, $new): void {
+        if (! $changed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from "content_items"')) {
+            $changed = true;
+            $card->forceFill($new)->save();
+        }
+    });
+
+    $page = checkContractPage($this, $set);
+    $shown = collect($page['elements'])->firstWhere('id', $card->getKey())['text'];
+    $answer = fn (): TestResponse => checkContractPost($this, $page, ['element_id' => $card->getKey(), 'group_key' => $keys[$shown]]);
+
+    expect($changed)->toBeTrue()
+        ->and(['shown' => $shown, 'revision' => $page['play_revision']])->toBe(['shown' => $old['prompt'], 'revision' => $revision]);
+    $answer()->assertStatus(409)->assertJsonPath('code', 'set_changed');
+
+    $card->forceFill($old)->save();
+    $answer()->assertOk()->assertExactJson(['data' => ['correct' => true]]);
+
+    $card->forceFill(['prompt' => 'Yana boshqa karta'])->save();
+    $answer()->assertStatus(409)->assertJsonPath('code', 'set_changed');
+});
+
+it('reads the items of an own set once for the whole page', function (): void {
+    $owner = User::factory()->create();
+    $set = checkContractSet($owner, 'own');
+    $this->actingAs($owner);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    checkContractPage($this, $set);
+    $reads = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'from "content_items"'));
+    DB::disableQueryLog();
+
+    expect($reads)->toHaveCount(1);
+});
 
 it('never hands a new revision to a page that shows the old cards', function (): void {
     $owner = User::factory()->create();
