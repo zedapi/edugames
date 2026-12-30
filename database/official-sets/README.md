@@ -160,7 +160,7 @@ Edit the file and re-import it; do not edit the set in the builder.
 
   and the same for `-shop`, `-scale`, `-bus-clock` and `-pizza`.
 - Import the six Uzbek picture boards the same way, one file at a time from `math-uz-picture-board-shop.json` on, with 60 seconds between files.
-- Import the 13 Uzbek grouping sets the same way, one file at a time, dry run then `--apply`, 60 seconds between files; a directory run would replan the other 57 Uzbek files and rewrite any whose hash has drifted:
+- Import the 22 Uzbek grouping sets the same way, one file at a time, dry run then `--apply`, 60 seconds between files; a directory run would replan the other 57 Uzbek files and rewrite any whose hash has drifted:
 
   ```
   for f in database/official-sets/uz/uz-grouping-*.json; do
@@ -168,7 +168,10 @@ Edit the file and re-import it; do not edit the set in the builder.
   done
   ```
 
-  Every line must read `create`; only then run the same loop again with `--apply` and a `sleep 60` between files. The sets are public, ranked and indexed, and none of them stands in a home page card pool.
+  Every line must read `create`; only then run the same loop again with `--apply` and a `sleep 60` between files. The gap is what the CDN's per-minute
+  limit needs: on 2026-12-30 a 5-second gap made `MediaUploadService` raise `cdn_media_http_429` on the fifth set and five of nine landed half built.
+  A second `--apply` of the same file repairs it, and a re-plan then reads `unchanged`. The sets are public, ranked and indexed, and none of them
+  stands in a home page card pool.
 - A killed run keeps the lock. Free it only when no import process is left: `php artisan tinker --execute='Cache::lock(App\Console\Commands\ImportOfficialSetsCommand::LOCK_KEY)->forceRelease();'`.
 
 ## Cover image production
