@@ -1,0 +1,76 @@
+{
+  "source": "uz-grouping-body-organs",
+  "cover": "covers/uz-grouping-body-organs.webp",
+  "game_key": "grouping",
+  "title": "Tashqi va ichki a'zolar",
+  "description": "Inson tanasining qaysi a'zosi tashqarida, qaysi biri ichkarida? Rasmlarni ikki guruhga ajrating.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "outer",
+      "name": "Tashqi a'zolar",
+      "color": "blue"
+    },
+    {
+      "key": "inner",
+      "name": "Ichki a'zolar",
+      "color": "rose"
+    }
+  ],
+  "questions": [
+    {
+      "group": "outer",
+      "image": "pictures/eye.webp"
+    },
+    {
+      "group": "outer",
+      "image": "pictures/ear.webp"
+    },
+    {
+      "group": "outer",
+      "image": "pictures/nose.webp"
+    },
+    {
+      "group": "outer",
+      "image": "pictures/hand.webp"
+    },
+    {
+      "group": "outer",
+      "image": "pictures/foot.webp"
+    },
+    {
+      "group": "outer",
+      "image": "pictures/tooth.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/heart.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/lungs.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/stomach.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/brain.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/kidney.webp"
+    },
+    {
+      "group": "inner",
+      "image": "pictures/liver.webp"
+    }
+  ]
+}

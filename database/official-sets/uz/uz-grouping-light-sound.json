@@ -1,0 +1,76 @@
+{
+  "source": "uz-grouping-light-sound",
+  "cover": "covers/uz-grouping-light-sound.webp",
+  "game_key": "grouping",
+  "title": "Yorug'lik va tovush manbalari",
+  "description": "Qaysi narsa yorug'lik beradi, qaysi biri tovush chiqaradi? Rasmlarni ikki guruhga ajrating.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "light",
+      "name": "Yorug'lik beradi",
+      "color": "amber"
+    },
+    {
+      "key": "sound",
+      "name": "Tovush chiqaradi",
+      "color": "violet"
+    }
+  ],
+  "questions": [
+    {
+      "group": "light",
+      "image": "pictures/lamp.webp"
+    },
+    {
+      "group": "light",
+      "image": "pictures/candle.webp"
+    },
+    {
+      "group": "light",
+      "image": "pictures/torch.webp"
+    },
+    {
+      "group": "light",
+      "image": "pictures/lightning.webp"
+    },
+    {
+      "group": "light",
+      "image": "pictures/bonfire.webp"
+    },
+    {
+      "group": "light",
+      "image": "pictures/lighthouse.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/bell.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/whistle.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/loudspeaker.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/alarm-clock.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/megaphone.webp"
+    },
+    {
+      "group": "sound",
+      "image": "pictures/drum.webp"
+    }
+  ]
+}

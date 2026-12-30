@@ -1,0 +1,102 @@
+{
+  "source": "uz-grouping-habitats",
+  "cover": "covers/uz-grouping-habitats.webp",
+  "game_key": "grouping",
+  "title": "Hayvonlar qayerda yashaydi?",
+  "description": "Har bir hayvonni o'z yashash muhitiga joylang: o'rmon, cho'l, suv va sovuq o'lkalar.",
+  "language": "uz",
+  "subject_code": "tabiiy_fanlar",
+  "grades": [
+    3,
+    4
+  ],
+  "level": "easy",
+  "groups": [
+    {
+      "key": "forest",
+      "name": "O'rmon",
+      "color": "emerald"
+    },
+    {
+      "key": "desert",
+      "name": "Cho'l",
+      "color": "amber"
+    },
+    {
+      "key": "water",
+      "name": "Suv",
+      "color": "cyan"
+    },
+    {
+      "key": "cold",
+      "name": "Sovuq o'lkalar",
+      "color": "blue"
+    }
+  ],
+  "questions": [
+    {
+      "group": "forest",
+      "image": "pictures/bear.webp"
+    },
+    {
+      "group": "forest",
+      "image": "pictures/deer.webp"
+    },
+    {
+      "group": "forest",
+      "image": "pictures/fox.webp"
+    },
+    {
+      "group": "forest",
+      "image": "pictures/owl.webp"
+    },
+    {
+      "group": "desert",
+      "image": "pictures/camel.webp"
+    },
+    {
+      "group": "desert",
+      "image": "pictures/lizard.webp"
+    },
+    {
+      "group": "desert",
+      "image": "pictures/scorpion.webp"
+    },
+    {
+      "group": "desert",
+      "image": "pictures/snake.webp"
+    },
+    {
+      "group": "water",
+      "image": "pictures/fish.webp"
+    },
+    {
+      "group": "water",
+      "image": "pictures/shark.webp"
+    },
+    {
+      "group": "water",
+      "image": "pictures/crab.webp"
+    },
+    {
+      "group": "water",
+      "image": "pictures/jellyfish.webp"
+    },
+    {
+      "group": "cold",
+      "image": "pictures/penguin.webp"
+    },
+    {
+      "group": "cold",
+      "image": "pictures/polar-bear.webp"
+    },
+    {
+      "group": "cold",
+      "image": "pictures/seal.webp"
+    },
+    {
+      "group": "cold",
+      "image": "pictures/walrus.webp"
+    }
+  ]
+}
