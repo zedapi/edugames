@@ -215,7 +215,9 @@ export class GroupingGame {
                 drop: (target, at) => this.drop(team, target, at),
                 tray: (index, at) => this.press(team, index, at),
                 later: () => this.later(team),
-                undo: () => this.takeBack(team),
+                undo: () => {
+                    if (this.round.opens(performance.now())) this.takeBack(team);
+                },
                 read: (id) => this.read(id),
                 cue: (correct, node) => this.cue(correct, node),
                 returned: (id) => {

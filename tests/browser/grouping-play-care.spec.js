@@ -651,3 +651,35 @@ test('chips whose picture failed show their names side by side, none over anothe
     expect(names).toEqual(Array.from({ length: 6 }, (_, index) => words.card_number.replace(':number', String(index + 1))));
     expect(crossed).toBe(0);
 });
+
+test('"Back" waits behind the open settings card and goes on working in the list of groups', async ({ page }) => {
+    await ready(page, 2, { cards: 4, rules: { check: 'end' } });
+    await press(page, 2);
+    await page.waitForTimeout(300);
+
+    const left = page.locator('[data-left]');
+    const chips = page.locator('.gg-tray .gg-chip[data-id]');
+    const back = page.getByRole('button', { name: words.undo, exact: true });
+
+    await page.locator('[data-view-settings]').click();
+    await expect(page.locator('[data-view-panel]')).toBeVisible();
+    await back.click();
+    await page.waitForTimeout(300);
+    await expect(left).toHaveText('3');
+    await expect(chips).toHaveCount(1);
+
+    await expect(page.locator('[data-view-panel]')).toBeHidden();
+    await page.locator('[data-view-settings]').click();
+    await page.locator('[data-groups]').click();
+    await page.locator('.gg-list__back').click();
+    await expect(page.locator('.gg-list__back')).toHaveCount(0);
+    await expect(left).toHaveText('4');
+    await expect(chips).toHaveCount(0);
+    await page.locator('[data-modal-cancel]:visible').click();
+
+    await press(page, 2);
+    await expect(left).toHaveText('3');
+    await page.waitForTimeout(300);
+    await back.click();
+    await expect(left).toHaveText('4');
+});
