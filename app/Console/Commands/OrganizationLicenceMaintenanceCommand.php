@@ -45,7 +45,8 @@ class OrganizationLicenceMaintenanceCommand extends Command
 
         $failed = 0;
         $recovered = $licences->recoverUnrecorded($failed);
-        $unrecorded = $licences->unrecordedPayments();
+        $unrecordedCount = $licences->unrecordedPayments()->count();
+        $oldestUnrecorded = $unrecordedCount === 0 ? null : $licences->unrecordedPayments()->first();
         $advanced = $licences->advancePeriods($failed);
         $promoted = $seats->promoteExpiredReservations();
         $expired = $this->expireLicences($licences, $failed);
@@ -74,16 +75,16 @@ class OrganizationLicenceMaintenanceCommand extends Command
             $abuseSignals,
             $advanced,
             $recovered,
-            $unrecorded->count(),
-            $unrecorded->first()?->getKey() ?? '-',
+            $unrecordedCount,
+            $oldestUnrecorded?->getKey() ?? '-',
             $failed,
         ));
 
-        if ($unrecorded->isNotEmpty()) {
+        if ($oldestUnrecorded !== null) {
             Log::warning('organization.licence.payment_unrecorded', [
-                'count' => $unrecorded->count(),
-                'oldest_payment_id' => (int) $unrecorded->first()->getKey(),
-                'oldest_paid_at' => $unrecorded->first()->paid_at?->toIso8601String(),
+                'count' => $unrecordedCount,
+                'oldest_payment_id' => (int) $oldestUnrecorded->getKey(),
+                'oldest_paid_at' => $oldestUnrecorded->paid_at?->toIso8601String(),
             ]);
         }
 

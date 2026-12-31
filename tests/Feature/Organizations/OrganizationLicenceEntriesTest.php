@@ -20,6 +20,7 @@ use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\InviteService;
+use App\Services\Organizations\OrganizationAuditService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\OrganizationLicenceService;
@@ -29,6 +30,8 @@ use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -987,4 +990,108 @@ it('keeps the panel action from those who may not manage licences', function ():
     expect(fn () => app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, $owner))
         ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
         ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(0);
+});
+
+function ledgerOtherWorkerFailed(Payment $payment, OrganizationSubscription $licence, bool $alerted): void
+{
+    $written = false;
+    Event::listen(TransactionRolledBack::class, function () use (&$written, $payment, $licence, $alerted): void {
+        if ($written) {
+            return;
+        }
+
+        $written = true;
+
+        app(OrganizationAuditService::class)->record((int) $licence->organization_id, 'licence.recovery_failed', null, null, [
+            'licence_id' => (int) $licence->getKey(),
+            'payment_id' => (int) $payment->getKey(),
+        ] + ($alerted ? ['alerted' => true] : []));
+    });
+}
+
+it('raises one alert when another worker carries the failures past the limit', function (bool $alreadyRaised): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+
+    foreach (range(1, 4) as $hour) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    $alerts = Bus::dispatched(SendLicenceReviewAlertJob::class)->count();
+    ledgerOtherWorkerFailed($payment, $licence, $alreadyRaised);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect(ledgerFailures($payment))->toBe(6)
+        ->and(Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts)->toBe($alreadyRaised ? 0 : 1)
+        ->and(OrganizationAuditLog::query()->where('context->alerted', true)->count())->toBe(1);
+})->with(['not yet raised' => false, 'raised by the other worker' => true]);
+
+it('tells our staff when a failed attempt cannot be counted', function (): void {
+    $storage = new stdClass;
+    [, , $payment] = ledgerUnrecorded('card', $storage);
+    OrganizationAuditLog::creating(function (OrganizationAuditLog $log): void {
+        if ($log->action === 'licence.recovery_failed') {
+            throw new RuntimeException('audit unavailable');
+        }
+    });
+    $alerts = Bus::dispatched(SendLicenceReviewAlertJob::class)->count();
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect(ledgerFailures($payment))->toBe(0)
+        ->and(Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts)->toBe(1);
+});
+
+function ledgerExhausted(stdClass $storage, int $payments): array
+{
+    $exhausted = [];
+
+    foreach (range(1, $payments) as $number) {
+        [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+
+        foreach (range(1, 5) as $attempt) {
+            app(OrganizationAuditService::class)->record((int) $licence->organization_id, 'licence.recovery_failed', null, null, [
+                'payment_id' => (int) $payment->getKey(),
+            ]);
+        }
+
+        $exhausted[] = $payment;
+    }
+
+    return $exhausted;
+}
+
+function ledgerRecoveryReads(): int
+{
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    app(OrganizationLicenceService::class)->recoverUnrecorded();
+    DB::disableQueryLog();
+
+    return count(DB::getQueryLog());
+}
+
+it('reads eight exhausted payments with no more queries than one', function (): void {
+    $storage = new stdClass;
+    ledgerExhausted($storage, 1);
+    $one = ledgerRecoveryReads();
+    ledgerExhausted($storage, 7);
+    $storage->broken = false;
+
+    expect(ledgerRecoveryReads())->toBe($one)
+        ->and($one)->toBe(3)
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
+});
+
+it('writes the rows of a batch oldest payment first and passes over the exhausted ones', function (): void {
+    $storage = new stdClass;
+    [$exhausted] = ledgerExhausted($storage, 1);
+    [, , $newer] = ledgerUnrecorded('card', $storage);
+    [, , $older] = ledgerUnrecorded('card', $storage);
+    $older->forceFill(['paid_at' => now()->subDay()])->save();
+    $storage->broken = false;
+
+    expect(app(OrganizationLicenceService::class)->recoverUnrecorded())->toBe(2)
+        ->and(OrganizationLicenceEntry::query()->orderBy('id')->pluck('payment_id')->all())->toBe([(int) $older->getKey(), (int) $newer->getKey()])
+        ->and(OrganizationLicenceEntry::query()->where('payment_id', $exhausted->getKey())->count())->toBe(0);
 });
