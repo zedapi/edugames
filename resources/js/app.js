@@ -2481,6 +2481,7 @@ const dispatchRecentSearchSync = (locale, items, cacheKey = '') => {
 
 window.headerSearchLayer = () => ({
     searchOpen: false,
+    searchKept: false,
     searchClosedAt: -Infinity,
     pressBeganInside: false,
     init() {
@@ -2517,6 +2518,8 @@ window.headerSearchLayer = () => ({
         this.$refs.searchSlot.querySelector('.header-global-search__input').focus({ preventScroll: true });
     },
     closeSearch(reset = false) {
+        this.searchKept = false;
+
         if (!this.searchOpen) {
             if (!reset) {
                 this.$root.removeAttribute('data-search-pinned');
@@ -2556,10 +2559,17 @@ window.headerSearchLayer = () => ({
     releaseSearchWhenWide() {
         const wide = window.matchMedia('(min-width: 768px)').matches;
 
+        if (!wide && this.searchKept) {
+            this.searchKept = false;
+            this.showSearch();
+            return;
+        }
+
         if (this.searchOpen !== wide) {
             return;
         }
 
+        this.searchKept = wide;
         this.setSearchLayer(false);
         this.$root.toggleAttribute('data-search-pinned', wide);
     },
