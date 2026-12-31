@@ -165,7 +165,7 @@ it('links every hub page to its own panel and tab', function (): void {
 
     $response = $this->actingAs($this->owner)->get('/uz/games/tug-of-war')->assertOk();
 
-    expect($response->viewData('publicSets')->url(2))->toContain('tab=public')->toEndWith('#hub-panel-public')
+    expect($response->viewData('publicSets')->url(2))->not->toContain('tab=')->toEndWith('#hub-panel-public')
         ->and($response->viewData('mineSets')->url(2))->toContain('tab=me')->toContain('me_page=2')->toEndWith('#hub-panel-me');
 
     expect($response->getContent())

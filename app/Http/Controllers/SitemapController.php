@@ -10,6 +10,7 @@ use App\Models\LibraryBook;
 use App\Models\SavedItem;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
+use App\Services\Games\GameHubCacheService;
 use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Support\BannedAccounts;
@@ -45,7 +46,10 @@ class SitemapController extends Controller
         GameContentService::GAME_ODD_ONE_OUT => '/games/odd-one-out',
     ];
 
-    public function __construct(private readonly GameContentService $games) {}
+    public function __construct(
+        private readonly GameContentService $games,
+        private readonly GameHubCacheService $hubCache,
+    ) {}
 
     public function __invoke(MathsContent $maths, LessonCatalog $lessons): Response
     {
@@ -55,6 +59,7 @@ class SitemapController extends Controller
         $key = 'sitemap.xml'.app(BannedAccounts::class)->cacheSuffix().($version === '' ? '' : ':m'.$version);
         $lessonVersion = $lessons->sitemapVersion();
         $key .= $lessonVersion === '' ? '' : ':l'.$lessonVersion;
+        $key .= ':g'.$this->hubCache->publicGeneration();
         $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths, $lessonVersion !== ''));
 
         return response($xml, 200)
@@ -193,7 +198,7 @@ class SitemapController extends Controller
                 ->whereNotNull('active_slug')
                 ->lazyById(500)
                 ->each(function (LibraryBook $book) use ($writeUrl): void {
-                    $writeUrl('/library/'.$book->active_slug, (string) $book->language, $book->updated_at);
+                    $writeUrl('/library/'.$book->active_slug, Localization::contentLocaleFor($book->language), $book->updated_at);
                 });
         }
 

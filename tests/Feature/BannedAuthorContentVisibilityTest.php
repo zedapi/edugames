@@ -284,7 +284,7 @@ it('does not bring the content back when a banned account is deleted', function 
     app()->forgetScopedInstances();
     Cache::flush();
 
-    $this->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$set->uuid)->assertNotFound();
 });
 
 it('answers for a banned author exactly as for an unpublished set', function (): void {
@@ -295,7 +295,7 @@ it('answers for a banned author exactly as for an unpublished set', function ():
 
     foreach ([$public, $private] as $set) {
         authorBrowser();
-        $this->get('/uz/games/'.$set->uuid)->assertForbidden()->assertViewIs('pages.games.unpublished-set');
+        $this->get('/uz/games/'.$set->uuid)->assertNotFound()->assertViewIs('pages.games.unpublished-set');
         $this->getJson('/uz/games/'.$set->uuid)->assertForbidden();
     }
 });
@@ -309,7 +309,7 @@ it('never publishes a private set by lifting a ban', function (): void {
     authorBrowser();
 
     $this->get('/uz/games/true-false')->assertOk()->assertDontSee($private->uuid, false);
-    $this->get('/uz/games/'.$private->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$private->uuid)->assertNotFound();
     expect(SearchDocument::query()->where('searchable_type', 'content_set')->where('searchable_id', $private->getKey())->value('visibility'))->toBe('owner');
 });
 
@@ -363,7 +363,7 @@ it('lets a game already open in the browser finish after its author is banned', 
     $check(0)->assertOk();
     $this->get('/uz/images/'.$image->uuid)->assertOk()->assertHeader('Cache-Control', 'max-age=3600, private');
     authorTokenImage($set)->assertOk();
-    $this->get('/uz/games/true-false/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/true-false/'.$set->uuid)->assertNotFound();
 
     $this->travel(90)->minutes();
     $check(1)->assertOk();
@@ -638,7 +638,7 @@ it('hides the set at once, before the queue has run', function (): void {
     Queue::fake();
     authorBan($author, true);
 
-    $this->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$set->uuid)->assertNotFound();
 });
 
 it('refreshes the search rows from the current ban state, not from a remembered one', function (): void {

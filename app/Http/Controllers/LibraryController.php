@@ -52,15 +52,15 @@ class LibraryController extends Controller
                 'description' => __('library.seo.index_description'),
                 'canonical' => url()->current(),
                 'page' => $books,
+                'alternates' => $books->currentPage() === 1,
+                ...($books->total() === 0 ? ['robots' => 'noindex, follow'] : []),
             ],
             'books' => $books,
             'cards' => $books->getCollection()
                 ->map(fn (LibraryBook $book): array => $this->catalogue->cardPayload($book, $pageLocale, $request->user()))
                 ->all(),
             'filters' => $filters,
-            // An empty page is not evidence of an empty catalogue: the language filter
-            // defaults to the request locale, so a book published only in another
-            // language leaves this page blank while the shelf itself is stocked.
+            // An empty page is not evidence of an empty catalogue: a filter may hide every book.
             'catalogueEmpty' => $books->total() === 0 && ! $this->catalogue->hasPublishedBooks(),
             'options' => [
                 'grades' => $this->catalogue->gradeOptions($filters['language']),
@@ -97,7 +97,11 @@ class LibraryController extends Controller
             'seo' => [
                 'title' => $book->title.' - '.__('library.title'),
                 'description' => $this->metaDescription($book, $card, $pageLocale),
-                'canonical' => url()->current(),
+                'canonical' => route('library.show', [
+                    'locale' => Localization::contentLocaleFor($book->language),
+                    'slug' => $book->active_slug,
+                ]),
+                'alternates' => false,
                 'type' => 'article',
                 'image' => $image,
                 'json_ld' => $this->bookJsonLd($book, $image),

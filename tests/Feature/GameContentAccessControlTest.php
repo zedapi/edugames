@@ -196,7 +196,7 @@ it('hides a private set from a guest but shows it once it is public', function (
     // qaCreateSet authenticates the owner; drop back to a genuine guest.
     auth()->logout();
 
-    $this->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$set->uuid)->assertNotFound();
 
     // 10 questions satisfies the publish gate, so this genuinely becomes public.
     $set->forceFill(['visibility' => GameContentService::VISIBILITY_PUBLIC])->save();
@@ -214,9 +214,9 @@ it('blocks viewing an unpublished set even for its owner and even when marked pu
     ])->save();
 
     auth()->logout();
-    $this->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$set->uuid)->assertNotFound();
 
-    $this->actingAs($owner)->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->actingAs($owner)->get('/uz/games/'.$set->uuid)->assertNotFound();
 });
 
 it('returns 404 when playing a soft-deleted set', function (): void {

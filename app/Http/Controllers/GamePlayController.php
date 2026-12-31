@@ -82,7 +82,7 @@ class GamePlayController extends Controller
     /**
      * Teachers paste a set link into a messenger before pressing publish, so an
      * unpublished set answers with a page that names that cause; every other
-     * refusal keeps the generic 403 and discloses nothing about the set.
+     * refusal is the ordinary not-found page and discloses nothing about the set.
      */
     private function authorizeSetAccess(Request $request, ContentSet $contentSet): void
     {
@@ -93,13 +93,17 @@ class GamePlayController extends Controller
             return;
         }
 
-        abort_if($request->expectsJson() || ! $this->games->awaitingPublication($contentSet), 403);
+        abort_if($request->expectsJson(), 403);
+
+        $request->attributes->set('access.denied', true);
+
+        abort_unless($this->games->awaitingPublication($contentSet), 404);
 
         if (! $request->user()) {
             $request->session()->put('url.intended', $request->fullUrl());
         }
 
-        abort(response()->view('pages.games.unpublished-set', [], 403));
+        abort(response()->view('pages.games.unpublished-set', ['seo' => ['error_page' => true]], 404));
     }
 
     /** One set, one address: a foreign locale prefix answers 301 (O-309). */

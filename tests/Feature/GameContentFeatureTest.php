@@ -520,7 +520,7 @@ it('protects private games and lets owners update visibility', function () {
 
     $this->actingAs($viewer)
         ->get('/uz/games/tug-of-war/'.$set->uuid)
-        ->assertForbidden();
+        ->assertNotFound();
 
     $this->actingAs($owner)
         ->get('/uz/games/tug-of-war/'.$set->uuid)
@@ -1199,7 +1199,7 @@ it('paginates the tug of war hub by the configured hub page size', function () {
         ->and($paginator->count())->toBe(20)
         ->and($paginator->lastPage())->toBe(2)
         ->and($paginator->url(2))->toContain('public_page=2')
-        ->and($paginator->url(2))->toContain('tab=public')
+        ->and($paginator->url(2))->not->toContain('tab=')
         ->and($paginator->url(2))->toEndWith('#hub-panel-public');
 });
 
@@ -1371,8 +1371,18 @@ it('refuses a private set in another locale without disclosing its language', fu
 
     auth()->logout();
 
-    $this->get("/uz/games/{$set->uuid}")->assertForbidden();
-    $this->get("/uz/games/tug-of-war/{$set->uuid}")->assertForbidden();
+    foreach (['published', 'draft'] as $status) {
+        $set->forceFill(['status' => $status])->save();
+
+        foreach (["/uz/games/{$set->uuid}", "/uz/games/tug-of-war/{$set->uuid}"] as $path) {
+            $html = (string) $this->get($path)->assertNotFound()->getContent();
+
+            expect($html)->not->toContain('/ru/games/')
+                ->and($html)->not->toContain('hreflang=')
+                ->and($html)->toContain('<link rel="canonical" href="http://localhost'.$path.'">')
+                ->and($html)->toContain('<meta property="og:url" content="http://localhost'.$path.'">');
+        }
+    }
 });
 
 it('points a set play page at the set page as its one canonical and publishes no cluster of its own', function (): void {

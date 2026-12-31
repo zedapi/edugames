@@ -131,3 +131,31 @@ it('drops a deleted set from an already cached owner hub', function (): void {
         ->assertOk()
         ->assertDontSee('Deletable owner set');
 });
+
+it('re-checks a cached public hub against the set as it is now', function (array $change): void {
+    $owner = User::factory()->create();
+    qaUnlimitedTug($owner);
+
+    $this->actingAs($owner)->post('/uz/games', qaGamePayload([
+        'title' => 'Quietly hidden set',
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'subject_id' => 'other',
+    ]))->assertRedirect();
+
+    $titles = fn (string $panel): array => collect($this->get('/uz/games/tug-of-war')->assertOk()->viewData($panel)->items())->pluck('title')->all();
+
+    expect($titles('publicSets'))->toBe(['Quietly hidden set'])
+        ->and($titles('mineSets'))->toBe(['Quietly hidden set']);
+
+    ContentSet::query()->where('owner_id', $owner->getKey())->update($change);
+
+    expect($titles('publicSets'))->toBe([])
+        ->and($titles('mineSets'))->toBe(['Quietly hidden set']);
+
+    auth()->logout();
+
+    $this->get('/uz/games/tug-of-war')->assertOk()->assertDontSee('Quietly hidden set');
+})->with([
+    'made private' => [['visibility' => GameContentService::VISIBILITY_PRIVATE]],
+    'no longer published' => [['status' => 'draft']],
+]);
