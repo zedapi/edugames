@@ -810,3 +810,49 @@ it('reads the smaller term before it offers a seat, approves a request or resume
 
     expect((int) $licence->refresh()->seats_used)->toBe(4);
 })->with(['invitation', 'approval', 'resumption']);
+
+it('remembers what our staff decided about a refunded term with a later year paid', function (bool $keep): void {
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $plan = OrganizationTestSupport::teamPlan();
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+    $licence = $licences->createPending($organization, $plan, app(OrganizationQuoteService::class)->quote($plan, 6), 'card');
+    $yearA = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $yearB = ledgerPay(ledgerPeriodOrder($owner, $licence->refresh(), 8));
+
+    $yearA->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+    ledgerReturn($yearA);
+    $waiting = $licence->entries()->awaitingDecision()->sole();
+    $next = $licence->entries()->where('payment_id', $yearB->payment->getKey())->sole()->getAttributes();
+
+    expect($licences->decide($waiting, $staff, $keep))->toBeTrue();
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    ledgerReturn($yearA);
+
+    $decided = $waiting->fresh();
+    $leftovers = app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'];
+
+    expect($leftovers)->toBe(0)
+        ->and($decided->awaitsDecision())->toBeFalse()
+        ->and($decided->decided_by_admin_id)->toBe((int) $staff->getKey())
+        ->and($licence->entries()->where('payment_id', $yearB->payment->getKey())->sole()->getAttributes())->toBe($next)
+        ->and($licence->refresh()->isUsable())->toBe($keep)
+        ->and([$decided->status, $decided->reason])->toBe($keep ? ['applied', 'refund_kept'] : ['reversed', 'returned']);
+
+    if ($keep) {
+        expect((int) $licence->seats_paid)->toBe(6)
+            ->and($licences->terms($licence)['running']->seats)->toBe(6)
+            ->and($licences->seatsQuote($licence, $plan, 1)['added_seats'])->toBe(1);
+    }
+})->with(['kept' => [true], 'returned' => [false]]);
+
+it('still flags a refunded term nobody has decided about', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $intent->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+
+    expect(app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'])->toBe(1)
+        ->and($licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->isLeftByRefund())->toBeTrue();
+});

@@ -982,7 +982,8 @@ class OrganizationLicenceService
         $now = now();
 
         foreach ($entries as $entry) {
-            if ($entry->status === OrganizationLicenceEntry::STATUS_REVERSED) {
+            if ($entry->status === OrganizationLicenceEntry::STATUS_REVERSED
+                || $entry->reason === OrganizationLicenceEntry::REASON_REFUND_KEPT) {
                 continue;
             }
 
@@ -1210,7 +1211,7 @@ class OrganizationLicenceService
                 ));
             } elseif (! $wasDeferred) {
                 $waiting->each(fn (OrganizationLicenceEntry $waits) => $waits->forceFill([
-                    'reason' => null,
+                    'reason' => OrganizationLicenceEntry::REASON_REFUND_KEPT,
                     'decided_by_admin_id' => $adminId,
                 ])->save());
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
@@ -1223,7 +1224,7 @@ class OrganizationLicenceService
                 'licence_id' => (int) $licence->getKey(),
                 'payment_id' => $first->payment_id,
                 'invoice_id' => $first->organization_invoice_id,
-            ]);
+            ] + ($apply && ! $wasDeferred ? ['resolution' => OrganizationLicenceEntry::REASON_REFUND_KEPT] : []));
 
             if ($apply && $wasDeferred && $payment instanceof Payment && ($returnedMinor = $payment->settledRefundMinor()) > 0) {
                 $this->adminAudit->record(

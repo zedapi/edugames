@@ -55,6 +55,11 @@ class OrganizationLicenceEntry extends Model
 
     public const REASON_REFUND_WAITS = 'refund_waits';
 
+    public const REASON_REFUND_KEPT = 'refund_kept';
+
+    /** A refunded row carrying one of these is known to this code: it waits or stays. */
+    private const REFUND_SEEN_REASONS = [self::REASON_REFUND_WAITS, self::REASON_REFUND_KEPT];
+
     protected $fillable = [
         'organization_subscription_id',
         'kind',
@@ -129,7 +134,8 @@ class OrganizationLicenceEntry extends Model
 
     /**
      * Applied while its money is back with the payer: a refund this code settles takes the
-     * row back or marks it as waiting, so such a row was left by a release without rows.
+     * row back, marks it as waiting or records that our staff kept it, so any other such row
+     * was left by a release without rows.
      *
      * @param  Builder<OrganizationLicenceEntry>  $query
      */
@@ -138,14 +144,14 @@ class OrganizationLicenceEntry extends Model
         $query->where($query->qualifyColumn('status'), self::STATUS_APPLIED)
             ->where(fn (Builder $entries) => $entries
                 ->whereNull($entries->qualifyColumn('reason'))
-                ->orWhere($entries->qualifyColumn('reason'), '!=', self::REASON_REFUND_WAITS))
+                ->orWhereNotIn($entries->qualifyColumn('reason'), self::REFUND_SEEN_REASONS))
             ->whereHas('payment', fn (Builder $payment) => $payment->where('status', PaymentStatus::Refunded->value));
     }
 
     public function isLeftByRefund(): bool
     {
         return $this->status === self::STATUS_APPLIED
-            && $this->reason !== self::REASON_REFUND_WAITS
+            && ! in_array($this->reason, self::REFUND_SEEN_REASONS, true)
             && $this->payment_id !== null
             && $this->payment?->status === PaymentStatus::Refunded;
     }
