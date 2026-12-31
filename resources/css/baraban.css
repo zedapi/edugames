@@ -1962,7 +1962,7 @@ body.baraban-modal-open .view-controls {
 .baraban-toast-stack {
     position: fixed;
     right: 18px;
-    bottom: 18px;
+    bottom: calc(var(--gvc-reserve, 18px) + 18px);
     display: grid;
     gap: 10px;
     z-index: 130;
@@ -1984,6 +1984,10 @@ body.baraban-modal-open .view-controls {
 
 .baraban-toast--success {
     border-color: rgba(22, 163, 74, 0.24);
+}
+
+.baraban-toast--info {
+    border-color: rgba(14, 116, 206, 0.28);
 }
 
 .is-hidden {
