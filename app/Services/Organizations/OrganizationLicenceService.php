@@ -411,15 +411,25 @@ class OrganizationLicenceService
     {
         $recovered = 0;
 
-        foreach ($this->unrecordedPayments()->pluck('payments.id')->chunk(self::RECOVERY_BATCH) as $batch) {
-            $ids = array_values($batch->map(fn (mixed $id): int => (int) $id)->all());
-            $payments = Payment::query()->whereKey($ids)->get()->keyBy(fn (Payment $payment): int => (int) $payment->getKey());
+        $after = null;
+        $afterId = 0;
+
+        while (($batch = $this->unrecordedPage($after, $afterId))->isNotEmpty()) {
+            $last = $batch->last();
+
+            if (! $last instanceof Payment) {
+                break;
+            }
+
+            $after = $last->getAttribute('paid_at');
+            $afterId = (int) $last->getKey();
+            $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
             $failures = $this->recoveryFailures($ids);
 
-            foreach ($ids as $id) {
-                $payment = $payments->get($id);
+            foreach ($batch as $payment) {
+                $id = (int) $payment->getKey();
 
-                if (! $payment instanceof Payment || ($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
                     continue;
                 }
 
@@ -434,6 +444,22 @@ class OrganizationLicenceService
         }
 
         return $recovered;
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, Payment>
+     */
+    private function unrecordedPage(mixed $after, int $afterId): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->unrecordedPayments()
+            ->when($after !== null, fn (Builder $payments) => $payments
+                ->where(fn (Builder $page) => $page
+                    ->where('payments.paid_at', '>', $after)
+                    ->orWhere(fn (Builder $same) => $same
+                        ->where('payments.paid_at', '=', $after)
+                        ->where('payments.id', '>', $afterId))))
+            ->limit(self::RECOVERY_BATCH)
+            ->get();
     }
 
     /**

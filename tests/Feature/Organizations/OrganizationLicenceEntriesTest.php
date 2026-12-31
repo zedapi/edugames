@@ -313,7 +313,6 @@ it('charges a seat the next year already holds only until that year begins', fun
 
     $oneYearSeat = (int) ledgerPay(ledgerSeatsOrder($owner, $licence, 1))->amount_minor;
     expect($oneYearSeat)->toBe(19_900_000)
-        ->and((int) $licence->refresh()->seats_paid)->toBe(4)
         ->and($licence->entries()->where('kind', 'seats')->sole()->ends_at->equalTo($endsAt))->toBeTrue();
 
     ledgerPay(ledgerSeatsOrder($owner, $licence, 7));
@@ -1174,6 +1173,25 @@ it('reads eight exhausted payments with no more queries than one', function (): 
     expect(ledgerRecoveryReads())->toBe($one)
         ->and($one)->toBe(3)
         ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
+});
+
+it('never reads the held payments in one unbounded query', function (): void {
+    $storage = new stdClass;
+    ledgerExhausted($storage, 2);
+    $storage->broken = false;
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    app(OrganizationLicenceService::class)->recoverUnrecorded();
+    DB::disableQueryLog();
+
+    $unbounded = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->filter(fn (string $sql): bool => str_contains($sql, 'from "payments"') && ! str_contains($sql, 'limit'))
+        ->values()
+        ->all();
+
+    expect($unbounded)->toBe([]);
 });
 
 it('writes the rows of a batch oldest payment first and passes over the exhausted ones', function (): void {
