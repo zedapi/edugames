@@ -619,7 +619,9 @@ class OfficialSetImporter
         $errors = [];
         $seen = [];
         $counts = [];
+        $described = [];
         $keys = array_map(fn (array $group): string => trim((string) $group['key']), $document['groups']);
+        $names = array_map(fn (array $group): string => trim(preg_replace('/\s+/u', ' ', (string) $group['name']) ?? ''), $document['groups']);
 
         foreach ($document['questions'] as $index => $element) {
             $at = 'questions.'.$index;
@@ -667,6 +669,10 @@ class OfficialSetImporter
             }
 
             $seen[$card] = $index;
+
+            if (array_key_exists('alt', $element)) {
+                $errors = [...$errors, ...$this->altErrors($element['alt'], $hasImage, $names, $described, $index)];
+            }
         }
 
         foreach ($keys as $key) {
@@ -676,6 +682,42 @@ class OfficialSetImporter
         }
 
         return $errors;
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @param  array<string, int>  $described
+     * @return list<string>
+     */
+    private function altErrors(mixed $alt, bool $hasImage, array $names, array &$described, int $index): array
+    {
+        $at = "questions.{$index}.alt";
+
+        if (! $hasImage) {
+            return ["{$at} belongs to a picture card only."];
+        }
+
+        $alt = is_string($alt) ? trim(preg_replace('/\s+/u', ' ', $alt) ?? '') : '';
+
+        if ($alt === '' || mb_strlen($alt) > self::PROMPT_MAX) {
+            return ["{$at} must be 1-".self::PROMPT_MAX.' characters.'];
+        }
+
+        foreach ($names as $name) {
+            if (preg_match('/(?<![\p{L}\p{N}\'])'.preg_quote($name, '/').'(?![\p{L}\p{N}\'])/iu', $alt) === 1) {
+                return ["{$at} names the group {$name} and would give the answer away."];
+            }
+        }
+
+        $key = mb_strtolower($alt);
+
+        if (isset($described[$key])) {
+            return ["{$at} duplicates questions.{$described[$key]}.alt."];
+        }
+
+        $described[$key] = $index;
+
+        return [];
     }
 
     /**
@@ -921,6 +963,7 @@ class OfficialSetImporter
             'text' => array_key_exists('image', $element)
                 ? trim((string) $element['image'])
                 : trim((string) $element['text']),
+            ...(array_key_exists('alt', $element) ? ['alt' => trim((string) $element['alt'])] : []),
         ];
     }
 
@@ -1203,6 +1246,7 @@ class OfficialSetImporter
                 if ($hash !== null && $data['game_key'] === GameContentService::GAME_GROUPING) {
                     data_set($data, "{$target}.type", 'image');
                     data_set($data, "{$target}.text", '');
+                    data_fill($data, "{$target}.alt", '');
                 }
             }
         }

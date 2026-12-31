@@ -35,7 +35,7 @@ function listPart(game, side, head, belongs, team = null) {
 
             back.type = 'button';
             back.title = game.labels.undo;
-            back.setAttribute('aria-label', `${game.labels.undo}: ${item.name}`);
+            back.setAttribute('aria-label', `${game.labels.undo}: ${item.spoken}`);
             back.append(game.icon('undo'));
             back.addEventListener('click', () => {
                 game.takeBack(team, id);

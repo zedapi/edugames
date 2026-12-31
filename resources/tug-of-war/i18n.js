@@ -94,12 +94,10 @@ class I18n {
       .trim()
       .toLowerCase()
       .split("-")[0];
-    if (isSubjectDemo() && translations[docLang]) return docLang;
+    if (translations[docLang]) return docLang;
 
     const stored = GameSettingsStore.get("lang", "");
     if (stored && translations[stored]) return stored;
-
-    if (translations[docLang]) return docLang;
 
     return "uz";
   }
@@ -273,7 +271,6 @@ class I18n {
     if (!translations[lang]) return;
 
     this.currentLang = lang;
-    if (!isSubjectDemo()) GameSettingsStore.update({ lang });
     document.documentElement.setAttribute("lang", lang);
 
     (this.langButtons || document.querySelectorAll(".lang-btn")).forEach((btn) => {
