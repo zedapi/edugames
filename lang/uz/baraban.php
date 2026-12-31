@@ -113,6 +113,7 @@ return [
     'question_checking' => 'Tekshirilmoqda...',
     'question_error' => 'Savollarni yuklab bo\'lmadi.',
     'answer_check_failed' => 'Javobni tekshirib bo\'lmadi. Sahifani yangilab, qaytadan urinib ko\'ring.',
+    'question_updated' => 'Savol yangilandi. Javobni qaytadan tanlang.',
     'question_empty' => 'Ko\'rsatish uchun savol qolmadi.',
     'question_queue' => 'Qolgan savollar',
     'question_progress' => 'Ishlatilgan savollar',

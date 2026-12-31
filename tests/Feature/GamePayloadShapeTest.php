@@ -48,7 +48,7 @@ it('pins the baraban bundle shape and keeps answers hashed', function (): void {
     // Option texts must ship — the player picks one. Nothing else in the payload
     // may identify the right one: a choice key the browser can compare against is
     // always derivable, so the correct ids stay server-side behind grade_token.
-    expect(GameSetFactory::shapeOf($question))->toBe(['format', 'grade_token', 'id', 'options', 'prompt', 'question', 'type'])
+    expect(GameSetFactory::shapeOf($question))->toBe(['format', 'grade_token', 'id', 'options', 'prompt', 'question', 'revision', 'type'])
         ->and($question['grade_token'])->toBeString()->toHaveLength(40)
         ->and(GameSetFactory::shapeOf($question['options'][0]))->toBe(['id', 'text']);
 

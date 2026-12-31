@@ -113,6 +113,7 @@ return array_replace_recursive(require __DIR__.'/../en/baraban.php', [
     'question_checking' => 'Проверяем...',
     'question_error' => 'Не удалось загрузить вопросы.',
     'answer_check_failed' => 'Не удалось проверить ответ. Обновите страницу и попробуйте снова.',
+    'question_updated' => 'Вопрос обновился. Выберите ответ ещё раз.',
     'question_empty' => 'Вопросы закончились.',
     'question_queue' => 'Осталось вопросов',
     'question_progress' => 'Использовано вопросов',

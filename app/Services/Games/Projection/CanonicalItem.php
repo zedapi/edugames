@@ -24,6 +24,7 @@ final readonly class CanonicalItem
         public ?bool $booleanAnswer = null,
         public ?string $bucket = null,
         public array $authoredDistractors = [],
+        public ?string $promptImageKey = null,
     ) {}
 
     public function hasRenderablePrompt(): bool

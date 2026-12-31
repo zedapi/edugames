@@ -19,6 +19,7 @@ const GRADE_TOKEN = 'a'.repeat(40);
 const NEXT_GRADE_TOKEN = 'b'.repeat(40);
 
 const ANSWER_CHECK_FAILED = 'Javobni tekshirib bo\'lmadi.';
+const QUESTION_UPDATED = 'Savol yangilandi.';
 
 function jsonResponse(status, body = {}) {
     return {
@@ -125,7 +126,7 @@ function loadApp(handlers = {}) {
     const app = Object.create(context.BarabanApp.prototype);
 
     app.config = { answerUrl: ANSWER_URL, questionsUrl: QUESTIONS_URL };
-    app.i18n = { answer_check_failed: ANSWER_CHECK_FAILED, question_error: 'Savollarni yuklab bo\'lmadi.' };
+    app.i18n = { answer_check_failed: ANSWER_CHECK_FAILED, question_updated: QUESTION_UPDATED, question_error: 'Savollarni yuklab bo\'lmadi.' };
     app.elements = { questionAnswerInput: null };
     app.state = {
         currentQuestion: choiceQuestion(),
@@ -189,6 +190,7 @@ function bundle(generation, salt, token) {
                 id: `${generation}-q1`,
                 type: 'single_choice',
                 prompt: 'Two plus two?',
+                revision: 'rev-q1',
                 grade_token: token,
                 options: [option('o1', 'Four'), option('o2', 'Five'), option('o3', 'Six')],
             },
@@ -202,6 +204,7 @@ function bundle(generation, salt, token) {
                 id: `${generation}-q3`,
                 type: 'single_choice',
                 prompt: 'Three plus three?',
+                revision: 'rev-q3',
                 grade_token: `${token.slice(0, -1)}3`,
                 options: [option('p1', 'Six'), option('p2', 'Nine')],
             },
@@ -239,6 +242,14 @@ const optionId = (app, text) => app.state.currentQuestion.options.find((option) 
 const choice = (prompt, options, extra = {}) => ({ type: 'single_choice', prompt, options, ...extra });
 const openAnswer = (prompt, answer) => ({ type: 'open', prompt, answer });
 
+const mediaOf = (imageUrl) => imageUrl?.split('?')[0];
+
+function revisionOf(spec, options) {
+    const graded = options.map((option, position) => JSON.stringify([option.text ?? '', option.media ?? null, position === (spec.correct ?? 0)])).sort();
+
+    return JSON.stringify([spec.type, spec.prompt, mediaOf(spec.imageUrl) ?? null, graded]);
+}
+
 function oneUseServer(...bundles) {
     const valid = new Map();
     let served = 0;
@@ -257,14 +268,14 @@ function oneUseServer(...bundles) {
                     return { id, type: 'open', prompt: spec.prompt, answer_hashes: [openHash(salt, spec.answer)] };
                 }
 
-                const options = spec.options.map((option, position) => ({
-                    id: `${id}-o${position + 1}`,
-                    ...(typeof option === 'string' ? { text: option } : option),
-                }));
+                const authored = spec.options.map((option) => (typeof option === 'string' ? { text: option } : { media: mediaOf(option.imageUrl), ...option }));
+                const options = authored.map((option, position) => ({ id: `${id}-o${position + 1}`, ...option }));
+                const correct = options[spec.correct ?? 0];
+                const revision = 'revision' in spec ? spec.revision : revisionOf(spec, authored);
 
-                valid.set(`${id}-token`, options[0].id);
+                valid.set(`${id}-token`, correct.id);
 
-                return { id, type: spec.type, prompt: spec.prompt, imageUrl: spec.imageUrl, grade_token: `${id}-token`, options };
+                return { id, type: spec.type, prompt: spec.prompt, imageUrl: spec.imageUrl, revision, grade_token: `${id}-token`, options };
             }),
         });
     };
@@ -305,6 +316,7 @@ async function openByWheel(app, index) {
 const press = (app, text) => app.answerQuestion(optionId(app, text));
 
 const refusal = { message: ANSWER_CHECK_FAILED, type: 'danger' };
+const updated = { message: QUESTION_UPDATED, type: 'info' };
 
 describe('baraban choice grading never scores a refusal as a wrong answer', () => {
     it('refreshes the token and keeps the correct answer when the session was recycled', async () => {
@@ -528,7 +540,7 @@ describe('baraban grades a question that comes back', () => {
         const one = choice('One?', ['One', 'Ten']);
         const two = choice('Two?', ['Two', 'Ten']);
         const three = choice('Three?', ['Three', 'Ten'], { imageUrl: '/a.png' });
-        const moved = choice('Three?', ['Three', 'Ten'], { imageUrl: '/b.png' });
+        const moved = choice('Three?', ['Ten', 'Three'], { imageUrl: '/b.png' });
         const { app, calls, toasts, server } = await loadedApp(
             [one, two, three],
             [one, two, moved],
@@ -537,8 +549,13 @@ describe('baraban grades a question that comes back', () => {
 
         await openByWheel(app, 2);
         await press(app, 'Three');
+        assert.equal(app.state.answerResolved, false);
+        assert.equal(app.state.currentQuestion.imageUrl, '/b.png');
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.deepEqual(toasts.splice(0), [updated]);
+
+        await press(app, 'Ten');
         assert.equal(app.state.answerResult?.correct, true);
-        assert.deepEqual(toasts, []);
 
         server.expire();
         await openByWheel(app, 1);
@@ -547,7 +564,7 @@ describe('baraban grades a question that comes back', () => {
         await press(app, 'Two');
 
         assert.equal(app.state.answerResolved, false);
-        assert.deepEqual(toasts, [refusal]);
+        assert.deepEqual(toasts, [updated]);
         assert.equal(answerCalls(calls).length, before + 1);
         assert.notEqual(app.state.currentQuestion, shown);
         assert.equal(app.state.currentQuestion.prompt, 'Two, reworded?');
@@ -566,7 +583,7 @@ describe('baraban grades a question that comes back', () => {
         assert.equal(renewalCalls(calls).length, 4);
         assert.equal(app.state.correctAnswersCount, 3);
         assert.equal(app.state.wrongAnswersCount, 0);
-        assert.deepEqual(toasts, [refusal]);
+        assert.deepEqual(toasts, [updated]);
     });
 
     it('grades the others when the new bundle has one question less', async () => {
@@ -606,7 +623,7 @@ describe('baraban grades a question that comes back', () => {
 
             assert.equal(answerCalls(calls).length, 1);
             assert.equal(app.state.answerResolved, false);
-            assert.deepEqual(toasts, [refusal]);
+            assert.deepEqual(toasts, [updated]);
             assert.equal(app.state.currentQuestion.type, misfit.type);
             assert.equal(app.state.currentQuestion.options.length, misfit.options.length);
 
@@ -618,12 +635,74 @@ describe('baraban grades a question that comes back', () => {
     it('pairs equal options one to one and picture-only options by their picture', async () => {
         const cat = { text: '', imageUrl: '/cat.png' };
         const dog = { text: '', imageUrl: '/dog.png' };
-        const { app } = await loadedApp([choice('Pick', ['Same', 'Same', cat, dog])], [choice('Pick', [dog, cat, 'Same', 'Same'])]);
+        const { app } = await loadedApp([choice('Pick', ['Same', 'Same', cat, dog])], [{ ...choice('Pick', [dog, cat, 'Same', 'Same']), correct: 2 }]);
 
         await openByWheel(app, 0);
         await press(app, 'Same');
 
         assert.equal(app.state.questions[0].options.map((option) => option.id).join(), 'g2-q1-o3,g2-q1-o4,g2-q1-o2,g2-q1-o1');
+    });
+
+    it('retries the same choice once when only signed picture addresses and the order rotate', async () => {
+        const card = (signature, options) => choice('', options.map((name) => ({ text: '', imageUrl: `/${name}.png?sig=${signature}` })), {
+            imageUrl: `/card.png?sig=${signature}`,
+            revision: 'rev-card',
+        });
+        const rotated = { ...card('2', ['dog', 'cat']), correct: 1 };
+        const { app, calls, toasts } = await loadedApp([card('1', ['cat', 'dog'])], [rotated]);
+
+        await openByWheel(app, 0);
+        await app.answerQuestion(app.state.currentQuestion.options.find((option) => option.imageUrl.startsWith('/cat.png')).id);
+
+        assert.equal(renewalCalls(calls).length, 2);
+        assert.equal(answerCalls(calls).length, 2);
+        assert.equal(app.state.answerResult?.correct, true);
+        assert.equal(app.state.currentQuestion.imageUrl, '/card.png?sig=2');
+        assert.equal(app.state.questions[0].options.map((option) => option.imageUrl).sort().join(), '/cat.png?sig=2,/dog.png?sig=2');
+        assert.deepEqual(toasts, []);
+    });
+
+    it('asks for a fresh choice when the picture or the grading changed, and never scores the stale one', async () => {
+        const animal = (imageUrl, correct, revision) => ({ ...choice('Animal?', ['Cat', 'Dog'], { imageUrl, revision }), correct });
+        const old = animal('/cat.png', 0, 'rev-cat');
+        const changes = {
+            picture: animal('/dog.png', 1, 'rev-dog'),
+            grading: animal('/cat.png', 1, 'rev-regraded'),
+            unmarked: animal('/cat.png', 0, ''),
+        };
+
+        for (const [name, next] of Object.entries(changes)) {
+            const { app, calls, toasts } = await loadedApp([old], [next]);
+            await openByWheel(app, 0);
+            await press(app, 'Cat');
+
+            assert.equal(answerCalls(calls).length, 1, name);
+            assert.equal(app.state.answerResolved, false, name);
+            assert.equal(app.state.selectedOptionId, '', name);
+            assert.equal(app.state.wrongAnswersCount, 0, name);
+            assert.equal(app.state.correctAnswersCount, 0, name);
+            assert.equal(app.state.consumedQuestionIds.size, 0, name);
+            assert.equal(app.state.currentQuestion.imageUrl, next.imageUrl, name);
+            assert.deepEqual(toasts, [updated], name);
+        }
+    });
+
+    it('matches renewed picture cards by revision when one has left the set', async () => {
+        const card = (name) => choice('', [name, 'other'], { imageUrl: `/${name}.png`, revision: `rev-${name}` });
+        const { app, calls, toasts } = await loadedApp([card('cat'), card('dog'), card('fox')], [card('fox'), card('dog')]);
+
+        await openByWheel(app, 2);
+        await press(app, 'fox');
+        assert.equal(app.state.answerResult?.correct, true);
+
+        await openByWheel(app, 0);
+        const before = answerCalls(calls).length;
+        await press(app, 'cat');
+
+        assert.equal(answerCalls(calls).length, before + 1);
+        assert.equal(app.state.currentQuestion.imageUrl, '/cat.png');
+        assert.equal(app.state.wrongAnswersCount, 0);
+        assert.deepEqual(toasts, [refusal]);
     });
 
     it('drops remembered answers when the questions are loaded again', async () => {

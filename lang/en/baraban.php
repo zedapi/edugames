@@ -113,6 +113,7 @@ return [
     'question_checking' => 'Checking...',
     'question_error' => 'Failed to load questions.',
     'answer_check_failed' => 'The answer could not be checked. Reload the page and try again.',
+    'question_updated' => 'The question has changed. Choose your answer again.',
     'question_empty' => 'No questions are left to show.',
     'question_queue' => 'Questions left',
     'question_progress' => 'Questions used',

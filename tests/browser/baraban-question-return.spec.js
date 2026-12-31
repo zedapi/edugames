@@ -67,7 +67,7 @@ const harnessHtml = () => `<!doctype html>
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
 
 const serve = async (page) => {
-    const server = { bundles: 0, answers: 0, loseNextAnswer: false };
+    const server = { bundles: 0, answers: 0, loseNextAnswer: false, picture: 'cat', forgetTokens: () => tokens.clear() };
     const tokens = new Map();
 
     const bundle = () => {
@@ -80,7 +80,7 @@ const serve = async (page) => {
         return {
             success: true,
             answer_salt: `salt-${server.bundles}`,
-            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Only prompt', options, grade_token: token }],
+            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Only prompt', options, grade_token: token, revision: server.picture, imageUrl: `${ORIGIN}/picture/${server.picture}?v=${server.bundles}` }],
         };
     };
 
@@ -99,6 +99,10 @@ const serve = async (page) => {
                 contentType: 'text/javascript',
                 body: `const style = document.createElement('style');\nstyle.textContent = ${JSON.stringify(read('resources/css/guest-gate.css'))};\ndocument.head.append(style);\nexport default "";`,
             });
+        }
+
+        if (pathname.startsWith('/picture/')) {
+            return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>' });
         }
 
         if (pathname.startsWith('/resources/')) {
@@ -202,4 +206,37 @@ test('grades the second press after the response to the first one was lost', asy
     await expectGraded(page);
     expect(server.bundles).toBe(2);
     expect(server.answers).toBe(3);
+});
+
+test('retries the choice when only the picture address has rotated', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page);
+
+    await openQuestion(page);
+    server.forgetTokens();
+    await press(page);
+
+    await expectGraded(page);
+    await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/cat\?v=2$/);
+    expect(server.answers).toBe(2);
+});
+
+test('shows the changed picture and waits for a fresh choice', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page);
+
+    await openQuestion(page);
+    server.forgetTokens();
+    server.picture = 'dog';
+    await press(page);
+
+    await expect(page.getByText(I18N.question_updated)).toBeVisible();
+    await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/dog\?v=2$/);
+    await expect(page.locator('#continueQuestionBtn')).toBeHidden();
+    await expect(page.locator('#questionOptions .baraban-option').first()).toBeEnabled();
+    expect(server.answers).toBe(1);
+
+    await press(page);
+    await expectGraded(page);
+    expect(server.answers).toBe(2);
 });
