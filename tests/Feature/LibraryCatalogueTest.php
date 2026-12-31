@@ -128,7 +128,8 @@ it('opens on every language until the request language holds a published book', 
         ->assertOk()
         ->assertDontSee('Ruscha kitob')
         ->assertSee(__('library.empty.title', [], 'en'))
-        ->assertSee('<meta name="robots" content="noindex, follow">', false);
+        ->assertSee('<link rel="canonical" href="http://localhost/en/library">', false)
+        ->assertDontSee('<meta name="robots" content="noindex', false);
 
     catalogueBook(['title' => 'Inglizcha kitob', 'language' => 'en']);
 

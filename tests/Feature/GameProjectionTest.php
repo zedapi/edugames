@@ -413,7 +413,7 @@ it('refuses a projected play on a private set for a stranger', function (): void
 
     $this->actingAs($stranger)
         ->get('/uz/games/match-pairs/'.$set->uuid)
-        ->assertForbidden();
+        ->assertNotFound();
 });
 
 it('records a projected play under the game that was actually played', function (): void {

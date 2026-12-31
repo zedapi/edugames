@@ -42,6 +42,16 @@ it('keeps a hidden set refusal in the audit trail as the denial it is', function
         ->and($denials()->first()->path)->toBe('{locale}/games/{contentSet}');
 })->with(['published', 'draft']);
 
+it('leaves no denial behind a visitor who was let in', function (): void {
+    $set = GameSetFactory::create(User::factory()->create(), GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+
+    $this->actingAs(User::factory()->create())->get('/uz/games/'.$set->uuid)->assertOk();
+
+    expect(UserAuditLog::query()->where('action', 'security.authorization.denied')->count())->toBe(0);
+});
+
 it('keeps every refusal page out of the index and out of any language cluster', function (int $status): void {
     Route::post('/refusal-probe', fn () => abort($status))->middleware('web');
 

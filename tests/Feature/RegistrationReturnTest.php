@@ -468,11 +468,11 @@ it('leaves an account restore where it goes today', function (): void {
 it('still sends the new account to an unpublished set it opened first, which refuses it', function (): void {
     $set = returnSet(['visibility' => GameContentService::VISIBILITY_PRIVATE]);
     $page = 'http://localhost/uz/games/tug-of-war/'.$set->uuid;
-    $this->get($page)->assertForbidden();
+    $this->get($page)->assertNotFound();
     openFrom($this, '/uz/register', $page)->assertOk();
 
     signUpByEmail($this)->assertRedirect($page);
-    $this->get($page)->assertForbidden();
+    $this->get($page)->assertNotFound();
 });
 
 it('returns the game in the language of the new account', function (string $way): void {
