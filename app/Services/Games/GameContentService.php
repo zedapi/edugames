@@ -224,7 +224,7 @@ class GameContentService
         return $set;
     }
 
-    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null): ContentSet
+    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null, ?callable $beforeWrite = null): ContentSet
     {
         $previousVisibility = (string) $set->visibility;
         $previousOwnerId = (int) $set->owner_id;
@@ -234,7 +234,15 @@ class GameContentService
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
         $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
-        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
+        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit, $beforeWrite): ContentSet {
+            if ($gameKey === self::GAME_GROUPING) {
+                ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->first(['id']);
+            }
+
+            if ($beforeWrite !== null) {
+                $beforeWrite($set);
+            }
+
             $coverMedia = $this->resolveCoverMedia($owner, $set, $data);
             $previousCover = $set->coverMedia;
 

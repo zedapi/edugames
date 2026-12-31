@@ -2597,6 +2597,7 @@ function groupingSet(string $dir, string $source = 'uz-grouping-pictures', array
                 'image' => is_file($dir.'/pictures/'.$name.'.webp')
                     ? 'pictures/'.$name.'.webp'
                     : writeOfficialPicture($dir, $name, $shade += 20),
+                'alt' => $name,
             ];
         }
     }
@@ -2850,7 +2851,7 @@ it('refuses a grouping set that carries one drawing under two names', function (
 it('takes a grouping set whose cards are pictures and texts together', function (): void {
     Storage::fake('local');
     $set = groupingSet($this->setsDir);
-    unset($set['questions'][1]['image'], $set['questions'][4]['image']);
+    unset($set['questions'][1]['image'], $set['questions'][4]['image'], $set['questions'][1]['alt'], $set['questions'][4]['alt']);
     $set['questions'][1]['text'] = 'Quyon';
     $set['questions'][4]['text'] = 'Bo\'ri';
     writeOfficialSet($this->setsDir, $set);
@@ -2879,7 +2880,7 @@ it('keeps the cards of a grouping set on their items when a group is added', fun
     $grown['groups'][] = ['key' => 'water', 'name' => 'Suvda yashovchilar', 'color' => 'cyan'];
 
     foreach (['fish', 'crab', 'frog'] as $index => $name) {
-        $grown['questions'][] = ['group' => 'water', 'image' => writeOfficialPicture($this->setsDir, $name, 120 + $index * 20)];
+        $grown['questions'][] = ['group' => 'water', 'image' => writeOfficialPicture($this->setsDir, $name, 120 + $index * 20), 'alt' => $name];
     }
 
     writeOfficialSet($this->setsDir, $grown);
@@ -2947,6 +2948,7 @@ it('keeps each group and its background on its key when the groups are reordered
     $farm = array_map(fn (string $name): array => [
         'group' => 'farm',
         'image' => writeOfficialPicture($this->setsDir, $name, 200 + strlen($name) * 5),
+        'alt' => $name,
     ], ['hen', 'goat', 'horse']);
     writeOfficialSet($this->setsDir, [
         ...$set,
@@ -2999,7 +3001,12 @@ function describedGroupingSet(string $dir, array $alts): array
 
 it('carries a picture card description to the stored card, the preview and the board', function (): void {
     Storage::fake('local');
-    writeOfficialSet($this->setsDir, describedGroupingSet($this->setsDir, [0 => 'mushuk', 3 => 'sher']));
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+    $undescribed = withoutDescriptions(groupingSet($this->setsDir));
+    $undescribed['questions'][0]['alt'] = 'mushuk';
+    $undescribed['questions'][3]['alt'] = 'sher';
+    writeOfficialSet($this->setsDir, $undescribed);
     importOfficialDir($this);
 
     $set = officialSetsFor($this->owner)->sole();
@@ -3014,7 +3021,8 @@ it('carries a picture card description to the stored card, the preview and the b
         ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner)['status'])
         ->toBe(OfficialSetImporter::STATUS_UNCHANGED);
 
-    writeOfficialSet($this->setsDir, describedGroupingSet($this->setsDir, [3 => 'sher']));
+    unset($undescribed['questions'][0]['alt']);
+    writeOfficialSet($this->setsDir, $undescribed);
     importOfficialDir($this);
 
     expect($alts(app(GameContentService::class)->groupingData($set->fresh(), 'uz')['elements']))->toBe([null, null, null, 'sher', null, null]);
@@ -3102,3 +3110,63 @@ it('takes a card description that only shares letters with a group name', functi
 
     expect(app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner)['errors'])->toBe([]);
 });
+
+function withoutDescriptions(array $set): array
+{
+    $set['questions'] = array_map(fn (array $card): array => array_diff_key($card, ['alt' => true]), $set['questions']);
+
+    return $set;
+}
+
+it('refuses a stale plan before it deletes a group that was given artwork after planning', function (): void {
+    Storage::fake('local');
+    $set = groupingSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+
+    $set['groups'][1]['key'] = 'forest';
+    $set['questions'] = array_map(fn (array $card): array => [...$card, 'group' => $card['group'] === 'wild' ? 'forest' : $card['group']], $set['questions']);
+    writeOfficialSet($this->setsDir, $set);
+
+    $importer = app(OfficialSetImporter::class);
+    $plan = $importer->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    $media = groupingBackground($stored, 'wild', $this->owner);
+    $before = groupingGroupRows($stored);
+    $refusal = null;
+
+    try {
+        $importer->apply($this->owner, $plan);
+    } catch (RuntimeException $exception) {
+        $refusal = $exception->getMessage();
+    }
+
+    expect(groupingGroupRows($stored->fresh()))->toBe($before)
+        ->and(MediaAsset::query()->whereKey($media->getKey())->exists())->toBeTrue()
+        ->and($refusal)->toContain('changed after the plan was made');
+});
+
+it('asks a description only of a picture the stored grouping set does not already hold', function (string $source, array $firstImportErrors): void {
+    Storage::fake('local');
+    $plan = fn (): array => app(OfficialSetImporter::class)->plan($this->setsDir.'/'.$source.'.json', $this->owner);
+    $described = groupingSet($this->setsDir, $source);
+    writeOfficialSet($this->setsDir, withoutDescriptions($described));
+
+    expect($plan()['errors'])->toBe($firstImportErrors);
+
+    writeOfficialSet($this->setsDir, $firstImportErrors === [] ? withoutDescriptions($described) : $described);
+    importOfficialDir($this);
+    writeOfficialSet($this->setsDir, withoutDescriptions($described));
+
+    expect($plan()['errors'])->toBe([]);
+
+    writeOfficialPicture($this->setsDir, 'dog', 251);
+
+    expect($plan()['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and($plan()['errors'])->toBe(['questions.1.alt is required for a new or replaced picture.']);
+})->with([
+    'a new set' => ['uz-grouping-pictures', array_map(fn (int $index): string => "questions.{$index}.alt is required for a new or replaced picture.", range(0, 5))],
+    'a shipped unnamed set' => ['uz-grouping-colors', []],
+]);

@@ -68,6 +68,31 @@ class OfficialSetImporter
 
     private const LEVELS = ['easy', 'medium', 'hard'];
 
+    private const UNNAMED_PICTURE_SOURCES = [
+        'uz-grouping-animal-worlds',
+        'uz-grouping-animals-home-wild',
+        'uz-grouping-body-organs',
+        'uz-grouping-clothes-shoes',
+        'uz-grouping-colors',
+        'uz-grouping-food-drinks',
+        'uz-grouping-fruit-vegetables',
+        'uz-grouping-habitats',
+        'uz-grouping-healthy-food',
+        'uz-grouping-home-kitchen',
+        'uz-grouping-hygiene',
+        'uz-grouping-light-sound',
+        'uz-grouping-living-made',
+        'uz-grouping-materials',
+        'uz-grouping-music-sport',
+        'uz-grouping-national',
+        'uz-grouping-plant-groups',
+        'uz-grouping-profession-tools',
+        'uz-grouping-school-toys',
+        'uz-grouping-seasons',
+        'uz-grouping-shapes',
+        'uz-grouping-transport-kinds',
+    ];
+
     private const PROMPT_MAX = 160;
 
     private const OPTION_MAX = 60;
@@ -104,7 +129,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, ranked: bool|null, indexed: bool|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, picture_slots: array<int, array<int|string, string>>, pictures: array<string, array{name: string, contents: string}>, set: ContentSet|null}
+     * @return array{file: string, source: string, title: string, status: string, errors: list<string>, data: array<string, mixed>|null, hash: string|null, level: string|null, ranked: bool|null, indexed: bool|null, cover_path: string|null, cover_hash: string|null, cover_contents: string|null, picture_slots: array<int, array<int|string, string>>, pictures: array<string, array{name: string, contents: string}>, set: ContentSet|null, identity: list<array<int, mixed>>|null}
      */
     public function plan(string $file, User $owner): array
     {
@@ -125,6 +150,7 @@ class OfficialSetImporter
             'picture_slots' => [],
             'pictures' => [],
             'set' => null,
+            'identity' => null,
         ];
 
         try {
@@ -205,7 +231,19 @@ class OfficialSetImporter
             return $plan;
         }
 
+        $unnamed = $this->unnamedPictures($document, $plan['source'], $pictureSlots, $existing);
+
+        if ($unnamed !== []) {
+            $plan['errors'] = $unnamed;
+
+            return $plan;
+        }
+
         if ($existing !== null) {
+            if ($data['game_key'] === GameContentService::GAME_GROUPING) {
+                $plan['identity'] = $this->itemIdentity($existing);
+            }
+
             $data = $this->withExistingItemIds($existing, $data);
         }
 
@@ -240,6 +278,48 @@ class OfficialSetImporter
         }
 
         return $plan;
+    }
+
+    /**
+     * @param  array<string, mixed>  $document
+     * @param  array<int, array<int|string, string>>  $slots
+     * @return list<string>
+     */
+    private function unnamedPictures(array $document, string $source, array $slots, ?ContentSet $existing): array
+    {
+        if ($document['game_key'] !== GameContentService::GAME_GROUPING || ($existing === null && in_array($source, self::UNNAMED_PICTURE_SOURCES, true))) {
+            return [];
+        }
+
+        $held = $existing === null ? [] : (array) data_get($existing->config, self::PICTURES_KEY);
+        $errors = [];
+
+        foreach ($slots as $index => $hashes) {
+            if (! array_key_exists('alt', $document['questions'][$index]) && ! isset($held[$hashes[self::QUESTION_SLOT]])) {
+                $errors[] = "questions.{$index}.alt is required for a new or replaced picture.";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @return list<array<int, mixed>>
+     */
+    private function itemIdentity(ContentSet $set): array
+    {
+        return $set->items()
+            ->reorder('id')
+            ->get(['id', 'type', 'media_id', 'answer_payload'])
+            ->map(fn (ContentItem $item): array => [
+                (int) $item->getKey(),
+                $item->type,
+                $item->media_id === null ? null : (int) $item->media_id,
+                data_get($item->answer_payload, 'key'),
+                data_get($item->answer_payload, 'picture'),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -311,7 +391,7 @@ class OfficialSetImporter
     }
 
     /**
-     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, ranked?: bool|null, indexed?: bool|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, picture_slots?: array<int, array<int|string, string>>, pictures?: array<string, array{name: string, contents: string}>, set: ContentSet|null}  $plan
+     * @param  array{source: string, status: string, data: array<string, mixed>|null, hash: string|null, level?: string|null, ranked?: bool|null, indexed?: bool|null, cover_path?: string|null, cover_hash?: string|null, cover_contents?: string|null, picture_slots?: array<int, array<int|string, string>>, pictures?: array<string, array{name: string, contents: string}>, set: ContentSet|null, identity?: list<array<int, mixed>>|null}  $plan
      */
     public function apply(User $owner, array $plan): ?ContentSet
     {
@@ -376,13 +456,20 @@ class OfficialSetImporter
             ])->save();
         };
 
+        $identity = $plan['identity'] ?? null;
+        $refuseStalePlan = $identity === null ? null : function (ContentSet $set) use ($plan, $identity): void {
+            if ($this->itemIdentity($set) !== $identity) {
+                throw new RuntimeException("{$plan['source']}: the stored groups or pictures changed after the plan was made; nothing was written. Run the import again.");
+            }
+        };
+
         try {
             if ($pictureSlots !== [] || ($existing !== null && data_get($existing->config, self::PICTURES_KEY) !== null)) {
                 $data = $this->withPictures($owner, (string) $plan['source'], $data, $pictureSlots, $pictures);
             }
 
             if ($existing !== null) {
-                return $this->games->update($owner, $existing, $data, [], $storeOfficialKeys);
+                return $this->games->update($owner, $existing, $data, [], $storeOfficialKeys, $refuseStalePlan);
             }
 
             if ($this->storedSet($owner, (string) $plan['source']) !== null) {
