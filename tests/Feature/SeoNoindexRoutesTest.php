@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\BlogPost;
+use App\Models\SavedItem;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameProjectionService;
+use App\Services\Materials\SavedMaterialService;
 use App\Support\Localization;
 use Database\Seeders\EducationSeeder;
 use Database\Seeders\PlansSeeder;
@@ -284,14 +286,28 @@ it('marks the legal archive pages noindex while the live documents stay indexabl
         ->assertHeaderMissing('X-Robots-Tag');
 });
 
-it('carries the page number into every hreflang alternate of a paginated listing', function (): void {
-    seedBlogPosts(12);
+it('carries the page number into every hreflang alternate of a listing that is the same in every language', function (): void {
+    $author = User::factory()->create();
 
-    $this->get('/uz/blog?page=2')
+    foreach (range(1, SavedMaterialService::PAGE_SIZE + 1) as $number) {
+        SavedItem::query()->create([
+            'user_id' => $author->getKey(),
+            'item_type' => 'crossword',
+            'visibility' => 'public',
+            'status' => 'published',
+            'title' => 'Krossvord '.$number,
+            'payload' => ['version' => 3, 'data' => ['grid' => ['width' => 1, 'height' => 1, 'cells' => [['A']], 'words' => []], 'metadata' => ['topic' => 'Cars']]],
+            'metadata' => ['topic' => 'Cars'],
+        ]);
+    }
+
+    $this->get('/uz/materials/public?page=2')
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="http://localhost/uz/blog?page=2">', false)
-        ->assertSee('hreflang="ru" href="http://localhost/ru/blog?page=2"', false)
-        ->assertSee('hreflang="x-default" href="http://localhost/uz/blog?page=2"', false);
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/materials/public?page=2">', false)
+        ->assertSee('hreflang="ru" href="http://localhost/ru/materials/public?page=2"', false)
+        ->assertSee('hreflang="x-default" href="http://localhost/uz/materials/public?page=2"', false);
+
+    $this->get('/ru/materials/public?page=2')->assertOk();
 });
 
 it('pins the canonical and the alternates to the configured origin under a foreign host header', function (): void {
