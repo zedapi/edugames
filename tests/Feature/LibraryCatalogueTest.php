@@ -136,6 +136,14 @@ it('opens on every language until the request language holds a published book', 
     $this->get('/en/library')->assertOk()->assertSee('Inglizcha kitob')->assertDontSee('Ruscha kitob');
 });
 
+it('names the language of each book only in a list that mixes languages', function (): void {
+    catalogueBook(['title' => 'Ruscha kitob', 'language' => 'ru']);
+    $chip = '<span class="library-chip" lang="ru">';
+
+    $this->get('/en/library')->assertOk()->assertSee('Ruscha kitob')->assertSee($chip, false);
+    $this->get('/ru/library')->assertOk()->assertSee('Ruscha kitob')->assertDontSee($chip, false);
+});
+
 it('answers an empty catalogue with a page that stays out of the index', function (): void {
     config()->set('edugames.seo.index', true);
 
