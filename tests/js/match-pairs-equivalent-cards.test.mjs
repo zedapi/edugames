@@ -172,4 +172,20 @@ describe('the matching board', () => {
         assert.equal(game.turn(find('c1', 'left'), find('c1', 'right')), true);
         assert.equal(game.turn(find('c2', 'left'), find('c2', 'right')), true);
     });
+
+    it('lets no card text forge the key of another pair', () => {
+        const forged = '\u0001text\u0000';
+        const game = new Game([
+            textPair('f1', `Alpha${forged}Bravo`, 'Charlie'),
+            textPair('f2', 'Alpha', 'Xray'),
+            textPair('f3', 'Yard', `Bravo${forged}Charlie`),
+        ]);
+        const { find } = cardsOf(game);
+
+        assert.equal(game.turn(find('f2', 'left'), find('f3', 'right')), false, 'a forged key was accepted');
+        assert.equal(game.turn(find('f1', 'left'), find('f1', 'right')), true);
+        assert.equal(game.turn(find('f2', 'left'), find('f2', 'right')), true);
+        assert.equal(game.turn(find('f3', 'left'), find('f3', 'right')), true);
+        assert.equal(game.completed, true);
+    });
 });
