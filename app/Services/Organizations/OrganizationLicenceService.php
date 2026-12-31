@@ -468,7 +468,11 @@ class OrganizationLicenceService
                     ->first();
             $held = Payment::query()->whereKey($payment->getKey())->lockForUpdate()->first();
 
-            if (! $held instanceof Payment || $held->status !== PaymentStatus::Paid || ($intent ?? $invoice) === null) {
+            if (! $held instanceof Payment || $held->status !== PaymentStatus::Paid) {
+                return false;
+            }
+
+            if ($intent === null && $invoice === null) {
                 return false;
             }
 
