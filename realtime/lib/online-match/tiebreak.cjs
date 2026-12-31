@@ -13,9 +13,17 @@ function pickFrom(pool, random) {
   return pool[Math.floor(random() * pool.length)];
 }
 
-function pickQuestion({ bank, hostAsked, guestAsked, generate, random = Math.random }) {
+function pickQuestion({
+  bank,
+  hostAsked,
+  guestAsked,
+  hostRecent = hostAsked,
+  guestRecent = guestAsked,
+  generate,
+  random = Math.random,
+}) {
   if (generate) {
-    const recent = lastKeys(hostAsked, guestAsked, REPEAT_DISTANCE);
+    const recent = lastKeys(hostRecent, guestRecent, REPEAT_DISTANCE);
     let question = generate();
     for (let attempt = 1; attempt < GENERATE_ATTEMPTS && recent.has(questionKey(question)); attempt += 1) {
       question = generate();
@@ -31,7 +39,7 @@ function pickQuestion({ bank, hostAsked, guestAsked, generate, random = Math.ran
     .find((questions) => questions.length);
 
   for (let count = REPEAT_DISTANCE; count > 0; count -= 1) {
-    const recent = lastKeys(hostAsked, guestAsked, count);
+    const recent = lastKeys(hostRecent, guestRecent, count);
     const older = group.filter((question) => !recent.has(questionKey(question)));
     if (older.length) return pickFrom(older, random);
   }

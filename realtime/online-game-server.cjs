@@ -3041,6 +3041,10 @@ function unansweredOf(player) {
   return player.questionQueue.length - player.answered;
 }
 
+function recentOf(player) {
+  return (player.recentQuestions || []).concat(player.asked).slice(-REPEAT_DISTANCE);
+}
+
 function tiebreakWanted(room, reason) {
   var host = room.players.host;
   var guest = room.players.guest;
@@ -3238,7 +3242,7 @@ function resetMatchState(room) {
 
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
-    var recent = (player.recentQuestions || []).concat(player.asked).slice(-REPEAT_DISTANCE);
+    var recent = recentOf(player);
     var queue = recent.length
       ? arrangeQueue(player.questionQueue, shuffleInPlace, recent)
       : player.questionQueue;
@@ -3460,6 +3464,8 @@ function startTiebreak(room) {
     bank: room.questionBank,
     hostAsked: host.asked,
     guestAsked: guest.asked,
+    hostRecent: recentOf(host),
+    guestRecent: recentOf(guest),
     generate: generateTiebreakQuestion(room),
   });
   host.asked.push(source);

@@ -31,51 +31,63 @@
   "questions": [
     {
       "group": "metal",
-      "image": "pictures/key.webp"
+      "image": "pictures/key.webp",
+      "alt": "Kalit"
     },
     {
       "group": "metal",
-      "image": "pictures/nail.webp"
+      "image": "pictures/nail.webp",
+      "alt": "Mix"
     },
     {
       "group": "metal",
-      "image": "pictures/horseshoe.webp"
+      "image": "pictures/horseshoe.webp",
+      "alt": "Taqa"
     },
     {
       "group": "metal",
-      "image": "pictures/metal-bucket.webp"
+      "image": "pictures/metal-bucket.webp",
+      "alt": "Temir chelak"
     },
     {
       "group": "wood",
-      "image": "pictures/log.webp"
+      "image": "pictures/log.webp",
+      "alt": "G'o'la"
     },
     {
       "group": "wood",
-      "image": "pictures/wooden-spoon.webp"
+      "image": "pictures/wooden-spoon.webp",
+      "alt": "Qoshiq"
     },
     {
       "group": "wood",
-      "image": "pictures/wooden-board.webp"
+      "image": "pictures/wooden-board.webp",
+      "alt": "Taxta"
     },
     {
       "group": "wood",
-      "image": "pictures/broom.webp"
+      "image": "pictures/broom.webp",
+      "alt": "Supurgi"
     },
     {
       "group": "glass",
-      "image": "pictures/glass-jar.webp"
+      "image": "pictures/glass-jar.webp",
+      "alt": "Banka"
     },
     {
       "group": "glass",
-      "image": "pictures/glass-bottle.webp"
+      "image": "pictures/glass-bottle.webp",
+      "alt": "Butilka"
     },
     {
       "group": "glass",
-      "image": "pictures/drinking-glass.webp"
+      "image": "pictures/drinking-glass.webp",
+      "alt": "Stakan"
     },
     {
       "group": "glass",
-      "image": "pictures/window.webp"
+      "image": "pictures/window.webp",
+      "alt": "Deraza"
     }
   ]
 }

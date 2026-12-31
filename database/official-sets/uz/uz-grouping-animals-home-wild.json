@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "uy",
-      "image": "pictures/cat.webp"
+      "image": "pictures/cat.webp",
+      "alt": "Mushuk"
     },
     {
       "group": "uy",
-      "image": "pictures/dog.webp"
+      "image": "pictures/dog.webp",
+      "alt": "It"
     },
     {
       "group": "uy",
-      "image": "pictures/cow.webp"
+      "image": "pictures/cow.webp",
+      "alt": "Sigir"
     },
     {
       "group": "uy",
-      "image": "pictures/horse.webp"
+      "image": "pictures/horse.webp",
+      "alt": "Ot"
     },
     {
       "group": "uy",
-      "image": "pictures/sheep.webp"
+      "image": "pictures/sheep.webp",
+      "alt": "Qo'y"
     },
     {
       "group": "uy",
-      "image": "pictures/goat.webp"
+      "image": "pictures/goat.webp",
+      "alt": "Echki"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/lion.webp"
+      "image": "pictures/lion.webp",
+      "alt": "Sher"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/tiger.webp"
+      "image": "pictures/tiger.webp",
+      "alt": "Yo'lbars"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/bear.webp"
+      "image": "pictures/bear.webp",
+      "alt": "Ayiq"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/wolf.webp"
+      "image": "pictures/wolf.webp",
+      "alt": "Bo'ri"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/fox.webp"
+      "image": "pictures/fox.webp",
+      "alt": "Tulki"
     },
     {
       "group": "yovvoyi",
-      "image": "pictures/elephant.webp"
+      "image": "pictures/elephant.webp",
+      "alt": "Fil"
     }
   ]
 }

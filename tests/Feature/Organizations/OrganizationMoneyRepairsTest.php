@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Billing\BillingInvariantMonitor;
+use App\Services\Billing\RefundRules;
 use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\OrganizationAuditService;
 use App\Services\Organizations\OrganizationInvoiceService;
@@ -261,3 +262,34 @@ it('hides the invoices of a school that has none while they are closed', functio
         $page->assertSee(OrganizationInvoice::query()->sole()->number);
     }
 })->with([['closed', false], ['an old invoice', true], ['open', true]]);
+
+it('reads a deferred transfer with no row as undelivered, before and after it is returned', function (): void {
+    $licence = repairsOldTransfer(deferred: true);
+    $transfer = Payment::query()->sole();
+    $earlier = repairsPayment($licence, null);
+    $earlier->forceFill(['status' => 'refunded'])->save();
+
+    expect(RefundRules::allowanceIsSpent($transfer))->toBeFalse()
+        ->and(app(OrganizationLicenceService::class)->recoverUnrecorded())->toBe(1)
+        ->and(RefundRules::allowanceIsSpent($transfer->fresh()))->toBeFalse();
+
+    $licence->entries()->delete();
+    $earlier->forceFill(['status' => 'paid'])->save();
+    $transfer->forceFill(['status' => 'refunded'])->save();
+
+    expect(RefundRules::allowanceIsSpent($earlier))->toBeFalse();
+});
+
+it('keeps an applied transfer with no row as a purchase of the school', function (): void {
+    $licence = repairsOldTransfer();
+    $transfer = Payment::query()->sole();
+    $other = repairsPayment($licence, null);
+    $other->forceFill(['status' => 'refunded'])->save();
+
+    expect(RefundRules::allowanceIsSpent($transfer))->toBeTrue();
+
+    $other->forceFill(['status' => 'paid'])->save();
+    $transfer->forceFill(['status' => 'refunded'])->save();
+
+    expect(RefundRules::allowanceIsSpent($other))->toBeTrue();
+});

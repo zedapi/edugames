@@ -36,67 +36,83 @@
   "questions": [
     {
       "group": "winter",
-      "image": "pictures/snowman.webp"
+      "image": "pictures/snowman.webp",
+      "alt": "Qorbobo haykali"
     },
     {
       "group": "winter",
-      "image": "pictures/sledge.webp"
+      "image": "pictures/sledge.webp",
+      "alt": "Chana"
     },
     {
       "group": "winter",
-      "image": "pictures/snowflake.webp"
+      "image": "pictures/snowflake.webp",
+      "alt": "Qor parchasi"
     },
     {
       "group": "winter",
-      "image": "pictures/mittens.webp"
+      "image": "pictures/mittens.webp",
+      "alt": "Qo'lqop"
     },
     {
       "group": "spring",
-      "image": "pictures/tulip.webp"
+      "image": "pictures/tulip.webp",
+      "alt": "Lola"
     },
     {
       "group": "spring",
-      "image": "pictures/snowdrop.webp"
+      "image": "pictures/snowdrop.webp",
+      "alt": "Boychechak"
     },
     {
       "group": "spring",
-      "image": "pictures/swallow.webp"
+      "image": "pictures/swallow.webp",
+      "alt": "Qaldirg'och"
     },
     {
       "group": "spring",
-      "image": "pictures/bird-nest.webp"
+      "image": "pictures/bird-nest.webp",
+      "alt": "Qush uyasi"
     },
     {
       "group": "summer",
-      "image": "pictures/sun.webp"
+      "image": "pictures/sun.webp",
+      "alt": "Quyosh"
     },
     {
       "group": "summer",
-      "image": "pictures/beach-umbrella.webp"
+      "image": "pictures/beach-umbrella.webp",
+      "alt": "Plyaj soyaboni"
     },
     {
       "group": "summer",
-      "image": "pictures/hand-fan.webp"
+      "image": "pictures/hand-fan.webp",
+      "alt": "Yelpig'ich"
     },
     {
       "group": "summer",
-      "image": "pictures/watermelon.webp"
+      "image": "pictures/watermelon.webp",
+      "alt": "Tarvuz"
     },
     {
       "group": "autumn",
-      "image": "pictures/maple-leaf.webp"
+      "image": "pictures/maple-leaf.webp",
+      "alt": "Zarang bargi"
     },
     {
       "group": "autumn",
-      "image": "pictures/mushroom.webp"
+      "image": "pictures/mushroom.webp",
+      "alt": "Qo'ziqorin"
     },
     {
       "group": "autumn",
-      "image": "pictures/rake.webp"
+      "image": "pictures/rake.webp",
+      "alt": "Panshaxa"
     },
     {
       "group": "autumn",
-      "image": "pictures/pumpkin.webp"
+      "image": "pictures/pumpkin.webp",
+      "alt": "Qovoq"
     }
   ]
 }

@@ -126,7 +126,7 @@ class RefundRules
             ->whereHas('licenceEntries', fn (Builder $entry): Builder => $entry->whereNotNull('applied_at'))
             ->orWhere(fn (Builder $unwritten): Builder => $unwritten
                 ->whereDoesntHave('licenceEntries')
-                ->whereDoesntHave('intent', fn (Builder $order): Builder => $order->whereNotNull('metadata->licence_activation_error'))));
+                ->whereNot(fn (Builder $refused): Builder => $refused->licenceDeferralRecorded())));
     }
 
     public static function allowanceRefusalKey(Payment $payment): string

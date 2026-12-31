@@ -433,3 +433,48 @@ test('jeopardy scores nothing on a second Enter right after revealing', async ({
     await expect(page.locator('#questionModal')).toBeHidden();
     await expect(page.locator('#chipAnswered')).toHaveText('1');
 });
+
+test('jeopardy scores nothing when the early Enter lands on the wrong button', async ({ page }) => {
+    await open(page);
+
+    await page.locator(CELL).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#markCorrectBtn')).toBeFocused();
+    await page.locator('#markWrongBtn').focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('#questionModal')).toBeVisible();
+    await expect(page.locator('#chipAnswered')).toHaveText('0');
+    await expect(page.locator('.zk-team-score')).toHaveText(['0', '0']);
+
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#questionModal')).toBeHidden();
+    await expect(page.locator('#chipAnswered')).toHaveText('1');
+    await expect(page.locator('.zk-team-score')).toHaveText(['0', '0']);
+});
+
+test('jeopardy refuses a repeated Enter on a scoring button and allows a single one', async ({ page }) => {
+    await open(page);
+
+    await page.locator(CELL).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#markCorrectBtn')).toBeFocused();
+
+    const prevented = await page.evaluate(() => {
+        const button = document.getElementById('markCorrectBtn');
+        const dispatch = (repeat) => {
+            const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+            button.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        return { held: dispatch(true), single: dispatch(false) };
+    });
+
+    expect(prevented.held).toBe(true);
+    expect(prevented.single).toBe(false);
+});

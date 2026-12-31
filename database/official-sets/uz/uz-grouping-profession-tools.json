@@ -31,51 +31,63 @@
   "questions": [
     {
       "group": "doctor",
-      "image": "pictures/stethoscope.webp"
+      "image": "pictures/stethoscope.webp",
+      "alt": "Stetoskop"
     },
     {
       "group": "doctor",
-      "image": "pictures/syringe.webp"
+      "image": "pictures/syringe.webp",
+      "alt": "Shprits"
     },
     {
       "group": "doctor",
-      "image": "pictures/thermometer.webp"
+      "image": "pictures/thermometer.webp",
+      "alt": "Gradusnik"
     },
     {
       "group": "doctor",
-      "image": "pictures/pill-bottle.webp"
+      "image": "pictures/pill-bottle.webp",
+      "alt": "Dori flakoni"
     },
     {
       "group": "builder",
-      "image": "pictures/hammer.webp"
+      "image": "pictures/hammer.webp",
+      "alt": "Bolg'a"
     },
     {
       "group": "builder",
-      "image": "pictures/saw.webp"
+      "image": "pictures/saw.webp",
+      "alt": "Arra"
     },
     {
       "group": "builder",
-      "image": "pictures/trowel.webp"
+      "image": "pictures/trowel.webp",
+      "alt": "Mola"
     },
     {
       "group": "builder",
-      "image": "pictures/hard-hat.webp"
+      "image": "pictures/hard-hat.webp",
+      "alt": "Qurilish kaskasi"
     },
     {
       "group": "cook",
-      "image": "pictures/chef-hat.webp"
+      "image": "pictures/chef-hat.webp",
+      "alt": "Qalpoq"
     },
     {
       "group": "cook",
-      "image": "pictures/ladle.webp"
+      "image": "pictures/ladle.webp",
+      "alt": "Cho'mich"
     },
     {
       "group": "cook",
-      "image": "pictures/whisk.webp"
+      "image": "pictures/whisk.webp",
+      "alt": "Ko'pirtirgich"
     },
     {
       "group": "cook",
-      "image": "pictures/frying-pan.webp"
+      "image": "pictures/frying-pan.webp",
+      "alt": "Tova"
     }
   ]
 }

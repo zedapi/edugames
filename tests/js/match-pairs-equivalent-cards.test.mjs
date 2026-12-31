@@ -38,16 +38,48 @@ ${block('    normalizePairs(rawPairs) {', '    renderDeck() {')}
     isMatch(first, second) {
 ${block('        const isMatch = ', '\n\n        if (isMatch) {').replace('const isMatch = ', 'return ')}
     }
+${block('    resolveOpenCards(round = this.round) {', '    previewAll() {')}
+${block('    restart() {', '    startTimer() {')}
+    playSound() {}
+    updateCardName() {}
+    hideCard() {}
+    renderDeck() {}
+    updateStats() {}
+    updateStatus() {}
+    updateActionState() {}
+    handleWin() { this.completed = true; }
+    startTimer() {}
+    showEmptyState() {}
+    turn(first, second) {
+        const before = this.matchedPairs;
+        this.openCards = [first, second];
+        this.resolveOpenCards();
+        return this.matchedPairs === before + 1;
+    }
     deck() { return this.pairs.flatMap((pair) => [this.createDeckCard(pair, 'left'), this.createDeckCard(pair, 'right')]); }
 }
 Game`;
 
-const Game = vm.runInNewContext(harness, { Array, Object, String, Boolean, Set, Map, console, shuffle: (list) => list });
+const window = { setTimeout: (run) => run(), clearTimeout() {}, clearInterval() {} };
+
+const Game = vm.runInNewContext(harness, {
+    Array, Object, String, Boolean, Set, Map, window, defaultI18n: {}, shuffle: (list) => list,
+});
 
 const groupingSet = [
     { id: 'p1', left: { type: 'image', value: 'https://cdn/cat.webp' }, right: { type: 'text', value: 'Sutemizuvchi' } },
     { id: 'p2', left: { type: 'image', value: 'https://cdn/dog.webp' }, right: { type: 'text', value: 'Sutemizuvchi' } },
     { id: 'p3', left: { type: 'image', value: 'https://cdn/eagle.webp' }, right: { type: 'text', value: 'Qush' } },
+];
+
+const textPair = (id, left, right) => ({ id, left: { type: 'text', value: left }, right: { type: 'text', value: right } });
+
+const sharedSides = [
+    textPair('r1', 'Alpha', 'Xray'),
+    textPair('r2', 'Alpha', 'Yard'),
+    textPair('r3', 'Bravo', 'Xray'),
+    textPair('r4', 'Charlie', 'Zulu'),
+    textPair('r5', 'Delta', 'Whisky'),
 ];
 
 const cardsOf = (game) => {
@@ -99,5 +131,45 @@ describe('the matching board', () => {
 
         assert.equal(game.isMatch(find('u1', 'left'), find('u1', 'right')), true);
         assert.equal(game.isMatch(find('u1', 'left'), find('u2', 'right')), false);
+    });
+
+    it('accepts a combination only as often as the set holds it', () => {
+        const game = new Game(sharedSides);
+        const { find } = cardsOf(game);
+
+        assert.equal(game.turn(find('r1', 'left'), find('r3', 'right')), true);
+        assert.equal(game.turn(find('r2', 'left'), find('r1', 'right')), false, 'Alpha-Xray was accepted twice');
+        assert.equal(game.turn(find('r2', 'left'), find('r2', 'right')), true);
+        assert.equal(game.turn(find('r1', 'right'), find('r3', 'left')), true);
+        assert.equal(game.turn(find('r4', 'left'), find('r4', 'right')), true);
+        assert.equal(game.turn(find('r5', 'left'), find('r5', 'right')), true);
+        assert.equal(game.completed, true);
+    });
+
+    it('accepts a repeated combination as often as it repeats', () => {
+        const game = new Game([textPair('d1', 'Alpha', 'Xray'), textPair('d2', 'Alpha', 'Xray')]);
+        const { find } = cardsOf(game);
+
+        assert.equal(game.turn(find('d1', 'left'), find('d2', 'right')), true);
+        assert.equal(game.turn(find('d2', 'left'), find('d1', 'right')), true);
+    });
+
+    it('counts every combination again after a restart', () => {
+        const game = new Game(sharedSides);
+        const { find } = cardsOf(game);
+
+        assert.equal(game.turn(find('r1', 'left'), find('r1', 'right')), true);
+        game.restart();
+        assert.equal(game.turn(find('r1', 'left'), find('r1', 'right')), true);
+    });
+
+    it('keeps values that differ only in case apart', () => {
+        const game = new Game([textPair('c1', 'Megawatt', 'MW'), textPair('c2', 'Milliwatt', 'mW')]);
+        const { find } = cardsOf(game);
+
+        assert.equal(game.turn(find('c1', 'left'), find('c2', 'right')), false, 'mW was accepted for MW');
+        assert.equal(game.turn(find('c2', 'left'), find('c1', 'right')), false);
+        assert.equal(game.turn(find('c1', 'left'), find('c1', 'right')), true);
+        assert.equal(game.turn(find('c2', 'left'), find('c2', 'right')), true);
     });
 });

@@ -20,6 +20,18 @@ const MIXED = [
     { id: 'm2', left: { type: 'text', value: 'QA-LEFT-02' }, right: { type: 'text', value: 'QA-GROUP-B' } },
 ];
 
+const SHARED = [
+    ['ALPHA', 'XRAY'],
+    ['ALPHA', 'YARD'],
+    ['BRAVO', 'XRAY'],
+    ['CHARLIE', 'ZULU'],
+    ['DELTA', 'WHISKY'],
+].map(([left, right], index) => ({
+    id: `r${index + 1}`,
+    left: { type: 'text', value: `QA-${left}` },
+    right: { type: 'text', value: `QA-${right}` },
+}));
+
 const open = async (page, deck) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(([pairs, seed]) => {
@@ -68,4 +80,35 @@ test('still refuses a card that reads differently', async ({ page }) => {
 
     await expect(card(page, 'QA-LEFT-01')).not.toHaveClass(/is-matched/);
     await expect(card(page, 'QA-GROUP-B')).not.toHaveClass(/is-matched/);
+});
+
+test('accepts a shared combination once and still closes the board', async ({ page }) => {
+    await open(page, SHARED);
+
+    const unmatched = (text) => page.locator('.mp-card:not(.is-matched)', { hasText: text }).first();
+    const turn = async (left, right) => {
+        await expect(page.locator('.mp-card.is-flipped:not(.is-matched)')).toHaveCount(0);
+        await unmatched(left).click();
+        await unmatched(right).click();
+    };
+    const matched = page.locator('.mp-card.is-matched');
+
+    await turn('QA-ALPHA', 'QA-XRAY');
+    await expect(matched).toHaveCount(2);
+
+    await turn('QA-ALPHA', 'QA-XRAY');
+    await expect(page.locator('.mp-card.is-mismatch')).toHaveCount(2);
+    await expect(page.locator('.mp-card.is-flipped:not(.is-matched)')).toHaveCount(0);
+    await expect(matched).toHaveCount(2);
+
+    let closed = 2;
+
+    for (const [left, right] of [['QA-ALPHA', 'QA-YARD'], ['QA-BRAVO', 'QA-XRAY'], ['QA-CHARLIE', 'QA-ZULU'], ['QA-DELTA', 'QA-WHISKY']]) {
+        await turn(left, right);
+        closed += 2;
+        await expect(matched).toHaveCount(closed);
+    }
+
+    await expect(page.locator('.mp-card:not(.is-matched)')).toHaveCount(0);
+    await expect(page.locator('#mpWinModal')).toBeVisible();
 });

@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "outer",
-      "image": "pictures/eye.webp"
+      "image": "pictures/eye.webp",
+      "alt": "Ko'z"
     },
     {
       "group": "outer",
-      "image": "pictures/ear.webp"
+      "image": "pictures/ear.webp",
+      "alt": "Quloq"
     },
     {
       "group": "outer",
-      "image": "pictures/nose.webp"
+      "image": "pictures/nose.webp",
+      "alt": "Burun"
     },
     {
       "group": "outer",
-      "image": "pictures/hand.webp"
+      "image": "pictures/hand.webp",
+      "alt": "Qo'l"
     },
     {
       "group": "outer",
-      "image": "pictures/foot.webp"
+      "image": "pictures/foot.webp",
+      "alt": "Oyoq"
     },
     {
       "group": "outer",
-      "image": "pictures/tooth.webp"
+      "image": "pictures/tooth.webp",
+      "alt": "Tish"
     },
     {
       "group": "inner",
-      "image": "pictures/heart.webp"
+      "image": "pictures/heart.webp",
+      "alt": "Yurak"
     },
     {
       "group": "inner",
-      "image": "pictures/lungs.webp"
+      "image": "pictures/lungs.webp",
+      "alt": "O'pka"
     },
     {
       "group": "inner",
-      "image": "pictures/stomach.webp"
+      "image": "pictures/stomach.webp",
+      "alt": "Oshqozon"
     },
     {
       "group": "inner",
-      "image": "pictures/brain.webp"
+      "image": "pictures/brain.webp",
+      "alt": "Miya"
     },
     {
       "group": "inner",
-      "image": "pictures/kidney.webp"
+      "image": "pictures/kidney.webp",
+      "alt": "Buyrak"
     },
     {
       "group": "inner",
-      "image": "pictures/liver.webp"
+      "image": "pictures/liver.webp",
+      "alt": "Jigar"
     }
   ]
 }

@@ -36,67 +36,83 @@
   "questions": [
     {
       "group": "sutemizuvchi",
-      "image": "pictures/monkey.webp"
+      "image": "pictures/monkey.webp",
+      "alt": "Maymun"
     },
     {
       "group": "sutemizuvchi",
-      "image": "pictures/deer.webp"
+      "image": "pictures/deer.webp",
+      "alt": "Kiyik"
     },
     {
       "group": "sutemizuvchi",
-      "image": "pictures/zebra.webp"
+      "image": "pictures/zebra.webp",
+      "alt": "Zebra"
     },
     {
       "group": "sutemizuvchi",
-      "image": "pictures/rabbit.webp"
+      "image": "pictures/rabbit.webp",
+      "alt": "Quyon"
     },
     {
       "group": "qush",
-      "image": "pictures/eagle.webp"
+      "image": "pictures/eagle.webp",
+      "alt": "Burgut"
     },
     {
       "group": "qush",
-      "image": "pictures/owl.webp"
+      "image": "pictures/owl.webp",
+      "alt": "Boyqush"
     },
     {
       "group": "qush",
-      "image": "pictures/stork.webp"
+      "image": "pictures/stork.webp",
+      "alt": "Laylak"
     },
     {
       "group": "qush",
-      "image": "pictures/peacock.webp"
+      "image": "pictures/peacock.webp",
+      "alt": "Tovus"
     },
     {
       "group": "hasharot",
-      "image": "pictures/butterfly.webp"
+      "image": "pictures/butterfly.webp",
+      "alt": "Kapalak"
     },
     {
       "group": "hasharot",
-      "image": "pictures/bee.webp"
+      "image": "pictures/bee.webp",
+      "alt": "Asalari"
     },
     {
       "group": "hasharot",
-      "image": "pictures/ant.webp"
+      "image": "pictures/ant.webp",
+      "alt": "Chumoli"
     },
     {
       "group": "hasharot",
-      "image": "pictures/ladybug.webp"
+      "image": "pictures/ladybug.webp",
+      "alt": "Xonqizi"
     },
     {
       "group": "suv",
-      "image": "pictures/fish.webp"
+      "image": "pictures/fish.webp",
+      "alt": "Baliq"
     },
     {
       "group": "suv",
-      "image": "pictures/shark.webp"
+      "image": "pictures/shark.webp",
+      "alt": "Akula"
     },
     {
       "group": "suv",
-      "image": "pictures/jellyfish.webp"
+      "image": "pictures/jellyfish.webp",
+      "alt": "Meduza"
     },
     {
       "group": "suv",
-      "image": "pictures/crab.webp"
+      "image": "pictures/crab.webp",
+      "alt": "Qisqichbaqa"
     }
   ]
 }
