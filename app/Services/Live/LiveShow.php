@@ -21,15 +21,56 @@ final class LiveShow
 
     private const TIMEZONE = 'Asia/Tashkent';
 
+    private const APPROVAL_RECORD = 'realtime/live/show/questions/approved.json';
+
+    private const APPROVED_FILES = [
+        'realtime/live/show/questions/%s.json',
+        'realtime/live/stage/show/words/%s.json',
+        'realtime/live/stage/show/art/qr-%s.svg',
+    ];
+
     /**
      * @return list<string>
      */
     public static function locales(): array
     {
-        return array_values(array_intersect(
+        $configured = array_intersect(
             array_map(strval(...), array_keys((array) config('localization.enabled'))),
             (array) config('live.show_locales'),
+        );
+        $record = self::showFile(self::APPROVAL_RECORD);
+        $approvals = is_file($record) ? (array) json_decode((string) file_get_contents($record), true) : [];
+
+        return array_values(array_filter(
+            $configured,
+            fn (string $locale): bool => self::matchesApproval($locale, $approvals[$locale] ?? null),
         ));
+    }
+
+    private static function matchesApproval(string $locale, mixed $approval): bool
+    {
+        if (! is_string($approval['digest'] ?? null) || ! is_array($approval['struck'] ?? null)) {
+            return false;
+        }
+
+        $hashes = '';
+
+        foreach (self::APPROVED_FILES as $file) {
+            $path = self::showFile(sprintf($file, $locale));
+
+            if (! is_file($path)) {
+                return false;
+            }
+
+            $hashes .= hash_file('sha256', $path, true);
+        }
+
+        return hash_equals($approval['digest'], hash('sha256', $hashes.json_encode($approval['struck'])));
+    }
+
+    private static function showFile(string $path): string
+    {
+        return config('live.show_root').'/'.$path;
     }
 
     /**

@@ -133,11 +133,12 @@ describe('tug-of-war page language', () => {
     });
 
     for (const [name, config] of [['the maths demo', { mode: 'math', demoSlug: 'math' }], ['a user set', { mode: 'quiz', demoSlug: null }]]) {
-        it(`keeps the stored language and switches in place on ${name}`, () => {
+        it(`shows ${name} in the page language, keeps the stored choice and switches in place`, () => {
             const page = load({ config, docLang: 'ru', stored: 'uz', path });
 
-            assert.equal(page.i18n.currentLang, 'uz');
+            assert.equal(page.i18n.currentLang, 'ru');
             assert.equal(page.i18n.questionLang(), '');
+            assert.equal(page.storedLang(), 'uz');
 
             page.press('de');
             assert.equal(page.i18n.currentLang, 'de');
@@ -146,6 +147,27 @@ describe('tug-of-war page language', () => {
             assert.deepEqual(page.addresses, []);
         });
     }
+});
+
+describe('tug-of-war page without a supported language', () => {
+    const fallback = (stored) => {
+        const saved = JSON.stringify(stored ? { lang: stored } : {});
+        const context = {
+            SETTINGS_STORAGE_KEY: 'tug',
+            localStorage: { getItem: () => saved },
+            window: { __TUG_I18N__: { uz: {}, ru: {} } },
+            document: { documentElement: { getAttribute: () => '' } },
+        };
+
+        vm.runInNewContext(source, context);
+
+        return context.I18n.prototype.resolveInitialLang.call({});
+    };
+
+    it('takes the stored choice, then Uzbek', () => {
+        assert.equal(fallback('ru'), 'ru');
+        assert.equal(fallback(null), 'uz');
+    });
 });
 
 describe('tug-of-war language menu', () => {

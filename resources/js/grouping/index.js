@@ -41,6 +41,7 @@ export class GroupingGame {
                 ...item,
                 text,
                 name: text || fill(this.labels.card_number, { number: index + 1 }),
+                spoken: text || String(item.alt ?? '').trim() || fill(this.labels.card_number, { number: index + 1 }),
                 lost: Boolean(item.image_unavailable) || (item.type === 'image' && ! item.image_url),
             }];
         }));
@@ -486,7 +487,7 @@ export class GroupingGame {
             board.judge(item, { closed: side.closed !== null, stays: side.atEnd, quiet: side.atEnd && wrong.length > 0 });
         });
         [...right, ...wrong].forEach((item) => {
-            this.say(`${this.elements.get(item.id).name}: ${item.correct ? this.labels.correct_state : this.labels.incorrect_state}`);
+            this.say(`${this.elements.get(item.id).spoken}: ${item.correct ? this.labels.correct_state : this.labels.incorrect_state}`);
         });
         if (! side.atEnd) board.streak(side.over || side.closed ? 0 : side.streak);
         board.refresh();
@@ -807,7 +808,7 @@ export class GroupingGame {
         const side = this.round.sides[team];
         const id = side.deck[0];
 
-        if (id !== undefined) this.say(fill(this.labels.live_card, { card: this.elements.get(id).name, left: side.left }));
+        if (id !== undefined) this.say(fill(this.labels.live_card, { card: this.elements.get(id).spoken, left: side.left }));
     }
 
     say(text) {

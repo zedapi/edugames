@@ -1807,6 +1807,7 @@ class BarabanApp {
                 ? question.answer_hashes.map((hash) => normalizeText(hash)).filter(Boolean)
                 : [],
             gradeToken: normalizeText(question.grade_token),
+            revision: normalizeText(question.revision),
         };
 
         if (normalized.answerHashes.length === 0 && normalized.gradeToken === "") {
@@ -1822,6 +1823,7 @@ class BarabanApp {
                                 id: normalizeText(option.id) || `option-${index + 1}`,
                                 text: normalizeText(option.text),
                                 imageUrl: normalizeText(option.imageUrl || option.optionImage),
+                                media: normalizeText(option.media),
                             };
                         }
 
@@ -1950,15 +1952,27 @@ class BarabanApp {
         const { questions: fresh } = await this.fetchQuestions();
         const sameLength = fresh.length === this.state.questions.length;
         const taken = new Set();
+        const unchanged = new Map();
+
+        this.state.questions.forEach((question) => {
+            const next = question.revision
+                ? fresh.find((candidate) => !taken.has(candidate) && candidate.revision === question.revision)
+                : undefined;
+
+            if (next) {
+                taken.add(next);
+                unchanged.set(question, next);
+            }
+        });
 
         this.state.questions.forEach((question, index) => {
             if (this.isOpenQuestion(question)) {
                 return;
             }
 
-            const next = sameLength
-                ? fresh[index]
-                : fresh.find((candidate) => !taken.has(candidate) && candidate.type === question.type && candidate.prompt === question.prompt);
+            const next = unchanged.get(question) ?? (sameLength
+                ? [fresh[index]].find((candidate) => !taken.has(candidate))
+                : fresh.find((candidate) => question.prompt && !taken.has(candidate) && candidate.type === question.type && candidate.prompt === question.prompt));
 
             if (!next?.gradeToken) {
                 return;
@@ -1973,17 +1987,25 @@ class BarabanApp {
         const options = question.options ?? [];
         const unused = [...(next.options ?? [])];
         const optionIds = new Map();
-        const fits = question.type === next.type
+        const imageUrls = new Map();
+        const fits = Boolean(question.revision)
+            && question.revision === next.revision
+            && question.type === next.type
             && question.prompt === next.prompt
             && options.length === unused.length
             && options.every((option) => {
-                const match = unused.findIndex((candidate) => candidate.text === option.text && candidate.imageUrl === option.imageUrl);
+                const match = unused.findIndex((candidate) => candidate.text === option.text
+                    && candidate.media === option.media
+                    && (!option.imageUrl || Boolean(option.media)));
 
                 if (match === -1) {
                     return false;
                 }
 
-                optionIds.set(option.id, unused.splice(match, 1)[0].id);
+                const [renewed] = unused.splice(match, 1);
+
+                optionIds.set(option.id, renewed.id);
+                imageUrls.set(option.id, renewed.imageUrl);
 
                 return true;
             });
@@ -1996,6 +2018,7 @@ class BarabanApp {
             Object.assign(question, next, { id: question.id, number: question.number });
 
             if (isCurrent) {
+                this.elements.questionImage?.removeAttribute("src");
                 this.state.currentQuestion = this.prepareQuestionForPlay(question);
             }
 
@@ -2004,7 +2027,9 @@ class BarabanApp {
 
         (isCurrent ? [question, current] : [question]).forEach((target) => {
             target.gradeToken = next.gradeToken;
+            target.imageUrl = next.imageUrl;
             target.options?.forEach((option) => {
+                option.imageUrl = imageUrls.get(option.id);
                 option.id = optionIds.get(option.id);
             });
         });
@@ -3363,7 +3388,11 @@ class BarabanApp {
             }
 
             if (question.gradeToken === spentToken) {
-                return { refused: true };
+                const current = this.state.currentQuestion;
+
+                return current !== question && current?.id === question.id
+                    ? { refreshed: true }
+                    : { refused: true };
             }
 
             graded = await send();
@@ -3496,10 +3525,15 @@ class BarabanApp {
         try {
             const result = await this.resolveAnswer(question, { isOpen, selectedOption, answerText });
 
-            if (result.refused) {
+            if (result.refused || result.refreshed) {
                 this.state.selectedOptionId = "";
                 this.state.answerResult = null;
-                this.toast(this.i18n.answer_check_failed, "danger");
+
+                if (result.refreshed) {
+                    this.toast(this.i18n.question_updated, "info");
+                } else {
+                    this.toast(this.i18n.answer_check_failed, "danger");
+                }
 
                 return;
             }

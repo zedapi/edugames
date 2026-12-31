@@ -56,7 +56,7 @@ class SeatService
     public function change(OrganizationMember $member, User $actor, ?OrganizationRole $role, string $seatAction): OrganizationMember
     {
         return DB::transaction(function () use ($member, $actor, $role, $seatAction): OrganizationMember {
-            [$organization, $member, $open] = $this->lockForHead($member, $actor);
+            [$organization, $member, $open] = $this->lockForHead($member, $actor, $seatAction === 'resume');
 
             if ($role instanceof OrganizationRole) {
                 Gate::forUser($actor)->authorize('changeRole', $member);
@@ -118,9 +118,9 @@ class SeatService
     /**
      * @return array{0: Organization, 1: OrganizationMember, 2: Collection<int, OrganizationInvite>}
      */
-    private function lockForHead(OrganizationMember $member, User $actor): array
+    private function lockForHead(OrganizationMember $member, User $actor, bool $admitting = false): array
     {
-        [$organization, , $locked, $open] = $this->lockMember($member);
+        [$organization, , $locked, $open] = $this->lockMember($member, admitting: $admitting);
 
         abort_unless($organization instanceof Organization, 404);
         Gate::forUser($actor)->authorize('manage', $organization);
@@ -134,9 +134,11 @@ class SeatService
      *
      * @return array{0: Organization|null, 1: OrganizationSubscription|null, 2: OrganizationMember, 3: Collection<int, OrganizationInvite>}
      */
-    private function lockMember(OrganizationMember $member, bool $withInvites = true): array
+    private function lockMember(OrganizationMember $member, bool $withInvites = true, bool $admitting = false): array
     {
-        [$organization, $licence] = $this->capacity->lockSchoolAndLicence((int) $member->organization_id);
+        [$organization, $licence] = $admitting
+            ? $this->capacity->lockForAdmission((int) $member->organization_id)
+            : $this->capacity->lockSchoolAndLicence((int) $member->organization_id);
         $open = $withInvites
             ? $this->invites->lockOpenAround((int) $member->organization_id, (int) $member->user_id)
             : new Collection;
@@ -186,7 +188,7 @@ class SeatService
         bool $countPromised = false,
     ): OrganizationMember {
         $activated = DB::transaction(function () use ($member, $forfeitPersonal, $ignoreCooldown, $resuming, $countPromised): OrganizationMember {
-            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false);
+            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false, admitting: true);
 
             // A suspended school takes no new seats. Live seats are left alone: ending
             // a teacher's entitlement mid-period is a licence decision, not a
@@ -488,7 +490,7 @@ class SeatService
     public function resume(OrganizationMember $member): OrganizationMember
     {
         return DB::transaction(function () use ($member): OrganizationMember {
-            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false);
+            [$organization, $licence, $member] = $this->lockMember($member, withInvites: false, admitting: true);
 
             if ($member->expiredWhileSuspended()) {
                 return $this->activate($member, resuming: true, countPromised: true);

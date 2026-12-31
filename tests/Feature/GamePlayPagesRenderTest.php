@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MediaAsset;
 use App\Models\ReadingPassage;
 use App\Models\User;
 use App\Services\Games\GameContentService;
@@ -37,6 +38,20 @@ function gamePlayPagePassage(User $owner): ReadingPassage
         'word_count' => ReadingPassageText::wordCount($body),
         'visibility' => ReadingPassage::VISIBILITY_PUBLIC,
         'source' => ReadingPassage::SOURCE_MANUAL,
+    ]);
+}
+
+function gamePlayPagePicture(string $name): MediaAsset
+{
+    return MediaAsset::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'kind' => GameContentService::QUESTION_IMAGE_KIND,
+        'disk' => 'local',
+        'path' => 'games/'.$name.'.png',
+        'mime_type' => 'image/png',
+        'size' => 1024,
+        'width' => 64,
+        'height' => 64,
     ]);
 }
 
@@ -81,6 +96,75 @@ it('renders the online tug pages without a second set of view controls', functio
         libxml_clear_errors();
 
         expect(gamePlayPageClusters($document))->toBe($clusters, $path);
+    }
+});
+
+it('renders a grouping set page with picture cards', function (): void {
+    $owner = User::factory()->create(['name' => 'Harness Teacher']);
+    $directory = (string) getenv('GAME_PAGES_OUT');
+    $locales = $directory === ''
+        ? ['uz']
+        : array_filter(array_map('trim', explode(',', (string) (getenv('GAME_PAGES_LOCALES') ?: 'uz,ru,de'))));
+
+    foreach ($locales as $locale) {
+        Cache::store((string) config('cache.limiter'))->flush();
+
+        $set = GameSetFactory::create($owner, GameContentService::GAME_GROUPING, [
+            'language' => $locale,
+            'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        ]);
+        $cards = $set->items->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->sortBy('sort_order')->values();
+
+        foreach (['mushuk', ''] as $index => $alt) {
+            $cards[$index]->forceFill([
+                'media_id' => gamePlayPagePicture('card-'.$locale.'-'.$index)->getKey(),
+                'prompt' => '',
+                'answer_payload' => [...$cards[$index]->answer_payload, 'content_type' => 'image', 'caption' => '', 'alt' => $alt],
+            ])->save();
+        }
+
+        $html = (string) $this->actingAs($owner)->get('/'.$locale.'/games/'.$set->uuid)->assertOk()->getContent();
+
+        expect($html)->toContain('alt="mushuk"');
+
+        if ($directory !== '') {
+            expect(file_put_contents($directory.'/set-grouping.'.$locale.'.html', gamePlayPageDocument($html)))->toBeGreaterThan(0);
+        }
+    }
+});
+
+it('renders the question set pages with their answer options', function (): void {
+    $owner = User::factory()->create(['name' => 'Harness Teacher']);
+    $directory = (string) getenv('GAME_PAGES_OUT');
+    $locales = $directory === ''
+        ? ['uz']
+        : array_filter(array_map('trim', explode(',', (string) (getenv('GAME_PAGES_LOCALES') ?: 'uz,ru,de'))));
+    $long = 'Donaudampfschifffahrtsgesellschaftskapitänsmütze va juda uzun javob varianti, yana bir nechta so\'z bilan';
+
+    foreach ($locales as $locale) {
+        Cache::store((string) config('cache.limiter'))->flush();
+
+        foreach (['set-tug' => GameContentService::GAME_TUG_OF_WAR, 'set-true-false' => GameContentService::GAME_TRUE_FALSE] as $page => $game) {
+            $set = GameSetFactory::create($owner, $game, [
+                'language' => $locale,
+                'visibility' => GameContentService::VISIBILITY_PUBLIC,
+            ]);
+
+            if ($page === 'set-tug') {
+                $option = $set->items->sortBy('sort_order')->first()->options->sortBy('sort_order')->first();
+                $option->forceFill(['text' => $long, 'media_id' => gamePlayPagePicture('option-'.$locale)->getKey()])->save();
+            } else {
+                $set->items->sortBy('sort_order')->last()->options()->delete();
+            }
+
+            $html = (string) $this->actingAs($owner)->get('/'.$locale.'/games/'.$set->uuid)->assertOk()->getContent();
+
+            expect($html)->toContain('role="list"');
+
+            if ($directory !== '') {
+                expect(file_put_contents($directory.'/'.$page.'.'.$locale.'.html', gamePlayPageDocument($html)))->toBeGreaterThan(0);
+            }
+        }
     }
 });
 

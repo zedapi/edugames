@@ -234,6 +234,11 @@ class OfficialSetImporter
             default => self::STATUS_UPDATE,
         };
 
+        if ($plan['status'] === self::STATUS_UPDATE && ($unmatched = $this->unmatchedGroupArtwork($existing, $data)) !== []) {
+            $plan['status'] = self::STATUS_INVALID;
+            $plan['errors'] = $unmatched;
+        }
+
         return $plan;
     }
 
@@ -245,15 +250,15 @@ class OfficialSetImporter
      */
     private function withExistingItemIds(ContentSet $existing, array $data): array
     {
-        $items = $existing->items()->orderBy('sort_order')->orderBy('id')->get(['id', 'type']);
+        $items = $existing->items()->orderBy('sort_order')->orderBy('id')->get(['id', 'type', 'answer_payload']);
 
         if ($data['game_key'] === GameContentService::GAME_GROUPING) {
-            $groupIds = $items->where('type', GameContentService::ITEM_GROUPING_GROUP)->pluck('id')->values();
+            $groupIds = $this->groupIdsByKey($items->where('type', GameContentService::ITEM_GROUPING_GROUP));
             $cardIds = $items->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->pluck('id')->values();
 
-            foreach (array_keys($data['groups']) as $index) {
-                if (isset($groupIds[$index])) {
-                    $data['groups'][$index]['id'] = (int) $groupIds[$index];
+            foreach ($data['groups'] as $index => $group) {
+                if (isset($groupIds[$group['key']])) {
+                    $data['groups'][$index]['id'] = $groupIds[$group['key']];
                 }
             }
         } else {
@@ -267,6 +272,42 @@ class OfficialSetImporter
         }
 
         return $data;
+    }
+
+    /**
+     * @param  Collection<int, ContentItem>  $groups
+     * @return array<string, int>
+     */
+    private function groupIdsByKey(Collection $groups): array
+    {
+        return $groups
+            ->groupBy(fn (ContentItem $item): string => (string) data_get($item->answer_payload, 'key', ''))
+            ->filter(fn (Collection $rows, string $key): bool => $key !== '' && $rows->count() === 1)
+            ->map(fn (Collection $rows): int => (int) $rows->first()->getKey())
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    private function unmatchedGroupArtwork(ContentSet $existing, array $data): array
+    {
+        if ($data['game_key'] !== GameContentService::GAME_GROUPING) {
+            return [];
+        }
+
+        $matched = array_column($data['groups'], 'id');
+
+        return $existing->items()
+            ->where('type', GameContentService::ITEM_GROUPING_GROUP)
+            ->orderBy('sort_order')
+            ->get()
+            ->filter(fn (ContentItem $item): bool => ($item->media_id !== null || data_get($item->answer_payload, 'picture') !== null)
+                && ! in_array((int) $item->getKey(), $matched, true))
+            ->map(fn (ContentItem $item): string => "Review needed: the stored group \"{$item->prompt}\" has a picture but no group key in the file matches it. Move or remove the picture in the builder, then import again.")
+            ->values()
+            ->all();
     }
 
     /**
@@ -578,7 +619,9 @@ class OfficialSetImporter
         $errors = [];
         $seen = [];
         $counts = [];
+        $described = [];
         $keys = array_map(fn (array $group): string => trim((string) $group['key']), $document['groups']);
+        $names = array_map(fn (array $group): string => trim(preg_replace('/\s+/u', ' ', (string) $group['name']) ?? ''), $document['groups']);
 
         foreach ($document['questions'] as $index => $element) {
             $at = 'questions.'.$index;
@@ -626,6 +669,10 @@ class OfficialSetImporter
             }
 
             $seen[$card] = $index;
+
+            if (array_key_exists('alt', $element)) {
+                $errors = [...$errors, ...$this->altErrors($element['alt'], $hasImage, $names, $described, $index)];
+            }
         }
 
         foreach ($keys as $key) {
@@ -635,6 +682,42 @@ class OfficialSetImporter
         }
 
         return $errors;
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @param  array<string, int>  $described
+     * @return list<string>
+     */
+    private function altErrors(mixed $alt, bool $hasImage, array $names, array &$described, int $index): array
+    {
+        $at = "questions.{$index}.alt";
+
+        if (! $hasImage) {
+            return ["{$at} belongs to a picture card only."];
+        }
+
+        $alt = is_string($alt) ? trim(preg_replace('/\s+/u', ' ', $alt) ?? '') : '';
+
+        if ($alt === '' || mb_strlen($alt) > self::PROMPT_MAX) {
+            return ["{$at} must be 1-".self::PROMPT_MAX.' characters.'];
+        }
+
+        foreach ($names as $name) {
+            if (preg_match('/(?<![\p{L}\p{N}\'])'.preg_quote($name, '/').'(?![\p{L}\p{N}\'])/iu', $alt) === 1) {
+                return ["{$at} names the group {$name} and would give the answer away."];
+            }
+        }
+
+        $key = mb_strtolower($alt);
+
+        if (isset($described[$key])) {
+            return ["{$at} duplicates questions.{$described[$key]}.alt."];
+        }
+
+        $described[$key] = $index;
+
+        return [];
     }
 
     /**
@@ -880,6 +963,7 @@ class OfficialSetImporter
             'text' => array_key_exists('image', $element)
                 ? trim((string) $element['image'])
                 : trim((string) $element['text']),
+            ...(array_key_exists('alt', $element) ? ['alt' => trim((string) $element['alt'])] : []),
         ];
     }
 
@@ -1162,6 +1246,7 @@ class OfficialSetImporter
                 if ($hash !== null && $data['game_key'] === GameContentService::GAME_GROUPING) {
                     data_set($data, "{$target}.type", 'image');
                     data_set($data, "{$target}.text", '');
+                    data_fill($data, "{$target}.alt", '');
                 }
             }
         }

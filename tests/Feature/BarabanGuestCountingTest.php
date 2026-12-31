@@ -105,6 +105,44 @@ it('records one signed-in baraban play even when questions load after the page',
     expect(barabanDailyGameWrites($redis))->toHaveCount(1);
 });
 
+it('records one gameplay start for each signed-in baraban board, not for each question fetch', function (): void {
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, GameContentService::GAME_BARABAN, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+    $redis = fakeAnalyticsRedis();
+    $this->actingAs($owner);
+    $starts = fn (): int => (int) collect($redis->writes)
+        ->filter(fn (array $write): bool => $write[0] === 'hIncrBy'
+            && str_ends_with((string) $write[2], '|gameplay_start|baraban'))
+        ->sum(fn (array $write): int => (int) $write[3]);
+    $questions = fn () => $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')->assertOk();
+    $board = function () use ($set): array {
+        $boot = guestQuotaPlayBoot($this, $set->uuid, 'baraban');
+
+        return [$boot['url'], ['game' => $boot['game'], 'play_token' => $boot['token']]];
+    };
+    $play = fn (array $request) => $this->withHeaders(guestQuotaHeaders((string) session()->token()))
+        ->postJson(...$request);
+
+    $first = $board();
+    $questions();
+
+    expect($starts())->toBe(0);
+
+    $play($first)->assertOk();
+    $questions();
+    $questions();
+    $play($first)->assertForbidden();
+
+    expect($starts())->toBe(1);
+
+    $play($board())->assertOk();
+    $questions();
+
+    expect($starts())->toBe(2);
+});
+
 it('counts a guest\'s baraban play through the page rail', function (): void {
     $set = barabanGuestSet();
     $redis = fakeAnalyticsRedis();

@@ -61,6 +61,7 @@ return [
         'licence_period_reversed' => 'Bezahlter Zeitraum nach Rückerstattung entfernt',
         'licence_payment_held' => 'Eine Zahlung ist eingegangen und wird geprüft',
         'licence_payment_applied' => 'Die geprüfte Zahlung wurde angewendet',
+        'licence_recovery_failed' => 'Eine Zahlung konnte nicht zur Prüfung erfasst werden',
         'licence_payment_entered' => 'Eine erhaltene Zahlung für die Lizenz wurde eingetragen',
         'licence_payment_returned' => 'Die geprüfte Zahlung wurde erstattet',
         'licence_refund_review' => 'Eine Rückerstattung wird geprüft',

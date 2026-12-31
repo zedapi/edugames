@@ -161,7 +161,7 @@ it('keeps the roster controls for a signed-in baraban player and leaves the play
 
     $this->getJson('/uz/games/baraban/'.$set->uuid.'/questions')->assertOk();
 
-    $spy->shouldHaveReceived('recordUserEvent')->atLeast()->once();
+    $spy->shouldNotHaveReceived('recordUserEvent');
     $spy->shouldNotHaveReceived('recordGamePlay');
 });
 

@@ -25,7 +25,7 @@ const sizesFor = (length) => {
 function cardPicture(element, { small = false, sizes = '' } = {}) {
     const image = make('img', small ? 'gg-chip__pic' : 'gg-card__pic');
 
-    image.alt = String(element.text || element.name);
+    image.alt = String(element.spoken);
     image.draggable = false;
     image.decoding = 'async';
 

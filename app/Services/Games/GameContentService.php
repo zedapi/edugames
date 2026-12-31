@@ -1211,6 +1211,7 @@ class GameContentService
             }
 
             $type = (string) ($payload['content_type'] ?? 'text');
+            $alt = trim((string) ($payload['alt'] ?? ''));
             $elements[] = [
                 'id' => (int) $item->getKey(),
                 'group_key' => (string) ($payload['group_key'] ?? ''),
@@ -1220,6 +1221,7 @@ class GameContentService
                 'image_thumb_url' => $this->questionImageVariantUrl($item->media, 'thumb', $set, $locale) ?? '',
                 'image_srcset' => $this->questionImageSrcset($item->media) ?? '',
                 'image_unavailable' => $this->mediaIsUnusable($item->media),
+                ...($alt !== '' ? ['alt' => $alt] : []),
                 ...($editor ? [
                     'existing_media_uuid' => $item->media instanceof MediaAsset ? (string) $item->media->uuid : null,
                     'image_name' => $item->media instanceof MediaAsset ? (string) $item->media->original_name : '',
@@ -1734,6 +1736,12 @@ class GameContentService
                 : null;
             $previousMedia = $existingItem?->media;
             $item = $existingItem ?? new ContentItem;
+            $alt = match (true) {
+                $media === null => '',
+                array_key_exists('alt', $element) => trim((string) $element['alt']),
+                (int) $previousMedia?->getKey() === (int) $media->getKey() => trim((string) data_get($existingItem?->answer_payload, 'alt', '')),
+                default => '',
+            };
 
             $item->forceFill([
                 'set_id' => $set->getKey(),
@@ -1745,6 +1753,7 @@ class GameContentService
                     'group_key' => trim((string) ($element['group_key'] ?? '')),
                     'content_type' => $type,
                     'caption' => $type === 'image' ? trim((string) ($element['text'] ?? '')) : '',
+                    ...($alt !== '' ? ['alt' => $alt] : []),
                 ],
                 'sort_order' => $groupOffset + $index,
             ])->save();
@@ -2361,8 +2370,10 @@ class GameContentService
 
         $clientOptions = [];
         $correctOptionIds = [];
+        $gradedOptions = [];
 
         foreach ($rawOptions as $option) {
+            $gradedOptions[] = [$option['text'], $option['media'] ?? null, $option['is_correct']];
             $optionId = (string) Str::ulid();
 
             if (! empty($option['is_correct'])) {
@@ -2376,10 +2387,13 @@ class GameContentService
 
             if (! empty($option['imageUrl'])) {
                 $clientOption['imageUrl'] = $option['imageUrl'];
+                $clientOption['media'] = $option['media'];
             }
 
             $clientOptions[] = $clientOption;
         }
+
+        sort($gradedOptions);
 
         $question = [
             'id' => $questionId,
@@ -2388,6 +2402,12 @@ class GameContentService
             'question' => $prompt,
             'prompt' => $prompt,
             'options' => $clientOptions,
+            'revision' => $this->barabanGrader->revision((int) $item->getKey(), [
+                $publicType,
+                $prompt,
+                $imageUrl ? $item->media?->uuid : null,
+                $gradedOptions,
+            ]),
             // Opaque one-use capability. A choice key can never travel to the
             // browser: the candidate set is visible, so any comparable digest
             // would reveal the answer before the player picks.
@@ -2571,7 +2591,7 @@ class GameContentService
     }
 
     /**
-     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string}>
+     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string, media?:string|null}>
      */
     private function secureBarabanOptions(ContentItem $item, ?ContentSet $set, string $type): array
     {
@@ -2586,6 +2606,7 @@ class GameContentService
                 $imageUrl = $this->questionImageUrl($option->media, $set);
                 if ($imageUrl) {
                     $entry['imageUrl'] = $imageUrl;
+                    $entry['media'] = $option->media?->uuid;
                 }
 
                 return $entry;

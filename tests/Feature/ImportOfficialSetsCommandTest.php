@@ -2896,3 +2896,209 @@ it('keeps the cards of a grouping set on their items when a group is added', fun
         ->and(array_slice(array_column($cards, 'media_id'), 0, 6))->toBe($pictures)
         ->and(MediaAsset::query()->count())->toBe(9);
 });
+
+function groupingBackground(ContentSet $set, string $key, User $owner): MediaAsset
+{
+    Storage::disk('local')->put('questions/'.$key.'-ground.png', 'ground');
+    $media = MediaAsset::query()->create([
+        'user_id' => $owner->getKey(),
+        'disk' => 'local',
+        'path' => 'questions/'.$key.'-ground.png',
+        'original_name' => $key.'-ground.png',
+        'mime_type' => 'image/png',
+        'size_bytes' => 6,
+        'kind' => GameContentService::QUESTION_IMAGE_KIND,
+    ]);
+
+    $set->items()
+        ->where('type', GameContentService::ITEM_GROUPING_GROUP)
+        ->get()
+        ->firstOrFail(fn ($item): bool => data_get($item->answer_payload, 'key') === $key)
+        ->update(['media_id' => $media->getKey()]);
+
+    return $media;
+}
+
+function groupingGroupRows(ContentSet $set): array
+{
+    return $set->items()
+        ->where('type', GameContentService::ITEM_GROUPING_GROUP)
+        ->get()
+        ->mapWithKeys(fn ($item): array => [data_get($item->answer_payload, 'key') => [(int) $item->getKey(), $item->media_id]])
+        ->all();
+}
+
+it('keeps each group and its background on its key when the groups are reordered or one is inserted', function (): void {
+    Storage::fake('local');
+    $set = groupingSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+    groupingBackground($stored, 'home', $this->owner);
+    groupingBackground($stored, 'wild', $this->owner);
+    $before = groupingGroupRows($stored);
+
+    writeOfficialSet($this->setsDir, [...$set, 'groups' => array_reverse($set['groups'])]);
+    importOfficialDir($this);
+
+    expect(groupingGroupRows($stored->fresh()))->toEqualCanonicalizing($before)
+        ->and(groupingGroupRows($stored->fresh())['home'])->toBe($before['home']);
+
+    $farm = array_map(fn (string $name): array => [
+        'group' => 'farm',
+        'image' => writeOfficialPicture($this->setsDir, $name, 200 + strlen($name) * 5),
+    ], ['hen', 'goat', 'horse']);
+    writeOfficialSet($this->setsDir, [
+        ...$set,
+        'groups' => [['key' => 'farm', 'name' => 'Ferma', 'color' => 'violet'], ...$set['groups']],
+        'questions' => [...$set['questions'], ...$farm],
+    ]);
+    importOfficialDir($this);
+    $after = groupingGroupRows($stored->fresh());
+
+    expect($after['home'])->toBe($before['home'])
+        ->and($after['wild'])->toBe($before['wild'])
+        ->and($after['farm'][1])->toBeNull();
+});
+
+it('flags for review a group with a background whose key left the file', function (): void {
+    Storage::fake('local');
+    $set = groupingSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+    $media = groupingBackground($stored, 'wild', $this->owner);
+    $before = groupingGroupRows($stored);
+
+    $set['groups'][1]['key'] = 'forest';
+    $set['questions'] = array_map(fn (array $card): array => [...$card, 'group' => $card['group'] === 'wild' ? 'forest' : $card['group']], $set['questions']);
+    writeOfficialSet($this->setsDir, $set);
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and($plan['errors'])->toHaveCount(1)
+        ->and($plan['errors'][0])->toContain('Review needed', 'Yovvoyi hayvonlar');
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertFailed();
+
+    expect(groupingGroupRows($stored->fresh()))->toBe($before)
+        ->and(MediaAsset::query()->whereKey($media->getKey())->exists())->toBeTrue();
+});
+
+function describedGroupingSet(string $dir, array $alts): array
+{
+    $set = groupingSet($dir);
+
+    foreach ($alts as $index => $alt) {
+        $set['questions'][$index]['alt'] = $alt;
+    }
+
+    return $set;
+}
+
+it('carries a picture card description to the stored card, the preview and the board', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, describedGroupingSet($this->setsDir, [0 => 'mushuk', 3 => 'sher']));
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $alts = fn (array $elements): array => array_map(fn (array $element): ?string => $element['alt'] ?? null, $elements);
+    $html = (string) $this->actingAs($this->owner)->get('/uz/games/'.$set->uuid)->assertOk()->getContent();
+    $board = $this->get('/uz/games/grouping/'.$set->uuid)->viewData('grouping');
+
+    expect($alts(app(GameContentService::class)->groupingData($set, 'uz')['elements']))->toBe(['mushuk', null, null, 'sher', null, null])
+        ->and(collect($board['elements'])->pluck('alt')->filter()->sort()->values()->all())->toBe(['mushuk', 'sher'])
+        ->and($html)->toContain('alt="mushuk"', 'alt="sher"', 'alt="Karta 2"', ': mushuk"', ': Karta 2"')
+        ->and($html)->not->toContain('alt="'.e($set->title).'" class="h-full w-full object-cover"')
+        ->and(app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner)['status'])
+        ->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+
+    writeOfficialSet($this->setsDir, describedGroupingSet($this->setsDir, [3 => 'sher']));
+    importOfficialDir($this);
+
+    expect($alts(app(GameContentService::class)->groupingData($set->fresh(), 'uz')['elements']))->toBe([null, null, null, 'sher', null, null]);
+});
+
+it('keeps a card description through a builder save until the picture changes', function (): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, describedGroupingSet($this->setsDir, [0 => 'mushuk', 3 => 'sher']));
+    importOfficialDir($this);
+
+    $set = officialSetsFor($this->owner)->sole();
+    $editor = app(GameContentService::class)->groupingEditorData($set, 'uz');
+    $elements = array_map(fn (array $element): array => [
+        'id' => $element['id'],
+        'group_key' => $element['group_key'],
+        'type' => $element['type'],
+        'text' => $element['text'],
+        'existing_media_uuid' => $element['existing_media_uuid'],
+    ], $editor['elements']);
+    $elements[3]['existing_media_uuid'] = $elements[4]['existing_media_uuid'];
+
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, [
+        'game_key' => 'grouping',
+        'title' => $set->title,
+        'description' => $set->description,
+        'language' => $set->language,
+        'grade_ids' => $set->selectedGradeIds(),
+        'subject_id' => (string) $set->subject_id,
+        'visibility' => 'public',
+        'groups' => array_map(fn (array $group): array => ['id' => $group['id'], 'key' => $group['key'], 'name' => $group['name'], 'color' => $group['color']], $editor['groups']),
+        'questions' => $elements,
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $saved = app(GameContentService::class)->groupingData($set->fresh(), 'uz')['elements'];
+
+    expect($saved[0]['alt'] ?? null)->toBe('mushuk')
+        ->and($saved[3]['alt'] ?? null)->toBeNull();
+});
+
+it('refuses a card description that is empty, repeated, misplaced or gives the group away', function (Closure $break, string $error): void {
+    writeOfficialSet($this->setsDir, $break(describedGroupingSet($this->setsDir, [0 => 'mushuk'])));
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and(implode("\n", $plan['errors']))->toContain($error);
+})->with([
+    'empty' => [function (array $set): array {
+        $set['questions'][1]['alt'] = '  ';
+
+        return $set;
+    }, 'questions.1.alt must be 1-160 characters.'],
+    'too long' => [function (array $set): array {
+        $set['questions'][1]['alt'] = str_repeat('a', 161);
+
+        return $set;
+    }, 'questions.1.alt must be 1-160 characters.'],
+    'repeated' => [function (array $set): array {
+        $set['questions'][1]['alt'] = 'Mushuk';
+
+        return $set;
+    }, 'questions.1.alt duplicates questions.0.alt.'],
+    'on a text card' => [function (array $set): array {
+        unset($set['questions'][1]['image']);
+        $set['questions'][1] += ['text' => 'It', 'alt' => 'it'];
+
+        return $set;
+    }, 'questions.1.alt belongs to a picture card only.'],
+    'naming its group' => [function (array $set): array {
+        $set['questions'][1]['alt'] = 'Uy hayvonlari: it';
+
+        return $set;
+    }, 'questions.1.alt names the group Uy hayvonlari'],
+    'naming the other group' => [function (array $set): array {
+        $set['questions'][1]['alt'] = 'yovvoyi HAYVONLAR emas';
+
+        return $set;
+    }, 'questions.1.alt names the group Yovvoyi hayvonlar'],
+]);
+
+it('takes a card description that only shares letters with a group name', function (): void {
+    $set = describedGroupingSet($this->setsDir, [0 => "suvo'ti"]);
+    $set['groups'][0]['name'] = 'Suv';
+    writeOfficialSet($this->setsDir, $set);
+
+    expect(app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner)['errors'])->toBe([]);
+});

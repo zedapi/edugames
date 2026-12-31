@@ -113,6 +113,7 @@ return array_replace_recursive(require __DIR__.'/../en/baraban.php', [
     'question_checking' => 'Comprobando...',
     'question_error' => 'No se pudieron cargar las preguntas.',
     'answer_check_failed' => 'No se pudo comprobar la respuesta. Recarga la página e inténtalo de nuevo.',
+    'question_updated' => 'La pregunta ha cambiado. Elige la respuesta de nuevo.',
     'question_empty' => 'No quedan preguntas por mostrar.',
     'question_queue' => 'Preguntas restantes',
     'question_progress' => 'Preguntas usadas',

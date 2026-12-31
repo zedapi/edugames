@@ -68,6 +68,7 @@ trait ValidatesGroupingContent
             'questions.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'questions.*.type' => ['required', 'string', Rule::in(['text', 'image'])],
             'questions.*.text' => ['nullable', 'string', 'max:500'],
+            'questions.*.alt' => ['nullable', 'string', 'max:160'],
             ...$this->questionMediaRules('questions.*.'),
             'questions.*.remove_image' => ['nullable', 'boolean'],
         ];
@@ -80,7 +81,7 @@ trait ValidatesGroupingContent
             ->values();
         $keys = $groups
             ->map(fn (array $group): string => trim((string) ($group['key'] ?? '')))
-            ->filter()
+            ->filter(fn (string $key): bool => $key !== '')
             ->values();
         $normalizedNames = [];
 
@@ -106,7 +107,7 @@ trait ValidatesGroupingContent
             $hasImage = $this->hasMediaIdentifier($element, 'temp_image_uuid', 'temp_image_id')
                 || (! $removeImage && $this->hasMediaIdentifier($element, 'existing_media_uuid', 'existing_media_id'));
 
-            if (! $keys->contains($groupKey)) {
+            if (! $keys->containsStrict($groupKey)) {
                 $validator->errors()->add("questions.$index.group_key", __('grouping.validation.group_invalid'));
             }
 

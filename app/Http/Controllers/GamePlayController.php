@@ -917,6 +917,14 @@ class GamePlayController extends Controller
 
         $this->quota->spend($request->user(), $request);
 
+        if ($validated['game'] === GameContentService::GAME_BARABAN && $request->user() !== null) {
+            $this->analytics->recordUserEvent(
+                DailyAnalyticsService::EVENT_GAMEPLAY_START,
+                $request->user(),
+                GameContentService::GAME_BARABAN,
+            );
+        }
+
         return response()->json(['data' => array_filter([
             'counted' => true,
             'guest_gate' => $gate,
@@ -1192,14 +1200,6 @@ class GamePlayController extends Controller
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
 
         $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
-
-        if ($bundle['questions'] !== [] && $request->user() !== null) {
-            $this->analytics->recordUserEvent(
-                DailyAnalyticsService::EVENT_GAMEPLAY_START,
-                $request->user(),
-                GameContentService::GAME_BARABAN,
-            );
-        }
 
         return response()
             ->json([
