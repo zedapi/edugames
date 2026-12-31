@@ -15,7 +15,6 @@
                 'code' => $code,
                 'label' => $language['native'] ?? $language['name'] ?? strtoupper($code),
                 'flag' => $flagMap[$code] ?? $code,
-                'url' => route('games.baraban.play', ['locale' => $code, 'contentSet' => $contentSet]),
             ];
         })
         ->values();
@@ -23,11 +22,11 @@
         'code' => $locale,
         'label' => strtoupper($locale),
         'flag' => $flagMap[$locale] ?? 'uz',
-        'url' => url()->current(),
     ];
+    $localeUrl = route(auth()->check() ? 'api.me.locale.update' : 'api.locale.update', [], false);
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}" class="baraban-loading">
+<html lang="{{ str_replace('_', '-', $locale) }}" dir="{{ in_array($locale, config('localization.rtl', []), true) ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
@@ -51,6 +50,17 @@
 
     @include('partials.theme-boot')
 
+    <script nonce="{{ $cspNonce }}">
+        (function () {
+            var root = document.documentElement;
+            var reveal = function () { root.classList.remove('baraban-loading'); };
+
+            root.classList.add('baraban-loading');
+            window.addEventListener('load', reveal, { once: true });
+            window.setTimeout(reveal, 4000);
+        })();
+    </script>
+
     @vite(['resources/css/baraban.css', 'resources/js/baraban.js'])
     @include('partials.home-cards-play', ['game' => 'baraban'])
 
@@ -71,8 +81,7 @@
             hubUrl: @json(route('games.baraban.hub', ['locale' => $locale]), \App\Support\Json::SCRIPT),
             setUrl: @json(route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]), \App\Support\Json::SCRIPT),
             homeUrl: @json(\App\Support\Localization::path('/', $locale), \App\Support\Json::SCRIPT),
-            localeOptions: @json($localeOptions, \App\Support\Json::SCRIPT),
-            currentLocale: @json($currentLocaleOption, \App\Support\Json::SCRIPT),
+            localeUrl: @json($localeUrl, \App\Support\Json::SCRIPT),
             i18n: @json(trans('baraban'), \App\Support\Json::SCRIPT),
         };
     </script>
@@ -435,10 +444,12 @@
                 </button>
                 <div class="lang-menu is-hidden" id="languageMenu" role="menu" aria-hidden="true" aria-labelledby="languageMenuBtn">
                     @foreach ($localeOptions as $option)
-                        <a
-                            href="{{ $option['url'] }}"
+                        <button
+                            type="button"
                             class="lang-btn{{ $option['code'] === $locale ? ' is-active' : '' }}"
                             role="menuitem"
+                            data-locale="{{ $option['code'] }}"
+                            @if ($option['code'] === $locale) aria-current="true" @endif
                         >
                             <img
                                 src="{{ \App\Support\FlagIcon::url(code: $option['flag']) }}"
@@ -447,10 +458,37 @@
                                 decoding="async"
                             >
                             <span>{{ $option['label'] }}</span>
-                        </a>
+                        </button>
                     @endforeach
                 </div>
             </div>
+        </div>
+
+        <div class="view-group view-group--about">
+            <details class="baraban-about" id="barabanAbout" open>
+                <summary class="baraban-about__toggle" aria-label="{{ __('games.demo_about.samples') }}" title="{{ __('games.demo_about.samples') }}">
+                    <x-menu.icon name="question-circle" aria-hidden="true" />
+                </summary>
+                <div class="baraban-about__panel">
+                    <h2 lang="{{ $contentSet->language }}">{{ $contentSet->title }}</h2>
+                    <p>{{ $seo['description'] }}</p>
+                    @if ($readable['count'] > 0)
+                        <p>{{ trans_choice('games.questions_count', $readable['count']) }}</p>
+                    @endif
+                    @if ($readable['prompts'] !== [])
+                        <h3>{{ __('games.demo_about.samples') }}</h3>
+                        <ol class="asciimath2jax_ignore" lang="{{ $contentSet->language }}">
+                            @foreach ($readable['prompts'] as $prompt)
+                                <li>{{ $prompt }}</li>
+                            @endforeach
+                        </ol>
+                    @endif
+                    <a href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('games.view_questions') }}</a>
+                </div>
+            </details>
+            <script nonce="{{ $cspNonce }}">
+                document.getElementById('barabanAbout').removeAttribute('open');
+            </script>
         </div>
 
         <x-game.settings-card id="viewControlsPanel">
