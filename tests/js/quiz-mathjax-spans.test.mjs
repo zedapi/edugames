@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { findMathSpans, renderApostropheBackticks } from '../../resources/js/lib/quiz-mathjax.js';
+import { bootQuizMathJax, findMathSpans, renderApostropheBackticks } from '../../resources/js/lib/quiz-mathjax.js';
 
 /*
  * Uzbek text writes the modifier apostrophe as a backtick (qo`shimcha, bo`lim).
@@ -116,5 +116,43 @@ describe('renderApostropheBackticks', () => {
 
         assert.deepEqual(rewritten, [2, 29]);
         assert.equal(renderApostropheBackticks(text), "qo'shimcha misol `2x+2` va bo'lim");
+    });
+});
+
+describe('bootQuizMathJax', () => {
+    const boot = (ignored) => {
+        const loaded = [];
+        const node = { nodeValue: '`x^2`', parentElement: { tagName: 'LI', closest: (selector) => (ignored && selector === '.asciimath2jax_ignore' ? {} : null) } };
+
+        globalThis.window = { setTimeout };
+        globalThis.NodeFilter = { SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2 };
+        globalThis.HTMLScriptElement = class {};
+        globalThis.document = {
+            body: {},
+            head: { appendChild: (script) => loaded.push(script.src) },
+            querySelector: (selector) => (selector.startsWith('meta') ? { content: '/mathjax.js' } : null),
+            createElement: () => ({ dataset: {}, addEventListener() {} }),
+            createTreeWalker: (root, show, filter) => {
+                const nodes = [node].filter((candidate) => filter.acceptNode(candidate) === 1);
+
+                return { nextNode() { this.currentNode = nodes.shift(); return Boolean(this.currentNode); } };
+            },
+        };
+
+        try {
+            bootQuizMathJax();
+
+            return loaded;
+        } finally {
+            delete globalThis.window;
+            delete globalThis.document;
+            delete globalThis.NodeFilter;
+            delete globalThis.HTMLScriptElement;
+        }
+    };
+
+    it('does not load the library for math under an ignored element, and does otherwise', () => {
+        assert.deepEqual(boot(true), []);
+        assert.deepEqual(boot(false), ['/mathjax.js']);
     });
 });
