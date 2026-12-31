@@ -1759,6 +1759,10 @@ window.uiModal = (config = {}) => ({
             return;
         }
 
+        if (document.activeElement !== dialog && dialog.contains(document.activeElement)) {
+            return;
+        }
+
         const focusable = focusableElementsWithin(dialog);
         // A comma list in a single `matches()` is an OR, not a preference order: it returns
         // whichever candidate sits first in the DOM, so a later-authored cancel button loses
