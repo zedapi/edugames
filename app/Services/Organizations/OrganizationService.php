@@ -316,7 +316,9 @@ class OrganizationService
     public function decideJoinRequest(OrganizationJoinRequest $joinRequest, User $actor, bool $approve, ?int $version): void
     {
         DB::transaction(function () use ($joinRequest, $actor, $approve, $version): void {
-            [$organization] = $this->capacity->lockSchoolAndLicence((int) $joinRequest->organization_id);
+            [$organization] = $approve
+                ? $this->capacity->lockForAdmission((int) $joinRequest->organization_id)
+                : $this->capacity->lockSchoolAndLicence((int) $joinRequest->organization_id);
             abort_unless($organization instanceof Organization, 404);
             Gate::forUser($actor)->authorize('manage', $organization);
 

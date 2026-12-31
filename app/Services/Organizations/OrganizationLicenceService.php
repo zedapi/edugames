@@ -1403,6 +1403,19 @@ class OrganizationLicenceService
         return $advanced;
     }
 
+    /**
+     * What the hourly job would do to this licence now, under the caller's lock.
+     */
+    public function catchUp(OrganizationSubscription $locked): void
+    {
+        $this->ledger->hold($locked);
+        $now = now();
+
+        if ($locked->grantsAccess() && $this->mustAdvance($locked, $now)) {
+            $this->advance($locked, $now);
+        }
+    }
+
     private function advanceOne(OrganizationSubscription $licence): bool
     {
         if ($this->doubt($licence, now()) === null && ! $this->mustAdvance($licence, now())) {

@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\OrganizationRole;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Jobs\SendLicenceReviewAlertJob;
 use App\Models\OrganizationAuditLog;
+use App\Models\OrganizationInvite;
 use App\Models\OrganizationInvoice;
+use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
@@ -12,10 +15,12 @@ use App\Models\User;
 use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptService;
+use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -23,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -719,3 +725,88 @@ it('sends our staff to the page of the school without naming it', function (): v
 
     $this->actingAs(ledgerStaff(), 'admin')->get($link[0])->assertOk();
 });
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription, 2: Carbon}
+ */
+function ledgerSmallerNextTerm(int $seated): array
+{
+    [$owner, $licence] = ledgerSchool(6);
+
+    foreach (range(1, $seated) as $seat) {
+        app(SeatService::class)->activate(OrganizationTestSupport::member($licence->organization));
+    }
+
+    ledgerPay(ledgerPeriodOrder($owner, $licence->fresh(), $seated === 3 ? 4 : $seated));
+
+    return [$owner, $licence->fresh(), $licence->fresh()->current_period_starts_at->copy()->addYear()];
+}
+
+function ledgerInvite(User $owner, OrganizationSubscription $licence, string $email): ?array
+{
+    return app(InviteService::class)->issueWithinSeats($licence->organization, $licence->fresh(), [$email], OrganizationRole::Teacher, $owner);
+}
+
+it('admits nobody above the seats of a smaller term that has begun', function (int $secondsFromBoundary, bool $jobFirst, int $seatsUsed): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
+    $this->travelTo($boundary->copy()->subMinute());
+    $teachers = collect(['a@school.test', 'b@school.test'])->map(fn (string $email): User => User::factory()->create(['email' => $email]));
+    $invites = $teachers->map(fn (User $teacher): OrganizationInvite => ledgerInvite($owner, $licence, $teacher->email)[0]['invite']);
+
+    $this->travelTo($boundary->copy()->addSeconds($secondsFromBoundary));
+
+    if ($jobFirst) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    foreach ([0, 1] as $index) {
+        try {
+            app(SeatService::class)->acceptInvite($invites[$index]->fresh(), $teachers[$index]);
+        } catch (HttpExceptionInterface|SeatConflictException) {
+        }
+    }
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect((int) $licence->refresh()->seats_used)->toBe($seatsUsed)
+        ->and((int) $licence->seats_paid)->toBe($secondsFromBoundary < 0 ? 6 : 4);
+})->with([
+    'a second before, accepted first' => [-1, false, 5],
+    'a second before, job first' => [-1, true, 5],
+    'at the boundary, accepted first' => [0, false, 4],
+    'at the boundary, job first' => [0, true, 4],
+    'a second after, accepted first' => [1, false, 4],
+    'a second after, job first' => [1, true, 4],
+]);
+
+it('reads the smaller term before it offers a seat, approves a request or resumes one', function (string $admission): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(4);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $teacher = User::factory()->create(['email' => 'late@school.test']);
+    $this->travelTo($boundary);
+
+    $admit = match ($admission) {
+        'invitation' => fn () => expect(ledgerInvite($owner, $licence, $teacher->email))->toBeNull(),
+        'approval' => function () use ($owner, $licence, $teacher): void {
+            $request = OrganizationJoinRequest::query()->create([
+                'organization_id' => $licence->organization_id,
+                'user_id' => $teacher->getKey(),
+                'status' => OrganizationJoinRequest::STATUS_PENDING,
+            ]);
+
+            expect(fn () => app(OrganizationService::class)->decideJoinRequest($request->fresh(), $owner, true, $request->fresh()->updated_at->getTimestamp()))
+                ->toThrow(SeatConflictException::class);
+        },
+        'resumption' => function () use ($owner, $licence, $teacher): void {
+            $member = OrganizationTestSupport::member($licence->organization, $teacher);
+
+            expect(fn () => app(SeatService::class)->change($member, $owner, null, 'resume'))
+                ->toThrow(SeatConflictException::class);
+        },
+    };
+
+    $admit();
+
+    expect((int) $licence->refresh()->seats_used)->toBe(4);
+})->with(['invitation', 'approval', 'resumption']);
