@@ -469,7 +469,7 @@
                 <summary class="baraban-about__toggle" aria-label="{{ __('games.demo_about.samples') }}" title="{{ __('games.demo_about.samples') }}">
                     <x-menu.icon name="question-circle" aria-hidden="true" />
                 </summary>
-                <div class="baraban-about__panel">
+                <div class="baraban-about__panel asciimath2jax_ignore">
                     <h2 lang="{{ $contentSet->language }}">{{ $contentSet->title }}</h2>
                     <p>{{ $seo['description'] }}</p>
                     @if ($readable['count'] > 0)
@@ -477,7 +477,7 @@
                     @endif
                     @if ($readable['prompts'] !== [])
                         <h3>{{ __('games.demo_about.samples') }}</h3>
-                        <ol class="asciimath2jax_ignore" lang="{{ $contentSet->language }}">
+                        <ol lang="{{ $contentSet->language }}">
                             @foreach ($readable['prompts'] as $prompt)
                                 <li>{{ $prompt }}</li>
                             @endforeach

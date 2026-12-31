@@ -526,7 +526,7 @@ const documentHasAsciiMath = () => {
         acceptNode(node) {
             const tag = node.parentElement?.tagName;
 
-            return tag === 'SCRIPT' || tag === 'STYLE'
+            return tag === 'SCRIPT' || tag === 'STYLE' || node.parentElement?.closest('.asciimath2jax_ignore')
                 ? NodeFilter.FILTER_REJECT
                 : NodeFilter.FILTER_ACCEPT;
         },
