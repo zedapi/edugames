@@ -365,3 +365,48 @@ test('jeopardy lays a text question out as before', async ({ page }) => {
         await page.unrouteAll();
     }
 });
+
+test('jeopardy keyboard focus follows reveal, scoring and the next open cell', async ({ page }) => {
+    const { errors } = await open(page);
+    const cells = page.locator('button.zk-value-cell');
+
+    await cells.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#markCorrectBtn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(cells.nth(1)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(cells.nth(1)).toBeFocused();
+
+    await cells.last().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#markWrongBtn')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(cells.nth(1)).toBeFocused();
+    expect(errors).toEqual([]);
+});
+
+test('jeopardy scores nothing while Enter is held after revealing', async ({ page }) => {
+    await open(page);
+
+    await page.locator(CELL).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await expect(page.locator('#markCorrectBtn')).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+
+    await expect(page.locator('#questionModal')).toBeVisible();
+    await expect(page.locator('#chipAnswered')).toHaveText('0');
+    await expect(page.locator('.zk-team-score')).toHaveText(['0', '0']);
+});

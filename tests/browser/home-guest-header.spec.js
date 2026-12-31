@@ -359,6 +359,45 @@ test.describe('the search field opens inside the header on a phone', () => {
         expect(field).toEqual(['14px', 44]);
     });
 
+    const turn = async (page, width, height) => {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
+
+    test('an open search survives turning the phone twice', async ({ page }) => {
+        await respond(page, 200, RESULTS);
+        await open(page);
+        await page.locator(INPUT).fill('mat');
+        await turn(page, 844, 390);
+        await expect(page.locator('#app-header-search')).not.toHaveAttribute('data-open');
+        await turn(page, 390, 844);
+
+        await expect(page.locator('#app-header-search')).toHaveAttribute('data-open');
+        await expect(page.locator(INPUT)).toBeVisible();
+        await expect(page.locator(INPUT)).toHaveValue('mat');
+        await expect(page.locator(INPUT)).toBeFocused();
+        await expect(page.locator(CLOSE)).toBeVisible();
+    });
+
+    test('a search closed before or after turning the phone stays closed', async ({ page }) => {
+        await open(page);
+        await page.locator(CLOSE).click();
+        await turn(page, 844, 390);
+        await turn(page, 390, 844);
+
+        await expect(page.locator(INPUT)).toBeHidden();
+
+        await page.locator(LINK).tap();
+        await page.locator(INPUT).fill('mat');
+        await turn(page, 844, 390);
+        await expect(page.locator('#app-header-search')).not.toHaveAttribute('data-open');
+        await page.keyboard.press('Escape');
+        await turn(page, 390, 844);
+
+        await expect(page.locator(INPUT)).toBeHidden();
+        await expect(page.locator(LINK)).toBeVisible();
+    });
+
     test('every state fits every phone width, is readable and can be touched', async ({ page }) => {
         const offenders = [];
         const states = { results: ['mat', 200, RESULTS], empty: ['mat', 200, { total: 0, results: [] }], error: ['mat', 500, {}], busy: ['mat', 429, {}], hint: ['m', 200, {}], suggestions: ['', 200, {}] };
