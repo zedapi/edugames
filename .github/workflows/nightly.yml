@@ -5,7 +5,7 @@ name: Nightly
 # deploy/release.sh and scripts/verify-check-runs.sh read and refuse the commit.
 on:
   schedule:
-    - cron: '0 22 * * *'
+    - cron: '17 22 * * *'
   workflow_dispatch:
 
 concurrency:
