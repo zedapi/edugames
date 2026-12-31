@@ -5,6 +5,8 @@ import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 
+const SCORE_ARM_MS = 600;
+
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 
@@ -253,6 +255,7 @@ const SIDEWAYS_PHONE_QUERY =
       board,
       openedQuestionId: null,
       answerRevealed: false,
+      scoreArmedAt: 0,
     };
   }
 
@@ -566,9 +569,13 @@ const SIDEWAYS_PHONE_QUERY =
     if (refs.revealAnswerBtn)
       refs.revealAnswerBtn.addEventListener("click", revealAnswer);
     if (refs.markCorrectBtn)
-      refs.markCorrectBtn.addEventListener("click", () => markResult(true));
+      refs.markCorrectBtn.addEventListener("click", (event) => {
+        if (!keyPressTooSoon(event)) markResult(true);
+      });
     if (refs.markWrongBtn)
-      refs.markWrongBtn.addEventListener("click", () => markResult(false));
+      refs.markWrongBtn.addEventListener("click", (event) => {
+        if (!keyPressTooSoon(event)) markResult(false);
+      });
     document.querySelectorAll("[data-close-modal]").forEach((element) => {
       element.addEventListener("click", closeQuestionModal);
     });
@@ -1180,6 +1187,7 @@ const SIDEWAYS_PHONE_QUERY =
     stopTimer();
     toggleTimer(false);
     state.answerRevealed = true;
+    state.scoreArmedAt = performance.now() + SCORE_ARM_MS;
     if (refs.answerBlock) refs.answerBlock.hidden = false;
     if (refs.revealAnswerBtn) {
       refs.revealAnswerBtn.disabled = true;
@@ -1206,6 +1214,10 @@ const SIDEWAYS_PHONE_QUERY =
     [...cells.slice(position + 1), ...cells.slice(0, position + 1)]
       .find((cell) => cell.matches("button:not([disabled])"))
       ?.focus();
+  }
+
+  function keyPressTooSoon(event) {
+    return event?.detail === 0 && performance.now() < state.scoreArmedAt;
   }
 
   function markResult(correct) {

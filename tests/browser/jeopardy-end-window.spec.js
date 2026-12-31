@@ -375,6 +375,7 @@ test('jeopardy keyboard focus follows reveal, scoring and the next open cell', a
     await expect(page.locator('#revealAnswerBtn')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#markCorrectBtn')).toBeFocused();
+    await page.waitForTimeout(600);
     await page.keyboard.press('Enter');
     await expect(cells.nth(1)).toBeFocused();
 
@@ -389,6 +390,7 @@ test('jeopardy keyboard focus follows reveal, scoring and the next open cell', a
     await page.keyboard.press('Space');
     await page.keyboard.press('Tab');
     await expect(page.locator('#markWrongBtn')).toBeFocused();
+    await page.waitForTimeout(600);
     await page.keyboard.press('Space');
     await expect(cells.nth(1)).toBeFocused();
     expect(errors).toEqual([]);
@@ -409,4 +411,25 @@ test('jeopardy scores nothing while Enter is held after revealing', async ({ pag
     await expect(page.locator('#questionModal')).toBeVisible();
     await expect(page.locator('#chipAnswered')).toHaveText('0');
     await expect(page.locator('.zk-team-score')).toHaveText(['0', '0']);
+});
+
+test('jeopardy scores nothing on a second Enter right after revealing', async ({ page }) => {
+    await open(page);
+
+    await page.locator(CELL).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#markCorrectBtn')).toBeFocused();
+    await page.waitForTimeout(50);
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('#questionModal')).toBeVisible();
+    await expect(page.locator('#chipAnswered')).toHaveText('0');
+    await expect(page.locator('.zk-team-score')).toHaveText(['0', '0']);
+
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#questionModal')).toBeHidden();
+    await expect(page.locator('#chipAnswered')).toHaveText('1');
 });
