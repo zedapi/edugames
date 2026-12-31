@@ -163,6 +163,17 @@ it('names no other language from the second catalogue page on', function (): voi
     $this->get('/uz/library?page=9')->assertRedirect('http://localhost/uz/library?page=2');
 });
 
+it('indexes only the first page of a list that repeats the whole catalogue', function (): void {
+    config()->set(['edugames.library.per_page' => 1, 'edugames.seo.index' => true]);
+    catalogueBook(['title' => 'Birinchi', 'language' => 'ru']);
+    catalogueBook(['title' => 'Ikkinchi', 'language' => 'ru']);
+    $noindex = '<meta name="robots" content="noindex, follow">';
+
+    $this->get('/en/library')->assertOk()->assertDontSee($noindex, false);
+    $this->get('/en/library?page=2')->assertOk()->assertSee($noindex, false);
+    $this->get('/ru/library?page=2')->assertOk()->assertDontSee($noindex, false);
+});
+
 it('gives a book one address for search engines whatever the reader language', function (string $locale): void {
     catalogueBook(['title' => 'Ruscha kitob', 'active_slug' => 'ruscha-kitob', 'language' => 'ru']);
 
