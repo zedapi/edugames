@@ -569,9 +569,13 @@ const SIDEWAYS_PHONE_QUERY =
     if (refs.revealAnswerBtn)
       refs.revealAnswerBtn.addEventListener("click", revealAnswer);
     if (refs.markCorrectBtn)
-      refs.markCorrectBtn.addEventListener("click", () => markResult(true));
+      refs.markCorrectBtn.addEventListener("click", (event) => {
+        if (!keyPressTooSoon(event)) markResult(true);
+      });
     if (refs.markWrongBtn)
-      refs.markWrongBtn.addEventListener("click", () => markResult(false));
+      refs.markWrongBtn.addEventListener("click", (event) => {
+        if (!keyPressTooSoon(event)) markResult(false);
+      });
     document.querySelectorAll("[data-close-modal]").forEach((element) => {
       element.addEventListener("click", closeQuestionModal);
     });
@@ -1212,10 +1216,13 @@ const SIDEWAYS_PHONE_QUERY =
       ?.focus();
   }
 
+  function keyPressTooSoon(event) {
+    return event?.detail === 0 && performance.now() < state.scoreArmedAt;
+  }
+
   function markResult(correct) {
     const question = findQuestionById(state.openedQuestionId);
     if (!question || question.used || !state.answerRevealed) return;
-    if (performance.now() < state.scoreArmedAt) return;
 
     const team = state.teams[state.activeTeamIndex];
     if (team) {
