@@ -82,7 +82,7 @@ class GamePlayController extends Controller
     /**
      * Teachers paste a set link into a messenger before pressing publish, so an
      * unpublished set answers with a page that names that cause; every other
-     * refusal is the ordinary not-found page and discloses nothing about the set.
+     * refusal is the ordinary not-found page and names nothing of the set.
      */
     private function authorizeSetAccess(Request $request, ContentSet $contentSet): void
     {
