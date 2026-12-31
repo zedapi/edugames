@@ -1268,3 +1268,15 @@ it('leaves an undated exhausted payment behind instead of reading its page again
     expect($pages)->toBeLessThanOrEqual(3)
         ->and(OrganizationLicenceEntry::query()->where('payment_id', $exhausted->getKey())->count())->toBe(0);
 });
+
+it('writes the row of an invoice payment whose note carries the prefix in another case', function (): void {
+    $storage = new stdClass;
+    [, , $payment] = ledgerUnrecorded('invoice', $storage);
+    $payment->newQuery()->whereKey($payment->getKey())->update([
+        'note' => Str::ucfirst((string) $payment->note),
+    ]);
+    $storage->broken = false;
+
+    expect(app(OrganizationLicenceService::class)->recoverUnrecorded())->toBe(1)
+        ->and(OrganizationLicenceEntry::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+});

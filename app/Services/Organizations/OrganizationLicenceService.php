@@ -32,7 +32,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -509,7 +508,7 @@ class OrganizationLicenceService
                 ? null
                 : OrganizationInvoice::query()
                     ->where('organization_subscription_id', $payment->organization_subscription_id)
-                    ->where('number', Str::after((string) $payment->note, OrganizationInvoiceService::PAYMENT_NOTE_PREFIX))
+                    ->where('number', substr((string) $payment->note, strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX)))
                     ->lockForUpdate()
                     ->first();
             $held = Payment::query()->whereKey($payment->getKey())->lockForUpdate()->first();
