@@ -21,11 +21,15 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 class LicenceReviewsRelationManager extends RelationManager
 {
     protected static string $relationship = 'licenceEntries';
+
+    #[Locked]
+    public ?int $shownPaymentId = null;
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
@@ -103,8 +107,11 @@ class LicenceReviewsRelationManager extends RelationManager
             ->requiresConfirmation()
             ->visible(fn (): bool => $this->oldestUnrecorded() !== null)
             ->authorize(fn (): bool => $this->canDecide())
+            ->mountUsing(function (): void {
+                $this->shownPaymentId = $this->oldestUnrecorded()?->getKey();
+            })
             ->modalDescription(function (): ?string {
-                $payment = $this->oldestUnrecorded();
+                $payment = $this->shownPayment();
 
                 return $payment === null ? null : __('admin.organizations.review_unrecorded_description', [
                     'payment' => $payment->displayReference(),
@@ -115,7 +122,7 @@ class LicenceReviewsRelationManager extends RelationManager
             ->action(function (): void {
                 $admin = Auth::user();
                 $organization = $this->getOwnerRecord();
-                $payment = $this->oldestUnrecorded();
+                $payment = $this->shownPayment();
 
                 if (! $admin instanceof User || ! $organization instanceof Organization || $payment === null) {
                     return;
@@ -145,6 +152,11 @@ class LicenceReviewsRelationManager extends RelationManager
     private function oldestUnrecorded(): ?Payment
     {
         return app(OrganizationLicenceService::class)->unrecordedPayments((int) $this->getOwnerRecord()->getKey())->first();
+    }
+
+    private function shownPayment(): ?Payment
+    {
+        return $this->shownPaymentId === null ? null : Payment::query()->find($this->shownPaymentId);
     }
 
     private function decision(string $name, bool $apply): Action

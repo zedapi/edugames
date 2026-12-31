@@ -30,6 +30,8 @@ use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
@@ -992,6 +994,51 @@ it('keeps the panel action from those who may not manage licences', function ():
         ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(0);
 });
 
+it('records the payment the panel showed, or nothing when that one has been dealt with', function (bool $dealtWith): void {
+    $storage = new stdClass;
+    [$owner, $licence, $shown] = ledgerUnrecorded('card', $storage);
+    $later = Payment::query()->whereKey(ledgerPay(ledgerPeriodOrder($owner, $licence, 6))->payment->getKey())->sole();
+    $shown->forceFill(['paid_at' => now()->subDay()])->save();
+    $storage->broken = false;
+    $staff = ledgerStaff();
+    $this->actingAs($staff);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $panel = Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class])
+        ->mountAction(TestAction::make('recordHeldPayment')->table());
+
+    if ($dealtWith) {
+        app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $shown, $staff);
+    }
+
+    $panel->callMountedAction();
+
+    expect($licence->entries()->where('payment_id', $later->getKey())->count())->toBe(0)
+        ->and($licence->entries()->where('payment_id', $shown->getKey())->count())->toBe(1)
+        ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(1);
+})->with(['resolved while the dialog was open' => true, 'still waiting' => false]);
+
+it('keeps the pinned payment out of the reach of the browser', function (): void {
+    [, $licence] = ledgerSchool(6);
+    $this->actingAs(ledgerStaff());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $panel = Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class]);
+
+    expect(fn () => $panel->set('shownPaymentId', 1))->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('reads the role again under the lock before it writes the row', function (): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+    $storage->broken = false;
+    $staff = ledgerStaff();
+    $staff->can('manageLicence', $licence->organization);
+    User::query()->findOrFail($staff->getKey())->removeRole(config('admin.roles.superadmin'));
+
+    expect(fn () => app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, $staff))
+        ->toThrow(AuthorizationException::class)
+        ->and($licence->entries()->count())->toBe(0);
+});
+
 function ledgerOtherWorkerFailed(Payment $payment, OrganizationSubscription $licence, bool $alerted): void
 {
     $written = false;
@@ -1095,3 +1142,18 @@ it('writes the rows of a batch oldest payment first and passes over the exhauste
         ->and(OrganizationLicenceEntry::query()->orderBy('id')->pluck('payment_id')->all())->toBe([(int) $older->getKey(), (int) $newer->getKey()])
         ->and(OrganizationLicenceEntry::query()->where('payment_id', $exhausted->getKey())->count())->toBe(0);
 });
+
+it('reads the payment again under the lock before it writes the row', function (string $change): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+    [, $other] = ledgerSchool(6);
+    $storage->broken = false;
+    AdminAuditLog::created(function () use ($change, $payment, $other): void {
+        $change === 'moved to another school'
+            ? $payment->newQuery()->whereKey($payment->getKey())->update(['organization_subscription_id' => $other->getKey()])
+            : PaymentIntent::query()->whereKey($payment->payment_intent_id)->update(['metadata' => null]);
+    });
+
+    expect(app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, ledgerStaff()))->toBeFalse()
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
+})->with(['moved to another school', 'no longer held']);

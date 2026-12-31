@@ -460,12 +460,12 @@ class OrganizationLicenceService
             ],
         );
 
-        return $this->writeHeldRow($payment);
+        return $this->writeHeldRow($payment, $organization, $admin);
     }
 
-    private function writeHeldRow(Payment $payment): bool
+    private function writeHeldRow(Payment $payment, ?Organization $organization = null, ?User $admin = null): bool
     {
-        return DB::transaction(function () use ($payment): bool {
+        return DB::transaction(function () use ($payment, $organization, $admin): bool {
             $intent = $payment->payment_intent_id === null
                 ? null
                 : PaymentIntent::query()->whereKey($payment->payment_intent_id)->lockForUpdate()->first();
@@ -491,7 +491,12 @@ class OrganizationLicenceService
                 ? LicenceOrder::fromIntent($intent, $held)
                 : LicenceOrder::fromInvoice($invoice, $held);
 
-            if ($this->entriesOfOrder($order)->isNotEmpty()) {
+            if ($organization !== null && $admin !== null) {
+                Gate::forUser($admin->fresh())->authorize('manageLicence', $this->schoolOf($locked));
+            }
+
+            if ($this->entriesOfOrder($order)->isNotEmpty()
+                || ! $this->unrecordedPayments($organization === null ? null : (int) $organization->getKey())->whereKey($held->getKey())->exists()) {
                 return false;
             }
 
