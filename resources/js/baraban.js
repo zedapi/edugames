@@ -1107,6 +1107,11 @@ class BarabanApp {
             this.closeSettingsCard();
             this.renderAboutPrompts();
         });
+
+        this.elements.about?.querySelector(".game-settings__close")?.addEventListener("click", () => {
+            this.closeAbout();
+            this.elements.about.querySelector("summary")?.focus();
+        });
     }
 
     closeAbout() {
@@ -1131,6 +1136,10 @@ class BarabanApp {
             this.elements.languageMenuBtn?.focus();
             return;
         }
+
+        this.elements.board?.setAttribute("inert", "");
+        this.elements.viewControls?.setAttribute("inert", "");
+        this.elements.languageMenuBtn?.setAttribute("aria-busy", "true");
 
         try {
             await sendWithCsrfRetry(async (csrf) => {
