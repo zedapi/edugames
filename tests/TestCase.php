@@ -25,17 +25,18 @@ abstract class TestCase extends BaseTestCase
             );
         }
 
-        // `--parallel` gives every worker its own database but one shared Redis, so two
-        // workers writing the same game's leaderboard keys read each other's rows. The
-        // token partitions the key space the same way it partitions the database.
+        // One shared Redis serves every run, so without a partition two of them read each
+        // other's rows: `--parallel` workers through the token, and a serial run through
+        // the keys an earlier serial run left behind under their common prefix.
         $token = ParallelTesting::token();
+        $segment = $token !== false && $token !== null && (string) $token !== ''
+            ? 't'.$token
+            : 's'.getmypid();
 
-        if ($token !== false && $token !== null && (string) $token !== '') {
-            $app['config']->set(
-                'database.redis.options.prefix',
-                (string) $app['config']->get('database.redis.options.prefix').'t'.$token.'-'
-            );
-        }
+        $app['config']->set(
+            'database.redis.options.prefix',
+            (string) $app['config']->get('database.redis.options.prefix').$segment.'-'
+        );
 
         return $app;
     }
