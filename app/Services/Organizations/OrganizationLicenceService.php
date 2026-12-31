@@ -411,34 +411,36 @@ class OrganizationLicenceService
     {
         $recovered = 0;
 
-        $after = null;
-        $afterId = 0;
+        foreach ([true, false] as $undated) {
+            $after = null;
+            $afterId = 0;
 
-        while (($batch = $this->unrecordedPage($after, $afterId))->isNotEmpty()) {
-            $last = $batch->last();
+            while (($batch = $this->unrecordedPage($after, $afterId, $undated))->isNotEmpty()) {
+                $last = $batch->last();
 
-            if (! $last instanceof Payment) {
-                break;
-            }
-
-            $after = $last->getAttribute('paid_at');
-            $afterId = (int) $last->getKey();
-            $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
-            $failures = $this->recoveryFailures($ids);
-
-            foreach ($batch as $payment) {
-                $id = (int) $payment->getKey();
-
-                if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
-                    continue;
+                if (! $last instanceof Payment) {
+                    break;
                 }
 
-                try {
-                    $recovered += (int) $this->writeHeldRow($payment);
-                } catch (Throwable $exception) {
-                    report($exception);
-                    $failed++;
-                    $this->noteRecoveryFailure($payment);
+                $after = $last->getAttribute('paid_at');
+                $afterId = (int) $last->getKey();
+                $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
+                $failures = $this->recoveryFailures($ids);
+
+                foreach ($batch as $payment) {
+                    $id = (int) $payment->getKey();
+
+                    if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                        continue;
+                    }
+
+                    try {
+                        $recovered += (int) $this->writeHeldRow($payment);
+                    } catch (Throwable $exception) {
+                        report($exception);
+                        $failed++;
+                        $this->noteRecoveryFailure($payment);
+                    }
                 }
             }
         }
@@ -449,15 +451,23 @@ class OrganizationLicenceService
     /**
      * @return \Illuminate\Database\Eloquent\Collection<int, Payment>
      */
-    private function unrecordedPage(mixed $after, int $afterId): \Illuminate\Database\Eloquent\Collection
+    private function unrecordedPage(mixed $after, int $afterId, bool $undated): \Illuminate\Database\Eloquent\Collection
     {
         return $this->unrecordedPayments()
-            ->when($after !== null, fn (Builder $payments) => $payments
-                ->where(fn (Builder $page) => $page
-                    ->where('payments.paid_at', '>', $after)
-                    ->orWhere(fn (Builder $same) => $same
-                        ->where('payments.paid_at', '=', $after)
-                        ->where('payments.id', '>', $afterId))))
+            ->when(
+                $undated,
+                fn (Builder $payments) => $payments
+                    ->whereNull('payments.paid_at')
+                    ->where('payments.id', '>', $afterId),
+                fn (Builder $payments) => $payments
+                    ->whereNotNull('payments.paid_at')
+                    ->when($after !== null, fn (Builder $dated) => $dated
+                        ->where(fn (Builder $page) => $page
+                            ->where('payments.paid_at', '>', $after)
+                            ->orWhere(fn (Builder $same) => $same
+                                ->where('payments.paid_at', '=', $after)
+                                ->where('payments.id', '>', $afterId))))
+            )
             ->limit(self::RECOVERY_BATCH)
             ->get();
     }

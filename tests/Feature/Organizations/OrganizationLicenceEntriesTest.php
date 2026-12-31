@@ -32,6 +32,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
@@ -1194,7 +1195,7 @@ it('reads eight exhausted payments with no more queries than one', function (): 
     $storage->broken = false;
 
     expect(ledgerRecoveryReads())->toBe($one)
-        ->and($one)->toBe(3)
+        ->and($one)->toBe(4)
         ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
 });
 
@@ -1244,3 +1245,26 @@ it('reads the payment again under the lock before it writes the row', function (
     expect(app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, ledgerStaff()))->toBeFalse()
         ->and(OrganizationLicenceEntry::query()->count())->toBe(0);
 })->with(['moved to another school', 'no longer held']);
+
+it('leaves an undated exhausted payment behind instead of reading its page again', function (): void {
+    $storage = new stdClass;
+    [$exhausted] = ledgerExhausted($storage, 1);
+    $exhausted->newQuery()->whereKey($exhausted->getKey())->update(['paid_at' => null]);
+    $storage->broken = false;
+
+    $pages = 0;
+    DB::listen(function (QueryExecuted $query) use (&$pages): void {
+        if (str_contains($query->sql, 'from "payments"') && str_contains($query->sql, 'limit')) {
+            $pages++;
+        }
+
+        if ($pages > 4) {
+            throw new RuntimeException('the undated page was read again');
+        }
+    });
+
+    app(OrganizationLicenceService::class)->recoverUnrecorded();
+
+    expect($pages)->toBeLessThanOrEqual(3)
+        ->and(OrganizationLicenceEntry::query()->where('payment_id', $exhausted->getKey())->count())->toBe(0);
+});
