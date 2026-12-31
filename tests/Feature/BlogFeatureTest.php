@@ -599,3 +599,23 @@ it('emits no hreflang alternate for a locale a blog page is not translated into'
         ->and($html)->toContain('hreflang="x-default" href="http://localhost'.$path.'"')
         ->and($html)->toContain('/uz/blog');
 })->with(['category', 'post']);
+
+it('names no other language from the second page of a blog list on', function (string $path): void {
+    $author = User::factory()->create();
+    $category = createBlogCategory($author, ['locale' => 'uz', 'title' => 'Yangiliklar', 'slug' => 'yangiliklar']);
+
+    foreach (range(1, 10) as $number) {
+        createBlogPost($author, ['category_id' => $category->getKey(), 'locale' => 'uz', 'title' => 'Maqola '.$number]);
+    }
+
+    $this->get($path)
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost'.$path.'">', false)
+        ->assertSee('hreflang="uz" href="http://localhost'.$path.'"', false)
+        ->assertSee('hreflang="x-default" href="http://localhost'.$path.'"', false);
+
+    $this->get($path.'?page=2')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost'.$path.'?page=2">', false)
+        ->assertDontSee('hreflang=', false);
+})->with(['index' => '/uz/blog', 'category' => '/uz/blog/category/yangiliklar']);
