@@ -49,6 +49,7 @@ test.describe('without scripts', () => {
 
         expect(await bodyOpacity(page)).toBe('1');
         await expect(prompts(page)).toHaveText(PROMPTS);
+        await expect(page.locator('#barabanAbout button')).toBeHidden();
 
         for (const prompt of await prompts(page).all()) {
             await expect(prompt).toBeVisible();
@@ -98,7 +99,7 @@ test('a formula is typeset on the first open and not before', async ({ page }) =
     page.on('request', (request) => /\/mathjax\/MathJax\.js/.test(request.url()) && library.push(request.url()));
     await open(page, { edit: (source) => source
         .replace('<li>QA-PROMPT-01</li>', '<li>`x^2`</li>')
-        .replace(/(<h2 lang="uz">)[^<]*(<\/h2>)/, '$1Ko`paytirish va bo`lish$2') });
+        .replace(/(<h2 class="game-settings__title" lang="uz">)[^<]*(<\/h2>)/, '$1Ko`paytirish va bo`lish$2') });
 
     await page.waitForLoadState('networkidle');
     await expect(prompts(page).first()).toHaveText('`x^2`');
@@ -146,6 +147,65 @@ test('a refused token is renewed and the language is sent again before one reloa
     expect(tokens[0]).not.toBe('renewed-token');
     expect(tokens[1]).toBe('renewed-token');
     expect(loads).toBe(1);
+});
+
+const LONG = '`log_2 (x+3) + log_2 (x-3) = log_2 16 + log_2 1`';
+
+for (const size of [[360, 740], [1280, 800]]) {
+    test(`a long formula stays inside the panel at ${size.join('x')}`, async ({ page }) => {
+        await open(page, { size, edit: (source) => source.replace('<li>QA-PROMPT-01</li>', `<li>${LONG}</li>`) });
+
+        await summary(page).click();
+        await expect(prompts(page).first().locator('.MathJax_CHTML, .mjx-chtml')).toHaveCount(1);
+
+        const outside = await page.locator('.baraban-about__panel').evaluate((panel) => {
+            const left = panel.getBoundingClientRect().left + panel.clientLeft;
+
+            return [...panel.querySelectorAll('li')]
+                .map((item) => item.getBoundingClientRect())
+                .filter((box) => box.left < left || box.right > left + panel.clientWidth).length;
+        });
+
+        expect(outside).toBe(0);
+    });
+}
+
+test('the close button stays in view while the panel scrolls, closes it and returns focus', async ({ page }) => {
+    await open(page, { size: [844, 390], edit: (source) => source.replace('<li>QA-PROMPT-01</li>', `<li>${'long prompt '.repeat(150)}</li>`) });
+
+    const close = page.locator('#barabanAbout .game-settings__close');
+
+    await summary(page).click();
+    await expect(close).toBeVisible();
+    expect(await page.locator('.baraban-about__panel').evaluate((panel) => {
+        panel.scrollTop = panel.scrollHeight;
+
+        return panel.scrollTop;
+    })).toBeGreaterThan(100);
+
+    const panel = await page.locator('.baraban-about__panel').boundingBox();
+    const button = await close.boundingBox();
+
+    expect(button.y).toBeGreaterThanOrEqual(panel.y);
+    expect(button.y + button.height).toBeLessThanOrEqual(panel.y + panel.height);
+    expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+
+    await close.click();
+    await expect(prompts(page).first()).toBeHidden();
+    await expect(summary(page)).toBeFocused();
+});
+
+test('a slow language change holds the round until the reload', async ({ page }) => {
+    const { requests } = await open(page, { extra: { '/api/v1/locale': () => new Promise(() => {}) } });
+
+    await page.locator('#languageMenuBtn').click();
+    await page.locator('#languageMenu [data-locale="ru"]').click();
+
+    await expect.poll(() => requests.filter((request) => request.method === 'PATCH').length).toBe(1);
+    await expect(page.locator('#barabanBoard')).toHaveAttribute('inert', '');
+    await expect(page.locator('#viewControls')).toHaveAttribute('inert', '');
+    await expect(page.locator('#languageMenuBtn')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#spinButton').click({ timeout: 1000 })).rejects.toThrow();
 });
 
 for (const [first, second] of Object.keys(PANELS).flatMap((a) => Object.keys(PANELS).filter((b) => b !== a).map((b) => [a, b]))) {

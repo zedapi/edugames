@@ -159,3 +159,38 @@ it('leaves out the count and the list when nothing can be played', function (): 
         ->and($page->query('//details[@id="barabanAbout"]//ol')->length)->toBe(0)
         ->and($page->query('//details[@id="barabanAbout"]//a')->length)->toBe(1);
 });
+
+it('names the link after the set page and the button after what the panel holds', function (): void {
+    $set = readableWheelSet($this->owner, readableWheelPrompts(3));
+
+    $page = readableWheelPage((string) $this->actingAs($this->owner)->get('/uz/games/baraban/'.$set->uuid)->assertOk()->getContent());
+
+    expect(readableWheelTexts($page, '//a'))->toBe([__('game_shell.to_set', [], 'uz')])
+        ->and(readableWheelTexts($page, '/summary/@aria-label'))->toBe([__('games.demo_about.samples', [], 'uz')])
+        ->and(readableWheelTexts($page, '/summary/@title'))->toBe([__('games.demo_about.samples', [], 'uz')])
+        ->and($page->query('//details[@id="barabanAbout"]/summary[@lang]')->length)->toBe(0);
+});
+
+it('names the button after the set when it has no sample to show', function (): void {
+    $set = readableWheelSet($this->owner, ['', '', '']);
+
+    $page = readableWheelPage((string) $this->actingAs($this->owner)->get('/uz/games/baraban/'.$set->uuid)->assertOk()->getContent());
+
+    expect(readableWheelTexts($page, '/summary/@aria-label'))->toBe([$set->title])
+        ->and(readableWheelTexts($page, '/summary/@title'))->toBe([$set->title])
+        ->and(readableWheelTexts($page, '/summary/@lang'))->toBe(['uz']);
+});
+
+it('marks the description with the language of the set only when the author wrote it', function (): void {
+    $set = readableWheelSet($this->owner, readableWheelPrompts(3));
+    $described = fn (): DOMElement => readableWheelPage((string) $this->actingAs($this->owner)->get('/uz/games/baraban/'.$set->uuid)->assertOk()->getContent())
+        ->query('//details[@id="barabanAbout"]//p')->item(0);
+
+    expect($described()->textContent)->toBe($set->description)
+        ->and($described()->getAttribute('lang'))->toBe('uz');
+
+    $set->forceFill(['description' => null])->save();
+
+    expect($described()->textContent)->not->toBe('')
+        ->and($described()->hasAttribute('lang'))->toBeFalse();
+});

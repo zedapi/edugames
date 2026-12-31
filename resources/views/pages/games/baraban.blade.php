@@ -466,12 +466,18 @@
 
         <div class="view-group view-group--about">
             <details class="baraban-about" id="barabanAbout" open>
-                <summary class="baraban-about__toggle" aria-label="{{ __('games.demo_about.samples') }}" title="{{ __('games.demo_about.samples') }}">
+                @php($aboutName = $readable['prompts'] === [] ? $contentSet->title : __('games.demo_about.samples'))
+                <summary class="baraban-about__toggle" aria-label="{{ $aboutName }}" title="{{ $aboutName }}" @if ($readable['prompts'] === []) lang="{{ $contentSet->language }}" @endif>
                     <x-menu.icon name="question-circle" aria-hidden="true" />
                 </summary>
                 <div class="baraban-about__panel asciimath2jax_ignore">
-                    <h2 lang="{{ $contentSet->language }}">{{ $contentSet->title }}</h2>
-                    <p>{{ $seo['description'] }}</p>
+                    <div class="game-settings__head">
+                        <h2 class="game-settings__title" lang="{{ $contentSet->language }}">{{ $contentSet->title }}</h2>
+                        <button class="game-settings__close" type="button" aria-label="{{ __('game_shell.settings_close') }}" title="{{ __('game_shell.settings_close') }}" hidden>
+                            <x-menu.icon name="x" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <p @if ($contentSet->ownerDescription() !== null) lang="{{ $contentSet->language }}" @endif>{{ $seo['description'] }}</p>
                     @if ($readable['count'] > 0)
                         <p>{{ trans_choice('games.questions_count', $readable['count']) }}</p>
                     @endif
@@ -483,11 +489,12 @@
                             @endforeach
                         </ol>
                     @endif
-                    <a href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('games.view_questions') }}</a>
+                    <a href="{{ route('games.show', ['locale' => \App\Support\Localization::contentSetLocale($contentSet), 'contentSet' => $contentSet]) }}">{{ __('game_shell.to_set') }}</a>
                 </div>
             </details>
             <script nonce="{{ $cspNonce }}">
                 document.getElementById('barabanAbout').removeAttribute('open');
+                document.querySelector('#barabanAbout .game-settings__close').removeAttribute('hidden');
             </script>
         </div>
 
