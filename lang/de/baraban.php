@@ -113,6 +113,7 @@ return array_replace_recursive(require __DIR__.'/../en/baraban.php', [
     'question_checking' => 'Antwort wird geprüft...',
     'question_error' => 'Fragen konnten nicht geladen werden.',
     'answer_check_failed' => 'Die Antwort konnte nicht geprüft werden. Laden Sie die Seite neu und versuchen Sie es erneut.',
+    'question_updated' => 'Die Frage wurde aktualisiert. Wählen Sie die Antwort erneut.',
     'question_empty' => 'Keine Fragen mehr vorhanden.',
     'question_queue' => 'Verbleibende Fragen',
     'question_progress' => 'Verwendete Fragen',

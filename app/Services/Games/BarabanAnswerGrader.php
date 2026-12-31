@@ -35,6 +35,19 @@ class BarabanAnswerGrader
     }
 
     /**
+     * @param  array<int, mixed>  $content
+     */
+    public function revision(int $itemId, array $content): string
+    {
+        // Keyed: a plain digest would let the client test which option is correct.
+        return hash_hmac(
+            'sha256',
+            'baraban-revision|'.json_encode([$itemId, $content], JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    /**
      * @return array{correct: bool, correctOptionIds: array<int, string>}|null
      */
     public function grade(string $token, string $selectedOptionId): ?array

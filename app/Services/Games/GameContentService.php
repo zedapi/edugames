@@ -2361,8 +2361,10 @@ class GameContentService
 
         $clientOptions = [];
         $correctOptionIds = [];
+        $gradedOptions = [];
 
         foreach ($rawOptions as $option) {
+            $gradedOptions[] = [$option['text'], $option['media'] ?? null, $option['is_correct']];
             $optionId = (string) Str::ulid();
 
             if (! empty($option['is_correct'])) {
@@ -2376,10 +2378,13 @@ class GameContentService
 
             if (! empty($option['imageUrl'])) {
                 $clientOption['imageUrl'] = $option['imageUrl'];
+                $clientOption['media'] = $option['media'];
             }
 
             $clientOptions[] = $clientOption;
         }
+
+        sort($gradedOptions);
 
         $question = [
             'id' => $questionId,
@@ -2388,6 +2393,12 @@ class GameContentService
             'question' => $prompt,
             'prompt' => $prompt,
             'options' => $clientOptions,
+            'revision' => $this->barabanGrader->revision((int) $item->getKey(), [
+                $publicType,
+                $prompt,
+                $imageUrl ? $item->media?->uuid : null,
+                $gradedOptions,
+            ]),
             // Opaque one-use capability. A choice key can never travel to the
             // browser: the candidate set is visible, so any comparable digest
             // would reveal the answer before the player picks.
@@ -2571,7 +2582,7 @@ class GameContentService
     }
 
     /**
-     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string}>
+     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string, media?:string|null}>
      */
     private function secureBarabanOptions(ContentItem $item, ?ContentSet $set, string $type): array
     {
@@ -2586,6 +2597,7 @@ class GameContentService
                 $imageUrl = $this->questionImageUrl($option->media, $set);
                 if ($imageUrl) {
                     $entry['imageUrl'] = $imageUrl;
+                    $entry['media'] = $option->media?->uuid;
                 }
 
                 return $entry;
