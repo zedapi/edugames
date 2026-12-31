@@ -44,6 +44,8 @@ class LibraryController extends Controller
         }
 
         $pageLocale = Localization::normalize($locale) ?? Localization::defaultLocale();
+        // An empty page is not evidence of an empty catalogue: a filter may hide every book.
+        $catalogueEmpty = $books->total() === 0 && ! $this->catalogue->hasPublishedBooks();
 
         return view('pages.library.index', [
             'title' => __('library.title'),
@@ -53,15 +55,14 @@ class LibraryController extends Controller
                 'canonical' => url()->current(),
                 'page' => $books,
                 'alternates' => $books->currentPage() === 1,
-                ...($books->total() === 0 ? ['robots' => 'noindex, follow'] : []),
+                ...($catalogueEmpty ? ['robots' => 'noindex, follow'] : []),
             ],
             'books' => $books,
             'cards' => $books->getCollection()
                 ->map(fn (LibraryBook $book): array => $this->catalogue->cardPayload($book, $pageLocale, $request->user()))
                 ->all(),
             'filters' => $filters,
-            // An empty page is not evidence of an empty catalogue: a filter may hide every book.
-            'catalogueEmpty' => $books->total() === 0 && ! $this->catalogue->hasPublishedBooks(),
+            'catalogueEmpty' => $catalogueEmpty,
             'options' => [
                 'grades' => $this->catalogue->gradeOptions($filters['language']),
                 'subjects' => $this->catalogue->subjectOptions($filters['language']),
