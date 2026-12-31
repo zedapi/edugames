@@ -30,6 +30,8 @@ class ProviderInvoiceController extends Controller
             ->where('user_id', $request->user()->getKey())
             ->firstOrFail();
 
+        abort_if($record->isEnteredByHand(), 404);
+
         $charge = PaymentTransaction::query()
             ->where('payment_id', $record->getKey())
             ->where('provider_id', $checkout->resolveProviderRow(LemonSqueezyWebhookService::PROVIDER_CODE)->getKey())
