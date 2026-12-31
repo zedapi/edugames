@@ -317,6 +317,7 @@ it('charges a seat the next year already holds only until that year begins', fun
 
     $oneYearSeat = (int) ledgerPay(ledgerSeatsOrder($owner, $licence, 1))->amount_minor;
     expect($oneYearSeat)->toBe(19_900_000)
+        ->and((int) $licence->refresh()->seats_paid)->toBe(4)
         ->and($licence->entries()->where('kind', 'seats')->sole()->ends_at->equalTo($endsAt))->toBeTrue();
 
     ledgerPay(ledgerSeatsOrder($owner, $licence, 7));
@@ -1334,4 +1335,90 @@ it('names the grants it reviewed when it applies a payment beside them', functio
 
     expect($grants)->not->toBe([])
         ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->sole()->after['grant_entry_ids'])->toBe($grants);
+});
+
+it('reads the current term on every admission the panel and the dashboard offer', function (string $path): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $member = OrganizationMember::query()
+        ->where('organization_id', $licence->organization_id)
+        ->where('seat_status', 'active')
+        ->firstOrFail();
+    $this->travelTo($boundary->copy()->subMinute());
+
+    if ($path === 'approve' || $path === 'role') {
+        $teacher = User::factory()->create(['email' => 'waiting@school.test']);
+
+        if ($path === 'role') {
+            $member->forceFill(['role' => OrganizationRole::Admin->value])->save();
+        }
+
+        expect(ledgerInvite($path === 'role' ? $member->user : $owner, $licence, $teacher->email))->not->toBeNull();
+        $this->travel(1)->seconds();
+        expect(ledgerInvite($owner, $licence, 'later@school.test'))->not->toBeNull();
+    }
+
+    if ($path === 'role' || $path === 'panel') {
+        app(SeatService::class)->suspend($member);
+    }
+
+    if ($path === 'activate') {
+        $member->forceFill(['seat_status' => SeatStatus::PendingPersonalExpiry->value])->save();
+    }
+
+    $this->travelTo($boundary);
+
+    match ($path) {
+        'panel' => (function () use ($licence, $member): void {
+            $this->actingAs(ledgerStaff(), 'admin');
+            Filament::setCurrentPanel('admin');
+            Livewire::test(MembersRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class])
+                ->callAction(TestAction::make('resumeSeat')->table($member->fresh()))
+                ->assertHasNoActionErrors();
+        })(),
+        'activate' => $this->actingAs($member->user)
+            ->post('/uz/organizations/seat/activate', ['member' => $member->getKey()])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors(),
+        'role' => (function () use ($owner, $member): void {
+            $this->actingAs($owner)
+                ->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp])
+                ->patch('/uz/dashboard/organization/members/'.$member->getKey(), ['role' => 'teacher', 'seat_action' => 'resume'])
+                ->assertRedirect()
+                ->assertSessionHasNoErrors();
+
+            expect(OrganizationInvite::query()->where('status', 'pending')->count())->toBe(0);
+        })(),
+    };
+
+    expect($member->fresh()->seat_status->value)->toBe('active')
+        ->and((int) $licence->fresh()->seats_paid)->toBe(4);
+})->with(['activate', 'panel', 'role']);
+
+it('refuses a join request the outstanding invitations of a smaller term leave no seat for', function (): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $this->travelTo($boundary->copy()->subMinute());
+    expect(ledgerInvite($owner, $licence, 'waiting@school.test'))->not->toBeNull();
+    $this->travel(1)->seconds();
+    expect(ledgerInvite($owner, $licence, 'later@school.test'))->not->toBeNull();
+    $asking = User::factory()->create(['email' => 'asking@school.test']);
+    $request = OrganizationJoinRequest::query()->create([
+        'organization_id' => $licence->organization_id,
+        'user_id' => $asking->getKey(),
+        'status' => OrganizationJoinRequest::STATUS_PENDING,
+    ]);
+    $this->travelTo($boundary);
+
+    $this->actingAs($owner)
+        ->post('/uz/dashboard/organization/join-requests/'.$request->getKey().'/decide', [
+            'decision' => 'approve',
+            'version' => $request->fresh()->updated_at->getTimestamp(),
+        ])
+        ->assertRedirect()
+        ->assertSessionHasErrors();
+
+    expect($request->fresh()->status)->toBe(OrganizationJoinRequest::STATUS_PENDING)
+        ->and((int) $licence->fresh()->seats_used)->toBe(3)
+        ->and(OrganizationInvite::query()->where('status', 'pending')->count())->toBe(2);
 });
