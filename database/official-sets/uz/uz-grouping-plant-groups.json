@@ -47,27 +47,27 @@
     {
       "group": "tree",
       "image": "pictures/apple-tree.webp",
-      "alt": "Olma daraxti"
+      "alt": "Olma"
     },
     {
       "group": "shrub",
       "image": "pictures/rosehip-bush.webp",
-      "alt": "Na'matak butasi"
+      "alt": "Na'matak"
     },
     {
       "group": "shrub",
       "image": "pictures/currant-bush.webp",
-      "alt": "Qora smorodina butasi"
+      "alt": "Qora smorodina"
     },
     {
       "group": "shrub",
       "image": "pictures/lilac-bush.webp",
-      "alt": "Siren butasi"
+      "alt": "Siren"
     },
     {
       "group": "shrub",
       "image": "pictures/raspberry-bush.webp",
-      "alt": "Malina butasi"
+      "alt": "Malina"
     },
     {
       "group": "herb",
