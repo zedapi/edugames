@@ -2582,7 +2582,7 @@ class GameContentService
     }
 
     /**
-     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string}>
+     * @return array<int, array{text:string, is_correct:bool, imageUrl?:string, media?:string|null}>
      */
     private function secureBarabanOptions(ContentItem $item, ?ContentSet $set, string $type): array
     {
