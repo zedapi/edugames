@@ -5,6 +5,8 @@ import { bindPressFeedback } from "../js/lib/press-feedback.js";
 import { createResultWindow } from "../js/lib/result-window.js";
 import { bindFullscreenSwitch, createSettingsCard } from "../js/lib/settings-card.js";
 
+const SCORE_ARM_MS = 600;
+
 const SIDEWAYS_PHONE_QUERY =
   "(orientation: landscape) and (min-width: 480px) and (max-height: 500px) and (min-aspect-ratio: 7/5)";
 
@@ -253,6 +255,7 @@ const SIDEWAYS_PHONE_QUERY =
       board,
       openedQuestionId: null,
       answerRevealed: false,
+      scoreArmedAt: 0,
     };
   }
 
@@ -1180,6 +1183,7 @@ const SIDEWAYS_PHONE_QUERY =
     stopTimer();
     toggleTimer(false);
     state.answerRevealed = true;
+    state.scoreArmedAt = performance.now() + SCORE_ARM_MS;
     if (refs.answerBlock) refs.answerBlock.hidden = false;
     if (refs.revealAnswerBtn) {
       refs.revealAnswerBtn.disabled = true;
@@ -1211,6 +1215,7 @@ const SIDEWAYS_PHONE_QUERY =
   function markResult(correct) {
     const question = findQuestionById(state.openedQuestionId);
     if (!question || question.used || !state.answerRevealed) return;
+    if (performance.now() < state.scoreArmedAt) return;
 
     const team = state.teams[state.activeTeamIndex];
     if (team) {
