@@ -210,8 +210,8 @@ it('keeps the owner description out of a prefixed play URL a stranger reaches', 
     $plain = $this->get('/uz/games/'.$set->uuid);
     $play = $this->get('/uz/games/tug-of-war/'.$set->uuid);
 
-    $plain->assertForbidden();
-    $play->assertForbidden();
+    $plain->assertNotFound();
+    $play->assertNotFound();
 
     expect($plain->getContent())->not->toContain('MAXFIY-TAVSIF-SIRLI')
         ->and($play->getContent())->not->toContain('MAXFIY-TAVSIF-SIRLI');

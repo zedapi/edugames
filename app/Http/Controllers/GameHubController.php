@@ -260,7 +260,7 @@ class GameHubController extends Controller
             ? $this->hubCache->rememberPublicPage($gameKey, $filters, $page, $perPage, $resolver)
             : $this->hubCache->rememberOwnerPage($gameKey, (int) $user?->getKey(), $filters, $page, $perPage, $resolver);
 
-        $items = $this->hydrateHubSets((array) ($payload['ids'] ?? []));
+        $items = $this->hydrateHubSets((array) ($payload['ids'] ?? []), $tab);
         $this->stats->mergePendingCounts($items, $gameKey);
 
         return (new LengthAwarePaginator(
@@ -280,7 +280,7 @@ class GameHubController extends Controller
     private function hubPageQuery(array $filters, string $tab): array
     {
         return array_filter([
-            'tab' => $tab === 'public' ? 'public' : 'me',
+            'tab' => $tab === 'public' ? '' : 'me',
             'grade' => $filters['grade_id'] ? (string) $filters['grade_id'] : '',
             'grade_other' => ($filters['grade_other'] ?? false) ? '1' : '',
             'subject' => (string) ($filters['subject_id'] ?? ''),
@@ -293,7 +293,7 @@ class GameHubController extends Controller
         return $tab === 'public' ? 'hub-panel-public' : 'hub-panel-me';
     }
 
-    private function hydrateHubSets(array $ids): \Illuminate\Support\Collection
+    private function hydrateHubSets(array $ids, string $tab): \Illuminate\Support\Collection
     {
         if ($ids === []) {
             return collect();
@@ -308,6 +308,7 @@ class GameHubController extends Controller
                 'coverMedia:id,disk,path,original_name',
             ])
             ->whereIn('id', $ids)
+            ->when($tab === 'public', fn (Builder $query): Builder => $query->where('status', 'published')->publiclyVisible())
             ->get()
             ->keyBy(fn (ContentSet $set): int => (int) $set->getKey());
 

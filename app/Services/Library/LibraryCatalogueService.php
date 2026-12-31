@@ -59,8 +59,8 @@ class LibraryCatalogueService
     /**
      * Whether the catalogue holds any listable book at all, regardless of filters.
      *
-     * The language filter defaults to the request locale, so an empty page is ambiguous:
-     * it can mean the filters matched nothing, or that no book has been published yet.
+     * An empty page is ambiguous: it can mean the filters matched nothing, or that no
+     * book has been published yet.
      * Only the caller that already knows the page is empty asks this, so the extra
      * `exists()` never runs on a populated catalogue.
      */
@@ -347,11 +347,13 @@ class LibraryCatalogueService
             return $requested;
         }
 
-        // The request locale is the default, and it is a UI locale rather than a content
-        // language: the two lists overlap but are not the same list.
+        // The request locale is the default while it holds a book, and it is a UI locale rather
+        // than a content language: the two lists overlap but are not the same list.
         $locale = Localization::normalize(app()->getLocale()) ?? Localization::defaultLocale();
 
-        return in_array($locale, $codes, true) ? $locale : self::ALL_LANGUAGES;
+        return in_array($locale, $codes, true) && LibraryBook::query()->published()->where('language', $locale)->exists()
+            ? $locale
+            : self::ALL_LANGUAGES;
     }
 
     private function grade(Request $request): ?int

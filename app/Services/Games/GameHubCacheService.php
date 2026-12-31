@@ -13,6 +13,8 @@ class GameHubCacheService
 {
     private const ODD_ONE_OUT_BOARDS_KEY = 'games:odd-one-out:hub-boards';
 
+    private const PUBLIC_GENERATION_KEY = 'games:hub:public:generation';
+
     private ?Repository $resolvedStore = null;
 
     public function __construct(
@@ -147,6 +149,11 @@ class GameHubCacheService
         return $payload;
     }
 
+    public function publicGeneration(): int
+    {
+        return $this->currentVersion(self::PUBLIC_GENERATION_KEY);
+    }
+
     public function invalidateForMutation(
         string $gameKey,
         ?int $currentOwnerId,
@@ -159,6 +166,7 @@ class GameHubCacheService
 
         if ($current === GameContentService::VISIBILITY_PUBLIC || $previous === GameContentService::VISIBILITY_PUBLIC) {
             $this->bumpVersion($this->publicVersionKey($gameKey));
+            $this->bumpVersion(self::PUBLIC_GENERATION_KEY);
         }
 
         if ($previousOwnerId) {

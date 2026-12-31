@@ -247,7 +247,7 @@ it('refuses all three odd-one-out endpoints for a set the visitor may not see', 
     $set->forceFill(['visibility' => GameContentService::VISIBILITY_PRIVATE, 'status' => 'draft'])->save();
     $question = $set->items()->with('options')->firstOrFail();
 
-    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertForbidden();
+    $this->get('/uz/games/odd-one-out/'.$set->uuid)->assertNotFound();
 
     oddOneOutCheck($this, $set, (int) $question->getKey(), oddOneOutCorrectOptionId((int) $question->getKey()))
         ->assertForbidden();

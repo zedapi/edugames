@@ -27,7 +27,7 @@
         <x-games.play-topbar :brand-href="route('games.tickets.hub', ['locale' => app()->getLocale()])" :heading="$contentSet->title" data-guest-gate-seal>
             <x-slot:start>
                 <a
-                    href="{{ Localization::path('/games/'.$contentSet->uuid) }}"
+                    href="{{ Localization::path('/games/'.$contentSet->uuid, Localization::contentSetLocale($contentSet)) }}"
                     class="game-play-topbar__action"
                     aria-label="{{ __('tickets.play.back') }}"
                     title="{{ __('tickets.play.back') }}"
@@ -248,7 +248,7 @@
                     <x-menu.icon name="refresh" aria-hidden="true" />
                     <span>{{ __('game_shell.play_again') }}</span>
                 </button>
-                <a class="game-result__action" id="tkToSetLink" href="{{ Localization::path('/games/'.$contentSet->uuid) }}">
+                <a class="game-result__action" id="tkToSetLink" href="{{ Localization::path('/games/'.$contentSet->uuid, Localization::contentSetLocale($contentSet)) }}">
                     <x-menu.icon name="article" aria-hidden="true" />
                     <span>{{ __('game_shell.to_set') }}</span>
                 </a>

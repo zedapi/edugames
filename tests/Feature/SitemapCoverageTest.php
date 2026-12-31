@@ -5,7 +5,9 @@ use App\Models\User;
 use App\Models\VideoLesson;
 use App\Services\Games\GameContentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\GameSetFactory;
 
 uses(RefreshDatabase::class);
 
@@ -241,4 +243,39 @@ it('keeps the sitemap answering when a legal version is not even a string', func
 
     expect($xml)->toContain('<loc>https://edugames.uz/uz/public-offer</loc></url>')
         ->and($xml)->not->toContain('https://edugames.uz/uz/public-offer</loc><lastmod>');
+});
+
+it('follows a publication change at once instead of waiting out the cached sitemap', function (): void {
+    Storage::fake('local');
+    $owner = User::factory()->create();
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+    $toggle = fn (string $visibility) => $this->actingAs($owner)
+        ->patchJson(route('games.visibility.update', ['locale' => 'uz', 'contentSet' => $set]), ['visibility' => $visibility])
+        ->assertOk();
+
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/uz/games/'.$set->uuid, false);
+
+    $toggle(GameContentService::VISIBILITY_PRIVATE);
+    $this->get('/sitemap.xml')->assertOk()->assertDontSee('/uz/games/'.$set->uuid, false);
+
+    $toggle(GameContentService::VISIBILITY_PUBLIC);
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/uz/games/'.$set->uuid, false);
+});
+
+it('keeps the cached sitemap while only a private set changes', function (): void {
+    Storage::fake('local');
+    $owner = User::factory()->create();
+    $public = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR, [
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+    ]);
+
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/uz/games/'.$public->uuid, false);
+
+    ContentSet::query()->whereKey($public->getKey())->update(['visibility' => GameContentService::VISIBILITY_PRIVATE]);
+    $private = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR);
+    $this->actingAs($owner)->delete('/uz/games/'.$private->uuid)->assertRedirect();
+
+    $this->get('/sitemap.xml')->assertOk()->assertSee('/uz/games/'.$public->uuid, false);
 });

@@ -512,7 +512,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return response()->view('pages.email.link-expired', [], 403);
+            return response()->view('pages.email.link-expired', ['seo' => ['error_page' => true]], 403);
         });
 
         $exceptions->render(function (PostTooLargeException $exception, Request $request) {

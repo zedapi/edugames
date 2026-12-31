@@ -328,7 +328,7 @@ it('enforces private access, ownership, validation, and grouping delete redirect
     $this->actingAs($owner)->post('/uz/games', groupingPayload())->assertRedirect();
     $set = ContentSet::query()->firstOrFail();
 
-    $this->actingAs($other)->get('/uz/games/'.$set->uuid)->assertForbidden();
+    $this->actingAs($other)->get('/uz/games/'.$set->uuid)->assertNotFound();
     $this->actingAs($other)->get('/uz/games/'.$set->uuid.'/edit')->assertForbidden();
     $this->actingAs($other)->delete('/uz/games/'.$set->uuid)->assertForbidden();
 

@@ -222,11 +222,14 @@ it('redirects a game hub past the last page on both paginator names', function (
 
     $tab = $pageName === 'me_page' ? 'me' : 'public';
 
-    $this->actingAs($owner)
+    $location = (string) $this->actingAs($owner)
         ->get("/uz/games/tug-of-war?tab={$tab}&grade=&{$pageName}=99")
         ->assertStatus(302)
         ->assertRedirectContains($pageName.'=2')
-        ->assertRedirectContains('tab='.$tab);
+        ->headers->get('Location');
+
+    expect(str_contains($location, 'tab=me'))->toBe($tab === 'me')
+        ->and($location)->not->toContain('tab=public');
 })->with(['public_page', 'me_page']);
 
 it('keeps an empty video index out of the sitemap and out of the index', function (): void {
