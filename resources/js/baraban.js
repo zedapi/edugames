@@ -1128,6 +1128,7 @@ class BarabanApp {
         this.setLanguageMenuOpen(false);
 
         if (option.getAttribute("aria-current") === "true") {
+            this.elements.languageMenuBtn?.focus();
             return;
         }
 
@@ -1218,6 +1219,7 @@ class BarabanApp {
         }
 
         this.closeSettingsCard();
+        this.closeAbout();
 
         const { focusTarget = null, restoreTarget = null } = options;
         const currentTop = this.modalStack.at(-1);

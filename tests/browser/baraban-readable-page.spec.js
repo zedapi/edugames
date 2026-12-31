@@ -94,12 +94,58 @@ test('the panel is closed, opens on a press, and closes on Escape and on a press
 });
 
 test('a formula is typeset on the first open and not before', async ({ page }) => {
-    await open(page, { edit: (source) => source.replace('<li>QA-PROMPT-01</li>', '<li>`x^2`</li>') });
+    const library = [];
+    page.on('request', (request) => /\/mathjax\/MathJax\.js/.test(request.url()) && library.push(request.url()));
+    await open(page, { edit: (source) => source
+        .replace('<li>QA-PROMPT-01</li>', '<li>`x^2`</li>')
+        .replace(/(<h2 lang="uz">)[^<]*(<\/h2>)/, '$1Ko`paytirish va bo`lish$2') });
 
     await page.waitForLoadState('networkidle');
     await expect(prompts(page).first()).toHaveText('`x^2`');
+    expect(library).toEqual([]);
     await summary(page).click();
     await expect(prompts(page).first().locator('.qmj-formula-block .MathJax_CHTML, .qmj-formula-block .mjx-chtml')).toHaveCount(1);
+    expect(library).toHaveLength(1);
+    await expect(page.locator('#barabanAbout h2')).toHaveText('Ko`paytirish va bo`lish');
+    await expect(page.locator('#barabanAbout h2 *')).toHaveCount(0);
+});
+
+test('a dialog that opens over the panel closes it', async ({ page }) => {
+    await open(page);
+
+    await page.locator('#spinButton').click();
+    await summary(page).click();
+    await expect(about(page)).toHaveAttribute('open', '');
+    await page.locator('#wheelCanvas').evaluate((canvas) => canvas.getAnimations().forEach((animation) => animation.finish()));
+    await expect(page.locator('#winnerModal')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(page.locator('#winnerModal')).toBeHidden();
+    await expect(page.locator('#viewControls')).toBeVisible();
+    await expect(about(page)).not.toHaveAttribute('open', /.*/);
+});
+
+test('a refused token is renewed and the language is sent again before one reload', async ({ page }) => {
+    const tokens = [];
+    let loads = 0;
+    const { requests } = await open(page, { extra: {
+        '/session-token': { token: 'renewed-token' },
+        '/api/v1/locale': (request) => {
+            tokens.push(request.headers()['x-csrf-token']);
+
+            return tokens.length === 1 ? { status: 419, body: { message: 'CSRF token mismatch.' } } : { status: 200, body: {} };
+        },
+    } });
+    page.on('load', () => { loads += 1; });
+
+    await page.locator('#languageMenuBtn').click();
+    await Promise.all([page.waitForEvent('load'), page.locator('#languageMenu [data-locale="ru"]').click()]);
+    await expect(page.locator('#spinButton')).toBeEnabled();
+
+    expect(requests.filter((request) => request.method === 'PATCH')).toHaveLength(2);
+    expect(tokens[0]).not.toBe('renewed-token');
+    expect(tokens[1]).toBe('renewed-token');
+    expect(loads).toBe(1);
 });
 
 for (const [first, second] of Object.keys(PANELS).flatMap((a) => Object.keys(PANELS).filter((b) => b !== a).map((b) => [a, b]))) {
@@ -142,6 +188,7 @@ test('the current language only closes the menu', async ({ page }) => {
     await page.locator('#languageMenu [aria-current="true"]').press('Enter');
 
     await expect(page.locator('#languageMenu')).toBeHidden();
+    await expect(page.locator('#languageMenuBtn')).toBeFocused();
     await page.waitForTimeout(300);
     expect(requests.filter((request) => request.method === 'PATCH')).toEqual([]);
 });
