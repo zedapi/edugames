@@ -162,7 +162,7 @@
                                                             : null;
                                                     @endphp
                                                     <li
-                                                        class="flex min-w-0 items-start gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium {{ $revealOption ? '' : $answerNeutralClasses }}"
+                                                        class="flex min-w-0 items-start gap-2 rounded-xl border px-2.5 py-1.5 text-sm font-medium {{ $option->media ? 'flex-wrap' : '' }} {{ $revealOption ? '' : $answerNeutralClasses }}"
                                                         @if ($revealOption) :class="showAnswers ? @js($answerCorrectClasses) : @js($answerNeutralClasses)" @endif
                                                     >
                                                         <span class="shrink-0 font-semibold text-gray-500 dark:text-gray-400" aria-hidden="true">{{ $optionMarkers[$loop->index] ?? ($loop->iteration) }}</span>
@@ -178,7 +178,7 @@
                                                             </button>
                                                         @endif
                                                         @if (trim($optionText) !== '' || ! $option->media)
-                                                            <span class="min-w-0 break-words" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $optionText }}</span>
+                                                            <span class="min-w-0 break-words {{ $option->media ? 'flex-1 basis-24' : '' }}" data-quiz-rich-text data-display-auto="true" lang="{{ $set->language }}">{{ $optionText }}</span>
                                                         @endif
                                                         @if ($revealOption)
                                                             <x-menu.icon name="check" class="h-3.5 w-3.5 shrink-0" x-show="showAnswers" x-cloak aria-hidden="true" />
@@ -195,7 +195,7 @@
                                                         $revealBool = ! is_null($correctBool) && (bool) $correctBool === $boolOption;
                                                     @endphp
                                                     <li
-                                                        class="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium {{ $revealBool ? '' : $answerNeutralClasses }}"
+                                                        class="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-sm font-medium {{ $revealBool ? '' : $answerNeutralClasses }}"
                                                         @if ($revealBool) :class="showAnswers ? @js($answerCorrectClasses) : @js($answerNeutralClasses)" @endif
                                                     >
                                                         <span>{{ $boolOption ? __('games.builder.true') : __('games.builder.false') }}</span>

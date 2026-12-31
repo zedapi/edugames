@@ -133,6 +133,41 @@ it('renders a grouping set page with picture cards', function (): void {
     }
 });
 
+it('renders the question set pages with their answer options', function (): void {
+    $owner = User::factory()->create(['name' => 'Harness Teacher']);
+    $directory = (string) getenv('GAME_PAGES_OUT');
+    $locales = $directory === ''
+        ? ['uz']
+        : array_filter(array_map('trim', explode(',', (string) (getenv('GAME_PAGES_LOCALES') ?: 'uz,ru,de'))));
+    $long = 'Donaudampfschifffahrtsgesellschaftskapitänsmütze va juda uzun javob varianti, yana bir nechta so\'z bilan';
+
+    foreach ($locales as $locale) {
+        Cache::store((string) config('cache.limiter'))->flush();
+
+        foreach (['set-tug' => GameContentService::GAME_TUG_OF_WAR, 'set-true-false' => GameContentService::GAME_TRUE_FALSE] as $page => $game) {
+            $set = GameSetFactory::create($owner, $game, [
+                'language' => $locale,
+                'visibility' => GameContentService::VISIBILITY_PUBLIC,
+            ]);
+
+            if ($page === 'set-tug') {
+                $option = $set->items->sortBy('sort_order')->first()->options->sortBy('sort_order')->first();
+                $option->forceFill(['text' => $long, 'media_id' => gamePlayPagePicture('option-'.$locale)->getKey()])->save();
+            } else {
+                $set->items->sortBy('sort_order')->last()->options()->delete();
+            }
+
+            $html = (string) $this->actingAs($owner)->get('/'.$locale.'/games/'.$set->uuid)->assertOk()->getContent();
+
+            expect($html)->toContain('role="list"');
+
+            if ($directory !== '') {
+                expect(file_put_contents($directory.'/'.$page.'.'.$locale.'.html', gamePlayPageDocument($html)))->toBeGreaterThan(0);
+            }
+        }
+    }
+});
+
 it('renders every game play page', function (): void {
     $owner = User::factory()->create(['name' => 'Harness Teacher']);
     $directory = (string) getenv('GAME_PAGES_OUT');
