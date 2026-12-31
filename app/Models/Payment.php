@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Billing\PaymentSettlementCalculator;
 use App\Services\Billing\Refunds\RefundGatewayResult;
 use App\Support\PaymentCountryInheritance;
@@ -225,6 +226,33 @@ class Payment extends Model
                 ->from('organization_licence_entries')
                 ->whereColumn('organization_licence_entries.organization_subscription_id', 'payments.organization_subscription_id')
                 ->whereColumn('organization_licence_entries.created_at', '<', 'payments.paid_at'));
+    }
+
+    /**
+     * Captured money of a school whose licence part failed and left no row for our staff
+     * to decide on. A card order carries the refusal, a bank invoice the audit line of it.
+     */
+    public function scopeHeldWithoutRow(Builder $query): Builder
+    {
+        return $query
+            ->where('payments.status', PaymentStatus::Paid->value)
+            ->whereNotNull('payments.organization_subscription_id')
+            ->whereDoesntHave('licenceEntries')
+            ->where(fn (Builder $held) => $held
+                ->whereHas('intent', fn (Builder $order) => $order->whereNotNull('metadata->licence_activation_error'))
+                ->orWhere(fn (Builder $transfer) => $transfer
+                    ->where('payments.note', 'like', OrganizationInvoiceService::PAYMENT_NOTE_PREFIX.'%')
+                    ->whereExists(fn ($invoice) => $invoice
+                        ->selectRaw('1')
+                        ->from('organization_invoices')
+                        ->whereColumn('organization_invoices.organization_subscription_id', 'payments.organization_subscription_id')
+                        ->whereRaw('organization_invoices.number = SUBSTR(payments.note, ?)', [strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX) + 1])
+                        ->whereExists(fn ($audit) => $audit
+                            ->selectRaw('1')
+                            ->from('organization_audit_logs')
+                            ->whereColumn('organization_audit_logs.organization_id', 'organization_invoices.organization_id')
+                            ->where('organization_audit_logs.action', 'invoice.licence_activation_deferred')
+                            ->whereColumn('organization_audit_logs.context->invoice_id', 'organization_invoices.id')))));
     }
 
     public function scopeVisibleToOwner(Builder $query): Builder

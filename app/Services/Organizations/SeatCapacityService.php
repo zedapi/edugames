@@ -130,6 +130,23 @@ class SeatCapacityService
     }
 
     /**
+     * The lock every act that admits a person starts with: the seats it counts are those of
+     * the term running now, not those the hourly job last wrote.
+     *
+     * @return array{0: Organization|null, 1: OrganizationSubscription|null}
+     */
+    public function lockForAdmission(int $organizationId): array
+    {
+        [$organization, $licence] = $this->lockSchoolAndLicence($organizationId);
+
+        if ($licence !== null) {
+            app(OrganizationLicenceService::class)->catchUp($licence);
+        }
+
+        return [$organization, $licence];
+    }
+
+    /**
      * @return Collection<lowercase-string, Collection<int, OrganizationInvite>>
      */
     private function reservations(int $organizationId, bool $lock = false): Collection

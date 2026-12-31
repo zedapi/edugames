@@ -97,7 +97,7 @@ class InviteService
         User $actor,
     ): ?array {
         return DB::transaction(function () use ($organization, $licence, $emails, $role, $actor): ?array {
-            [$school, $locked] = $this->capacity->lockSchoolAndLicence((int) $organization->getKey());
+            [$school, $locked] = $this->capacity->lockForAdmission((int) $organization->getKey());
 
             if (! $school instanceof Organization
                 || $school->isSuspended()
@@ -175,7 +175,7 @@ class InviteService
     public function accept(OrganizationInvite $invite, User $user): OrganizationMember
     {
         return DB::transaction(function () use ($invite, $user): OrganizationMember {
-            [$organization] = $this->capacity->lockSchoolAndLicence((int) $invite->organization_id);
+            [$organization] = $this->capacity->lockForAdmission((int) $invite->organization_id);
 
             $locked = OrganizationInvite::query()
                 ->whereKey($invite->getKey())
