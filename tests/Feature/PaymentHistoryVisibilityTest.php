@@ -109,6 +109,18 @@ it('lists a payment in the owner history only when it took money or is still in 
     expect($response->viewData('payments')->total())->toBe($visible ? 1 : 0);
 })->with('history states');
 
+it('reads a hand-entered note the same way for the history and the documents', function (string $note, bool $byHand): void {
+    $payment = historyRow($this->payer, 'paid', null, ['note' => $note]);
+
+    expect($payment->fresh()->isEnteredByHand())->toBe($byHand)
+        ->and(Payment::query()->visibleToOwner()->whereKey($payment->getKey())->exists())->toBe(! $byHand);
+})->with([
+    'entry marker in another case' => ['Organization-Licence-Entry:7', true],
+    'grant marker in another case' => ['ORGANIZATION-GRANT:LICENCE:7', true],
+    'entry marker later in the text' => ['refund of organization-licence-entry:7', false],
+    'grant marker later in the text' => ['see Organization-Grant:Licence:7', false],
+]);
+
 it('keeps a partly refunded payment in the history with the refunded amount', function (): void {
     $payment = historyRow($this->payer, 'paid');
     PaymentTransaction::query()->create([

@@ -231,6 +231,9 @@ class Payment extends Model
     /**
      * Captured money of a school whose licence part failed and left no row for our staff
      * to decide on. A card order carries the refusal, a bank invoice the audit line of it.
+     *
+     * @param  Builder<Payment>  $query
+     * @return Builder<Payment>
      */
     public function scopeHeldWithoutRow(Builder $query): Builder
     {
@@ -238,21 +241,26 @@ class Payment extends Model
             ->where('payments.status', PaymentStatus::Paid->value)
             ->whereNotNull('payments.organization_subscription_id')
             ->whereDoesntHave('licenceEntries')
-            ->where(fn (Builder $held) => $held
-                ->whereHas('intent', fn (Builder $order) => $order->whereNotNull('metadata->licence_activation_error'))
-                ->orWhere(fn (Builder $transfer) => $transfer
-                    ->where('payments.note', 'like', OrganizationInvoiceService::PAYMENT_NOTE_PREFIX.'%')
-                    ->whereExists(fn ($invoice) => $invoice
+            ->licenceDeferralRecorded();
+    }
+
+    public function scopeLicenceDeferralRecorded(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $held) => $held
+            ->whereHas('intent', fn (Builder $order) => $order->whereNotNull('metadata->licence_activation_error'))
+            ->orWhere(fn (Builder $transfer) => $transfer
+                ->where('payments.note', 'like', OrganizationInvoiceService::PAYMENT_NOTE_PREFIX.'%')
+                ->whereExists(fn ($invoice) => $invoice
+                    ->selectRaw('1')
+                    ->from('organization_invoices')
+                    ->whereColumn('organization_invoices.organization_subscription_id', 'payments.organization_subscription_id')
+                    ->whereRaw('organization_invoices.number = SUBSTR(payments.note, ?)', [strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX) + 1])
+                    ->whereExists(fn ($audit) => $audit
                         ->selectRaw('1')
-                        ->from('organization_invoices')
-                        ->whereColumn('organization_invoices.organization_subscription_id', 'payments.organization_subscription_id')
-                        ->whereRaw('organization_invoices.number = SUBSTR(payments.note, ?)', [strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX) + 1])
-                        ->whereExists(fn ($audit) => $audit
-                            ->selectRaw('1')
-                            ->from('organization_audit_logs')
-                            ->whereColumn('organization_audit_logs.organization_id', 'organization_invoices.organization_id')
-                            ->where('organization_audit_logs.action', 'invoice.licence_activation_deferred')
-                            ->whereColumn('organization_audit_logs.context->invoice_id', 'organization_invoices.id')))));
+                        ->from('organization_audit_logs')
+                        ->whereColumn('organization_audit_logs.organization_id', 'organization_invoices.organization_id')
+                        ->where('organization_audit_logs.action', 'invoice.licence_activation_deferred')
+                        ->whereColumn('organization_audit_logs.context->invoice_id', 'organization_invoices.id')))));
     }
 
     public function scopeVisibleToOwner(Builder $query): Builder
@@ -293,7 +301,7 @@ class Payment extends Model
 
     public function isEnteredByHand(): bool
     {
-        return Str::startsWith((string) $this->note, self::ENTERED_BY_HAND_NOTES);
+        return Str::startsWith(Str::lower((string) $this->note), self::ENTERED_BY_HAND_NOTES);
     }
 
     public function isSynthetic(): bool
