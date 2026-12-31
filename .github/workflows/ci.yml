@@ -1,5 +1,8 @@
 name: CI
 
+# The API shows no inputs, so a dispatched run names what it was compared with.
+run-name: "${{ github.event_name == 'workflow_dispatch' && (inputs.base && format('CI compared with {0}', inputs.base) || 'CI, everything') || '' }}"
+
 on:
   pull_request:
   push:
@@ -7,6 +10,12 @@ on:
       - main
   workflow_call:
   workflow_dispatch:
+    inputs:
+      base:
+        description: 'Full sha of an ancestor whose four checks are green, such as the commit production runs. Empty runs everything.'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -16,13 +25,18 @@ permissions:
   contents: read
 
 jobs:
-  scope:
+  # A pull request does not run this job, so no fork gains its read permissions.
+  proved-base:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      scope_class: ${{ steps.classify.outputs.scope_class }}
-      skip_suites: ${{ steps.classify.outputs.skip_suites }}
-      skip_analysis: ${{ steps.classify.outputs.skip_analysis }}
+      base: ${{ steps.base.outputs.base }}
+      tested_tree: ${{ steps.base.outputs.tested_tree }}
 
     steps:
       - name: Checkout
@@ -30,35 +44,63 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The locale class compares the translation key set of each changed lang
-      # file at the merge base against the head, which needs a PHP to evaluate
-      # them with; without one the classifier falls back to a full run.
+      - name: Find a base that was proved itself
+        id: base
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: bash scripts/ci-base.sh >> "$GITHUB_OUTPUT"
+
+  # The name is a mark scripts/ci-base.sh reads: a pull request into another branch
+  # tested another merge, so its green checks prove nothing about main.
+  scope:
+    name: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && 'scope (another branch)' || 'scope' }}
+    needs: proved-base
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope_class: ${{ steps.classify.outputs.scope_class }}
+      skip_php: ${{ steps.classify.outputs.skip_php }}
+      skip_browser: ${{ steps.classify.outputs.skip_browser }}
+      skip_analysis: ${{ steps.classify.outputs.skip_analysis }}
+      skip_deploy_cases: ${{ steps.classify.outputs.skip_deploy_cases }}
+      browser_matrix: ${{ steps.classify.outputs.browser_matrix }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      # Wording is compared by the translation key set of each changed lang file at
+      # the merge base against the head, which needs a PHP to evaluate them with;
+      # without one the classifier falls back to a full run.
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
           coverage: none
 
-      # Every job keeps running whatever this says, because deploy/release.sh and
-      # scripts/verify-check-runs.sh refuse a sha whose check-runs are not all
-      # completed/success and a skipped job concludes completed/skipped; only the
-      # expensive steps are gated. scripts/ci-scope.sh fails closed. A push run is
-      # the deploy gate for a merge commit whose combination with earlier merges no
-      # pull-request run tested, so it never skips.
+      # The four jobs a release reads keep running whatever this says, because
+      # deploy/release.sh and scripts/verify-check-runs.sh refuse a sha whose
+      # check-runs are not all completed/success and a skipped job concludes
+      # completed/skipped; only steps are gated. An empty base is a full run.
       - name: Classify the diff
         id: classify
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            bash scripts/ci-scope.sh '${{ github.event.pull_request.base.sha }}' '${{ github.sha }}' >> "$GITHUB_OUTPUT"
-          else
-            {
-              echo 'scope_class=full'
-              echo 'skip_suites=false'
-              echo 'skip_analysis=false'
-            } >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          TESTED_TREE: ${{ needs.proved-base.outputs.tested_tree }}
+          BASE: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && github.event.pull_request.base.sha || '') || needs.proved-base.outputs.base }}
+        run: bash scripts/ci-classify.sh >> "$GITHUB_OUTPUT"
 
+  # A skip anywhere up the chain of needs skips a job without a status function, and
+  # proved-base is skipped on every pull request.
   deploy-artefacts:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -74,10 +116,12 @@ jobs:
           find deploy -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
       - name: Release script cases
+        if: needs.scope.outputs.skip_deploy_cases != 'true'
         run: bash deploy/release.test.sh
 
       # The cases about file owners and a separate application user need root.
       - name: Release script cases as root
+        if: needs.scope.outputs.skip_deploy_cases != 'true'
         run: sudo env "PATH=$PATH" bash deploy/release.test.sh
 
       - name: CI scope classifier cases
@@ -99,6 +143,7 @@ jobs:
         run: bash scripts/verify-runtime-config.test.sh
 
       - name: Live host installer and verifier cases
+        if: needs.scope.outputs.skip_deploy_cases != 'true'
         run: sudo env "PATH=$PATH" bash scripts/live-host.test.sh
 
       - name: Realtime nginx renderer cases
@@ -271,6 +316,7 @@ jobs:
   # run in parallel, so a slow runner no longer cancels the release build.
   checks:
     needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     permissions:
       contents: read
       actions: write
@@ -339,15 +385,19 @@ jobs:
 
       # Ungated on purpose: a secret reaches a commit through any diff shape, and a
       # duplicate global helper is a fatal error the suites cannot report once they
-      # are skipped. Everything else here is skipped for the docs class only.
+      # are skipped. Everything else here is skipped for documents
+      # and for files a green run already tested.
       - name: Check for duplicate global test helpers
         run: php scripts/check-test-helpers.php
 
       - name: Scan commits for secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
-            bash scripts/secret-scan.sh "origin/${{ github.base_ref }}..HEAD"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            bash scripts/secret-scan.sh "origin/$BASE_REF..HEAD"
           else
             bash scripts/secret-scan.sh HEAD
           fi
@@ -408,6 +458,7 @@ jobs:
   browser-shard:
     name: browser-shard (${{ matrix.shard }})
     needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     permissions:
       contents: read
       actions: write
@@ -415,8 +466,8 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+      # shard is 1 to 18 in a full run, "chosen ..." with its own specs, or "none".
+      matrix: ${{ fromJSON(needs.scope.outputs.browser_matrix) }}
 
     steps:
       - name: Checkout
@@ -425,7 +476,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -433,14 +484,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -454,11 +505,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         run: npm ci
 
       - name: Prepare environment
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -468,43 +519,56 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         run: npm run build
 
       - name: Install Playwright browser
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         timeout-minutes: 10
-        run: npx playwright install --with-deps chromium
+        env:
+          ENGINE: ${{ matrix.engine || 'chromium' }}
+        run: npx playwright install --with-deps "$ENGINE"
 
       # Stopped again: the home card spec starts its own, and the other specs run without one.
       - name: Install redis-server for the home card browser test
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_browser != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends redis-server
           sudo systemctl disable --now redis-server
 
+      - name: Run the chosen browser specs
+        if: needs.scope.outputs.skip_browser != 'true' && matrix.project
+        env:
+          PROJECT: ${{ matrix.project }}
+          SPECS: ${{ matrix.specs }}
+        run: |
+          read -ra specs <<< "$SPECS"
+          bash scripts/ci-browser-specs.sh "$PROJECT" "${specs[@]}"
+
       - name: Run browser tests
-        if: needs.scope.outputs.skip_suites != 'true'
-        run: npm run test:browser -- --project=chromium --shard=${{ matrix.shard }}/18
+        if: needs.scope.outputs.skip_browser != 'true' && !matrix.project
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm run test:browser -- --project=chromium --shard="$SHARD/18"
 
       - name: Install WebKit for the turning cases
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 13 && matrix.shard <= 15
+        if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 13 && matrix.shard <= 15
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
 
       - name: Run a third of the turning cases in WebKit
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 13 && matrix.shard <= 15
+        if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 13 && matrix.shard <= 15
         timeout-minutes: 5
         run: npm run test:browser -- --project=webkit --fully-parallel --workers=2 --shard=$((${{ matrix.shard }} - 12))/3
 
       - name: Install the second engine for the grouping cases
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 16 && matrix.shard <= 17
+        if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 16 && matrix.shard <= 17
         timeout-minutes: 5
         run: npx playwright install --with-deps ${{ matrix.shard == 16 && 'webkit' || 'firefox' }}
 
       - name: Run the grouping cases in the second engine
-        if: needs.scope.outputs.skip_suites != 'true' && matrix.shard >= 16 && matrix.shard <= 17
+        if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 16 && matrix.shard <= 17
         timeout-minutes: 6
         run: npm run test:browser -- --project=grouping-${{ matrix.shard == 16 && 'webkit' || 'firefox' }} --fully-parallel --workers=2
 
@@ -528,6 +592,7 @@ jobs:
   tests-shard:
     name: tests-shard (${{ matrix.shard }})
     needs: scope
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
     permissions:
       contents: read
       actions: write
@@ -559,7 +624,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.3'
@@ -567,14 +632,14 @@ jobs:
           extensions: dom, fileinfo, gd, mbstring, pdo_sqlite, redis, sqlite3
 
       - name: Setup Node.js
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # v3
         # package:discover runs here, before "Prepare environment" copies the .env, and
         # it boots the app: without these the APP_ENV fallback is "production" and the
@@ -588,11 +653,11 @@ jobs:
           dependency-versions: locked
 
       - name: Install Node dependencies
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         run: npm ci
 
       - name: Prepare environment
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -602,11 +667,11 @@ jobs:
       # missing file rather than on the behaviour they assert. It reads VITE_* from the
       # .env written above, so it cannot move any earlier than this.
       - name: Build frontend assets
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         run: npm run build
 
       - name: Run tests
-        if: needs.scope.outputs.skip_suites != 'true'
+        if: needs.scope.outputs.skip_php != 'true'
         run: vendor/bin/pest --parallel --shard=${{ matrix.shard }}/3
 
   tests:

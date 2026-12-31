@@ -1,0 +1,291 @@
+# What a change of one file can break, read by scripts/ci-scope.sh. A path in no row is a full run.
+# server   <area>     <path>          PHP suite only; nothing about money, sign-in, rights, uploads, realtime or the database.
+# page     <surface>  <path>          a file only this game or page loads; never one that a second page shares.
+# specs    <surface>  <spec> <spec>   every browser spec that opens the surface, or - when CI has none.
+# seconds  <spec>     <seconds>       measured run time, used only to share the specs between machines; 40 when absent.
+# A path is matched whole and * also crosses folders. scripts/ci-scope.test.sh fails on a row that matches nothing.
+server	blog	app/Http/Controllers/BlogController.php
+server	blog	app/Http/Controllers/Api/V1/BlogReactionController.php
+server	blog	app/Services/Blog/BlogViewService.php
+server	blog	app/Support/BlogSupport.php
+server	pages	app/Http/Controllers/ContactController.php
+server	pages	app/Http/Controllers/SitemapController.php
+server	pages	app/Http/Controllers/VideoLessonController.php
+server	pages	app/Services/VideoLesson/*
+server	pages	app/Support/VideoLessonSupport.php
+server	pages	app/Support/StructuredData.php
+server	pages	app/Support/ContentSetRobots.php
+server	home	app/Http/Controllers/Api/V1/HomeCardEventController.php
+server	home	app/Console/Commands/HomeCardsReportCommand.php
+server	home	app/Services/Home/HomeCardContext.php
+server	home	app/Services/Home/HomeCardContexts.php
+server	home	app/Services/Home/HomeCardDeal.php
+server	home	app/Services/Home/HomeCardEvents.php
+server	home	app/Services/Home/HomeCardFold.php
+server	home	app/Services/Home/HomeCardPools.php
+server	home	app/Services/Home/HomeCardStore.php
+server	home	app/Services/Home/HomeCardStoreUnavailable.php
+server	home	app/Services/Home/HomeCardWarning.php
+server	home	app/Services/Home/HomeCardWeek.php
+server	home	app/Support/HomeCards.php
+server	games	app/Http/Controllers/FreeGameRankingController.php
+server	games	app/Http/Controllers/GameHubController.php
+server	games	app/Http/Controllers/MyGamesController.php
+server	games	app/Http/Requests/Games/Concerns/OrdersQuestionsByPosition.php
+server	games	app/Http/Requests/Games/Concerns/ReadsScalarInput.php
+server	games	app/Http/Requests/Games/Concerns/ValidatesGroupingContent.php
+server	games	app/Services/Games/BarabanAnswerGrader.php
+server	games	app/Services/Games/FlagGameDatasetService.php
+server	games	app/Services/Games/FreeGameLeaderboardService.php
+server	games	app/Services/Games/GameHubCacheService.php
+server	games	app/Services/Games/GamePlayStatsService.php
+server	games	app/Services/Games/TugOfWarDemoCatalog.php
+server	games	app/Services/Games/TugOfWarRoundService.php
+server	games	app/Services/Games/Projection/CanonicalItem.php
+server	games	app/Services/Games/Projection/CanonicalSet.php
+server	games	app/Services/Games/Projection/CanonicalSetReader.php
+server	games	app/Services/Games/Projection/GroupKey.php
+server	games	app/Services/Games/Projection/GroupingState.php
+server	games	app/Services/Games/Projection/Projectors.php
+server	games	app/Services/Games/Projection/StatementGenerator.php
+server	games	app/Services/Games/Support/ContentHasher.php
+server	games	app/Support/BuilderErrorOrder.php
+server	games	app/Support/DemoImage.php
+server	games	app/Support/GroupPicture.php
+server	games	app/Support/PlayCount.php
+server	lessons	app/Http/Controllers/LessonEventController.php
+server	lessons	app/Http/Controllers/LessonRatingController.php
+server	lessons	app/Console/Commands/ImportLessonCommand.php
+server	lessons	app/Services/Lessons/LessonCard.php
+server	lessons	app/Services/Lessons/LessonImporter.php
+server	lessons	app/Services/Lessons/LessonRatings.php
+server	lessons	app/Services/Lessons/LessonStats.php
+server	lessons	app/Services/Lessons/LessonValidator.php
+server	maths	app/Services/Maths/*
+server	maths	app/Support/MathsCalculation.php
+server	library	app/Http/Controllers/LibraryCoverThumbnailController.php
+server	library	app/Services/Library/LibraryCatalogueService.php
+server	library	app/Services/Library/LibraryCdnReadMemo.php
+server	library	app/Services/Library/LibraryCoverThumbnailService.php
+server	library	app/Services/Library/LibraryCoverUrlService.php
+server	library	app/Services/Library/LibraryProgressService.php
+server	library	app/Support/LibrarySupport.php
+server	materials	app/Console/Commands/CrosswordLayoutReportCommand.php
+server	materials	app/Http/Requests/Materials/Generate*
+server	materials	app/Jobs/RunAiMaterialGeneration.php
+server	materials	app/Services/Materials/CrosswordGeneratorService.php
+server	materials	app/Services/Materials/CrosswordLayout.php
+server	materials	app/Services/Materials/MathCrosswordGeneratorService.php
+server	materials	app/Services/Materials/OpenAiResponseService.php
+server	materials	app/Services/Materials/TopicGeneratorService.php
+server	materials	app/Services/Materials/WorksheetGeneratorService.php
+server	materials	app/Services/Presentation/*
+server	materials	app/Support/PresentationTemplates.php
+server	reading	app/Http/Requests/Reading/GenerateReadingPassageRequest.php
+server	reading	app/Services/Reading/ReadingPassageGenerator.php
+server	reading	app/Services/Reading/ReadingPassageText.php
+server	reading	app/Services/Reading/ReadingProbeScorer.php
+server	reading	app/Services/Reading/UzbekSyllableSplitter.php
+server	search	app/Http/Controllers/SearchController.php
+server	search	app/Http/Controllers/Api/V1/UserRecentSearchController.php
+server	search	app/Jobs/RefreshAuthorSearchDocumentsJob.php
+server	search	app/Jobs/RefreshSearchDocumentJob.php
+server	search	app/Services/Search/BooleanModeQuery.php
+server	search	app/Services/Search/FullTextAvailability.php
+server	search	app/Services/Search/SearchRebuildFailureNotifier.php
+server	search	app/Services/Search/UserRecentSearchService.php
+server	search	app/Support/SearchText.php
+page	home	resources/views/pages/home.blade.php
+page	home	resources/views/components/home/*
+page	home	resources/css/components/home-hero.css
+page	home	resources/css/components/home-hero-season.css
+page	home	resources/css/components/home-sound.css
+page	home	resources/js/home-hero.js
+page	home	resources/js/home-cards.js
+specs	home	home-cards-measure.spec.js home-guest-header.spec.js home-hero.spec.js home-sound.spec.js
+page	true-false	resources/views/pages/games/true-false.blade.php
+page	true-false	resources/js/true-false.js
+page	true-false	resources/true-false/script.js
+page	true-false	resources/true-false/style.css
+specs	true-false	game-pages.spec.js game-play-topbar.spec.js game-view-controls/view-controls-clearance.spec.js service-worker-game-page.spec.js true-false-board.spec.js true-false-cookie-notice.spec.js true-false-end-window.spec.js true-false-picture-statement.spec.js true-false-statement-day.spec.js tug-settings-panel.spec.js
+page	match-pairs	resources/views/pages/games/match-pairs.blade.php
+page	match-pairs	resources/js/match-pairs.js
+page	match-pairs	resources/css/match-pairs.css
+page	match-pairs	resources/match-pairs/*
+specs	match-pairs	game-pages.spec.js game-play-topbar.spec.js match-pairs-board-fit.spec.js match-pairs-end-window.spec.js match-pairs-equivalent-cards.spec.js
+page	match-pairs-builder	resources/views/pages/games/match-pairs-create.blade.php
+page	match-pairs-builder	resources/views/pages/games/match-pairs-edit.blade.php
+page	match-pairs-builder	resources/views/pages/games/partials/match-pairs-form.blade.php
+page	match-pairs-builder	resources/js/match-pairs-builder.js
+specs	match-pairs-builder	builder-save-reveal.spec.js
+page	jeopardy	resources/views/pages/games/jeopardy-play.blade.php
+page	jeopardy	resources/js/jeopardy.js
+page	jeopardy	resources/jeopardy/script.js
+page	jeopardy	resources/jeopardy/style.css
+specs	jeopardy	game-pages.spec.js game-play-topbar.spec.js jeopardy-end-window.spec.js jeopardy-sideways.spec.js
+page	jeopardy-builder	resources/views/pages/games/jeopardy-create.blade.php
+page	jeopardy-builder	resources/views/pages/games/jeopardy-edit.blade.php
+page	jeopardy-builder	resources/views/pages/games/partials/jeopardy-form.blade.php
+page	jeopardy-builder	resources/js/jeopardy-builder.js
+page	jeopardy-builder	resources/jeopardy/builder.js
+page	jeopardy-builder	resources/jeopardy/builder.css
+page	jeopardy-builder	resources/jeopardy/builder-errors.js
+specs	jeopardy-builder	jeopardy-builder-image-save.spec.js jeopardy-save-reveal.spec.js
+page	tickets	resources/views/pages/games/tickets-play.blade.php
+page	tickets	resources/js/tickets.js
+page	tickets	resources/css/tickets.css
+specs	tickets	game-background-player.spec.js game-background-weight.spec.js game-pages.spec.js game-play-topbar.spec.js settings-card-games.spec.js tickets-end-window.spec.js tickets-save-reveal.spec.js
+page	tickets-builder	resources/views/pages/games/tickets-create.blade.php
+page	tickets-builder	resources/views/pages/games/tickets-edit.blade.php
+page	tickets-builder	resources/views/pages/games/partials/tickets-form.blade.php
+specs	tickets-builder	tickets-save-reveal.spec.js
+page	grouping	resources/views/pages/games/grouping-play.blade.php
+page	grouping	resources/views/pages/games/partials/grouping-dialogs.blade.php
+page	grouping	resources/js/grouping-game.js
+page	grouping	resources/js/grouping/*
+page	grouping	resources/css/grouping-game.css
+page	grouping	resources/css/grouping-dialogs.css
+specs	grouping	game-pages.spec.js game-play-topbar.spec.js grouping-card-names.spec.js grouping-material.spec.js grouping-play.spec.js grouping-play-care.spec.js grouping-play-checks.spec.js grouping-play-end.spec.js grouping-play-late.spec.js grouping-play-moves.spec.js grouping-play-speed.spec.js
+page	grouping-builder	resources/views/pages/games/grouping-create.blade.php
+page	grouping-builder	resources/views/pages/games/grouping-edit.blade.php
+page	grouping-builder	resources/views/pages/games/partials/grouping-form.blade.php
+page	grouping-builder	resources/views/pages/games/partials/grouping-ground.blade.php
+page	grouping-builder	resources/views/pages/games/partials/grouping-picture-dialog.blade.php
+page	grouping-builder	resources/js/grouping-builder.js
+specs	grouping-builder	grouping-builder-draft-submit.spec.js grouping-builder-selects.spec.js grouping-material.spec.js
+page	odd-one-out	resources/views/pages/games/odd-one-out.blade.php
+page	odd-one-out	resources/js/odd-one-out.js
+page	odd-one-out	resources/odd-one-out/*
+specs	odd-one-out	game-pages.spec.js game-play-topbar.spec.js odd-one-out-end-window.spec.js odd-one-out-picture-fit.spec.js
+page	baraban	resources/views/pages/games/baraban.blade.php
+page	baraban	resources/js/baraban.js
+page	baraban	resources/css/baraban.css
+specs	baraban	baraban-guest-gate.spec.js baraban-question-modal.spec.js baraban-question-return.spec.js baraban-readable-page.spec.js baraban-toast-clearance.spec.js game-pages.spec.js game-play-topbar.spec.js game-view-controls/view-controls-clearance.spec.js settings-card-games.spec.js
+page	tug-of-war	resources/views/pages/games/tug-of-war.blade.php
+page	tug-of-war	resources/js/tug-of-war.js
+page	tug-of-war	resources/tug-of-war/*
+specs	tug-of-war	game-pages.spec.js game-play-topbar.spec.js game-result-window.spec.js home-cards-measure.spec.js result-landscape.spec.js result-landscape-offer.spec.js result-landscape-parts.spec.js tug-cookie-notice.spec.js tug-large-answers.spec.js tug-media-on-start.spec.js tug-of-war-landscape.spec.js tug-of-war-zoom-ceiling.spec.js tug-page-stands-still.spec.js tug-picture-question.spec.js tug-rope-stays-true.spec.js tug-settings-panel.spec.js tug-setup-buttons.spec.js tug-two-teams-press.spec.js tug-upright-answers.spec.js
+page	tug-of-war-hub	resources/views/pages/games/tug-of-war-hub.blade.php
+specs	tug-of-war-hub	game-builder-chrome.spec.js game-hub-header.spec.js
+page	colors	resources/views/pages/games/free/colors.blade.php
+page	colors	resources/free-games/colors/*
+specs	colors	boards-match.spec.js boards-setup.spec.js colors-stage.spec.js free-games-end-window.spec.js free-games-ground.spec.js game-background-player.spec.js game-pages.spec.js game-play-topbar.spec.js
+page	memory	resources/views/pages/games/free/memory.blade.php
+page	memory	resources/free-games/memory/*
+specs	memory	boards-match.spec.js boards-setup.spec.js free-games-end-window.spec.js free-games-ground.spec.js game-pages.spec.js game-play-topbar.spec.js memory-stage.spec.js
+page	flags	resources/views/pages/games/free/flags.blade.php
+page	flags	resources/free-games/flags/*
+specs	flags	flags-stage.spec.js free-games-end-window.spec.js free-games-ground.spec.js game-pages.spec.js game-play-topbar.spec.js
+page	mental-arithmetic	resources/views/pages/games/free/mental-arithmetic.blade.php
+page	mental-arithmetic	resources/free-games/mental-arithmetic/abacus.css
+page	mental-arithmetic	resources/free-games/mental-arithmetic/abacus.js
+page	mental-arithmetic	resources/free-games/mental-arithmetic/abacus-screen.js
+page	mental-arithmetic	resources/free-games/mental-arithmetic/entry.js
+page	mental-arithmetic	resources/free-games/mental-arithmetic/play.css
+page	mental-arithmetic	resources/free-games/mental-arithmetic/script.js
+page	mental-arithmetic	resources/free-games/mental-arithmetic/setup.css
+page	mental-arithmetic	resources/free-games/mental-arithmetic/stages.js
+page	mental-arithmetic	resources/free-games/mental-arithmetic/style.css
+specs	mental-arithmetic	game-pages.spec.js game-play-topbar.spec.js mental-arithmetic-abacus.spec.js mental-arithmetic-end-window.spec.js mental-arithmetic-play.spec.js mental-arithmetic-setup.spec.js
+page	speed-reading	resources/views/pages/games/speed-reading-board.blade.php
+page	speed-reading	resources/js/speed-reading.js
+page	speed-reading	resources/css/speed-reading.css
+specs	speed-reading	game-pages.spec.js game-play-topbar.spec.js speed-reading-dialogs.spec.js speed-reading-read-aloud.spec.js speed-reading-run-end.spec.js speed-reading-scene.spec.js speed-reading-word-box.spec.js
+page	set-builder	resources/views/pages/games/create.blade.php
+page	set-builder	resources/views/pages/games/edit.blade.php
+page	set-builder	resources/views/pages/games/partials/content-set-form.blade.php
+specs	set-builder	builder-image-reuse.spec.js game-builder-chrome.spec.js question-set-save-reveal.spec.js
+page	set-page	resources/views/pages/games/show.blade.php
+specs	set-page	set-page-answers.spec.js
+page	grouping-set-page	resources/views/pages/games/grouping-show.blade.php
+specs	grouping-set-page	grouping-card-names.spec.js
+page	lessons	resources/views/pages/lessons/*
+page	lessons	resources/views/components/lessons/*
+page	lessons	resources/views/components/lessons-page/*
+page	lessons	resources/js/lessons/*
+page	lessons	resources/css/lessons.css
+page	lessons	resources/css/lessons-page.css
+page	lessons	resources/css/lessons-rating.css
+specs	lessons	lesson-pages.spec.js lesson-present.spec.js lesson-rating.spec.js
+page	maths	resources/views/pages/maths/*
+page	maths	resources/views/components/maths/*
+page	maths	resources/css/maths.css
+page	maths	resources/data/maths/*
+specs	maths	maths-lesson.spec.js
+page	library-list	resources/views/pages/library/index.blade.php
+page	library-list	resources/views/pages/library/show.blade.php
+page	library-list	resources/views/pages/library/partials/book-card.blade.php
+page	library-list	resources/js/library-save.js
+specs	library-list	library-filters-phone-collapse.spec.js library-grid-columns.spec.js
+page	library-reader	resources/views/pages/library/reader.blade.php
+page	library-reader	resources/js/library-reader.js
+page	library-reader	resources/js/library-page-turn.js
+page	library-reader	resources/css/library-reader.css
+specs	library-reader	library-guest-preview.spec.js library-reader-controls.spec.js library-reader-icon-click.spec.js
+page	crossword	resources/views/pages/materials/crossword.blade.php
+page	crossword	resources/views/pages/materials/math-crossword.blade.php
+specs	crossword	ai-material-generator-resume.spec.js crossword-board-reach.spec.js
+page	topic	resources/views/pages/materials/topic.blade.php
+specs	topic	ai-material-generator-resume.spec.js
+page	blog-editor	resources/views/pages/blog/manage/form.blade.php
+page	blog-editor	resources/js/pages/blog-post-form.js
+page	blog-editor	resources/css/pages/blog-post-form.css
+specs	blog-editor	blog-post-editor.spec.js
+page	referral-invite	resources/views/pages/referrals/invite.blade.php
+page	referral-invite	resources/js/pages/referral-invite.js
+specs	referral-invite	referral-invite.spec.js
+page	unopened	resources/views/pages/games/baraban-hub.blade.php
+page	unopened	resources/views/pages/games/grouping-hub.blade.php
+page	unopened	resources/views/pages/games/jeopardy-hub.blade.php
+page	unopened	resources/views/pages/games/match-pairs-hub.blade.php
+page	unopened	resources/views/pages/games/odd-one-out-hub.blade.php
+page	unopened	resources/views/pages/games/tickets-hub.blade.php
+page	unopened	resources/views/pages/games/true-false-hub.blade.php
+page	unopened	resources/views/pages/games/speed-reading-hub.blade.php
+page	unopened	resources/views/pages/games/speed-reading-history.blade.php
+page	unopened	resources/views/pages/games/speed-reading-form.blade.php
+page	unopened	resources/views/pages/games/jeopardy-show.blade.php
+page	unopened	resources/views/pages/games/match-pairs-show.blade.php
+page	unopened	resources/views/pages/games/tickets-show.blade.php
+page	unopened	resources/views/pages/games/rankings.blade.php
+page	unopened	resources/views/pages/games/partials/match-pair-entry.blade.php
+page	unopened	resources/views/pages/games/partials/speed-reading-passage-card.blade.php
+page	unopened	resources/js/speed-reading-form.js
+page	unopened	resources/views/pages/about/show.blade.php
+page	unopened	resources/views/pages/blog/index.blade.php
+page	unopened	resources/views/pages/blog/show.blade.php
+page	unopened	resources/views/pages/contact/show.blade.php
+page	unopened	resources/views/pages/faq.blade.php
+page	unopened	resources/views/pages/search/index.blade.php
+page	unopened	resources/views/pages/search/result.blade.php
+page	unopened	resources/views/pages/videos/index.blade.php
+page	unopened	resources/views/pages/videos/show.blade.php
+page	unopened	resources/views/pages/materials/index.blade.php
+page	unopened	resources/views/pages/materials/worksheet.blade.php
+specs	unopened	-
+seconds	tug-settings-panel.spec.js	482
+seconds	game-result-window.spec.js	352
+seconds	grouping-play-speed.spec.js	262
+seconds	home-hero.spec.js	259
+seconds	tug-of-war-landscape.spec.js	241
+seconds	tug-picture-question.spec.js	156
+seconds	tug-cookie-notice.spec.js	156
+seconds	result-landscape.spec.js	138
+seconds	grouping-play-care.spec.js	135
+seconds	speed-reading-run-end.spec.js	124
+seconds	grouping-play.spec.js	112
+seconds	grouping-play-checks.spec.js	109
+seconds	result-landscape-parts.spec.js	108
+seconds	lesson-pages.spec.js	93
+seconds	result-landscape-offer.spec.js	93
+seconds	boards-setup.spec.js	92
+seconds	tug-upright-answers.spec.js	83
+seconds	grouping-play-end.spec.js	82
+seconds	true-false-end-window.spec.js	81
+seconds	speed-reading-read-aloud.spec.js	79
+seconds	true-false-board.spec.js	75
+seconds	tug-media-on-start.spec.js	74
+seconds	jeopardy-sideways.spec.js	67
+seconds	mental-arithmetic-play.spec.js	65
+seconds	home-cards-measure.spec.js	62
+seconds	home-guest-header.spec.js	61
