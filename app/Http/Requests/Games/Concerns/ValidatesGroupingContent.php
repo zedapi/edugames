@@ -68,6 +68,7 @@ trait ValidatesGroupingContent
             'questions.*.group_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
             'questions.*.type' => ['required', 'string', Rule::in(['text', 'image'])],
             'questions.*.text' => ['nullable', 'string', 'max:500'],
+            'questions.*.alt' => ['nullable', 'string', 'max:160'],
             ...$this->questionMediaRules('questions.*.'),
             'questions.*.remove_image' => ['nullable', 'boolean'],
         ];
