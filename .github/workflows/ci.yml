@@ -54,10 +54,10 @@ jobs:
           INPUT_BASE: ${{ inputs.base }}
         run: bash scripts/ci-base.sh >> "$GITHUB_OUTPUT"
 
-  # The name is a mark scripts/ci-base.sh reads: a pull request into another branch
-  # tested another merge, so its green checks prove nothing about main.
+  # The name is a mark both release gates and scripts/ci-base.sh read: the checks of a
+  # pull request run land on its head commit, but it tested a merge with an unproved base.
   scope:
-    name: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && 'scope (another branch)' || 'scope' }}
+    name: ${{ github.event_name != 'pull_request' && 'scope' || github.base_ref == 'main' && 'scope (pull request)' || 'scope (another branch)' }}
     needs: proved-base
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

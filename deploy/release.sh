@@ -931,10 +931,18 @@ if not isinstance(runs, list):
 total = data.get("total_count")
 if not isinstance(total, int) or total != len(runs):
     fail("CI check-runs page is incomplete")
+def suite(run):
+    try:
+        return int(run["check_suite"]["id"])
+    except (KeyError, TypeError, ValueError):
+        fail("CI check-run has no numeric check suite id")
+# A pull request run tests a merge with a base nobody proved, and its checks land on
+# the head commit. Its scope job carries a mark, and one workflow run is one suite.
+pull_requests = {suite(run) for run in runs if "scope (" in str(run.get("name"))}
 best = {}
 for run in runs:
     name = run.get("name")
-    if name not in required:
+    if name not in required or suite(run) in pull_requests:
         continue
     try:
         rid = int(run["id"])
@@ -943,6 +951,8 @@ for run in runs:
     prev = best.get(name)
     if prev is None or rid > prev[0]:
         best[name] = (rid, run.get("status"), run.get("conclusion"))
+if pull_requests and not best:
+    fail("only a pull request run exists for this commit; CI must run on the commit itself")
 missing = [name for name in required if name not in best]
 if missing:
     fail("CI has no check-run for " + ", ".join(missing))

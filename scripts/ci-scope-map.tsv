@@ -1,11 +1,10 @@
 # What a change of one file can break, read by scripts/ci-scope.sh. A path in no row is a full run.
-# server   <area>     <path>          PHP suite only; nothing about money, sign-in, rights, uploads, realtime or the database.
-# page     <surface>  <path>          a file only this game or page loads; never one that a second page shares.
+# server   <area>     <path>          PHP suite only; nothing about money, quotas, sign-in, rights, uploads, realtime or the database.
+# page     <surface>  <path>          a file only this game or page uses; never one that a second page shares.
 # specs    <surface>  <spec> <spec>   every browser spec that opens the surface, or - when CI has none.
 # seconds  <spec>     <seconds>       measured run time, used only to share the specs between machines; 40 when absent.
 # A path is matched whole and * also crosses folders. scripts/ci-scope.test.sh fails on a row that matches nothing.
 server	blog	app/Http/Controllers/BlogController.php
-server	blog	app/Http/Controllers/Api/V1/BlogReactionController.php
 server	blog	app/Services/Blog/BlogViewService.php
 server	blog	app/Support/BlogSupport.php
 server	pages	app/Http/Controllers/ContactController.php
@@ -15,32 +14,13 @@ server	pages	app/Services/VideoLesson/*
 server	pages	app/Support/VideoLessonSupport.php
 server	pages	app/Support/StructuredData.php
 server	pages	app/Support/ContentSetRobots.php
-server	home	app/Http/Controllers/Api/V1/HomeCardEventController.php
-server	home	app/Console/Commands/HomeCardsReportCommand.php
-server	home	app/Services/Home/HomeCardContext.php
-server	home	app/Services/Home/HomeCardContexts.php
-server	home	app/Services/Home/HomeCardDeal.php
-server	home	app/Services/Home/HomeCardEvents.php
-server	home	app/Services/Home/HomeCardFold.php
-server	home	app/Services/Home/HomeCardPools.php
-server	home	app/Services/Home/HomeCardStore.php
-server	home	app/Services/Home/HomeCardStoreUnavailable.php
-server	home	app/Services/Home/HomeCardWarning.php
-server	home	app/Services/Home/HomeCardWeek.php
-server	home	app/Support/HomeCards.php
 server	games	app/Http/Controllers/FreeGameRankingController.php
-server	games	app/Http/Controllers/GameHubController.php
-server	games	app/Http/Controllers/MyGamesController.php
 server	games	app/Http/Requests/Games/Concerns/OrdersQuestionsByPosition.php
 server	games	app/Http/Requests/Games/Concerns/ReadsScalarInput.php
-server	games	app/Http/Requests/Games/Concerns/ValidatesGroupingContent.php
 server	games	app/Services/Games/BarabanAnswerGrader.php
 server	games	app/Services/Games/FlagGameDatasetService.php
-server	games	app/Services/Games/FreeGameLeaderboardService.php
 server	games	app/Services/Games/GameHubCacheService.php
-server	games	app/Services/Games/GamePlayStatsService.php
 server	games	app/Services/Games/TugOfWarDemoCatalog.php
-server	games	app/Services/Games/TugOfWarRoundService.php
 server	games	app/Services/Games/Projection/CanonicalItem.php
 server	games	app/Services/Games/Projection/CanonicalSet.php
 server	games	app/Services/Games/Projection/CanonicalSetReader.php
@@ -54,29 +34,25 @@ server	games	app/Support/DemoImage.php
 server	games	app/Support/GroupPicture.php
 server	games	app/Support/PlayCount.php
 server	lessons	app/Http/Controllers/LessonEventController.php
-server	lessons	app/Http/Controllers/LessonRatingController.php
 server	lessons	app/Console/Commands/ImportLessonCommand.php
 server	lessons	app/Services/Lessons/LessonCard.php
 server	lessons	app/Services/Lessons/LessonImporter.php
-server	lessons	app/Services/Lessons/LessonRatings.php
 server	lessons	app/Services/Lessons/LessonStats.php
 server	lessons	app/Services/Lessons/LessonValidator.php
 server	maths	app/Services/Maths/*
 server	maths	app/Support/MathsCalculation.php
-server	library	app/Http/Controllers/LibraryCoverThumbnailController.php
-server	library	app/Services/Library/LibraryCatalogueService.php
 server	library	app/Services/Library/LibraryCdnReadMemo.php
 server	library	app/Services/Library/LibraryCoverThumbnailService.php
 server	library	app/Services/Library/LibraryCoverUrlService.php
 server	library	app/Services/Library/LibraryProgressService.php
 server	library	app/Support/LibrarySupport.php
 server	materials	app/Console/Commands/CrosswordLayoutReportCommand.php
-server	materials	app/Http/Requests/Materials/Generate*
-server	materials	app/Jobs/RunAiMaterialGeneration.php
-server	materials	app/Services/Materials/CrosswordGeneratorService.php
+server	materials	app/Http/Requests/Materials/GenerateCrosswordRequest.php
+server	materials	app/Http/Requests/Materials/GenerateMathCrosswordRequest.php
+server	materials	app/Http/Requests/Materials/GeneratePresentationRequest.php
+server	materials	app/Http/Requests/Materials/GenerateWorksheetRequest.php
 server	materials	app/Services/Materials/CrosswordLayout.php
 server	materials	app/Services/Materials/MathCrosswordGeneratorService.php
-server	materials	app/Services/Materials/OpenAiResponseService.php
 server	materials	app/Services/Materials/TopicGeneratorService.php
 server	materials	app/Services/Materials/WorksheetGeneratorService.php
 server	materials	app/Services/Presentation/*
@@ -102,6 +78,19 @@ page	home	resources/css/components/home-hero-season.css
 page	home	resources/css/components/home-sound.css
 page	home	resources/js/home-hero.js
 page	home	resources/js/home-cards.js
+page	home	app/Http/Controllers/Api/V1/HomeCardEventController.php
+page	home	app/Console/Commands/HomeCardsReportCommand.php
+page	home	app/Services/Home/HomeCardContext.php
+page	home	app/Services/Home/HomeCardContexts.php
+page	home	app/Services/Home/HomeCardDeal.php
+page	home	app/Services/Home/HomeCardEvents.php
+page	home	app/Services/Home/HomeCardFold.php
+page	home	app/Services/Home/HomeCardPools.php
+page	home	app/Services/Home/HomeCardStore.php
+page	home	app/Services/Home/HomeCardStoreUnavailable.php
+page	home	app/Services/Home/HomeCardWarning.php
+page	home	app/Services/Home/HomeCardWeek.php
+page	home	app/Support/HomeCards.php
 specs	home	home-cards-measure.spec.js home-guest-header.spec.js home-hero.spec.js home-sound.spec.js
 page	true-false	resources/views/pages/games/true-false.blade.php
 page	true-false	resources/js/true-false.js

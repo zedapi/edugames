@@ -160,14 +160,18 @@ case "${!#}" in
             cp "$from" "$to"
             rm -f "$STATE/swap-artifact"
         fi
+        if [ -f "$STATE/ci-body" ]; then
+            cat "$STATE/ci-body"
+            exit 0
+        fi
         if [ -f "$STATE/ci-fail" ]; then
             cat <<'JSON'
-{"total_count":5,"check_runs":[{"id":1,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":2,"name":"checks","status":"completed","conclusion":"success"},{"id":3,"name":"browser","status":"completed","conclusion":"success"},{"id":4,"name":"tests","status":"completed","conclusion":"success"},{"id":9,"name":"tests","status":"completed","conclusion":"failure"}]}
+{"total_count":5,"check_runs":[{"id":1,"name":"deploy-artefacts","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":2,"name":"checks","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":3,"name":"browser","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":4,"name":"tests","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":9,"name":"tests","status":"completed","conclusion":"failure","check_suite":{"id":7}}]}
 JSON
             exit 0
         fi
         cat <<'JSON'
-{"total_count":5,"check_runs":[{"id":1,"name":"tests","status":"completed","conclusion":"failure"},{"id":2,"name":"deploy-artefacts","status":"completed","conclusion":"success"},{"id":3,"name":"checks","status":"completed","conclusion":"success"},{"id":4,"name":"browser","status":"completed","conclusion":"success"},{"id":5,"name":"tests","status":"completed","conclusion":"success"}]}
+{"total_count":5,"check_runs":[{"id":1,"name":"tests","status":"completed","conclusion":"failure","check_suite":{"id":7}},{"id":2,"name":"deploy-artefacts","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":3,"name":"checks","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":4,"name":"browser","status":"completed","conclusion":"success","check_suite":{"id":7}},{"id":5,"name":"tests","status":"completed","conclusion":"success","check_suite":{"id":7}}]}
 JSON
         ;;
     *)
@@ -303,6 +307,37 @@ check "newer failed CI leaves no release behind" test "$(count)" = "$BEFORE"
 check "newer failed CI leaves no partial directory" test -z "$(find "$BASE/releases" -maxdepth 1 -name '*.partial')"
 rm -f "$STATE/ci-fail"
 
+# One workflow run per argument: <scope name>|<suite>|<conclusion of browser>. Later runs have newer ids.
+ci_runs() {
+    python3 - "$@" > "$STATE/ci-body" <<'PY'
+import json, sys
+runs = []
+for item in sys.argv[1:]:
+    scope, suite, browser = item.split("|")
+    for name in (scope, "deploy-artefacts", "checks", "browser", "tests"):
+        runs.append({"id": len(runs) + 1, "name": name, "status": "completed",
+            "conclusion": browser if name == "browser" else "success",
+            "check_suite": {"id": int(suite) if suite else None}})
+print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+PY
+}
+SHORT="$(git -C "$REMOTE" rev-parse HEAD)"
+ci_refuses() {
+    local label="$1" message="$2"
+    release deploy --ref=main
+    check "$label exits non-zero" test $? -ne 0
+    check "$label says why" grep -qF "refusing $SHORT: $message; nothing was deployed" "$STATE/last.out"
+    check "$label leaves current alone" test "$(active)" = "$ID_B"
+    check "$label leaves no release behind" test "$(count)" = "$BEFORE"
+}
+ci_runs 'scope (pull request)|8|success'
+ci_refuses "only a green pull request run" "only a pull request run exists for this commit; CI must run on the commit itself"
+ci_runs 'scope|7|failure' 'scope (pull request)|8|success'
+ci_refuses "a red run hidden by a newer green pull request run" "CI browser is completed/failure"
+ci_runs 'scope||success'
+ci_refuses "a check-run without a check suite" "CI check-run has no numeric check suite id"
+rm -f "$STATE/ci-body"
+
 touch "$STATE/ci-down"
 release deploy --ref=main
 check "unreadable CI exits non-zero" test $? -ne 0
@@ -314,7 +349,10 @@ check "rollback back stays allowed when CI cannot be read" release rollback "$ID
 check "rollback back restored current" test "$(active)" = "$ID_B"
 rm -f "$STATE/ci-down"
 
-check "--no-backup deploys with pending migrations" release deploy --ref=main --no-backup
+# A green run of the commit itself beside newer red runs of somebody's pull requests.
+ci_runs 'scope|7|success' 'scope (pull request)|8|failure' 'scope (another branch)|9|failure'
+check "--no-backup deploys with pending migrations, whatever newer pull request runs say" release deploy --ref=main --no-backup
+rm -f "$STATE/ci-body"
 check "migrations ran before activation" grep -q "migrate:status" "$STATE/artisan.log"
 check "pending migrations applied" test "$(cat "$STATE/pending")" = 0
 ID_D="$(active)"

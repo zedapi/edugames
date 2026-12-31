@@ -31,28 +31,39 @@ read_api() {
 
 CI_JOBS='deploy-artefacts|checks|proved-base|scope( .*)?|browser(-shard .*)?|tests(-shard .*)?'
 
-# scripts/verify-check-runs.sh reads the newest run of each of the four names, and
 # `browser` and `tests` have no check-run until their shards end, so a second run
 # still under way on a green commit is visible only in its unfinished jobs.
-is_proved() {
-    bash "$HERE/verify-check-runs.sh" "$1" >&2 || return 1
-    read_api "commits/$1/check-runs?per_page=100" | WANT_MAIN="${2:-}" CI_JOBS="$CI_JOBS" python3 -c '
+judge() {
+    read_api "commits/$1/check-runs?per_page=100" | PROOF="$2" CI_JOBS="$CI_JOBS" python3 -c '
 import json, os, re, sys
+def suite(run):
+    return int(run["check_suite"]["id"])
 try:
-    runs = [run for run in json.load(sys.stdin)["check_runs"] if re.fullmatch(os.environ["CI_JOBS"], run["name"])]
+    data = json.load(sys.stdin)
+    runs = data["check_runs"]
+    if data["total_count"] != len(runs):
+        sys.exit(1)
+    head = os.environ["PROOF"] == "head"
+    left_out = {suite(run) for run in runs if "scope (" in run["name"] and not (head and run["name"] == "scope (pull request)")}
+    runs = [run for run in runs if re.fullmatch(os.environ["CI_JOBS"], run["name"]) and suite(run) not in left_out]
+    newest = {run["name"]: run for run in sorted(runs, key=lambda run: int(run["id"]))}
     if any(run["status"] != "completed" for run in runs):
         sys.exit(1)
-    # "scope (another branch)" marks a pull request run that tested this commit merged
-    # into something other than main; anyone may open one, and the newest run counts.
-    if any(run["name"].startswith("scope ") for run in runs):
+    if any(run["conclusion"] not in ("success", "skipped") for run in (runs if head else newest.values())):
         sys.exit(1)
-    if os.environ["WANT_MAIN"]:
-        if any(run["conclusion"] not in ("success", "skipped") for run in runs):
-            sys.exit(1)
+    if any(newest[name]["conclusion"] != "success" for name in ("deploy-artefacts", "checks", "browser", "tests")):
+        sys.exit(1)
 except (KeyError, TypeError, ValueError):
     sys.exit(1)
 '
 }
+
+# A base is proved by runs on the commit itself, as both release gates read them.
+is_proved() { bash "$HERE/verify-check-runs.sh" "$1" >&2 && judge "$1" base; }
+
+# A pull request head is proved by its runs into main; a run into another branch
+# tested another merge. Runs older than the mark have a plain `scope`.
+is_tested_head() { judge "$1" head; }
 
 # Both gates believe the newest check-run, so a cheap second run on a commit that a
 # fuller run found red would turn it green without running what failed.
@@ -130,5 +141,5 @@ git cat-file -e "$head^{commit}" 2>/dev/null \
 # With the parent inside the head, what the pull request run merged was the head itself.
 git merge-base --is-ancestor "$parent" "$head" 2>/dev/null || compared "the pull request head $head did not hold the first parent"
 [ "$(git rev-parse "$head^{tree}")" = "$(git rev-parse "$sha^{tree}")" ] || compared "the pull request head $head has other files"
-is_proved "$head" main || compared "the checks of the pull request head $head are not green"
+is_tested_head "$head" || compared "the checks of the pull request head $head are not green"
 answer "$parent" true "the same files are green on the pull request head $head"

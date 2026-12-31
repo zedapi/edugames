@@ -292,10 +292,11 @@ if [ "$class" = surface ]; then
     done
 fi
 
-# Wording may stay out of a full run only while no key moves and no changed value
-# is asserted anywhere: a key added, removed or renamed is a runtime failure, and
-# a value this repository's tests assert as a literal is a red test, and the
-# suites being skipped are what would have caught either.
+# Wording may stay out of a full run only while no key and no :placeholder moves
+# and no changed value is asserted anywhere: a key or placeholder added, removed or
+# renamed is a runtime failure, and a value this repository's tests assert as a
+# literal is a red test, and the suites being skipped are what would have caught
+# either.
 if [ -n "$locale_files" ]; then
     command -v php >/dev/null 2>&1 || full "no php on PATH to compare locale key sets"
     TMP="$(mktemp -d "${TMPDIR:-/tmp}/ci-scope.XXXXXX")" || full "cannot create a temporary directory"
@@ -339,9 +340,15 @@ $old = [];
 $new = [];
 $flatten($before, "", $old);
 $flatten($after, "", $new);
+$placeholders = function ($text) {
+    preg_match_all("/:[A-Za-z_][A-Za-z0-9_]*/", $text, $found);
+    sort($found[0]);
+    return $found[0];
+};
 foreach ($new as $key => $value) {
     if (! array_key_exists($key, $old)) { echo base64_encode($value), "\n"; continue; }
     if ($old[$key] === $value) { continue; }
+    if ($placeholders($old[$key]) !== $placeholders($value)) { exit(2); }
     echo base64_encode($value), "\n", base64_encode($old[$key]), "\n";
 }
 foreach ($old as $key => $value) {
@@ -358,8 +365,12 @@ foreach ($old as $key => $value) {
         before="$(keys_of "$TMP/before.php")" || full "$path cannot be parsed at $merge_base"
         after="$(keys_of "$TMP/after.php")" || full "$path cannot be parsed at $head"
         [ "$before" = "$after" ] || full "$path changes its translation key set"
-        changed_values_of "$TMP/before.php" "$TMP/after.php" >> "$TMP/values" \
-            || full "$path holds a value this classifier cannot compare"
+        changed_values_of "$TMP/before.php" "$TMP/after.php" >> "$TMP/values"
+        case $? in
+            0) ;;
+            2) full "$path changes a :placeholder of a translation value" ;;
+            *) full "$path holds a value this classifier cannot compare" ;;
+        esac
     done <<EOF
 $locale_files
 EOF

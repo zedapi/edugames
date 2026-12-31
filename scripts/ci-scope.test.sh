@@ -97,6 +97,7 @@ return [
     ],
     'guests' => '$3',
     'whole' => '$4',
+    'seats' => '${5:-:count joy, :name}',
 ];
 PHP
 }
@@ -288,6 +289,17 @@ locale_ru 'Gosti sejchas'
 git add -A && git commit -q -m 'russian locale wording an assertion reads'
 check 'a non-uz locale value an assertion names' full "$(class "$base" HEAD)"
 
+for change in 'dropped|:count orin' 'added|:count orin, :name, :date' 'renamed|:count orin, :nick' 'doubled|:count orin, :name :name'; do
+    reset_to_base
+    locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni' "${change#*|}"
+    git add -A && git commit -q -m 'a placeholder moves'
+    check "a placeholder ${change%%|*}" 'lang/uz/copy.php changes a :placeholder of a translation value' "$(reason "$base" HEAD)"
+done
+reset_to_base
+locale_uz 'Sarlavha' 'Bir' 'Mehmonlar soni' 'Toliq qiymat matni' ':name, 12:30 da :count orin'
+git add -A && git commit -q -m 'the same placeholders in another order'
+check 'the same placeholders in another order' locale "$(class "$base" HEAD)"
+
 reset_to_base
 sed -i "s/'one' => 'Bir'/'one' => 42/" lang/uz/copy.php
 git add -A && git commit -q -m 'locale value that is not a string'
@@ -385,6 +397,12 @@ for path in app/Services/Billing/PlanCatalog.php app/Http/Controllers/Billing/Ch
     app/Services/Organizations/OrganizationService.php app/Http/Controllers/Auth/LoginController.php app/Policies/GameContentSetPolicy.php \
     app/Http/Middleware/SetSecurityHeaders.php app/Providers/AppServiceProvider.php app/Filament/Pages/LiveBroadcast.php \
     app/Services/Games/GameProjectionService.php app/Services/Games/GameContentService.php app/Services/Games/GuestRoundQuota.php \
+    app/Services/Games/TugOfWarRoundService.php app/Services/Games/FreeGameLeaderboardService.php app/Services/Games/GamePlayStatsService.php \
+    app/Http/Controllers/GameHubController.php app/Http/Controllers/MyGamesController.php app/Http/Requests/Games/Concerns/ValidatesGroupingContent.php \
+    app/Http/Controllers/LibraryCoverThumbnailController.php app/Services/Library/LibraryCatalogueService.php \
+    app/Http/Controllers/LessonRatingController.php app/Services/Lessons/LessonRatings.php app/Http/Controllers/Api/V1/BlogReactionController.php \
+    app/Http/Requests/Materials/GenerateTopicRequest.php app/Jobs/RunAiMaterialGeneration.php \
+    app/Services/Materials/CrosswordGeneratorService.php app/Services/Materials/OpenAiResponseService.php \
     app/Services/Live/LiveShow.php app/Services/Chess/ChessService.php app/Services/Games/Projection/ProjectionPolicy.php \
     app/Http/Controllers/GamePlayController.php app/Services/Search/SearchService.php app/Console/Kernel.php \
     routes/web.php config/app.php bootstrap/app.php database/migrations/2027_01_01_000000_x.php composer.json composer.lock package.json \
@@ -403,6 +421,9 @@ check 'one game chooses the specs of its row' "$(row_of true-false)" "$(chosen_o
 check 'one game runs the PHP suite and the browser' 'php:false browser:false analysis:false deploy_cases:true' "$(contract "$base" HEAD)"
 check 'one game needs no second engine' '' "$(field specs_webkit "$base" HEAD)$(field specs_grouping_webkit "$base" HEAD)$(field specs_grouping_firefox "$base" HEAD)"
 check 'the machines hold every chosen spec once' "$(row_of true-false)" "$(field browser_matrix "$base" HEAD | python3 -c 'import json, sys; print(*sorted(s for row in json.load(sys.stdin)["include"] for s in row["specs"].split()))')"
+
+touching app/Services/Home/HomeCardDeal.php
+check 'the code of the home cards runs the specs of the home page' "$(row_of home)" "$(chosen_of "$base" HEAD)"
 
 touching resources/js/grouping/index.js
 check 'the grouping game goes to both second engines' 'chosen grouping-webkit,chosen grouping-firefox' "$(shards "$base" HEAD | tr ',' '\n' | grep grouping | paste -sd, -)"
@@ -556,18 +577,25 @@ cat "$API_FILES/$name"
 STUB
 chmod +x "$bin/curl"
 
+# "#2" starts the check suite, which is the workflow run, of the names after it.
 checks() {
     python3 - "$@" <<'PY'
 import json, sys
-runs = []
-for number, item in enumerate(sys.argv[1:], 1):
+runs, suite = [], 1
+for item in sys.argv[1:]:
+    if item.startswith("#"):
+        suite = int(item[1:])
+        continue
     name, _, state = item.partition("=")
     status, conclusion = ("in_progress", None) if state == "running" else ("completed", state or "success")
-    runs.append({"id": number, "name": name, "status": status, "conclusion": conclusion})
+    runs.append({"id": len(runs) + 1, "name": name, "status": status, "conclusion": conclusion, "check_suite": {"id": suite}})
 print(json.dumps({"total_count": len(runs), "check_runs": runs}))
 PY
 }
+four='deploy-artefacts checks browser tests'
 green() { checks scope deploy-artefacts checks 'browser-shard (1)' browser 'tests-shard (1)' tests "$@"; }
+green_pull() { checks 'scope (pull request)' deploy-artefacts checks 'browser-shard (1)' browser 'tests-shard (1)' tests "$@"; }
+gate() { PATH="$bin:$PATH" GITHUB_TOKEN=stub bash "$tree/scripts/verify-check-runs.sh" "$1" > /dev/null 2>&1; echo $?; }
 
 pull() {
     python3 - "$@" <<'PY'
@@ -606,7 +634,7 @@ settle() {
     api="$API_FILES"
     export API_FILES
     green > "$api/checks-$parent"
-    green > "$api/checks-$head"
+    green_pull > "$api/checks-$head"
     checks proved-base=running > "$api/checks-$merge"
     pull "$merge" "$head" zedapi/edugames main > "$api/pulls"
 }
@@ -633,6 +661,8 @@ pull "$merge" "$head" zedapi/edugames release > "$api/pulls"
 check 'a pull request into another branch' "$compared" "$(proof)"
 pull "$old" "$head" zedapi/edugames main > "$api/pulls"
 check 'a pull request that made another commit' "$compared" "$(proof)"
+pull "$merge" "$head" zedapi/edugames main | sed 's/"merged_at": "[^"]*"/"merged_at": null/' > "$api/pulls"
+check 'a pull request that was not merged' "$compared" "$(proof)"
 printf '[]' > "$api/pulls"
 check 'no pull request at all' "$compared" "$(proof)"
 printf '{"message": "odd"}' > "$api/pulls"
@@ -643,22 +673,48 @@ check 'a pull request without its fields' "$nothing" "$(proof)"
 check 'an API error for the pull request' "$nothing" "$(proof)"
 
 settle
-green tests=failure > "$api/checks-$head"
+# shellcheck disable=SC2086
+{
+green > "$api/checks-$head"
+check 'a head tested before pull request runs had a mark' "base=$parent tested_tree=true" "$(proof)"
+green_pull tests=failure > "$api/checks-$head"
 check 'a red pull request head' "$compared" "$(proof)"
-green tests=failure tests > "$api/checks-$head"
+green_pull tests=failure tests > "$api/checks-$head"
 check 'a head with a red run beside the green one' "$compared" "$(proof)"
-green 'browser-shard (2)=running' > "$api/checks-$head"
+green_pull 'browser-shard (2)=running' > "$api/checks-$head"
 check 'a head with a second run under way' "$compared" "$(proof)"
-checks 'scope (another branch)' deploy-artefacts checks browser tests > "$api/checks-$head"
-check 'a head tested against another branch' "$compared" "$(proof)"
-green 'scope (another branch)' > "$api/checks-$head"
-check 'a head tested against main and another branch' "$compared" "$(proof)"
-green 'scope (another branch)' > "$api/checks-$parent"
-check 'a first parent somebody tested against another branch' "$nothing" "$(proof)"
+green_pull browser=skipped > "$api/checks-$head"
+check 'a head whose browser job was skipped' "$compared" "$(proof)"
+checks 'scope (another branch)' $four > "$api/checks-$head"
+check 'a head tested only against another branch' "$compared" "$(proof)"
+green_pull '#2' 'scope (another branch)' browser=failure > "$api/checks-$head"
+check 'a run into another branch does not count, red or green' "base=$parent tested_tree=true" "$(proof)"
+green_pull '#2' scope $four browser=failure > "$api/checks-$head"
+check 'a head with a red dispatched run' "$compared" "$(proof)"
+
+settle
+green_pull > "$api/checks-$parent"
+check 'a first parent with a pull request run only' "$nothing" "$(proof)"
+check 'the gate refuses a commit with a pull request run only' 1 "$(gate "$parent")"
+checks scope deploy-artefacts checks browser=failure tests '#2' 'scope (pull request)' $four > "$api/checks-$parent"
+check 'a red first parent behind a newer green pull request run' "$nothing" "$(proof)"
+check 'the gate refuses a red commit behind a newer green pull request run' 1 "$(gate "$parent")"
+green '#2' 'scope (pull request)' browser=failure tests=running > "$api/checks-$parent"
+check 'a pull request run says nothing about a proved first parent' "base=$parent tested_tree=true" "$(proof)"
+check 'the gate accepts a green commit with a newer red pull request run' 0 "$(gate "$parent")"
+green 'browser-shard (2)=running' '#2' 'browser-shard (2)' > "$api/checks-$parent"
+check 'a first parent with an older run still under way behind a newer green one' "$nothing" "$(proof)"
+green 'browser-shard (1)=failure' > "$api/checks-$parent"
+check 'a first parent whose newest shard is red' "$nothing" "$(proof)"
+green 'browser-shard (1)=failure' 'browser-shard (1)' > "$api/checks-$parent"
+check 'a first parent whose red shard was run again' "base=$parent tested_tree=true" "$(proof)"
+}
 
 settle
 checks tests=failure tests proved-base=running > "$api/all-$merge"
 check 'a second run of a commit that was red' "$nothing" "$(proof)"
+checks proved-base=running | sed 's/"total_count": 1/"total_count": 2/' > "$api/all-$merge"
+check 'a history of the commit itself that has a second page' "$nothing" "$(proof)"
 : > "$api/all-$merge"
 : > "$api/checks-$merge"
 check 'an unreadable history of the commit itself' "$nothing" "$(proof)"
@@ -696,6 +752,8 @@ check 'the shell text was not run' no "$([ -e pwned ] && echo yes || echo no)"
 check 'a dispatch with an unknown commit' "$nothing" "$(given deadbeefdeadbeefdeadbeefdeadbeefdeadbeef)"
 green tests=failure > "$api/checks-$old"
 check 'a dispatch with a red base' "$nothing" "$(given "$old")"
+green_pull > "$api/checks-$old"
+check 'a dispatch with a base only a pull request run tested' "$nothing" "$(given "$old")"
 
 # --- the scope job --------------------------------------------------------------
 
@@ -779,6 +837,12 @@ check 'a commit with a green full run is left alone' '0 0' "$(night)"
 printf '{"jobs": [{"name": "browser-shard (none)", "conclusion": "success"}]}' > "$api/jobs"
 check 'a commit with a cheap run gets a full one' '0 1' "$(night)"
 check 'the night asks for everything' 1 "$(grep '/dispatches' "$api/calls" | grep -cF -- '-d {"ref":"main"}')"
+printf '{"jobs": [{"name": "browser-shard (18)", "conclusion": "success"}]}' > "$api/jobs"
+for other in 'release push' 'main pull_request'; do
+    read -r branch event <<<"$other"
+    printf '{"workflow_runs": [{"id": 5, "head_branch": "%s", "event": "%s"}]}' "$branch" "$event" > "$api/runs"
+    check "a green full run of $branch by $event does not count" '0 1' "$(night)"
+done
 printf '{"workflow_runs": []}' > "$api/runs"
 check 'a commit without a green run gets a full one' '0 1' "$(night)"
 printf '{"total_count": 71, "check_runs": []}' > "$api/checks-$merge"
@@ -822,6 +886,50 @@ for job, expected in wanted.items():
 for job, body in jobs.items():
     if job != "proved-base" and re.search(r"(checks|pull-requests|statuses): |secrets\.", body):
         faults.append(f"{job} reads more than the code")
+# What starts a suite, what makes a red shard red, and what a run is compared with.
+def step(name, condition, *lines):
+    return "\n".join([f"      - name: {name}", f"        if: {condition}", *lines]) + "\n"
+def aggregate(shards):
+    return f"""    needs: [scope, {shards}]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Require every shard and the scope job to succeed
+        env:
+          SHARDS: ${{{{ needs.{shards}.result }}}}
+          SCOPE: ${{{{ needs.scope.result }}}}
+        run: |
+          [ "$SHARDS" = success ] || {{ echo "{shards} concluded: $SHARDS"; exit 1; }}
+          [ "$SCOPE" = success ] || {{ echo "scope concluded: $SCOPE"; exit 1; }}
+"""
+exact = {
+    "tests-shard": [step("Run tests", "needs.scope.outputs.skip_php != 'true'",
+        "        run: vendor/bin/pest --parallel --shard=${{ matrix.shard }}/3")],
+    "browser-shard": [
+        "      matrix: ${{ fromJSON(needs.scope.outputs.browser_matrix) }}\n",
+        step("Run the chosen browser specs", "needs.scope.outputs.skip_browser != 'true' && matrix.project",
+            "        env:", "          PROJECT: ${{ matrix.project }}", "          SPECS: ${{ matrix.specs }}", "        run: |",
+            '          read -ra specs <<< "$SPECS"', '          bash scripts/ci-browser-specs.sh "$PROJECT" "${specs[@]}"'),
+        step("Run browser tests", "needs.scope.outputs.skip_browser != 'true' && !matrix.project",
+            "        env:", "          SHARD: ${{ matrix.shard }}",
+            '        run: npm run test:browser -- --project=chromium --shard="$SHARD/18"')],
+    "browser": [aggregate("browser-shard")],
+    "tests": [aggregate("tests-shard")],
+    "scope": [
+        "    name: ${{ github.event_name != 'pull_request' && 'scope' || github.base_ref == 'main' && 'scope (pull request)' || 'scope (another branch)' }}\n",
+        "          TESTED_TREE: ${{ needs.proved-base.outputs.tested_tree }}\n",
+        "          BASE: ${{ github.event_name == 'pull_request' && (github.base_ref == 'main' && github.event.pull_request.base.sha || '') || needs.proved-base.outputs.base }}\n"],
+}
+for job, texts in exact.items():
+    for text in texts:
+        # A step or a job must end where its text ends, or a line after it could undo it.
+        ending = "\n" if text.startswith("      - ") or "    steps:" in text else ""
+        if text + ending not in jobs.get(job, "").rstrip() + "\n\n":
+            faults.append(f"{job} no longer holds: {text.strip().splitlines()[0]}")
 print("\n".join(faults))
 PY
 )" || workflow_faults="${workflow_faults:-the workflow check did not run}"
