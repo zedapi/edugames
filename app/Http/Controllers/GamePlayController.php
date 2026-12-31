@@ -803,8 +803,18 @@ class GamePlayController extends Controller
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
         $signedIn = $request->user() !== null;
         $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
+        $questions = $bundle['questions'] ?? [];
 
         return view('pages.games.baraban', [
+            'readable' => [
+                'count' => count($questions),
+                'prompts' => collect($questions)
+                    ->map(fn (array $question): string => trim((string) ($question['prompt'] ?? '')))
+                    ->filter(fn (string $prompt): bool => $prompt !== '')
+                    ->take(5)
+                    ->values()
+                    ->all(),
+            ],
             'seo' => $this->setSeo($contentSet),
             'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_BARABAN),
             'title' => __('baraban.title', ['title' => $contentSet->title]),
