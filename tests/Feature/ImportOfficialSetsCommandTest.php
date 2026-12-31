@@ -3198,6 +3198,40 @@ it('refuses a stale plan before it deletes a group that was given artwork after 
         ->and($refusal)->toContain('changed after the plan was made');
 });
 
+it('refuses a stale plan when one stored identity value of an item changed after planning', function (Closure $change): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir, overrides: ['title' => 'Uy va yovvoyi hayvonlar']));
+
+    $importer = app(OfficialSetImporter::class);
+    $plan = $importer->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    $change($stored);
+
+    expect(fn () => $importer->apply($this->owner, $plan))->toThrow(RuntimeException::class, 'changed after the plan was made')
+        ->and($stored->fresh()->title)->toBe($stored->title);
+})->with([
+    'id' => [function (ContentSet $set): void {
+        $last = $set->items()->reorder('id', 'desc')->firstOrFail();
+        $set->items()->whereKey($last->getKey())->update(['id' => $last->getKey() + 1000]);
+    }],
+    'type' => [function (ContentSet $set): void {
+        $set->items()->where('type', GameContentService::ITEM_GROUPING_ELEMENT)->firstOrFail()
+            ->update(['type' => GameContentService::ITEM_OPEN]);
+    }],
+    'group key' => [function (ContentSet $set): void {
+        $group = $set->items()->where('type', GameContentService::ITEM_GROUPING_GROUP)->firstOrFail();
+        $group->update(['answer_payload' => [...$group->answer_payload, 'key' => 'sea']]);
+    }],
+    'group picture' => [function (ContentSet $set): void {
+        $group = $set->items()->where('type', GameContentService::ITEM_GROUPING_GROUP)->firstOrFail();
+        $group->update(['answer_payload' => [...$group->answer_payload, 'picture' => 'paw']]);
+    }],
+]);
+
 it('asks a description only of a picture the stored grouping set does not already hold', function (string $source, array $firstImportErrors): void {
     Storage::fake('local');
     $plan = fn (): array => app(OfficialSetImporter::class)->plan($this->setsDir.'/'.$source.'.json', $this->owner);
