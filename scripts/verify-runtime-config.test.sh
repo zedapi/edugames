@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cases for the Redis section of scripts/verify-runtime-config.sh. The checkout is a
+# Cases for scripts/verify-runtime-config.sh. The checkout is a
 # fixture and php and redis-cli are stubs on PATH, so no case reaches a server.
 set -u
 
@@ -26,6 +26,8 @@ cp "$REPO/deploy/php/opcache.ini" "$ROOT/deploy/php/"
 cp "$REPO/deploy/redis/edugames.conf" "$ROOT/deploy/redis/"
 touch "$WORK/conf.d/10-opcache.ini"
 printf 'pm.max_children = 10\npm.max_requests = 500\nrequest_terminate_timeout = 60s\npm.status_path = /status\n' > "$WORK/pool.d/www.conf"
+printf '[global]\nprocess_control_timeout = 3s\n' > "$WORK/php-fpm.conf"
+POOL_DIR="$WORK/pool.d"
 
 cat > "$STUBS/php" <<'STUB'
 #!/usr/bin/env bash
@@ -71,7 +73,7 @@ zones() { printf 'driver=mysql\nzone.session=%s\nzone.server=%s\nzone.system=%s\
 zones SYSTEM SYSTEM +05 18000,18000 18000,18000
 run() {
     rm -f "$STATE"/*.log
-    PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$WORK/pool.d" PATH="$STUBS:$PATH" \
+    PHP_FPM_CONF_DIR="$WORK/conf.d" PHP_FPM_POOL_DIR="$POOL_DIR" PATH="$STUBS:$PATH" \
         sh "$ROOT/scripts/verify-runtime-config.sh" "$@" > "$WORK/out" 2>&1
 }
 says() { grep -qF -- "$1" "$WORK/out"; }
@@ -122,6 +124,40 @@ check "protected mode off: it is reported" says "FAIL  protected-mode = no"
 echo yes > "$STATE/protected-mode"
 check "the committed Redis file binds loopback only" test "$(sed -n 's/^bind //p' "$REPO/deploy/redis/edugames.conf")" = 127.0.0.1
 check "the committed Redis file keeps protected mode on" test "$(sed -n 's/^protected-mode //p' "$REPO/deploy/redis/edugames.conf")" = yes
+
+check "Debian layout, php-fpm.conf above pool.d: exit 0" run
+check "Debian layout, php-fpm.conf above pool.d: it is reported" says "ok    process_control_timeout = 3s"
+printf '[global]\nprocess_control_timeout = 0\n' > "$WORK/php-fpm.conf"
+run
+check "Debian layout, reload timeout off: exit 1" test $? -eq 1
+check "Debian layout, reload timeout off: the value is named" says "FAIL  process_control_timeout = 0, expected 3s"
+rm -f "$WORK/php-fpm.conf"
+run
+check "no php-fpm.conf: exit 1" test $? -eq 1
+check "no php-fpm.conf: it is reported" says "FAIL  process_control_timeout is not set in $WORK/php-fpm.conf"
+printf '[global]\nprocess_control_timeout = 3s\n' > "$WORK/php-fpm.conf"
+
+POOL_DIR="$WORK/etc"
+mkdir -p "$POOL_DIR"
+shared_conf() { { printf '[global]\n%s\n[www]\n' "$1"; cat "$WORK/pool.d/www.conf"; } > "$POOL_DIR/php-fpm.conf"; }
+for line in "process_control_timeout = 3s" "process_control_timeout=3" "process_control_timeout = 3s ; reload"; do
+    shared_conf "$line"
+    check "one shared php-fpm.conf, '$line': exit 0" run
+    check "one shared php-fpm.conf, '$line': it is reported" says "ok    process_control_timeout = 3"
+done
+for line in "" ";process_control_timeout = 3s"; do
+    shared_conf "$line"
+    run
+    check "one shared php-fpm.conf, '$line': exit 1" test $? -eq 1
+    check "one shared php-fpm.conf, '$line': it is reported" says "FAIL  process_control_timeout is not set in $WORK/etc/php-fpm.conf"
+done
+for value in 0 30s 3m; do
+    shared_conf "process_control_timeout = $value"
+    run
+    check "one shared php-fpm.conf, reload timeout $value: exit 1" test $? -eq 1
+    check "one shared php-fpm.conf, reload timeout $value: the value is named" says "FAIL  process_control_timeout = $value, expected 3s"
+done
+POOL_DIR="$WORK/pool.d"
 
 check "one time zone everywhere: exit 0" run
 check "one time zone everywhere: all four are reported" says "session SYSTEM, server SYSTEM, system +05, application Asia/Tashkent"
