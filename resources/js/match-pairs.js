@@ -354,13 +354,25 @@ class MatchPairsGame {
     }
 
     sideKey(entry) {
-        return `${entry?.type ?? 'text'}\u0000${String(entry?.value ?? '').trim().toLowerCase()}`;
+        return `${entry?.type ?? 'text'}\u0000${String(entry?.value ?? '').trim()}`;
     }
 
-    pairCombinations() {
-        this.combinations ??= new Set(this.pairs.map((pair) => `${this.sideKey(pair.left)}\u0001${this.sideKey(pair.right)}`));
+    relationKey(left, right) {
+        return `${this.sideKey(left)}\u0001${this.sideKey(right)}`;
+    }
 
-        return this.combinations;
+    remainingRelations() {
+        this.relations ??= this.pairs.reduce((counts, pair) => {
+            const key = this.relationKey(pair.left, pair.right);
+
+            return counts.set(key, (counts.get(key) ?? 0) + 1);
+        }, new Map());
+
+        return this.relations;
+    }
+
+    cardsRelationKey(first, second) {
+        return first.side === 'left' ? this.relationKey(first, second) : this.relationKey(second, first);
     }
 
     isEquivalentPair(first, second) {
@@ -368,9 +380,13 @@ class MatchPairsGame {
             return false;
         }
 
-        const [left, right] = first.side === 'left' ? [first, second] : [second, first];
+        return (this.remainingRelations().get(this.cardsRelationKey(first, second)) ?? 0) > 0;
+    }
 
-        return this.pairCombinations().has(`${this.sideKey(left)}\u0001${this.sideKey(right)}`);
+    consumeRelation(first, second) {
+        const key = this.cardsRelationKey(first, second);
+
+        this.remainingRelations().set(key, this.remainingRelations().get(key) - 1);
     }
 
     buildDeck() {
@@ -677,6 +693,7 @@ class MatchPairsGame {
                     return;
                 }
 
+                this.consumeRelation(first, second);
                 first.matched = true;
                 second.matched = true;
                 first.element?.classList.add('is-matched');
@@ -764,6 +781,7 @@ class MatchPairsGame {
         this.elapsedSeconds = 0;
         this.moves = 0;
         this.matchedPairs = 0;
+        this.relations = null;
         this.openCards = [];
         this.lastCard = null;
         this.completed = false;
