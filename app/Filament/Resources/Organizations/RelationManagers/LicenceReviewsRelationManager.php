@@ -14,6 +14,7 @@ use App\Services\Organizations\SeatCapacityService;
 use App\Support\AdminIcon;
 use App\Support\Money;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -21,6 +22,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Throwable;
 
@@ -164,7 +166,15 @@ class LicenceReviewsRelationManager extends RelationManager
         return Action::make($name)
             ->requiresConfirmation()
             ->authorize(fn (): bool => $this->canDecide())
-            ->action(function (OrganizationLicenceEntry $record) use ($apply): void {
+            ->schema(fn (OrganizationLicenceEntry $record): array => $apply && app(OrganizationLicenceService::class)->overlapsGrant($record)
+                ? [
+                    Checkbox::make('separate_from_grant')
+                        ->label(__('admin.organizations.review_separate_from_grant'))
+                        ->helperText(__('admin.organizations.review_grant_overlap'))
+                        ->accepted(),
+                ]
+                : [])
+            ->action(function (OrganizationLicenceEntry $record, array $data) use ($apply): void {
                 $admin = Auth::user();
 
                 if (! $admin instanceof User) {
@@ -172,7 +182,15 @@ class LicenceReviewsRelationManager extends RelationManager
                 }
 
                 try {
-                    $decided = app(OrganizationLicenceService::class)->decide($record, $admin, $apply);
+                    $decided = app(OrganizationLicenceService::class)->decide($record, $admin, $apply, (bool) ($data['separate_from_grant'] ?? false));
+                } catch (ValidationException $exception) {
+                    Notification::make()
+                        ->danger()
+                        ->title(__('admin.organizations.review_not_applied'))
+                        ->body($exception->getMessage())
+                        ->send();
+
+                    return;
                 } catch (SeatConflictException $exception) {
                     Notification::make()
                         ->danger()

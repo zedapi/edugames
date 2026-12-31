@@ -1352,9 +1352,9 @@ class OrganizationLicenceService
      *
      * @throws SeatConflictException
      */
-    public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply): bool
+    public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply, bool $separateFromGrant = false): bool
     {
-        return DB::transaction(function () use ($entry, $admin, $apply): bool {
+        return DB::transaction(function () use ($entry, $admin, $apply, $separateFromGrant): bool {
             $payment = $entry->payment_id === null
                 ? null
                 : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
@@ -1396,7 +1396,28 @@ class OrganizationLicenceService
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             } else {
+                $besideGrant = $first->kind === OrganizationLicenceEntry::KIND_PERIOD && $this->grantedSince($licence, $payment);
+
+                if ($besideGrant && ! $separateFromGrant) {
+                    throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grant_overlap')]);
+                }
+
                 $this->applyHeld($licence, $waiting, $adminId);
+
+                if ($besideGrant) {
+                    $this->adminAudit->record(
+                        $admin,
+                        $payment?->user,
+                        'payment.applied_beside_grant',
+                        __('admin.audit.summaries.payment_applied_beside_grant'),
+                        after: [
+                            'licence_id' => (int) $licence->getKey(),
+                            'licence_entry_id' => (int) $first->getKey(),
+                            'payment_id' => $payment?->displayReference(),
+                            'payment_amount_minor' => (int) $payment?->amount_minor,
+                        ],
+                    );
+                }
             }
 
             $this->audit->record($licence->organization_id, $apply ? 'licence.payment_applied' : 'licence.payment_returned', $adminId, null, [
@@ -1432,6 +1453,29 @@ class OrganizationLicenceService
 
             return true;
         }, 3);
+    }
+
+    /**
+     * A period our staff gave after this money came may be what made up for it, and no
+     * column says so: a person has to tell before the money gives a period of its own.
+     */
+    public function overlapsGrant(OrganizationLicenceEntry $entry): bool
+    {
+        return $entry->status === OrganizationLicenceEntry::STATUS_DEFERRED
+            && $entry->kind === OrganizationLicenceEntry::KIND_PERIOD
+            && $entry->licence !== null
+            && $this->grantedSince($entry->licence, $entry->payment);
+    }
+
+    private function grantedSince(OrganizationSubscription $licence, ?Payment $payment): bool
+    {
+        $paidAt = $payment?->paid_at;
+
+        return $this->ledger->applied($licence)->contains(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
+            && $given->granted_by_admin_id !== null
+            && $given->payment_id === null
+            && $given->organization_invoice_id === null
+            && ($paidAt === null || $given->applied_at === null || $given->applied_at->greaterThan($paidAt)));
     }
 
     /**
