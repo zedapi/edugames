@@ -2835,6 +2835,56 @@ it('leaves the background a grouping set was given alone when the set is importe
         ->and($set->fresh()->title)->toBe('Uy va yovvoyi hayvonlar');
 });
 
+it('keeps the background the builder chose after the import of a grouping set was planned', function (?string $planned, string $chosen): void {
+    Storage::fake('local');
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir));
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+
+    if ($planned !== null) {
+        $set->forceFill(['config' => [...(array) $set->config, 'ground' => $planned]])->save();
+    }
+
+    writeOfficialSet($this->setsDir, groupingSet($this->setsDir, overrides: ['title' => 'Uy va yovvoyi hayvonlar']));
+    $importer = app(OfficialSetImporter::class);
+    $plan = $importer->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    $editor = app(GameContentService::class)->groupingEditorData($set->fresh(), 'uz');
+
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, [
+        'game_key' => 'grouping',
+        'title' => $set->title,
+        'description' => $set->description,
+        'language' => $set->language,
+        'grade_ids' => $set->selectedGradeIds(),
+        'subject_id' => (string) $set->subject_id,
+        'visibility' => 'public',
+        'ground' => $chosen,
+        'groups' => array_map(fn (array $group): array => ['id' => $group['id'], 'key' => $group['key'], 'name' => $group['name'], 'color' => $group['color']], $editor['groups']),
+        'questions' => array_map(fn (array $element): array => [
+            'id' => $element['id'],
+            'group_key' => $element['group_key'],
+            'type' => $element['type'],
+            'text' => $element['text'],
+            'existing_media_uuid' => $element['existing_media_uuid'],
+        ], $editor['elements']),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $expected = $chosen === '' ? null : $chosen;
+    expect(data_get($set->fresh()->config, 'ground'))->toBe($expected);
+
+    $importer->apply($this->owner, $plan);
+
+    expect(data_get($set->fresh()->config, 'ground'))->toBe($expected)
+        ->and($set->fresh()->title)->toBe('Uy va yovvoyi hayvonlar')
+        ->and(data_get($set->fresh()->config, OfficialSetImporter::HASH_KEY))->toBe($plan['hash']);
+})->with([
+    'chosen' => [null, 'ocean'],
+    'changed' => ['forest', 'ocean'],
+    'removed' => ['forest', ''],
+]);
+
 it('refuses a grouping set that carries one drawing under two names', function (): void {
     $set = groupingSet($this->setsDir);
     copy($this->setsDir.'/pictures/cat.webp', $this->setsDir.'/pictures/mushuk.webp');
