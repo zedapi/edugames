@@ -233,6 +233,57 @@ it('lists a book in a language without an interface under the site default', fun
         ->assertSee('<link rel="canonical" href="'.$canonical.'">', false);
 });
 
+it('lists the catalogue in the sitemap once for each language that holds its own books', function (): void {
+    config()->set('edugames.seo.index', true);
+    $dates = [
+        'ozbekcha-eski' => ['uz', '2026-11-10 02:30:00', true],
+        'ozbekcha-yangi' => ['uz', '2026-11-20 02:30:00', true],
+        'ruscha' => ['ru', '2026-11-25 02:30:00', true],
+        'inglizcha-yashirin' => ['en', '2026-11-28 02:30:00', false],
+        'ozbekcha-yashirin' => ['uz', '2026-11-29 02:30:00', false],
+        'qozoqcha' => ['kk', '2026-11-30 02:30:00', true],
+    ];
+
+    foreach ($dates as $slug => [$language, $updatedAt, $active]) {
+        $book = catalogueBook(['active_slug' => $slug, 'language' => $language, 'is_active' => $active]);
+        LibraryBook::query()->whereKey($book->getKey())->toBase()->update(['updated_at' => $updatedAt]);
+    }
+
+    $xml = $this->get('/sitemap.xml', ['Accept-Language' => 'de'])->assertOk()->getContent();
+    preg_match_all('#<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>#', $xml, $matches);
+    $lastmod = array_combine($matches[1], $matches[2]);
+    preg_match_all('#<loc>([^<]+/library)</loc>#', $xml, $listed);
+
+    expect($listed[1])->toBe(['http://localhost/uz/library', 'http://localhost/ru/library'])
+        ->and($lastmod['http://localhost/uz/library'])->toBe('2026-11-20T02:30:00+05:00')
+        ->and($lastmod['http://localhost/uz/library'])->toBe($lastmod['http://localhost/uz/library/ozbekcha-yangi'])
+        ->and($lastmod['http://localhost/ru/library'])->toBe($lastmod['http://localhost/ru/library/ruscha']);
+
+    foreach ($listed[1] as $address) {
+        $this->get($address)
+            ->assertOk()
+            ->assertSee('<link rel="canonical" href="'.$address.'">', false)
+            ->assertSee('<meta name="robots" content="index, follow', false);
+    }
+
+    $this->get('/en/library')->assertOk();
+});
+
+it('takes the catalogue out of the sitemap when it has nothing to list', function (Closure $empty): void {
+    $book = catalogueBook();
+
+    $this->get('/sitemap.xml')->assertOk()->assertSee('<loc>http://localhost/uz/library</loc>', false);
+
+    $empty($book);
+    Cache::flush();
+
+    $this->get('/sitemap.xml')->assertOk()->assertDontSee('/library</loc>', false);
+})->with([
+    'no book' => [fn (LibraryBook $book) => $book->delete()],
+    'no published book' => [fn (LibraryBook $book) => $book->update(['is_active' => false])],
+    'library switched off' => [fn () => config()->set('edugames.library.enabled', false)],
+]);
+
 it('narrows the catalogue by grade, type and title', function (): void {
     $subject = EducationSubject::query()->firstOrCreate(
         ['slug' => 'adabiyot'],

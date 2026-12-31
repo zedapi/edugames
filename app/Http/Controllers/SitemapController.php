@@ -15,6 +15,7 @@ use App\Services\Lessons\LessonCatalog;
 use App\Services\Maths\MathsContent;
 use App\Support\BannedAccounts;
 use App\Support\BlogSupport;
+use App\Support\ContentLanguages;
 use App\Support\ContentSetRobots;
 use App\Support\DatabaseReadiness;
 use App\Support\LibrarySupport;
@@ -200,6 +201,24 @@ class SitemapController extends Controller
                 ->each(function (LibraryBook $book) use ($writeUrl): void {
                     $writeUrl('/library/'.$book->active_slug, Localization::contentLocaleFor($book->language), $book->updated_at);
                 });
+
+            $newestBooks = LibraryBook::query()
+                ->published()
+                ->selectRaw('language, MAX(updated_at) as newest_updated_at')
+                ->groupBy('language')
+                ->pluck('newest_updated_at', 'language');
+
+            foreach (Localization::enabledLocales() as $locale) {
+                $language = Localization::normalize($locale);
+
+                if (! ContentLanguages::isSupported($language) || ! $newestBooks->has($language)) {
+                    continue;
+                }
+
+                $newestBook = $newestBooks->get($language);
+
+                $writeUrl('/library', $locale, $newestBook ? CarbonImmutable::parse($newestBook) : null);
+            }
         }
 
         if (DatabaseReadiness::table('video_lessons', 'video_lessons')) {
