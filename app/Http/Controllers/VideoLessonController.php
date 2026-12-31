@@ -33,7 +33,7 @@ class VideoLessonController extends Controller
             'title' => __('videos.title'),
             'seo' => $lessons->total() === 0
                 ? ['page' => $lessons, 'robots' => 'noindex, follow']
-                : ['page' => $lessons],
+                : ['page' => $lessons, 'alternates' => $lessons->currentPage() === 1],
             'lessons' => $lessons,
         ]);
     }

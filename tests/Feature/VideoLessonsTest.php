@@ -46,6 +46,37 @@ it('plays videos inline on the lessons list instead of linking the card to the s
         ->assertDontSee('href="/uz/videos/arqon-tortish"', false);
 });
 
+it('names no other language from the second page of the lessons list on', function () {
+    $author = User::factory()->create();
+
+    foreach (range(1, 13) as $number) {
+        VideoLesson::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'creator_id' => $author->getKey(),
+            'locale' => 'uz',
+            'title' => 'Dars '.$number,
+            'slug' => 'dars-'.$number,
+            'description' => null,
+            'youtube_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            'youtube_id' => 'dQw4w9WgXcQ',
+            'sort_order' => $number,
+            'is_published' => true,
+            'published_at' => now()->subMinute(),
+        ]);
+    }
+
+    $this->get('/uz/videos')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/videos">', false)
+        ->assertSee('hreflang="ru" href="http://localhost/ru/videos"', false)
+        ->assertSee('hreflang="x-default" href="http://localhost/uz/videos"', false);
+
+    $this->get('/uz/videos?page=2')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/videos?page=2">', false)
+        ->assertDontSee('hreflang=', false);
+});
+
 it('fetches safe YouTube oEmbed metadata without storing provider html', function () {
     Http::fake([
         'https://www.youtube.com/oembed*' => Http::response([
