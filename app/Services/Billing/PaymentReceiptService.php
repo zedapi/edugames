@@ -34,6 +34,10 @@ class PaymentReceiptService
 
     public function generate(Payment $payment, ?string $locale = null): PaymentReceipt
     {
+        if ($payment->isEnteredByHand()) {
+            throw new RuntimeException('payment_receipt_entered_by_hand');
+        }
+
         $payment->loadMissing(['user.activeSubscription', 'plan', 'provider', 'intent', 'subscription', 'organizationSubscription', 'licenceEntries']);
         $user = $payment->user;
         $locale = $locale ?: ($user?->locale ?: app()->getLocale());
