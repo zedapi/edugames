@@ -182,6 +182,32 @@ it('indexes only the first page of a list that repeats the whole catalogue', fun
     $this->get('/ru/library?page=2')->assertOk()->assertDontSee($noindex, false);
 });
 
+it('names a canonical that agrees with the page it is printed on', function (string $url, string $canonical, bool $noindex): void {
+    config()->set(['edugames.library.per_page' => 1, 'edugames.seo.index' => true]);
+    catalogueBook(['title' => 'Birinchi', 'language' => 'ru']);
+    catalogueBook(['title' => 'Ikkinchi', 'language' => 'ru']);
+    catalogueBook(['title' => 'Uchinchi', 'language' => 'uz']);
+    catalogueBook(['title' => "To'rtinchi", 'language' => 'uz']);
+    $robots = '<meta name="robots" content="noindex, follow">';
+    $assertRobots = $noindex ? 'assertSee' : 'assertDontSee';
+
+    $this->get($url)
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost'.$canonical.'">', false)
+        ->{$assertRobots}($robots, false);
+
+    $this->get($canonical)->assertOk()->{$assertRobots}($robots, false);
+})->with([
+    'en second page' => ['/en/library?page=2', '/en/library?page=2', true],
+    'en all second page' => ['/en/library?lang=all&page=2', '/en/library?page=2', true],
+    'en unknown language second page' => ['/en/library?lang=zz&page=2', '/en/library?page=2', true],
+    'en other language second page' => ['/en/library?lang=ru&page=2', '/en/library', false],
+    'uz second page' => ['/uz/library?page=2', '/uz/library?page=2', false],
+    'uz own language second page' => ['/uz/library?lang=uz&page=2', '/uz/library?page=2', false],
+    'uz all third page' => ['/uz/library?lang=all&page=3', '/uz/library', false],
+    'uz other language second page' => ['/uz/library?lang=ru&page=2', '/uz/library', false],
+]);
+
 it('gives a book one address for search engines whatever the reader language', function (string $locale): void {
     catalogueBook(['title' => 'Ruscha kitob', 'active_slug' => 'ruscha-kitob', 'language' => 'ru']);
 
