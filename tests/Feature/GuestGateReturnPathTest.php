@@ -103,7 +103,7 @@ it('keeps the gate as the one owner of the return path when the sign-in page als
     Illuminate\Support\Facades\Auth::logout();
 
     // The unpublished-set page is this surface's other writer of the return path.
-    $this->get('/uz/games/tug-of-war/'.$set->uuid)->assertStatus(403);
+    $this->get('/uz/games/tug-of-war/'.$set->uuid)->assertNotFound();
 
     expect(session('url.intended'))->toContain($set->uuid);
 

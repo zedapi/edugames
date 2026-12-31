@@ -114,7 +114,7 @@ it('lets a guest open a public native jeopardy or tickets set and refuses a priv
     auth()->logout();
 
     $this->get('/uz/games/'.$slug.'/'.$public->uuid)->assertOk();
-    $this->get('/uz/games/'.$slug.'/'.$private->uuid)->assertForbidden();
+    $this->get('/uz/games/'.$slug.'/'.$private->uuid)->assertNotFound();
 })->with([
     ['jeopardy', GameContentService::GAME_JEOPARDY],
     ['tickets', GameContentService::GAME_TICKETS],
@@ -186,7 +186,7 @@ it('never hands a hub a subject without a grade', function (string $slug): void 
         ->not->toContain('waitingSubject');
 })->with(array_keys(STANDARD_HUBS));
 
-it('keeps the tab and filters on hub page links without carrying the sibling page', function (): void {
+it('keeps the filters on hub page links without the public tab or the sibling page', function (): void {
     config(['games.hub_per_page' => 1]);
     publicHubSet(GameContentService::GAME_TICKETS);
     publicHubSet(GameContentService::GAME_TICKETS);
@@ -194,7 +194,7 @@ it('keeps the tab and filters on hub page links without carrying the sibling pag
     $response = $this->get('/uz/games/tickets?language=uz&me_page=4&utm=x')->assertOk();
     $next = urldecode((string) $response->viewData('publicSets')->url(2));
 
-    expect($next)->toContain('tab=public')
+    expect($next)->not->toContain('tab=')
         ->toContain('language=uz')
         ->toContain('public_page=2')
         ->not->toContain('me_page')
@@ -323,3 +323,26 @@ it('offers a guest only the public tab, even from a my-sets link', function (): 
     expect($html)->not->toContain('id="hub-panel-tab-me"')
         ->and(Str::before(Str::after($html, 'tabs: '), ','))->not->toContain('me');
 });
+
+it('names the page in the title of a later hub page and leaves page one alone', function (string $locale): void {
+    config(['games.hub_per_page' => 1]);
+    publicHubSet(GameContentService::GAME_TUG_OF_WAR);
+    publicHubSet(GameContentService::GAME_TUG_OF_WAR);
+    auth()->logout();
+
+    $titles = function (string $path) use ($locale): array {
+        $html = (string) $this->get('/'.$locale.$path)->assertOk()->getContent();
+        preg_match('/<title>([^<]*)<\/title>/', $html, $title);
+        preg_match('/<meta property="og:title" content="([^"]*)">/', $html, $og);
+        preg_match('/<meta name="twitter:title" content="([^"]*)">/', $html, $twitter);
+
+        return array_map(fn (string $value): string => html_entity_decode($value, ENT_QUOTES), [$title[1], $og[1], $twitter[1]]);
+    };
+
+    $first = (string) trans('seo.pages.games_tug-of-war_hub.title', [], $locale);
+    $second = Str::beforeLast($first, ' - EduGames.uz').' — '.trans('pagination.page', ['page' => 2], $locale).' - EduGames.uz';
+
+    expect($first)->toEndWith(' - EduGames.uz')
+        ->and($titles('/games/tug-of-war'))->toBe([$first, $first, $first])
+        ->and($titles('/games/tug-of-war?public_page=2'))->toBe([$second, $second, $second]);
+})->with(['uz', 'ru', 'en', 'de', 'es']);

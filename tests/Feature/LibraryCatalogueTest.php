@@ -114,6 +114,99 @@ it('defaults the catalogue to the request language and widens it on request', fu
     $this->get('/uz/library?lang=all')->assertOk()->assertSee('Ozbekcha kitob')->assertSee('Ruscha kitob');
 });
 
+it('opens on every language until the request language holds a published book', function (): void {
+    config()->set('edugames.seo.index', true);
+    catalogueBook(['title' => 'Ruscha kitob', 'language' => 'ru']);
+    catalogueBook(['title' => 'Yashirin kitob', 'language' => 'en', 'is_active' => false]);
+
+    $this->get('/en/library')
+        ->assertOk()
+        ->assertSee('Ruscha kitob')
+        ->assertDontSee('<meta name="robots" content="noindex', false);
+
+    $this->get('/en/library?lang=en')
+        ->assertOk()
+        ->assertDontSee('Ruscha kitob')
+        ->assertSee(__('library.empty.title', [], 'en'))
+        ->assertSee('<link rel="canonical" href="http://localhost/en/library">', false)
+        ->assertDontSee('<meta name="robots" content="noindex', false);
+
+    catalogueBook(['title' => 'Inglizcha kitob', 'language' => 'en']);
+
+    $this->get('/en/library')->assertOk()->assertSee('Inglizcha kitob')->assertDontSee('Ruscha kitob');
+});
+
+it('names the language of each book only in a list that mixes languages', function (): void {
+    catalogueBook(['title' => 'Ruscha kitob', 'language' => 'ru']);
+    $chip = '<span class="library-chip" lang="ru">';
+
+    $this->get('/en/library')->assertOk()->assertSee('Ruscha kitob')->assertSee($chip, false);
+    $this->get('/ru/library')->assertOk()->assertSee('Ruscha kitob')->assertDontSee($chip, false);
+});
+
+it('answers an empty catalogue with a page that stays out of the index', function (): void {
+    config()->set('edugames.seo.index', true);
+
+    $this->get('/en/library')
+        ->assertOk()
+        ->assertSee(__('library.empty.catalogue_title', [], 'en'))
+        ->assertSee('<meta name="robots" content="noindex, follow">', false);
+});
+
+it('names no other language from the second catalogue page on', function (): void {
+    config()->set('edugames.library.per_page', 1);
+    catalogueBook(['title' => 'Birinchi']);
+    catalogueBook(['title' => 'Ikkinchi']);
+
+    $this->get('/uz/library')
+        ->assertOk()
+        ->assertSee('hreflang="ru" href="http://localhost/ru/library"', false)
+        ->assertSee('hreflang="x-default" href="http://localhost/uz/library"', false);
+
+    $this->get('/uz/library?page=2')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/library?page=2">', false)
+        ->assertDontSee('hreflang=', false);
+
+    $this->get('/uz/library?page=9')->assertRedirect('http://localhost/uz/library?page=2');
+});
+
+it('indexes only the first page of a list that repeats the whole catalogue', function (): void {
+    config()->set(['edugames.library.per_page' => 1, 'edugames.seo.index' => true]);
+    catalogueBook(['title' => 'Birinchi', 'language' => 'ru']);
+    catalogueBook(['title' => 'Ikkinchi', 'language' => 'ru']);
+    $noindex = '<meta name="robots" content="noindex, follow">';
+
+    $this->get('/en/library')->assertOk()->assertDontSee($noindex, false);
+    $this->get('/en/library?page=2')->assertOk()->assertSee($noindex, false);
+    $this->get('/ru/library?page=2')->assertOk()->assertDontSee($noindex, false);
+});
+
+it('gives a book one address for search engines whatever the reader language', function (string $locale): void {
+    catalogueBook(['title' => 'Ruscha kitob', 'active_slug' => 'ruscha-kitob', 'language' => 'ru']);
+
+    $this->get('/'.$locale.'/library/ruscha-kitob')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/ru/library/ruscha-kitob">', false)
+        ->assertSee('<meta property="og:url" content="http://localhost/ru/library/ruscha-kitob">', false)
+        ->assertDontSee('hreflang=', false);
+})->with(['en', 'ru']);
+
+it('lists a book in a language without an interface under the site default', function (): void {
+    catalogueBook(['title' => 'Qozoqcha kitob', 'active_slug' => 'qozoqcha-kitob', 'language' => 'kk']);
+
+    $canonical = 'http://localhost/uz/library/qozoqcha-kitob';
+
+    $this->get('/sitemap.xml', ['Accept-Language' => 'ru'])
+        ->assertOk()
+        ->assertSee('<loc>'.$canonical.'</loc>', false)
+        ->assertDontSee('/ru/library/qozoqcha-kitob', false);
+
+    $this->get('/ru/library/qozoqcha-kitob')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="'.$canonical.'">', false);
+});
+
 it('narrows the catalogue by grade, type and title', function (): void {
     $subject = EducationSubject::query()->firstOrCreate(
         ['slug' => 'adabiyot'],
@@ -425,7 +518,7 @@ it('tells a visitor the catalogue is unstocked rather than blaming the filters',
 it('keeps the filter wording when a book exists but the language filter hides it', function (): void {
     catalogueBook(['language' => 'ru', 'title' => 'Ruscha kitob']);
 
-    $body = $this->get('/uz/library')
+    $body = $this->get('/uz/library?lang=uz')
         ->assertOk()
         ->assertSee(__('library.empty.title', [], 'uz'))
         ->assertDontSee(__('library.empty.catalogue_title', [], 'uz'))
@@ -437,7 +530,7 @@ it('keeps the filter wording when a book exists but the language filter hides it
     catalogueBook(['language' => 'uz', 'title' => 'Ozbekcha kitob']);
     Cache::flush();
 
-    $this->get('/ru/library')
+    $this->get('/ru/library?lang=ru')
         ->assertOk()
         ->assertSee(__('library.empty.title', [], 'ru'))
         ->assertDontSee(__('library.empty.catalogue_title', [], 'ru'))

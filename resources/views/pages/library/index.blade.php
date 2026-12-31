@@ -198,7 +198,7 @@
                 <div class="dashboard-surface-body">
                     <div class="library-grid">
                         @foreach ($cards as $card)
-                            @include('pages.library.partials.book-card', ['card' => $card])
+                            @include('pages.library.partials.book-card', ['card' => $card, 'showLanguage' => $filters['language'] === 'all'])
                         @endforeach
                     </div>
                 </div>

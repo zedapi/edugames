@@ -17,6 +17,9 @@
 
     $meta = isset($seo) && is_array($seo) ? $seo : [];
     $siteName = __('seo.site_name');
+    $isErrorPage = ($meta['error_page'] ?? false) === true
+        || (($exception ?? null) instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+            && $exception->getStatusCode() >= 400);
 
     $pageTitle = isset($title) && is_string($title) ? trim($title) : '';
     $suffixedTitle = $pageTitle !== ''
@@ -26,7 +29,9 @@
     $metaTitle = $meta['title'] ?? ($pageSeo['title'] ?? null) ?? $suffixedTitle ?? ($defaultSeo['title'] ?? null) ?? $siteName;
     $description = $meta['description'] ?? ($pageSeo['description'] ?? null) ?? ($defaultSeo['description'] ?? null) ?? __('seo.default_description');
     $keywords = $meta['keywords'] ?? ($pageSeo['keywords'] ?? null);
-    $canonicalBase = \App\Support\Localization::configuredAbsoluteUrl((string) ($meta['canonical'] ?? \App\Support\Localization::contentSetCanonicalUrl() ?? url()->current()));
+    $canonicalBase = \App\Support\Localization::configuredAbsoluteUrl($isErrorPage
+        ? url()->current()
+        : (string) ($meta['canonical'] ?? \App\Support\Localization::contentSetCanonicalUrl() ?? url()->current()));
     $canonical = $canonicalBase;
     // From the declared paginator, never the query string, or any integer mints a duplicate.
     $pageQuery = '';
@@ -40,17 +45,24 @@
 
     if ($pageQuery !== '') {
         $canonical .= (str_contains($canonical, '?') ? '&' : '?').$pageQuery;
+
+        $pageLabel = ' — '.__('pagination.page', ['page' => $paginator->currentPage()]);
+        $siteSuffix = ' - '.$siteName;
+        $metaTitle = str_ends_with($metaTitle, $siteSuffix)
+            ? substr($metaTitle, 0, -strlen($siteSuffix)).$pageLabel.$siteSuffix
+            : $metaTitle.$pageLabel;
     }
     // The alternates carry the same page as the canonical, so the hreflang cluster of page N
     // still contains page N's own canonical.
     $alternatePageSuffix = $pageQuery !== '' ? '?'.$pageQuery : '';
     // hreflang belongs on the canonical document, so a cross-URL canonical publishes none.
     $isSelfCanonical = $canonicalBase === \App\Support\Localization::configuredAbsoluteUrl(url()->current());
+    $publishesAlternates = $isSelfCanonical && ! $isErrorPage && ($meta['alternates'] ?? true) !== false;
     // A locale the page has no translation in gets no alternate: an index there never links
     // back, and one non-reciprocal pair voids the cluster (SEO-03).
     $alternateLinks = [];
 
-    if ($isSelfCanonical) {
+    if ($publishesAlternates) {
         foreach (array_keys(config('localization.enabled', [])) as $alternateLocale) {
             $alternateUrl = \App\Support\Localization::alternateUrlFor((string) $alternateLocale);
 
@@ -66,7 +78,7 @@
     $regionalLocale = $enabledLocales[$currentLocale]['regional'] ?? str_replace('-', '_', $currentLocale);
     $noindexRoutes = config('edugames.seo.noindex_routes', []);
 
-    if (! config('edugames.seo.index', false) || in_array($routeName, $noindexRoutes, true)) {
+    if ($isErrorPage || ! config('edugames.seo.index', false) || in_array($routeName, $noindexRoutes, true)) {
         $robots = 'noindex, nofollow, noarchive';
     }
 
@@ -96,7 +108,7 @@
 @foreach ($alternateLinks as $locale => $alternateHref)
     <link rel="alternate" hreflang="{{ $locale }}" href="{{ $alternateHref }}">
 @endforeach
-@if ($isSelfCanonical)
+@if ($publishesAlternates)
 <link rel="alternate" hreflang="x-default" href="{{ $defaultAlternateHref }}">
 @endif
 <meta property="og:type" content="{{ $meta['type'] ?? 'website' }}">

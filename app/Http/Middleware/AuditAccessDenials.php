@@ -28,7 +28,7 @@ class AuditAccessDenials
 
     public function terminate(Request $request, Response $response): void
     {
-        $status = $response->getStatusCode();
+        $status = $request->attributes->get('access.denied') === true ? 403 : $response->getStatusCode();
         $action = self::ACTIONS[$status] ?? null;
         $user = $request->user();
 

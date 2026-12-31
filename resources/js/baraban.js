@@ -147,10 +147,6 @@ const QUESTION_MODE_EFFECTS = [
     },
 ];
 
-window.addEventListener("load", function () {
-    document.documentElement.classList.remove("baraban-loading");
-}, { once: true });
-
 watchCsrfTokenIdleRefresh();
 
 function $(id) {
@@ -846,6 +842,7 @@ class BarabanApp {
             fullscreenBtn: $("fullscreenBtn"),
             languageMenuBtn: $("languageMenuBtn"),
             languageMenu: $("languageMenu"),
+            about: $("barabanAbout"),
             correctAnswerCounts: Array.from(document.querySelectorAll("[data-correct-count]")),
             wrongAnswerCounts: Array.from(document.querySelectorAll("[data-wrong-count]")),
             usedQuestionCounts: Array.from(document.querySelectorAll("[data-used-count]")),
@@ -909,9 +906,19 @@ class BarabanApp {
             if (this.state.languageMenuOpen) {
                 this.setLanguageMenuOpen(false);
             }
+
+            if (this.elements.about?.open) {
+                event.preventDefault();
+                this.closeAbout();
+                this.elements.about.querySelector("summary")?.focus();
+            }
         });
 
         document.addEventListener("click", (event) => {
+            if (!this.elements.about?.contains(event.target)) {
+                this.closeAbout();
+            }
+
             if (
                 this.state.languageMenuOpen
                 && this.elements.languageMenu
@@ -1058,6 +1065,7 @@ class BarabanApp {
             onOpenChange: (open) => {
                 if (open) {
                     this.setLanguageMenuOpen(false);
+                    this.closeAbout();
                 }
             },
         });
@@ -1081,6 +1089,74 @@ class BarabanApp {
             event.stopPropagation();
             this.setLanguageMenuOpen(!this.state.languageMenuOpen);
         });
+
+        this.elements.languageMenu?.addEventListener("click", (event) => {
+            const option = event.target.closest("[data-locale]");
+
+            if (option) {
+                void this.changeLanguage(option);
+            }
+        });
+
+        this.elements.about?.addEventListener("toggle", () => {
+            if (!this.elements.about.open) {
+                return;
+            }
+
+            this.setLanguageMenuOpen(false);
+            this.closeSettingsCard();
+            this.renderAboutPrompts();
+        });
+
+        this.elements.about?.querySelector(".game-settings__close")?.addEventListener("click", () => {
+            this.closeAbout();
+            this.elements.about.querySelector("summary")?.focus();
+        });
+    }
+
+    closeAbout() {
+        this.elements.about?.removeAttribute("open");
+    }
+
+    renderAboutPrompts() {
+        if (this.aboutPromptsRendered) {
+            return;
+        }
+
+        this.aboutPromptsRendered = true;
+        this.elements.about.querySelectorAll("li").forEach((item) => {
+            renderRich(item, item.textContent, { displayAuto: true });
+        });
+    }
+
+    async changeLanguage(option) {
+        this.setLanguageMenuOpen(false);
+
+        if (option.getAttribute("aria-current") === "true") {
+            this.elements.languageMenuBtn?.focus();
+            return;
+        }
+
+        this.elements.board?.setAttribute("inert", "");
+        this.elements.viewControls?.setAttribute("inert", "");
+        this.elements.languageMenuBtn?.setAttribute("aria-busy", "true");
+
+        try {
+            await sendWithCsrfRetry(async (csrf) => {
+                const response = await fetchWithTimeout(this.config.localeUrl, {
+                    method: "PATCH",
+                    credentials: "same-origin",
+                    headers: csrf === "" ? jsonHeaders() : { ...jsonHeaders(), "X-CSRF-TOKEN": csrf },
+                    body: JSON.stringify({ locale: option.dataset.locale }),
+                });
+                const payload = await response.json().catch(() => ({}));
+
+                return { csrfMismatch: !response.ok && isCsrfMismatch(response, payload) };
+            });
+        } catch (error) {
+        } finally {
+            window.location.reload();
+        }
     }
 
     isBusy(...keys) {
@@ -1152,6 +1228,7 @@ class BarabanApp {
         }
 
         this.closeSettingsCard();
+        this.closeAbout();
 
         const { focusTarget = null, restoreTarget = null } = options;
         const currentTop = this.modalStack.at(-1);
@@ -1366,6 +1443,7 @@ class BarabanApp {
 
         if (this.state.languageMenuOpen) {
             this.closeSettingsCard();
+            this.closeAbout();
         }
 
         this.renderViewControls();

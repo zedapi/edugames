@@ -26,6 +26,9 @@
                 <span class="library-chip"><x-menu.icon name="library" class="h-4 w-4" aria-hidden="true" /> {{ $grade['label'] }}</span>
             @endforeach
 
+            @if ($showLanguage ?? false)
+                <span class="library-chip" lang="{{ $card['language'] }}"><x-menu.icon name="globe" class="h-4 w-4" aria-hidden="true" /> {{ \App\Support\ContentLanguages::nativeName($card['language']) }}</span>
+            @endif
         </div>
 
         <h3 class="library-card__title">{{ $card['title'] }}</h3>

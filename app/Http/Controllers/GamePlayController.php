@@ -82,7 +82,7 @@ class GamePlayController extends Controller
     /**
      * Teachers paste a set link into a messenger before pressing publish, so an
      * unpublished set answers with a page that names that cause; every other
-     * refusal keeps the generic 403 and discloses nothing about the set.
+     * refusal is the ordinary not-found page and names nothing of the set.
      */
     private function authorizeSetAccess(Request $request, ContentSet $contentSet): void
     {
@@ -93,13 +93,17 @@ class GamePlayController extends Controller
             return;
         }
 
-        abort_if($request->expectsJson() || ! $this->games->awaitingPublication($contentSet), 403);
+        abort_if($request->expectsJson(), 403);
+
+        $request->attributes->set('access.denied', true);
+
+        abort_unless($this->games->awaitingPublication($contentSet), 404);
 
         if (! $request->user()) {
             $request->session()->put('url.intended', $request->fullUrl());
         }
 
-        abort(response()->view('pages.games.unpublished-set', [], 403));
+        abort(response()->view('pages.games.unpublished-set', ['seo' => ['error_page' => true]], 404));
     }
 
     /** One set, one address: a foreign locale prefix answers 301 (O-309). */
@@ -799,8 +803,18 @@ class GamePlayController extends Controller
         $this->authorizePlay($request, $contentSet, GameContentService::GAME_BARABAN);
         $signedIn = $request->user() !== null;
         $bundle = $this->projection->payloadFor($contentSet, GameContentService::GAME_BARABAN, $locale);
+        $questions = $bundle['questions'] ?? [];
 
         return view('pages.games.baraban', [
+            'readable' => [
+                'count' => count($questions),
+                'prompts' => collect($questions)
+                    ->map(fn (array $question): string => trim((string) ($question['prompt'] ?? '')))
+                    ->filter(fn (string $prompt): bool => $prompt !== '')
+                    ->take(5)
+                    ->values()
+                    ->all(),
+            ],
             'seo' => $this->setSeo($contentSet),
             'projectionNote' => $this->projection->partialCoverage($contentSet, GameContentService::GAME_BARABAN),
             'title' => __('baraban.title', ['title' => $contentSet->title]),

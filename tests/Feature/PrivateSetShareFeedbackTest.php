@@ -35,25 +35,34 @@ function shareVisibilityUrl(ContentSet $set): string
 }
 
 it('names the missing publication instead of refusing a shared link generically', function (): void {
+    config(['edugames.seo.index' => true]);
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
 
     $this->get('/uz/games/'.$set->uuid)
-        ->assertForbidden()
+        ->assertNotFound()
+        ->assertViewIs('pages.games.unpublished-set')
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        ->assertSee('<meta name="robots" content="noindex, nofollow, noarchive">', false)
         ->assertSee(__('games.unpublished.title', [], 'uz'))
         ->assertSee(__('games.unpublished.author_hint', [], 'uz'))
-        ->assertDontSee(__('errors.forbidden', [], 'uz'))
+        ->assertDontSee(__('errors.not_found', [], 'uz'))
         ->assertDontSee('QA-SHARE-SECRET-TITLE')
         ->assertDontSee($owner->name);
 });
 
 it('answers a play link for an unpublished set with the same page', function (): void {
+    config(['edugames.seo.index' => true]);
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
 
     $this->get(route('games.tug-of-war.play', ['locale' => 'uz', 'contentSet' => $set]))
-        ->assertForbidden()
+        ->assertNotFound()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        ->assertSee('<meta name="robots" content="noindex, nofollow, noarchive">', false)
         ->assertSee(__('games.unpublished.title', [], 'uz'));
+
+    $this->getJson(route('games.tug-of-war.play', ['locale' => 'uz', 'contentSet' => $set]))->assertForbidden();
 });
 
 it('points a signed-in visitor at the author rather than at the sign-in form', function (): void {
@@ -63,33 +72,37 @@ it('points a signed-in visitor at the author rather than at the sign-in form', f
 
     $this->actingAs($stranger)
         ->get('/uz/games/'.$set->uuid)
-        ->assertForbidden()
+        ->assertNotFound()
         ->assertSee(__('games.unpublished.ask_author', [], 'uz'))
         ->assertDontSee(__('games.unpublished.author_hint', [], 'uz'));
 });
 
-it('keeps the generic refusal when the set is not merely unpublished', function (): void {
+it('answers the ordinary not-found page when the set is not merely unpublished', function (): void {
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
 
     $set->forceFill(['status' => 'draft'])->save();
 
     $this->get('/uz/games/'.$set->uuid)
-        ->assertForbidden()
-        ->assertSee(__('errors.forbidden', [], 'uz'))
-        ->assertDontSee(__('games.unpublished.title', [], 'uz'));
+        ->assertNotFound()
+        ->assertSee(__('errors.not_found', [], 'uz'))
+        ->assertDontSee(__('games.unpublished.title', [], 'uz'))
+        ->assertDontSee('QA-SHARE-SECRET-TITLE')
+        ->assertDontSee($owner->name);
 });
 
-it('keeps the generic refusal when the shared set is not a game set at all', function (): void {
+it('answers the ordinary not-found page when the shared set is not a game set at all', function (): void {
     $owner = User::factory()->create();
     $set = shareFixtureSet($owner);
 
     $set->forceFill(['type' => 'materials'])->save();
 
     $this->get('/uz/games/'.$set->uuid)
-        ->assertForbidden()
-        ->assertSee(__('errors.forbidden', [], 'uz'))
-        ->assertDontSee(__('games.unpublished.title', [], 'uz'));
+        ->assertNotFound()
+        ->assertSee(__('errors.not_found', [], 'uz'))
+        ->assertDontSee(__('games.unpublished.title', [], 'uz'))
+        ->assertDontSee('QA-SHARE-SECRET-TITLE')
+        ->assertDontSee($owner->name);
 });
 
 it('stops naming the publication gap once the set is soft-deleted', function (): void {

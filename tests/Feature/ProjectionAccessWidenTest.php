@@ -61,9 +61,9 @@ it('keeps every projected route of a private set closed to a stranger and a gues
     $set = accessSet($owner, GameContentService::GAME_GROUPING, GameContentService::VISIBILITY_PRIVATE);
 
     foreach (ACCESS_SLUGS as $gameKey => $slug) {
-        $this->actingAs($stranger)->get('/uz/games/'.$slug.'/'.$set->uuid)->assertForbidden();
+        $this->actingAs($stranger)->get('/uz/games/'.$slug.'/'.$set->uuid)->assertNotFound();
         auth()->logout();
-        $this->get('/uz/games/'.$slug.'/'.$set->uuid)->assertForbidden();
+        $this->get('/uz/games/'.$slug.'/'.$set->uuid)->assertNotFound();
     }
 
     $this->postJson('/uz/games/true-false/'.$set->uuid.'/check', ['question_id' => 1, 'answer' => true])->assertForbidden();
