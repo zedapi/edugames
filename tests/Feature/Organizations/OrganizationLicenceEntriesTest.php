@@ -2,7 +2,10 @@
 
 use App\Enums\OrganizationRole;
 use App\Exceptions\Organizations\SeatConflictException;
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use App\Filament\Resources\Organizations\RelationManagers\LicenceReviewsRelationManager;
 use App\Jobs\SendLicenceReviewAlertJob;
+use App\Models\AdminAuditLog;
 use App\Models\OrganizationAuditLog;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationInvoice;
@@ -10,6 +13,7 @@ use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
+use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Billing\BillingInvariantMonitor;
@@ -23,6 +27,9 @@ use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -855,4 +862,129 @@ it('still flags a refunded term nobody has decided about', function (): void {
 
     expect(app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'])->toBe(1)
         ->and($licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->isLeftByRefund())->toBeTrue();
+});
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription, 2: Payment, 3: Closure}
+ */
+function ledgerUnrecorded(string $channel, stdClass $storage): array
+{
+    [$owner, $licence] = ledgerSchool(6);
+    $storage->broken = true;
+    OrganizationLicenceEntry::creating(function () use ($storage): void {
+        if ($storage->broken) {
+            throw new RuntimeException('entries unavailable');
+        }
+    });
+
+    if ($channel === 'card') {
+        $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+
+        return [$owner, $licence, $intent->payment, fn () => ledgerPay($intent)];
+    }
+
+    OrganizationTestSupport::openInvoices();
+    $invoices = app(OrganizationInvoiceService::class);
+    $invoice = $invoices->issue(
+        $licence->organization,
+        $licence,
+        app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6, OrganizationQuoteService::CHANNEL_INVOICE),
+        OrganizationInvoice::KIND_RENEWAL,
+    );
+    $staff = ledgerStaff();
+    $invoices->markPaid($invoice, $staff, 'MT-940-HELD');
+    $payment = Payment::query()->where('organization_subscription_id', $licence->getKey())->sole();
+
+    return [$owner, $licence, $payment, fn () => $invoices->markPaid($invoice->fresh(), $staff, 'MT-940-HELD')];
+}
+
+function ledgerFailures(Payment $payment): int
+{
+    return OrganizationAuditLog::query()
+        ->where('action', 'licence.recovery_failed')
+        ->where('context->payment_id', (int) $payment->getKey())
+        ->count();
+}
+
+it('writes one review row for a captured payment once storage is back', function (string $channel): void {
+    $storage = new stdClass;
+    [, $licence, $payment, $repeat] = ledgerUnrecorded($channel, $storage);
+    $before = ledgerColumns($licence);
+
+    expect($payment->status->value)->toBe('paid')
+        ->and($licence->entries()->count())->toBe(0)
+        ->and(app(OrganizationLicenceService::class)->awaitsReview($licence->fresh()))->toBeTrue();
+
+    $this->artisan('organizations:maintain')
+        ->expectsOutputToContain('oldest_unrecorded_payment='.$payment->getKey())
+        ->assertExitCode(0);
+
+    expect($licence->entries()->count())->toBe(0)
+        ->and(ledgerFailures($payment))->toBe(1);
+
+    $storage->broken = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $repeat();
+
+    $held = $licence->entries()->sole();
+
+    expect([$held->status, $held->reason, (int) $held->payment_id])->toBe(['deferred', SeatConflictException::PROCESSING_FAILED, (int) $payment->getKey()])
+        ->and(ledgerColumns($licence))->toBe($before)
+        ->and(Payment::query()->where('organization_subscription_id', $licence->getKey())->count())->toBe(1);
+
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+
+    expect($licences->decide($held, $staff, true))->toBeTrue()
+        ->and($licences->decide($held, $staff, true))->toBeFalse()
+        ->and($licence->entries()->where('payment_id', $payment->getKey())->sole()->status)->toBe('applied');
+})->with(['card', 'invoice']);
+
+it('stops retrying a payment it cannot record and leaves it to our staff', function (): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+
+    foreach (range(1, 7) as $hour) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    expect(ledgerFailures($payment))->toBe(5)
+        ->and(fn () => $licences->recordHeldFor($licence->organization, $payment, $staff))->toThrow(RuntimeException::class)
+        ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(1)
+        ->and($licence->entries()->count())->toBe(0);
+
+    $storage->broken = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect($licence->entries()->count())->toBe(0);
+
+    expect($licences->recordHeldFor($licence->organization, $payment, $staff))->toBeTrue()
+        ->and($licences->recordHeldFor($licence->organization, $payment, $staff))->toBeFalse()
+        ->and($licence->entries()->sole()->status)->toBe('deferred');
+});
+
+it('offers our staff the oldest unrecorded payment in the panel', function (): void {
+    $storage = new stdClass;
+    [, $licence] = ledgerUnrecorded('card', $storage);
+    $storage->broken = false;
+    $this->actingAs(ledgerStaff());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $page = ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class];
+
+    Livewire::test(LicenceReviewsRelationManager::class, $page)
+        ->callAction(TestAction::make('recordHeldPayment')->table())
+        ->assertActionHidden(TestAction::make('recordHeldPayment')->table());
+
+    expect($licence->entries()->sole()->status)->toBe('deferred');
+});
+
+it('keeps the panel action from those who may not manage licences', function (): void {
+    $storage = new stdClass;
+    [$owner, $licence, $payment] = ledgerUnrecorded('card', $storage);
+
+    expect(fn () => app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, $owner))
+        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
+        ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(0);
 });

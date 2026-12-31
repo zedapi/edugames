@@ -44,6 +44,8 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $enabled = OrganizationSupport::isEnabled();
 
         $failed = 0;
+        $recovered = $licences->recoverUnrecorded($failed);
+        $unrecorded = $licences->unrecordedPayments();
         $advanced = $licences->advancePeriods($failed);
         $promoted = $seats->promoteExpiredReservations();
         $expired = $this->expireLicences($licences, $failed);
@@ -58,7 +60,7 @@ class OrganizationLicenceMaintenanceCommand extends Command
         $abuseSignals = $enabled ? $abuse->sweep() : 0;
 
         $this->info(sprintf(
-            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d advanced_periods=%d failed=%d',
+            'enabled=%d promoted=%d reminders=%d expired_licences=%d expired_invites=%d repaired=%d overdue_invoices=%d purged_leads=%d anonymized_leads=%d scrubbed_ips=%d abuse_signals=%d advanced_periods=%d recovered_payments=%d unrecorded_payments=%d oldest_unrecorded_payment=%s failed=%d',
             (int) $enabled,
             $promoted,
             $reminders,
@@ -71,8 +73,19 @@ class OrganizationLicenceMaintenanceCommand extends Command
             $scrubbedIps,
             $abuseSignals,
             $advanced,
+            $recovered,
+            $unrecorded->count(),
+            $unrecorded->first()?->getKey() ?? '-',
             $failed,
         ));
+
+        if ($unrecorded->isNotEmpty()) {
+            Log::warning('organization.licence.payment_unrecorded', [
+                'count' => $unrecorded->count(),
+                'oldest_payment_id' => (int) $unrecorded->first()->getKey(),
+                'oldest_paid_at' => $unrecorded->first()->paid_at?->toIso8601String(),
+            ]);
+        }
 
         return self::SUCCESS;
     }
