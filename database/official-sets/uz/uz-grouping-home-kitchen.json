@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "jihoz",
-      "image": "pictures/table.webp"
+      "image": "pictures/table.webp",
+      "alt": "Stol"
     },
     {
       "group": "jihoz",
-      "image": "pictures/chair.webp"
+      "image": "pictures/chair.webp",
+      "alt": "Stul"
     },
     {
       "group": "jihoz",
-      "image": "pictures/sofa.webp"
+      "image": "pictures/sofa.webp",
+      "alt": "Divan"
     },
     {
       "group": "jihoz",
-      "image": "pictures/bed.webp"
+      "image": "pictures/bed.webp",
+      "alt": "Karavot"
     },
     {
       "group": "jihoz",
-      "image": "pictures/mirror.webp"
+      "image": "pictures/mirror.webp",
+      "alt": "Oyna"
     },
     {
       "group": "jihoz",
-      "image": "pictures/nightstand.webp"
+      "image": "pictures/nightstand.webp",
+      "alt": "Tumbochka"
     },
     {
       "group": "idish",
-      "image": "pictures/plate.webp"
+      "image": "pictures/plate.webp",
+      "alt": "Tarelka"
     },
     {
       "group": "idish",
-      "image": "pictures/cup.webp"
+      "image": "pictures/cup.webp",
+      "alt": "Piyola"
     },
     {
       "group": "idish",
-      "image": "pictures/spoon.webp"
+      "image": "pictures/spoon.webp",
+      "alt": "Qoshiq"
     },
     {
       "group": "idish",
-      "image": "pictures/fork.webp"
+      "image": "pictures/fork.webp",
+      "alt": "Vilka"
     },
     {
       "group": "idish",
-      "image": "pictures/knife.webp"
+      "image": "pictures/knife.webp",
+      "alt": "Pichoq"
     },
     {
       "group": "idish",
-      "image": "pictures/teapot.webp"
+      "image": "pictures/teapot.webp",
+      "alt": "Choynak"
     }
   ]
 }

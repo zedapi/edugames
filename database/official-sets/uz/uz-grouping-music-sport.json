@@ -27,51 +27,63 @@
   "questions": [
     {
       "group": "cholgu",
-      "image": "pictures/guitar.webp"
+      "image": "pictures/guitar.webp",
+      "alt": "Gitara"
     },
     {
       "group": "cholgu",
-      "image": "pictures/violin.webp"
+      "image": "pictures/violin.webp",
+      "alt": "Skripka"
     },
     {
       "group": "cholgu",
-      "image": "pictures/piano.webp"
+      "image": "pictures/piano.webp",
+      "alt": "Pianino"
     },
     {
       "group": "cholgu",
-      "image": "pictures/flute.webp"
+      "image": "pictures/flute.webp",
+      "alt": "Nay"
     },
     {
       "group": "cholgu",
-      "image": "pictures/drum.webp"
+      "image": "pictures/drum.webp",
+      "alt": "Baraban"
     },
     {
       "group": "cholgu",
-      "image": "pictures/frame-drum.webp"
+      "image": "pictures/frame-drum.webp",
+      "alt": "Doira"
     },
     {
       "group": "sport",
-      "image": "pictures/soccer-ball.webp"
+      "image": "pictures/soccer-ball.webp",
+      "alt": "Futbol to'pi"
     },
     {
       "group": "sport",
-      "image": "pictures/basketball.webp"
+      "image": "pictures/basketball.webp",
+      "alt": "Basketbol to'pi"
     },
     {
       "group": "sport",
-      "image": "pictures/racket.webp"
+      "image": "pictures/racket.webp",
+      "alt": "Raketka"
     },
     {
       "group": "sport",
-      "image": "pictures/dumbbell.webp"
+      "image": "pictures/dumbbell.webp",
+      "alt": "Gantel"
     },
     {
       "group": "sport",
-      "image": "pictures/skateboard.webp"
+      "image": "pictures/skateboard.webp",
+      "alt": "Skeytbord"
     },
     {
       "group": "sport",
-      "image": "pictures/stopwatch.webp"
+      "image": "pictures/stopwatch.webp",
+      "alt": "Sekundomer"
     }
   ]
 }

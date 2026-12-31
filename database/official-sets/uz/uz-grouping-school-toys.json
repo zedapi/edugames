@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "maktab",
-      "image": "pictures/pencil.webp"
+      "image": "pictures/pencil.webp",
+      "alt": "Qalam"
     },
     {
       "group": "maktab",
-      "image": "pictures/pen.webp"
+      "image": "pictures/pen.webp",
+      "alt": "Ruchka"
     },
     {
       "group": "maktab",
-      "image": "pictures/ruler.webp"
+      "image": "pictures/ruler.webp",
+      "alt": "Chizg'ich"
     },
     {
       "group": "maktab",
-      "image": "pictures/eraser.webp"
+      "image": "pictures/eraser.webp",
+      "alt": "O'chirg'ich"
     },
     {
       "group": "maktab",
-      "image": "pictures/notebook.webp"
+      "image": "pictures/notebook.webp",
+      "alt": "Daftar"
     },
     {
       "group": "maktab",
-      "image": "pictures/backpack.webp"
+      "image": "pictures/backpack.webp",
+      "alt": "Ryukzak"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/ball.webp"
+      "image": "pictures/ball.webp",
+      "alt": "To'p"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/teddy-bear.webp"
+      "image": "pictures/teddy-bear.webp",
+      "alt": "Ayiqcha o'yinchoq"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/doll.webp"
+      "image": "pictures/doll.webp",
+      "alt": "Qo'g'irchoq"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/blocks.webp"
+      "image": "pictures/blocks.webp",
+      "alt": "Kubiklar"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/kite.webp"
+      "image": "pictures/kite.webp",
+      "alt": "Varrak"
     },
     {
       "group": "oyinchoq",
-      "image": "pictures/spinning-top.webp"
+      "image": "pictures/spinning-top.webp",
+      "alt": "Pirildoq"
     }
   ]
 }

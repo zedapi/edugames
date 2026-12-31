@@ -36,67 +36,83 @@
   "questions": [
     {
       "group": "forest",
-      "image": "pictures/bear.webp"
+      "image": "pictures/bear.webp",
+      "alt": "Ayiq"
     },
     {
       "group": "forest",
-      "image": "pictures/deer.webp"
+      "image": "pictures/deer.webp",
+      "alt": "Kiyik"
     },
     {
       "group": "forest",
-      "image": "pictures/fox.webp"
+      "image": "pictures/fox.webp",
+      "alt": "Tulki"
     },
     {
       "group": "forest",
-      "image": "pictures/owl.webp"
+      "image": "pictures/owl.webp",
+      "alt": "Boyqush"
     },
     {
       "group": "desert",
-      "image": "pictures/camel.webp"
+      "image": "pictures/camel.webp",
+      "alt": "Tuya"
     },
     {
       "group": "desert",
-      "image": "pictures/lizard.webp"
+      "image": "pictures/lizard.webp",
+      "alt": "Kaltakesak"
     },
     {
       "group": "desert",
-      "image": "pictures/scorpion.webp"
+      "image": "pictures/scorpion.webp",
+      "alt": "Chayon"
     },
     {
       "group": "desert",
-      "image": "pictures/snake.webp"
+      "image": "pictures/snake.webp",
+      "alt": "Ilon"
     },
     {
       "group": "water",
-      "image": "pictures/fish.webp"
+      "image": "pictures/fish.webp",
+      "alt": "Baliq"
     },
     {
       "group": "water",
-      "image": "pictures/shark.webp"
+      "image": "pictures/shark.webp",
+      "alt": "Akula"
     },
     {
       "group": "water",
-      "image": "pictures/crab.webp"
+      "image": "pictures/crab.webp",
+      "alt": "Qisqichbaqa"
     },
     {
       "group": "water",
-      "image": "pictures/jellyfish.webp"
+      "image": "pictures/jellyfish.webp",
+      "alt": "Meduza"
     },
     {
       "group": "cold",
-      "image": "pictures/penguin.webp"
+      "image": "pictures/penguin.webp",
+      "alt": "Pingvin"
     },
     {
       "group": "cold",
-      "image": "pictures/polar-bear.webp"
+      "image": "pictures/polar-bear.webp",
+      "alt": "Oq ayiq"
     },
     {
       "group": "cold",
-      "image": "pictures/seal.webp"
+      "image": "pictures/seal.webp",
+      "alt": "Tyulen"
     },
     {
       "group": "cold",
-      "image": "pictures/walrus.webp"
+      "image": "pictures/walrus.webp",
+      "alt": "Morj"
     }
   ]
 }

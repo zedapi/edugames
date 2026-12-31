@@ -31,51 +31,63 @@
   "questions": [
     {
       "group": "quruqlik",
-      "image": "pictures/car.webp"
+      "image": "pictures/car.webp",
+      "alt": "Mashina"
     },
     {
       "group": "quruqlik",
-      "image": "pictures/bus.webp"
+      "image": "pictures/bus.webp",
+      "alt": "Avtobus"
     },
     {
       "group": "quruqlik",
-      "image": "pictures/train.webp"
+      "image": "pictures/train.webp",
+      "alt": "Poyezd"
     },
     {
       "group": "quruqlik",
-      "image": "pictures/tram.webp"
+      "image": "pictures/tram.webp",
+      "alt": "Tramvay"
     },
     {
       "group": "havo",
-      "image": "pictures/plane.webp"
+      "image": "pictures/plane.webp",
+      "alt": "Samolyot"
     },
     {
       "group": "havo",
-      "image": "pictures/helicopter.webp"
+      "image": "pictures/helicopter.webp",
+      "alt": "Vertolyot"
     },
     {
       "group": "havo",
-      "image": "pictures/rocket.webp"
+      "image": "pictures/rocket.webp",
+      "alt": "Raketa"
     },
     {
       "group": "havo",
-      "image": "pictures/hot-air-balloon.webp"
+      "image": "pictures/hot-air-balloon.webp",
+      "alt": "Havo shari"
     },
     {
       "group": "suv",
-      "image": "pictures/boat.webp"
+      "image": "pictures/boat.webp",
+      "alt": "Qayiq"
     },
     {
       "group": "suv",
-      "image": "pictures/ship.webp"
+      "image": "pictures/ship.webp",
+      "alt": "Kema"
     },
     {
       "group": "suv",
-      "image": "pictures/yacht.webp"
+      "image": "pictures/yacht.webp",
+      "alt": "Yaxta"
     },
     {
       "group": "suv",
-      "image": "pictures/submarine.webp"
+      "image": "pictures/submarine.webp",
+      "alt": "Suvosti kemasi"
     }
   ]
 }

@@ -26,47 +26,58 @@
   "questions": [
     {
       "group": "kiyim",
-      "image": "pictures/shirt.webp"
+      "image": "pictures/shirt.webp",
+      "alt": "Ko'ylak"
     },
     {
       "group": "kiyim",
-      "image": "pictures/t-shirt.webp"
+      "image": "pictures/t-shirt.webp",
+      "alt": "Futbolka"
     },
     {
       "group": "kiyim",
-      "image": "pictures/jeans.webp"
+      "image": "pictures/jeans.webp",
+      "alt": "Jinsi shim"
     },
     {
       "group": "kiyim",
-      "image": "pictures/skirt.webp"
+      "image": "pictures/skirt.webp",
+      "alt": "Yubka"
     },
     {
       "group": "kiyim",
-      "image": "pictures/coat.webp"
+      "image": "pictures/coat.webp",
+      "alt": "Palto"
     },
     {
       "group": "kiyim",
-      "image": "pictures/jacket.webp"
+      "image": "pictures/jacket.webp",
+      "alt": "Kurtka"
     },
     {
       "group": "poyabzal",
-      "image": "pictures/shoe.webp"
+      "image": "pictures/shoe.webp",
+      "alt": "Tufli"
     },
     {
       "group": "poyabzal",
-      "image": "pictures/boot.webp"
+      "image": "pictures/boot.webp",
+      "alt": "Etik"
     },
     {
       "group": "poyabzal",
-      "image": "pictures/sneaker.webp"
+      "image": "pictures/sneaker.webp",
+      "alt": "Krossovka"
     },
     {
       "group": "poyabzal",
-      "image": "pictures/sandal.webp"
+      "image": "pictures/sandal.webp",
+      "alt": "Sandal"
     },
     {
       "group": "poyabzal",
-      "image": "pictures/slipper.webp"
+      "image": "pictures/slipper.webp",
+      "alt": "Shippak"
     }
   ]
 }

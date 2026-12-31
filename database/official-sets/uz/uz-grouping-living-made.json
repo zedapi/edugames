@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "jonli",
-      "image": "pictures/cat.webp"
+      "image": "pictures/cat.webp",
+      "alt": "Mushuk"
     },
     {
       "group": "jonli",
-      "image": "pictures/sparrow.webp"
+      "image": "pictures/sparrow.webp",
+      "alt": "Chumchuq"
     },
     {
       "group": "jonli",
-      "image": "pictures/fish.webp"
+      "image": "pictures/fish.webp",
+      "alt": "Baliq"
     },
     {
       "group": "jonli",
-      "image": "pictures/butterfly.webp"
+      "image": "pictures/butterfly.webp",
+      "alt": "Kapalak"
     },
     {
       "group": "jonli",
-      "image": "pictures/cow.webp"
+      "image": "pictures/cow.webp",
+      "alt": "Sigir"
     },
     {
       "group": "jonli",
-      "image": "pictures/bee.webp"
+      "image": "pictures/bee.webp",
+      "alt": "Asalari"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/car.webp"
+      "image": "pictures/car.webp",
+      "alt": "Mashina"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/table.webp"
+      "image": "pictures/table.webp",
+      "alt": "Stol"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/cup.webp"
+      "image": "pictures/cup.webp",
+      "alt": "Piyola"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/ball.webp"
+      "image": "pictures/ball.webp",
+      "alt": "To'p"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/book.webp"
+      "image": "pictures/book.webp",
+      "alt": "Kitob"
     },
     {
       "group": "yasalgan",
-      "image": "pictures/rocket.webp"
+      "image": "pictures/rocket.webp",
+      "alt": "Raketa"
     }
   ]
 }

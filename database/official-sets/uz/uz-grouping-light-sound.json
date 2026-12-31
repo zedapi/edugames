@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "light",
-      "image": "pictures/lamp.webp"
+      "image": "pictures/lamp.webp",
+      "alt": "Chiroq"
     },
     {
       "group": "light",
-      "image": "pictures/candle.webp"
+      "image": "pictures/candle.webp",
+      "alt": "Sham"
     },
     {
       "group": "light",
-      "image": "pictures/torch.webp"
+      "image": "pictures/torch.webp",
+      "alt": "Fonar"
     },
     {
       "group": "light",
-      "image": "pictures/lightning.webp"
+      "image": "pictures/lightning.webp",
+      "alt": "Chaqmoq"
     },
     {
       "group": "light",
-      "image": "pictures/bonfire.webp"
+      "image": "pictures/bonfire.webp",
+      "alt": "Gulxan"
     },
     {
       "group": "light",
-      "image": "pictures/lighthouse.webp"
+      "image": "pictures/lighthouse.webp",
+      "alt": "Mayoq"
     },
     {
       "group": "sound",
-      "image": "pictures/bell.webp"
+      "image": "pictures/bell.webp",
+      "alt": "Qo'ng'iroq"
     },
     {
       "group": "sound",
-      "image": "pictures/whistle.webp"
+      "image": "pictures/whistle.webp",
+      "alt": "Hushtak"
     },
     {
       "group": "sound",
-      "image": "pictures/loudspeaker.webp"
+      "image": "pictures/loudspeaker.webp",
+      "alt": "Karnaycha"
     },
     {
       "group": "sound",
-      "image": "pictures/alarm-clock.webp"
+      "image": "pictures/alarm-clock.webp",
+      "alt": "Budilnik"
     },
     {
       "group": "sound",
-      "image": "pictures/megaphone.webp"
+      "image": "pictures/megaphone.webp",
+      "alt": "Megafon"
     },
     {
       "group": "sound",
-      "image": "pictures/drum.webp"
+      "image": "pictures/drum.webp",
+      "alt": "Baraban"
     }
   ]
 }

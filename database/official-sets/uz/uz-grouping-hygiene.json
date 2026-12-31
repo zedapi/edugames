@@ -31,51 +31,63 @@
   "questions": [
     {
       "group": "teeth",
-      "image": "pictures/toothbrush.webp"
+      "image": "pictures/toothbrush.webp",
+      "alt": "Tish cho'tkasi"
     },
     {
       "group": "teeth",
-      "image": "pictures/toothpaste.webp"
+      "image": "pictures/toothpaste.webp",
+      "alt": "Tish pastasi"
     },
     {
       "group": "teeth",
-      "image": "pictures/mouthwash.webp"
+      "image": "pictures/mouthwash.webp",
+      "alt": "Og'iz chayish suyuqligi"
     },
     {
       "group": "teeth",
-      "image": "pictures/dental-floss.webp"
+      "image": "pictures/dental-floss.webp",
+      "alt": "Tish ipi"
     },
     {
       "group": "body",
-      "image": "pictures/soap.webp"
+      "image": "pictures/soap.webp",
+      "alt": "Sovun"
     },
     {
       "group": "body",
-      "image": "pictures/towel.webp"
+      "image": "pictures/towel.webp",
+      "alt": "Sochiq"
     },
     {
       "group": "body",
-      "image": "pictures/washcloth.webp"
+      "image": "pictures/washcloth.webp",
+      "alt": "Yuvinish qo'lqopi"
     },
     {
       "group": "body",
-      "image": "pictures/shower-gel.webp"
+      "image": "pictures/shower-gel.webp",
+      "alt": "Dush geli"
     },
     {
       "group": "hair",
-      "image": "pictures/comb.webp"
+      "image": "pictures/comb.webp",
+      "alt": "Taroq"
     },
     {
       "group": "hair",
-      "image": "pictures/shampoo.webp"
+      "image": "pictures/shampoo.webp",
+      "alt": "Shampun"
     },
     {
       "group": "hair",
-      "image": "pictures/nail-clipper.webp"
+      "image": "pictures/nail-clipper.webp",
+      "alt": "Tirnoq olgich"
     },
     {
       "group": "hair",
-      "image": "pictures/hair-dryer.webp"
+      "image": "pictures/hair-dryer.webp",
+      "alt": "Fen"
     }
   ]
 }

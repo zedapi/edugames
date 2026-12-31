@@ -31,51 +31,63 @@
   "questions": [
     {
       "group": "tree",
-      "image": "pictures/oak.webp"
+      "image": "pictures/oak.webp",
+      "alt": "Eman"
     },
     {
       "group": "tree",
-      "image": "pictures/pine.webp"
+      "image": "pictures/pine.webp",
+      "alt": "Qarag'ay"
     },
     {
       "group": "tree",
-      "image": "pictures/poplar.webp"
+      "image": "pictures/poplar.webp",
+      "alt": "Terak"
     },
     {
       "group": "tree",
-      "image": "pictures/apple-tree.webp"
+      "image": "pictures/apple-tree.webp",
+      "alt": "Olma daraxti"
     },
     {
       "group": "shrub",
-      "image": "pictures/rosehip-bush.webp"
+      "image": "pictures/rosehip-bush.webp",
+      "alt": "Na'matak butasi"
     },
     {
       "group": "shrub",
-      "image": "pictures/currant-bush.webp"
+      "image": "pictures/currant-bush.webp",
+      "alt": "Qora smorodina butasi"
     },
     {
       "group": "shrub",
-      "image": "pictures/lilac-bush.webp"
+      "image": "pictures/lilac-bush.webp",
+      "alt": "Siren butasi"
     },
     {
       "group": "shrub",
-      "image": "pictures/raspberry-bush.webp"
+      "image": "pictures/raspberry-bush.webp",
+      "alt": "Malina butasi"
     },
     {
       "group": "herb",
-      "image": "pictures/dandelion.webp"
+      "image": "pictures/dandelion.webp",
+      "alt": "Momoqaymoq"
     },
     {
       "group": "herb",
-      "image": "pictures/clover.webp"
+      "image": "pictures/clover.webp",
+      "alt": "Sebarga"
     },
     {
       "group": "herb",
-      "image": "pictures/mint.webp"
+      "image": "pictures/mint.webp",
+      "alt": "Yalpiz"
     },
     {
       "group": "herb",
-      "image": "pictures/plantain-herb.webp"
+      "image": "pictures/plantain-herb.webp",
+      "alt": "Zubturum"
     }
   ]
 }

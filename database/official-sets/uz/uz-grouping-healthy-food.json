@@ -27,51 +27,63 @@
   "questions": [
     {
       "group": "foydali",
-      "image": "pictures/apple.webp"
+      "image": "pictures/apple.webp",
+      "alt": "Olma"
     },
     {
       "group": "foydali",
-      "image": "pictures/carrot.webp"
+      "image": "pictures/carrot.webp",
+      "alt": "Sabzi"
     },
     {
       "group": "foydali",
-      "image": "pictures/milk.webp"
+      "image": "pictures/milk.webp",
+      "alt": "Sut"
     },
     {
       "group": "foydali",
-      "image": "pictures/cucumber.webp"
+      "image": "pictures/cucumber.webp",
+      "alt": "Bodring"
     },
     {
       "group": "foydali",
-      "image": "pictures/egg.webp"
+      "image": "pictures/egg.webp",
+      "alt": "Tuxum"
     },
     {
       "group": "foydali",
-      "image": "pictures/melon.webp"
+      "image": "pictures/melon.webp",
+      "alt": "Qovun"
     },
     {
       "group": "kamroq",
-      "image": "pictures/candy.webp"
+      "image": "pictures/candy.webp",
+      "alt": "Konfet"
     },
     {
       "group": "kamroq",
-      "image": "pictures/chocolate.webp"
+      "image": "pictures/chocolate.webp",
+      "alt": "Shokolad"
     },
     {
       "group": "kamroq",
-      "image": "pictures/cola.webp"
+      "image": "pictures/cola.webp",
+      "alt": "Gazli ichimlik"
     },
     {
       "group": "kamroq",
-      "image": "pictures/ice-cream.webp"
+      "image": "pictures/ice-cream.webp",
+      "alt": "Muzqaymoq"
     },
     {
       "group": "kamroq",
-      "image": "pictures/cake.webp"
+      "image": "pictures/cake.webp",
+      "alt": "Tort"
     },
     {
       "group": "kamroq",
-      "image": "pictures/lemonade.webp"
+      "image": "pictures/lemonade.webp",
+      "alt": "Limonad"
     }
   ]
 }

@@ -26,59 +26,73 @@
   "questions": [
     {
       "group": "meva",
-      "image": "pictures/apple.webp"
+      "image": "pictures/apple.webp",
+      "alt": "Olma"
     },
     {
       "group": "meva",
-      "image": "pictures/banana.webp"
+      "image": "pictures/banana.webp",
+      "alt": "Banan"
     },
     {
       "group": "meva",
-      "image": "pictures/grapes.webp"
+      "image": "pictures/grapes.webp",
+      "alt": "Uzum"
     },
     {
       "group": "meva",
-      "image": "pictures/pear.webp"
+      "image": "pictures/pear.webp",
+      "alt": "Nok"
     },
     {
       "group": "meva",
-      "image": "pictures/peach.webp"
+      "image": "pictures/peach.webp",
+      "alt": "Shaftoli"
     },
     {
       "group": "meva",
-      "image": "pictures/apricot.webp"
+      "image": "pictures/apricot.webp",
+      "alt": "O'rik"
     },
     {
       "group": "meva",
-      "image": "pictures/pomegranate.webp"
+      "image": "pictures/pomegranate.webp",
+      "alt": "Anor"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/carrot.webp"
+      "image": "pictures/carrot.webp",
+      "alt": "Sabzi"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/tomato.webp"
+      "image": "pictures/tomato.webp",
+      "alt": "Pomidor"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/potato.webp"
+      "image": "pictures/potato.webp",
+      "alt": "Kartoshka"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/onion.webp"
+      "image": "pictures/onion.webp",
+      "alt": "Piyoz"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/cucumber.webp"
+      "image": "pictures/cucumber.webp",
+      "alt": "Bodring"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/cabbage.webp"
+      "image": "pictures/cabbage.webp",
+      "alt": "Karam"
     },
     {
       "group": "sabzavot",
-      "image": "pictures/pepper.webp"
+      "image": "pictures/pepper.webp",
+      "alt": "Qalampir"
     }
   ]
 }

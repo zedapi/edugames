@@ -32,51 +32,63 @@
   "questions": [
     {
       "group": "food",
-      "image": "pictures/plov.webp"
+      "image": "pictures/plov.webp",
+      "alt": "Palov"
     },
     {
       "group": "food",
-      "image": "pictures/manti.webp"
+      "image": "pictures/manti.webp",
+      "alt": "Manti"
     },
     {
       "group": "food",
-      "image": "pictures/lagmon.webp"
+      "image": "pictures/lagmon.webp",
+      "alt": "Lag'mon"
     },
     {
       "group": "food",
-      "image": "pictures/uzbek-bread.webp"
+      "image": "pictures/uzbek-bread.webp",
+      "alt": "Obi non"
     },
     {
       "group": "clothes",
-      "image": "pictures/doppi.webp"
+      "image": "pictures/doppi.webp",
+      "alt": "Do'ppi"
     },
     {
       "group": "clothes",
-      "image": "pictures/chopon.webp"
+      "image": "pictures/chopon.webp",
+      "alt": "Cho'pon to'ni"
     },
     {
       "group": "clothes",
-      "image": "pictures/atlas-dress.webp"
+      "image": "pictures/atlas-dress.webp",
+      "alt": "Atlas ko'ylak"
     },
     {
       "group": "clothes",
-      "image": "pictures/mahsi-boots.webp"
+      "image": "pictures/mahsi-boots.webp",
+      "alt": "Mahsi"
     },
     {
       "group": "music",
-      "image": "pictures/dutor.webp"
+      "image": "pictures/dutor.webp",
+      "alt": "Dutor"
     },
     {
       "group": "music",
-      "image": "pictures/rubob.webp"
+      "image": "pictures/rubob.webp",
+      "alt": "Rubob"
     },
     {
       "group": "music",
-      "image": "pictures/karnay.webp"
+      "image": "pictures/karnay.webp",
+      "alt": "Karnay"
     },
     {
       "group": "music",
-      "image": "pictures/surnay.webp"
+      "image": "pictures/surnay.webp",
+      "alt": "Surnay"
     }
   ]
 }

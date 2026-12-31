@@ -26,51 +26,63 @@
   "questions": [
     {
       "group": "taom",
-      "image": "pictures/bread.webp"
+      "image": "pictures/bread.webp",
+      "alt": "Non"
     },
     {
       "group": "taom",
-      "image": "pictures/samsa.webp"
+      "image": "pictures/samsa.webp",
+      "alt": "Somsa"
     },
     {
       "group": "taom",
-      "image": "pictures/cheese.webp"
+      "image": "pictures/cheese.webp",
+      "alt": "Pishloq"
     },
     {
       "group": "taom",
-      "image": "pictures/egg.webp"
+      "image": "pictures/egg.webp",
+      "alt": "Tuxum"
     },
     {
       "group": "taom",
-      "image": "pictures/rice.webp"
+      "image": "pictures/rice.webp",
+      "alt": "Guruch"
     },
     {
       "group": "taom",
-      "image": "pictures/cake.webp"
+      "image": "pictures/cake.webp",
+      "alt": "Tort"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/water.webp"
+      "image": "pictures/water.webp",
+      "alt": "Suv"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/milk.webp"
+      "image": "pictures/milk.webp",
+      "alt": "Sut"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/tea.webp"
+      "image": "pictures/tea.webp",
+      "alt": "Choy"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/juice.webp"
+      "image": "pictures/juice.webp",
+      "alt": "Sharbat"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/cocoa.webp"
+      "image": "pictures/cocoa.webp",
+      "alt": "Kakao"
     },
     {
       "group": "ichimlik",
-      "image": "pictures/yogurt.webp"
+      "image": "pictures/yogurt.webp",
+      "alt": "Yogurt"
     }
   ]
 }
