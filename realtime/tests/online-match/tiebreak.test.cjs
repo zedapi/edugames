@@ -48,6 +48,19 @@ test("6: in maths it is generated, and not one just asked", () => {
   assert.equal(question.text, "new");
 });
 
+test("6: in maths it is not one carried from the earlier match either", () => {
+  const offered = [bank[0], bank[1], { text: "new" }];
+  const question = pickQuestion({
+    bank,
+    hostAsked: [],
+    guestAsked: [],
+    hostRecent: [bank[0]],
+    guestRecent: [bank[1]],
+    generate: () => offered.shift(),
+  });
+  assert.equal(question.text, "new");
+});
+
 test("6: asked only for a level score with answers, after time or questions, with both there", () => {
   const level = {
     reason: "time",
