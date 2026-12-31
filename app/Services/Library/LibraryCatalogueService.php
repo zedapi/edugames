@@ -347,6 +347,13 @@ class LibraryCatalogueService
             return $requested;
         }
 
+        return $this->defaultLanguage();
+    }
+
+    public function defaultLanguage(): string
+    {
+        $codes = array_column(ContentLanguages::all(), 'code');
+
         // The request locale is the default while it holds a book, and it is a UI locale rather
         // than a content language: the two lists overlap but are not the same list.
         $locale = Localization::normalize(app()->getLocale()) ?? Localization::defaultLocale();
