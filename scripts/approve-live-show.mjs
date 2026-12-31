@@ -26,10 +26,11 @@ function assertLocale(locale) {
 }
 
 export function changedSinceApproval(base = root) {
-    return Object.entries(JSON.parse(readFileSync(path.join(base, APPROVED), 'utf8'))).filter(([locale, digest]) => {
+    return Object.entries(JSON.parse(readFileSync(path.join(base, APPROVED), 'utf8'))).filter(([locale, approval]) => {
         assertLocale(locale);
 
-        return digest !== digestOf(locale, base);
+        return approval.digest !== digestOf(locale, base)
+            || JSON.stringify(approval.struck) !== JSON.stringify(struckIn(locale, base));
     }).map(([locale]) => `${locale}: the bot tournament differs from what was approved. Read it again `
         + `(node scripts/build-live-show-questions.mjs --review=${locale} and ${wordsOf(locale)}), `
         + `then run: node scripts/approve-live-show.mjs ${locale}`);
@@ -42,7 +43,7 @@ function approve(locale) {
     }
 
     const file = path.join(root, APPROVED);
-    const approved = { ...JSON.parse(readFileSync(file, 'utf8')), [locale]: digestOf(locale) };
+    const approved = { ...JSON.parse(readFileSync(file, 'utf8')), [locale]: { digest: digestOf(locale), struck: struckIn(locale) } };
     const sorted = Object.fromEntries(LOCALES.filter((name) => name in approved).map((name) => [name, approved[name]]));
 
     writeFileSync(file, `${JSON.stringify(sorted, null, 2)}\n`);

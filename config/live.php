@@ -10,6 +10,7 @@ return [
     'page_hosts' => env('LIVE_PAGE_HOSTS', 'cdn.edugames.uz'),
 
     'show_locales' => array_values(array_filter(array_map('trim', explode(',', (string) env('LIVE_SHOW_LOCALES', ''))))),
+    'show_root' => base_path(),
 
     'durations' => [
         'room' => [15, 30, 60],

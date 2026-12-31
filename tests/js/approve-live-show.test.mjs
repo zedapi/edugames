@@ -78,6 +78,7 @@ describe('approval of the bot tournament', () => {
         assert.equal(changedSinceApproval(root).length, 1);
         assert.equal(run(root, script, 'uz').status, 0);
         assert.deepEqual(changedSinceApproval(root), []);
+        assert.deepEqual(JSON.parse(read(root, `${questions}/approved.json`)).uz.struck, [id]);
     }));
 
     it('needs the name of one of the five languages', () => inCopy((root) => {
