@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\OrganizationRole;
+use App\Enums\SeatStatus;
 use App\Exceptions\Organizations\SeatConflictException;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Filament\Resources\Organizations\RelationManagers\LicenceReviewsRelationManager;
+use App\Filament\Resources\Organizations\RelationManagers\MembersRelationManager;
 use App\Jobs\SendLicenceReviewAlertJob;
 use App\Models\AdminAuditLog;
 use App\Models\OrganizationAuditLog;
@@ -27,6 +29,7 @@ use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
+use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -1031,13 +1034,16 @@ it('holds a payment its school was granted a period after, until our staff say i
     $this->artisan('organizations:maintain')->assertExitCode(0);
     $held = $licence->entries()->awaitingDecision()->sole();
 
+    $grants = $licences->grantIdsSince($licence->refresh(), $held->payment);
+
     expect($licences->overlapsGrant($held))->toBeTrue()
         ->and(fn () => $licences->decide($held, $staff, true))->toThrow(ValidationException::class)
+        ->and(fn () => $licences->decide($held, $staff, true, separateFromGrant: true))->toThrow(ValidationException::class)
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue()
         ->and($held->fresh()->status)->toBe('deferred')
         ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->count())->toBe(0);
 
-    expect($licences->decide($held, $staff, true, separateFromGrant: true))->toBeTrue()
+    expect($licences->decide($held, $staff, true, separateFromGrant: true, reviewedGrantIds: $grants))->toBeTrue()
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt->copy()->addYear()))->toBeTrue()
         ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->sole()->after['payment_id'])->toBe($payment->displayReference());
 });
@@ -1279,4 +1285,53 @@ it('writes the row of an invoice payment whose note carries the prefix in anothe
 
     expect(app(OrganizationLicenceService::class)->recoverUnrecorded())->toBe(1)
         ->and(OrganizationLicenceEntry::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+});
+
+it('refuses the panel word when a grant arrives after the window was opened', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    ledgerPay($intent);
+    $staff = ledgerStaff();
+    $this->travel(1)->hours();
+    $licences = app(OrganizationLicenceService::class);
+    $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $this->actingAs($staff);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    $panel = Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class])
+        ->mountAction(TestAction::make('applyEntry')->table($held));
+
+    $this->travel(1)->hours();
+    $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
+    $endsAt = $licence->refresh()->current_period_ends_at->copy();
+
+    $panel->callMountedAction(['separate_from_grant' => true])->assertHasActionErrors(['separate_from_grant']);
+
+    expect($held->fresh()->status)->toBe('deferred')
+        ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue()
+        ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->count())->toBe(0);
+});
+
+it('names the grants it reviewed when it applies a payment beside them', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    ledgerPay($intent);
+    $staff = ledgerStaff();
+    $this->travel(1)->hours();
+    $licences = app(OrganizationLicenceService::class);
+    $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $grants = $licences->grantIdsSince($licence->refresh(), $held->payment);
+    $this->actingAs($staff);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class])
+        ->callAction(TestAction::make('applyEntry')->table($held), data: ['separate_from_grant' => true])
+        ->assertHasNoActionErrors();
+
+    expect($grants)->not->toBe([])
+        ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->sole()->after['grant_entry_ids'])->toBe($grants);
 });
