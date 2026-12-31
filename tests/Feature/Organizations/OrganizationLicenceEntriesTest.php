@@ -823,6 +823,29 @@ it('reads the smaller term before it offers a seat, approves a request or resume
     expect((int) $licence->refresh()->seats_used)->toBe(4);
 })->with(['invitation', 'approval', 'resumption']);
 
+it('reads the smaller term before an invitation already sent is accepted', function (): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(4);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $teacher = User::factory()->create(['email' => 'accepting@school.test']);
+    $this->travelTo($boundary->copy()->subMinute());
+    $issued = ledgerInvite($owner, $licence, $teacher->email);
+    $invite = OrganizationInvite::query()->where('organization_id', $licence->organization_id)->sole();
+    $this->travelTo($boundary);
+
+    $refused = null;
+
+    try {
+        app(InviteService::class)->accept($invite->fresh(), $teacher);
+    } catch (Throwable $exception) {
+        $refused = $exception::class;
+    }
+
+    expect($issued)->not->toBeNull()
+        ->and($refused)->not->toBeNull()
+        ->and((int) $licence->refresh()->seats_used)->toBe(4)
+        ->and(OrganizationMember::query()->where('organization_id', $licence->organization_id)->where('seat_status', 'active')->count())->toBe(4);
+});
+
 it('remembers what our staff decided about a refunded term with a later year paid', function (bool $keep): void {
     $owner = User::factory()->create();
     $organization = OrganizationTestSupport::organization($owner);
