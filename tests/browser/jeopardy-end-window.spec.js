@@ -461,6 +461,7 @@ test('jeopardy refuses a repeated Enter on a scoring button and allows a single 
 
     await page.locator(CELL).first().focus();
     await page.keyboard.press('Enter');
+    await expect(page.locator('#revealAnswerBtn')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('#markCorrectBtn')).toBeFocused();
 
