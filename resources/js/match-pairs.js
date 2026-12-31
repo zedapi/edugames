@@ -353,6 +353,26 @@ class MatchPairsGame {
         }
     }
 
+    sideKey(entry) {
+        return `${entry?.type ?? 'text'}\u0000${String(entry?.value ?? '').trim().toLowerCase()}`;
+    }
+
+    pairCombinations() {
+        this.combinations ??= new Set(this.pairs.map((pair) => `${this.sideKey(pair.left)}\u0001${this.sideKey(pair.right)}`));
+
+        return this.combinations;
+    }
+
+    isEquivalentPair(first, second) {
+        if (first.side === second.side) {
+            return false;
+        }
+
+        const [left, right] = first.side === 'left' ? [first, second] : [second, first];
+
+        return this.pairCombinations().has(`${this.sideKey(left)}\u0001${this.sideKey(right)}`);
+    }
+
     buildDeck() {
         const deck = this.pairs.flatMap((pair) => ([
             this.createDeckCard(pair, 'left'),
@@ -647,7 +667,7 @@ class MatchPairsGame {
             return;
         }
 
-        const isMatch = first.pairId === second.pairId && first.side !== second.side;
+        const isMatch = this.isEquivalentPair(first, second);
 
         if (isMatch) {
             this.resolveTimer = window.setTimeout(() => {

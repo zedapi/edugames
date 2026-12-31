@@ -54,6 +54,7 @@ final class CanonicalSetReader
                     promptType: 'text',
                     promptText: trim((string) $item->prompt),
                     promptImageUrl: $this->imageUrl($item, $set, $locale),
+                    promptImageKey: $item->media?->uuid,
                     answerText: $answer ? __('games.builder.true') : __('games.builder.false'),
                     booleanAnswer: $answer,
                 );
@@ -72,6 +73,7 @@ final class CanonicalSetReader
                 promptType: 'text',
                 promptText: trim((string) $item->prompt),
                 promptImageUrl: $this->imageUrl($item, $set, $locale),
+                promptImageKey: $item->media?->uuid,
                 answerText: trim((string) $correct->text),
                 authoredDistractors: $this->authoredDistractors($item),
             );
@@ -128,6 +130,7 @@ final class CanonicalSetReader
                 promptType: $leftType,
                 promptText: trim((string) $item->prompt),
                 promptImageUrl: $this->imageUrl($item, $set, $locale),
+                promptImageKey: $item->media?->uuid,
                 answerType: $rightType,
                 answerText: trim((string) $right->text),
                 answerImageUrl: $this->optionImageUrl($right, $set, $locale),
@@ -181,6 +184,7 @@ final class CanonicalSetReader
                     ? trim((string) ($payload['caption'] ?? ''))
                     : trim((string) $item->prompt),
                 promptImageUrl: $this->imageUrl($item, $set, $locale),
+                promptImageKey: $item->media?->uuid,
                 answerText: $groupName,
                 bucket: $groupName,
             );
@@ -217,6 +221,7 @@ final class CanonicalSetReader
                     ? trim((string) ($payload['caption'] ?? ''))
                     : trim((string) $item->prompt),
                 promptImageUrl: $this->imageUrl($item, $set, $locale),
+                promptImageKey: $item->media?->uuid,
                 answerText: trim((string) ($payload['answer'] ?? '')),
                 bucket: $category !== '' ? $category : null,
             );
@@ -250,6 +255,7 @@ final class CanonicalSetReader
                 promptType: 'text',
                 promptText: trim((string) $item->prompt),
                 promptImageUrl: $this->imageUrl($item, $set, $locale),
+                promptImageKey: $item->media?->uuid,
                 answerText: trim((string) ($payload['answer'] ?? '')),
                 bucket: $bucket,
             );

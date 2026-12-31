@@ -96,7 +96,7 @@ function withServer(body, options = {}) {
         return { subject: { id: 3, name: "Subject", language: "uz" }, questions: setOf(options.size || 8) };
       },
     });
-    const harness = loadGameServer();
+    const harness = loadGameServer(options);
     try {
       await body(harness);
     } finally {

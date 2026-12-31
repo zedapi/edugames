@@ -12,6 +12,7 @@ use App\Jobs\SendLicenceReviewAlertJob;
 use App\Jobs\SendPaymentReceiptEmailJob;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
+use App\Models\OrganizationInvoice;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
@@ -31,6 +32,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -58,6 +60,10 @@ class OrganizationLicenceService
     public const REVIEW_REFUND_LEFT_GAP = 'refund_left_gap';
 
     public const REVIEW_SEATS_WITHOUT_PERIOD = 'seats_without_period';
+
+    public const ACTION_RECOVERY_FAILED = 'licence.recovery_failed';
+
+    public const RECOVERY_ATTEMPTS = 5;
 
     /** @var WeakMap<OrganizationSubscription, Organization> the school rows locked with the licences */
     private WeakMap $schools;
@@ -378,6 +384,136 @@ class OrganizationLicenceService
                 throw $exception;
             }
 
+            report($exception);
+        }
+    }
+
+    /**
+     * @return Collection<int, Payment> oldest first
+     */
+    public function unrecordedPayments(?int $organizationId = null): Collection
+    {
+        return Payment::query()
+            ->heldWithoutRow()
+            ->when($organizationId !== null, fn (Builder $payments) => $payments
+                ->whereHas('organizationSubscription', fn (Builder $licence) => $licence->where('organization_id', $organizationId)))
+            ->orderBy('paid_at')
+            ->orderBy('id')
+            ->get()
+            ->toBase();
+    }
+
+    /**
+     * Writes the missing review rows. Money is never collected again, and a payment that
+     * failed `RECOVERY_ATTEMPTS` times is left to our staff.
+     */
+    public function recoverUnrecorded(int &$failed = 0): int
+    {
+        $recovered = 0;
+
+        foreach ($this->unrecordedPayments() as $payment) {
+            try {
+                if ($this->recoveryFailures($payment) < self::RECOVERY_ATTEMPTS) {
+                    $recovered += (int) $this->writeHeldRow($payment);
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed++;
+                $this->noteRecoveryFailure($payment);
+            }
+        }
+
+        return $recovered;
+    }
+
+    /**
+     * The same write on the word of our staff, however often it failed before. The request
+     * is audited ahead of it, so it stands when the write fails again.
+     */
+    public function recordHeldFor(Organization $organization, Payment $payment, User $admin): bool
+    {
+        Gate::forUser($admin)->authorize('manageLicence', $organization);
+
+        if (! $this->unrecordedPayments((int) $organization->getKey())->contains(fn (Payment $held): bool => $held->is($payment))) {
+            return false;
+        }
+
+        $this->adminAudit->record(
+            $admin,
+            $organization->owner,
+            'payment.review_row_requested',
+            __('admin.audit.summaries.payment_review_row_requested'),
+            after: [
+                'organization_id' => (int) $organization->getKey(),
+                'payment_id' => $payment->displayReference(),
+                'payment_amount_minor' => (int) $payment->amount_minor,
+            ],
+        );
+
+        return $this->writeHeldRow($payment);
+    }
+
+    private function writeHeldRow(Payment $payment): bool
+    {
+        return DB::transaction(function () use ($payment): bool {
+            $intent = $payment->payment_intent_id === null
+                ? null
+                : PaymentIntent::query()->whereKey($payment->payment_intent_id)->lockForUpdate()->first();
+            $invoice = $intent !== null
+                ? null
+                : OrganizationInvoice::query()
+                    ->where('organization_subscription_id', $payment->organization_subscription_id)
+                    ->where('number', Str::after((string) $payment->note, OrganizationInvoiceService::PAYMENT_NOTE_PREFIX))
+                    ->lockForUpdate()
+                    ->first();
+            $held = Payment::query()->whereKey($payment->getKey())->lockForUpdate()->first();
+
+            if (! $held instanceof Payment || $held->status !== PaymentStatus::Paid) {
+                return false;
+            }
+
+            if ($intent === null && $invoice === null) {
+                return false;
+            }
+
+            $locked = $this->lock(OrganizationSubscription::query()->findOrFail($held->organization_subscription_id));
+            $order = $intent !== null
+                ? LicenceOrder::fromIntent($intent, $held)
+                : LicenceOrder::fromInvoice($invoice, $held);
+
+            if ($this->entriesOfOrder($order)->isNotEmpty()) {
+                return false;
+            }
+
+            $this->hold($locked, $order, SeatConflictException::PROCESSING_FAILED);
+            $this->alertStaff($locked, $order->paymentId, SeatConflictException::PROCESSING_FAILED);
+
+            return true;
+        }, 3);
+    }
+
+    private function recoveryFailures(Payment $payment): int
+    {
+        return OrganizationAuditLog::query()
+            ->where('action', self::ACTION_RECOVERY_FAILED)
+            ->where('context->payment_id', (int) $payment->getKey())
+            ->count();
+    }
+
+    private function noteRecoveryFailure(Payment $payment): void
+    {
+        try {
+            $licence = OrganizationSubscription::query()->findOrFail($payment->organization_subscription_id);
+
+            $this->audit->record((int) $licence->organization_id, self::ACTION_RECOVERY_FAILED, null, null, [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => (int) $payment->getKey(),
+            ]);
+
+            if ($this->recoveryFailures($payment) === self::RECOVERY_ATTEMPTS) {
+                $this->alertStaff($licence, (int) $payment->getKey(), SeatConflictException::PROCESSING_FAILED);
+            }
+        } catch (Throwable $exception) {
             report($exception);
         }
     }
@@ -982,7 +1118,8 @@ class OrganizationLicenceService
         $now = now();
 
         foreach ($entries as $entry) {
-            if ($entry->status === OrganizationLicenceEntry::STATUS_REVERSED) {
+            if ($entry->status === OrganizationLicenceEntry::STATUS_REVERSED
+                || $entry->reason === OrganizationLicenceEntry::REASON_REFUND_KEPT) {
                 continue;
             }
 
@@ -1210,7 +1347,7 @@ class OrganizationLicenceService
                 ));
             } elseif (! $wasDeferred) {
                 $waiting->each(fn (OrganizationLicenceEntry $waits) => $waits->forceFill([
-                    'reason' => null,
+                    'reason' => OrganizationLicenceEntry::REASON_REFUND_KEPT,
                     'decided_by_admin_id' => $adminId,
                 ])->save());
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
@@ -1223,7 +1360,7 @@ class OrganizationLicenceService
                 'licence_id' => (int) $licence->getKey(),
                 'payment_id' => $first->payment_id,
                 'invoice_id' => $first->organization_invoice_id,
-            ]);
+            ] + ($apply && ! $wasDeferred ? ['resolution' => OrganizationLicenceEntry::REASON_REFUND_KEPT] : []));
 
             if ($apply && $wasDeferred && $payment instanceof Payment && ($returnedMinor = $payment->settledRefundMinor()) > 0) {
                 $this->adminAudit->record(
@@ -1403,6 +1540,19 @@ class OrganizationLicenceService
         return $advanced;
     }
 
+    /**
+     * What the hourly job would do to this licence now, under the caller's lock.
+     */
+    public function catchUp(OrganizationSubscription $locked): void
+    {
+        $this->ledger->hold($locked);
+        $now = now();
+
+        if ($locked->grantsAccess() && $this->mustAdvance($locked, $now)) {
+            $this->advance($locked, $now);
+        }
+    }
+
     private function advanceOne(OrganizationSubscription $licence): bool
     {
         if ($this->doubt($licence, now()) === null && ! $this->mustAdvance($licence, now())) {
@@ -1547,9 +1697,7 @@ class OrganizationLicenceService
             ->exists()
             || Payment::query()
                 ->where('organization_subscription_id', $licence->getKey())
-                ->where('status', PaymentStatus::Paid->value)
-                ->whereDoesntHave('licenceEntries')
-                ->whereHas('intent', fn (Builder $order) => $order->whereNotNull('metadata->licence_activation_error'))
+                ->heldWithoutRow()
                 ->exists();
     }
 

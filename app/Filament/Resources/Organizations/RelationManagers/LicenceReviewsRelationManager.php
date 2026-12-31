@@ -7,6 +7,7 @@ use App\Exceptions\Organizations\SeatConflictException;
 use App\Filament\Resources\Organizations\Pages\ViewOrganization;
 use App\Models\Organization;
 use App\Models\OrganizationLicenceEntry;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\SeatCapacityService;
@@ -20,6 +21,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class LicenceReviewsRelationManager extends RelationManager
 {
@@ -68,6 +70,7 @@ class LicenceReviewsRelationManager extends RelationManager
                     ->label(AdminIcon::label('heroicon-o-calendar', __('admin.fields.created_at')))
                     ->dateTime('d.m.Y H:i'),
             ])
+            ->headerActions([$this->recordHeldPayment()])
             ->recordActions([
                 $this->decision('applyEntry', true)
                     ->label(__('admin.organizations.review_apply'))
@@ -89,6 +92,59 @@ class LicenceReviewsRelationManager extends RelationManager
             ])
             ->emptyStateHeading(__('admin.organizations.review_empty'))
             ->defaultSort('organization_licence_entries.id');
+    }
+
+    private function recordHeldPayment(): Action
+    {
+        return Action::make('recordHeldPayment')
+            ->label(__('admin.organizations.review_unrecorded'))
+            ->icon('heroicon-o-lifebuoy')
+            ->color('warning')
+            ->requiresConfirmation()
+            ->visible(fn (): bool => $this->oldestUnrecorded() !== null)
+            ->authorize(fn (): bool => $this->canDecide())
+            ->modalDescription(function (): ?string {
+                $payment = $this->oldestUnrecorded();
+
+                return $payment === null ? null : __('admin.organizations.review_unrecorded_description', [
+                    'payment' => $payment->displayReference(),
+                    'sum' => Money::format((int) $payment->amount_minor, (string) $payment->currency),
+                    'date' => $payment->paid_at?->format('d.m.Y H:i') ?? '—',
+                ]);
+            })
+            ->action(function (): void {
+                $admin = Auth::user();
+                $organization = $this->getOwnerRecord();
+                $payment = $this->oldestUnrecorded();
+
+                if (! $admin instanceof User || ! $organization instanceof Organization || $payment === null) {
+                    return;
+                }
+
+                try {
+                    $recorded = app(OrganizationLicenceService::class)->recordHeldFor($organization, $payment, $admin);
+                } catch (Throwable $exception) {
+                    report($exception);
+                    Notification::make()
+                        ->danger()
+                        ->title(__('admin.organizations.review_unrecorded_failed'))
+                        ->body(__('admin.organizations.review_unrecorded_failed_body', ['payment' => $payment->displayReference()]))
+                        ->send();
+
+                    return;
+                }
+
+                $this->dispatch(ViewOrganization::LICENCE_CHANGED);
+
+                $recorded
+                    ? Notification::make()->success()->title(__('admin.organizations.review_unrecorded_done'))->send()
+                    : Notification::make()->warning()->title(__('admin.organizations.review_already_decided'))->send();
+            });
+    }
+
+    private function oldestUnrecorded(): ?Payment
+    {
+        return app(OrganizationLicenceService::class)->unrecordedPayments((int) $this->getOwnerRecord()->getKey())->first();
     }
 
     private function decision(string $name, bool $apply): Action

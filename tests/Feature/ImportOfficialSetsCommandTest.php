@@ -2897,6 +2897,95 @@ it('keeps the cards of a grouping set on their items when a group is added', fun
         ->and(MediaAsset::query()->count())->toBe(9);
 });
 
+function groupingBackground(ContentSet $set, string $key, User $owner): MediaAsset
+{
+    Storage::disk('local')->put('questions/'.$key.'-ground.png', 'ground');
+    $media = MediaAsset::query()->create([
+        'user_id' => $owner->getKey(),
+        'disk' => 'local',
+        'path' => 'questions/'.$key.'-ground.png',
+        'original_name' => $key.'-ground.png',
+        'mime_type' => 'image/png',
+        'size_bytes' => 6,
+        'kind' => GameContentService::QUESTION_IMAGE_KIND,
+    ]);
+
+    $set->items()
+        ->where('type', GameContentService::ITEM_GROUPING_GROUP)
+        ->get()
+        ->firstOrFail(fn ($item): bool => data_get($item->answer_payload, 'key') === $key)
+        ->update(['media_id' => $media->getKey()]);
+
+    return $media;
+}
+
+function groupingGroupRows(ContentSet $set): array
+{
+    return $set->items()
+        ->where('type', GameContentService::ITEM_GROUPING_GROUP)
+        ->get()
+        ->mapWithKeys(fn ($item): array => [data_get($item->answer_payload, 'key') => [(int) $item->getKey(), $item->media_id]])
+        ->all();
+}
+
+it('keeps each group and its background on its key when the groups are reordered or one is inserted', function (): void {
+    Storage::fake('local');
+    $set = groupingSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+    groupingBackground($stored, 'home', $this->owner);
+    groupingBackground($stored, 'wild', $this->owner);
+    $before = groupingGroupRows($stored);
+
+    writeOfficialSet($this->setsDir, [...$set, 'groups' => array_reverse($set['groups'])]);
+    importOfficialDir($this);
+
+    expect(groupingGroupRows($stored->fresh()))->toEqualCanonicalizing($before)
+        ->and(groupingGroupRows($stored->fresh())['home'])->toBe($before['home']);
+
+    $farm = array_map(fn (string $name): array => [
+        'group' => 'farm',
+        'image' => writeOfficialPicture($this->setsDir, $name, 200 + strlen($name) * 5),
+    ], ['hen', 'goat', 'horse']);
+    writeOfficialSet($this->setsDir, [
+        ...$set,
+        'groups' => [['key' => 'farm', 'name' => 'Ferma', 'color' => 'violet'], ...$set['groups']],
+        'questions' => [...$set['questions'], ...$farm],
+    ]);
+    importOfficialDir($this);
+    $after = groupingGroupRows($stored->fresh());
+
+    expect($after['home'])->toBe($before['home'])
+        ->and($after['wild'])->toBe($before['wild'])
+        ->and($after['farm'][1])->toBeNull();
+});
+
+it('flags for review a group with a background whose key left the file', function (): void {
+    Storage::fake('local');
+    $set = groupingSet($this->setsDir);
+    writeOfficialSet($this->setsDir, $set);
+    importOfficialDir($this);
+    $stored = officialSetsFor($this->owner)->sole();
+    $media = groupingBackground($stored, 'wild', $this->owner);
+    $before = groupingGroupRows($stored);
+
+    $set['groups'][1]['key'] = 'forest';
+    $set['questions'] = array_map(fn (array $card): array => [...$card, 'group' => $card['group'] === 'wild' ? 'forest' : $card['group']], $set['questions']);
+    writeOfficialSet($this->setsDir, $set);
+
+    $plan = app(OfficialSetImporter::class)->plan($this->setsDir.'/uz-grouping-pictures.json', $this->owner);
+
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_INVALID)
+        ->and($plan['errors'])->toHaveCount(1)
+        ->and($plan['errors'][0])->toContain('Review needed', 'Yovvoyi hayvonlar');
+
+    $this->artisan('content:import-official-sets', ['path' => $this->setsDir, '--apply' => true])->assertFailed();
+
+    expect(groupingGroupRows($stored->fresh()))->toBe($before)
+        ->and(MediaAsset::query()->whereKey($media->getKey())->exists())->toBeTrue();
+});
+
 function describedGroupingSet(string $dir, array $alts): array
 {
     $set = groupingSet($dir);

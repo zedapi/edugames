@@ -30,12 +30,17 @@ afterEach(function (): void {
  */
 function homeCardSession(array $content): void
 {
-    DB::table('sessions')->insert([
-        'id' => HOME_CARD_SESSION,
+    $store = app('session')->driver();
+    $store->setId(HOME_CARD_SESSION);
+    $store->replace(['_token' => 'token-before', 'status' => 'kept', ...$content]);
+    $store->flash('status', 'kept');
+    $store->save();
+    app('session')->forgetDrivers();
+
+    DB::table('sessions')->where('id', HOME_CARD_SESSION)->update([
         'user_id' => null,
         'ip_address' => '203.0.113.5',
         'user_agent' => 'before',
-        'payload' => base64_encode(serialize(['_token' => 'token-before', '_flash' => ['old' => [], 'new' => ['status']], 'status' => 'kept', ...$content])),
         'last_activity' => now()->subMinutes(5)->timestamp,
     ]);
 }
@@ -101,3 +106,16 @@ it('reads the session and the remembered member and writes neither', function (C
     'a wrong password hash' => [fn (User $member) => homeCardRemembered($member, password: 'other-password'), fn () => [], 'soft'],
     'a cookie that is no recaller' => [fn () => [Auth::guard('web')->getRecallerName() => 'text'], fn () => [], 'soft'],
 ]);
+
+it('classifies a member from a session stored under either encryption setting', function (bool $encrypt): void {
+    config()->set('session.encrypt', $encrypt);
+    app('session')->forgetDrivers();
+    homeCardSession([Auth::guard('web')->getName() => $this->member->id]);
+    $this->withCookie((string) config('session.cookie'), HOME_CARD_SESSION);
+    $sessions = DB::table('sessions')->get()->toArray();
+
+    $this->cards->send('one', $this->cards->context('one', '20270203'), [['event' => 'exposed']])->assertOk();
+
+    expect($this->cards->counted('20270203'))->toHaveKey('five_games_daily|member|ru')
+        ->and(DB::table('sessions')->get()->toArray())->toEqual($sessions);
+})->with(['encrypted' => true, 'plain' => false]);

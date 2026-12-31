@@ -138,6 +138,12 @@ final class Projectors
                 'options' => $options,
                 // Opaque one-use capability; see BarabanAnswerGrader.
                 'grade_token' => $this->grader->issueToken($correctOptionIds),
+                'revision' => $this->grader->revision($item->sourceId, [
+                    'test',
+                    $item->promptLabel(),
+                    $item->promptImageUrl !== null ? $item->promptImageKey : null,
+                    $item->comparableAnswer(),
+                ]),
             ];
 
             if ($item->promptImageUrl !== null) {

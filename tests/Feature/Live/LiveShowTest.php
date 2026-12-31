@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Schema;
@@ -47,6 +48,30 @@ function livePlan(array $overrides = []): array
 function liveEmptyPlan(): array
 {
     return collect(liveFixture('show-plans'))->firstWhere('plan.format', 'none')['plan'];
+}
+
+function liveShowFiles(array $approved): string
+{
+    $root = sys_get_temp_dir().'/live-show-'.bin2hex(random_bytes(8));
+    $manifest = [];
+    File::ensureDirectoryExists($root.'/realtime/live/show/questions');
+
+    foreach ($approved as $locale => $struck) {
+        $digest = '';
+
+        foreach (["show/questions/{$locale}.json", "stage/show/words/{$locale}.json", "stage/show/art/qr-{$locale}.svg"] as $file) {
+            File::ensureDirectoryExists(dirname($root.'/realtime/live/'.$file));
+            File::copy(base_path('realtime/live/'.$file), $root.'/realtime/live/'.$file);
+            $digest .= hash_file('sha256', $root.'/realtime/live/'.$file, true);
+        }
+
+        $manifest[$locale] = ['digest' => hash('sha256', $digest.json_encode($struck)), 'struck' => $struck];
+    }
+
+    File::put($root.'/realtime/live/show/questions/approved.json', json_encode($manifest));
+    config()->set('live.show_root', $root);
+
+    return $root;
 }
 
 function liveShowService(array $state = [], ?Closure $control = null): void
@@ -476,6 +501,7 @@ it('gives a tournament to the month in Tashkent in which it began', function (st
 })->with(['Asia/Tashkent', 'UTC']);
 
 it('goes on in the question file of the language', function (): void {
+    $root = liveShowFiles(['uz' => [], 'en' => []]);
     config()->set('live.show_locales', ['uz', 'en']);
     $play = function (string $locale, ?array $used): array {
         $session = liveStartShow(locale: $locale);
@@ -491,6 +517,7 @@ it('goes on in the question file of the language', function (): void {
         ->and($play('uz', [1, 2]))->toBe([56, 51])
         ->and($play('uz', null))->toBe([57, 53])
         ->and($play('en', null))->toBe([5, 5]);
+    File::deleteDirectory($root);
 });
 
 it('takes more used places than the matches could have asked for', function (): void {
@@ -586,7 +613,65 @@ it('locks the tournament in the form until its questions are approved', function
     expect(LiveSession::query()->count())->toBe(0)->and(liveCallsTo('/state'))->toBe(0);
 });
 
+it('neither offers nor starts a configured language whose questions were not approved', function (): void {
+    config()->set('live.show_locales', ['uz', 'en']);
+    liveChannel();
+    liveShowService();
+
+    expect(LiveShow::locales())->toBe(['uz']);
+    Livewire::test(LiveBroadcast::class)
+        ->mountAction('start')
+        ->setActionData(['source' => 'show', 'locale' => 'en', 'minutes' => 30])
+        ->callMountedAction()
+        ->assertHasActionErrors(['locale']);
+    expect(liveShowRefusal(fn () => $this->live->start($this->admin, 'en', 45, 'show')))->toBe('invalid_locale')
+        ->and(LiveSession::query()->count())->toBe(0)
+        ->and(liveCallsTo('/state'))->toBe(0)
+        ->and(liveShowRefusal(fn () => $this->live->start($this->admin, 'uz', 45, 'show')))->toBeNull();
+});
+
+it('refuses the tournament when its files are not the approved ones', function (string $file, ?string $content): void {
+    $root = liveShowFiles(['en' => ['0123456789ab', 'ba9876543210']]);
+    config()->set('live.show_locales', ['en']);
+    liveChannel();
+    liveShowService();
+    expect(LiveShow::locales())->toBe(['en']);
+
+    $path = $root.'/realtime/live/'.$file;
+    $content === null ? File::delete($path) : File::append($path, $content);
+
+    expect(LiveShow::locales())->toBe([])
+        ->and(liveShowRefusal(fn () => $this->live->start($this->admin, 'en', 45, 'show')))->toBe('show_locked')
+        ->and(LiveSession::query()->count())->toBe(0)
+        ->and(liveCallsTo('/state'))->toBe(0);
+    File::deleteDirectory($root);
+})->with([
+    'questions changed' => ['show/questions/en.json', ' '],
+    'words changed' => ['stage/show/words/en.json', ' '],
+    'code changed' => ['stage/show/art/qr-en.svg', ' '],
+    'questions gone' => ['show/questions/en.json', null],
+    'record gone' => ['show/questions/approved.json', null],
+    'record damaged' => ['show/questions/approved.json', '}'],
+]);
+
+it('takes no approval from a record of another shape', function (mixed $approval): void {
+    $root = liveShowFiles(['en' => []]);
+    config()->set('live.show_locales', ['en']);
+    $record = $root.'/realtime/live/show/questions/approved.json';
+    $approved = json_decode(File::get($record), true)['en'];
+    File::put($record, json_encode(['en' => $approval($approved)]));
+
+    expect(LiveShow::locales())->toBe([]);
+    File::deleteDirectory($root);
+})->with([
+    'the digest alone' => [fn () => fn (array $approved): string => $approved['digest']],
+    'without the struck list' => [fn () => fn (array $approved): array => ['digest' => $approved['digest']]],
+    'another struck list' => [fn () => fn (array $approved): array => [...$approved, 'struck' => ['0123456789ab']]],
+    'without the digest' => [fn () => fn (array $approved): array => ['struck' => []]],
+]);
+
 it('offers the languages and durations of the chosen kind', function (): void {
+    $root = liveShowFiles(['en' => []]);
     config()->set('live.show_locales', ['en']);
     liveChannel();
     liveShowService();
@@ -607,6 +692,7 @@ it('offers the languages and durations of the chosen kind', function (): void {
     $page->setActionData(['minutes' => 45, 'locale' => 'en'])->callMountedAction()->assertHasNoActionErrors();
     expect(LiveSession::query()->sole()->only(['source', 'locale']))->toBe(['source' => 'show', 'locale' => 'en'])
         ->and(LiveSession::query()->sole()->starts_at->diffInMinutes(LiveSession::query()->sole()->ends_at))->toBe(45.0);
+    File::deleteDirectory($root);
 });
 
 it('tells where the tournament stands and no result before its time', function (): void {

@@ -3238,11 +3238,13 @@ function resetMatchState(room) {
 
   ["host", "guest"].forEach(function (side) {
     var player = room.players[side];
-    var queue = player.asked.length
-      ? arrangeQueue(player.questionQueue, shuffleInPlace, player.asked.slice(-REPEAT_DISTANCE))
+    var recent = (player.recentQuestions || []).concat(player.asked).slice(-REPEAT_DISTANCE);
+    var queue = recent.length
+      ? arrangeQueue(player.questionQueue, shuffleInPlace, recent)
       : player.questionQueue;
     Object.assign(player, freshMatchSeat(), {
       questionQueue: queue,
+      recentQuestions: recent,
       pauseUsedMs: 0,
       pauseSince: 0,
       absenceSpent: false,

@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Admin\AdminDashboardAnalyticsService;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptMailService;
+use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
@@ -33,8 +34,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Feature\Billing\LemonSqueezyTestSupport;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -630,3 +635,71 @@ it('takes back the row of the earlier payment with its refund, written before or
         ->and($entry->status)->toBe(OrganizationLicenceEntry::STATUS_REVERSED)
         ->and($licence->fresh()->isUsable())->toBeFalse();
 })->with(['written' => true, 'not written' => false]);
+
+it('renders no receipt for money entered by hand, whoever asks the service for one', function (string $shape): void {
+    Storage::fake('local');
+
+    if ($shape === 'entry') {
+        offsiteGrant(OrganizationTestSupport::organization(), offsiteStaff(), money: offsiteMoney());
+        $payment = Payment::query()->sole();
+    } else {
+        ['payment' => $payment] = offsiteLiveSchool();
+    }
+
+    expect(fn () => app(PaymentReceiptService::class)->generate($payment->fresh(), 'uz'))
+        ->toThrow(RuntimeException::class, 'payment_receipt_entered_by_hand')
+        ->and(PaymentReceipt::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles('payment-receipts'))->toBeEmpty();
+})->with(['entry', 'earlier grant']);
+
+it('serves neither a receipt nor a provider invoice for money entered by hand', function (): void {
+    $rail = LemonSqueezyTestSupport::configure();
+    Http::fake(['api.lemonsqueezy.com/v1/orders/*' => Http::response([
+        'data' => ['attributes' => ['urls' => ['receipt' => 'https://app.lemonsqueezy.com/my-orders/synthetic']]],
+    ])]);
+    ['school' => $school, 'payment' => $payment] = offsiteLiveSchool(payment: ['public_id' => (string) Str::ulid()]);
+    PaymentTransaction::query()->create([
+        'payment_id' => $payment->getKey(),
+        'provider_id' => $rail->getKey(),
+        'external_id' => 'synthetic-charge-1',
+        'type' => 'charge',
+        'status' => 'paid',
+        'amount_minor' => $payment->amount_minor,
+        'payload' => ['data' => ['type' => 'orders', 'id' => '1']],
+    ]);
+
+    $this->actingAs($school->owner)
+        ->get(route('payments.receipts.download', ['locale' => 'uz', 'payment' => $payment->public_id]))
+        ->assertNotFound();
+    $this->actingAs($school->owner)
+        ->get(route('payments.provider_invoice', ['locale' => 'uz', 'payment' => $payment->public_id]))
+        ->assertNotFound();
+
+    Http::assertNothingSent();
+});
+
+it('still lists and receipts an ordinary payment of the same owner beside the hidden one', function (): void {
+    Storage::fake('local');
+    ['school' => $school, 'payment' => $hidden] = offsiteLiveSchool();
+    $ordinary = Payment::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $school->owner_user_id,
+        'provider_id' => PaymentProvider::query()->where('code', 'click')->firstOrFail()->getKey(),
+        'amount_minor' => 100_00,
+        'currency' => 'UZS',
+        'status' => 'paid',
+    ]);
+
+    $this->actingAs($school->owner)->get('/uz/payments')->assertOk()
+        ->assertViewHas('payments', fn ($payments): bool => $payments->modelKeys() === [$ordinary->getKey()]);
+    $this->actingAs($school->owner)->get('/uz/payments/'.$ordinary->public_id.'/receipt')->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    $mailer = Mockery::mock(PaymentReceiptMailService::class);
+    $mailer->shouldReceive('send')->once()->andReturnTrue();
+    app()->instance(PaymentReceiptMailService::class, $mailer);
+    dispatch_sync(new SendPaymentReceiptEmailJob($ordinary->getKey()));
+
+    expect(PaymentReceipt::query()->pluck('payment_id')->unique()->values()->all())->toBe([$ordinary->getKey()])
+        ->and($hidden->receipts()->count())->toBe(0);
+});

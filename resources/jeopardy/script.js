@@ -591,6 +591,11 @@ const SIDEWAYS_PHONE_QUERY =
         return;
       }
 
+      if (event.key === "Enter" && event.repeat && event.target instanceof HTMLButtonElement) {
+        event.preventDefault();
+        return;
+      }
+
       if (event.key !== "Escape") return;
       if (refs.confirmModal && !refs.confirmModal.hidden) {
         closeConfirm(false);
@@ -1189,6 +1194,18 @@ const SIDEWAYS_PHONE_QUERY =
       refs.markWrongBtn.disabled = false;
     }
     showAnswer();
+    refs.markCorrectBtn?.focus({ preventScroll: true });
+  }
+
+  function boardCells() {
+    return Array.from(refs.questionGrid?.querySelectorAll(".zk-value-cell") || []);
+  }
+
+  function focusNextOpenCell(position) {
+    const cells = boardCells();
+    [...cells.slice(position + 1), ...cells.slice(0, position + 1)]
+      .find((cell) => cell.matches("button:not([disabled])"))
+      ?.focus();
   }
 
   function markResult(correct) {
@@ -1203,11 +1220,13 @@ const SIDEWAYS_PHONE_QUERY =
     playSoundEffect(correct ? "puntos" : "fallo");
 
     question.used = true;
+    const position = boardCells().indexOf(modalReturnFocus.get(refs.questionModal));
     closeQuestionModal();
     if (state.teams.length > 1) {
       state.activeTeamIndex = (state.activeTeamIndex + 1) % state.teams.length;
     }
     renderAll();
+    focusNextOpenCell(position);
 
     if (
       state.questions.length > 0 &&

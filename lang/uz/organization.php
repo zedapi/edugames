@@ -61,6 +61,7 @@ return [
         'licence_period_reversed' => "To'lov qaytarilgach, to'langan davr olib tashlandi",
         'licence_payment_held' => "To'lov yetib keldi va tekshirilmoqda",
         'licence_payment_applied' => "Tekshirilgan to'lov litsenziyaga qo'llandi",
+        'licence_recovery_failed' => "To'lovni tekshiruvga yozib bo'lmadi",
         'licence_payment_entered' => "Litsenziya uchun olingan to'lov yozib qo'yildi",
         'licence_payment_returned' => "Tekshirilgan to'lov qaytarildi",
         'licence_refund_review' => "To'lovni qaytarish tekshirilmoqda",

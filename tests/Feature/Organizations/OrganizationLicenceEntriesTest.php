@@ -1,28 +1,41 @@
 <?php
 
+use App\Enums\OrganizationRole;
 use App\Exceptions\Organizations\SeatConflictException;
+use App\Filament\Resources\Organizations\Pages\ViewOrganization;
+use App\Filament\Resources\Organizations\RelationManagers\LicenceReviewsRelationManager;
 use App\Jobs\SendLicenceReviewAlertJob;
+use App\Models\AdminAuditLog;
 use App\Models\OrganizationAuditLog;
+use App\Models\OrganizationInvite;
 use App\Models\OrganizationInvoice;
+use App\Models\OrganizationJoinRequest;
 use App\Models\OrganizationLicenceEntry;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
+use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptService;
+use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
+use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
 use Database\Seeders\PlansSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Livewire\Livewire;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -718,4 +731,260 @@ it('sends our staff to the page of the school without naming it', function (): v
     expect($sent)->not->toContain($licence->organization->name);
 
     $this->actingAs(ledgerStaff(), 'admin')->get($link[0])->assertOk();
+});
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription, 2: Carbon}
+ */
+function ledgerSmallerNextTerm(int $seated): array
+{
+    [$owner, $licence] = ledgerSchool(6);
+
+    foreach (range(1, $seated) as $seat) {
+        app(SeatService::class)->activate(OrganizationTestSupport::member($licence->organization));
+    }
+
+    ledgerPay(ledgerPeriodOrder($owner, $licence->fresh(), $seated === 3 ? 4 : $seated));
+
+    return [$owner, $licence->fresh(), $licence->fresh()->current_period_starts_at->copy()->addYear()];
+}
+
+function ledgerInvite(User $owner, OrganizationSubscription $licence, string $email): ?array
+{
+    return app(InviteService::class)->issueWithinSeats($licence->organization, $licence->fresh(), [$email], OrganizationRole::Teacher, $owner);
+}
+
+it('admits nobody above the seats of a smaller term that has begun', function (int $secondsFromBoundary, bool $jobFirst, int $seatsUsed): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
+    $this->travelTo($boundary->copy()->subMinute());
+    $teachers = collect(['a@school.test', 'b@school.test'])->map(fn (string $email): User => User::factory()->create(['email' => $email]));
+    $invites = $teachers->map(fn (User $teacher): OrganizationInvite => ledgerInvite($owner, $licence, $teacher->email)[0]['invite']);
+
+    $this->travelTo($boundary->copy()->addSeconds($secondsFromBoundary));
+
+    if ($jobFirst) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    foreach ([0, 1] as $index) {
+        try {
+            app(SeatService::class)->acceptInvite($invites[$index]->fresh(), $teachers[$index]);
+        } catch (HttpExceptionInterface|SeatConflictException) {
+        }
+    }
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+
+    expect((int) $licence->refresh()->seats_used)->toBe($seatsUsed)
+        ->and((int) $licence->seats_paid)->toBe($secondsFromBoundary < 0 ? 6 : 4);
+})->with([
+    'a second before, accepted first' => [-1, false, 5],
+    'a second before, job first' => [-1, true, 5],
+    'at the boundary, accepted first' => [0, false, 4],
+    'at the boundary, job first' => [0, true, 4],
+    'a second after, accepted first' => [1, false, 4],
+    'a second after, job first' => [1, true, 4],
+]);
+
+it('reads the smaller term before it offers a seat, approves a request or resumes one', function (string $admission): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(4);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $teacher = User::factory()->create(['email' => 'late@school.test']);
+    $this->travelTo($boundary);
+
+    $admit = match ($admission) {
+        'invitation' => fn () => expect(ledgerInvite($owner, $licence, $teacher->email))->toBeNull(),
+        'approval' => function () use ($owner, $licence, $teacher): void {
+            $request = OrganizationJoinRequest::query()->create([
+                'organization_id' => $licence->organization_id,
+                'user_id' => $teacher->getKey(),
+                'status' => OrganizationJoinRequest::STATUS_PENDING,
+            ]);
+
+            expect(fn () => app(OrganizationService::class)->decideJoinRequest($request->fresh(), $owner, true, $request->fresh()->updated_at->getTimestamp()))
+                ->toThrow(SeatConflictException::class);
+        },
+        'resumption' => function () use ($owner, $licence, $teacher): void {
+            $member = OrganizationTestSupport::member($licence->organization, $teacher);
+
+            expect(fn () => app(SeatService::class)->change($member, $owner, null, 'resume'))
+                ->toThrow(SeatConflictException::class);
+        },
+    };
+
+    $admit();
+
+    expect((int) $licence->refresh()->seats_used)->toBe(4);
+})->with(['invitation', 'approval', 'resumption']);
+
+it('remembers what our staff decided about a refunded term with a later year paid', function (bool $keep): void {
+    $owner = User::factory()->create();
+    $organization = OrganizationTestSupport::organization($owner);
+    $plan = OrganizationTestSupport::teamPlan();
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+    $licence = $licences->createPending($organization, $plan, app(OrganizationQuoteService::class)->quote($plan, 6), 'card');
+    $yearA = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $yearB = ledgerPay(ledgerPeriodOrder($owner, $licence->refresh(), 8));
+
+    $yearA->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+    ledgerReturn($yearA);
+    $waiting = $licence->entries()->awaitingDecision()->sole();
+    $next = $licence->entries()->where('payment_id', $yearB->payment->getKey())->sole()->getAttributes();
+
+    expect($licences->decide($waiting, $staff, $keep))->toBeTrue();
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    ledgerReturn($yearA);
+
+    $decided = $waiting->fresh();
+    $leftovers = app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'];
+
+    expect($leftovers)->toBe(0)
+        ->and($decided->awaitsDecision())->toBeFalse()
+        ->and($decided->decided_by_admin_id)->toBe((int) $staff->getKey())
+        ->and($licence->entries()->where('payment_id', $yearB->payment->getKey())->sole()->getAttributes())->toBe($next)
+        ->and($licence->refresh()->isUsable())->toBe($keep)
+        ->and([$decided->status, $decided->reason])->toBe($keep ? ['applied', 'refund_kept'] : ['reversed', 'returned']);
+
+    if ($keep) {
+        expect((int) $licence->seats_paid)->toBe(6)
+            ->and($licences->terms($licence)['running']->seats)->toBe(6)
+            ->and($licences->seatsQuote($licence, $plan, 1)['added_seats'])->toBe(1);
+    }
+})->with(['kept' => [true], 'returned' => [false]]);
+
+it('still flags a refunded term nobody has decided about', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $intent->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+
+    expect(app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'])->toBe(1)
+        ->and($licence->entries()->where('payment_id', $intent->payment->getKey())->sole()->isLeftByRefund())->toBeTrue();
+});
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription, 2: Payment, 3: Closure}
+ */
+function ledgerUnrecorded(string $channel, stdClass $storage): array
+{
+    [$owner, $licence] = ledgerSchool(6);
+    $storage->broken = true;
+    OrganizationLicenceEntry::creating(function () use ($storage): void {
+        if ($storage->broken) {
+            throw new RuntimeException('entries unavailable');
+        }
+    });
+
+    if ($channel === 'card') {
+        $intent = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+
+        return [$owner, $licence, $intent->payment, fn () => ledgerPay($intent)];
+    }
+
+    OrganizationTestSupport::openInvoices();
+    $invoices = app(OrganizationInvoiceService::class);
+    $invoice = $invoices->issue(
+        $licence->organization,
+        $licence,
+        app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6, OrganizationQuoteService::CHANNEL_INVOICE),
+        OrganizationInvoice::KIND_RENEWAL,
+    );
+    $staff = ledgerStaff();
+    $invoices->markPaid($invoice, $staff, 'MT-940-HELD');
+    $payment = Payment::query()->where('organization_subscription_id', $licence->getKey())->sole();
+
+    return [$owner, $licence, $payment, fn () => $invoices->markPaid($invoice->fresh(), $staff, 'MT-940-HELD')];
+}
+
+function ledgerFailures(Payment $payment): int
+{
+    return OrganizationAuditLog::query()
+        ->where('action', 'licence.recovery_failed')
+        ->where('context->payment_id', (int) $payment->getKey())
+        ->count();
+}
+
+it('writes one review row for a captured payment once storage is back', function (string $channel): void {
+    $storage = new stdClass;
+    [, $licence, $payment, $repeat] = ledgerUnrecorded($channel, $storage);
+    $before = ledgerColumns($licence);
+
+    expect($payment->status->value)->toBe('paid')
+        ->and($licence->entries()->count())->toBe(0)
+        ->and(app(OrganizationLicenceService::class)->awaitsReview($licence->fresh()))->toBeTrue();
+
+    $this->artisan('organizations:maintain')
+        ->expectsOutputToContain('oldest_unrecorded_payment='.$payment->getKey())
+        ->assertExitCode(0);
+
+    expect($licence->entries()->count())->toBe(0)
+        ->and(ledgerFailures($payment))->toBe(1);
+
+    $storage->broken = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    $repeat();
+
+    $held = $licence->entries()->sole();
+
+    expect([$held->status, $held->reason, (int) $held->payment_id])->toBe(['deferred', SeatConflictException::PROCESSING_FAILED, (int) $payment->getKey()])
+        ->and(ledgerColumns($licence))->toBe($before)
+        ->and(Payment::query()->where('organization_subscription_id', $licence->getKey())->count())->toBe(1);
+
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+
+    expect($licences->decide($held, $staff, true))->toBeTrue()
+        ->and($licences->decide($held, $staff, true))->toBeFalse()
+        ->and($licence->entries()->where('payment_id', $payment->getKey())->sole()->status)->toBe('applied');
+})->with(['card', 'invoice']);
+
+it('stops retrying a payment it cannot record and leaves it to our staff', function (): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+    $staff = ledgerStaff();
+    $licences = app(OrganizationLicenceService::class);
+
+    foreach (range(1, 7) as $hour) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    expect(ledgerFailures($payment))->toBe(5)
+        ->and(fn () => $licences->recordHeldFor($licence->organization, $payment, $staff))->toThrow(RuntimeException::class)
+        ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(1)
+        ->and($licence->entries()->count())->toBe(0);
+
+    $storage->broken = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect($licence->entries()->count())->toBe(0);
+
+    expect($licences->recordHeldFor($licence->organization, $payment, $staff))->toBeTrue()
+        ->and($licences->recordHeldFor($licence->organization, $payment, $staff))->toBeFalse()
+        ->and($licence->entries()->sole()->status)->toBe('deferred');
+});
+
+it('offers our staff the oldest unrecorded payment in the panel', function (): void {
+    $storage = new stdClass;
+    [, $licence] = ledgerUnrecorded('card', $storage);
+    $storage->broken = false;
+    $this->actingAs(ledgerStaff());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $page = ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class];
+
+    Livewire::test(LicenceReviewsRelationManager::class, $page)
+        ->callAction(TestAction::make('recordHeldPayment')->table())
+        ->assertActionHidden(TestAction::make('recordHeldPayment')->table());
+
+    expect($licence->entries()->sole()->status)->toBe('deferred');
+});
+
+it('keeps the panel action from those who may not manage licences', function (): void {
+    $storage = new stdClass;
+    [$owner, $licence, $payment] = ledgerUnrecorded('card', $storage);
+
+    expect(fn () => app(OrganizationLicenceService::class)->recordHeldFor($licence->organization, $payment, $owner))
+        ->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
+        ->and(AdminAuditLog::query()->where('action', 'payment.review_row_requested')->count())->toBe(0);
 });
