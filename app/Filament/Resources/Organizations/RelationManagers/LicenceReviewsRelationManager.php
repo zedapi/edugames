@@ -16,6 +16,7 @@ use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -169,6 +170,38 @@ class LicenceReviewsRelationManager extends RelationManager
             : app(OrganizationLicenceService::class)->grantIdsSince($licence, $record);
     }
 
+    /**
+     * The pinned grants only: one that arrived later was not reviewed.
+     *
+     * @return list<string>
+     */
+    private function reviewedGrants(OrganizationLicenceEntry $record): array
+    {
+        $licence = $record->licence;
+
+        if ($licence === null) {
+            return [];
+        }
+
+        $grants = app(OrganizationLicenceService::class)->grantsSince($licence, $record)
+            ->filter(fn (OrganizationLicenceEntry $grant): bool => in_array((int) $grant->getKey(), $this->reviewedGrantIds, true));
+        $names = User::query()->whereKey($grants->pluck('granted_by_admin_id')->all())->pluck('name', 'id');
+
+        return array_values($grants->map(function (OrganizationLicenceEntry $grant) use ($names): string {
+            $admin = $names->get($grant->granted_by_admin_id) ?? '—';
+
+            return __('admin.organizations.review_grant_line', [
+                'seats' => $grant->seats,
+                'months' => (int) $grant->months,
+                'from' => $grant->starts_at?->format('d.m.Y') ?? '—',
+                'until' => $grant->ends_at?->format('d.m.Y') ?? '—',
+                'given' => $grant->reason === OrganizationLicenceEntry::REASON_ADOPTED || $grant->applied_at === null
+                    ? __('admin.organizations.review_grant_given_undated', ['admin' => $admin])
+                    : __('admin.organizations.review_grant_given', ['admin' => $admin, 'date' => $grant->applied_at->format('d.m.Y')]),
+            ]);
+        })->all());
+    }
+
     private function oldestUnrecorded(): ?Payment
     {
         return app(OrganizationLicenceService::class)->unrecordedPayments((int) $this->getOwnerRecord()->getKey())->first();
@@ -193,6 +226,11 @@ class LicenceReviewsRelationManager extends RelationManager
             })
             ->schema(fn (OrganizationLicenceEntry $record): array => $apply && app(OrganizationLicenceService::class)->overlapsGrant($record)
                 ? [
+                    TextEntry::make('reviewed_grants')
+                        ->label(__('admin.organizations.review_grants_given'))
+                        ->state(fn (): array => $this->reviewedGrants($record))
+                        ->listWithLineBreaks()
+                        ->bulleted(),
                     Checkbox::make('separate_from_grant')
                         ->label(__('admin.organizations.review_separate_from_grant'))
                         ->helperText(__('admin.organizations.review_grant_overlap'))

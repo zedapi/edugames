@@ -36,12 +36,14 @@ use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1044,6 +1046,7 @@ it('holds a payment its school was granted a period after, until our staff say i
     expect($licences->overlapsGrant($held))->toBeTrue()
         ->and(fn () => $licences->decide($held, $staff, true))->toThrow(ValidationException::class)
         ->and(fn () => $licences->decide($held, $staff, true, separateFromGrant: true))->toThrow(ValidationException::class)
+        ->and(fn () => $licences->decide($held, $staff, true, reviewedGrantIds: $grants))->toThrow(ValidationException::class, __('admin.organizations.review_grant_overlap'))
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue()
         ->and($held->fresh()->status)->toBe('deferred')
         ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->count())->toBe(0);
@@ -1854,4 +1857,159 @@ it('offers the covering period in the panel and closes the payment with the one 
 
     expect($held->fresh()->reason)->toBe('covered')
         ->and((int) $grant->fresh()->payment_id)->toBe((int) $held->payment_id);
+});
+
+function ledgerReviewPanel(OrganizationSubscription $licence, User $staff): Testable
+{
+    test()->actingAs($staff);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    return Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class]);
+}
+
+/**
+ * A licence our staff gave before licences had rows, after the money that waits came.
+ */
+function ledgerGrantWithoutRow(OrganizationSubscription $licence, User $staff): void
+{
+    $licence->entries()->where('status', 'applied')->delete();
+    $licence->refresh()->forceFill([
+        'granted_by_admin_id' => $staff->getKey(),
+        'current_period_starts_at' => now(),
+        'current_period_ends_at' => now()->addYear(),
+        'ends_at' => now()->addYear(),
+    ])->save();
+}
+
+it('names in the window the periods the operator vouches for, and no later one', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $staff->forceFill(['name' => 'Dilnoza Karimova'])->save();
+    $grant = ledgerGrant($licence, $staff);
+    $line = fn (OrganizationLicenceEntry $given): string => __('admin.organizations.review_grant_line', [
+        'seats' => $given->seats,
+        'months' => 12,
+        'from' => $given->starts_at->format('d.m.Y'),
+        'until' => $given->ends_at->format('d.m.Y'),
+        'given' => __('admin.organizations.review_grant_given', ['date' => '29.12.2026', 'admin' => 'Dilnoza Karimova']),
+    ]);
+
+    $panel = ledgerReviewPanel($licence, $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->assertMountedActionModalSee([__('admin.organizations.review_grants_given'), $line($grant)]);
+
+    $later = ledgerGrant($licence, $staff);
+
+    $panel->callMountedAction()
+        ->assertHasFormErrors(['separate_from_grant'])
+        ->assertMountedActionModalSee($line($grant))
+        ->assertMountedActionModalDontSee($line($later));
+});
+
+it('names a period without a row in the window and its written row in the audit', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    ledgerGrantWithoutRow($licence, $staff);
+
+    ledgerReviewPanel($licence, $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->assertMountedActionModalSee(__('admin.organizations.review_grant_given_undated', ['admin' => $staff->name]))
+        ->fillForm(['separate_from_grant' => true])
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertNotified(__('admin.organizations.review_applied'));
+
+    $written = $licence->entries()->where('reason', 'adopted')->sole();
+
+    expect($held->fresh()->status)->toBe('applied')
+        ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->sole()->after['grant_entry_ids'])->toBe([(int) $written->getKey()]);
+});
+
+it('refuses the word when a reviewed period is paid for or written while the window is open', function (string $change): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $change === 'paid for' ? $grant = ledgerGrant($licence, $staff) : ledgerGrantWithoutRow($licence, $staff);
+    $endsAt = $licence->refresh()->current_period_ends_at->copy();
+    $panel = ledgerReviewPanel($licence, $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->fillForm(['separate_from_grant' => true]);
+
+    $change === 'paid for'
+        ? app(OrganizationLicenceService::class)->enterPaymentFor($licence->organization, (int) $grant->getKey(), ReceivedMoney::entered(1000, 'cash', now()->toDateString(), null), $staff)
+        : $this->artisan('organizations:record-licence-entries', ['--write' => true])->assertExitCode(0);
+
+    $panel->callMountedAction();
+
+    expect($held->fresh()->status)->toBe('deferred')
+        ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue();
+    $panel->assertNotified(Notification::make()->danger()
+        ->title(__('admin.organizations.review_not_applied'))
+        ->body(__('admin.organizations.review_grants_changed')));
+
+    ledgerReviewPanel($licence, $staff)
+        ->callAction(TestAction::make('applyEntry')->table($held), data: $change === 'paid for' ? [] : ['separate_from_grant' => true])
+        ->assertHasNoActionErrors();
+
+    expect($held->fresh()->status)->toBe('applied');
+})->with(['paid for', 'written']);
+
+it('takes a period without a row for paid when its money was entered by hand', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    ledgerGrantWithoutRow($licence, $staff);
+    $held->payment->replicate(['public_id', 'payment_intent_id', 'external_transaction_id'])->forceFill([
+        'public_id' => (string) Str::ulid(),
+        'external_transaction_id' => 'by-hand-1',
+        'note' => Payment::LICENCE_GRANT_NOTE_PREFIX.$licence->getKey(),
+        'amount_minor' => 1000,
+        'paid_at' => now(),
+    ])->save();
+
+    expect(app(OrganizationLicenceService::class)->overlapsGrant($held->fresh()))->toBeFalse();
+
+    ledgerReviewPanel($licence, $staff)
+        ->callAction(TestAction::make('applyEntry')->table($held))
+        ->assertHasNoActionErrors();
+
+    expect($held->fresh()->status)->toBe('applied')
+        ->and($licence->entries()->where('reason', 'adopted')->sole()->payment->isEnteredByHand())->toBeTrue()
+        ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->count())->toBe(0);
+});
+
+it('applies held seats beside a later grant without a word about periods', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerSeatsOrder($owner, $licence, 1);
+    $licence->organization->forceFill(['status' => 'suspended'])->save();
+    ledgerPay($intent);
+    $licence->organization->forceFill(['status' => 'active'])->save();
+    $staff = ledgerStaff();
+    $this->travel(1)->hours();
+    ledgerGrant($licence, $staff);
+    $held = $licence->entries()->awaitingDecision()->sole();
+
+    ledgerReviewPanel($licence->fresh(), $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->assertMountedActionModalDontSee(__('admin.organizations.review_grants_given'))
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertNotified(__('admin.organizations.review_applied'));
+
+    expect($held->kind)->toBe('seats')
+        ->and($held->fresh()->status)->toBe('applied')
+        ->and((int) $licence->fresh()->seats_paid)->toBe(7);
+});
+
+it('asks no word about periods when our staff keep a refunded term beside a later grant', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $running = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $licence->entries()->where('payment_id', $running->payment->getKey())->sole()->forceFill(['reason' => 'refund_waits'])->save();
+    $waiting = $licence->entries()->awaitingDecision()->sole();
+    $staff = ledgerStaff();
+    $this->travel(1)->hours();
+    ledgerGrant($licence, $staff);
+
+    ledgerReviewPanel($licence->fresh(), $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($waiting))
+        ->assertMountedActionModalDontSee(__('admin.organizations.review_grants_given'))
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertNotified(__('admin.organizations.review_applied'));
+
+    expect($waiting->fresh()->reason)->toBe('refund_kept');
 });

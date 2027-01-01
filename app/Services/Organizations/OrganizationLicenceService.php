@@ -1424,10 +1424,9 @@ class OrganizationLicenceService
      * Our staff end a wait: "Apply" gives what was paid for, "Money returned" takes it back.
      * Returns false when somebody else has already decided.
      *
-     * @throws SeatConflictException
-     */
-    /**
      * @param  list<int>  $reviewedGrantIds  the grants the operator was shown and confirmed
+     *
+     * @throws SeatConflictException
      */
     public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply, bool $separateFromGrant = false, array $reviewedGrantIds = []): bool
     {
@@ -1473,15 +1472,19 @@ class OrganizationLicenceService
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             } else {
-                $grants = $first->kind === OrganizationLicenceEntry::KIND_PERIOD
-                    ? $this->grantIdsSince($licence, $first)
-                    : [];
+                $grants = $this->grantIdsSince($licence, $first);
                 $besideGrant = $grants !== [];
 
-                if ($besideGrant && (! $separateFromGrant || $grants !== array_map(intval(...), $reviewedGrantIds))) {
+                if ($besideGrant && ! $separateFromGrant) {
                     throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grant_overlap')]);
                 }
 
+                if ($grants !== array_map(intval(...), $reviewedGrantIds)) {
+                    throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grants_changed')]);
+                }
+
+                $this->ledger->adopt($licence);
+                $grants = $this->grantIdsSince($licence, $first);
                 $this->applyHeld($licence, $waiting, $adminId);
 
                 if ($besideGrant) {
@@ -1649,10 +1652,7 @@ class OrganizationLicenceService
      */
     public function overlapsGrant(OrganizationLicenceEntry $entry): bool
     {
-        return $entry->status === OrganizationLicenceEntry::STATUS_DEFERRED
-            && $entry->kind === OrganizationLicenceEntry::KIND_PERIOD
-            && $entry->licence !== null
-            && $this->grantIdsSince($entry->licence, $entry) !== [];
+        return $entry->licence !== null && $this->grantIdsSince($entry->licence, $entry) !== [];
     }
 
     /**
@@ -1666,24 +1666,36 @@ class OrganizationLicenceService
 
     /**
      * A grant that covers another payment stays in the list: it may have been given for both.
+     * The one period no row covers yet has no id, and counts as paid when money is known for it.
      *
-     * @return list<int> ascending
+     * @return Collection<int, OrganizationLicenceEntry>
      */
-    public function grantIdsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): array
+    public function grantsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): Collection
     {
+        if ($entry->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $entry->kind !== OrganizationLicenceEntry::KIND_PERIOD) {
+            return collect();
+        }
+
         $boughtAt = $this->boughtAt($entry);
 
-        $ids = $this->ledger->applied($licence)
+        return $this->ledger->applied($licence)
             ->filter(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
                 && $given->granted_by_admin_id !== null
                 && $given->payment?->isEnteredByHand() !== true
-                && ($boughtAt === null || $given->applied_at === null || $given->applied_at->greaterThan($boughtAt)))
+                && ($boughtAt === null || $given->applied_at === null || $given->applied_at->greaterThan($boughtAt))
+                && ($given->exists || $this->ledger->paymentOfGrant($licence, $given) === null))
+            ->sortBy(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
+            ->values();
+    }
+
+    /**
+     * @return list<int> ascending, 0 for the period no row covers yet
+     */
+    public function grantIdsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): array
+    {
+        return array_values($this->grantsSince($licence, $entry)
             ->map(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
-            ->all();
-
-        sort($ids);
-
-        return $ids;
+            ->all());
     }
 
     /**
