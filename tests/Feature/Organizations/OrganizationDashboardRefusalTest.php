@@ -59,6 +59,25 @@ it('brings a refused join code back to its field', function (string $case, strin
     'too many from the person' => ['person', 'WRONG234', "60 daqiqadan keyin qayta urinib ko'ring.", false],
 ]);
 
+it('keeps no more of a join code after too many attempts than its field takes', function (mixed $code, ?string $kept): void {
+    $this->actingAs(User::factory()->create());
+
+    for ($try = 0; $try < 20; $try++) {
+        $this->post('/uz/organizations/join', ['join_code' => 'abc']);
+    }
+
+    $this->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => $code])
+        ->assertRedirect('/uz/dashboard')
+        ->assertSessionHas('join_code_wait', true)
+        ->assertSessionHasErrors('join_code');
+
+    expect(session()->getOldInput('join_code'))->toBe($kept);
+})->with([
+    'as long as the field takes' => ['WRONG2345678', 'WRONG2345678'],
+    'one character longer' => ['WRONG23456789', null],
+    'a list' => [['WRONG234'], null],
+]);
+
 it('names the field of a join code that is too short', function (string $locale, string $words): void {
     $this->actingAs(User::factory()->create())->from('/'.$locale.'/dashboard')
         ->post('/'.$locale.'/organizations/join', ['join_code' => 'abc'])

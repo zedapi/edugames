@@ -6,6 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class JoinOrganizationRequest extends FormRequest
 {
+    public const MAX_LENGTH = 12;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -17,7 +19,7 @@ class JoinOrganizationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'join_code' => ['required', 'string', 'min:6', 'max:12'],
+            'join_code' => ['required', 'string', 'min:6', 'max:'.self::MAX_LENGTH],
         ];
     }
 

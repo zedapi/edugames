@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\OrganizationRole;
 use App\Http\Middleware\EnsureTrustedBrowserApiRequest;
+use App\Http\Requests\Organizations\JoinOrganizationRequest;
 use App\Jobs\RefreshSearchDocumentJob;
 use App\Listeners\ApplyMailReturnPath;
 use App\Listeners\EnsureFreeSubscription;
@@ -769,11 +770,12 @@ class AppServiceProvider extends ServiceProvider
                 ->by('org.join.user|'.$userKey)
                 ->response(function (Request $request, array $headers) {
                     $retryAfter = max(60, (int) ($headers['Retry-After'] ?? 60));
+                    $code = $request->input('join_code');
 
                     return $request->expectsJson()
                         ? ApiResponse::rateLimit($retryAfter, $headers)
                         : back()
-                            ->withInput($request->only('join_code'))
+                            ->withInput(is_string($code) && mb_strlen($code) <= JoinOrganizationRequest::MAX_LENGTH ? ['join_code' => $code] : [])
                             ->with('join_code_wait', true)
                             ->withErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', (int) ceil($retryAfter / 60))]);
                 });

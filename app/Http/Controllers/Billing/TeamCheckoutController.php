@@ -62,16 +62,17 @@ class TeamCheckoutController extends Controller
             'organization' => $request->validated('organization'),
         ]);
 
-        return redirect()->to(Localization::path('/checkout/team').($request->filled('organization') ? '?organization='.$request->validated('organization') : ''));
+        return redirect()->to(Localization::path('/checkout/team').($request->filled('organization') ? '?organization='.$request->validated('organization').'&chosen=1' : ''));
     }
 
     public function index(Request $request, CheckoutService $checkout): View|RedirectResponse|JsonResponse
     {
         $plan = $this->requireTeamPlan();
         // The billing page names the school and pays for the number planned there, so an older
-        // choice made on the pricing page does not follow it unless it was made for that school.
+        // choice made on the pricing page does not follow it, nor one made for another school.
         $selection = (array) $request->session()->get(self::SESSION_KEY, []);
-        $selection = $request->has('organization') && ($selection['organization'] ?? '') !== $request->input('organization') ? [] : $selection;
+        $sameSchool = ($selection['organization'] ?? null) === $request->input('organization');
+        $selection = $sameSchool && (! $request->has('organization') || $request->boolean('chosen')) ? $selection : [];
         $channel = (string) ($selection['channel'] ?? OrganizationQuoteService::CHANNEL_CARD);
 
         if ($channel === OrganizationQuoteService::CHANNEL_INVOICE && ! $this->invoiceAvailability->isOpen()) {
