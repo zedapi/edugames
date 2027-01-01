@@ -2,9 +2,12 @@
 
 use App\Models\ContentSet;
 use App\Models\MediaAsset;
+use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
+use App\Services\Games\OnlineQuizService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -119,4 +122,92 @@ it('saves a set that was deleted after it was loaded and leaves it deleted', fun
 
     expect($stored->title)->toBe('Yangi nom')
         ->and($stored->trashed())->toBeTrue();
+});
+
+function changedOnceLoaded(Model $row, array $values): void
+{
+    $changed = false;
+    $row::retrieved(function (Model $read) use ($row, $values, &$changed): void {
+        if (! $changed && $read->is($row)) {
+            $changed = true;
+            DB::table($row->getTable())->where('id', $row->getKey())->update($values);
+        }
+    });
+}
+
+it('hides a set another save made public after the switch had loaded it', function (): void {
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
+    $generation = app(GameHubCacheService::class)->publicGeneration();
+    changedOnceLoaded($set, ['visibility' => 'public']);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/uz/games/'.$set->uuid.'/visibility', ['visibility' => 'private'])
+        ->assertOk()
+        ->assertJsonPath('data.visibility', 'private');
+
+    expect($set->fresh()->visibility)->toBe('private')
+        ->and(app(GameHubCacheService::class)->publicGeneration())->not->toBe($generation);
+});
+
+it('keeps a set private when another save left it too few questions to be public', function (): void {
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
+    $set->forceFill(['items_count' => 50])->save();
+    changedOnceLoaded($set, ['items_count' => 1]);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/uz/games/'.$set->uuid.'/visibility', ['visibility' => 'public'])
+        ->assertStatus(422)
+        ->assertJsonPath('data.visibility', 'private');
+
+    expect($set->fresh()->visibility)->toBe('private');
+});
+
+it('writes the quick title and description over another save', function (): void {
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
+    $set->forceFill(['title' => 'Birinchi nom', 'description' => 'Birinchi, yetarlicha uzun tavsif.'])->save();
+    changedOnceLoaded($set, ['title' => 'Boshqa nom', 'description' => 'Boshqa oynada yozilgan uzun tavsif.']);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/uz/games/'.$set->uuid.'/meta', ['title' => 'Birinchi nom', 'description' => 'Birinchi, yetarlicha uzun tavsif.'])
+        ->assertOk()
+        ->assertJsonPath('data.title', 'Birinchi nom');
+
+    expect($set->fresh()->only(['title', 'description']))->toBe(['title' => 'Birinchi nom', 'description' => 'Birinchi, yetarlicha uzun tavsif.']);
+});
+
+it('writes the quick switches of an online quiz over another save', function (string $path, array $sent, array $stored, array $meanwhile): void {
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Birinchi nom',
+        'slug' => 'birinchi-nom',
+        'description' => 'Birinchi tavsif',
+        'language' => 'uz',
+        'visibility' => 'private',
+    ]);
+    changedOnceLoaded($quiz, $meanwhile);
+
+    $this->actingAs($this->owner)
+        ->patchJson('/uz/games/online-quiz/subjects/'.$quiz->getKey().'/'.$path, $sent)
+        ->assertOk();
+
+    expect($quiz->fresh()->only(array_keys($stored)))->toBe($stored);
+})->with([
+    'visibility' => ['visibility', ['visibility' => 'private'], ['visibility' => 'private'], ['visibility' => 'public']],
+    'title and description' => ['meta', ['title' => 'Birinchi nom', 'description' => 'Birinchi tavsif'], ['name' => 'Birinchi nom', 'description' => 'Birinchi tavsif'], ['name' => 'Boshqa nom', 'description' => 'Boshqa tavsif']],
+]);
+
+it('shows the new title of an online quiz in the list a host picks from', function (): void {
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Birinchi nom',
+        'slug' => 'birinchi-nom',
+        'language' => 'uz',
+        'visibility' => 'private',
+    ]);
+    $names = fn (): array => array_column(app(OnlineQuizService::class)->subjectCatalog($this->owner)['data'], 'name');
+    expect($names())->toBe(['Birinchi nom']);
+
+    app(OnlineQuizService::class)->changeMeta($quiz, 'Yangi nom', null);
+
+    expect($names())->toBe(['Yangi nom']);
 });
