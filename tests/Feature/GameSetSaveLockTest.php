@@ -229,6 +229,27 @@ it('leaves no cover behind when the save fails after the upload', function (): v
         ->and($set->fresh()->cover_media_id)->toBeNull();
 });
 
+it('leaves a cover refused right after its upload to the prune of temporary pictures', function (): void {
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
+    $cdn = setSaveCdn(uploaded: 'processing', read: 'failed');
+
+    expect(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, [
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ])))->toThrow(ValidationException::class)
+        ->and($cdn->requests)->toBe(['upload', 'GET'])
+        ->and(MediaAsset::query()->count())->toBe(1)
+        ->and($set->fresh()->cover_media_id)->toBeNull();
+
+    $this->artisan('media:prune-temporary', ['--hours' => 24])->assertSuccessful();
+    expect(MediaAsset::query()->count())->toBe(1);
+
+    $this->travel(25)->hours();
+    $this->artisan('media:prune-temporary', ['--hours' => 24])->assertSuccessful();
+
+    expect(MediaAsset::withTrashed()->count())->toBe(0)
+        ->and($cdn->requests)->toBe(['upload', 'GET', 'DELETE']);
+});
+
 it('asks the service about a picture still in work once, before the save opens its transaction', function (string $act, string $answer): void {
     Queue::fake();
     $games = app(GameContentService::class);

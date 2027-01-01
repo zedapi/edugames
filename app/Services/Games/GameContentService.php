@@ -2889,7 +2889,7 @@ class GameContentService
             return null;
         }
 
-        return $this->refusingPurgedMedia('cover_image', null, fn (): ?MediaAsset => $this->storeCoverImage($owner, $file));
+        return $this->refusingPurgedMedia('cover_image', null, fn (): ?MediaAsset => $this->storeCoverImage($owner, $file, self::TEMP_COVER_IMAGE_KIND));
     }
 
     private function resolveCoverMedia(User $owner, ContentSet $set, array $data): ?MediaAsset
