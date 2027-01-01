@@ -126,6 +126,7 @@ return [
         'personal_purchase_blocked' => 'Bu hisobni tashkilotingiz qoplaydi, shuning uchun shaxsiy tarif sotib olinmaydi.',
         'seat_managed_by_licence' => 'Bu obuna tashkilot litsenziyasiga tegishli va o\'sha yerdan boshqariladi.',
         'join_code_invalid' => "Bu kod noto'g'ri.",
+        'join_too_many_attempts' => "{1} Juda ko'p urinish bo'ldi. :count daqiqadan keyin qayta urinib ko'ring.|[2,*] Juda ko'p urinish bo'ldi. :count daqiqadan keyin qayta urinib ko'ring.",
         'page_outdated' => "Sahifa eskirgan. Uni yangilab, qayta urinib ko'ring.",
         'join_refused_recently' => "Maktab so'rovingizni tasdiqlamadi. Qayta so'rovni :date dan keyin yuborishingiz mumkin.",
         'tin_format' => '9 yoki 14 xonali STIR raqamini kiriting.',

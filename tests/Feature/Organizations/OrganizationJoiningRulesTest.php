@@ -564,7 +564,7 @@ it('counts wrong and dead codes for the address and never a valid one', function
             ->assertSessionHasErrors('join_code');
     }
 
-    $refused = __('auth.messages.too_many_attempts', ['minutes' => 1], 'uz');
+    $refused = trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz');
     $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG238'])
         ->assertRedirect('/uz/dashboard')
         ->assertSessionHasErrors(['join_code' => $refused]);
@@ -591,20 +591,85 @@ it('counts dead invitations of a browser towards the same limit', function (): v
     }
 
     $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
-        ->assertSessionHasErrors(['join_code' => __('auth.messages.too_many_attempts', ['minutes' => 1], 'uz')]);
+        ->assertSessionHasErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz')]);
+});
+
+it('says one minute in the words of the language, for a wrong code and a dead one alike', function (string $locale, string $refused): void {
+    [, $dead] = joiningSchool(6, ['join_code_expires_at' => now()->subDay()]);
+    $try = fn (string $code) => $this->actingAs(User::factory()->create())->from('/'.$locale.'/dashboard')
+        ->post('/'.$locale.'/organizations/join', ['join_code' => $code]);
+
+    foreach (range(1, 5) as $wrong) {
+        $try('WRONG23'.$wrong)->assertSessionHasErrors('join_code');
+    }
+
+    $try('WRONG238')->assertSessionHasErrors(['join_code' => $refused]);
+    $try($dead->join_code)->assertSessionHasErrors(['join_code' => $refused]);
+})->with([
+    'en' => ['en', 'Too many attempts. Please try again in 1 minute.'],
+    'uz' => ['uz', "Juda ko'p urinish bo'ldi. 1 daqiqadan keyin qayta urinib ko'ring."],
+    'ru' => ['ru', 'Слишком много попыток. Повторите через 1 минуту.'],
+    'de' => ['de', 'Zu viele Versuche. Bitte versuchen Sie es in 1 Minute erneut.'],
+    'es' => ['es', 'Demasiados intentos. Vuelva a intentarlo en 1 minuto.'],
+]);
+
+it('counts longer waits in the plural of the language', function (string $locale, int $minutes, string $words): void {
+    expect(trans_choice('organization.errors.join_too_many_attempts', $minutes, [], $locale))->toContain(' '.$words);
+})->with([
+    ['en', 60, '60 minutes.'],
+    ['uz', 60, '60 daqiqadan'],
+    ['ru', 2, '2 минуты.'],
+    ['ru', 21, '21 минуту.'],
+    ['ru', 60, '60 минут.'],
+    ['de', 60, '60 Minuten'],
+    ['es', 60, '60 minutos.'],
+]);
+
+it('asks for one second at the very second the wrong codes are forgotten', function (): void {
+    $this->travelTo(now()->setTime(10, 0, 0, 500_000));
+
+    foreach (range(1, 5) as $try) {
+        $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join', ['join_code' => 'WRONG234']);
+    }
+
+    $this->travelTo(now()->setTime(10, 1, 0, 400_000));
+    $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After', 1);
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz')]);
+
+    $this->travelTo(now()->setTime(10, 1, 0, 500_000));
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => __('organization.errors.join_code_invalid', [], 'uz')]);
 });
 
 it('keeps one person to twenty tries an hour from any address', function (): void {
-    [, $school] = joiningSchool();
+    [$head, $school] = joiningSchool();
     $teacher = User::factory()->create();
 
     foreach (range(1, 20) as $try) {
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$try]);
-        askToJoin($this, $teacher, $school)->assertRedirect();
+        $this->actingAs($teacher)->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+            ->assertSessionHasErrors(['join_code' => __('organization.errors.join_code_invalid', [], 'uz')]);
     }
 
     $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1']);
-    askToJoin($this, $teacher, $school)->assertStatus(429);
+    $refused = trans_choice('organization.errors.join_too_many_attempts', 60, [], 'uz');
+    $invitation = invitationFor($school, $head, $teacher->email)['token'];
+
+    foreach (['/uz/dashboard' => '/uz/organizations/join', '/uz/organizations/join/'.$invitation => '/uz/organizations/join/'.$invitation] as $page => $form) {
+        $this->actingAs($teacher)->from($page)->post($form, ['join_code' => $school->join_code])
+            ->assertRedirect($page)
+            ->assertSessionHasErrors(['join_code' => $refused]);
+        $this->get($page)->assertOk()->assertSee($refused);
+    }
+
+    $this->actingAs($teacher)->from('/uz/dashboard')->postJson('/uz/organizations/join', ['join_code' => $school->join_code])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After', 3600)
+        ->assertJsonPath('code', 'too_many_attempts');
+    expect($school->members()->where('user_id', $teacher->id)->exists())->toBeFalse();
 });
 
 it('reads a closed school as no access everywhere', function (): void {

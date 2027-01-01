@@ -95,7 +95,7 @@ class OrganizationJoinController extends Controller
 
             return back()->withErrors(['join_code' => $wait === null
                 ? __('organization.errors.join_code_invalid')
-                : __('auth.messages.too_many_attempts', ['minutes' => (int) ceil($wait / 60)])]);
+                : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
         }
 
         return $this->organizations->requestToJoin($organization, $request->user())

@@ -126,6 +126,7 @@ return [
         'personal_purchase_blocked' => 'Su organización ya cubre esta cuenta, por lo que no se puede comprar un plan personal.',
         'seat_managed_by_licence' => 'Esta suscripción pertenece a una licencia de organización y se gestiona allí.',
         'join_code_invalid' => 'Ese código no es válido.',
+        'join_too_many_attempts' => '{1} Demasiados intentos. Vuelva a intentarlo en :count minuto.|[2,*] Demasiados intentos. Vuelva a intentarlo en :count minutos.',
         'page_outdated' => 'Esta página está desactualizada. Actualícela e inténtelo de nuevo.',
         'join_refused_recently' => 'La escuela no aprobó su solicitud. Puede enviarla de nuevo después del :date.',
         'tin_format' => 'Introduzca un número fiscal de 9 o 14 dígitos.',
