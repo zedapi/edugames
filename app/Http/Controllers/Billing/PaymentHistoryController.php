@@ -188,10 +188,9 @@ class PaymentHistoryController extends Controller
     {
         $licence = $intent->organizationSubscription;
         $organization = $licence instanceof OrganizationSubscription ? $licence->organization : null;
-        $memberships = OrganizationMember::query()->forConsole($request->user()?->getKey())->pluck('organization_id');
         $manages = $organization !== null
             && OrganizationSupport::isEnabled()
-            && $memberships->contains($organization->getKey())
+            && OrganizationMember::query()->forConsole($request->user()?->getKey())->where('organization_id', $organization->getKey())->exists()
             && Gate::allows('manageBilling', $organization);
 
         if (! $manages) {
@@ -206,7 +205,7 @@ class PaymentHistoryController extends Controller
             'purchase' => $state === 'paid' ? SchoolPurchase::fromPayment($intent->payment) : SchoolPurchase::received(),
             'retryHref' => $addsSeats ? $billing : Localization::path('/checkout/team').$named,
             'billingHref' => $billing,
-            'membersHref' => $memberships->first() === $organization->getKey() ? Localization::path('/dashboard/organization/members') : null,
+            'membersHref' => Localization::path('/dashboard/organization/members').$named,
         ];
     }
 
