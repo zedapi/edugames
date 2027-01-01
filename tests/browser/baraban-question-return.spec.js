@@ -251,16 +251,32 @@ const NOTICES = LOCALES.flatMap((locale) => {
     return [updated, failed, error];
 });
 
+const COUNTERS = LOCALES.map((locale) => translations(locale).question_progress_count.replace(':used', '100').replace(':total', '100'));
+
 const firstAnswer = (page) => page.locator('#questionOptions .baraban-option').first();
 
-const noticeFaults = (page) => page.evaluate((notices) => {
+const noticeFaults = (page) => page.evaluate(({ notices, counters }) => {
     const notice = document.querySelector('.baraban-toast:last-child');
     const body = document.querySelector('.baraban-question-modal__body');
     const header = document.querySelector('.baraban-question-modal__header').getBoundingClientRect();
+    const phone = window.innerWidth < 640;
+    const close = document.querySelector('#closeQuestionModalBtn').getBoundingClientRect();
+    const title = document.querySelector('#questionStudentName');
+    const counter = document.querySelector('#questionProgress');
+    const words = [title.textContent, counter.textContent];
     const obstacles = [...document.querySelectorAll('#questionOptions .baraban-option, #closeQuestionModalBtn')];
     const { scrollTop } = body;
     const { textContent } = notice;
     const faults = [];
+    const under = (selector, box) => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        const apart = rect.right <= box.left || rect.left >= box.right || rect.bottom <= box.top || rect.top >= box.bottom;
+        const whole = rect.left >= box.left && rect.right <= box.right && rect.top >= box.top && rect.bottom <= box.bottom;
+
+        return { apart, whole };
+    };
+
+    title.textContent = 'A question for Abdurahmon Abdurahmonov, a pupil with a long name';
 
     notice.style.pointerEvents = 'auto';
 
@@ -269,6 +285,7 @@ const noticeFaults = (page) => page.evaluate((notices) => {
 
         for (const text of notices) {
             notice.textContent = text;
+            counter.textContent = counters[notices.indexOf(text) % counters.length];
 
             for (const top of [0, body.scrollHeight]) {
                 body.scrollTop = top;
@@ -277,6 +294,20 @@ const noticeFaults = (page) => page.evaluate((notices) => {
 
                 if (box.top < 0 || box.left < 0 || box.right > window.innerWidth || box.bottom > header.bottom) {
                     faults.push(`outside the header by ${box.bottom - header.bottom}px, ${name}`);
+                }
+
+                const pill = under('.baraban-question-modal__progress', box);
+
+                if (phone && ! (pill.whole && under('#questionModal .baraban-modal__heading', box).whole)) {
+                    faults.push(`the title or the counter looks out, ${name}`);
+                }
+
+                if (! phone && ! pill.whole && ! pill.apart) {
+                    faults.push(`cuts through the counter, ${name}`);
+                }
+
+                if (phone && (box.height < close.height || Math.abs(box.top - header.top - (header.bottom - 1 - box.bottom)) > 1)) {
+                    faults.push(`uneven in the header, ${name}`);
                 }
 
                 if (obstacles.some((node) => {
@@ -297,10 +328,11 @@ const noticeFaults = (page) => page.evaluate((notices) => {
     document.documentElement.classList.remove('dark');
     notice.style.pointerEvents = '';
     notice.textContent = textContent;
+    [title.textContent, counter.textContent] = words;
     body.scrollTop = scrollTop;
 
     return faults;
-}, NOTICES);
+}, { notices: NOTICES, counters: COUNTERS });
 
 for (const [width, height] of SCREENS) {
     test(`shows the changed picture under a notice clear of the answers at ${width}x${height}`, async ({ page }) => {
