@@ -200,7 +200,9 @@ it('offers to pay only to a person who may pay for the school', function (string
 
     expect($html)->toContain('Litsenziya 01.01.2027 da tugadi')
         ->not->toContain(__('organization.console.order_open'))
-        ->and(Str::between($html, 'data-no-licence>', '</section>'))->not->toContain('<a ');
+        ->not->toContain(e(__('organization.console.overview.no_licence_description')))
+        ->and(Str::between($html, 'data-no-licence>', '</section>'))->not->toContain('<a ')
+        ->and(str_contains($html, e(__('organization.teacher.ask_administrator'))))->toBe($case !== 'suspended school');
 })->with(['teacher', 'teacher, order open', 'suspended school']);
 
 it('leads to the payments only the person who made the unfinished one', function (string $path): void {
