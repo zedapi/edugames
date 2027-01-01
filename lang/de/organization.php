@@ -247,6 +247,7 @@ return [
             'rotate_code' => 'Neuer Code',
             'recent_activity' => 'Letzte Aktivitäten',
             'empty_activity' => 'Bisher ist nichts passiert.',
+            'licence_ended' => 'Die Lizenz ist am :date abgelaufen',
             'no_licence' => 'Noch keine Lizenz',
             'no_licence_description' => 'Kaufen Sie Plätze, um die Organisation zu aktivieren.',
         ],

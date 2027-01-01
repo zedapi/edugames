@@ -247,6 +247,7 @@ return [
             'rotate_code' => 'Yangi kod',
             'recent_activity' => "So'nggi harakatlar",
             'empty_activity' => "Hali hech narsa bo'lmadi.",
+            'licence_ended' => 'Litsenziya :date da tugadi',
             'no_licence' => 'Litsenziya yo\'q',
             'no_licence_description' => "Tashkilotni faollashtirish uchun o'rin sotib oling.",
         ],

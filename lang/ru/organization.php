@@ -247,6 +247,7 @@ return [
             'rotate_code' => 'Новый код',
             'recent_activity' => 'Последние действия',
             'empty_activity' => 'Пока ничего не происходило.',
+            'licence_ended' => 'Лицензия закончилась :date',
             'no_licence' => 'Лицензии нет',
             'no_licence_description' => 'Купите места, чтобы активировать организацию.',
         ],

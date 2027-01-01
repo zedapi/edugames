@@ -272,6 +272,7 @@ return [
             'ahead' => "Maktab litsenziyasining keyingi davri to'landi. U :date da boshlanadi, shu kungacha o'rinlar soni o'zgarmaydi.",
             'seats' => "Maktab litsenziyasiga yangi o'rinlar qo'shildi. Endi o'qituvchilaringizni taklif qiling.",
             'received' => "Maktab uchun to'lov qabul qilindi.",
+            'pending' => "Maktab litsenziyasi uchun to'lov tasdig'ini kutyapmiz. Bu bir necha daqiqa olishi mumkin. Qayta to'lamang: tasdiqlangach, to'lov maktab litsenziyasiga qo'llanadi.",
             'expired' => "Bu to'lovning vaqti tugadi. Davom etish uchun to'lovni qaytadan boshlang.",
             'paid_seats' => "To'langan o'rinlar",
             'cta_invite' => "O'qituvchi taklif qilish",

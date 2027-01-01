@@ -272,6 +272,7 @@ return [
             'ahead' => 'The next period of the school licence is paid. It begins on :date; until then the number of places stays as it is.',
             'seats' => 'The places were added to the school licence. Now invite your teachers.',
             'received' => 'The payment for the school was received.',
+            'pending' => 'We are waiting for the payment for the school licence to be confirmed. This can take a few minutes. Please do not pay again: once confirmed, the payment goes to the school licence.',
             'expired' => 'The time for this payment ran out. To continue, start the payment again.',
             'paid_seats' => 'Places paid for',
             'cta_invite' => 'Invite teachers',

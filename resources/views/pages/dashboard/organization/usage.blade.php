@@ -20,7 +20,7 @@
                 </div>
             @else
                 <div class="mb-4 flex justify-end">
-                    <a href="{{ route('organization.usage.export', ['locale' => app()->getLocale()]) }}"
+                    <a href="{{ route('organization.usage.export', ['locale' => app()->getLocale(), 'organization' => $organization->uuid]) }}"
                        class="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/[0.04]">
                         <x-menu.icon name="download" class="h-4 w-4" aria-hidden="true" />
                         {{ __('organization.console.usage.export') }}
