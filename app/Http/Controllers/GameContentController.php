@@ -397,13 +397,7 @@ class GameContentController extends Controller
             'description' => ['required', 'string', 'min:20', 'max:300'],
         ]);
 
-        $title = trim((string) $validated['title']);
-        $description = trim((string) $validated['description']);
-
-        $contentSet->forceFill([
-            'title' => $title,
-            'description' => $description,
-        ])->save();
+        $this->games->changeMeta($contentSet, trim((string) $validated['title']), trim((string) $validated['description']));
         $this->audit->recordAction($request->user(), 'game.content_set.updated', $request, $this->contentSetAuditMetadata($contentSet));
 
         return response()->json([

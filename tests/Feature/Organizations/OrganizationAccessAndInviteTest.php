@@ -104,6 +104,27 @@ it('refuses an expired, revoked, reused or unknown invite token with a plain 404
     $this->actingAs($other)->post('/uz/organizations/join/'.$token)->assertNotFound();
 });
 
+it('keeps an open invitation out of search', function (): void {
+    config()->set('edugames.seo.index', true);
+    Queue::fake();
+
+    $organization = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($organization, 5);
+
+    $invites = app(InviteService::class)->issue(
+        $organization,
+        ['teacher@example.test'],
+        OrganizationRole::Teacher,
+        $organization->owner,
+    );
+
+    $this->actingAs(User::factory()->create(['email' => 'teacher@example.test']))
+        ->get('/uz/organizations/join/'.$invites[0]['token'])
+        ->assertOk()
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        ->assertSee('<meta name="robots" content="noindex, nofollow, noarchive">', false);
+});
+
 /**
  * The address is the identity check the token cannot make, and the column is nullable.
  * An absent address is addressed to nobody rather than to everyone: reading it as a match

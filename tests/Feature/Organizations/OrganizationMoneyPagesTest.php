@@ -9,6 +9,7 @@ use App\Jobs\SendLicenceReviewAlertJob;
 use App\Models\Organization;
 use App\Models\OrganizationInvite;
 use App\Models\OrganizationSubscription;
+use App\Models\PaymentIntent;
 use App\Models\PaymentProvider;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
@@ -375,3 +376,50 @@ it('names the state of a school in the language of the panel', function (string 
     Livewire::test(ListOrganizations::class)->assertTableColumnFormattedStateSet('status', __('admin.organizations.status_'.$key), $school);
     expect(OrganizationResource::statusLabel($status))->toBe(['active' => 'Faol', 'suspended' => "To'xtatilgan", 'closed' => 'Yopilgan'][$key]);
 })->with([['active', 'active'], ['suspended', 'suspended'], ['closed', 'closed']]);
+
+/**
+ * @return array<string, mixed>
+ */
+function pagesSeatSum(string $html): array
+{
+    preg_match('/x-data="addedSeatsSum\(JSON\.parse\(\'(.*?)\'\)\)"/', $html, $found);
+
+    return json_decode(json_decode('"'.html_entity_decode($found[1] ?? '', ENT_QUOTES).'"') ?? '[]', true) ?? [];
+}
+
+it('shows the sum and the end of added places that the order then takes', function (int $added, ?int $nextYear): void {
+    $school = pagesSchool(6, 2);
+
+    if ($nextYear !== null) {
+        pagesNextYear($school, $nextYear);
+    }
+
+    $this->travel(40)->days();
+    $html = pagesRead($school, '/dashboard/organization/billing');
+    $sum = pagesSeatSum($html);
+
+    expect($html)->toContain('data-added-seats-sum')
+        ->and($sum)->toMatchArray(['currency' => "so'm", 'text' => "Jami: :total. O'rinlar :date gacha amal qiladi."])
+        ->and($added)->toBeLessThanOrEqual($sum['max']);
+
+    $quote = $this->getJson($sum['url'].'?seats='.$added, trustedBrowserApiHeaders())->assertOk()->json('data');
+    $this->post('/uz/dashboard/organization/seats', ['organization' => $school->uuid, 'added_seats' => $added, 'payment_method' => 'click'])->assertSessionHasNoErrors();
+
+    $order = PaymentIntent::query()->sole();
+    $endsAt = collect($order->metadata['seat_parts'])->pluck('ends_at')->max();
+
+    expect($quote['total_gross_minor'])->toBe((int) $order->amount_minor)
+        ->and($quote['currency'])->toBe($order->currency)
+        ->and($added <= $sum['seatsInNext'] ? $sum['nextStartsOn'] : $sum['endsOn'])->toBe(Illuminate\Support\Carbon::parse($endsAt)->format('d.m.Y'));
+})->with([
+    'one place' => [1, null],
+    'seven places' => [7, null],
+    'the ninety third' => [93, null],
+    'all held by the next year' => [2, 8],
+    'some beyond the next year' => [5, 8],
+]);
+
+it('asks for no sum where no place can be bought', function (): void {
+    expect(pagesRead(pagesSchool(99, 2), '/dashboard/organization/billing'))->not->toContain('addedSeatsSum(JSON')
+        ->not->toContain('data-added-seats-sum');
+});

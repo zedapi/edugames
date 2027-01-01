@@ -1965,7 +1965,8 @@ body.baraban-modal-open .view-controls {
     bottom: calc(var(--gvc-reserve, 18px) + 18px);
     display: grid;
     gap: 10px;
-    z-index: 130;
+    z-index: 100121;
+    pointer-events: none;
 }
 
 .baraban-toast {

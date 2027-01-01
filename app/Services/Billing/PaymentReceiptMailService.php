@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Models\Payment;
 use App\Models\PaymentReceipt;
 use App\Models\User;
+use App\Support\Billing\SchoolPurchase;
 use App\Support\BrandAssets;
 use App\Support\Localization;
 use App\Support\Money;
@@ -47,6 +48,7 @@ class PaymentReceiptMailService
         $duration = (string) data_get($receipt->data, 'duration', '');
         $dashboardUrl = Localization::appAbsoluteUrl(Localization::path('/dashboard', $locale));
         $supportUrl = Localization::appAbsoluteUrl(Localization::path('/support', $locale));
+        $schoolMessage = $payment->organization_subscription_id === null ? null : SchoolPurchase::fromPayment($payment)->message($locale);
 
         $data = [
             'locale' => $locale,
@@ -101,6 +103,18 @@ class PaymentReceiptMailService
             'refundLabel' => $this->translated('billing.receipt.refund_policy', $locale, fallbackLiteral: 'Refund policy'),
             'privacyLabel' => $this->translated('billing.receipt.privacy_policy', $locale, fallbackLiteral: 'Privacy policy'),
         ];
+
+        if ($schoolMessage !== null) {
+            $data = array_merge($data, [
+                'preheader' => $schoolMessage,
+                'heroCopy' => __('billing.receipt.email_title', [], $locale),
+                'emailSubtitle' => $schoolMessage,
+                'emailConfirmation' => $schoolMessage,
+                'note' => SchoolPurchase::received()->message($locale),
+                'ctaText' => __('billing.result.school.cta_invite', [], $locale),
+                'dashboardUrl' => Localization::appAbsoluteUrl(Localization::path('/dashboard/organization/members', $locale)),
+            ]);
+        }
 
         if ($this->sendViaSmtp($payment, $user, $path, $data)) {
             return true;

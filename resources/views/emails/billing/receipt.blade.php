@@ -9,7 +9,7 @@
     $currencyLabel ??= \App\Support\Money::currencyLabel($currency ?? null, $locale);
 
     $emailTitle = __('billing.receipt.email_title', [], $locale);
-    $emailSubtitle = __('billing.receipt.email_subtitle', [], $locale);
+    $emailSubtitle ??= __('billing.receipt.email_subtitle', [], $locale);
     $sslLabel = __('billing.receipt.ssl_label', [], $locale);
 
     $receiptRows = array_values(array_filter([

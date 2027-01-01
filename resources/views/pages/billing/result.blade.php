@@ -37,11 +37,22 @@
         ? __('billing.errors.provider_subscription_active', ['link' => __('billing.history_title')])
         : __('billing.result.'.$state.'.message');
 
+    $school = $school ?? null;
+    $purchase = $school['purchase'] ?? null;
+
+    if ($school !== null) {
+        $stateMessage = match ($state) {
+            'paid' => $purchase->message(),
+            'expired' => __('billing.result.school.expired'),
+            default => $stateMessage,
+        };
+    }
+
     $subscription = $subscription ?? null;
     $payment = $payment ?? null;
-    $validUntil = $subscription?->current_period_ends_at;
+    $validUntil = $school === null ? $subscription?->current_period_ends_at : $purchase->endsAt;
     $paymentReference = $intent?->payment?->displayReference();
-    $planFeatures = $state === 'paid' ? ($intent?->plan?->catalogFeatures() ?? collect()) : collect();
+    $planFeatures = $state === 'paid' && $school === null ? ($intent?->plan?->catalogFeatures() ?? collect()) : collect();
     $featureIcons = [
         'worksheet' => 'article',
         'math_crossword' => 'calculator',
@@ -87,6 +98,24 @@
             ['label' => __('billing.result.cta_restart'), 'href' => \App\Support\Localization::path('/pricing'), 'primary' => false, 'icon' => 'tag'],
         ],
     };
+
+    if ($school !== null) {
+        $historyCta = ['label' => __('billing.result.cta_history'), 'href' => \App\Support\Localization::path('/payments'), 'icon' => 'clipboard-list'];
+        $supportCta = ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'icon' => 'support'];
+        $schoolCta = match (true) {
+            $state !== 'paid' => ['label' => __('billing.result.cta_retry'), 'href' => $school['retryHref'], 'icon' => 'refresh'],
+            $purchase->kind === \App\Support\Billing\SchoolPurchase::RECEIVED, $school['membersHref'] === null => ['label' => __('organization.checkout.open_billing'), 'href' => $school['billingHref'], 'icon' => 'credit-card'],
+            default => ['label' => __('billing.result.school.cta_invite'), 'href' => $school['membersHref'], 'icon' => 'users'],
+        };
+        $schoolCtas = match ($state) {
+            'paid' => $school['billingHref'] === null ? [$historyCta, $supportCta] : [$schoolCta, $historyCta],
+            'failed', 'cancelled', 'expired' => $school['retryHref'] === null ? [$supportCta] : [$schoolCta, $supportCta],
+            default => null,
+        };
+        $ctas = $schoolCtas === null
+            ? $ctas
+            : array_map(fn (array $cta, int $position): array => ['primary' => $position === 0] + $cta, $schoolCtas, array_keys($schoolCtas));
+    }
 @endphp
 
 @section('content')
@@ -153,6 +182,12 @@
                                 <div class="flex items-center justify-between gap-3">
                                     <dt class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><x-menu.icon name="tag" class="h-3.5 w-3.5" aria-hidden="true" />{{ __('billing.plan') }}</dt>
                                     <dd class="font-medium text-gray-900 dark:text-white">{{ $planName }}</dd>
+                                </div>
+                            @endif
+                            @if ($purchase?->seats)
+                                <div class="flex items-center justify-between gap-3">
+                                    <dt class="flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><x-menu.icon name="users" class="h-3.5 w-3.5" aria-hidden="true" />{{ __('billing.result.school.paid_seats') }}</dt>
+                                    <dd class="font-medium text-gray-900 dark:text-white">{{ $purchase->seats }}</dd>
                                 </div>
                             @endif
                             @if ($validUntil)

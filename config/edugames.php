@@ -87,6 +87,7 @@ return [
             'email.unsubscribe',
             'email.unsubscribe.confirm',
             'email.resubscribe',
+            'organizations.join.show',
             'games.online.create',
             'games.online.room',
             'games.online.invite',

@@ -677,19 +677,40 @@ class OnlineQuizService
     public function updateVisibility(OnlineQuizSubject $subject, string $visibility): OnlineQuizSubject
     {
         $wantsPublic = $visibility !== GameContentService::VISIBILITY_PRIVATE;
-        // A quiz may only go public once it has enough questions.
-        $allowedPublic = $wantsPublic
-            && $subject->questions()->count() >= GameContentService::PUBLIC_MIN_ITEMS;
 
-        $subject->forceFill([
-            'visibility' => $allowedPublic
-                ? GameContentService::VISIBILITY_PUBLIC
-                : GameContentService::VISIBILITY_PRIVATE,
-        ])->save();
+        DB::transaction(function () use ($subject, $wantsPublic): void {
+            $this->reloadLocked($subject);
+
+            // A quiz may only go public once it has enough questions.
+            $allowedPublic = $wantsPublic
+                && $subject->questions()->count() >= GameContentService::PUBLIC_MIN_ITEMS;
+
+            $subject->forceFill([
+                'visibility' => $allowedPublic
+                    ? GameContentService::VISIBILITY_PUBLIC
+                    : GameContentService::VISIBILITY_PRIVATE,
+            ])->save();
+        });
 
         $this->flushSubjectCacheByUserId((int) $subject->user_id);
 
         return $subject->refresh();
+    }
+
+    public function changeMeta(OnlineQuizSubject $subject, string $name, ?string $description): void
+    {
+        DB::transaction(function () use ($subject, $name, $description): void {
+            $this->reloadLocked($subject);
+            $subject->forceFill(['name' => $name, 'description' => $description])->save();
+        });
+
+        $this->flushSubjectCacheByUserId((int) $subject->user_id);
+    }
+
+    private function reloadLocked(OnlineQuizSubject $subject): void
+    {
+        $stored = OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
+        $subject->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
     }
 
     public function questionOptions(OnlineQuizQuestion $question): array

@@ -128,6 +128,7 @@ class GameContentService
         [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
         $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
         $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
+        $this->settleNamedMedia($owner, $data);
 
         $set = DB::transaction(function () use ($owner, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit): ContentSet {
             $gameKey = $this->normalizeGameKey($data['game_key'] ?? null);
@@ -227,13 +228,17 @@ class GameContentService
     public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null, ?callable $beforeWrite = null): ContentSet
     {
         $previousVisibility = '';
-        $previousOwnerId = 0;
         $gameKey = $this->normalizeGameKey($data['game_key'] ?? data_get($set->config, 'game_key'));
-        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, &$previousVisibility, &$previousOwnerId): ContentSet {
-            $stored = ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->firstOrFail();
-            $set->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
+        $this->settleNamedMedia($owner, $data);
+        $uploadedCover = $this->uploadCover($owner, $data);
+
+        if ($uploadedCover !== null) {
+            $data['cover_media_uuid'] = $uploadedCover->uuid;
+        }
+
+        $write = function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, &$previousVisibility): ContentSet {
+            $this->reloadLocked($set);
             $previousVisibility = (string) $set->visibility;
-            $previousOwnerId = (int) $set->owner_id;
 
             [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
             [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
@@ -361,18 +366,63 @@ class GameContentService
             }
 
             return $set->fresh(['grade', 'subject', 'coverMedia', 'items.options']);
-        });
+        };
+
+        try {
+            $updated = DB::transaction($write);
+        } catch (\Throwable $exception) {
+            rescue(fn () => $this->deleteMediaAsset($uploadedCover));
+
+            throw $exception;
+        }
 
         $this->hubCache->invalidateForMutation(
             $gameKey,
             (int) $updated->owner_id,
             (string) $updated->visibility,
-            $previousOwnerId,
-            $previousVisibility,
+            previousVisibility: $previousVisibility,
         );
-        $this->invalidateOnlineGameCaches((int) $updated->owner_id, (int) $updated->getKey(), $previousOwnerId);
+        $this->invalidateOnlineGameCaches((int) $updated->owner_id, (int) $updated->getKey());
 
         return $updated;
+    }
+
+    public function changeVisibility(ContentSet $set, string $visibility): void
+    {
+        $previousVisibility = '';
+
+        DB::transaction(function () use ($set, $visibility, &$previousVisibility): void {
+            $this->reloadLocked($set);
+            $previousVisibility = (string) $set->visibility;
+            $set->forceFill([
+                'visibility' => $this->visibilityForItemCount($visibility, (int) $set->items_count, (string) data_get($set->config, 'game_key')),
+            ])->save();
+        });
+
+        $this->hubCache->invalidateForMutation(
+            $this->normalizeGameKey((string) data_get($set->config, 'game_key')),
+            (int) $set->owner_id,
+            (string) $set->visibility,
+            previousVisibility: $previousVisibility,
+        );
+        $this->invalidateOnlineGameCaches((int) $set->owner_id, (int) $set->getKey());
+    }
+
+    public function changeMeta(ContentSet $set, string $title, string $description): void
+    {
+        DB::transaction(function () use ($set, $title, $description): void {
+            $this->reloadLocked($set);
+            $set->forceFill(['title' => $title, 'description' => $description])->save();
+        });
+    }
+
+    /**
+     * Takes the row lock, so it is called inside a transaction and before anything else there.
+     */
+    private function reloadLocked(ContentSet $set): void
+    {
+        $stored = ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->firstOrFail();
+        $set->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
     }
 
     /**
@@ -516,20 +566,17 @@ class GameContentService
      * content_sets.visibility must call it: a set demoted to private otherwise
      * keeps backing a public room until the 2-minute TTL expires.
      */
-    public function invalidateOnlineGameCaches(int $ownerId, ?int $contentSetId = null, ?int $previousOwnerId = null): void
+    public function invalidateOnlineGameCaches(int $ownerId, ?int $contentSetId = null): void
     {
-        $userIds = array_values(array_unique(array_filter([
-            $ownerId > 0 ? $ownerId : null,
-            $previousOwnerId && $previousOwnerId > 0 ? $previousOwnerId : null,
-        ])));
+        if ($ownerId <= 0) {
+            return;
+        }
 
-        foreach ($userIds as $userId) {
-            foreach ([false, true] as $publicRoom) {
-                Cache::forget(OnlineGameService::catalogCacheKey($userId, $publicRoom));
+        foreach ([false, true] as $publicRoom) {
+            Cache::forget(OnlineGameService::catalogCacheKey($ownerId, $publicRoom));
 
-                if ($contentSetId && $contentSetId > 0) {
-                    Cache::forget(OnlineGameService::questionBundleCacheKey($contentSetId, $userId, $publicRoom));
-                }
+            if ($contentSetId && $contentSetId > 0) {
+                Cache::forget(OnlineGameService::questionBundleCacheKey($contentSetId, $ownerId, $publicRoom));
             }
         }
     }
@@ -2742,27 +2789,11 @@ class GameContentService
             return $asset;
         }
 
+        if ($this->awaitsCdnVerdict($asset)) {
+            $asset = $this->settledCdnState($asset);
+        }
+
         $cdn = (array) data_get($asset->metadata, 'cdn');
-
-        if (($asset->metadata['refused'] ?? false) !== true
-            && MediaAssetUrl::cdnTerminalUnusable($cdn) === null
-            && MediaAssetUrl::cdnAssetIsServable($asset)) {
-            return $asset;
-        }
-
-        if (($asset->metadata['refused'] ?? false) !== true && MediaAssetUrl::cdnTerminalUnusable($cdn) === null) {
-            // One CDN read per asset per save: with image reuse the same uuid reaches many
-            // questions, and each read is a blocking call inside the save transaction (CR-05).
-            $assetId = (int) $asset->getKey();
-
-            if (! array_key_exists($assetId, $this->refreshedCdnStates)) {
-                $this->refreshedCdnStates[$assetId] = $this->mediaUploads->refreshCdnState($asset);
-            }
-
-            $asset = $this->refreshedCdnStates[$assetId];
-            $cdn = (array) data_get($asset->metadata, 'cdn');
-        }
-
         $reason = MediaAssetUrl::cdnTerminalUnusable($cdn);
 
         if ($reason === null && ($asset->metadata['refused'] ?? false) !== true) {
@@ -2800,6 +2831,65 @@ class GameContentService
         }
 
         return $position.'. '.__($type === self::ITEM_TRUE_FALSE ? 'games.builder.yes_no_question' : 'games.builder.test_question');
+    }
+
+    private function awaitsCdnVerdict(MediaAsset $asset): bool
+    {
+        return MediaAssetUrl::isCdnBacked($asset)
+            && ($asset->metadata['refused'] ?? false) !== true
+            && MediaAssetUrl::cdnTerminalUnusable((array) data_get($asset->metadata, 'cdn')) === null
+            && ! MediaAssetUrl::cdnAssetIsServable($asset);
+    }
+
+    /**
+     * One CDN read per asset per save: with image reuse the same uuid reaches many questions (CR-05).
+     */
+    private function settledCdnState(MediaAsset $asset): MediaAsset
+    {
+        return $this->refreshedCdnStates[(int) $asset->getKey()] ??= $this->mediaUploads->refreshCdnState($asset);
+    }
+
+    /**
+     * Asks the CDN about every named picture it has not settled yet, before the save opens its
+     * transaction: a read there would keep the set's row, and a shared lock on the picture, for a
+     * network call.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function settleNamedMedia(User $owner, array $data): void
+    {
+        $uuids = [];
+
+        array_walk_recursive($data, function (mixed $value) use (&$uuids): void {
+            if (is_string($value) && Str::isUuid(trim($value))) {
+                $uuids[trim($value)] = true;
+            }
+        });
+
+        if ($uuids === []) {
+            return;
+        }
+
+        MediaAsset::query()
+            ->where('user_id', $owner->getKey())
+            ->whereIn('uuid', array_keys($uuids))
+            ->get()
+            ->filter(fn (MediaAsset $asset): bool => $this->awaitsCdnVerdict($asset))
+            ->each(fn (MediaAsset $asset): MediaAsset => $this->settledCdnState($asset));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function uploadCover(User $owner, array $data): ?MediaAsset
+    {
+        $file = $data['cover_image'] ?? null;
+
+        if (! $file instanceof UploadedFile || MediaIdentifier::fromInput($data, 'cover_media_uuid', 'cover_media_id') !== null) {
+            return null;
+        }
+
+        return $this->refusingPurgedMedia('cover_image', null, fn (): ?MediaAsset => $this->storeCoverImage($owner, $file));
     }
 
     private function resolveCoverMedia(User $owner, ContentSet $set, array $data): ?MediaAsset

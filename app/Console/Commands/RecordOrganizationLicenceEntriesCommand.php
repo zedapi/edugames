@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\SeatCapacityService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class RecordOrganizationLicenceEntriesCommand extends Command
@@ -24,24 +25,22 @@ class RecordOrganizationLicenceEntriesCommand extends Command
         $unattached = [];
 
         OrganizationSubscription::query()
+            ->with('plan')
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->where('current_period_ends_at', '>', now())
             ->lazyById(100)
             ->each(function (OrganizationSubscription $licence) use ($ledger, $capacity, $write, &$rows, &$unattached): void {
-                $entry = $write
-                    ? DB::transaction(fn (): ?OrganizationLicenceEntry => $this->write($ledger, $capacity, $licence), 3)
-                    : $ledger->unwritten($licence);
+                [$entry, $payment, $left] = $write
+                    ? DB::transaction(fn (): array => $this->write($ledger, $capacity, $licence), 3)
+                    : $this->examine($ledger, $licence);
 
                 if ($entry === null) {
                     return;
                 }
 
-                $payment = $write ? $entry->payment : $ledger->paymentOfGrant($licence, $entry);
-                $left = $ledger->paymentsWithoutRow($licence)->reject(fn (Payment $other): bool => $other->is($payment));
-
                 if ($left->isNotEmpty()) {
                     $unattached[] = sprintf(
-                        'Licence %d: payment %s not attached, %s. Look at it by hand.',
+                        'Licence %d: payment %s not attached, %s. %s for it. Look at it by hand.',
                         $licence->getKey(),
                         $left->pluck('id')->implode(', '),
                         match (true) {
@@ -49,7 +48,10 @@ class RecordOrganizationLicenceEntriesCommand extends Command
                             $left->count() > 1 => 'there is more than one',
                             default => 'the sum is above the price of the row or the licence had rows before',
                         },
+                        $write ? 'Nothing was written' : 'Nothing would be written',
                     );
+
+                    return;
                 }
 
                 $rows[] = [
@@ -79,10 +81,39 @@ class RecordOrganizationLicenceEntriesCommand extends Command
         return self::SUCCESS;
     }
 
-    private function write(OrganizationLicenceLedger $ledger, SeatCapacityService $capacity, OrganizationSubscription $licence): ?OrganizationLicenceEntry
+    /**
+     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>}
+     */
+    private function write(OrganizationLicenceLedger $ledger, SeatCapacityService $capacity, OrganizationSubscription $licence): array
     {
         [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
 
-        return $locked instanceof OrganizationSubscription ? $ledger->adopt($ledger->hold($locked)) : null;
+        if (! $locked instanceof OrganizationSubscription) {
+            return [null, null, collect()];
+        }
+
+        $found = $this->examine($ledger, $ledger->hold($locked));
+
+        if ($found[0] !== null && $found[2]->isEmpty()) {
+            $ledger->adopt($locked);
+        }
+
+        return $found;
+    }
+
+    /**
+     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>}
+     */
+    private function examine(OrganizationLicenceLedger $ledger, OrganizationSubscription $licence): array
+    {
+        $entry = $ledger->unwritten($licence);
+
+        if ($entry === null) {
+            return [null, null, collect()];
+        }
+
+        $payment = $ledger->paymentOfGrant($licence, $entry);
+
+        return [$entry, $payment, $ledger->paymentsWithoutRow($licence)->reject(fn (Payment $other): bool => $other->is($payment))];
     }
 }

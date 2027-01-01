@@ -2,6 +2,7 @@ import { renderRich } from "./lib/render-rich.js";
 import { goHomeOrBack } from "./lib/home-nav.js";
 import { isCsrfMismatch, sendWithCsrfRetry, watchCsrfTokenIdleRefresh } from "./lib/csrf-session.js";
 import { bindPressFeedback } from "./lib/press-feedback.js";
+import { bindHoldGuard } from "./lib/hold-guard.js";
 import { bindFullscreenSwitch, createSettingsCard } from "./lib/settings-card.js";
 import "../css/guest-gate.css";
 import "./lib/play-record.js";
@@ -59,6 +60,8 @@ const ZOOM_STORAGE_KEY = "edugames:baraban:zoom";
 const WHEEL_SOURCE_STORAGE_KEY = "edugames:baraban:wheel-source";
 
 const PRESS_CONTROLS = "#spinButton, .baraban-option, #submitQuestionAnswerBtn";
+
+const ANSWER_ARM_MS = 600;
 
 const WHEEL_SOURCES = ["questions", "students"];
 const DEFAULT_WHEEL_SOURCE = "questions";
@@ -856,6 +859,7 @@ class BarabanApp {
         this.pendingConfirmResolver = null;
         this.boardFitFrame = null;
         this.optionsQuestion = null;
+        this.answerArmedAt = 0;
         this.wheel = new Wheel(this.elements.wheelCanvas);
         this.soundFx = {
             userActivated: false,
@@ -1029,6 +1033,11 @@ class BarabanApp {
             }
 
             event.preventDefault();
+
+            if (event.repeat) {
+                return;
+            }
+
             await this.answerQuestion();
         });
 
@@ -1071,6 +1080,7 @@ class BarabanApp {
         });
         bindFullscreenSwitch(this.elements.fullscreenBtn);
         bindPressFeedback(this.elements.app, PRESS_CONTROLS);
+        bindHoldGuard(this.elements.questionModal);
 
         this.elements.zoomOutBtn?.addEventListener("click", () => {
             this.changeZoom(-zoomConfig.stepPercent);
@@ -2953,7 +2963,11 @@ class BarabanApp {
     createOptionButton(question, option) {
         const button = document.createElement("button");
         button.type = "button";
-        button.addEventListener("click", async () => {
+        button.addEventListener("click", async (event) => {
+            if (event.detail === 0 && performance.now() < this.answerArmedAt) {
+                return;
+            }
+
             await this.answerQuestion(option.id);
         });
 
@@ -3518,6 +3532,8 @@ class BarabanApp {
             return;
         }
 
+        const focusInside = this.elements.questionModal?.contains(document.activeElement);
+
         this.state.selectedOptionId = selectedOption?.id ?? "";
         this.state.answerPending = true;
         this.renderQuestion();
@@ -3575,7 +3591,21 @@ class BarabanApp {
             this.state.answerPending = false;
             this.renderQuestion();
             this.renderCounts();
+
+            if (focusInside && !this.state.answerResolved) {
+                this.focusAnswer();
+            }
         }
+    }
+
+    focusAnswer() {
+        this.answerArmedAt = performance.now() + ANSWER_ARM_MS;
+
+        const answer = this.isOpenQuestion(this.state.currentQuestion)
+            ? this.elements.questionAnswerInput
+            : this.elements.questionOptions?.firstElementChild;
+
+        answer?.focus();
     }
 
     async confirmRemoveCurrentWinner() {

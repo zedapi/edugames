@@ -34,7 +34,7 @@ abstract class TestCase extends BaseTestCase
         // space per process and per test, the way the database is already partitioned. A
         // parallel worker's ordinal repeats in the next run, so the nonce never uses it.
         if (self::$process === '') {
-            self::$process = getmypid().'-'.bin2hex(random_bytes(4));
+            self::$process = self::drawProcess();
         }
 
         $app['config']->set(
@@ -43,6 +43,11 @@ abstract class TestCase extends BaseTestCase
         );
 
         return $app;
+    }
+
+    private static function drawProcess(): string
+    {
+        return getmypid().'-'.bin2hex(random_bytes(4));
     }
 
     public function be(UserContract $user, $guard = null)

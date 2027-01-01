@@ -11,7 +11,6 @@ use App\Services\Games\BarabanAnswerGrader;
 use App\Services\Games\ContentFreeze;
 use App\Services\Games\FreeGameLeaderboardService;
 use App\Services\Games\GameContentService;
-use App\Services\Games\GameHubCacheService;
 use App\Services\Games\GamePlayStatsService;
 use App\Services\Games\GameSetQuota;
 use App\Services\Games\GameProjectionService;
@@ -56,7 +55,6 @@ class GamePlayController extends Controller
         private readonly GameContentService $games,
         private readonly GamePlayStatsService $stats,
         private readonly DailyAnalyticsService $analytics,
-        private readonly GameHubCacheService $hubCache,
         private readonly TugOfWarRoundService $tugRounds,
         private readonly GuestRoundQuota $quota,
         private readonly GameProjectionService $projection,
@@ -689,30 +687,13 @@ class GamePlayController extends Controller
                 GameContentService::VISIBILITY_PUBLIC,
             ])],
         ]);
-        $previousVisibility = (string) $contentSet->visibility;
+        $this->games->changeVisibility($contentSet, $validated['visibility']);
 
         // A set may only go public once it has enough questions; otherwise the
         // toggle keeps it private and the response explains why.
         $gameKey = $this->games->normalizeGameKey((string) data_get($contentSet->config, 'game_key'));
-        $enforcedVisibility = $this->games->visibilityForItemCount($validated['visibility'], (int) $contentSet->items_count, $gameKey);
         $wasDowngraded = $validated['visibility'] === GameContentService::VISIBILITY_PUBLIC
-            && $enforcedVisibility !== GameContentService::VISIBILITY_PUBLIC;
-
-        $contentSet->forceFill([
-            'visibility' => $enforcedVisibility,
-        ])->save();
-
-        $this->hubCache->invalidateForMutation(
-            $gameKey,
-            (int) $contentSet->owner_id,
-            (string) $contentSet->visibility,
-            (int) $contentSet->owner_id,
-            $previousVisibility,
-        );
-        $this->games->invalidateOnlineGameCaches(
-            (int) $contentSet->owner_id,
-            (int) $contentSet->getKey(),
-        );
+            && $contentSet->visibility !== GameContentService::VISIBILITY_PUBLIC;
 
         $message = $wasDowngraded
             ? __('games.public_requires_min', ['min' => $this->games->publicMinItems($gameKey)])
@@ -917,7 +898,7 @@ class GamePlayController extends Controller
 
         $this->quota->spend($request->user(), $request);
 
-        if ($validated['game'] === GameContentService::GAME_BARABAN && $request->user() !== null) {
+        if ($validated['game'] === GameContentService::GAME_BARABAN) {
             $this->analytics->recordUserEvent(
                 DailyAnalyticsService::EVENT_GAMEPLAY_START,
                 $request->user(),

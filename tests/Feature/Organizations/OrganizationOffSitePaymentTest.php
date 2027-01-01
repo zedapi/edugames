@@ -22,9 +22,11 @@ use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptMailService;
 use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\OrganizationInvoiceService;
+use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\ReceivedMoney;
+use App\Services\Organizations\SeatCapacityService;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Filament\Actions\Testing\TestAction;
@@ -32,8 +34,10 @@ use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -516,6 +520,25 @@ function offsiteEarlierPayment(OrganizationSubscription $licence, array $attribu
     return $payment;
 }
 
+function offsiteSecondPayment(OrganizationSubscription $licence): Payment
+{
+    return offsiteEarlierPayment($licence, ['id' => 955, 'public_id' => 'PAY-20261227-00000955', 'external_transaction_id' => 'organization-grant:licence-2|again']);
+}
+
+/**
+ * @return array{school: Organization, staff: User, licence: OrganizationSubscription, payment: Payment}
+ */
+function offsiteDoubtfulSchool(string $case): array
+{
+    $live = offsiteLiveSchool(
+        $case === 'not a grant' ? ['granted_by_admin_id' => null] : [],
+        $case === 'above the price' ? ['amount_minor' => 119_400_001] : [],
+    );
+    $case === 'two of them' && offsiteSecondPayment($live['licence']);
+
+    return $live;
+}
+
 it('shows the earlier payment of the live school and writes it on its row', function (): void {
     ['school' => $school, 'staff' => $staff, 'licence' => $licence] = offsiteLiveSchool();
     $before = $licence->fresh()->getAttributes();
@@ -563,37 +586,65 @@ it('writes the earlier payment on the first row when the next year is given', fu
         ->and(Payment::query()->count())->toBe(2);
 });
 
-it('attaches none when the earlier payment is in doubt, says so and takes no second one', function (string $case): void {
-    ['school' => $school, 'staff' => $staff, 'licence' => $licence] = offsiteLiveSchool(payment: $case === 'above the price' ? ['amount_minor' => 119_400_001] : []);
+it('writes nothing for a licence whose earlier payment is in doubt and says so, and writes the others', function (string $case, string $warning): void {
+    ['licence' => $licence] = offsiteDoubtfulSchool($case);
+    $other = OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 3);
+    $run = function (array $options = []): string {
+        expect(Artisan::call('organizations:record-licence-entries', $options))->toBe(0);
 
-    if ($case === 'two of them') {
-        offsiteEarlierPayment($licence, ['id' => 955, 'public_id' => 'PAY-20261227-00000955', 'external_transaction_id' => 'organization-grant:licence-2|again']);
-    }
+        return Artisan::output();
+    };
 
-    $this->artisan('organizations:record-licence-entries')->expectsOutputToContain('not attached')->assertSuccessful();
-    $this->artisan('organizations:record-licence-entries', ['--write' => true])->expectsOutputToContain('not attached')->assertSuccessful();
-    $entry = OrganizationLicenceEntry::query()->sole();
+    expect($run())->toContain('Licence 2: payment '.$warning.'. Nothing would be written for it.', 'would_write=1')
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(0)
+        ->and($run(['--write' => true]))->toContain('Licence 2: payment '.$warning.'. Nothing was written for it.', 'written=1')
+        ->and(OrganizationLicenceEntry::query()->sole()->organization_subscription_id)->toBe((int) $other->getKey())
+        ->and($licence->entries()->count())->toBe(0)
+        ->and($run(['--write' => true]))->toContain('Licence 2: payment '.$warning, 'written=0');
+})->with([
+    'two of them' => ['two of them', '777, 955 not attached, there is more than one'],
+    'above the price' => ['above the price', '777 not attached, the sum is above the price of the row or the licence had rows before'],
+    'not a grant' => ['not a grant', '777 not attached, the licence was not given by our staff'],
+]);
+
+it('decides about the earlier payment under the lock it writes with', function (): void {
+    ['licence' => $licence] = offsiteLiveSchool();
+    $capacity = app(SeatCapacityService::class);
+    $this->mock(SeatCapacityService::class)->shouldReceive('lockSchoolAndLicence')->once()->andReturnUsing(function (int $school) use ($capacity, $licence): array {
+        offsiteSecondPayment($licence);
+
+        return $capacity->lockSchoolAndLicence($school);
+    });
+
+    $this->artisan('organizations:record-licence-entries', ['--write' => true])
+        ->expectsOutputToContain('777, 955 not attached, there is more than one. Nothing was written for it.')
+        ->expectsOutputToContain('written=0')
+        ->assertSuccessful();
+
+    expect(OrganizationLicenceEntry::query()->count())->toBe(0);
+});
+
+it('attaches none when the row is written beside a payment in doubt and takes no second one', function (string $case): void {
+    ['school' => $school, 'staff' => $staff, 'licence' => $licence] = offsiteDoubtfulSchool($case);
+    $ledger = app(OrganizationLicenceLedger::class);
+    $entry = DB::transaction(fn (): ?OrganizationLicenceEntry => $ledger->adopt($ledger->hold($licence->fresh())));
     $licences = app(OrganizationLicenceService::class);
 
-    expect($entry->payment_id)->toBeNull()
+    expect($entry->fresh()->payment_id)->toBeNull()
         ->and($licences->entriesWithoutPayment($school))->toBeEmpty()
         ->and(fn () => $licences->enterPaymentFor($school, $entry->getKey(), offsiteMoney(day: '2026-12-27'), $staff))->toThrow(ValidationException::class);
-})->with(['two of them', 'above the price']);
+})->with(['two of them', 'above the price', 'not a grant']);
 
-it('attaches the earlier payment to a grant alone and only while it is paid', function (string $case): void {
-    offsiteLiveSchool(
-        $case === 'not a grant' ? ['granted_by_admin_id' => null] : [],
-        match ($case) {
-            'refunded' => ['status' => 'refunded'],
-            'another licence' => ['note' => 'organization-grant:licence:20'],
-            default => [],
-        },
-    );
+it('attaches the earlier payment of this licence alone and only while it is paid', function (string $case): void {
+    offsiteLiveSchool(payment: match ($case) {
+        'refunded' => ['status' => 'refunded'],
+        'another licence' => ['note' => 'organization-grant:licence:20'],
+    });
 
     $this->artisan('organizations:record-licence-entries', ['--write' => true])->assertSuccessful();
 
     expect(OrganizationLicenceEntry::query()->sole()->payment_id)->toBeNull();
-})->with(['not a grant', 'refunded', 'another licence']);
+})->with(['refunded', 'another licence']);
 
 it('treats the earlier payment as entered by hand in every reader', function (): void {
     ['school' => $school, 'payment' => $payment] = offsiteLiveSchool();

@@ -29,6 +29,19 @@
                     $period = $terms['running']->period;
                     $endsSoon = $licence->current_period_ends_at?->lessThanOrEqualTo(now()->addDays(30)) === true;
                     $seatsError = $errors->first('seats') ?: $errors->first('added_seats');
+                    $seatsOffered = ! $seatsAwaitReview && $seatHeadroom > 0 && $providerOptions !== [];
+                    $licenceEndsAt = $terms['running']->endsAt;
+                    $nextStartsAt = $terms['next']?->period?->starts_at;
+                    $nextIsBooked = $nextStartsAt !== null && $licenceEndsAt !== null && $nextStartsAt->lessThan($licenceEndsAt);
+                    $seatSum = [
+                        'url' => route('api.organizations.seats.quote', ['organization' => $organization->uuid], false),
+                        'max' => $seatHeadroom,
+                        'text' => __('organization.console.billing.add_seats_sum'),
+                        'currency' => Money::currencyLabel($licence->plan?->currency),
+                        'endsOn' => $licenceEndsAt?->format('d.m.Y'),
+                        'nextStartsOn' => $nextIsBooked ? $nextStartsAt->format('d.m.Y') : null,
+                        'seatsInNext' => $nextIsBooked ? max(0, $terms['next']->seats - $terms['running']->seats) : 0,
+                    ];
                 @endphp
 
                 <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -52,11 +65,13 @@
                 <x-organization.next-period :term="$terms['next']" class="mt-4" />
 
                 <div class="mt-6 grid gap-4 lg:grid-cols-2">
-                    <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
+                    <form method="POST" action="{{ Localization::path('/dashboard/organization/seats') }}" class="rounded-2xl border border-gray-200 p-4 dark:border-gray-800"
+                        @if ($seatsOffered) x-data="addedSeatsSum(@js($seatSum))" x-on:visibilitychange.document="refresh()" @endif>
                         @csrf
                         <input type="hidden" name="organization" value="{{ $organization->uuid }}" />
                         <label for="added-seats" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('organization.console.billing.add_seats') }}<span class="text-error-500">*</span></label>
                         <input id="added-seats" name="added_seats" type="number" min="1" max="{{ $seatHeadroom }}" value="1"
+                            @if ($seatsOffered) x-ref="seats" x-on:input="refresh(300)" @endif
                             @if ($seatHeadroom < 1 || $seatsAwaitReview) disabled @endif
                             @if ($seatsError !== '') aria-invalid="true" aria-describedby="added-seats-error" @endif
                             class="h-11 w-full rounded-xl border bg-white px-3 text-sm text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:bg-white/[0.03] dark:text-white {{ $seatsError !== '' ? 'border-error-300 dark:border-error-500/50' : 'border-gray-300 dark:border-gray-700' }}" />
@@ -93,12 +108,16 @@
                         @enderror
                         @endif
 
-                        @unless ($seatsAwaitReview || $seatHeadroom < 1 || $providerOptions === [])
+                        @if ($seatsOffered)
+                            <p x-cloak x-show="sum !== ''" aria-live="polite" class="mt-3 flex items-start gap-1.5 text-sm font-semibold text-gray-900 dark:text-white" data-added-seats-sum>
+                                <x-menu.icon name="banknote" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                                <span class="min-w-0" x-text="sum"></span>
+                            </p>
                             <button type="submit" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
                                 <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('organization.console.billing.add_seats') }}
                             </button>
-                        @endunless
+                        @endif
 
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('organization.console.billing.add_seats_hint') }}</p>
                     </form>
@@ -211,3 +230,60 @@
         </x-organization.console>
     </div>
 @endsection
+
+@push('scripts')
+    <script nonce="{{ $cspNonce }}">
+        window.addedSeatsSum = (config) => ({
+            sum: '',
+            timer: null,
+            controller: null,
+
+            init() {
+                this.refresh();
+            },
+
+            refresh(delay = 0) {
+                this.sum = '';
+                this.controller?.abort();
+                clearTimeout(this.timer);
+                this.timer = setTimeout(() => this.load(), delay);
+            },
+
+            async load() {
+                const field = this.$refs.seats.value.trim();
+                const seats = Number(field);
+
+                if (document.hidden || !/^\d+$/.test(field) || seats < 1 || seats > config.max) {
+                    return;
+                }
+
+                const controller = new AbortController();
+                this.controller = controller;
+
+                try {
+                    const response = await fetch(`${config.url}?seats=${seats}`, {
+                        credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        signal: controller.signal,
+                    });
+                    const quote = response.ok ? (await response.json())?.data : null;
+
+                    if (controller.signal.aborted) {
+                        return;
+                    }
+
+                    const endsOn = seats <= config.seatsInNext ? config.nextStartsOn : config.endsOn;
+                    const stated = quote?.added_seats === seats && Number.isInteger(quote.total_gross_minor) && endsOn;
+                    const total = stated ? `${window.edugamesMoney.format(quote.total_gross_minor, quote.currency)} ${config.currency}` : '';
+
+                    this.sum = stated ? config.text.replace(':total', total.replaceAll(' ', '\u00A0')).replace(':date', endsOn) : '';
+                    this.timer = stated ? setTimeout(() => this.load(), 60000) : null;
+                } catch (error) {
+                    if (!controller.signal.aborted) {
+                        this.sum = '';
+                    }
+                }
+            },
+        });
+    </script>
+@endpush

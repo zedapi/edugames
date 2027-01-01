@@ -367,7 +367,7 @@ class OrganizationLicenceLedger
         return $this->ordered(! $held && $licence->relationLoaded('entries')
             ? $licence->entries->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
             : $licence->entries()
-                ->with('payment:id,status')
+                ->with('payment:id,status,note')
                 ->where('status', OrganizationLicenceEntry::STATUS_APPLIED)
                 ->when($held, fn ($entries) => $entries->lockForUpdate())
                 ->get());

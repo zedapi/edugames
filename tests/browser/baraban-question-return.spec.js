@@ -221,22 +221,125 @@ test('retries the choice when only the picture address has rotated', async ({ pa
     expect(server.answers).toBe(2);
 });
 
-test('shows the changed picture and waits for a fresh choice', async ({ page }) => {
+const SCREENS = [
+    ['a phone', { width: 390, height: 844 }],
+    ['a desktop', { width: 1366, height: 768 }],
+];
+
+const firstAnswer = (page) => page.locator('#questionOptions .baraban-option').first();
+
+const noticeOverAnswer = (page) => page.evaluate(() => {
+    const notice = document.querySelector('.baraban-toast');
+    const box = notice.getBoundingClientRect();
+    const answers = [...document.querySelectorAll('#questionOptions .baraban-option')];
+
+    notice.style.pointerEvents = 'auto';
+    const onTop = notice.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    notice.style.pointerEvents = '';
+
+    const [under] = answers.map((answer, index) => {
+        const rect = answer.getBoundingClientRect();
+        const left = Math.max(rect.left, box.left);
+        const right = Math.min(rect.right, box.right);
+        const top = Math.max(rect.top, box.top);
+        const bottom = Math.min(rect.bottom, box.bottom);
+
+        return { index, width: right - left, height: bottom - top, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }).filter(({ width, height }) => width > 8 && height > 8);
+
+    return { onTop, under };
+});
+
+for (const [screen, viewport] of SCREENS) {
+    test(`shows the changed picture and waits for a fresh choice on ${screen}`, async ({ page }) => {
+        test.setTimeout(90000);
+        await page.setViewportSize(viewport);
+        const server = await serve(page);
+
+        await openQuestion(page);
+        server.forgetTokens();
+        server.picture = 'dog';
+        await press(page);
+
+        await expect(page.getByText(I18N.question_updated)).toBeVisible();
+        await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/dog\?v=2$/);
+        await expect(page.locator('#continueQuestionBtn')).toBeHidden();
+        await expect(firstAnswer(page)).toBeEnabled();
+        await expect(firstAnswer(page)).toBeFocused();
+        expect(server.answers).toBe(1);
+
+        const { onTop, under } = await noticeOverAnswer(page);
+        expect(onTop, 'the notice is painted over the question window').toBe(true);
+        expect(under, 'an answer lies under the notice').toBeTruthy();
+
+        await page.mouse.click(under.x, under.y);
+        await expect(page.locator('#questionOptions .baraban-option').nth(under.index)).toHaveClass(/is-(correct|wrong)/);
+        await expectGraded(page);
+        expect(server.answers).toBe(2);
+    });
+}
+
+const refuseByKeyboard = async (page, server) => {
+    await page.waitForFunction(() => document.querySelector('#questionModal').contains(document.activeElement));
+    server.forgetTokens();
+    server.picture = 'dog';
+    await page.locator('#questionOptions .baraban-option').nth(2).focus();
+    await page.keyboard.down('Enter');
+    await page.waitForFunction(() => document.activeElement === document.querySelector('#questionOptions .baraban-option'));
+};
+
+test('sends nothing while Enter is held after the question was updated', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page);
+
+    await openQuestion(page);
+    await refuseByKeyboard(page, server);
+
+    for (let repeat = 0; repeat < 16; repeat += 1) {
+        await page.waitForTimeout(50);
+        await page.keyboard.down('Enter');
+    }
+
+    await page.keyboard.up('Enter');
+    expect(server.answers).toBe(1);
+    await expect(firstAnswer(page)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expectGraded(page);
+    expect(server.answers).toBe(2);
+});
+
+test('sends nothing on a second Enter right after the question was updated', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page);
+
+    await openQuestion(page);
+    await refuseByKeyboard(page, server);
+    await page.keyboard.up('Enter');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(600);
+
+    expect(server.answers).toBe(1);
+    await expect(firstAnswer(page)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expectGraded(page);
+    expect(server.answers).toBe(2);
+});
+
+test('leaves the focus alone after a refusal when it was not in the question window', async ({ page }) => {
     test.setTimeout(90000);
     const server = await serve(page);
 
     await openQuestion(page);
     server.forgetTokens();
     server.picture = 'dog';
-    await press(page);
+    await firstAnswer(page).evaluate((answer) => {
+        document.activeElement.blur();
+        answer.click();
+    });
 
     await expect(page.getByText(I18N.question_updated)).toBeVisible();
-    await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/dog\?v=2$/);
-    await expect(page.locator('#continueQuestionBtn')).toBeHidden();
-    await expect(page.locator('#questionOptions .baraban-option').first()).toBeEnabled();
-    expect(server.answers).toBe(1);
-
-    await press(page);
-    await expectGraded(page);
-    expect(server.answers).toBe(2);
+    await expect(firstAnswer(page)).toBeEnabled();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });

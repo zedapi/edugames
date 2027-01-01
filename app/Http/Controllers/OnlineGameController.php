@@ -252,7 +252,7 @@ class OnlineGameController extends Controller
     {
         return view($view, [
             'title' => __('games.online_title'),
-            'seo' => [],
+            'seo' => ['alternates' => $roomCode.$inviteToken.$watchToken === ''],
             'screen' => $screen,
             'roomCode' => $roomCode,
             'inviteToken' => $inviteToken,

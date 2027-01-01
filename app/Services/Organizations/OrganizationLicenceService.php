@@ -23,12 +23,14 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use App\Services\Billing\PaymentReceiptService;
+use App\Services\Billing\RefundRules;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -77,6 +79,7 @@ class OrganizationLicenceService
         private readonly SeatCapacityService $capacity,
         private readonly LicencePaymentWriter $payments,
         private readonly AdminAuditLogService $adminAudit,
+        private readonly LicenceRecoveryCounter $recoveries,
     ) {
         $this->schools = new WeakMap;
     }
@@ -424,12 +427,16 @@ class OrganizationLicenceService
                 $after = $last->getAttribute('paid_at');
                 $afterId = (int) $last->getKey();
                 $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
-                $failures = $this->recoveryFailures($ids);
+                $recoveries = rescue(fn (): array => $this->recoveries->states($ids), []);
 
                 foreach ($batch as $payment) {
                     $id = (int) $payment->getKey();
 
-                    if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                    if (($recoveries[$id]['attempts'] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                        if (! $recoveries[$id]['alerted']) {
+                            $this->alertUnrecorded($payment);
+                        }
+
                         continue;
                     }
 
@@ -542,57 +549,89 @@ class OrganizationLicenceService
         }, 3);
     }
 
-    /**
-     * @param  list<int>  $paymentIds
-     * @return array<int, int> failed attempts by payment
-     */
-    private function recoveryFailures(array $paymentIds): array
-    {
-        return OrganizationAuditLog::query()
-            ->where('action', self::ACTION_RECOVERY_FAILED)
-            ->whereIn('context->payment_id', $paymentIds)
-            ->select('context->payment_id as payment_id')
-            ->selectRaw('COUNT(*) as attempts')
-            ->groupBy('context->payment_id')
-            ->toBase()
-            ->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->payment_id => (int) $row->attempts])
-            ->all();
-    }
-
     private function noteRecoveryFailure(Payment $payment): void
     {
-        $licence = null;
+        $paymentId = (int) $payment->getKey();
+
+        try {
+            $this->recoveries->countFailure($paymentId);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->alertUncounted($payment);
+
+            return;
+        }
+
+        $alerted = $this->alertUnrecorded($payment);
 
         try {
             $licence = OrganizationSubscription::query()->findOrFail($payment->organization_subscription_id);
 
-            DB::transaction(function () use ($payment, $licence): void {
-                $paymentId = (int) $payment->getKey();
-                Payment::query()->whereKey($paymentId)->lockForUpdate()->first();
-                $alerts = ($this->recoveryFailures([$paymentId])[$paymentId] ?? 0) + 1 >= self::RECOVERY_ATTEMPTS
-                    && ! OrganizationAuditLog::query()
-                        ->where('organization_id', $licence->organization_id)
-                        ->where('action', self::ACTION_RECOVERY_FAILED)
-                        ->where('context->payment_id', $paymentId)
-                        ->where('context->alerted', true)
-                        ->exists();
+            $this->audit->record((int) $licence->organization_id, self::ACTION_RECOVERY_FAILED, null, null, [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => $paymentId,
+            ] + ($alerted ? ['alerted' => true] : []));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
 
-                $this->audit->record((int) $licence->organization_id, self::ACTION_RECOVERY_FAILED, null, null, [
-                    'licence_id' => (int) $licence->getKey(),
-                    'payment_id' => $paymentId,
-                ] + ($alerts ? ['alerted' => true] : []));
+    /**
+     * One alert for a payment past the limit. An alert the queue refused is given back, so
+     * the next run raises it.
+     */
+    private function alertUnrecorded(Payment $payment): bool
+    {
+        $paymentId = (int) $payment->getKey();
 
-                if ($alerts) {
-                    $this->alertStaff($licence, $paymentId, SeatConflictException::PROCESSING_FAILED);
-                }
-            }, 3);
+        try {
+            if (! $this->recoveries->claimAlert($paymentId, self::RECOVERY_ATTEMPTS)) {
+                return false;
+            }
+
+            if ($this->sendUnrecordedAlert($payment)) {
+                return true;
+            }
+
+            $this->recoveries->releaseAlert($paymentId);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        return false;
+    }
+
+    /**
+     * The failure could not be counted, so nothing tells how often it happened: our staff
+     * hear of it at once, and not again for a day.
+     */
+    private function alertUncounted(Payment $payment): void
+    {
+        $key = 'organizations:licence-recovery-uncounted:'.$payment->getKey();
+
+        try {
+            $first = Cache::add($key, true, now()->addDay());
+        } catch (Throwable $exception) {
+            report($exception);
+            $first = true;
+        }
+
+        if ($first && ! $this->sendUnrecordedAlert($payment)) {
+            rescue(fn () => Cache::forget($key));
+        }
+    }
+
+    private function sendUnrecordedAlert(Payment $payment): bool
+    {
+        try {
+            $licence = OrganizationSubscription::query()->findOrFail($payment->organization_subscription_id);
+            SendLicenceReviewAlertJob::dispatch((int) $licence->organization_id, (int) $payment->getKey(), SeatConflictException::PROCESSING_FAILED);
+
+            return true;
         } catch (Throwable $exception) {
             report($exception);
 
-            if ($licence instanceof OrganizationSubscription) {
-                $this->alertStaff($licence, (int) $payment->getKey(), SeatConflictException::PROCESSING_FAILED);
-            }
+            return false;
         }
     }
 
@@ -1385,10 +1424,9 @@ class OrganizationLicenceService
      * Our staff end a wait: "Apply" gives what was paid for, "Money returned" takes it back.
      * Returns false when somebody else has already decided.
      *
-     * @throws SeatConflictException
-     */
-    /**
      * @param  list<int>  $reviewedGrantIds  the grants the operator was shown and confirmed
+     *
+     * @throws SeatConflictException
      */
     public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply, bool $separateFromGrant = false, array $reviewedGrantIds = []): bool
     {
@@ -1396,6 +1434,7 @@ class OrganizationLicenceService
             $payment = $entry->payment_id === null
                 ? null
                 : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
+            $refundOpen = $payment !== null && RefundRules::hasOpenClaim((int) $payment->getKey());
             $licence = $this->lock(OrganizationSubscription::query()->findOrFail($entry->organization_subscription_id));
 
             Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
@@ -1433,16 +1472,22 @@ class OrganizationLicenceService
                 ])->save());
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
+            } elseif ($refundOpen) {
+                throw $this->refundStillOpen('separate_from_grant', $payment);
             } else {
-                $grants = $first->kind === OrganizationLicenceEntry::KIND_PERIOD
-                    ? $this->grantIdsSince($licence, $payment)
-                    : [];
+                $grants = $this->grantIdsSince($licence, $first);
                 $besideGrant = $grants !== [];
 
-                if ($besideGrant && (! $separateFromGrant || $grants !== array_map(intval(...), $reviewedGrantIds))) {
+                if ($besideGrant && ! $separateFromGrant) {
                     throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grant_overlap')]);
                 }
 
+                if ($grants !== array_map(intval(...), $reviewedGrantIds)) {
+                    throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grants_changed')]);
+                }
+
+                $this->ledger->adopt($licence);
+                $grants = $this->grantIdsSince($licence, $first);
                 $this->applyHeld($licence, $waiting, $adminId);
 
                 if ($besideGrant) {
@@ -1484,17 +1529,134 @@ class OrganizationLicenceService
             }
 
             if ($apply && $wasDeferred && $payment instanceof Payment) {
-                DB::afterCommit(function () use ($payment): void {
-                    app(PaymentReceiptService::class)->discardRendered($payment);
-
-                    if ($payment->payment_intent_id !== null) {
-                        SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey());
-                    }
-                });
+                $this->refreshReceipt($payment);
             }
 
             return true;
         }, 3);
+    }
+
+    private function refundStillOpen(string $field, Payment $payment): ValidationException
+    {
+        return ValidationException::withMessages([$field => __('admin.organizations.review_refund_open', [
+            'payment' => $payment->displayReference(),
+            'settle' => __('admin.refund_requests.settle'),
+            'confirm' => __('admin.actions.confirm_stale_refund'),
+            'abandon' => __('admin.actions.abandon_refund'),
+        ])]);
+    }
+
+    private function refreshReceipt(Payment $payment): void
+    {
+        DB::afterCommit(function () use ($payment): void {
+            app(PaymentReceiptService::class)->discardRendered($payment);
+
+            if ($payment->payment_intent_id !== null) {
+                SendPaymentReceiptEmailJob::dispatch((int) $payment->getKey());
+            }
+        });
+    }
+
+    /**
+     * Our staff say that a period given after this money came was given for it: the payment
+     * moves to the row of that grant, so a refund of it takes that period back, and the
+     * school is free to buy again. No seat, date or status of the licence moves. Returns
+     * false when somebody else has already decided.
+     */
+    public function coverByGrant(OrganizationLicenceEntry $entry, User $admin, int $grantEntryId): bool
+    {
+        return DB::transaction(function () use ($entry, $admin, $grantEntryId): bool {
+            if ($entry->organization_invoice_id !== null) {
+                OrganizationInvoice::query()->whereKey($entry->organization_invoice_id)->lockForUpdate()->first();
+            }
+
+            $payment = Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
+            $refundOpen = $payment !== null && RefundRules::hasOpenClaim((int) $payment->getKey());
+            $licence = $this->lock(OrganizationSubscription::query()->findOrFail($entry->organization_subscription_id));
+
+            Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
+
+            $held = $this->waitingWith($entry)->firstWhere('status', OrganizationLicenceEntry::STATUS_DEFERRED);
+
+            if (! $held instanceof OrganizationLicenceEntry) {
+                return false;
+            }
+
+            if ($payment?->status !== PaymentStatus::Paid) {
+                throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
+            }
+
+            if ($refundOpen) {
+                throw $this->refundStillOpen('grant_entry_id', $payment);
+            }
+
+            $grant = $this->grantsCovering($held->setRelation('payment', $payment), $grantEntryId)->first();
+
+            if (! $grant instanceof OrganizationLicenceEntry) {
+                throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_unavailable')]);
+            }
+
+            $invoiceId = $held->organization_invoice_id;
+            $held->forceFill(['payment_id' => null, 'organization_invoice_id' => null]);
+            $this->ledger->reverse($held, OrganizationLicenceEntry::REASON_COVERED, (int) $admin->getKey());
+            $grant->forceFill(['payment_id' => $payment->getKey(), 'organization_invoice_id' => $invoiceId])->save();
+
+            $this->adminAudit->record(
+                $admin,
+                $payment->user,
+                'payment.covered_by_grant',
+                __('admin.audit.summaries.payment_covered_by_grant'),
+                after: [
+                    'licence_id' => (int) $licence->getKey(),
+                    'licence_entry_id' => (int) $held->getKey(),
+                    'grant_entry_id' => (int) $grant->getKey(),
+                    'payment_id' => $payment->displayReference(),
+                    'payment_amount_minor' => (int) $payment->amount_minor,
+                    'refunded_amount_minor' => $payment->settledRefundMinor(),
+                ],
+            );
+            $this->audit->record($licence->organization_id, 'licence.payment_covered', (int) $admin->getKey(), null, [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => (int) $payment->getKey(),
+                'invoice_id' => $invoiceId,
+            ]);
+            $this->refreshReceipt($payment);
+
+            return true;
+        }, 3);
+    }
+
+    /**
+     * Grants a held payment can be closed with: given since it was bought, carrying no money
+     * yet and giving no less than it bought. A row adopted from the licence columns does not say
+     * when or for what it was given, so it is not among them. Naming one locks it alone.
+     *
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    public function grantsCovering(OrganizationLicenceEntry $entry, ?int $lockedGrantId = null): Collection
+    {
+        $boughtAt = $this->boughtAt($entry);
+
+        if ($boughtAt === null
+            || $entry->status !== OrganizationLicenceEntry::STATUS_DEFERRED
+            || $entry->kind !== OrganizationLicenceEntry::KIND_PERIOD
+            || $entry->payment?->status !== PaymentStatus::Paid) {
+            return collect();
+        }
+
+        return OrganizationLicenceEntry::query()
+            ->givenWithoutPayment()
+            ->where('organization_subscription_id', $entry->organization_subscription_id)
+            ->where(fn (Builder $written) => $written
+                ->whereNull('reason')
+                ->orWhere('reason', '!=', OrganizationLicenceEntry::REASON_ADOPTED))
+            ->where('applied_at', '>', $boughtAt)
+            ->where('seats', '>=', (int) $entry->seats)
+            ->where('months', '>=', (int) $entry->months)
+            ->when($lockedGrantId !== null, fn (Builder $grants) => $grants->whereKey($lockedGrantId)->lockForUpdate())
+            ->orderBy('id')
+            ->get()
+            ->toBase();
     }
 
     /**
@@ -1503,36 +1665,50 @@ class OrganizationLicenceService
      */
     public function overlapsGrant(OrganizationLicenceEntry $entry): bool
     {
-        return $entry->status === OrganizationLicenceEntry::STATUS_DEFERRED
-            && $entry->kind === OrganizationLicenceEntry::KIND_PERIOD
-            && $entry->licence !== null
-            && $this->grantedSince($entry->licence, $entry->payment);
-    }
-
-    private function grantedSince(OrganizationSubscription $licence, ?Payment $payment): bool
-    {
-        return $this->grantIdsSince($licence, $payment) !== [];
+        return $entry->licence !== null && $this->grantIdsSince($entry->licence, $entry) !== [];
     }
 
     /**
-     * @return list<int> ascending
+     * A bank transfer is marked paid by our staff after the money has come, so a period given
+     * since its invoice was issued may already stand for it.
      */
-    public function grantIdsSince(OrganizationSubscription $licence, ?Payment $payment): array
+    private function boughtAt(OrganizationLicenceEntry $entry): ?Carbon
     {
-        $paidAt = $payment?->paid_at;
+        return $entry->invoice->issued_at ?? $entry->payment?->paid_at;
+    }
 
-        $ids = $this->ledger->applied($licence)
+    /**
+     * A grant that covers another payment stays in the list: it may have been given for both.
+     * The one period no row covers yet has no id, and counts as paid when money is known for it.
+     *
+     * @return Collection<int, OrganizationLicenceEntry>
+     */
+    public function grantsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): Collection
+    {
+        if ($entry->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $entry->kind !== OrganizationLicenceEntry::KIND_PERIOD) {
+            return collect();
+        }
+
+        $boughtAt = $this->boughtAt($entry);
+
+        return $this->ledger->applied($licence)
             ->filter(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
                 && $given->granted_by_admin_id !== null
-                && $given->payment_id === null
-                && $given->organization_invoice_id === null
-                && ($paidAt === null || $given->applied_at === null || $given->applied_at->greaterThan($paidAt)))
+                && $given->payment?->isEnteredByHand() !== true
+                && ($boughtAt === null || $given->applied_at === null || $given->applied_at->greaterThan($boughtAt))
+                && ($given->exists || $this->ledger->paymentOfGrant($licence, $given) === null))
+            ->sortBy(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
+            ->values();
+    }
+
+    /**
+     * @return list<int> ascending, 0 for the period no row covers yet
+     */
+    public function grantIdsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): array
+    {
+        return array_values($this->grantsSince($licence, $entry)
             ->map(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
-            ->all();
-
-        sort($ids);
-
-        return $ids;
+            ->all());
     }
 
     /**

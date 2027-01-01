@@ -18,6 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class InviteService
 {
@@ -336,20 +337,47 @@ class InviteService
             && OrganizationRole::normalize($invite->role) === OrganizationRole::Teacher), $actor);
     }
 
+    /**
+     * Every invitation is tried before the first failure is thrown.
+     */
     public function withdrawAddress(string $email): void
+    {
+        $failure = null;
+
+        foreach ($this->openForAddress($email) as $invite) {
+            try {
+                $this->revoke($invite, null);
+            } catch (Throwable $exception) {
+                $failure ??= $exception;
+            }
+        }
+
+        if ($failure !== null) {
+            throw $failure;
+        }
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function schoolsInviting(string $email): array
+    {
+        return $this->openForAddress($email)->pluck('organization_id')->unique()->values()->all();
+    }
+
+    /**
+     * @return Collection<int, OrganizationInvite>
+     */
+    private function openForAddress(string $email): Collection
     {
         $email = strtolower(trim($email));
 
-        if ($email === '') {
-            return;
-        }
-
-        OrganizationInvite::query()
+        return $email === '' ? collect() : OrganizationInvite::query()
             ->where('email', $email)
             ->where('status', OrganizationInvite::STATUS_PENDING)
             ->orderBy('organization_id')
             ->get()
-            ->each(fn (OrganizationInvite $invite) => $this->revoke($invite, null));
+            ->toBase();
     }
 
     /**
