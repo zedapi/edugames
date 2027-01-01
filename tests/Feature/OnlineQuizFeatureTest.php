@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -325,7 +326,7 @@ it('returns the author to the question-set list after a save', function () {
     $subject = OnlineQuizSubject::query()->firstOrFail();
 
     $this->actingAs($user)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), onlineQuizPayload(['name' => 'Saqlangan to\'plam']))
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, onlineQuizPayload(['name' => 'Saqlangan to\'plam'])))
         ->assertRedirect('/uz/games/online-quiz/subjects')
         ->assertSessionHas('success');
 });
@@ -379,7 +380,7 @@ it('updates an online quiz subject and synchronizes nested question records by p
     ]);
 
     $this->actingAs($user)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), $payload)
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, $payload))
         ->assertRedirect();
 
     $subject->refresh();
@@ -737,7 +738,7 @@ it('keeps an orphaned question image file on disk when the enclosing update tran
 
     try {
         DB::transaction(function () use ($service, $subject, $payload): void {
-            $service->updateSubject($subject, $payload);
+            $service->updateSubject($subject, OnlineQuizEdit::opened($subject, $payload));
 
             throw new \RuntimeException('force rollback after syncQuestions');
         });
@@ -795,7 +796,7 @@ it('saves a quiz subject in any content language the builder picker offers', fun
     expect($subject->language)->toBe('kk');
 
     $this->actingAs($user)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), onlineQuizPayload(['language' => 'fr']))
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, onlineQuizPayload(['language' => 'fr'])))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

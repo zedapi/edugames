@@ -20,6 +20,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -521,6 +522,7 @@ class OnlineQuizService
 
         $write = function () use ($subject, $payload, $userId, $name, $owner, &$previousCover): ?MediaAsset {
             $this->reloadLocked($subject);
+            $this->refuseStaleSave($subject, (string) ($payload['revision'] ?? ''));
             [$subjectId, $configPatch] = $this->resolveSubjectSelection($payload, (array) $subject->config);
             [$gradeId, $configPatch] = $this->resolveGradeSelection($payload, $configPatch);
             $configPatch = $this->resolveThemeConfig($payload, $configPatch);
@@ -726,6 +728,52 @@ class OnlineQuizService
     {
         $stored = OnlineQuizSubject::query()->whereKey($subject->getKey())->lockForUpdate()->firstOrFail();
         $subject->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
+    }
+
+    /**
+     * @param  Collection<int, OnlineQuizQuestion>  $questions
+     */
+    public function revision(OnlineQuizSubject $subject, Collection $questions): string
+    {
+        $config = (array) $subject->config;
+        $theme = $this->normalizeThemeConfig((array) ($config['theme'] ?? []));
+        unset($config['grade_ids'], $config['subject_selection'], $config['theme']);
+
+        return hash_hmac(
+            'sha256',
+            'online-quiz-revision|'.json_encode([
+                (string) $subject->name,
+                (string) $subject->description,
+                $subject->selectedGradeIds(),
+                (string) $subject->selectedSubjectId(),
+                (int) $subject->cover_media_id,
+                (string) $subject->language,
+                (string) $subject->visibility,
+                $theme,
+                $config,
+                $questions->sortBy([['sort_order', 'asc'], ['id', 'asc']])->values()->map(fn (OnlineQuizQuestion $question): array => [
+                    (string) $question->question_text,
+                    (string) $question->option_a,
+                    (string) $question->option_b,
+                    (string) $question->option_c,
+                    (string) $question->option_d,
+                    (int) $question->correct_option,
+                    (int) $question->time_limit_sec,
+                    (int) $question->points,
+                    (int) $question->image_media_id,
+                ])->all(),
+            ], JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    private function refuseStaleSave(OnlineQuizSubject $subject, string $revision): void
+    {
+        if (hash_equals($this->revision($subject, $subject->questions()->get()), $revision)) {
+            return;
+        }
+
+        throw ValidationException::withMessages(['revision' => __('online-quiz.manage.changed_title')]);
     }
 
     public function questionOptions(OnlineQuizQuestion $question): array

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\OnlineQuizEdit;
 use Tests\TestCase;
 
 uses(RefreshDatabase::class);
@@ -264,14 +265,14 @@ it('attaches a quiz owner\'s own saved picture on subject update but never anoth
     $own = MediaAsset::query()->where('uuid', $ownUuid)->firstOrFail();
 
     $this->actingAs($teacher)
-        ->put('/uz/games/online-quiz/subjects/'.$quiz->getKey(), $payload($questions->map(
+        ->put('/uz/games/online-quiz/subjects/'.$quiz->getKey(), OnlineQuizEdit::opened($quiz, $payload($questions->map(
             fn (OnlineQuizQuestion $question, int $index): array => ['question_id' => $question->getKey()] + match ($index) {
                 0 => ['existing_media_uuid' => $ownUuid],
                 1 => ['temp_image_uuid' => $ownUuid],
                 2 => ['temp_image_uuid' => $foreignUuid],
                 default => [],
             },
-        )->all()))
+        )->all())))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

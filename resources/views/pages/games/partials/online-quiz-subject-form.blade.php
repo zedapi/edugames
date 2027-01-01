@@ -29,7 +29,9 @@
         ->values()
         ->all();
     $selectedSubjectId = old('subject_id', $subject?->selectedSubjectId() ?? '');
-    $existingCoverMediaId = $mediaRef(
+    $changedMeanwhile = $isEdit && $errors->has('revision');
+    $revision = $changedMeanwhile || old() === [] ? $storedRevision : $scalarString(old('revision'));
+    $existingCoverMediaId = $changedMeanwhile ? $mediaRef($subject->coverMedia?->uuid) : $mediaRef(
         old('existing_cover_media_uuid', $subject?->coverMedia?->uuid),
         old('existing_cover_media_id'),
     );
@@ -224,6 +226,7 @@
         @csrf
         @if ($isEdit)
             @method('PUT')
+            <input type="hidden" name="revision" value="{{ $revision }}">
         @endif
 
         <input type="hidden" :name="coverMediaField()" :value="coverMediaValue()">
@@ -235,7 +238,11 @@
         </template>
         <input type="hidden" name="visibility" x-model="form.visibility">
 
-        @include('partials.builder-error-summary')
+        @if ($changedMeanwhile)
+            @include('pages.games.partials.online-quiz-changed-notice')
+        @else
+            @include('partials.builder-error-summary')
+        @endif
 
         @php $publicMin = \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS; @endphp
         <x-games.builder-panel body-class="space-y-4 p-3 sm:space-y-5 sm:p-5">

@@ -687,6 +687,7 @@ class OnlineQuizController extends Controller
             'themePresets' => $this->onlineQuiz->themePresets(),
             'defaultThemeConfig' => $this->onlineQuiz->normalizeThemeConfig(),
             'savedQuestionImages' => $this->savedQuestionImages($user),
+            'storedRevision' => $subject ? $this->onlineQuiz->revision($subject, $subject->questions) : '',
         ];
     }
 

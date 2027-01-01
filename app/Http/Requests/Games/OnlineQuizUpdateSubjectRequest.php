@@ -34,6 +34,7 @@ class OnlineQuizUpdateSubjectRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'revision' => ['nullable', 'string'],
             'name' => ['required', 'string', 'min:3', 'max:180'],
             'description' => ['nullable', 'string', 'max:500'],
             'cover_image' => $this->coverImageRules(),
@@ -225,6 +226,7 @@ class OnlineQuizUpdateSubjectRequest extends FormRequest
             ->all();
 
         $this->merge([
+            'revision' => $this->scalarText($this->input('revision')),
             'name' => $this->trimmedOrRaw($this->input('name')),
             'description' => $this->trimmedOrRaw($this->input('description')),
             'language' => $this->languageOrRaw($this->input('language')),

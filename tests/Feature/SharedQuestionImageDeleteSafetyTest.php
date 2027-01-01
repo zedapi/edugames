@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\GameSetFactory;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -657,13 +658,13 @@ it('locks the asset row inside the save transaction that attaches it', function 
             $asset = sharedImageAsset($owner, 'local', GameContentService::TEMP_COVER_IMAGE_KIND);
             $subject = sharedImageQuizSubject($owner);
 
-            return [$asset, '/* for update */', fn () => $quiz->updateSubject($subject, $quizSubject(['cover_media_uuid' => $asset->uuid]))];
+            return [$asset, '/* for update */', fn () => $quiz->updateSubject($subject, OnlineQuizEdit::opened($subject, $quizSubject(['cover_media_uuid' => $asset->uuid])))];
         })(),
         'quiz existing cover' => (function () use ($owner, $quiz, $quizSubject): array {
             $asset = sharedImageAsset($owner, 'local', GameContentService::COVER_IMAGE_KIND);
             $subject = sharedImageQuizSubject($owner);
 
-            return [$asset, '/* shared */', fn () => $quiz->updateSubject($subject, $quizSubject(['existing_cover_media_uuid' => $asset->uuid]))];
+            return [$asset, '/* shared */', fn () => $quiz->updateSubject($subject, OnlineQuizEdit::opened($subject, $quizSubject(['existing_cover_media_uuid' => $asset->uuid])))];
         })(),
     };
 
@@ -826,6 +827,7 @@ it('discards an uploaded quiz cover when the subject update rolls back', functio
     OnlineQuizSubject::saving(fn () => throw new RuntimeException('forced rollback'));
 
     expect(fn () => app(OnlineQuizService::class)->updateSubject($subject, [
+        'revision' => OnlineQuizEdit::revision($subject),
         'name' => 'QA quiz renamed',
         'language' => 'uz',
         'visibility' => GameContentService::VISIBILITY_PRIVATE,
@@ -961,10 +963,14 @@ dataset('purged claim paths', function (): array {
             return app(OnlineQuizService::class)->createSubject($owner, ['name' => 'QA quiz', 'questions' => $quizRows('temp_image_uuid', $uuid)]);
         }],
         'quiz subject question existing' => ['questions.1.image', $gone('Question 2'), 0, 1, function (User $owner, string $uuid) use ($quizRows): mixed {
-            return app(OnlineQuizService::class)->updateSubject(sharedImageQuizSubject($owner), ['name' => 'QA quiz', 'questions' => $quizRows('existing_media_uuid', $uuid)]);
+            $subject = sharedImageQuizSubject($owner);
+
+            return app(OnlineQuizService::class)->updateSubject($subject, OnlineQuizEdit::opened($subject, ['name' => 'QA quiz', 'questions' => $quizRows('existing_media_uuid', $uuid)]));
         }],
         'quiz cover temp' => ['cover_image', $coverGone, 0, 1, function (User $owner, string $uuid): mixed {
-            return app(OnlineQuizService::class)->updateSubject(sharedImageQuizSubject($owner), ['name' => 'QA quiz', 'cover_media_uuid' => $uuid]);
+            $subject = sharedImageQuizSubject($owner);
+
+            return app(OnlineQuizService::class)->updateSubject($subject, OnlineQuizEdit::opened($subject, ['name' => 'QA quiz', 'cover_media_uuid' => $uuid]));
         }],
         'quiz cover existing' => ['cover_image', $coverGone, 0, 0, function (User $owner, string $uuid): mixed {
             return app(OnlineQuizService::class)->createSubject($owner, ['name' => 'QA quiz', 'existing_cover_media_uuid' => $uuid]);
