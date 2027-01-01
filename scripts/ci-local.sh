@@ -102,6 +102,22 @@ skip() {
   skipped=$((skipped + 1))
 }
 
+redis_client() {
+  [ -f "$1" ] || return 0
+  sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}REDIS_CLIENT[[:space:]]*=/=/p" "$1" | tail -1 | sed "s/[[:space:]]#.*//; s/[[:space:]\"']//g"
+}
+
+php_tests() {
+  local wanted named
+  wanted="$(redis_client .env.example)"
+  named="$(redis_client .env)"
+  if [ -n "$wanted" ] && [ -n "$named" ] && [ "$named" != "$wanted" ]; then
+    echo "php suite not started: REDIS_CLIENT must be ${wanted#=}, as in .env.example; correct it in .env." >&2
+    return 1
+  fi
+  php artisan test --parallel
+}
+
 # The scope-aware wrappers: a skipped gate is recorded as a skip, never as a
 # pass, so the summary's "skipped and therefore unproven" line stays true.
 php_suite() {
@@ -241,7 +257,7 @@ else
   # phpunit.xml pins REDIS_DB=13/14 with force="true", so a second suite running anywhere
   # on this machine shares them and both runs report failures neither can reproduce alone.
   [ $skip_php -eq 1 ] || echo "  (php suite: no other artisan test may be running on this machine)"
-  php_suite "php suite"           php artisan test --parallel
+  php_suite "php suite"           php_tests
   analysis "composer audit"       composer audit --locked --no-interaction
   analysis "npm audit gate"       python3 scripts/npm-audit-gate.py
 fi

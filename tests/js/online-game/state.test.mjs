@@ -89,7 +89,7 @@ const table = {
     paused: "lobby paused paused lobby lobby lobby paused paused paused countdown paused paused paused paused paused paused result paused closed replaced",
     finished_waiting: "lobby question paused lobby lobby lobby paused finished_waiting finished_waiting countdown finished_waiting finished_waiting finished_waiting finished_waiting finished_waiting finished_waiting result finished_waiting closed replaced",
     tiebreak: "lobby tiebreak paused lobby lobby lobby paused tiebreak tiebreak countdown tiebreak tiebreak tiebreak tiebreak tiebreak tiebreak result tiebreak closed replaced",
-    result: "lobby result paused lobby lobby lobby paused result result countdown result result result result result result result result closed replaced",
+    result: "lobby result paused lobby lobby lobby paused result result countdown result result result result result result result result result replaced",
     replaced: "replaced replaced paused lobby lobby lobby paused replaced replaced replaced replaced replaced replaced replaced replaced replaced replaced replaced closed replaced",
     closed: "closed closed closed closed closed closed paused closed closed closed closed closed closed closed closed closed closed closed closed closed",
     updating: "updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating updating closed replaced",

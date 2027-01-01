@@ -146,7 +146,7 @@ window.game = {
 </body>
 </html>`;
 
-export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 1, side = 'host', names = NAMES, set = "3-sinf matematika: qo'shish va ayirish", timeLimitSec = 180, notice = false, config = {} } = {}) {
+export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 1, side = 'host', names = NAMES, set = "3-sinf matematika: qo'shish va ayirish", timeLimitSec = 180, notice = false, config = {}, font = null } = {}) {
     const errors = [];
 
     page.on('pageerror', (error) => errors.push(String(error)));
@@ -167,6 +167,10 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
             return route.fulfill({ contentType: 'text/javascript', body: '' });
         }
 
+        if (pathname.endsWith('.woff2')) {
+            await font;
+        }
+
         const file = pathname.startsWith('/resources/') ? path.join(ROOT, pathname) : path.join(ROOT, 'public', pathname);
 
         return existsSync(file)
@@ -174,9 +178,9 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
             : route.fulfill({ status: 404, body: '' });
     });
 
-    await page.goto(`${ORIGIN}/`);
+    await page.goto(`${ORIGIN}/`, { waitUntil: font ? 'domcontentloaded' : 'load' });
     await page.waitForFunction(() => window.game);
-    await page.evaluate(async ([seat, given, setName, limit]) => {
+    await page.evaluate(async ([seat, given, setName, limit, lettered]) => {
         const players = { host: 0, guest: 0 };
         const person = (key) => window.scriptedPlayer(given[key], players[key]);
         let seq = 0;
@@ -282,8 +286,11 @@ export async function openMatch(page, { locale = 'uz', theme = 'light', scale = 
         send('room:you', { side: seat, code: '627248' });
         send('connection', { status: 'online' });
         window.stage.play();
-        await document.fonts.ready;
-    }, [side, names, set, timeLimitSec]);
+
+        if (lettered) {
+            await document.fonts.ready;
+        }
+    }, [side, names, set, timeLimitSec, ! font]);
 
     return errors;
 }

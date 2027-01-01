@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { weak } from './support/online-tug-fit.mjs';
+import { audit, weak } from './support/online-tug-fit.mjs';
 import { check, KINDS, measured, NOTICES, online, open, score, sideways, titled, wrong } from './support/online-tug-layout.mjs';
-import { ask, inSafari, LOCALES, LONG_NAMES, QUESTIONS, settled, SPECTATOR, turn } from './support/online-tug-match.mjs';
+import { ask, inSafari, LOCALES, LONG_NAMES, openMatch, QUESTIONS, settled, SPECTATOR, turn } from './support/online-tug-match.mjs';
 
 const inFrame = (page, selector) => page.locator(selector).evaluate((node) => {
     const place = node.getBoundingClientRect();
@@ -211,6 +211,30 @@ test('SEC-15: with text at 200 % on the narrowest phone the sign waits until the
     await expect(page.locator('[data-clock-value]')).toHaveText(/^9:/);
     await expect(eye(page)).toBeVisible();
     await check(page, '320x568', '200 %, 9:58', { scale: 2, narrow: true });
+});
+
+test('REG-11: the right answer stays in sight when the font arrives after a wrong one @turn', async ({ page }) => {
+    for (const kind of ['plain', 'chain']) {
+        let arrive;
+        const font = new Promise((resolve) => { arrive = resolve; });
+        const lettered = () => page.evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Onest') && status === 'loaded'));
+        const inSight = async () => (await audit(page, { scale: 2, narrow: true })).inSight;
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 320, height: 568 });
+        await openMatch(page, { scale: 2, font });
+        await ask(page, QUESTIONS[kind]);
+        await wrong(page, QUESTIONS[kind].options.length - 1);
+        await settled(page);
+        expect(await lettered(), `${kind}: the font is still on its way`).toBe(false);
+        expect(await inSight(), `${kind}, before the font`).toBe(true);
+
+        arrive();
+        await expect.poll(lettered, `${kind}: the font is here`).toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        await settled(page);
+        expect(await inSight(), `${kind}, after the font`).toBe(true);
+    }
 });
 
 test('looks after a change of question like a page opened with it @turn', async ({ browserName, page }) => {

@@ -56,22 +56,38 @@ async function newServerAfterAWhile(opened, ms = RELEASE_MS) {
     opened.world.old = false;
 }
 
-test('setting up gets through a release, twice in one tab, with one reload each time', async ({ browser }) => {
-    test.setTimeout(120_000);
+test('setting up leaves for the entry page once in each release, twice in one tab', async ({ browser }) => {
+    test.setTimeout(150_000);
     const host = await visit(browser, 'host', '/games/online/new', true);
+    const setup = host.page.url();
     const ready = host.page.locator('[data-sets-state="ready"]');
 
     await newServerAfterAWhile(host, SLOW_RELEASE_MS);
-    await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
-    expect(host.loads.length).toBe(2);
+    expect(host.loads).toEqual(['/uz/games/online/new', '/uz/games/online']);
 
+    await host.page.goto(setup);
+    await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
     await host.world.release(host.page);
-    await expect.poll(() => host.loads.length).toBe(3);
+    expect(host.loads.slice(2)).toEqual(['/uz/games/online/new', '/uz/games/online']);
+
+    await host.page.goto(setup);
     await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
     await host.page.locator('[data-setup-next]').click();
     await host.page.locator('[data-setup-next]').click();
     await Promise.all([host.page.waitForURL(/games\/online\/\d{6}$/), host.page.locator('[data-create-room]').click()]);
     await expect(host.page.locator('[data-view="lobby"]')).toBeVisible();
+    await host.context.close();
+});
+
+test('REG-10: after a rollback setting up ends on the entry page, not on an address that is gone', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const host = await visit(browser, 'host', '/games/online/new');
+    await host.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+    await host.context.route(/\/games\/online\/new$/, (route) => route.fulfill({ status: 404, body: 'gone' }));
+
+    await host.world.release(host.page);
+    expect(new URL(host.page.url()).pathname).toBe('/uz/games/online');
+    await expect(host.page.locator('[data-online-entry]')).toBeVisible();
     await host.context.close();
 });
 

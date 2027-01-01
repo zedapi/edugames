@@ -108,7 +108,7 @@ export function mountSetup({
         csrfToken: config.csrfToken,
         onlineTarget: window,
         storage: storageOf("sessionStorage"),
-        goToEntry: () => window.location.reload(),
+        goToEntry: () => location.replace(config.entryUrl),
     }),
 }) {
     const find = (selector) => root.querySelector(selector);
