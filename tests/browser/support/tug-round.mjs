@@ -14,7 +14,7 @@ export const QUIZ = {
     de: ['Welche Wissenschaft untersucht die Oberfläche der Erde?', ['Naturwissenschaft', 'Geografie', 'Bundesverfassung', 'Elektrizitätswerk']],
 };
 
-const hash = (text) => {
+export const hash = (text) => {
     let value = 5381;
 
     for (const char of String(text)) {

@@ -93,7 +93,7 @@
 
 <button
     type="button"
-    class="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 sm:hidden"
+    class="peer mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5 sm:hidden"
     data-hub-filters-toggle
     aria-expanded="true"
     aria-controls="{{ $panelPrefix }}filters-body"
@@ -101,9 +101,29 @@
     <span class="inline-flex items-center gap-2">
         <x-menu.icon name="filter" class="h-4 w-4" aria-hidden="true" />
         {{ __('games.filters_toggle') }}
+        @if ($chips !== [])
+            <span data-hub-filters-count class="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-semibold text-white">{{ count($chips) }}</span>
+        @endif
     </span>
     <x-menu.icon name="chevron-down" class="hub-filters-chevron h-4 w-4" aria-hidden="true" />
 </button>
+@if ($chips !== [])
+    <div data-hub-filters-applied class="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto p-1 peer-aria-expanded:hidden sm:hidden">
+        @include('pages.games.partials.hub-filter-chips', ['listClass' => 'shrink-0', 'chipClass' => 'min-h-11 max-w-[80vw] [&>span]:truncate [&>svg]:shrink-0'])
+        @if (count($chips) > 1)
+            <a
+                href="{{ $clearUrl }}"
+@if ($tabParam !== null)
+                :href="tabUrl(@js($clearUrl))"
+@endif
+                class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 active:bg-gray-200 dark:text-gray-300 dark:hover:bg-white/5 dark:active:bg-white/10"
+            >
+                <x-menu.icon name="refresh" class="h-4 w-4" aria-hidden="true" />
+                {{ __('games.reset_filters') }}
+            </a>
+        @endif
+    </div>
+@endif
 <form
     id="{{ $panelPrefix }}filters-body"
     data-hub-filters-body
@@ -186,23 +206,7 @@
     </div>
 
     @if ($chips !== [])
-        <ul class="mt-3 flex flex-wrap gap-2" aria-label="{{ __('games.applied_filters_label') }}">
-            @foreach ($chips as $chip)
-                <li>
-                    <a
-                        href="{{ $chip['url'] }}"
-@if ($tabParam !== null)
-                        :href="tabUrl(@js($chip['url']))"
-@endif
-                        class="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-200 transition hover:ring-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:bg-gray-900 dark:text-gray-200 dark:ring-gray-700"
-                        aria-label="{{ __('games.remove_filter', ['filter' => $chip['label']]) }}"
-                    >
-                        {{ $chip['label'] }}
-                        <x-menu.icon name="x" class="h-3.5 w-3.5 text-gray-500" aria-hidden="true" />
-                    </a>
-                </li>
-            @endforeach
-        </ul>
+        @include('pages.games.partials.hub-filter-chips', ['listClass' => 'mt-3 flex-wrap', 'chipClass' => 'min-h-10'])
     @endif
 </form>
 {{-- Inline and synchronous: the block is hidden before the first paint, so a phone never

@@ -74,9 +74,8 @@ const lessonsOf = (key) => (fixture.pages[key].match(/data-lesson-card=/g) ?? []
 const overflow = (page) => page.evaluate(() => {
     const main = document.querySelector('.app-shell-main');
     const surface = document.querySelector('.dashboard-surface');
-    const strip = surface.querySelector('.lessons-slides');
     const edge = surface.getBoundingClientRect().right;
-    const shown = (node) => node.checkVisibility() && !strip?.contains(node);
+    const shown = (node) => node.checkVisibility() && !node.closest('.lessons-slides, [data-hub-filters-applied]');
 
     return {
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,

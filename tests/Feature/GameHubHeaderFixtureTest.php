@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\EducationGrade;
+use App\Models\EducationSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
 use Carbon\CarbonImmutable;
@@ -134,4 +136,46 @@ it('keeps the set page fixture equal to the rendered set page', function (): voi
     }
 
     expect(json_decode((string) file_get_contents($path), true))->toBe($rendered);
+});
+
+function hubFiltersHeader(string $html): string
+{
+    $start = (int) strpos($html, '<div class="dashboard-surface-header block">');
+    $end = (int) strpos($html, '</script>', (int) strpos($html, "querySelector('[data-hub-filters-toggle]')", $start));
+
+    return substr($html, $start, $end + 9 - $start);
+}
+
+it('keeps the filter fixture equal to the rendered head of the hub', function (): void {
+    expect(config('database.default'))->toBe('sqlite')
+        ->and(config('database.connections.sqlite.database'))->toBe(':memory:');
+
+    $owner = User::factory()->create(['name' => 'Harness Teacher', 'email' => 'harness.teacher@example.test']);
+    $set = GameSetFactory::create($owner, GameContentService::GAME_TUG_OF_WAR);
+    $set->forceFill(['visibility' => GameContentService::VISIBILITY_PUBLIC])->saveQuietly();
+    Cache::flush();
+    $this->swap(Vite::class, hubHeaderMarkingVite());
+
+    $grade = (int) EducationGrade::query()->where('number', 10)->value('id');
+    $subject = (int) EducationSubject::query()->where('slug', 'informatika')->value('id');
+    $states = ['none' => '', 'one' => '?grade='.$grade, 'two' => '?grade='.$grade.'&language=uz', 'all' => '?grade='.$grade.'&subject='.$subject.'&language=uz'];
+    $rendered = [];
+
+    foreach (['uz', 'de'] as $locale) {
+        foreach ($states as $state => $query) {
+            $rendered[$locale][$state] = hubFiltersHeader(hubHeaderFixture(
+                $this->actingAs($owner)->get('/'.$locale.'/games/tug-of-war'.$query)->assertOk()->getContent()
+            )['html']);
+        }
+    }
+
+    $path = base_path('tests/browser/support/hub-filters.fixture.json');
+
+    if (getenv('GAME_HUB_FIXTURE_WRITE') === '1') {
+        file_put_contents($path, json_encode($rendered, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+    }
+
+    expect(json_decode((string) file_get_contents($path), true))->toBe($rendered)
+        ->and((string) file_get_contents(base_path('tests/browser/support/game-hub-page.fixture.json')))
+        ->toContain(trim((string) json_encode($rendered['uz']['none'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '"'));
 });

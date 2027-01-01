@@ -1613,6 +1613,15 @@ body[data-game-mode="math"] .compare-btn[data-compare=">"] {
   overflow-wrap: normal;
 }
 
+.problem-display > span.is-one-line,
+.problem-display > span.is-calculation:not(.is-force-wrap) .quiz-rich-text > span {
+  white-space: nowrap;
+}
+
+.problem-display > span.is-one-line wbr {
+  display: none;
+}
+
 /* Last resort for a single word that cannot fit at the smallest allowed size. */
 .problem-display > span.is-force-wrap,
 .quiz-btn-text.is-force-wrap {

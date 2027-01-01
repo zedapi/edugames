@@ -65,6 +65,12 @@ const SIDEWAYS_KEYPAD_PROPS = [
   "--quiz-option-badge",
   "--quiz-option-badge-font",
 ];
+const CALCULATION = /^(?=.*\d)[\p{N} .,+\-−–*×xх·⋅:÷/=?()[\]{}<>≤≥≠%]+$/u;
+const BEFORE_SPACED_OPERATOR = /([\p{N})\]}?%xх]) (?=[+\-−–*×·⋅:÷=<>≤≥≠]|[xх] )/gu;
+const BEFORE_OPERATOR = /([\p{N})\]}?%xх])(?=[+\-−–*×·⋅:÷=<>≤≥≠])/gu;
+const isOneNumber = (before, after) =>
+  (/(^|\D)\d{1,3}$/.test(before) && /^\d{3}(?!\d)/.test(after)) ||
+  (/(^|[^\d/])\d+$/.test(before) && /^\d+\/\d/.test(after));
 
 const i18n = window.i18n || {
   t(key) {
@@ -2569,6 +2575,51 @@ class TugOfWarGame {
     }
   }
 
+  markCalculation(textEl, value) {
+    const text = String(value ?? "").replace(/[\t\u00a0\u202f ]+/g, " ").trim();
+    const isCalculation = CALCULATION.test(text);
+
+    textEl.classList.toggle("is-calculation", isCalculation);
+    if (!isCalculation) return;
+
+    const steps = text
+      .replace(/\d (?=\d)/g, (gap, at) =>
+        isOneNumber(text.slice(0, at + 1), text.slice(at + 2)) ? gap : `${gap}\n`,
+      )
+      .replace(/, /g, ", \n")
+      .replace(BEFORE_SPACED_OPERATOR, "$1 \n")
+      .replace(BEFORE_OPERATOR, "$1\n")
+      .split("\n");
+
+    textEl.firstElementChild?.replaceChildren(
+      ...steps.flatMap((step, index) => {
+        const part = document.createElement("span");
+        part.textContent = step.trim();
+        if (index === steps.length - 1) return [part];
+
+        return [part, step.endsWith(" ") ? " " : document.createElement("wbr")];
+      }),
+    );
+  }
+
+  resetQuestionWrap(textEl) {
+    textEl.classList.remove("is-force-wrap");
+    textEl.classList.toggle("is-one-line", textEl.classList.contains("is-calculation"));
+  }
+
+  fitCalculation(textEl, leastPx, search) {
+    const oneLinePx = search();
+    if (oneLinePx >= leastPx || !textEl.classList.contains("is-one-line")) return oneLinePx;
+
+    textEl.classList.remove("is-one-line");
+    const brokenPx = search();
+    if (oneLinePx === null || brokenPx > oneLinePx) return brokenPx;
+
+    textEl.classList.add("is-one-line");
+
+    return oneLinePx;
+  }
+
   generateRoundPrompt(side) {
     if (this.isMathMode()) {
       this.generateMathPrompt(side);
@@ -2668,6 +2719,7 @@ class TugOfWarGame {
 
     if (problemTextEl) {
       this.renderTextWithMath(problemTextEl, prompt.prompt, { displayAuto: true });
+      this.markCalculation(problemTextEl, prompt.prompt);
     }
 
     this.showInputMode(side, prompt.kind);
@@ -2839,6 +2891,7 @@ class TugOfWarGame {
       this.setPromptType(side, "quiz");
       this.markQuestionLanguage(problemTextEl, false);
       this.renderTextWithMath(problemTextEl, i18n.t("questionsMissing"));
+      this.markCalculation(problemTextEl, "");
       keypadEl.innerHTML = "";
       return;
     }
@@ -2874,6 +2927,7 @@ class TugOfWarGame {
     }
 
     this.renderTextWithMath(problemTextEl, quiz.question, { displayAuto: true });
+    this.markCalculation(problemTextEl, quiz.question);
     this.markQuestionLanguage(problemTextEl, true);
     const problemBox = this.elements[`${side}ProblemBox`];
     if (problemBox) problemBox.scrollTop = 0;
@@ -4487,6 +4541,9 @@ class TugOfWarGame {
 
     const heightOf = (element) => Math.ceil(parseFloat(window.getComputedStyle(element).height));
     const textTooWide = () => textEl.scrollWidth > textEl.clientWidth + 1;
+    this.resetQuestionWrap(textEl);
+    textEl.style.fontSize = `${Math.max(question.min, TIGHT_OPTION_FONT.readable)}px`;
+    if (textTooWide()) textEl.classList.remove("is-one-line");
     const roomBesideQuestion = (px) => {
       textEl.classList.remove("is-force-wrap");
       textEl.style.fontSize = `${px}px`;
@@ -4633,13 +4690,18 @@ class TugOfWarGame {
     const boxEl = this.elements[`${side}ProblemBox`];
     if (!textEl || !boxEl) return SIDEWAYS_FONT.min;
 
-    textEl.classList.remove("is-force-wrap");
+    this.resetQuestionWrap(textEl);
 
-    return this.largestFontPx(SIDEWAYS_FONT.min, SIDEWAYS_FONT.question, (px) => {
-      textEl.style.fontSize = `${px}px`;
+    const px = this.fitCalculation(textEl, TIGHT_OPTION_FONT.readable, () =>
+      this.largestFontPx(SIDEWAYS_FONT.min, SIDEWAYS_FONT.question, (size) => {
+        textEl.style.fontSize = `${size}px`;
 
-      return this.textFits(textEl, boxEl);
-    });
+        return this.textFits(textEl, boxEl);
+      }),
+    );
+    if (px) textEl.style.fontSize = `${px}px`;
+
+    return px;
   }
 
   fitSidewaysLabels(labels, buttons, minPx = SIDEWAYS_FONT.min) {
@@ -4843,7 +4905,7 @@ class TugOfWarGame {
    */
   fitTextToBox(textEl, boxEl, minPx = 12, growToPx = null) {
     textEl.style.fontSize = "";
-    textEl.classList.remove("is-force-wrap");
+    this.resetQuestionWrap(textEl);
 
     const basePx = Math.floor(parseFloat(getComputedStyle(textEl).fontSize) || 16);
     const maxPx = Math.max(minPx, Math.floor(growToPx ?? basePx));
@@ -4870,7 +4932,8 @@ class TugOfWarGame {
       return best;
     };
 
-    let best = search();
+    const { readable } = this.isUprightPhone() ? TIGHT_OPTION_FONT : LARGE_OPTION_FONT;
+    let best = this.fitCalculation(textEl, readable, search);
 
     if (best === null) {
       textEl.classList.add("is-force-wrap");
