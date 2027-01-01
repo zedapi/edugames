@@ -56,21 +56,17 @@ async function newServerAfterAWhile(opened, ms = RELEASE_MS) {
     opened.world.old = false;
 }
 
-test('setting up leaves for the entry page once in each release, twice in one tab', async ({ browser }) => {
-    test.setTimeout(150_000);
+test('setting up gets through a release, twice in one tab, with one reload each time', async ({ browser }) => {
+    test.setTimeout(120_000);
     const host = await visit(browser, 'host', '/games/online/new', true);
-    const setup = host.page.url();
     const ready = host.page.locator('[data-sets-state="ready"]');
 
     await newServerAfterAWhile(host, SLOW_RELEASE_MS);
-    expect(host.loads).toEqual(['/uz/games/online/new', '/uz/games/online']);
-
-    await host.page.goto(setup);
     await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
-    await host.world.release(host.page);
-    expect(host.loads.slice(2)).toEqual(['/uz/games/online/new', '/uz/games/online']);
+    expect(host.loads.length).toBe(2);
 
-    await host.page.goto(setup);
+    await host.world.release(host.page);
+    await expect.poll(() => host.loads.length).toBe(3);
     await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
     await host.page.locator('[data-setup-next]').click();
     await host.page.locator('[data-setup-next]').click();
@@ -88,6 +84,26 @@ test('REG-10: after a rollback setting up ends on the entry page, not on an addr
     await host.world.release(host.page);
     expect(new URL(host.page.url()).pathname).toBe('/uz/games/online');
     await expect(host.page.locator('[data-online-entry]')).toBeVisible();
+    await host.context.close();
+});
+
+test('REG-10: setting up reloads in place when its own address never answers', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const host = await visit(browser, 'host', '/games/online/new');
+    const ready = host.page.locator('[data-sets-state="ready"]');
+    const asked = [];
+    await ready.waitFor({ state: 'attached' });
+    await host.context.route(/\/games\/online\/new$/, (route) => {
+        if (route.request().method() === 'GET') {
+            return route.fallback();
+        }
+        asked.push(route.request().method());
+    });
+
+    await host.world.release(host.page);
+    await expect.poll(() => host.loads, { timeout: 10_000 }).toEqual(['/uz/games/online/new', '/uz/games/online/new']);
+    await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
+    expect(asked).toEqual(['HEAD']);
     await host.context.close();
 });
 
