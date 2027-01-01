@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
+    $this->travelTo(now()->setTime(12, 0));
     $this->withHeaders(trustedBrowserContextHeaders());
     $this->seed(PlansSeeder::class);
     config()->set('speech.enabled', true);
