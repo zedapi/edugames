@@ -1106,6 +1106,18 @@ it('keeps the pinned payment out of the reach of the browser', function (): void
     expect(fn () => $panel->set('shownPaymentId', 1))->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
+it('keeps the reviewed grants out of the reach of the browser', function (string $path, mixed $value): void {
+    [, $licence] = ledgerSchool(6);
+    $this->actingAs(ledgerStaff());
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $panel = Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class]);
+
+    expect(fn () => $panel->set($path, $value))->toThrow(CannotUpdateLockedPropertyException::class);
+})->with([
+    'the whole list' => ['reviewedGrantIds', [1]],
+    'one id added to it' => ['reviewedGrantIds.0', 1],
+]);
+
 it('reads the role again under the lock before it writes the row', function (): void {
     $storage = new stdClass;
     [, $licence, $payment] = ledgerUnrecorded('card', $storage);
@@ -1395,17 +1407,19 @@ it('refuses the panel word when a grant arrives after the window was opened', fu
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
     $panel = Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class])
-        ->mountAction(TestAction::make('applyEntry')->table($held));
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->fillForm(['separate_from_grant' => true]);
 
     $this->travel(1)->hours();
     $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
     $endsAt = $licence->refresh()->current_period_ends_at->copy();
 
-    $panel->callMountedAction(['separate_from_grant' => true])->assertHasActionErrors(['separate_from_grant']);
+    $panel->callMountedAction()->assertHasNoFormErrors();
 
     expect($held->fresh()->status)->toBe('deferred')
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue()
         ->and(AdminAuditLog::query()->where('action', 'payment.applied_beside_grant')->count())->toBe(0);
+    $panel->assertNotified(__('admin.organizations.review_not_applied'));
 });
 
 it('names the grants it reviewed when it applies a payment beside them', function (): void {
@@ -1439,14 +1453,11 @@ it('reads the current term on every admission the panel and the dashboard offer'
         ->firstOrFail();
     $this->travelTo($boundary->copy()->subMinute());
 
-    if ($path === 'approve' || $path === 'role') {
+    if ($path === 'role') {
         $teacher = User::factory()->create(['email' => 'waiting@school.test']);
+        $member->forceFill(['role' => OrganizationRole::Admin->value])->save();
 
-        if ($path === 'role') {
-            $member->forceFill(['role' => OrganizationRole::Admin->value])->save();
-        }
-
-        expect(ledgerInvite($path === 'role' ? $member->user : $owner, $licence, $teacher->email))->not->toBeNull();
+        expect(ledgerInvite($member->user, $licence, $teacher->email))->not->toBeNull();
         $this->travel(1)->seconds();
         expect(ledgerInvite($owner, $licence, 'later@school.test'))->not->toBeNull();
     }
@@ -1487,6 +1498,37 @@ it('reads the current term on every admission the panel and the dashboard offer'
     expect($member->fresh()->seat_status->value)->toBe('active')
         ->and((int) $licence->fresh()->seats_paid)->toBe(4);
 })->with(['activate', 'panel', 'role']);
+
+it('approves a join request whose own invitation is the oldest of a smaller term', function (): void {
+    [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
+    $licence->forceFill(['seats_paid' => 6])->save();
+    $asking = User::factory()->create(['email' => 'asking@school.test']);
+    $this->travelTo($boundary->copy()->subMinute());
+    expect(ledgerInvite($owner, $licence, $asking->email))->not->toBeNull();
+    $this->travel(1)->seconds();
+    expect(ledgerInvite($owner, $licence, 'later@school.test'))->not->toBeNull();
+    $request = OrganizationJoinRequest::query()->create([
+        'organization_id' => $licence->organization_id,
+        'user_id' => $asking->getKey(),
+        'status' => OrganizationJoinRequest::STATUS_PENDING,
+    ]);
+    $this->travelTo($boundary);
+
+    $this->actingAs($owner)
+        ->post('/uz/dashboard/organization/join-requests/'.$request->getKey().'/decide', [
+            'decision' => 'approve',
+            'version' => $request->fresh()->updated_at->getTimestamp(),
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $member = OrganizationMember::query()->where('organization_id', $licence->organization_id)->where('user_id', $asking->getKey())->sole();
+
+    expect($request->fresh()->status)->toBe(OrganizationJoinRequest::STATUS_APPROVED)
+        ->and($member->seat_status->value)->toBe('active')
+        ->and((int) $licence->fresh()->seats_paid)->toBe(4)
+        ->and((int) $licence->fresh()->seats_used)->toBe(4);
+});
 
 it('refuses a join request the outstanding invitations of a smaller term leave no seat for', function (): void {
     [$owner, $licence, $boundary] = ledgerSmallerNextTerm(3);
