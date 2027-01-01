@@ -23,6 +23,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\AdminAuditLogService;
 use App\Services\Billing\PaymentReceiptService;
+use App\Services\Billing\RefundRules;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Builder;
@@ -426,7 +427,7 @@ class OrganizationLicenceService
                 $after = $last->getAttribute('paid_at');
                 $afterId = (int) $last->getKey();
                 $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
-                $recoveries = $this->recoveries->states($ids);
+                $recoveries = rescue(fn (): array => $this->recoveries->states($ids), []);
 
                 foreach ($batch as $payment) {
                     $id = (int) $payment->getKey();
@@ -1473,7 +1474,7 @@ class OrganizationLicenceService
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             } else {
                 $grants = $first->kind === OrganizationLicenceEntry::KIND_PERIOD
-                    ? $this->grantIdsSince($licence, $payment)
+                    ? $this->grantIdsSince($licence, $first)
                     : [];
                 $besideGrant = $grants !== [];
 
@@ -1549,7 +1550,12 @@ class OrganizationLicenceService
     public function coverByGrant(OrganizationLicenceEntry $entry, User $admin, int $grantEntryId): bool
     {
         return DB::transaction(function () use ($entry, $admin, $grantEntryId): bool {
+            if ($entry->organization_invoice_id !== null) {
+                OrganizationInvoice::query()->whereKey($entry->organization_invoice_id)->lockForUpdate()->first();
+            }
+
             $payment = Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
+            $refundOpen = $payment !== null && RefundRules::hasOpenClaim((int) $payment->getKey());
             $licence = $this->lock(OrganizationSubscription::query()->findOrFail($entry->organization_subscription_id));
 
             Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
@@ -1564,8 +1570,11 @@ class OrganizationLicenceService
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             }
 
-            $grant = $this->grantsCovering($held->setRelation('payment', $payment), locked: true)
-                ->firstWhere('id', $grantEntryId);
+            if ($refundOpen) {
+                throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_refund_open')]);
+            }
+
+            $grant = $this->grantsCovering($held->setRelation('payment', $payment), $grantEntryId)->first();
 
             if (! $grant instanceof OrganizationLicenceEntry) {
                 throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_unavailable')]);
@@ -1602,20 +1611,20 @@ class OrganizationLicenceService
     }
 
     /**
-     * Grants a held payment can be closed with: given after it came, carrying no money yet
-     * and giving no less than it bought. A row adopted from the licence columns does not say
-     * when or for what it was given, so it is not among them.
+     * Grants a held payment can be closed with: given since it was bought, carrying no money
+     * yet and giving no less than it bought. A row adopted from the licence columns does not say
+     * when or for what it was given, so it is not among them. Naming one locks it alone.
      *
      * @return Collection<int, OrganizationLicenceEntry>
      */
-    public function grantsCovering(OrganizationLicenceEntry $entry, bool $locked = false): Collection
+    public function grantsCovering(OrganizationLicenceEntry $entry, ?int $lockedGrantId = null): Collection
     {
-        $paidAt = $entry->payment?->paid_at;
+        $boughtAt = $this->boughtAt($entry);
 
-        if ($paidAt === null
+        if ($boughtAt === null
             || $entry->status !== OrganizationLicenceEntry::STATUS_DEFERRED
             || $entry->kind !== OrganizationLicenceEntry::KIND_PERIOD
-            || $entry->payment->status !== PaymentStatus::Paid) {
+            || $entry->payment?->status !== PaymentStatus::Paid) {
             return collect();
         }
 
@@ -1625,10 +1634,10 @@ class OrganizationLicenceService
             ->where(fn (Builder $written) => $written
                 ->whereNull('reason')
                 ->orWhere('reason', '!=', OrganizationLicenceEntry::REASON_ADOPTED))
-            ->where('applied_at', '>', $paidAt)
+            ->where('applied_at', '>', $boughtAt)
             ->where('seats', '>=', (int) $entry->seats)
             ->where('months', '>=', (int) $entry->months)
-            ->when($locked, fn (Builder $grants) => $grants->lockForUpdate())
+            ->when($lockedGrantId !== null, fn (Builder $grants) => $grants->whereKey($lockedGrantId)->lockForUpdate())
             ->orderBy('id')
             ->get()
             ->toBase();
@@ -1643,27 +1652,32 @@ class OrganizationLicenceService
         return $entry->status === OrganizationLicenceEntry::STATUS_DEFERRED
             && $entry->kind === OrganizationLicenceEntry::KIND_PERIOD
             && $entry->licence !== null
-            && $this->grantedSince($entry->licence, $entry->payment);
-    }
-
-    private function grantedSince(OrganizationSubscription $licence, ?Payment $payment): bool
-    {
-        return $this->grantIdsSince($licence, $payment) !== [];
+            && $this->grantIdsSince($entry->licence, $entry) !== [];
     }
 
     /**
+     * A bank transfer is marked paid by our staff after the money has come, so a period given
+     * since its invoice was issued may already stand for it.
+     */
+    private function boughtAt(OrganizationLicenceEntry $entry): ?Carbon
+    {
+        return $entry->invoice->issued_at ?? $entry->payment?->paid_at;
+    }
+
+    /**
+     * A grant that covers another payment stays in the list: it may have been given for both.
+     *
      * @return list<int> ascending
      */
-    public function grantIdsSince(OrganizationSubscription $licence, ?Payment $payment): array
+    public function grantIdsSince(OrganizationSubscription $licence, OrganizationLicenceEntry $entry): array
     {
-        $paidAt = $payment?->paid_at;
+        $boughtAt = $this->boughtAt($entry);
 
         $ids = $this->ledger->applied($licence)
             ->filter(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
                 && $given->granted_by_admin_id !== null
-                && $given->payment_id === null
-                && $given->organization_invoice_id === null
-                && ($paidAt === null || $given->applied_at === null || $given->applied_at->greaterThan($paidAt)))
+                && $given->payment?->isEnteredByHand() !== true
+                && ($boughtAt === null || $given->applied_at === null || $given->applied_at->greaterThan($boughtAt)))
             ->map(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
             ->all();
 

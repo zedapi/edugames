@@ -166,7 +166,7 @@ class LicenceReviewsRelationManager extends RelationManager
 
         return $licence === null
             ? []
-            : app(OrganizationLicenceService::class)->grantIdsSince($licence, $record->payment);
+            : app(OrganizationLicenceService::class)->grantIdsSince($licence, $record);
     }
 
     private function oldestUnrecorded(): ?Payment
@@ -243,7 +243,15 @@ class LicenceReviewsRelationManager extends RelationManager
             ->icon('heroicon-o-link')
             ->color('gray')
             ->requiresConfirmation()
-            ->modalDescription(__('admin.organizations.review_cover_description'))
+            ->modalDescription(function (OrganizationLicenceEntry $record): string {
+                $returned = $record->payment?->settledRefundMinor() ?? 0;
+
+                return __('admin.organizations.review_cover_description').($returned === 0
+                    ? ''
+                    : ' '.__('admin.organizations.review_cover_partly_returned', [
+                        'sum' => Money::format($returned, (string) $record->payment?->currency),
+                    ]));
+            })
             ->visible(fn (OrganizationLicenceEntry $record): bool => $this->coveringGrants($record) !== [])
             ->authorize(fn (): bool => $this->canDecide())
             ->schema(fn (OrganizationLicenceEntry $record): array => [

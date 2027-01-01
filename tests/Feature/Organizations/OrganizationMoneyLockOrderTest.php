@@ -276,6 +276,18 @@ function moneyAct(string $name): Closure
 
             return fn () => $licences->coverByGrant($entry, $staff, (int) $grant->getKey());
         })(),
+        'cover a held bank transfer' => (function () use ($school, $licence, $licences, $quotes, $plan, $staff): Closure {
+            OrganizationTestSupport::openInvoices();
+            $invoices = app(OrganizationInvoiceService::class);
+            $invoice = $invoices->issue($school, $licence, $quotes->quote($plan, 6, 'invoice'), OrganizationInvoice::KIND_RENEWAL);
+            test()->travel(1)->hours();
+            $licences->grantByAdmin($school, $plan, 6, 12, $staff);
+            $invoices->markPaid($invoice, $staff, 'MT-940');
+            $entry = $licence->entries()->awaitingDecision()->sole();
+            $grant = $licences->grantsCovering($entry)->sole();
+
+            return fn () => $licences->coverByGrant($entry, $staff, (int) $grant->getKey());
+        })(),
     };
 }
 
@@ -327,4 +339,5 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['apply a held payment', 'payment school licence rows invitations members subscriptions'],
     ['close a held payment', 'payment school licence rows'],
     ['cover a held payment', 'payment school licence rows'],
+    ['cover a held bank transfer', 'invoice payment school licence rows'],
 ]);
