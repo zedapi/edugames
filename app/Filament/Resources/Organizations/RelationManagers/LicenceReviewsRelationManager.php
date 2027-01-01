@@ -19,10 +19,12 @@ use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Text;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -57,23 +59,13 @@ class LicenceReviewsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('payment_id')
                     ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.organizations.review_payment')))
-                    ->state(fn (OrganizationLicenceEntry $record): string => $record->invoice->number
-                        ?? $record->payment?->displayReference()
-                        ?? '—')
+                    ->state(fn (OrganizationLicenceEntry $record): string => $this->reference($record))
                     ->description(fn (OrganizationLicenceEntry $record): ?string => $record->payment === null
                         ? null
                         : Money::format((int) $record->payment->amount_minor, (string) $record->payment->currency)),
                 TextColumn::make('seats')
                     ->label(AdminIcon::label('heroicon-o-users', __('admin.organizations.review_bought')))
-                    ->state(fn (OrganizationLicenceEntry $record): string => $record->kind === OrganizationLicenceEntry::KIND_SEATS
-                        ? __('admin.organizations.review_seats', [
-                            'seats' => $record->seats,
-                            'date' => $record->ends_at?->format('d.m.Y') ?? '—',
-                        ])
-                        : __('admin.organizations.review_period', [
-                            'seats' => $record->seats,
-                            'months' => (int) $record->months,
-                        ])),
+                    ->state(fn (OrganizationLicenceEntry $record): string => $this->bought($record)),
                 TextColumn::make('reason')
                     ->label(AdminIcon::label('heroicon-o-exclamation-triangle', __('admin.organizations.review_reason')))
                     ->wrap()
@@ -87,10 +79,11 @@ class LicenceReviewsRelationManager extends RelationManager
                 $this->decision('applyEntry', true)
                     ->label(__('admin.organizations.review_apply'))
                     ->icon('heroicon-o-check-circle')
+                    ->modalSubmitActionLabel(__('admin.organizations.review_apply'))
                     ->modalDescription(function (OrganizationLicenceEntry $record): string {
                         $returned = $record->payment?->settledRefundMinor() ?? 0;
 
-                        return __('admin.organizations.review_apply_description').($record->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $returned === 0
+                        return $this->paymentLine($record).' '.__('admin.organizations.review_apply_description').($record->status !== OrganizationLicenceEntry::STATUS_DEFERRED || $returned === 0
                             ? ''
                             : ' '.__('admin.organizations.review_partly_returned', [
                                 'sum' => Money::format($returned, (string) $record->payment?->currency),
@@ -103,6 +96,7 @@ class LicenceReviewsRelationManager extends RelationManager
                     ->color('danger')
                     ->modalDescription(__('admin.organizations.review_returned_description')),
             ])
+            ->stackedOnMobile()
             ->emptyStateHeading(__('admin.organizations.review_empty'))
             ->defaultSort('organization_licence_entries.id');
     }
@@ -183,14 +177,22 @@ class LicenceReviewsRelationManager extends RelationManager
             return [];
         }
 
-        $grants = app(OrganizationLicenceService::class)->grantsSince($licence, $record)
-            ->filter(fn (OrganizationLicenceEntry $grant): bool => in_array((int) $grant->getKey(), $this->reviewedGrantIds, true));
+        return array_values($this->grantLines(app(OrganizationLicenceService::class)->grantsSince($licence, $record)
+            ->filter(fn (OrganizationLicenceEntry $grant): bool => in_array((int) $grant->getKey(), $this->reviewedGrantIds, true))));
+    }
+
+    /**
+     * @param  Collection<int, OrganizationLicenceEntry>  $grants
+     * @return array<int, string>
+     */
+    private function grantLines(Collection $grants): array
+    {
         $names = User::query()->whereKey($grants->pluck('granted_by_admin_id')->all())->pluck('name', 'id');
 
-        return array_values($grants->map(function (OrganizationLicenceEntry $grant) use ($names): string {
+        return $grants->mapWithKeys(function (OrganizationLicenceEntry $grant) use ($names): array {
             $admin = $names->get($grant->granted_by_admin_id) ?? '—';
 
-            return __('admin.organizations.review_grant_line', [
+            return [(int) $grant->getKey() => __('admin.organizations.review_grant_line', [
                 'seats' => $grant->seats,
                 'months' => (int) $grant->months,
                 'from' => $grant->starts_at?->format('d.m.Y') ?? '—',
@@ -198,8 +200,42 @@ class LicenceReviewsRelationManager extends RelationManager
                 'given' => $grant->reason === OrganizationLicenceEntry::REASON_ADOPTED || $grant->applied_at === null
                     ? __('admin.organizations.review_grant_given_undated', ['admin' => $admin])
                     : __('admin.organizations.review_grant_given', ['admin' => $admin, 'date' => $grant->applied_at->format('d.m.Y')]),
+            ])];
+        })->all();
+    }
+
+    private function grantWarning(OrganizationLicenceEntry $record): string
+    {
+        return __('admin.organizations.review_grant_overlap').' '.($this->isCoverable($record)
+            ? __('admin.organizations.review_grant_overlap_cover', ['action' => __('admin.organizations.review_cover')])
+            : __('admin.organizations.review_grant_overlap_return'));
+    }
+
+    private function reference(OrganizationLicenceEntry $record): string
+    {
+        return $record->invoice->number ?? $record->payment?->displayReference() ?? '—';
+    }
+
+    private function bought(OrganizationLicenceEntry $record): string
+    {
+        return $record->kind === OrganizationLicenceEntry::KIND_SEATS
+            ? __('admin.organizations.review_seats', [
+                'seats' => $record->seats,
+                'date' => $record->ends_at?->format('d.m.Y') ?? '—',
+            ])
+            : __('admin.organizations.review_period', [
+                'seats' => $record->seats,
+                'months' => (int) $record->months,
             ]);
-        })->all());
+    }
+
+    private function paymentLine(OrganizationLicenceEntry $record): string
+    {
+        return implode(', ', array_filter([
+            $this->reference($record),
+            $record->payment === null ? null : Money::format((int) $record->payment->amount_minor, (string) $record->payment->currency),
+            $this->bought($record),
+        ])).'.';
     }
 
     private function oldestUnrecorded(): ?Payment
@@ -230,10 +266,11 @@ class LicenceReviewsRelationManager extends RelationManager
                         ->label(__('admin.organizations.review_grants_given'))
                         ->state(fn (): array => $this->reviewedGrants($record))
                         ->listWithLineBreaks()
-                        ->bulleted(),
+                        ->bulleted()
+                        ->extraAttributes(['style' => 'list-style-position: outside; padding-inline-start: 1.25rem']),
                     Checkbox::make('separate_from_grant')
                         ->label(__('admin.organizations.review_separate_from_grant'))
-                        ->helperText(__('admin.organizations.review_grant_overlap'))
+                        ->helperText($this->grantWarning($record))
                         ->accepted(),
                 ]
                 : [])
@@ -251,6 +288,7 @@ class LicenceReviewsRelationManager extends RelationManager
                         ->danger()
                         ->title(__('admin.organizations.review_not_applied'))
                         ->body($exception->getMessage())
+                        ->persistent()
                         ->send();
 
                     return;
@@ -259,6 +297,7 @@ class LicenceReviewsRelationManager extends RelationManager
                         ->danger()
                         ->title(__($apply ? 'admin.organizations.review_not_applied' : 'admin.organizations.review_not_closed'))
                         ->body($exception->translatedMessage())
+                        ->persistent()
                         ->send();
 
                     return;
@@ -279,25 +318,29 @@ class LicenceReviewsRelationManager extends RelationManager
         return Action::make('coverEntry')
             ->label(__('admin.organizations.review_cover'))
             ->icon('heroicon-o-link')
-            ->color('gray')
+            ->color('warning')
             ->requiresConfirmation()
+            ->modalHeading(__('admin.organizations.review_cover_heading'))
+            ->modalSubmitActionLabel(__('admin.organizations.review_cover_submit'))
             ->modalDescription(function (OrganizationLicenceEntry $record): string {
                 $returned = $record->payment?->settledRefundMinor() ?? 0;
 
-                return __('admin.organizations.review_cover_description').($returned === 0
+                return $this->paymentLine($record).' '.__('admin.organizations.review_cover_description').($returned === 0
                     ? ''
                     : ' '.__('admin.organizations.review_cover_partly_returned', [
                         'sum' => Money::format($returned, (string) $record->payment?->currency),
                     ]));
             })
-            ->visible(fn (OrganizationLicenceEntry $record): bool => $this->coveringGrants($record) !== [])
+            ->visible(fn (OrganizationLicenceEntry $record): bool => $this->isCoverable($record))
             ->authorize(fn (): bool => $this->canDecide())
             ->schema(fn (OrganizationLicenceEntry $record): array => [
                 Select::make('grant_entry_id')
                     ->label(__('admin.organizations.review_cover_grant'))
-                    ->options($this->coveringGrants($record))
+                    ->options($this->grantLines(app(OrganizationLicenceService::class)->grantsCovering($record)))
                     ->native(false)
                     ->required(),
+                Text::make(__('admin.organizations.review_cover_final'))
+                    ->color('danger'),
             ])
             ->action(function (OrganizationLicenceEntry $record, array $data): void {
                 $admin = Auth::user();
@@ -313,6 +356,7 @@ class LicenceReviewsRelationManager extends RelationManager
                         ->danger()
                         ->title(__('admin.organizations.review_not_closed'))
                         ->body($exception instanceof SeatConflictException ? $exception->translatedMessage() : $exception->getMessage())
+                        ->persistent()
                         ->send();
 
                     return;
@@ -326,18 +370,9 @@ class LicenceReviewsRelationManager extends RelationManager
             });
     }
 
-    /**
-     * @return array<int, string>
-     */
-    private function coveringGrants(OrganizationLicenceEntry $record): array
+    private function isCoverable(OrganizationLicenceEntry $record): bool
     {
-        return app(OrganizationLicenceService::class)->grantsCovering($record)
-            ->mapWithKeys(fn (OrganizationLicenceEntry $grant): array => [(int) $grant->getKey() => __('admin.organizations.review_cover_option', [
-                'seats' => $grant->seats,
-                'from' => $grant->starts_at?->format('d.m.Y') ?? '—',
-                'until' => $grant->ends_at?->format('d.m.Y') ?? '—',
-            ])])
-            ->all();
+        return app(OrganizationLicenceService::class)->grantsCovering($record)->isNotEmpty();
     }
 
     private function reason(OrganizationLicenceEntry $record): string

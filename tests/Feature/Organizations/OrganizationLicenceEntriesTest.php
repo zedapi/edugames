@@ -1796,7 +1796,7 @@ it('covers no payment whose refund is open, and a later refund takes the period 
     $this->actingAs($staff);
     $cover = fn (): bool => $licences->coverByGrant($held->fresh(), $staff, (int) $grant->getKey());
 
-    expect($cover)->toThrow(ValidationException::class, __('admin.organizations.review_cover_refund_open'))
+    expect($cover)->toThrow(ValidationException::class, __('admin.organizations.review_cover_refund_open', ['settle' => __('admin.refund_requests.settle'), 'abandon' => __('admin.actions.abandon_refund')]))
         ->and($held->fresh()->status)->toBe('deferred')
         ->and($grant->fresh()->payment_id)->toBeNull();
 
@@ -1842,7 +1842,12 @@ it('offers the covering period in the panel and closes the payment with the one 
 
     $panel()->assertActionVisible($cover)
         ->mountAction($cover)
-        ->assertMountedActionModalSee(__('admin.organizations.review_cover_partly_returned', ['sum' => App\Support\Money::format(10_000_000, 'UZS')]));
+        ->assertMountedActionModalSee([
+            $held->payment->displayReference(),
+            App\Support\Money::format((int) $held->payment->amount_minor, 'UZS'),
+            __('admin.organizations.review_cover_partly_returned', ['sum' => App\Support\Money::format(10_000_000, 'UZS')]),
+            __('admin.organizations.review_cover_final'),
+        ]);
     $panel()->callAction($cover)
         ->assertHasActionErrors(['grant_entry_id']);
     expect($held->fresh()->status)->toBe('deferred');
@@ -1905,6 +1910,19 @@ it('names in the window the periods the operator vouches for, and no later one',
         ->assertMountedActionModalDontSee($line($later));
 });
 
+it('tells the operator which way out fits a period that made up for the payment', function (int $seats, bool $coverable): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod(4);
+    $licence->forceFill(['seats_used' => 1])->save();
+    ledgerGrant($licence, $staff, $seats);
+    $cover = __('admin.organizations.review_grant_overlap_cover', ['action' => __('admin.organizations.review_cover')]);
+    $return = __('admin.organizations.review_grant_overlap_return');
+
+    ledgerReviewPanel($licence, $staff)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->assertMountedActionModalSee([$held->payment->displayReference(), $coverable ? $cover : $return])
+        ->assertMountedActionModalDontSee($coverable ? $return : $cover);
+})->with(['as many places' => [4, true], 'fewer places' => [3, false]]);
+
 it('names a period without a row in the window and its written row in the audit', function (): void {
     [, $licence, $held, $staff] = ledgerHeldPeriod();
     ledgerGrantWithoutRow($licence, $staff);
@@ -1941,7 +1959,8 @@ it('refuses the word when a reviewed period is paid for or written while the win
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue();
     $panel->assertNotified(Notification::make()->danger()
         ->title(__('admin.organizations.review_not_applied'))
-        ->body(__('admin.organizations.review_grants_changed')));
+        ->body(__('admin.organizations.review_grants_changed'))
+        ->persistent());
 
     ledgerReviewPanel($licence, $staff)
         ->callAction(TestAction::make('applyEntry')->table($held), data: $change === 'paid for' ? [] : ['separate_from_grant' => true])

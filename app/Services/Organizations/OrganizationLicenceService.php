@@ -1574,7 +1574,10 @@ class OrganizationLicenceService
             }
 
             if ($refundOpen) {
-                throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_refund_open')]);
+                throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_refund_open', [
+                    'settle' => __('admin.refund_requests.settle'),
+                    'abandon' => __('admin.actions.abandon_refund'),
+                ])]);
             }
 
             $grant = $this->grantsCovering($held->setRelation('payment', $payment), $grantEntryId)->first();
