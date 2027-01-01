@@ -1434,6 +1434,7 @@ class OrganizationLicenceService
             $payment = $entry->payment_id === null
                 ? null
                 : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
+            $refundOpen = $payment !== null && RefundRules::hasOpenClaim((int) $payment->getKey());
             $licence = $this->lock(OrganizationSubscription::query()->findOrFail($entry->organization_subscription_id));
 
             Gate::forUser($admin)->authorize('manageLicence', $licence->organization);
@@ -1471,6 +1472,11 @@ class OrganizationLicenceService
                 ])->save());
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
+            } elseif ($refundOpen) {
+                throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_cover_refund_open', [
+                    'settle' => __('admin.refund_requests.settle'),
+                    'abandon' => __('admin.actions.abandon_refund'),
+                ])]);
             } else {
                 $grants = $this->grantIdsSince($licence, $first);
                 $besideGrant = $grants !== [];

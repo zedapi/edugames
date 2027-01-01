@@ -1811,6 +1811,27 @@ it('covers no payment whose refund is open, and a later refund takes the period 
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue();
 });
 
+it('applies no held payment whose refund is open, and applies it once the refund is abandoned', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $endsAt = $licence->refresh()->current_period_ends_at->copy();
+    $payment = $held->payment;
+    $refund = $payment->transactions()->create([
+        'provider_id' => $payment->provider_id, 'type' => 'refund', 'idempotency_key' => 'open-1', 'status' => 'pending_manual_review',
+        'amount_minor' => $payment->amount_minor, 'payload' => ['gateway' => ['review_reason' => 'provider_not_supported']],
+    ]);
+    $this->actingAs($staff);
+    $apply = fn (): bool => app(OrganizationLicenceService::class)->decide($held->fresh(), $staff, true);
+
+    expect($apply)->toThrow(ValidationException::class, __('admin.organizations.review_cover_refund_open', ['settle' => __('admin.refund_requests.settle'), 'abandon' => __('admin.actions.abandon_refund')]))
+        ->and([$held->fresh()->status, $held->fresh()->applied_at])->toBe(['deferred', null])
+        ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue();
+
+    app(RefundService::class)->abandonHeld($staff, $refund, 'No money was sent');
+
+    expect($apply())->toBeTrue()
+        ->and($held->fresh()->status)->toBe('applied');
+});
+
 it('refuses to cover a payment that went back, and refuses whoever may not manage licences', function (): void {
     [$owner, $licence, $held, $staff] = ledgerHeldPeriod();
     $grant = ledgerGrant($licence, $staff);
