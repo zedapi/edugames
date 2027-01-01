@@ -159,7 +159,7 @@
                     </form>
                 </div>
             @else
-                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :ended-on="$licenceEndedOn" />
+                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :own-order-open="$ownOrderOpen" :ended-on="$licenceEndedOn" />
             @endif
 
             @if ($showInvoices)

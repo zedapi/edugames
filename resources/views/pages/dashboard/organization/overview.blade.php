@@ -19,7 +19,7 @@
             :can-manage="$canManage"
         >
             @if (! $licence)
-                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :ended-on="$licenceEndedOn" />
+                <x-organization.no-licence :organization="$organization" :manages="$canManage" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :own-order-open="$ownOrderOpen" :ended-on="$licenceEndedOn" />
             @else
                 @if ($renewalAwaitsReview)
                     <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200">

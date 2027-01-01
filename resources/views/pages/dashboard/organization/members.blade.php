@@ -137,7 +137,7 @@
             @endif
 
             @if (! $licenceRuns)
-                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :ended-on="$licenceEndedOn" class="mb-6" />
+                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :own-order-open="$ownOrderOpen" :ended-on="$licenceEndedOn" class="mb-6" />
             @elseif (! $noFreeSeat || $ownsSchool)
             <form method="POST" action="{{ Localization::path('/dashboard/organization/invites') }}" class="mb-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03] sm:p-5" x-data>
                 @csrf

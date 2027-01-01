@@ -54,7 +54,8 @@ class OrganizationDashboardController extends Controller
             'seatSummary' => $this->seatSummary($licence),
             'nextTerm' => $licence === null ? null : $this->licences->terms($licence)['next'],
             'renewalAwaitsReview' => $canManage && $this->renewalAwaitsReview($organization, $licence),
-            'orderOpen' => $canManage && $licence === null && $this->orderOpen($organization),
+            'orderOpen' => $canManage && $licence === null && $this->openOrders($organization)->exists(),
+            'ownOrderOpen' => $licence === null && $this->ownOrderOpen($organization, $member),
             'licenceEndedOn' => $licence === null ? $this->licenceEndedOn($organization) : null,
             'recentAudit' => $canManage
                 ? $organization->auditLogs()->with('actor:id,name')->limit(10)->get()
@@ -65,7 +66,7 @@ class OrganizationDashboardController extends Controller
     public function members(Request $request): View
     {
         [$organization, $member, $licence] = $this->managed($request);
-        $licenceRuns = $licence?->isUsable() === true;
+        $licenceRuns = $licence !== null;
 
         return view('pages.dashboard.organization.members', [
             'title' => __('organization.console.members.title'),
@@ -75,7 +76,8 @@ class OrganizationDashboardController extends Controller
             'canManage' => true,
             'licenceRuns' => $licenceRuns,
             'renewalAwaitsReview' => ! $licenceRuns && $this->renewalAwaitsReview($organization, $licence),
-            'orderOpen' => ! $licenceRuns && $this->orderOpen($organization),
+            'orderOpen' => ! $licenceRuns && $this->openOrders($organization)->exists(),
+            'ownOrderOpen' => ! $licenceRuns && $this->ownOrderOpen($organization, $member),
             'licenceEndedOn' => $licenceRuns ? null : $this->licenceEndedOn($organization),
             'seatSummary' => $this->seatSummary($licence),
             'members' => OrganizationMember::query()
@@ -129,7 +131,7 @@ class OrganizationDashboardController extends Controller
 
     public function billing(Request $request, CheckoutService $checkout, PublicPricingCatalogService $catalog, OrganizationInvoiceAvailability $invoiceAvailability): View
     {
-        [$organization, $member, $licence] = $this->managed($request);
+        [$organization, $member, $licence] = $this->managed($request, evenClosed: true);
         $numbers = $this->capacity->numbers($licence);
         $plan = $licence?->plan;
         $maxSeats = $plan === null ? $numbers['paid'] : $this->quotes->maxOnlineSeats($plan);
@@ -150,7 +152,8 @@ class OrganizationDashboardController extends Controller
             'canManage' => true,
             'seatSummary' => $this->seatSummary($licence),
             'renewalAwaitsReview' => $this->renewalAwaitsReview($organization, $licence),
-            'orderOpen' => $licence === null && $this->orderOpen($organization),
+            'orderOpen' => $licence === null && $this->openOrders($organization)->exists(),
+            'ownOrderOpen' => $licence === null && $this->ownOrderOpen($organization, $member),
             'licenceEndedOn' => $licence === null ? $this->licenceEndedOn($organization) : null,
             'invoices' => $invoices,
             'showInvoices' => $invoiceAvailability->isOpen() || $invoices->total() > 0,
@@ -197,13 +200,13 @@ class OrganizationDashboardController extends Controller
 
         Gate::authorize('view', $organization);
 
-        return [$organization, $member, $organization->currentLicence()];
+        return [$organization, $member, $this->runningLicence($organization)];
     }
 
     /**
      * @return array{0: Organization, 1: OrganizationMember, 2: OrganizationSubscription|null}
      */
-    private function managed(Request $request): array
+    private function managed(Request $request, bool $evenClosed = false): array
     {
         $organization = $this->schools->authorize($this->schools->forPage($request));
         Gate::authorize('manage', $organization);
@@ -211,17 +214,32 @@ class OrganizationDashboardController extends Controller
         $member = OrganizationMember::query()
             ->where('organization_id', $organization->getKey())
             ->where('user_id', $request->user()?->getKey())
+            ->unless($evenClosed, fn (Builder $membership) => $membership->withConsoleAccess())
             ->firstOrFail();
 
-        return [$organization, $member, $organization->currentLicence()];
+        return [$organization, $member, $this->runningLicence($organization)];
     }
 
-    private function orderOpen(Organization $organization): bool
+    private function runningLicence(Organization $organization): ?OrganizationSubscription
+    {
+        $licence = $organization->currentLicence();
+
+        return $licence?->isUsable() === true ? $licence : null;
+    }
+
+    /**
+     * @return Builder<PaymentIntent>
+     */
+    private function openOrders(Organization $organization): Builder
     {
         return PaymentIntent::query()
             ->whereIn('organization_subscription_id', $organization->licences()->select('id'))
-            ->where('status', 'pending')
-            ->exists();
+            ->where('status', 'pending');
+    }
+
+    private function ownOrderOpen(Organization $organization, OrganizationMember $member): bool
+    {
+        return $this->openOrders($organization)->where('user_id', $member->user_id)->exists();
     }
 
     private function licenceEndedOn(Organization $organization): ?Carbon

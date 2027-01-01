@@ -18,6 +18,7 @@ use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationService;
 use App\Services\Organizations\SeatService;
+use App\Support\Localization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -118,8 +119,11 @@ class OrganizationMemberController extends Controller
     public function destroy(Request $request, string $locale, OrganizationMember $member): RedirectResponse
     {
         $this->seats->remove($member, $request->user());
+        $response = (int) $member->user_id === (int) $request->user()?->getKey()
+            ? redirect()->to(Localization::path('/dashboard'))
+            : back();
 
-        return back()->with('status', __('organization.flash.member_removed'));
+        return $response->with('status', __('organization.flash.member_removed'));
     }
 
     public function leave(Request $request): RedirectResponse
