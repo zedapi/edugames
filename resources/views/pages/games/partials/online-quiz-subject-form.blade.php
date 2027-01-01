@@ -226,7 +226,7 @@
         @csrf
         @if ($isEdit)
             @method('PUT')
-            <input type="hidden" name="revision" value="{{ $revision }}">
+            <input type="hidden" name="revision" value="{{ $revision }}" autocomplete="off">
         @endif
 
         <input type="hidden" :name="coverMediaField()" :value="coverMediaValue()">
