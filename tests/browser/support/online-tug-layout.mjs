@@ -57,7 +57,11 @@ export const open = async (page, size, options = {}) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
 
-    return openMatch(page, options);
+    const errors = await openMatch(page, options);
+
+    await page.evaluate(() => document.fonts.load('600 1em Onest'));
+
+    return errors;
 };
 
 export const wrong = async (page, right) => {

@@ -265,6 +265,7 @@ test('a restart does not shorten the rest the server asked for', async ({ page }
     expect(requests).toHaveLength(1);
     await expect(page.locator('.gg-line')).toContainText(words.busy);
     await page.clock.runFor(5000);
+    await expect.poll(() => requests.length).toBe(2);
     await page.waitForTimeout(60);
     expect(requests).toHaveLength(2);
     await page.clock.runFor(1500);
