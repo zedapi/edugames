@@ -39,3 +39,27 @@ for (const size of WIDTHS) {
         expect(covered).toBe(0);
     });
 }
+
+for (const size of [[320, 568], [390, 844], [844, 390]]) {
+    for (const theme of ['light', 'dark']) {
+        test(`the wheel notice over an open question stands clear of a standing cookie notice at ${size.join('x')} ${theme}`, async ({ page }) => {
+            await openGame(page, { game: 'baraban', size, theme, consent: 'standing' });
+
+            const banner = page.locator('#cookieConsentBanner');
+            await expect(banner).toBeVisible();
+            await page.locator('#questionModal').evaluate((modal) => {
+                modal.hidden = false;
+                modal.classList.remove('is-hidden');
+            });
+            await showToast(page);
+
+            const notice = await page.locator('.baraban-toast--info').boundingBox();
+            const header = await page.locator('.baraban-question-modal__header').boundingBox();
+            const consent = await banner.boundingBox();
+
+            expect(notice.y).toBeGreaterThanOrEqual(0);
+            expect(notice.y + notice.height).toBeLessThanOrEqual(header.y + header.height);
+            expect(notice.y + notice.height).toBeLessThanOrEqual(consent.y);
+        });
+    }
+}

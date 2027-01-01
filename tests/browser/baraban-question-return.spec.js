@@ -243,39 +243,69 @@ test('draws no box for the words of a picture question until words arrive', asyn
     await expect(page.locator('#questionImage')).toHaveAccessibleName('Which animal is it?');
 });
 
-const SCREENS = [
-    ['a phone', { width: 390, height: 844 }],
-    ['a desktop', { width: 1366, height: 768 }],
-];
+const SCREENS = [[320, 568], [390, 844], [844, 390], [1366, 768]];
+const LOCALES = ['en', 'uz', 'ru', 'de', 'es'];
+const NOTICES = LOCALES.flatMap((locale) => {
+    const { question_updated: updated, answer_check_failed: failed, question_error: error } = translations(locale);
+
+    return [updated, failed, error];
+});
 
 const firstAnswer = (page) => page.locator('#questionOptions .baraban-option').first();
 
-const noticeOverAnswer = (page) => page.evaluate(() => {
-    const notice = document.querySelector('.baraban-toast');
-    const box = notice.getBoundingClientRect();
-    const answers = [...document.querySelectorAll('#questionOptions .baraban-option')];
+const noticeFaults = (page) => page.evaluate((notices) => {
+    const notice = document.querySelector('.baraban-toast:last-child');
+    const body = document.querySelector('.baraban-question-modal__body');
+    const header = document.querySelector('.baraban-question-modal__header').getBoundingClientRect();
+    const obstacles = [...document.querySelectorAll('#questionOptions .baraban-option, #closeQuestionModalBtn')];
+    const { scrollTop } = body;
+    const { textContent } = notice;
+    const faults = [];
 
     notice.style.pointerEvents = 'auto';
-    const onTop = notice.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+
+    for (const dark of [false, true]) {
+        document.documentElement.classList.toggle('dark', dark);
+
+        for (const text of notices) {
+            notice.textContent = text;
+
+            for (const top of [0, body.scrollHeight]) {
+                body.scrollTop = top;
+                const box = notice.getBoundingClientRect();
+                const name = `${dark ? 'dark' : 'light'}, scrolled to ${Math.round(body.scrollTop)}: ${text}`;
+
+                if (box.top < 0 || box.left < 0 || box.right > window.innerWidth || box.bottom > header.bottom) {
+                    faults.push(`outside the header by ${box.bottom - header.bottom}px, ${name}`);
+                }
+
+                if (obstacles.some((node) => {
+                    const rect = node.getBoundingClientRect();
+
+                    return rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top;
+                })) {
+                    faults.push(`over a button, ${name}`);
+                }
+
+                if (! notice.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
+                    faults.push(`covered, ${name}`);
+                }
+            }
+        }
+    }
+
+    document.documentElement.classList.remove('dark');
     notice.style.pointerEvents = '';
+    notice.textContent = textContent;
+    body.scrollTop = scrollTop;
 
-    const [under] = answers.map((answer, index) => {
-        const rect = answer.getBoundingClientRect();
-        const left = Math.max(rect.left, box.left);
-        const right = Math.min(rect.right, box.right);
-        const top = Math.max(rect.top, box.top);
-        const bottom = Math.min(rect.bottom, box.bottom);
+    return faults;
+}, NOTICES);
 
-        return { index, width: right - left, height: bottom - top, x: (left + right) / 2, y: (top + bottom) / 2 };
-    }).filter(({ width, height }) => width > 8 && height > 8);
-
-    return { onTop, under };
-});
-
-for (const [screen, viewport] of SCREENS) {
-    test(`shows the changed picture and waits for a fresh choice on ${screen}`, async ({ page }) => {
+for (const [width, height] of SCREENS) {
+    test(`shows the changed picture under a notice clear of the answers at ${width}x${height}`, async ({ page }) => {
         test.setTimeout(90000);
-        await page.setViewportSize(viewport);
+        await page.setViewportSize({ width, height });
         const server = await serve(page);
 
         await openQuestion(page);
@@ -284,18 +314,14 @@ for (const [screen, viewport] of SCREENS) {
         await press(page);
 
         await expect(page.getByText(I18N.question_updated)).toBeVisible();
+        expect(await noticeFaults(page)).toEqual([]);
         await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/dog\?v=2$/);
         await expect(page.locator('#continueQuestionBtn')).toBeHidden();
         await expect(firstAnswer(page)).toBeEnabled();
         await expect(firstAnswer(page)).toBeFocused();
         expect(server.answers).toBe(1);
 
-        const { onTop, under } = await noticeOverAnswer(page);
-        expect(onTop, 'the notice is painted over the question window').toBe(true);
-        expect(under, 'an answer lies under the notice').toBeTruthy();
-
-        await page.mouse.click(under.x, under.y);
-        await expect(page.locator('#questionOptions .baraban-option').nth(under.index)).toHaveClass(/is-(correct|wrong)/);
+        await press(page);
         await expectGraded(page);
         expect(server.answers).toBe(2);
     });
