@@ -1276,6 +1276,18 @@ it('leaves an undated exhausted payment behind instead of reading its page again
         ->and(OrganizationLicenceEntry::query()->where('payment_id', $exhausted->getKey())->count())->toBe(0);
 });
 
+it('writes the row of a held payment that carries no payment day, once', function (): void {
+    $storage = new stdClass;
+    [, , $payment] = ledgerUnrecorded('card', $storage);
+    $payment->newQuery()->whereKey($payment->getKey())->update(['paid_at' => null]);
+    $storage->broken = false;
+    $licences = app(OrganizationLicenceService::class);
+
+    expect($licences->recoverUnrecorded())->toBe(1)
+        ->and($licences->recoverUnrecorded())->toBe(0)
+        ->and(OrganizationLicenceEntry::query()->where('payment_id', $payment->getKey())->count())->toBe(1);
+});
+
 it('writes the row of an invoice payment whose note carries the prefix in another case', function (): void {
     $storage = new stdClass;
     [, , $payment] = ledgerUnrecorded('invoice', $storage);
