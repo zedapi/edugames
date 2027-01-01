@@ -37,8 +37,11 @@ server	lessons	app/Http/Controllers/LessonEventController.php
 server	lessons	app/Console/Commands/ImportLessonCommand.php
 server	lessons	app/Services/Lessons/LessonCard.php
 server	lessons	app/Services/Lessons/LessonImporter.php
+server	lessons	app/Services/Lessons/LessonScenes.php
 server	lessons	app/Services/Lessons/LessonStats.php
 server	lessons	app/Services/Lessons/LessonValidator.php
+server	lessons	app/Support/LessonMeasures.php
+server	lessons	app/Support/LessonText.php
 server	maths	app/Services/Maths/*
 server	maths	app/Support/MathsCalculation.php
 server	library	app/Services/Library/LibraryCdnReadMemo.php
@@ -193,9 +196,10 @@ page	lessons	resources/views/components/lessons/*
 page	lessons	resources/views/components/lessons-page/*
 page	lessons	resources/js/lessons/*
 page	lessons	resources/css/lessons.css
+page	lessons	resources/css/lessons/*
 page	lessons	resources/css/lessons-page.css
 page	lessons	resources/css/lessons-rating.css
-specs	lessons	lesson-pages.spec.js lesson-present.spec.js lesson-rating.spec.js
+specs	lessons	lesson-ink.spec.js lesson-numbers.spec.js lesson-pages.spec.js lesson-present.spec.js lesson-rating.spec.js lesson-scenes.spec.js lesson-screens.spec.js
 page	maths	resources/views/pages/maths/*
 page	maths	resources/views/components/maths/*
 page	maths	resources/css/maths.css

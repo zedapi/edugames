@@ -64,7 +64,7 @@
                             @foreach ($sections as $section)
                                 <li class="{{ $row }}">
                                     <span class="{{ $tile }}" aria-hidden="true">{{ $loop->iteration }}</span>
-                                    <span class="min-w-0 break-words font-medium leading-6 text-gray-900 dark:text-white/90">{{ $section }}</span>
+                                    <span class="min-w-0 break-words font-medium leading-6 text-gray-900 dark:text-white/90">{{ \App\Support\LessonText::grouped($section) }}</span>
                                 </li>
                             @endforeach
                         </ol>

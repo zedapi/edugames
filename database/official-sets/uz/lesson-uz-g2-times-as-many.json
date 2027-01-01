@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g2-times-as-many",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: ta ko'p va marta ko'p, 20 ta savol",
+  "description": "«2 ta ko'p» va «2 marta ko'p» farqiga oid 20 ta savol. 2-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "9 dan 2 marta ko'p son qaysi?",
+      "options": [
+        "11",
+        "9",
+        "18",
+        "27"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 dan 5 marta ko'p son qaysi?",
+      "options": [
+        "18",
+        "16",
+        "8",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 dan 2 ta ko'p son qaysi?",
+      "options": [
+        "8",
+        "14",
+        "9",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "10 dan 3 ta ko'p son qaysi?",
+      "options": [
+        "13",
+        "14",
+        "12",
+        "30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 dan 5 ta ko'p son qaysi?",
+      "options": [
+        "10",
+        "6",
+        "9",
+        "7"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 dan 3 ta ko'p son qaysi?",
+      "options": [
+        "13",
+        "10",
+        "11",
+        "24"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 dan 2 ta ko'p son qaysi?",
+      "options": [
+        "10",
+        "11",
+        "18",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "2 dan 5 marta ko'p son qaysi?",
+      "options": [
+        "10",
+        "11",
+        "12",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 dan 3 ta ko'p son qaysi?",
+      "options": [
+        "9",
+        "8",
+        "15",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "10 dan 3 marta ko'p son qaysi?",
+      "options": [
+        "30",
+        "20",
+        "40",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 dan 3 marta ko'p son qaysi?",
+      "options": [
+        "25",
+        "11",
+        "24",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 dan 7 marta ko'p son qaysi?",
+      "options": [
+        "14",
+        "9",
+        "12",
+        "15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "7 dan 2 marta ko'p son qaysi?",
+      "options": [
+        "9",
+        "14",
+        "15",
+        "21"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 dan 4 ta ko'p son qaysi?",
+      "options": [
+        "11",
+        "24",
+        "10",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "12 dan 2 ta ko'p son qaysi?",
+      "options": [
+        "14",
+        "24",
+        "13",
+        "15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 dan 3 marta ko'p son qaysi?",
+      "options": [
+        "8",
+        "20",
+        "16",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 dan 4 marta ko'p son qaysi?",
+      "options": [
+        "20",
+        "16",
+        "8",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 dan 4 ta ko'p son qaysi?",
+      "options": [
+        "7",
+        "10",
+        "16",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 dan 4 marta ko'p son qaysi?",
+      "options": [
+        "10",
+        "24",
+        "25",
+        "18"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 dan 5 ta ko'p son qaysi?",
+      "options": [
+        "9",
+        "10",
+        "15",
+        "8"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

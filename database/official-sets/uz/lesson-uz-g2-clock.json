@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g2-clock",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: soat necha, 20 ta savol",
+  "description": "Soat millarini o'qish va vaqtni hisoblashga oid 20 ta savol. 2-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Kichik mil 1 bilan 2 orasida, katta mil 7 da. Soat necha?",
+      "options": [
+        "7:05",
+        "2:35",
+        "1:40",
+        "1:35"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kichik mil 7 bilan 8 orasida, katta mil 5 da. Soat necha?",
+      "options": [
+        "7:05",
+        "8:25",
+        "7:25",
+        "5:35"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "8:20 dan 15 minut keyin soat necha?",
+      "options": [
+        "8:35",
+        "8:30",
+        "8:45",
+        "9:35"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6:45 dan 30 minut keyin soat necha?",
+      "options": [
+        "7:15",
+        "6:15",
+        "7:20",
+        "7:10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "3:55 dan 10 minut keyin soat necha?",
+      "options": [
+        "4:00",
+        "4:05",
+        "3:05",
+        "4:10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "7:10 dan 30 minut keyin soat necha?",
+      "options": [
+        "7:40",
+        "7:50",
+        "7:35",
+        "8:40"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9:50 dan 15 minut keyin soat necha?",
+      "options": [
+        "10:10",
+        "10:15",
+        "10:05",
+        "9:05"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Kichik mil 11 bilan 12 orasida, katta mil 1 da. Soat necha?",
+      "options": [
+        "1:55",
+        "11:05",
+        "11:01",
+        "12:05"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Kichik mil 10 bilan 11 orasida, katta mil 7 da. Soat necha?",
+      "options": [
+        "10:40",
+        "11:35",
+        "10:35",
+        "7:50"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5:40 dan 20 minut keyin soat necha?",
+      "options": [
+        "6:00",
+        "5:00",
+        "5:55",
+        "6:05"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Kichik mil 5 bilan 6 orasida, katta mil 10 da. Soat necha?",
+      "options": [
+        "5:10",
+        "6:50",
+        "5:50",
+        "10:25"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Kichik mil 4 bilan 5 orasida, katta mil 2 da. Soat necha?",
+      "options": [
+        "4:15",
+        "4:10",
+        "2:20",
+        "5:10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "1:35 dan 25 minut keyin soat necha?",
+      "options": [
+        "2:05",
+        "1:55",
+        "1:00",
+        "2:00"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kichik mil 3 bilan 4 orasida, katta mil 9 da. Soat necha?",
+      "options": [
+        "3:50",
+        "9:15",
+        "4:45",
+        "3:45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4:05 dan 45 minut keyin soat necha?",
+      "options": [
+        "4:55",
+        "5:50",
+        "4:50",
+        "4:45"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11:25 dan 10 minut keyin soat necha?",
+      "options": [
+        "11:35",
+        "12:35",
+        "11:45",
+        "11:30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2:15 dan 20 minut keyin soat necha?",
+      "options": [
+        "3:35",
+        "2:40",
+        "2:30",
+        "2:35"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kichik mil 8 bilan 9 orasida, katta mil 11 da. Soat necha?",
+      "options": [
+        "9:55",
+        "8:50",
+        "11:40",
+        "8:55"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Kichik mil 2 bilan 3 orasida, katta mil 8 da. Soat necha?",
+      "options": [
+        "3:40",
+        "2:40",
+        "8:10",
+        "2:45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Kichik mil 9 bilan 10 orasida, katta mil 4 da. Soat necha?",
+      "options": [
+        "9:25",
+        "9:20",
+        "10:20",
+        "4:45"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -1,0 +1,812 @@
+.ls-slide .ls-live {
+    --sc-bound: 1;
+    --sc-high: 300;
+    min-width: 0;
+    background: #fff;
+    border: calc(3 * var(--u)) solid #dfe4f5;
+    border-radius: calc(26 * var(--u));
+    padding: calc(12 * var(--u)) calc(14 * var(--u));
+}
+
+.ls-slide .ls-live > .ls-alt {
+    padding: calc(12 * var(--u));
+}
+
+.sc-canvas,
+.ls-live > .sc-view {
+    min-width: 0;
+    height: calc(var(--sc-high) * var(--u));
+}
+
+.sc-view {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.sc-view text {
+    font-family: Onest, system-ui, sans-serif;
+    user-select: none;
+}
+
+.ls-k-explain .ls-live {
+    --sc-high: 350;
+}
+
+.ls-k-mistake .ls-live {
+    --sc-high: 290;
+}
+
+@media (min-width: 641px) {
+    .ls-k-think .ls-live[data-live*='"clock"'],
+    .ls-k-steps .ls-live[data-live*='"clock"'] {
+        --sc-high: 350;
+    }
+}
+
+.sc-part {
+    pointer-events: none;
+}
+
+.sc-press {
+    pointer-events: auto;
+    cursor: pointer;
+    outline: none;
+}
+
+.sc-grab {
+    touch-action: none;
+    cursor: grab;
+}
+
+.sc-ground {
+    fill: transparent;
+    pointer-events: all;
+}
+
+.sc-ring {
+    fill: none;
+    stroke: none;
+}
+
+.sc-press:hover .sc-ring {
+    stroke: #8fa0ee;
+    stroke-width: 6;
+}
+
+.ls-slide .sc-press:focus-visible {
+    outline: none;
+}
+
+.sc-press:focus-visible .sc-ring {
+    stroke: var(--ink);
+    stroke-width: 8;
+}
+
+.sc-no .sc-ring {
+    stroke: var(--no) !important;
+    stroke-width: 8;
+}
+
+.sc-edge {
+    fill: transparent;
+    stroke: none;
+    stroke-width: 8;
+}
+
+.sc-press:hover > .sc-body > .sc-edge {
+    stroke: #8fa0ee;
+}
+
+.sc-press:focus-visible > .sc-body > .sc-edge {
+    stroke: var(--ink);
+}
+
+.sc-no > .sc-body > .sc-edge {
+    stroke: var(--no) !important;
+}
+
+.sc-hand {
+    pointer-events: none;
+    cursor: grabbing;
+}
+
+.sc-hand .sc-body {
+    transform: scale(1.06);
+}
+
+.sc-hand .sc-ring {
+    stroke: none !important;
+}
+
+.sc-away {
+    opacity: 0.25;
+}
+
+.sc-out {
+    opacity: 0;
+}
+
+.sc-choices {
+    display: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(calc(170 * var(--u)), auto);
+    justify-content: center;
+    gap: calc(18 * var(--u));
+    min-height: max(50px, calc(96 * var(--u)));
+}
+
+.ls-asks .sc-choices {
+    display: grid;
+}
+
+.sc-many {
+    grid-auto-columns: minmax(0, 1fr);
+    gap: calc(10 * var(--u));
+}
+
+.ls-slide .sc-choice {
+    font: inherit;
+    font-size: calc(50 * var(--u));
+    font-weight: 700;
+    line-height: 1.1;
+    min-height: max(50px, calc(96 * var(--u)));
+    padding: 0 calc(34 * var(--u)) calc(6 * var(--u));
+    white-space: nowrap;
+    color: var(--ink);
+    background: #fff;
+    border: calc(4 * var(--u)) solid #7b88bf;
+    border-bottom-width: calc(10 * var(--u));
+    border-radius: calc(24 * var(--u));
+    cursor: pointer;
+}
+
+.ls-slide .sc-choice:hover {
+    border-color: var(--main);
+}
+
+.ls-slide .sc-many .sc-choice {
+    padding-inline: 0;
+}
+
+.ls-slide .sc-long .sc-choice {
+    font-size: calc(34 * var(--u));
+    padding-inline: calc(12 * var(--u));
+}
+
+.ls-slide .sc-command {
+    color: var(--main);
+    background: var(--tint);
+}
+
+.ls-slide .sc-choice.sc-no {
+    color: var(--no);
+    background: var(--no-t);
+    border-color: var(--no);
+}
+
+.ls-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(16 * var(--u));
+    align-items: center;
+}
+
+.ls-slide .ls-foot > p {
+    grid-area: 1 / 1;
+    align-self: center;
+    font-size: calc(34 * var(--u));
+    line-height: 1.22;
+    font-weight: 700;
+    border-radius: calc(20 * var(--u));
+    padding: calc(12 * var(--u)) calc(24 * var(--u));
+    text-wrap: pretty;
+}
+
+.ls-say {
+    color: var(--ink);
+    background: var(--tint);
+}
+
+.ls-say.ls-oops {
+    color: #8a3603;
+    background: #fff0dc;
+}
+
+.ls-slide .ls-again {
+    grid-area: 1 / 2;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    min-height: max(44px, calc(66 * var(--u)));
+    font: inherit;
+    font-size: calc(30 * var(--u));
+    font-weight: 700;
+    color: var(--main);
+    background: #fff;
+    border: calc(3 * var(--u)) solid #b9c5f6;
+    border-radius: calc(20 * var(--u));
+    padding: calc(8 * var(--u)) calc(22 * var(--u));
+    cursor: pointer;
+}
+
+.ls-slide .ls-again:hover {
+    border-color: var(--main);
+}
+
+.ls-slide .ls-again:disabled {
+    color: #6b7394;
+    border-color: #dfe4f5;
+    cursor: default;
+}
+
+.ls-again svg {
+    width: 1.1em;
+    height: 1.1em;
+    flex: none;
+}
+
+.ls-k-build .ls-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.ls-k-build .ls-in {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: calc(14 * var(--u));
+    padding: calc(18 * var(--u)) calc(26 * var(--u)) calc(22 * var(--u));
+}
+
+.ls-k-build .ls-live {
+    --sc-high: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+}
+
+.ls-k-build .sc-canvas,
+.ls-k-build .ls-live > .sc-view {
+    height: 100%;
+    min-height: 0;
+}
+
+.ls-k-build .sc-canvas > .sc-view {
+    position: absolute;
+    inset: 0;
+}
+
+.ls-k-build .sc-canvas {
+    position: relative;
+}
+
+.ls-cards {
+    display: grid;
+    grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+    gap: calc(18 * var(--u));
+}
+
+.ls-slide .ls-flip {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: calc(var(--h) * var(--u));
+    min-height: 44px;
+    font: inherit;
+    font-size: calc(var(--f) * var(--u));
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-radius: calc(28 * var(--u));
+    perspective: 1200px;
+    cursor: pointer;
+}
+
+.ls-slide .ls-front,
+.ls-slide .ls-back {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    padding: calc(14 * var(--u)) calc(20 * var(--u));
+    border-radius: inherit;
+    overflow-wrap: anywhere;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+.ls-front {
+    color: #fff;
+    background: radial-gradient(circle at 100% 0, #4560ff 0 30%, transparent 30.5%), radial-gradient(circle at 0 100%, #1c34c8 0 24%, transparent 24.5%), var(--main);
+    box-shadow: inset 0 calc(-9 * var(--u)) 0 #1628a0;
+    transform: rotateY(-180deg);
+}
+
+.ls-slide .ls-back {
+    gap: calc(4 * var(--u));
+}
+
+.ls-slide .ls-back:has(.ls-frac) {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: max(10px, calc(24 * var(--u)));
+}
+
+.ls-slide .ls-back > b {
+    font-size: calc(var(--a) * var(--u));
+}
+
+.ls-slide .ls-asked {
+    font-size: calc(30 * var(--u));
+    font-weight: 500;
+    color: var(--dim);
+}
+
+.ls-back {
+    background: #fff3cf;
+    box-shadow: inset 0 0 0 calc(5 * var(--u)) var(--sun), inset 0 calc(-12 * var(--u)) 0 var(--sun);
+}
+
+.ls-flip .ls-calc {
+    color: inherit;
+}
+
+.ls-flip:disabled .ls-front,
+.ls-shut .ls-front {
+    transform: none;
+}
+
+.ls-shut .ls-back {
+    visibility: hidden;
+    transform: rotateY(180deg);
+}
+
+.ls-burst {
+    position: absolute;
+    z-index: 3;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.ls-slide .ls-burst > * {
+    position: absolute;
+    left: -7px;
+    top: -9px;
+    width: 14px;
+    height: 18px;
+    border-radius: 3px;
+}
+
+.ls-slide .ls-burst > svg {
+    left: -13px;
+    top: -13px;
+    width: 26px;
+    height: 26px;
+}
+
+@media (min-width: 1101px), (min-width: 641px) and (min-aspect-ratio: 5001/6000) {
+    .ls-k-steps .ls-live + .ls-steps {
+        --space: calc(9 * var(--u));
+    }
+
+    .ls-k-steps .ls-live + .ls-steps li {
+        font-size: calc(34 * var(--u));
+        line-height: 1.18;
+    }
+}
+
+@media screen {
+    .lesson-live .ls-scene [data-jump] {
+        opacity: 0;
+    }
+
+    .lesson-live .ls-scene [data-jump] path {
+        stroke-dasharray: 1.02;
+        stroke-dashoffset: 1.02;
+    }
+
+    .lesson-live .ls-scene .ls-jumped[data-jump] {
+        opacity: 1;
+    }
+
+    .lesson-live .ls-scene .ls-jumped[data-jump] path {
+        stroke-dashoffset: 0;
+    }
+
+    .lesson-live .ls-scene .ls-jumped[data-reach] {
+        font-weight: 800;
+        fill: var(--main);
+    }
+
+    .ls-playing [data-step="1"] {
+        opacity: 0;
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .sc-part {
+        transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.2s;
+    }
+
+    .sc-quiet .sc-part,
+    .sc-hand,
+    .sc-held {
+        transition: none !important;
+    }
+
+    .sc-press .sc-body {
+        transition: transform 0.12s;
+    }
+
+    .sc-press:active > .sc-body {
+        transform: scale(0.97);
+    }
+
+    .sc-in-fade > .sc-body {
+        animation: sc-fade 0.25s var(--sc-d, 0ms) backwards;
+    }
+
+    .sc-in-after > .sc-body {
+        animation: sc-fade 0.25s 0.35s backwards;
+    }
+
+    .sc-in-drop > .sc-body {
+        animation: sc-drop 0.4s cubic-bezier(0.3, 0.8, 0.3, 1) backwards;
+    }
+
+    .sc-in-grow > .sc-body {
+        animation: sc-grow 0.45s cubic-bezier(0.3, 0.8, 0.3, 1) var(--sc-d, 0ms) backwards;
+        transform-box: fill-box;
+        transform-origin: 0 50%;
+    }
+
+    .sc-in-draw .sc-draw {
+        stroke-dasharray: 1.02;
+        animation: sc-draw 0.45s cubic-bezier(0.3, 0.8, 0.3, 1) backwards;
+    }
+
+    .sc-no > .sc-body,
+    .sc-choice.sc-no {
+        animation: sc-shake 0.4s;
+    }
+
+    .sc-choice {
+        transition: background-color 0.2s, border-color 0.2s;
+    }
+
+    .ls-front,
+    .ls-back {
+        transition: transform 0.25s ease-in-out, visibility 0s 0.125s;
+    }
+
+    .ls-scene [data-jump] {
+        transition: opacity 0.1s;
+    }
+
+    .ls-scene [data-jump] path {
+        transition: stroke-dashoffset 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+        transition-delay: inherit;
+    }
+
+    .ls-k-explain [data-step="1"] {
+        transition: opacity 0.25s;
+    }
+
+    @keyframes sc-fade {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes sc-drop {
+        from {
+            opacity: 0;
+            transform: translateY(-46px);
+        }
+    }
+
+    @keyframes sc-grow {
+        from {
+            transform: scaleX(0);
+        }
+    }
+
+    @keyframes sc-draw {
+        from {
+            stroke-dashoffset: 1.02;
+        }
+    }
+
+    @keyframes sc-shake {
+        25% {
+            transform: translateX(-7px);
+        }
+
+        50% {
+            transform: translateX(7px);
+        }
+
+        75% {
+            transform: translateX(-4px);
+        }
+    }
+}
+
+@media screen and (max-width: 640px), screen and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
+    .ls-slide .ls-live {
+        --sc-bound: 0;
+        border-width: 1.5px;
+        border-radius: calc(14 * var(--p));
+        padding: calc(8 * var(--p)) calc(6 * var(--px));
+    }
+
+    .ls-live .sc-canvas,
+    .ls-k-build .sc-canvas {
+        height: auto;
+    }
+
+    .ls-live .sc-canvas > .sc-view {
+        position: static;
+        height: auto;
+        max-height: var(--sc-most, none);
+    }
+
+    .ls-k-build .ls-card {
+        height: auto;
+    }
+
+    .ls-k-build .ls-in {
+        flex: none;
+        grid-template-rows: none;
+    }
+
+    .ls-k-build .ls-in {
+        gap: calc(10 * var(--p) + var(--air, 0px));
+        padding: calc(12 * var(--p)) calc(10 * var(--px)) calc(14 * var(--p));
+    }
+
+    .ls-k-build .ls-task {
+        padding-inline: calc(6 * var(--px));
+    }
+
+    .ls-k-build .ls-live {
+        border: 0;
+        background: none;
+        padding: 0;
+    }
+
+    .ls-asks .sc-choices {
+        grid-auto-columns: minmax(0, 1fr);
+        gap: calc(8 * var(--p));
+        min-height: calc(56 * var(--p));
+        margin-top: calc(10 * var(--p));
+    }
+
+    .ls-asks .sc-choices.sc-many {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .ls-asks .sc-choices.sc-wordy {
+        grid-auto-flow: row;
+        grid-template-columns: 1fr;
+    }
+
+    .ls-slide .sc-snug:not(.sc-wordy) .sc-choice {
+        font-size: calc(18 * var(--p));
+    }
+
+    .ls-slide .sc-long .sc-choice {
+        font-size: calc(22 * var(--p));
+    }
+
+    .ls-slide .sc-choice {
+        min-height: calc(52 * var(--p));
+        scroll-margin-bottom: 84px;
+        font-size: calc(22 * var(--p));
+        padding: 0 calc(4 * var(--p)) calc(3 * var(--p));
+        border-width: 2px;
+        border-bottom-width: 5px;
+        border-radius: calc(14 * var(--p));
+    }
+
+    .ls-foot {
+        order: 1;
+        gap: calc(10 * var(--p));
+        min-height: 0;
+    }
+
+    .ls-k-build .ls-live {
+        order: 2;
+    }
+
+    .ls-slide .ls-foot > p {
+        font-size: calc(18 * var(--p));
+        padding: calc(9 * var(--p)) calc(12 * var(--p));
+        border-radius: calc(14 * var(--p));
+    }
+
+    .ls-slide .ls-again {
+        font-size: calc(18 * var(--p));
+        min-height: calc(48 * var(--p));
+        padding: calc(6 * var(--p)) calc(12 * var(--p));
+        gap: calc(6 * var(--p));
+        border-width: 2px;
+        border-radius: calc(14 * var(--p));
+    }
+
+    .ls-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: calc(10 * var(--p));
+    }
+
+    .ls-cards.ls-long {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ls-slide .ls-flip {
+        height: calc(92 * var(--p));
+        font-size: calc(22 * var(--p));
+        border-radius: calc(16 * var(--p));
+    }
+
+    .ls-cards.ls-long .ls-flip {
+        height: calc(78 * var(--p));
+    }
+
+    .ls-cards.ls-long:has(.ls-frac) .ls-flip {
+        height: calc(92 * var(--p));
+    }
+
+    .ls-slide .ls-back > b {
+        font-size: calc(24 * var(--p));
+    }
+
+    .ls-slide .ls-asked {
+        font-size: calc(18 * var(--p));
+    }
+
+    .ls-slide .ls-front,
+    .ls-slide .ls-back {
+        padding: calc(6 * var(--p)) calc(10 * var(--p)) calc(10 * var(--p));
+    }
+
+    .ls-front {
+        box-shadow: inset 0 -5px 0 #1628a0;
+    }
+
+    .ls-back {
+        box-shadow: inset 0 0 0 3px var(--sun), inset 0 -7px 0 var(--sun);
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .ls-again span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
+
+@media screen and (min-width: 641px) and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
+    .ls-asks .sc-choices.sc-many:has(> :nth-child(10)) {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+
+    .ls-k-build .ls-live[data-live*='"division"'] .sc-canvas {
+        max-width: 78%;
+        margin-inline: auto;
+    }
+
+    .ls-cards.ls-long {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ls-cards.ls-long .ls-flip {
+        height: calc(92 * var(--p));
+    }
+}
+
+@media screen and (min-width: 641px) and (max-height: 480px) {
+    .lesson-live .ls-k-build .ls-panel {
+        width: 100%;
+    }
+
+    .lesson-live .ls-k-build .ls-card {
+        flex: 1;
+        height: auto;
+    }
+
+    .lesson-live .ls-k-build .ls-in {
+        flex: none;
+        grid-template: "scene task" auto "scene foot" 1fr / minmax(0, 13fr) minmax(0, 7fr);
+        gap: 8px 12px;
+        padding: 8px 12px 0;
+    }
+
+    .lesson-live .ls-k-build .ls-live {
+        grid-area: scene;
+        padding: 4px 6px;
+        height: calc(var(--lesson-low) - var(--lesson-strip) - 16px);
+        box-sizing: border-box;
+    }
+
+    .lesson-live .ls-k-build .ls-foot {
+        grid-area: foot;
+        align-self: start;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lesson-live .ls-k-build .ls-again {
+        grid-area: 2 / 1;
+        justify-self: start;
+    }
+
+    .lesson-live .ls-k-build :is(.ls-task, .ls-foot > p, .ls-again) {
+        font-size: 17px;
+    }
+
+    .lesson-live .ls-k-build.ls-slide .ls-mark {
+        left: auto;
+        right: 10px;
+        background: none;
+    }
+
+    .lesson-live .ls-slide .ls-flip {
+        height: 76px;
+    }
+
+    .lesson-live .ls-cards:has(> :nth-child(5)) .ls-flip {
+        height: 56px;
+    }
+
+    .lesson-live .ls-cards {
+        gap: 8px;
+    }
+
+    .lesson-live .ls-slide .ls-back {
+        gap: 0;
+        padding-block: 2px 6px;
+    }
+
+    .lesson-live .ls-slide .ls-back:has(.ls-frac) {
+        gap: 12px;
+    }
+
+    .lesson-live .ls-slide .ls-asked {
+        font-size: 16px;
+    }
+
+    .lesson-live .ls-slide .ls-back > b {
+        font-size: max(20px, calc(var(--a) * var(--u)));
+    }
+
+    .lesson-live .ls-slide .ls-cards:has(> :nth-child(5)) .ls-back > b {
+        font-size: 20px;
+    }
+}
+
+@media print {
+    .ls-foot,
+    .ls-back,
+    .ls-burst {
+        display: none !important;
+    }
+
+    .ls-front {
+        transform: none !important;
+    }
+
+    .ls-live.ls-paper-only {
+        --sc-bound: 1;
+    }
+}

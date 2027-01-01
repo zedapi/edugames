@@ -6,6 +6,7 @@ use App\Services\Lessons\LessonAccess;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\MarkedLesson;
+use Tests\Support\SceneLesson;
 
 uses(RefreshDatabase::class);
 
@@ -51,6 +52,12 @@ it('keeps the presenter fixture equal to the rendered lessons', function (): voi
     $full = true;
     $pages['sums'] = $render('belgili-sonlar');
     $pages['words'] = $render('belgili-sozlar');
+    MarkedLesson::store(SceneLesson::document());
+    $pages['scenes'] = $render(SceneLesson::SLUG);
+    MarkedLesson::store(SceneLesson::tools());
+    $pages['tools'] = $render(SceneLesson::TOOLS_SLUG);
+    MarkedLesson::store(SceneLesson::second());
+    $pages['parts'] = $render(SceneLesson::SECOND_SLUG);
     config()->set('edugames.lessons.rating_enabled', true);
     $pages['rated'] = $render('belgili-sonlar');
     config()->set('edugames.lessons.rating_enabled', false);
@@ -97,5 +104,9 @@ it('keeps the presenter fixture equal to the rendered lessons', function (): voi
 
     foreach (['cover', 'think', 'goals', 'explain', 'rule', 'steps', 'passage', 'sort', 'quiz', 'mistake', 'practice', 'task', 'game', 'finish'] as $kind) {
         expect($markup['sums'].$markup['words'])->toContain("data-kind=\"{$kind}\"");
+    }
+
+    foreach (['build', 'cards'] as $kind) {
+        expect($markup['scenes'])->toContain("data-kind=\"{$kind}\"");
     }
 });

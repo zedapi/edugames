@@ -46,6 +46,13 @@ describe('questions of the bot tournament', () => {
         });
     });
 
+    it('leaves the sets of the ready lessons to their lessons', () => {
+        const sources = Object.values(buildQuestions().uz).flat().map(({ source }) => source);
+
+        assert.ok(setsOf('uz').some(({ source }) => source.startsWith('lesson-')));
+        assert.deepEqual(sources.filter((source) => source.startsWith('lesson-')), []);
+    });
+
     it('takes every question from a set of its level, changed only where a new text is listed, short and without a picture', () => {
         LOCALES.forEach((locale) => {
             const known = new Map(setsOf(locale)

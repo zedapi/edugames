@@ -19,12 +19,12 @@
     <header>
         <p class="lesson-plan-mark"><img src="{{ asset('images/logo/icon-b.svg') }}" alt="">edugames.uz</p>
         <p>{{ __('lessons.present.plan.title') }}</p>
-        <h2>{{ $lesson->title }}</h2>
+        <h2><x-lessons.text :value="$lesson->title" /></h2>
         <p>{{ __('lessons.present.grade', ['number' => $document['grade']]) }} · {{ __('lessons.present.subjects.'.$document['subject']) }} · {{ __('lessons.present.plan.quarter', ['number' => $document['quarter']]) }} · {{ __('lessons.present.plan.minutes', ['count' => $document['minutes']]) }}</p>
     </header>
     @foreach ($sections as $section => $group)
         <section>
-            <h3>{{ $document['sections'][$section] ?? '' }}</h3>
+            <h3><x-lessons.text :value="$document['sections'][$section] ?? ''" /></h3>
             @foreach ($group as $slide)
                 <div class="lesson-plan-slide">
                     <h4>{{ $slide['number'] }}. <x-lessons.text :value="$slide['title']" /></h4>
@@ -68,6 +68,16 @@
                                     <li><x-lessons.text :value="$item['text']" /> <span class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b> <x-lessons.text :value="$item['answer']" /></span></li>
                                 @endforeach
                             </ol>
+                            @break
+                        @case('build')
+                            <p class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b> <x-lessons.text :value="$sentence(app(\App\Services\Lessons\LessonScenes::class)->answer($slide['scene']))" /> <x-lessons.text :value="$slide['why']" /></p>
+                            @break
+                        @case('cards')
+                            <ul>
+                                @foreach ($slide['items'] as $item)
+                                    <li><x-lessons.text :value="$item['text']" /> → <span class="lesson-plan-answer"><x-lessons.text :value="$item['answer']" /></span></li>
+                                @endforeach
+                            </ul>
                             @break
                         @case('sort')
                             <p class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b></p>

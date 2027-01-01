@@ -2,14 +2,45 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { walkThrough } from '../resources/js/lessons/scenes/support.js';
+import { TOOLS } from '../resources/js/lessons/scenes/tools/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ORIGIN = 'https://lesson-check.test';
+export const ORIGIN = 'https://lesson-check.test';
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 
 export const SIZES = [[1920, 1080], [1600, 900], [1366, 768], [1024, 768], [768, 1024], [390, 844], [360, 740], [667, 331], [740, 360], [844, 340]];
 
-function answer(html, missing) {
+const NARROWEST = [320, 568];
+const CLOSED = '.ls-later:not(.ls-say), .ls-shut';
+const MOST_PRESSES = 48;
+const BUILD_ACTIONS = [2, 16];
+
+export function scriptProblems({ slides }) {
+    return slides.flatMap((slide) => {
+        const tool = TOOLS[slide.scene?.type];
+        const refuse = (text) => [{ slide: slide.id, size: 'script', state: 'scene', text }];
+
+        if (tool === undefined) {
+            return [];
+        }
+
+        try {
+            const actions = walkThrough(tool, slide.scene).length - 1;
+            const stops = [slide.scene.at, ...(slide.steps ?? []).map(({ at }) => at)].filter((at) => at > actions);
+
+            if (slide.kind === 'build' && (actions < BUILD_ACTIONS[0] || actions > BUILD_ACTIONS[1])) {
+                return refuse(`the scene takes ${actions} actions, a build slide takes ${BUILD_ACTIONS.join(' to ')}`);
+            }
+
+            return stops.length > 0 ? refuse(`the scene ends after ${actions} actions, at ${stops[0]} is never reached`) : [];
+        } catch (error) {
+            return refuse(String(error.message));
+        }
+    });
+}
+
+export function answer(html, missing = new Set()) {
     return (route) => {
         const url = new URL(route.request().url());
 
@@ -33,7 +64,8 @@ function answer(html, missing) {
     };
 }
 
-async function walk({ only, smallest }) {
+async function walk({ only, smallest, upright, least, pressedOnly, closed, most }) {
+    const LEAST_UNITS = 30;
     const settle = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     const frames = [...document.querySelectorAll('.lesson-slides > [data-slide]')];
     const forward = document.querySelector('[data-part="forward"]');
@@ -41,27 +73,30 @@ async function walk({ only, smallest }) {
     const found = [];
 
     const measure = (frame, state) => {
-        const slide = frame.querySelector('.ls-slide');
-        const panel = slide.querySelector('.ls-panel');
-        const card = slide.querySelector('.ls-card');
-        const unit = slide.getBoundingClientRect().width / 1600;
-        const report = (text) => found.push({ slide: Number(frame.dataset.slide), state, text });
-        const words = (node) => node.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
-        const seen = (node) => node.getClientRects().length > 0;
+        const panel = frame.querySelector('.ls-panel');
+        const chosen = ['--grow', '--air'].map((name) => [name, panel.style.getPropertyValue(name)]);
 
-        if (smallest === null) {
-            const box = panel.getBoundingClientRect();
-            const parts = [...panel.children].map((node) => node.getBoundingClientRect());
-            const over = Math.max(box.top - Math.min(...parts.map((part) => part.top)), Math.max(...parts.map((part) => part.bottom)) - box.bottom) / unit;
-
-            if (over > 2) {
-                report(`the card is ${Math.round(over)} units taller than its free box`);
-            }
+        if (!pressedOnly && Number(chosen[0][1]) > 1) {
+            grown(frame, `${state}, text grown to ${chosen[0][1]}`);
         }
 
-        const edge = card.getBoundingClientRect();
-        const wide = [...panel.querySelectorAll('*')].find((node) => {
-            if (node.closest('svg') || !seen(node)) {
+        chosen.forEach(([name]) => panel.style.removeProperty(name));
+        plain(frame, state);
+        chosen.forEach(([name, value]) => panel.style.setProperty(name, value));
+    };
+
+    const overOf = (slide, panel) => {
+        const box = panel.getBoundingClientRect();
+        const parts = [...panel.children].map((node) => node.getBoundingClientRect());
+
+        return Math.max(box.top - Math.min(...parts.map((part) => part.top)), Math.max(...parts.map((part) => part.bottom)) - box.bottom) / (slide.getBoundingClientRect().width / 1600);
+    };
+
+    const sideways = (slide, panel) => {
+        const edge = slide.querySelector('.ls-card').getBoundingClientRect();
+
+        return [...panel.querySelectorAll('*')].find((node) => {
+            if (node.closest('svg, .ls-flip') || node.getClientRects().length === 0) {
                 return false;
             }
 
@@ -69,13 +104,67 @@ async function walk({ only, smallest }) {
 
             return box.right > edge.right + 1 || box.left < edge.left - 1;
         });
+    };
+
+    const tallOf = ({ children }) => Math.max(...[...children].map((child) => child.offsetTop + child.offsetHeight)) - Math.min(...[...children].map((child) => child.offsetTop));
+    const cutIn = (slide) => [...slide.querySelectorAll('.ls-formula, .ls-calc, .ls-piece, .ls-pair p, .ls-title, .ls-basket button, .sc-choice, .ls-front, .ls-back')]
+        .find((node) => getComputedStyle(node).display !== 'inline' && (node.scrollWidth > node.clientWidth + 2 || (node.matches('.ls-front, .ls-back') && tallOf(node) > node.clientHeight + 2)));
+
+    const grown = (frame, state) => {
+        const [slide, panel] = [frame.querySelector('.ls-slide'), frame.querySelector('.ls-panel')];
+        const report = (text) => found.push({ slide: Number(frame.dataset.slide), state, text });
+
+        if (upright && document.documentElement.scrollHeight > window.innerHeight + 1) {
+            report('the grown text pushes the card under the bar');
+        }
+
+        if (!upright && overOf(slide, panel) > 2) {
+            report(`the card is ${Math.round(overOf(slide, panel))} units taller than its free box`);
+        }
+
+        if (sideways(slide, panel) || cutIn(slide)) {
+            report('the grown text runs out of its box');
+        }
+    };
+
+    const plain = (frame, state) => {
+        const slide = frame.querySelector('.ls-slide');
+        const panel = slide.querySelector('.ls-panel');
+        const report = (text) => found.push({ slide: Number(frame.dataset.slide), state, text });
+        const words = (node) => node.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
+        const seen = (node) => node.getClientRects().length > 0;
+        const pressed = !upright ? [] : [...slide.querySelectorAll('.sc-press[role="button"], .sc-choice, .ls-flip, .ls-again')].filter((node) => seen(node) && !node.closest('.sc-away'));
+        const tight = pressed.map((node) => [node, node.getBoundingClientRect()]).find(([, box]) => Math.min(box.width, box.height) < least - 0.5);
+
+        if (tight) {
+            report(`too small to press, ${Math.round(tight[1].width)} x ${Math.round(tight[1].height)} px: ${tight[0].getAttribute('aria-label') ?? words(tight[0])}`);
+        }
+
+        const choices = least === 56 && state === 'closed' && slide.matches('.ls-k-build') && slide.querySelector('.sc-choices');
+
+        if (choices && seen(choices) && choices.getBoundingClientRect().bottom > document.querySelector('.lesson-bar').getBoundingClientRect().top + 1) {
+            report('the answers to press start under the bar');
+        }
+
+        if (pressedOnly) {
+            return;
+        }
+
+        if (smallest === null) {
+            const over = overOf(slide, panel);
+
+            if (over > 2) {
+                report(`the card is ${Math.round(over)} units taller than its free box`);
+            }
+        }
+
+        const wide = sideways(slide, panel);
 
         if (wide) {
             report(`runs out of the card sideways: ${words(wide)}`);
         }
 
-        const cut = [...slide.querySelectorAll('.ls-formula, .ls-calc, .ls-piece, .ls-pair p, .ls-title, .ls-basket button')]
-            .find((node) => getComputedStyle(node).display !== 'inline' && node.scrollWidth > node.clientWidth + 2);
+        const cut = cutIn(slide);
 
         if (cut) {
             report(`text runs out of its box: ${words(cut)}`);
@@ -85,14 +174,20 @@ async function walk({ only, smallest }) {
             report('the page scrolls sideways');
         }
 
-        const small = smallest !== null && [...panel.querySelectorAll('*')].find((node) => seen(node) && !node.closest('svg') && !node.closest(labels)
-            && [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '') && parseFloat(getComputedStyle(node).fontSize) < smallest);
+        const floor = smallest ?? (LEAST_UNITS * slide.getBoundingClientRect().width) / 1600;
+        const small = [...panel.querySelectorAll('*')].find((node) => seen(node) && !node.closest('svg') && !node.closest(labels)
+            && [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '') && parseFloat(getComputedStyle(node).fontSize) < floor - 0.1);
 
         if (small) {
-            report(`text is smaller than ${smallest} px: ${words(small)}`);
+            report(`text is smaller than ${smallest === null ? `${LEAST_UNITS} units` : `${smallest} px`}: ${words(small)}`);
         }
 
-        slide.querySelectorAll('[data-scene]:not(.ls-drawn)').forEach(() => report('the scene was not drawn'));
+        slide.querySelectorAll('[data-scene]:not(.ls-drawn), [data-live]:not(.ls-drawn)').forEach(() => report('the scene was not drawn'));
+        slide.querySelectorAll('[data-card]:disabled').forEach((card) => report(`the card does not open: ${words(card)}`));
+
+        if (state === 'open' && slide.querySelector('[data-jump]:not(.ls-jumped)')) {
+            report('a jump of the scene stays hidden');
+        }
     };
 
     await Promise.all([500, 700].map((weight) => document.fonts.load(`${weight} 20px Onest`)));
@@ -115,11 +210,15 @@ async function walk({ only, smallest }) {
             measure(frame, `after pressing ${wrong.querySelector('i').textContent}`);
         }
 
-        for (let press = 0; press < 6 && frame.querySelector('.ls-later'); press += 1) {
+        for (let press = 1; press <= most && frame.querySelector(closed); press += 1) {
             forward.click();
+
+            if (frame.querySelector('.ls-k-build') && frame.querySelector(closed)) {
+                measure(frame, `after ${press} presses`);
+            }
         }
 
-        if (!frame.classList.contains('ls-on') || frame.querySelector('.ls-later')) {
+        if (!frame.classList.contains('ls-on') || frame.querySelector(closed)) {
             found.push({ slide: number, state: 'open', text: 'the slide does not open to its end' });
             continue;
         }
@@ -130,10 +229,17 @@ async function walk({ only, smallest }) {
     return found;
 }
 
+const isTablet = (width, height) => width > 640 && width <= 1100 && height >= width * 1.2;
+const measuresOf = (width, height) => {
+    const tablet = isTablet(width, height);
+
+    return { upright: width <= 640 || tablet, least: tablet ? 56 : 44, smallest: width <= 640 ? 18 : tablet ? 24 : height <= 480 ? 16 : null };
+};
+
 export async function measureLesson(browser, { full, cut, slides }, sizes = SIZES) {
     const problems = [];
 
-    await Promise.all(sizes.flatMap(([width, height]) => [[full, null], [cut, -1]].filter(([html]) => html).map(async ([html, only]) => {
+    await Promise.all([...sizes, NARROWEST].flatMap(([width, height]) => [[full, null], [cut, -1]].filter(([html]) => html).map(async ([html, only]) => {
         const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
         const page = await context.newPage();
         const missing = new Set();
@@ -143,7 +249,7 @@ export async function measureLesson(browser, { full, cut, slides }, sizes = SIZE
         await page.route('**/*', answer(html, missing));
         await page.goto(`${ORIGIN}/lesson`);
         const ready = await page.waitForSelector('.lesson-ready', { state: 'attached', timeout: 10000 }).catch(() => null);
-        const found = ready ? await page.evaluate(walk, { only, smallest: width <= 640 ? 18 : height <= 480 ? 16 : null }) : [{ slide: 0, state: 'closed', text: 'the presenter did not start' }];
+        const found = ready ? await page.evaluate(walk, { only, ...measuresOf(width, height), pressedOnly: width === NARROWEST[0], closed: CLOSED, most: MOST_PRESSES }) : [{ slide: 0, state: 'closed', text: 'the presenter did not start' }];
         const name = (number) => (only === null ? slides[number - 1] ?? 'page' : 'the closed part');
         problems.push(...found.map(({ slide, state, text }) => ({ slide: name(slide), size: `${width}x${height}`, state, text })));
         [...missing].filter((file) => file.startsWith('/images/')).forEach((file) => problems.push({ slide: 'page', size: `${width}x${height}`, state: 'open', text: `there is no picture ${file}` }));
@@ -174,7 +280,7 @@ export async function photograph(browser, { full, cut }, folder, sizes) {
             }, number);
             await page.waitForSelector(`.ls-on[data-slide="${number}"]`);
 
-            for (let press = 0; press < 6 && await page.locator('.ls-on .ls-later').count() > 0; press += 1) {
+            for (let press = 0; press < MOST_PRESSES && await page.locator('.ls-on').locator(CLOSED).count() > 0; press += 1) {
                 await page.locator('[data-part="forward"]').click();
             }
 
@@ -227,7 +333,7 @@ async function main(parameters) {
     try {
         for (const file of files) {
             const lesson = renderLesson(file);
-            const problems = await measureLesson(browser, lesson);
+            const problems = [...scriptProblems(JSON.parse(readFileSync(file, 'utf8'))), ...await measureLesson(browser, lesson)];
             refused += problems.length > 0 ? 1 : 0;
             console.log(`${path.basename(file)}: ${lesson.slides.length} slides at ${SIZES.length} sizes, ${problems.length === 0 ? 'fits' : `refused, ${problems.length} problems`}`);
             problems.forEach(({ slide, size, state, text }) => console.log(`  ${slide} ${size} ${state}: ${text}`));

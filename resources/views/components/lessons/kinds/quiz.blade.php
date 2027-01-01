@@ -8,7 +8,7 @@
         : null;
 @endphp
 <p @class(['ls-big', 'ls-ask' => preg_match('/\A`[^`]*`\z/u', $slide['text']) === 1])><x-lessons.text :value="$slide['text']" /></p>
-<div @class(['ls-options', 'ls-three' => $three && $longest <= 5, 'ls-two' => ! $three && $longest <= 10])>
+<div @class(['ls-options', 'ls-three' => $three && $longest <= 5, 'ls-brief' => $three && $longest <= 3, 'ls-two' => ! $three && $longest <= 10])>
     @foreach ($options as $option)
         @php($right = ($option['correct'] ?? false) === true)
         <button type="button" data-option="{{ $loop->index }}" @if ($right) data-right @endif @class(['ls-yes' => $right]) disabled><i>{{ 'ABCD'[$loop->index] }}</i><span><x-lessons.text :value="$option['text']" /></span><em><x-lessons.mark :yes="$right" /><b class="ls-told">{{ __($right ? 'lessons.present.script.right' : 'lessons.present.script.wrong') }}</b></em></button>
@@ -19,6 +19,6 @@
         <span data-why="{{ $loop->index }}" @if (($option['correct'] ?? false) !== true) hidden @endif><x-lessons.text :value="$option['why']" /></span>
     @endforeach
     @if ($proof !== null)
-        <span class="ls-proof" data-proof>{{ __('lessons.present.in_text', ['line' => preg_replace('/\.\z/u', '', $proof)]) }}</span>
+        <span class="ls-proof" data-proof><x-lessons.text :value="__('lessons.present.in_text', ['line' => preg_replace('/\.\z/u', '', $proof)])" /></span>
     @endif
 </p>

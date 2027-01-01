@@ -1,5 +1,8 @@
 @import '../../public/fonts/app-onest/fonts.css';
+@import './lessons/ink.css';
 @import './lessons-rating.css';
+@import './lessons/scenes.css';
+@import './lessons/numbers.css';
 
 .ls-frame {
     position: relative;
@@ -55,6 +58,7 @@
 }
 
 .ls-panel {
+    --u: calc(100cqw / 1600 * var(--grow, 1));
     position: absolute;
     left: calc(var(--x) * 1%);
     top: calc(var(--y) * 1%);
@@ -222,8 +226,9 @@
 
 .ls-lines,
 .ls-steps {
+    --space: calc(15 * var(--u));
     display: grid;
-    gap: calc(15 * var(--u));
+    gap: var(--space);
 }
 
 .ls-lines li,
@@ -241,8 +246,44 @@
     padding: calc(12 * var(--u)) 0;
 }
 
+.ls-lines li > i,
+.ls-steps li > i {
+    grid-area: 1 / 1;
+}
+
+.ls-lines li > span,
+.ls-steps li > span {
+    grid-area: 1 / 2;
+}
+
 .ls-steps li {
+    position: relative;
     font-size: calc(36 * var(--u));
+}
+
+.ls-steps li::before {
+    content: "";
+    position: absolute;
+    left: calc(25 * var(--u));
+    top: 0;
+    bottom: calc(-1 * var(--space));
+    width: calc(4 * var(--u));
+    background: #b9c5f6;
+}
+
+.ls-steps li:first-child::before {
+    top: 50%;
+}
+
+.ls-steps li:last-child::before {
+    bottom: 50%;
+}
+
+.ls-steps li > i {
+    position: relative;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--main);
 }
 
 .ls-steps .ls-calc {
@@ -250,7 +291,7 @@
 }
 
 .ls-k-steps .ls-scene + .ls-steps {
-    gap: calc(9 * var(--u));
+    --space: calc(9 * var(--u));
 }
 
 .ls-k-steps .ls-scene + .ls-steps li {
@@ -285,7 +326,7 @@
 }
 
 .ls-on-board .ls-lines {
-    gap: calc(8 * var(--u));
+    --space: calc(8 * var(--u));
 }
 
 .ls-on-board .ls-lines li {
@@ -453,7 +494,7 @@
 }
 
 .ls-practice {
-    gap: calc(30 * var(--u));
+    --space: calc(30 * var(--u));
 }
 
 .ls-practice li {
@@ -653,7 +694,29 @@
 
     .ls-slide li.ls-later > i {
         visibility: visible;
-        opacity: 0.45;
+        color: #5b6690;
+        background: var(--paper);
+        box-shadow: inset 0 0 0 max(2px, calc(4 * var(--u))) #b9c5f6;
+    }
+
+    .ls-slide li.ls-later::after {
+        content: "";
+        grid-area: 1 / 2;
+        align-self: center;
+        width: min(66%, 13em);
+        height: 0.6em;
+        border-radius: 99px;
+        background: #e3e8fb;
+    }
+
+    .ls-slide li.ls-later:nth-child(even)::after {
+        width: min(48%, 9em);
+    }
+
+    .ls-steps li.ls-now {
+        border-radius: calc(32 * var(--u));
+        background: #e8ecff;
+        box-shadow: 0 0 0 calc(4.5 * var(--u)) #e8ecff, calc(12 * var(--u)) 0 0 calc(4.5 * var(--u)) #e8ecff;
     }
 }
 
@@ -765,6 +828,37 @@ button.ls-piece {
 
 button.ls-piece:hover {
     border-color: var(--main);
+}
+
+[data-sort] button.ls-piece:not(:disabled) {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.ls-slide button.ls-held {
+    position: relative;
+    z-index: 5;
+    border-color: var(--main);
+    background: #fff;
+    box-shadow: 0 calc(10 * var(--u)) calc(30 * var(--u)) #14183a59;
+    cursor: grabbing;
+}
+
+.ls-card:has(.ls-held) {
+    overflow: visible;
+}
+
+.ls-card:has(.ls-held) > .ls-strip {
+    border-radius: calc(34 * var(--u)) calc(34 * var(--u)) 0 0;
+}
+
+.ls-basket.ls-over,
+.ls-over > .ls-hole,
+.ls-slide button.ls-over {
+    border-style: solid;
+    border-color: var(--main);
+    background: var(--tint);
 }
 
 .ls-piece.ls-sel {
@@ -972,6 +1066,10 @@ button.ls-piece:hover {
     }
 }
 
+.ls-k-sort .ls-hint.ls-bad {
+    color: var(--no);
+}
+
 .ls-hint.ls-now {
     color: var(--main);
     background: var(--tint);
@@ -1173,6 +1271,25 @@ button.ls-piece:hover {
         animation: ls-shake 0.4s;
     }
 
+    [data-sort] button.ls-piece:not(.ls-held) {
+        transition: translate 0.2s ease-out;
+    }
+
+    .ls-steps .ls-new > span {
+        animation: ls-slip 0.2s ease-out;
+    }
+
+    .ls-steps .ls-new > b {
+        animation: ls-slip 0.2s 0.15s ease-out backwards;
+    }
+
+    @keyframes ls-slip {
+        from {
+            opacity: 0;
+            transform: translateX(-12px);
+        }
+    }
+
     @keyframes ls-shake {
         25% {
             transform: translateX(-6px);
@@ -1201,23 +1318,31 @@ button.ls-piece:hover {
     }
 }
 
-@media screen and (max-width: 640px) {
+@media screen and (max-width: 640px), screen and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
     .ls-slide {
-        --u: 0.46px;
+        --px: 1px;
+        --p: var(--px);
+        --u: calc(0.46 * var(--px));
+        display: flex;
+        flex-direction: column;
         height: auto;
-        min-height: 540px;
         background: #eaf4ff;
     }
 
     .ls-pic {
         position: relative;
+        flex: none;
         inset: auto;
-        aspect-ratio: 16/9;
+        min-height: 0;
+        aspect-ratio: 16 / var(--tall, 7);
     }
 
-    .ls-on-board .ls-pic,
-    .ls-on-paper .ls-pic {
-        aspect-ratio: 16/7;
+    :is(.ls-k-cover, .ls-k-think, .ls-k-finish, .ls-slide:has(.ls-table)) .ls-pic {
+        aspect-ratio: 16 / var(--tall, 9);
+    }
+
+    .ls-pic > img {
+        object-position: 50% 25%;
     }
 
     .ls-on-paper .ls-pic > img {
@@ -1225,25 +1350,32 @@ button.ls-piece:hover {
     }
 
     .ls-panel {
+        --p: calc(var(--px) * var(--grow, 1));
+        --u: calc(0.46 * var(--p));
         position: relative;
         left: 0;
         top: 0;
+        flex: 1 0 auto;
         width: auto;
         height: auto;
-        margin: -18px 10px 0;
-        padding-bottom: 18px;
-        gap: 12px;
+        margin: calc(-18 * var(--px)) calc(10 * var(--px)) 0;
+        padding-bottom: calc(10 * var(--px));
+        gap: calc(10 * var(--px));
     }
 
-    .ls-k-explain .ls-panel {
-        margin-top: 10px;
+    .ls-slide:has(.ls-table) .ls-panel {
+        margin-top: calc(10 * var(--px));
+    }
+
+    .ls-card {
+        flex: 1 0 auto;
     }
 
     .ls-card,
     .ls-on-board .ls-card,
     .ls-on-paper .ls-card {
         background: var(--paper);
-        border-radius: 18px;
+        border-radius: calc(18 * var(--p));
         overflow: hidden;
         box-shadow: 0 6px 20px #14183a33;
     }
@@ -1253,54 +1385,54 @@ button.ls-piece:hover {
     .ls-on-paper .ls-card > .ls-strip {
         background: var(--main);
         color: #fff;
-        font-size: 22px;
-        padding: 11px 16px 12px;
+        font-size: calc(22 * var(--p));
+        padding: calc(11 * var(--p)) calc(16 * var(--px)) calc(12 * var(--p));
     }
 
     .ls-in,
     .ls-on-board .ls-in,
     .ls-on-paper .ls-in,
     .ls-k-mistake .ls-in {
-        padding: 15px 16px 18px;
-        gap: 14px;
+        padding: calc(15 * var(--p)) calc(16 * var(--px)) calc(18 * var(--p));
+        gap: calc(14 * var(--p) + var(--air, 0px));
     }
 
     .ls-slide i,
     .ls-on-board i {
-        width: 32px;
-        height: 32px;
-        font-size: 17px;
-        border-radius: 10px;
+        width: calc(32 * var(--p));
+        height: calc(32 * var(--p));
+        font-size: calc(17 * var(--p));
+        border-radius: calc(10 * var(--p));
     }
 
     .ls-k-cover .ls-card {
-        padding: 20px 18px 24px;
+        padding: calc(20 * var(--p)) calc(18 * var(--p)) calc(24 * var(--p));
     }
 
     .ls-chip {
-        font-size: 15px;
-        padding: 5px 13px;
+        font-size: calc(15 * var(--p));
+        padding: calc(5 * var(--p)) calc(13 * var(--p));
     }
 
     .ls-title {
-        font-size: 38px;
-        margin: 12px 0 10px;
+        font-size: calc(38 * var(--p));
+        margin: calc(12 * var(--p)) 0 calc(10 * var(--p));
     }
 
     .ls-sub {
-        font-size: 19px;
+        font-size: calc(19 * var(--p));
     }
 
     .ls-big {
-        font-size: 21px;
+        font-size: calc(21 * var(--p));
     }
 
     .ls-answer,
     .ls-why,
     .ls-k-mistake .ls-why {
-        font-size: 18px;
-        padding: 12px 16px;
-        border-radius: 14px;
+        font-size: calc(18 * var(--p));
+        padding: calc(12 * var(--p)) calc(16 * var(--p));
+        border-radius: calc(14 * var(--p));
     }
 
     .ls-lines,
@@ -1308,7 +1440,7 @@ button.ls-piece:hover {
     .ls-on-board .ls-lines,
     .ls-k-steps .ls-scene + .ls-steps,
     .ls-practice {
-        gap: 14px;
+        --space: calc(14 * var(--p) + var(--air, 0px));
     }
 
     .ls-lines li,
@@ -1317,9 +1449,9 @@ button.ls-piece:hover {
     .ls-on-board .ls-lines li,
     .ls-k-steps .ls-scene + .ls-steps li,
     .ls-practice li {
-        font-size: 18px;
+        font-size: calc(18 * var(--p));
         line-height: 1.3;
-        gap: 4px 12px;
+        gap: calc(4 * var(--p)) calc(12 * var(--p));
         grid-template-columns: auto minmax(0, 1fr);
         padding: 0;
         align-items: start;
@@ -1328,34 +1460,62 @@ button.ls-piece:hover {
     .ls-lines li > span,
     .ls-steps li > span,
     .ls-practice li > span {
-        padding-top: 4px;
+        padding-top: calc(4 * var(--p));
+    }
+
+    .ls-steps li::before {
+        left: calc(15 * var(--p));
+        width: calc(2 * var(--p));
+    }
+
+    .ls-steps li:first-child::before {
+        top: calc(16 * var(--p));
+    }
+
+    .ls-steps li:last-child::before {
+        bottom: auto;
+        height: calc(16 * var(--p));
+    }
+
+    .ls-steps li > i {
+        border-radius: 50%;
+    }
+
+    .ls-slide li.ls-later::after {
+        align-self: start;
+        margin-top: calc(10 * var(--p));
+    }
+
+    .ls-steps li.ls-now {
+        border-radius: calc(20 * var(--p));
+        box-shadow: 0 0 0 calc(5 * var(--p)) #e8ecff, calc(4 * var(--p)) 0 0 calc(5 * var(--p)) #e8ecff;
     }
 
     .ls-steps .ls-calc,
     .ls-practice .ls-calc.ls-ans {
         grid-column: 2;
-        font-size: 20px;
+        font-size: calc(20 * var(--p));
         white-space: normal;
     }
 
     .ls-formula,
     .ls-formula.ls-long {
-        font-size: clamp(23px, 7.6vw, 34px);
+        font-size: clamp(calc(23 * var(--p)), calc(7.6vw * var(--grow, 1)), calc(34 * var(--p)));
         white-space: normal;
-        padding: 12px 6px;
-        border-radius: 14px;
+        padding: calc(12 * var(--p)) calc(6 * var(--p));
+        border-radius: calc(14 * var(--p));
         text-align: center;
     }
 
     .ls-on-board .ls-in > .ls-formula {
         background: var(--tint);
-        padding: 12px 6px;
+        padding: calc(12 * var(--p)) calc(6 * var(--p));
         text-align: center;
     }
 
     .ls-scene {
-        border-radius: 14px;
-        padding: 4px;
+        border-radius: calc(14 * var(--p));
+        padding: calc(4 * var(--p));
     }
 
     .ls-scene svg,
@@ -1367,96 +1527,101 @@ button.ls-piece:hover {
     .ls-wide .ls-options.ls-two,
     .ls-wide .ls-options.ls-three {
         grid-template-columns: 1fr;
-        gap: 10px;
+        gap: calc(10 * var(--p) + var(--air, 0px));
     }
 
     .ls-options button,
     .ls-wide .ls-options.ls-two button {
-        font-size: 20px;
-        min-height: 54px;
-        padding: 9px 13px;
-        border-radius: 14px;
+        font-size: calc(20 * var(--p));
+        min-height: calc(54 * var(--p));
+        padding: calc(9 * var(--p)) calc(13 * var(--p));
+        border-radius: calc(14 * var(--p));
         border-width: 2px;
-        gap: 12px;
+        gap: calc(12 * var(--p));
     }
 
     .ls-options em,
     .ls-pair em {
-        width: 26px;
+        width: calc(26 * var(--p));
     }
 
     .ls-big.ls-ask {
-        font-size: 28px;
+        font-size: calc(28 * var(--p));
     }
 
     .ls-task {
-        font-size: 18px;
+        font-size: calc(18 * var(--p));
     }
 
     .ls-pair {
-        gap: 9px;
+        gap: calc(9 * var(--p));
     }
 
     .ls-pair p {
-        font-size: 20px;
-        padding: 10px 13px;
-        border-radius: 14px;
+        font-size: calc(20 * var(--p));
+        padding: calc(10 * var(--p)) calc(13 * var(--p));
+        border-radius: calc(14 * var(--p));
         border-width: 2px;
-        gap: 10px;
+        gap: calc(10 * var(--p));
     }
 
     .ls-clock {
-        font-size: 46px;
-        padding: 4px 20px;
-        border-radius: 14px;
+        font-size: calc(46 * var(--p));
+        padding: calc(4 * var(--p)) calc(20 * var(--p));
+        border-radius: calc(14 * var(--p));
     }
 
     .ls-clock.ls-end {
-        font-size: 26px;
-        padding-block: 12px;
+        font-size: calc(26 * var(--p));
+        padding-block: calc(12 * var(--p));
     }
 
     .ls-slide .ls-go {
-        font-size: 19px;
-        padding: 14px 20px;
-        border-radius: 14px;
+        font-size: min(calc(19 * var(--p)), max(18px, 4.6vw));
+        padding: calc(14 * var(--p)) min(calc(20 * var(--p)), 5vw);
+        border-radius: calc(14 * var(--p));
     }
 
     .ls-home {
-        font-size: 20px;
-        border-radius: 14px;
-        padding: 12px 16px;
+        font-size: calc(20 * var(--p));
+        border-radius: calc(14 * var(--p));
+        padding: calc(12 * var(--p)) calc(16 * var(--p));
+    }
+
+    .ls-alt,
+    .ls-login {
+        font-size: calc(18 * var(--p));
     }
 
     .ls-home h3 {
-        font-size: 16px;
+        font-size: calc(16 * var(--p));
     }
 
     .ls-home p {
-        gap: 2px 26px;
+        gap: calc(2 * var(--p)) calc(26 * var(--p));
     }
 
     .ls-lock {
-        width: 52px;
-        padding: 11px;
-        border-radius: 15px;
+        width: calc(52 * var(--p));
+        padding: calc(11 * var(--p));
+        border-radius: calc(15 * var(--p));
     }
 
     .ls-mark {
         left: auto;
-        right: 8px;
-        top: 8px;
+        right: calc(8 * var(--p));
+        top: calc(8 * var(--p));
         bottom: auto;
-        font-size: 12px;
-        padding: 4px 9px 4px 5px;
-        gap: 5px;
+        font-size: calc(12 * var(--p));
+        padding: calc(4 * var(--p)) calc(9 * var(--p)) calc(4 * var(--p)) calc(5 * var(--p));
+        gap: calc(5 * var(--p));
     }
 
     .ls-mark img {
-        height: 16px;
+        height: calc(16 * var(--p));
     }
 
-    .ls-slide .ls-later:not(li) {
+    .ls-slide:not(.ls-opened) .ls-later:not(li) {
         display: none;
     }
 
@@ -1466,67 +1631,67 @@ button.ls-piece:hover {
 
     .ls-tag {
         translate: -50% -72%;
-        padding: 2px 9px;
+        padding: calc(2 * var(--p)) calc(9 * var(--p));
     }
 
     .ls-formula.ls-words,
     .ls-formula.ls-words.ls-long {
-        font-size: 22px;
+        font-size: calc(22 * var(--p));
     }
 
     .ls-steps .ls-ex,
     .ls-practice .ls-ex.ls-ans {
-        font-size: 19px;
+        font-size: calc(19 * var(--p));
     }
 
     .ls-pair.ls-words p {
-        font-size: 18px;
+        font-size: calc(18 * var(--p));
     }
 
     .ls-home.ls-words p {
-        font-size: 18px;
+        font-size: calc(18 * var(--p));
     }
 
     .ls-passage,
     .ls-passage.ls-g1,
     .ls-passage.ls-g2 {
-        font-size: 20px;
+        font-size: calc(20 * var(--p));
         line-height: 1.45;
     }
 
     .ls-passage.ls-g1 {
-        font-size: 23px;
+        font-size: calc(23 * var(--p));
     }
 
     .ls-passage.ls-g1 p + p,
     .ls-passage.ls-g2 p + p {
-        margin-top: 8px;
+        margin-top: calc(8 * var(--p));
     }
 
     .ls-piece,
     .ls-pool.ls-small .ls-piece,
     .ls-basket .ls-piece,
     .ls-baskets.ls-small .ls-piece {
-        font-size: 18px;
-        padding: 8px 11px;
-        min-height: 46px;
+        font-size: calc(18 * var(--p));
+        padding: calc(8 * var(--p)) calc(11 * var(--p));
+        min-height: calc(46 * var(--p));
         border-width: 2px;
-        border-radius: 12px;
-        gap: 7px;
+        border-radius: calc(12 * var(--p));
+        gap: calc(7 * var(--p));
     }
 
     .ls-pool:not(.ls-small) .ls-piece {
-        font-size: 18px;
-        padding: 9px 12px;
-        min-height: 46px;
+        font-size: calc(18 * var(--p));
+        padding: calc(9 * var(--p)) calc(12 * var(--p));
+        min-height: calc(46 * var(--p));
     }
 
     .ls-basket .ls-piece,
     .ls-baskets.ls-small.ls-trio .ls-piece {
         min-height: 0;
-        font-size: 18px;
-        padding: 6px 7px;
-        gap: 5px;
+        font-size: calc(18 * var(--p));
+        padding: calc(6 * var(--p)) calc(7 * var(--p));
+        gap: calc(5 * var(--p));
     }
 
     .ls-basket {
@@ -1538,79 +1703,130 @@ button.ls-piece:hover {
     }
 
     .ls-slide .ls-cbtn button {
-        min-height: 44px;
-        font-size: 16px;
+        min-height: calc(44 * var(--p));
+        font-size: calc(16 * var(--p));
+    }
+
+    .ls-piece.ls-ok {
+        position: relative;
     }
 
     .ls-piece.ls-ok svg {
+        position: absolute;
+        top: -9px;
+        left: -7px;
+        box-sizing: border-box;
         width: 20px;
+        padding: 3px;
+        color: #fff;
+        background: var(--yes);
+        border-radius: 50%;
     }
 
     .ls-sort {
-        gap: 12px;
+        gap: calc(12 * var(--p));
     }
 
     .ls-pool {
         grid-template-columns: 1fr;
-        gap: 8px;
+        gap: calc(8 * var(--p));
     }
 
     .ls-pool.ls-small,
     .ls-baskets.ls-small .ls-basket > div {
-        gap: 8px;
+        gap: calc(8 * var(--p));
     }
 
     .ls-k-sort .ls-hint {
         grid-area: auto;
-        font-size: 18px;
+        font-size: calc(18 * var(--p));
     }
 
     .ls-k-sort .ls-why {
         grid-area: auto;
-        font-size: 18px;
-        padding: 12px 16px;
+        font-size: calc(18 * var(--p));
+        padding: calc(12 * var(--p)) calc(16 * var(--p));
     }
 
     .ls-basket > button {
-        min-height: 44px;
-        font-size: 18px;
-        padding: 10px 6px;
-        border-radius: 10px;
+        min-height: calc(44 * var(--p));
+        font-size: calc(18 * var(--p));
+        padding: calc(10 * var(--p)) calc(6 * var(--p));
+        border-radius: calc(10 * var(--p));
     }
 
     .ls-basket {
         border-width: 2px;
-        border-radius: 14px;
-        padding: 8px;
-        gap: 8px;
-        min-height: 120px;
+        border-radius: calc(14 * var(--p));
+        padding: calc(8 * var(--p));
+        gap: calc(8 * var(--p));
+        min-height: calc(120 * var(--p));
     }
 
     .ls-baskets,
     .ls-pairs li {
-        gap: 8px;
+        gap: calc(8 * var(--p));
     }
 
     .ls-pairs,
     .ls-order ol,
     .ls-order > div {
-        gap: 8px;
+        gap: calc(8 * var(--p));
     }
 
     .ls-order {
         grid-template-columns: 1fr;
-        gap: 14px;
+        gap: calc(14 * var(--p));
     }
 
     .ls-hole {
-        min-height: 46px;
+        min-height: calc(46 * var(--p));
         border-width: 2px;
-        border-radius: 12px;
+        border-radius: calc(12 * var(--p));
     }
 
     .ls-k-sort .ls-in {
-        gap: 12px;
-        padding: 14px 12px 16px;
+        gap: calc(12 * var(--p));
+        padding: calc(14 * var(--p)) calc(12 * var(--p)) calc(16 * var(--p));
+    }
+}
+
+@media screen and (max-width: 359.98px) {
+    .ls-slide .ls-mark {
+        display: none;
+    }
+}
+
+@media screen and (min-width: 641px) and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
+    .ls-slide {
+        --px: 1.3334px;
+        --frac-least: 24px;
+    }
+
+    .ls-slide .ls-options.ls-two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ls-slide .ls-options.ls-three.ls-brief {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: calc(10 * var(--p));
+    }
+
+    .ls-options.ls-three.ls-brief button {
+        gap: calc(8 * var(--p));
+        padding-inline: calc(9 * var(--p));
+    }
+
+    .ls-pool:not(.ls-small) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ls-baskets.ls-small.ls-trio {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ls-order:not(:has(> div:empty)) {
+        grid-template-columns: 3fr 2fr;
     }
 }
 
@@ -1808,7 +2024,7 @@ button.ls-piece:hover {
     object-fit: cover;
 }
 
-.lesson-tiles b {
+.lesson-tiles button > b {
     position: absolute;
     left: 6px;
     top: 6px;
@@ -1817,7 +2033,7 @@ button.ls-piece:hover {
     background: #0a0d14;
 }
 
-.lesson-tiles span {
+.lesson-tiles button > span {
     display: block;
     padding: 7px 9px 9px;
 }
@@ -1861,7 +2077,7 @@ button.ls-piece:hover {
     }
 }
 
-@media screen and (min-width: 641px) {
+@media screen and (min-width: 1101px), screen and (min-width: 641px) and (min-aspect-ratio: 5001/6000) {
     .lesson-live .lesson-stage {
         width: min(100%, max(560px, calc((100dvh - var(--lesson-bar) - var(--lesson-reserve)) * 16 / 9)));
     }
@@ -1898,7 +2114,7 @@ button.ls-piece:hover {
     }
 }
 
-@media screen and (min-width: 641px) and (max-aspect-ratio: 4/3) {
+@media screen and (min-width: 1101px) and (max-aspect-ratio: 4/3), screen and (min-width: 641px) and (min-aspect-ratio: 5001/6000) and (max-aspect-ratio: 4/3) {
     .lesson-over {
         position: fixed;
         bottom: calc(var(--lesson-bar) + var(--lesson-reserve));
@@ -1942,6 +2158,10 @@ button.ls-piece:hover {
     .lesson-live .ls-slide {
         --u: 0.48px;
         height: var(--lesson-low);
+    }
+
+    .lesson-live .ls-slide .ls-panel {
+        --u: 0.48px;
     }
 
     .lesson-live .ls-pic {
@@ -2042,6 +2262,10 @@ button.ls-piece:hover {
         bottom: auto;
     }
 
+    .lesson-live .ls-alt {
+        font-size: 16px;
+    }
+
     .lesson-live .ls-tag {
         padding: 2px 9px;
         font-size: 14px;
@@ -2067,7 +2291,7 @@ button.ls-piece:hover {
     }
 }
 
-@media screen and (max-width: 640px) {
+@media screen and (max-width: 640px), screen and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
     .lesson-page {
         scroll-padding-bottom: calc(76px + var(--app-cookie-consent-reserve, 0px) + env(safe-area-inset-bottom));
     }
@@ -2141,14 +2365,36 @@ button.ls-piece:hover {
         padding: 0 12px;
     }
 
+    .lesson-over {
+        position: fixed;
+        inset: 0 0 calc(64px + var(--lesson-reserve) + env(safe-area-inset-bottom));
+    }
+
+    .lesson-live .ls-slide.ls-sizing {
+        align-self: flex-start;
+    }
+}
+
+@media screen and (max-width: 640px) {
     .lesson-full,
     .lesson-bar [data-part="grid"] svg {
         display: none;
     }
+}
 
-    .lesson-over {
-        position: fixed;
-        inset: 0 0 calc(64px + var(--lesson-reserve) + env(safe-area-inset-bottom));
+@media screen and (max-width: 359.98px) {
+    .lesson-bar {
+        gap: 4px;
+        padding-inline: 6px;
+    }
+
+    .lesson-bar .lesson-button {
+        padding: 0 7px;
+    }
+
+    .lesson-bar .lesson-next {
+        min-width: 92px;
+        padding: 0 9px;
     }
 }
 
@@ -2175,6 +2421,10 @@ button.ls-piece:hover {
 }
 
 @media print {
+    .ls-panel {
+        --grow: 1 !important;
+    }
+
     .lesson-page,
     .lesson-page body,
     .lesson-deck {

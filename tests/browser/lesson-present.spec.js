@@ -331,6 +331,34 @@ test('the proof names the sentence of the passage', async ({ page }) => {
     await expect(current(page, '[data-proof]')).toContainText("Kulrang o'rdak ko'lmak yonida to'xtadi.");
 });
 
+test('the proof stays when the size is counted again after a right answer', async ({ page }) => {
+    await open(page, 'words', { hash: '#s=11' });
+    await current(page, '[data-right]').click();
+    await expect(current(page, '[data-proof]')).toBeVisible();
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width: width - 180, height });
+    await page.waitForTimeout(300);
+    await expect(current(page, '[data-proof]')).toBeVisible();
+});
+
+test('equal jumps are drawn in a lesson without a live scene', async ({ page }) => {
+    await open(page, 'sums', { hash: '#s=6' });
+    const jumps = current(page, '[data-jump]');
+    await expect(jumps).toHaveCount(5);
+
+    for (const stands of [1, 4]) {
+        await press(page, 'ArrowRight');
+        await expect(current(page, '[data-jump].ls-jumped')).toHaveCount(stands);
+    }
+
+    while (await current(page, '.ls-later').count() > 0) {
+        await press(page, 'ArrowRight');
+    }
+
+    await expect(current(page, '[data-jump].ls-jumped')).toHaveCount(await jumps.count());
+    await expect(jumps.last()).toHaveCSS('opacity', '1');
+});
+
 test('the clock of a task counts on its own', async ({ page }) => {
     await page.clock.install();
     await open(page, 'sums', { hash: '#s=12' });
@@ -686,8 +714,12 @@ test('a press anywhere in a basket counts, and without a card it says what to do
     await expect(page.locator('[data-part="said"]')).toHaveText('Avval kartani, keyin savatni bosing.');
     await current(page, '.ls-screen-only [data-piece]').filter({ hasText: 'iliq' }).click();
     await expect(hint).not.toHaveClass(/ls-now/);
+    await press(0);
+    await expect(hint).toHaveClass(/ls-bad/);
+    await expect(hint).toHaveText("Mos kelmadi. Yana bir o'ylab ko'ring.");
     await press(1);
     await expect(basket(1).locator('.ls-ok')).toHaveCount(1);
+    await expect(hint).toHaveText('Avval kartani, keyin savatni bosing.');
     expect(await page.locator('button button').count()).toBe(0);
     await page.keyboard.press('ArrowRight');
     await expect(hint).toBeHidden();
@@ -864,7 +896,7 @@ test('everything that is pressed on a small screen is 44 px high', async ({ page
 
 test('a press on a phone brings the baskets and the reason into view', async ({ page }) => {
     const hidden = (selector) => current(page, selector).evaluateAll((nodes) => Math.round(Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)) - document.querySelector('[data-part="bar"]').getBoundingClientRect().top));
-    await open(page, 'words', { size: [360, 520], hash: '#s=8' });
+    await open(page, 'words', { size: [360, 480], hash: '#s=8' });
     expect(await hidden('.ls-screen-only [data-place]')).toBeGreaterThan(0);
     await current(page, '.ls-screen-only [data-piece]').first().evaluate((node) => node.click());
     expect(await hidden('.ls-screen-only .ls-basket')).toBeLessThanOrEqual(0);

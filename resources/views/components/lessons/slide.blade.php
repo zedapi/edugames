@@ -3,7 +3,7 @@
     $document = $lesson->document;
     $kind = $slide['kind'];
     $scene = $slide['scene'] ?? null;
-    $laid = $scene !== null && in_array($kind, ['think', 'explain'], true) && $scene['type'] !== 'jumps';
+    $laid = $scene !== null && in_array($kind, ['think', 'explain'], true) && in_array($scene['type'], ['pile', 'groups'], true);
 @endphp
 <x-lessons.frame :art="$document['art'][$slide['art']]" :kind="$kind" :number="$number" :title="$slide['title']">
     @if ($laid)
@@ -12,7 +12,7 @@
     @if ($kind === 'cover')
         <x-lessons.kinds.cover :document="$document" :slide="$slide" :main="$main" />
     @else
-        <h2 class="ls-strip"><x-lessons.text :value="$slide['title']" /></h2>
+        <h2 class="ls-strip"><span><x-lessons.text :value="$slide['title']" /></span></h2>
         <div class="ls-in">
             <x-dynamic-component :component="'lessons.kinds.'.$kind" :document="$document" :slide="$slide" />
         </div>

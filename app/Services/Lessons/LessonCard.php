@@ -3,6 +3,7 @@
 namespace App\Services\Lessons;
 
 use App\Models\Lesson;
+use App\Support\LessonText;
 use App\Support\PlayCount;
 use Carbon\CarbonInterface;
 
@@ -42,8 +43,8 @@ final readonly class LessonCard
         return new self(
             id: (int) $lesson->getKey(),
             slug: $lesson->slug,
-            title: $lesson->title,
-            summary: $lesson->summary,
+            title: LessonText::grouped($lesson->title),
+            summary: LessonText::grouped($lesson->summary),
             grade: (int) $lesson->grade?->getAttribute('number'),
             subject: $subject,
             subjectName: in_array($subject, self::SUBJECTS, true)

@@ -911,7 +911,7 @@ it('plans every committed official set file without errors', function (string $l
 })->with([
     'en' => ['en', 74],
     'ru' => ['ru', 63],
-    'uz' => ['uz', 79],
+    'uz' => ['uz', 95],
     'de' => ['de', 48],
     'es' => ['es', 48],
 ]);
@@ -937,7 +937,7 @@ it('ships exactly one valid shared cover file per declared cover, 77 in all', fu
     $declared = collect(glob(base_path('database/official-sets/*/*.json')))
         ->map(fn (string $file): ?string => json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR)['cover'] ?? null);
 
-    expect($declared)->toHaveCount(312)
+    expect($declared)->toHaveCount(328)
         ->and($declared->filter())->toHaveCount(186)
         ->and($files)->toHaveCount(77)
         ->and($declared->filter()->unique()->sort()->values()->all())
