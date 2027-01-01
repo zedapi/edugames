@@ -168,6 +168,20 @@ class OrganizationLicenceLedger
     }
 
     /**
+     * @return Collection<int, Payment>
+     */
+    public function paidWithoutRow(OrganizationSubscription $licence): Collection
+    {
+        return Payment::query()
+            ->where('organization_subscription_id', $licence->getKey())
+            ->where('status', PaymentStatus::Paid->value)
+            ->whereDoesntHave('licenceEntries')
+            ->orderBy('id')
+            ->get()
+            ->toBase();
+    }
+
+    /**
      * The one payment of the first period our staff gave. Two of them, or more money than
      * the row costs, is for a person to look at, so none is taken.
      */
