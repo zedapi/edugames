@@ -229,15 +229,16 @@ class GameContentService
         $previousVisibility = (string) $set->visibility;
         $previousOwnerId = (int) $set->owner_id;
         $gameKey = $this->normalizeGameKey($data['game_key'] ?? data_get($set->config, 'game_key'));
-        [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
-        [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
-        $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
-        $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
-
-        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $subjectId, $gradeId, $configPatch, $beforeCommit, $beforeWrite): ContentSet {
+        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite): ContentSet {
             if ($gameKey === self::GAME_GROUPING) {
-                ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->first(['id']);
+                $set->config = ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->firstOrFail(['id', 'config'])->config;
+                $set->syncOriginalAttribute('config');
             }
+
+            [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
+            [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);
+            $configPatch = $this->mergeJeopardyBoardConfig($gameKey, $data, $configPatch);
+            $configPatch = $this->mergeGroupingGround($gameKey, $data, $configPatch);
 
             if ($beforeWrite !== null) {
                 $beforeWrite($set);

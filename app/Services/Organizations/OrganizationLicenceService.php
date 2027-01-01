@@ -32,7 +32,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -411,34 +410,36 @@ class OrganizationLicenceService
     {
         $recovered = 0;
 
-        $after = null;
-        $afterId = 0;
+        foreach ([true, false] as $undated) {
+            $after = null;
+            $afterId = 0;
 
-        while (($batch = $this->unrecordedPage($after, $afterId))->isNotEmpty()) {
-            $last = $batch->last();
+            while (($batch = $this->unrecordedPage($after, $afterId, $undated))->isNotEmpty()) {
+                $last = $batch->last();
 
-            if (! $last instanceof Payment) {
-                break;
-            }
-
-            $after = $last->getAttribute('paid_at');
-            $afterId = (int) $last->getKey();
-            $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
-            $failures = $this->recoveryFailures($ids);
-
-            foreach ($batch as $payment) {
-                $id = (int) $payment->getKey();
-
-                if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
-                    continue;
+                if (! $last instanceof Payment) {
+                    break;
                 }
 
-                try {
-                    $recovered += (int) $this->writeHeldRow($payment);
-                } catch (Throwable $exception) {
-                    report($exception);
-                    $failed++;
-                    $this->noteRecoveryFailure($payment);
+                $after = $last->getAttribute('paid_at');
+                $afterId = (int) $last->getKey();
+                $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
+                $failures = $this->recoveryFailures($ids);
+
+                foreach ($batch as $payment) {
+                    $id = (int) $payment->getKey();
+
+                    if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                        continue;
+                    }
+
+                    try {
+                        $recovered += (int) $this->writeHeldRow($payment);
+                    } catch (Throwable $exception) {
+                        report($exception);
+                        $failed++;
+                        $this->noteRecoveryFailure($payment);
+                    }
                 }
             }
         }
@@ -449,15 +450,23 @@ class OrganizationLicenceService
     /**
      * @return \Illuminate\Database\Eloquent\Collection<int, Payment>
      */
-    private function unrecordedPage(mixed $after, int $afterId): \Illuminate\Database\Eloquent\Collection
+    private function unrecordedPage(mixed $after, int $afterId, bool $undated): \Illuminate\Database\Eloquent\Collection
     {
         return $this->unrecordedPayments()
-            ->when($after !== null, fn (Builder $payments) => $payments
-                ->where(fn (Builder $page) => $page
-                    ->where('payments.paid_at', '>', $after)
-                    ->orWhere(fn (Builder $same) => $same
-                        ->where('payments.paid_at', '=', $after)
-                        ->where('payments.id', '>', $afterId))))
+            ->when(
+                $undated,
+                fn (Builder $payments) => $payments
+                    ->whereNull('payments.paid_at')
+                    ->where('payments.id', '>', $afterId),
+                fn (Builder $payments) => $payments
+                    ->whereNotNull('payments.paid_at')
+                    ->when($after !== null, fn (Builder $dated) => $dated
+                        ->where(fn (Builder $page) => $page
+                            ->where('payments.paid_at', '>', $after)
+                            ->orWhere(fn (Builder $same) => $same
+                                ->where('payments.paid_at', '=', $after)
+                                ->where('payments.id', '>', $afterId))))
+            )
             ->limit(self::RECOVERY_BATCH)
             ->get();
     }
@@ -499,7 +508,7 @@ class OrganizationLicenceService
                 ? null
                 : OrganizationInvoice::query()
                     ->where('organization_subscription_id', $payment->organization_subscription_id)
-                    ->where('number', Str::after((string) $payment->note, OrganizationInvoiceService::PAYMENT_NOTE_PREFIX))
+                    ->where('number', substr((string) $payment->note, strlen(OrganizationInvoiceService::PAYMENT_NOTE_PREFIX)))
                     ->lockForUpdate()
                     ->first();
             $held = Payment::query()->whereKey($payment->getKey())->lockForUpdate()->first();
@@ -1378,9 +1387,12 @@ class OrganizationLicenceService
      *
      * @throws SeatConflictException
      */
-    public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply, bool $separateFromGrant = false): bool
+    /**
+     * @param  list<int>  $reviewedGrantIds  the grants the operator was shown and confirmed
+     */
+    public function decide(OrganizationLicenceEntry $entry, User $admin, bool $apply, bool $separateFromGrant = false, array $reviewedGrantIds = []): bool
     {
-        return DB::transaction(function () use ($entry, $admin, $apply, $separateFromGrant): bool {
+        return DB::transaction(function () use ($entry, $admin, $apply, $separateFromGrant, $reviewedGrantIds): bool {
             $payment = $entry->payment_id === null
                 ? null
                 : Payment::query()->whereKey($entry->payment_id)->lockForUpdate()->first();
@@ -1422,9 +1434,12 @@ class OrganizationLicenceService
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             } else {
-                $besideGrant = $first->kind === OrganizationLicenceEntry::KIND_PERIOD && $this->grantedSince($licence, $payment);
+                $grants = $first->kind === OrganizationLicenceEntry::KIND_PERIOD
+                    ? $this->grantIdsSince($licence, $payment)
+                    : [];
+                $besideGrant = $grants !== [];
 
-                if ($besideGrant && ! $separateFromGrant) {
+                if ($besideGrant && (! $separateFromGrant || $grants !== array_map(intval(...), $reviewedGrantIds))) {
                     throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_grant_overlap')]);
                 }
 
@@ -1441,6 +1456,7 @@ class OrganizationLicenceService
                             'licence_entry_id' => (int) $first->getKey(),
                             'payment_id' => $payment?->displayReference(),
                             'payment_amount_minor' => (int) $payment?->amount_minor,
+                            'grant_entry_ids' => $grants,
                         ],
                     );
                 }
@@ -1495,13 +1511,28 @@ class OrganizationLicenceService
 
     private function grantedSince(OrganizationSubscription $licence, ?Payment $payment): bool
     {
+        return $this->grantIdsSince($licence, $payment) !== [];
+    }
+
+    /**
+     * @return list<int> ascending
+     */
+    public function grantIdsSince(OrganizationSubscription $licence, ?Payment $payment): array
+    {
         $paidAt = $payment?->paid_at;
 
-        return $this->ledger->applied($licence)->contains(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
-            && $given->granted_by_admin_id !== null
-            && $given->payment_id === null
-            && $given->organization_invoice_id === null
-            && ($paidAt === null || $given->applied_at === null || $given->applied_at->greaterThan($paidAt)));
+        $ids = $this->ledger->applied($licence)
+            ->filter(fn (OrganizationLicenceEntry $given): bool => $given->kind === OrganizationLicenceEntry::KIND_PERIOD
+                && $given->granted_by_admin_id !== null
+                && $given->payment_id === null
+                && $given->organization_invoice_id === null
+                && ($paidAt === null || $given->applied_at === null || $given->applied_at->greaterThan($paidAt)))
+            ->map(fn (OrganizationLicenceEntry $given): int => (int) $given->getKey())
+            ->all();
+
+        sort($ids);
+
+        return $ids;
     }
 
     /**

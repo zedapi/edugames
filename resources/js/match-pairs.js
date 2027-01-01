@@ -354,11 +354,11 @@ class MatchPairsGame {
     }
 
     sideKey(entry) {
-        return `${entry?.type ?? 'text'}\u0000${String(entry?.value ?? '').trim()}`;
+        return [entry?.type ?? 'text', String(entry?.value ?? '').trim()];
     }
 
     relationKey(left, right) {
-        return `${this.sideKey(left)}\u0001${this.sideKey(right)}`;
+        return JSON.stringify([this.sideKey(left), this.sideKey(right)]);
     }
 
     remainingRelations() {

@@ -33,6 +33,10 @@ class LicenceReviewsRelationManager extends RelationManager
     #[Locked]
     public ?int $shownPaymentId = null;
 
+    /** @var list<int> */
+    #[Locked]
+    public array $reviewedGrantIds = [];
+
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
         return __('admin.organizations.review_title');
@@ -151,6 +155,18 @@ class LicenceReviewsRelationManager extends RelationManager
             });
     }
 
+    /**
+     * @return list<int>
+     */
+    private function grantsBehind(OrganizationLicenceEntry $record): array
+    {
+        $licence = $record->licence;
+
+        return $licence === null
+            ? []
+            : app(OrganizationLicenceService::class)->grantIdsSince($licence, $record->payment);
+    }
+
     private function oldestUnrecorded(): ?Payment
     {
         return app(OrganizationLicenceService::class)->unrecordedPayments((int) $this->getOwnerRecord()->getKey())->first();
@@ -166,6 +182,13 @@ class LicenceReviewsRelationManager extends RelationManager
         return Action::make($name)
             ->requiresConfirmation()
             ->authorize(fn (): bool => $this->canDecide())
+            ->mountUsing(function (Action $action) use ($apply): void {
+                $record = $action->getRecord();
+
+                $this->reviewedGrantIds = $apply && $record instanceof OrganizationLicenceEntry
+                    ? $this->grantsBehind($record)
+                    : [];
+            })
             ->schema(fn (OrganizationLicenceEntry $record): array => $apply && app(OrganizationLicenceService::class)->overlapsGrant($record)
                 ? [
                     Checkbox::make('separate_from_grant')
@@ -182,7 +205,7 @@ class LicenceReviewsRelationManager extends RelationManager
                 }
 
                 try {
-                    $decided = app(OrganizationLicenceService::class)->decide($record, $admin, $apply, (bool) ($data['separate_from_grant'] ?? false));
+                    $decided = app(OrganizationLicenceService::class)->decide($record, $admin, $apply, (bool) ($data['separate_from_grant'] ?? false), $this->reviewedGrantIds);
                 } catch (ValidationException $exception) {
                     Notification::make()
                         ->danger()

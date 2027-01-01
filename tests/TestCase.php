@@ -7,13 +7,14 @@ use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
     private static int $keySpace = 0;
+
+    private static string $process = '';
 
     public function createApplication(): Application
     {
@@ -30,15 +31,15 @@ abstract class TestCase extends BaseTestCase
         // One shared Redis serves every test of every run and nothing clears it between
         // them: RefreshDatabase resets the rows, so a counter an earlier test left behind
         // is read against a set carrying the same id again. The prefix partitions the key
-        // space per run and per test, the way the database is already partitioned.
-        $token = ParallelTesting::token();
-        $run = $token !== false && $token !== null && (string) $token !== ''
-            ? 't'.$token
-            : 's'.getmypid();
+        // space per process and per test, the way the database is already partitioned. A
+        // parallel worker's ordinal repeats in the next run, so the nonce never uses it.
+        if (self::$process === '') {
+            self::$process = getmypid().'-'.bin2hex(random_bytes(4));
+        }
 
         $app['config']->set(
             'database.redis.options.prefix',
-            (string) $app['config']->get('database.redis.options.prefix').$run.'-'.(++self::$keySpace).'-'
+            (string) $app['config']->get('database.redis.options.prefix').self::$process.'-'.(++self::$keySpace).'-'
         );
 
         return $app;
