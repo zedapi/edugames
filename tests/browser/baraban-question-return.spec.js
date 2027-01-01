@@ -280,6 +280,7 @@ for (const [screen, viewport] of SCREENS) {
 }
 
 const refuseByKeyboard = async (page, server) => {
+    await page.waitForFunction(() => document.querySelector('#questionModal').contains(document.activeElement));
     server.forgetTokens();
     server.picture = 'dog';
     await page.locator('#questionOptions .baraban-option').nth(2).focus();

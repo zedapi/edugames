@@ -255,8 +255,7 @@ test('changes picture and place without a passage under reduced motion, also whe
     await page.evaluate((names) => window.arena.preload(names), NAMES);
     await page.evaluate(() => { window.arena.setLead(6); window.arena.answer('blue'); });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect.poll(async () => (await state()).moment).toBe('blue-pull');
-    expect(await state()).toMatchObject({ lean: 'none', running: 0, place: -129.6 });
+    await expect.poll(state).toEqual({ moment: 'blue-pull', lean: 'none', running: 0, place: -129.6 });
 
     const at = await page.evaluate(() => {
         window.arena.setLead(-6);
