@@ -54,7 +54,7 @@ class OrganizationDashboardController extends Controller
             'seatSummary' => $this->seatSummary($licence),
             'nextTerm' => $licence === null ? null : $this->licences->terms($licence)['next'],
             'renewalAwaitsReview' => $canManage && $this->renewalAwaitsReview($organization, $licence),
-            'orderOpen' => $canManage && $licence === null && $this->openOrders($organization)->exists(),
+            'orderOpen' => $licence === null && Gate::allows('manageBilling', $organization) && $this->openOrders($organization)->exists(),
             'ownOrderOpen' => $licence === null && $this->ownOrderOpen($organization, $member),
             'licenceEndedOn' => $licence === null ? $this->licenceEndedOn($organization) : null,
             'recentAudit' => $canManage

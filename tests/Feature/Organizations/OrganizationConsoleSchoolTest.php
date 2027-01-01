@@ -188,22 +188,22 @@ it('offers to pay only to a person who may pay for the school', function (string
     $licence = OrganizationTestSupport::licence($school, 6, ['current_period_ends_at' => '2027-01-01 09:55:00']);
     $teacher = OrganizationTestSupport::member($school, null, ['seat_status' => 'active'])->user;
 
-    if ($case === 'teacher, order open') {
+    if (str_ends_with($case, 'order open')) {
         consoleOrder($licence);
     }
 
-    if ($case === 'suspended school') {
+    if (str_starts_with($case, 'suspended school')) {
         $school->forceFill(['status' => 'suspended'])->save();
     }
 
-    $html = consolePage($case === 'suspended school' ? $school->owner : $teacher, '', $school);
+    $html = consolePage(str_starts_with($case, 'suspended school') ? $school->owner : $teacher, '', $school);
 
     expect($html)->toContain('Litsenziya 01.01.2027 da tugadi')
         ->not->toContain(__('organization.console.order_open'))
-        ->not->toContain(e(__('organization.console.overview.no_licence_description')))
+        ->not->toContain(__('organization.console.overview.no_licence_description'))
         ->and(Str::between($html, 'data-no-licence>', '</section>'))->not->toContain('<a ')
-        ->and(str_contains($html, e(__('organization.teacher.ask_administrator'))))->toBe($case !== 'suspended school');
-})->with(['teacher', 'teacher, order open', 'suspended school']);
+        ->and(str_contains($html, __('organization.teacher.ask_administrator')))->toBe(str_starts_with($case, 'teacher'));
+})->with(['teacher', 'teacher, order open', 'suspended school', 'suspended school, order open']);
 
 it('leads to the payments only the person who made the unfinished one', function (string $path): void {
     $school = OrganizationTestSupport::organization();
