@@ -398,16 +398,16 @@ it('gives the texts of the scenes to the script in the language of the page', fu
     expect(html_entity_decode(sceneLessonPage(true), ENT_QUOTES))->toContain(json_encode(__('lessons.present.scene.again', locale: 'uz')));
 });
 
-it('lets the lesson gate see what the importer refuses', function (): void {
+it('makes the lesson gate refuse what the importer refuses', function (): void {
     $lesson = SceneLesson::document();
     $last = array_key_last($lesson['slides']);
     $lesson['slides'][$last]['homework'] = [str_repeat('a', 29)];
     $file = tempnam(sys_get_temp_dir(), 'lesson');
     file_put_contents($file, json_encode($lesson, JSON_THROW_ON_ERROR));
-    $run = new Process([PHP_BINARY, base_path('scripts/render-lesson.php'), $file]);
-    $run->mustRun();
+    $run = new Process(['node', base_path('scripts/check-lesson.mjs'), $file], base_path(), ['PHP_BINARY' => PHP_BINARY]);
+    $run->run();
     unlink($file);
 
-    expect(json_decode($run->getOutput(), true, flags: JSON_THROW_ON_ERROR)['problems'])
-        ->toContain("slides.{$last}.homework.0: must be 3 to 28 characters, has 29");
+    expect($run->getExitCode())->toBe(1)
+        ->and($run->getOutput())->toContain("importer: slides.{$last}.homework.0: must be 3 to 28 characters, has 29");
 });

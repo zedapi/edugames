@@ -237,6 +237,10 @@ const measuresOf = (width, height) => {
 };
 
 export async function measureLesson(browser, { full, cut, slides }, sizes = SIZES) {
+    if (!full && !cut) {
+        return [{ slide: 'page', size: '-', state: 'closed', text: 'there is no page to measure' }];
+    }
+
     const problems = [];
 
     await Promise.all([...sizes, NARROWEST].flatMap(([width, height]) => [[full, null], [cut, -1]].filter(([html]) => html).map(async ([html, only]) => {
@@ -327,14 +331,14 @@ async function main(parameters) {
     }
 
     const { chromium } = await import('@playwright/test');
-    const browser = await chromium.launch();
+    let browser = null;
     let refused = 0;
 
     try {
         for (const file of files) {
             const lesson = renderLesson(file);
             const problems = lesson.problems?.map((text) => ({ slide: 'file', size: '-', state: 'importer', text }))
-                ?? [...scriptProblems(JSON.parse(readFileSync(file, 'utf8'))), ...await measureLesson(browser, lesson)];
+                ?? [...scriptProblems(JSON.parse(readFileSync(file, 'utf8'))), ...await measureLesson(browser ??= await chromium.launch(), lesson)];
             refused += problems.length > 0 ? 1 : 0;
             console.log(`${path.basename(file)}: ${lesson.slides.length} slides at ${SIZES.length} sizes, ${problems.length === 0 ? 'fits' : `refused, ${problems.length} problems`}`);
             problems.forEach(({ slide, size, state, text }) => console.log(`  ${slide} ${size} ${state}: ${text}`));
@@ -344,7 +348,7 @@ async function main(parameters) {
             }
         }
     } finally {
-        await browser.close();
+        await browser?.close();
     }
 
     return refused === 0 ? 0 : 1;

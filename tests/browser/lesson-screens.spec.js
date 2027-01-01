@@ -215,6 +215,25 @@ test('nothing scrolls sideways on the smallest phone', async ({ page }) => {
     }
 });
 
+test('the tick of a sorted card leaves its first letter free on a phone', async ({ page }) => {
+    for (const size of [[320, 568], ...PHONES]) {
+        for (const number of [8, 9]) {
+            await open(page, 'words', { size, number });
+            await everyState(page, async () => {});
+            const gaps = await current(page, '.ls-screen-only .ls-piece.ls-ok').evaluateAll((cards) => cards.filter((card) => card.querySelector('svg')).map((card) => {
+                const text = document.createRange();
+                text.selectNodeContents([...card.childNodes].find((node) => node.textContent.trim() !== ''));
+                const [first, tick] = [text.getClientRects()[0], card.querySelector('svg').getBoundingClientRect()];
+                const [x, y, radius] = [tick.left + tick.width / 2, tick.top + tick.height / 2, tick.width / 2];
+
+                return Math.hypot(Math.max(first.left - x, 0), Math.max(first.top - y, 0)) - radius;
+            }));
+            expect(gaps.length, `${size} ${number}`).toBeGreaterThan(2);
+            expect(Math.min(...gaps), `${size} ${number}`).toBeGreaterThan(0);
+        }
+    }
+});
+
 test('text grows into the free room once and not while the slide is open', async ({ page }) => {
     for (const size of [WIDE, TABLET, PHONES[0]]) {
         await open(page, 'sums', { size });

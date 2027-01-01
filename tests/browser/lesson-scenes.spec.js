@@ -142,7 +142,7 @@ const overBar = (locator) => locator.evaluateAll((nodes) => {
     return nodes.map((node) => node.getBoundingClientRect()).filter((box) => box.height > 0).every((box) => box.bottom <= bar + 1);
 });
 
-for (const size of [PHONE, [740, 360]]) {
+for (const size of [[320, 568], [740, 360]]) {
     test(`a card opened by the key stands over the bar, ${size.join(' x ')}`, async ({ page }) => {
         await open(page, EIGHT, { size });
         await expect(current(page, '[data-card]')).toHaveCount(8);

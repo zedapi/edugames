@@ -1792,6 +1792,10 @@ button.ls-piece:hover {
 }
 
 @media screen and (max-width: 359.98px) {
+    .ls-baskets.ls-small .ls-basket .ls-piece {
+        padding-inline: calc(8 * var(--p));
+    }
+
     .ls-slide .ls-mark {
         display: none;
     }
