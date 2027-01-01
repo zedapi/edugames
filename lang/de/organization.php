@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'Die Zahlung ist eingegangen und wird geprüft. Sie müssen nicht noch einmal zahlen.',
+        'order_open' => 'Es gibt eine nicht abgeschlossene Zahlung für die Lizenz. Wenn Sie bezahlt haben, warten Sie einige Minuten und zahlen Sie nicht noch einmal. Wenn Sie nicht bezahlt haben, fahren Sie fort.',
         'nav' => 'Organisation',
         'overview' => [
             'title' => 'Organisation',

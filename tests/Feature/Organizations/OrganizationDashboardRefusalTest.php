@@ -58,3 +58,15 @@ it('brings a refused join code back to its field', function (string $case, strin
     'too many from the address' => ['address', 'WRONG234', "1 daqiqadan keyin qayta urinib ko'ring.", false],
     'too many from the person' => ['person', 'WRONG234', "60 daqiqadan keyin qayta urinib ko'ring.", false],
 ]);
+
+it('names the field of a join code that is too short', function (string $locale, string $words): void {
+    $this->actingAs(User::factory()->create())->from('/'.$locale.'/dashboard')
+        ->post('/'.$locale.'/organizations/join', ['join_code' => 'abc'])
+        ->assertSessionHasErrors(['join_code' => $words]);
+})->with([
+    ['uz', "Qo'shilish kodi kamida 6 ta belgidan iborat bo'lishi kerak."],
+    ['ru', 'Поле Код присоединения должно содержать не менее 6 символов.'],
+    ['en', 'The Join code field must be at least 6 characters.'],
+    ['de', 'Das Feld Beitrittscode muss mindestens 6 Zeichen enthalten.'],
+    ['es', 'El campo Código de acceso debe tener al menos 6 caracteres.'],
+]);

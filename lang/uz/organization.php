@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => "To'lov yetib keldi va tekshirilmoqda. Qayta to'lash shart emas.",
+        'order_open' => "Litsenziya uchun tugallanmagan to'lov bor. To'lagan bo'lsangiz, bir necha daqiqa kuting va qayta to'lamang. To'lamagan bo'lsangiz, davom eting.",
         'nav' => 'Tashkilot',
         'overview' => [
             'title' => 'Tashkilot',

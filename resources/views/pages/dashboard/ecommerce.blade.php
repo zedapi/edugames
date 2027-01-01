@@ -92,9 +92,9 @@
 
                 <div class="dashboard-page-actions">
                     @if ($dashboardOrganizationSeat)
-                        <a href="{{ Localization::path('/dashboard/organization').'?organization='.$dashboardOrganizationSeat['organization'] }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-500 px-5 text-sm font-semibold text-brand-600 transition hover:bg-brand-50 sm:w-auto dark:text-brand-300 dark:hover:bg-brand-500/10">
-                            <x-menu.icon name="users" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('organization.teacher.badge', ['name' => $dashboardOrganizationSeat['name']]) }}
+                        <a href="{{ Localization::path('/dashboard/organization').'?organization='.$dashboardOrganizationSeat['organization'] }}" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-500 px-5 py-2 text-sm font-semibold text-brand-600 transition hover:bg-brand-50 sm:w-auto dark:text-brand-300 dark:hover:bg-brand-500/10">
+                            <x-menu.icon name="users" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span class="min-w-0 break-words">{{ __('organization.teacher.badge', ['name' => $dashboardOrganizationSeat['name']]) }}</span>
                         </a>
 
                         @if ($dashboardOrganizationSeat['can_leave'])

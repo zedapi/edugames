@@ -3,6 +3,8 @@
 use App\Enums\OrganizationRole;
 use App\Enums\OrganizationSubscriptionStatus;
 use App\Http\Requests\Organizations\StoreOrganizationInvitesRequest;
+use App\Mail\Organizations\OrganizationEventMail;
+use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\PaymentIntent;
@@ -10,11 +12,13 @@ use App\Models\User;
 use App\Services\Billing\CheckoutService;
 use App\Services\Organizations\InviteService;
 use App\Services\Organizations\OrganizationLicenceService;
+use App\Services\Organizations\OrganizationNotificationService;
 use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\SeatService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
@@ -84,7 +88,7 @@ it('offers the licence again on every page of a school that has none running', f
         ->toContain('href="/uz/pricing?for=team&organization='.$school->uuid.'"')
         ->not->toContain('name="emails_raw"')
         ->not->toContain("prefillInvite('".$teacher->user->email)
-        ->not->toContain(__('billing.result.school.pending'));
+        ->not->toContain(__('organization.console.order_open'));
 })->with([
     'never bought' => ['never bought', "Litsenziya yo'q"],
     'order ran out' => ['order ran out', "Litsenziya yo'q"],
@@ -93,21 +97,119 @@ it('offers the licence again on every page of a school that has none running', f
     'paid back' => ['paid back', "Litsenziya yo'q"],
 ])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
 
-it('invites nobody to pay twice while an order is open or money is checked', function (string $case, string $path): void {
+it('tells of an unfinished order in every language and keeps the way to buy', function (string $locale, string $paid, string $unpaid, string $path): void {
+    $school = OrganizationTestSupport::organization();
+    consoleOrder(consolePendingLicence($school));
+
+    $html = html_entity_decode((string) $this->actingAs($school->owner)->get('/'.$locale.'/dashboard/organization'.$path.'?organization='.$school->uuid)->assertOk()->getContent(), ENT_QUOTES);
+
+    expect($html)->toContain($paid)
+        ->toContain($unpaid)
+        ->toContain('href="/'.$locale.'/pricing?for=team&organization='.$school->uuid.'"')
+        ->not->toContain(__('billing.result.school.pending', [], $locale))
+        ->not->toContain(__('organization.console.overview.no_licence_description', [], $locale))
+        ->not->toContain('name="emails_raw"');
+})->with([
+    ['uz', "To'lagan bo'lsangiz, bir necha daqiqa kuting va qayta to'lamang.", "To'lamagan bo'lsangiz, davom eting."],
+    ['ru', 'Если вы уже оплатили, подождите несколько минут и не платите ещё раз.', 'Если не оплатили, продолжайте.'],
+    ['en', 'If you have paid, wait a few minutes and do not pay again.', 'If you have not paid, continue.'],
+    ['de', 'Wenn Sie bezahlt haben, warten Sie einige Minuten und zahlen Sie nicht noch einmal.', 'Wenn Sie nicht bezahlt haben, fahren Sie fort.'],
+    ['es', 'Si ya pagó, espere unos minutos y no pague de nuevo.', 'Si no ha pagado, continúe.'],
+])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
+it('invites nobody to pay while money that came is checked', function (string $path): void {
     $school = OrganizationTestSupport::organization();
     $licence = consolePendingLicence($school);
     $order = consoleOrder($licence);
+    consoleOrder($licence);
+    $school->forceFill(['status' => 'suspended'])->save();
+    app(CheckoutService::class)->confirmPaid($order, 'ext-held', []);
+    $school->forceFill(['status' => 'active'])->save();
 
-    if ($case === 'held') {
-        $school->forceFill(['status' => 'suspended'])->save();
-        app(CheckoutService::class)->confirmPaid($order, 'ext-held', []);
-        $school->forceFill(['status' => 'active'])->save();
-    }
-
-    expect(consolePage($school->owner, $path))->toContain(__($case === 'held' ? 'organization.console.renewal_awaiting_review' : 'billing.result.school.pending'))
+    expect(consolePage($school->owner, $path))->toContain(__('organization.console.renewal_awaiting_review'))
+        ->not->toContain(__('organization.console.order_open'))
         ->not->toContain('/uz/pricing?for=team&organization=')
         ->not->toContain('name="emails_raw"');
-})->with(['open', 'held'])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+})->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
+it('loses no money when the first order is paid after the second one', function (bool $expired): void {
+    $school = OrganizationTestSupport::organization();
+    $orders = [consoleOrder(consolePendingLicence($school, 6), 6), consoleOrder(consolePendingLicence($school, 8), 8), consoleOrder(consolePendingLicence($school, 8), 8)];
+
+    config()->set(['edugames.payments.click.service_id' => 'service-1', 'edugames.payments.click.secret_key' => 'click-secret', 'edugames.payments.click.allowed_ips' => []]);
+    $send = function (PaymentIntent $order, int $number, array $extra = []): array {
+        $payload = [
+            'click_trans_id' => $number, 'service_id' => 'service-1', 'click_paydoc_id' => $number + 1, 'merchant_trans_id' => $order->public_id,
+            'amount' => number_format($order->amount_minor / 100, 2, '.', ''), 'action' => $extra === [] ? 0 : 1, 'error' => 0, 'error_note' => 'Success', 'sign_time' => now()->format('Y-m-d H:i:s'), ...$extra,
+        ];
+
+        return $this->postJson('/payments/click/webhook', [...$payload, 'sign_string' => signClickWebhook($payload, 'click-secret', $extra !== [])])->assertOk()->json();
+    };
+    $first = $send($orders[0], 7001);
+    $second = $send($orders[1], 7003);
+    expect([$first['error'], $second['error']])->toBe([0, 0])
+        ->and($send($orders[1], 7003, ['merchant_prepare_id' => $second['merchant_prepare_id']])['error'])->toBe(0);
+
+    if ($expired) {
+        $this->travel(2)->hours();
+        $this->artisan('billing:expire-pending')->assertSuccessful();
+        expect($orders[0]->fresh()->status)->toBe('expired');
+    }
+
+    expect($send($orders[0], 7001, ['merchant_prepare_id' => $first['merchant_prepare_id']])['error'])->toBe(0);
+    $entries = $school->latestLicence()->entries()->where('status', 'applied')->orderBy('starts_at')->get();
+
+    expect($entries->pluck('seats')->all())->toBe([8, 6])
+        ->and($entries->pluck('payment_id')->all())->toBe([$orders[1]->payment->getKey(), $orders[0]->payment->getKey()])
+        ->and($entries[1]->starts_at->equalTo($entries[0]->ends_at))->toBeTrue()
+        ->and($orders[0]->fresh()->status)->toBe('paid')
+        ->and($send($orders[2], 7005)['error'])->toBeLessThan(0);
+})->with(['open' => false, 'run out' => true]);
+
+it('leads from a notice and its letter to the school it is about', function (): void {
+    Mail::fake();
+    [$head, , $second] = consoleTwoSchools();
+    $admin = User::factory()->create();
+    OrganizationTestSupport::member($second, $admin, ['role' => OrganizationRole::Admin->value]);
+    $teacher = User::factory()->create();
+    $notices = app(OrganizationNotificationService::class);
+    $seat = app(SeatService::class)->activate(OrganizationTestSupport::member($second, $teacher));
+
+    foreach ([$head, $admin] as $manager) {
+        $notices->licenceExpiring($manager, $second, 7);
+        $notices->invoicePaid($manager, $second, 'N-1');
+        $notices->joinRequested($manager, $second, $teacher);
+        $notices->invitesWithdrawn($manager, $second, 'new@school.test');
+    }
+
+    $opened = fn (User $person) => Notification::query()->whereHas('recipients', fn ($own) => $own->where('user_id', $person->getKey()))->orderBy('id')->pluck('link')
+        ->map(function (string $link) use ($person, $second): string {
+            $path = Str::after($link, rtrim((string) config('app.url'), '/'));
+            $this->actingAs($person)->get($path)->assertOk();
+
+            if (str_contains($path, '/dashboard/organization')) {
+                $this->actingAs($person)->get($path)->assertViewHas('organization', fn (Organization $school): bool => $school->is($second));
+            }
+
+            return Str::after($path, '/'.$person->preferredLocale());
+        })->all();
+    $named = '?organization='.$second->uuid;
+    $forManagers = ['/dashboard/organization/billing'.$named, '/dashboard/organization/billing'.$named, '/dashboard/organization/members'.$named, '/dashboard/organization/members'.$named];
+
+    expect($opened($head))->toBe($forManagers)
+        ->and($opened($admin))->toBe($forManagers)
+        ->and($opened($teacher))->toBe(['/dashboard/organization'.$named]);
+
+    Mail::assertQueued(OrganizationEventMail::class, fn (OrganizationEventMail $letter): bool => $letter->eventKey === 'licence_expiring'
+        && $letter->target->is($head)
+        && str_ends_with($letter->content()->with['ctaUrl'], '/dashboard/organization/billing'.$named));
+
+    app(SeatService::class)->remove($seat, $head);
+    expect(Str::after((string) Notification::query()->latest('id')->value('link'), '/'.$teacher->preferredLocale()))->toBe('/pricing');
+
+    $invite = app(InviteService::class)->issue($second, ['new@school.test'], OrganizationRole::Teacher, $head)[0];
+    $this->actingAs(User::factory()->create(['email' => 'new@school.test']))->get('/uz/organizations/join/'.$invite['token'])->assertOk();
+});
 
 it('keeps the invitation form while the licence runs', function (): void {
     [$head, $first] = consoleTwoSchools();

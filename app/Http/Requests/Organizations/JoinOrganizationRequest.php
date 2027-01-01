@@ -21,6 +21,14 @@ class JoinOrganizationRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['join_code' => __('organization.teacher.join_code')];
+    }
+
     public function joinCode(): string
     {
         return strtoupper(trim((string) $this->input('join_code')));

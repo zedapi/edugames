@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'El pago ha llegado y se está revisando. No hace falta pagar de nuevo.',
+        'order_open' => 'Hay un pago sin terminar de la licencia. Si ya pagó, espere unos minutos y no pague de nuevo. Si no ha pagado, continúe.',
         'nav' => 'Organización',
         'overview' => [
             'title' => 'Organización',

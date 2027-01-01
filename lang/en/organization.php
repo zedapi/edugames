@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'The payment has arrived and is being checked. You do not need to pay again.',
+        'order_open' => 'There is an unfinished payment for the licence. If you have paid, wait a few minutes and do not pay again. If you have not paid, continue.',
         'nav' => 'Organization',
         'overview' => [
             'title' => 'Organization',
