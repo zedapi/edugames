@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\GameSetFactory;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -164,7 +165,9 @@ it('locks the row before a quick switch or a full quiz save writes it', function
         'visibility' => 'public',
     ]);
 
-    $statements = setSaveStatements(fn () => $act($set, $quiz));
+    $opened = OnlineQuizEdit::opened($quiz, []);
+
+    $statements = setSaveStatements(fn () => $act($set, $quiz, $opened));
 
     expect($statements[0])->toBe("select * from `{$table}` where `{$table}`.`id` = ? limit 1 for update")
         ->and($statements)->toContain("update {$table}");
@@ -173,7 +176,7 @@ it('locks the row before a quick switch or a full quiz save writes it', function
     'title of a set' => ['content_sets', fn (ContentSet $set) => app(GameContentService::class)->changeMeta($set, 'Yangi nom', 'Yangi tavsif')],
     'visibility of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateVisibility($quiz, 'private')],
     'title of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->changeMeta($quiz, 'Yangi nom', null)],
-    'full save of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateSubject($quiz, ['name' => 'Yangi nom'])],
+    'full save of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz, array $opened) => app(OnlineQuizService::class)->updateSubject($quiz, [...$opened, 'name' => 'Yangi nom'])],
 ]);
 
 it('uploads a new cover before it locks the set', function (string $gameKey): void {
@@ -260,8 +263,10 @@ it('uploads a new cover of a quiz before it locks the quiz', function (): void {
         'visibility' => 'private',
     ]);
     $cdn = setSaveCdn();
+    $revision = OnlineQuizEdit::revision($quiz);
 
     $statements = setSaveStatements(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'revision' => $revision,
         'name' => 'Viktorina',
         'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
     ]));
@@ -305,6 +310,7 @@ it('leaves no new cover of a quiz behind and keeps the old one when the save fai
     });
 
     expect(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'revision' => OnlineQuizEdit::revision($quiz),
         'name' => 'Viktorina',
         'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
     ]))->toThrow(RuntimeException::class, 'refused');

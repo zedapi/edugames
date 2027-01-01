@@ -2,16 +2,23 @@
 
 use App\Models\EducationGrade;
 use App\Models\EducationSubject;
+use App\Models\MediaAsset;
+use App\Models\OnlineQuizQuestion;
 use App\Models\OnlineQuizSubject;
 use App\Models\User;
 use App\Services\Games\GameContentService;
+use App\Services\Games\OnlineQuizService;
+use App\Support\MediaAssetUrl;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -371,7 +378,7 @@ it('accepts points that are not a multiple of 50 on create and edit', function (
         ->and($subject->questions()->value('time_limit_sec'))->toBe(7);
 
     $this->actingAs($owner)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), onlineQuizBuilderPayload(['points' => '4990']))
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, onlineQuizBuilderPayload(['points' => '4990'])))
         ->assertSessionHasNoErrors();
 
     expect($subject->questions()->value('points'))->toBe(4990);
@@ -533,3 +540,366 @@ it('renders the online quiz builder when an old scalar field is an array', funct
     'image uuid' => [['questions' => [['temp_image_uuid' => ['x']]]]],
     'legacy image id' => [['questions' => [['temp_image_id' => ['1']]]]],
 ]);
+
+function openedOnlineQuiz(User $owner): OnlineQuizSubject
+{
+    config()->set('games.questions.free_max', GameContentService::PUBLIC_MIN_ITEMS + 1);
+    test()->actingAs($owner)->post('/uz/games/online-quiz/subjects', [
+        ...onlineQuizBuilderPayload(),
+        'visibility' => GameContentService::VISIBILITY_PUBLIC,
+        'questions' => array_map(fn (int $number): array => onlineQuizRow('Savol '.$number), range(1, GameContentService::PUBLIC_MIN_ITEMS)),
+    ])->assertSessionHasNoErrors();
+
+    $quiz = OnlineQuizSubject::query()->where('user_id', $owner->getKey())->latest('id')->firstOrFail();
+    expect($quiz->visibility)->toBe('public');
+
+    return $quiz;
+}
+
+function onlineQuizRow(string $text): array
+{
+    return ['question_text' => $text, 'option_a' => 'A', 'option_b' => 'B', 'correct_option' => 0, 'time_limit_sec' => 20, 'points' => 1000];
+}
+
+function onlineQuizUrl(OnlineQuizSubject $quiz, string $path = ''): string
+{
+    return '/uz/games/online-quiz/subjects/'.$quiz->getKey().$path;
+}
+
+function onlineQuizTab(OnlineQuizSubject $quiz, array $values = []): array
+{
+    return [
+        ...onlineQuizBuilderPayload(),
+        'visibility' => $quiz->visibility,
+        'questions' => $quiz->questions()->orderBy('sort_order')->get()->map(fn (OnlineQuizQuestion $question): array => [
+            'question_id' => $question->getKey(),
+            ...$question->only(['question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'time_limit_sec', 'points']),
+        ])->all(),
+        ...$values,
+    ];
+}
+
+function onlineQuizPageRevision(string $html): string
+{
+    return Str::betweenFirst($html, '<input type="hidden" name="revision" value="', '"');
+}
+
+function storedOnlineQuiz(OnlineQuizSubject $quiz): array
+{
+    return [$quiz->fresh()->getAttributes(), $quiz->questions()->orderBy('id')->get()->map->getAttributes()->all()];
+}
+
+it('refuses a save of a quiz changed after its page was opened and keeps what was typed', function (string $page, Closure $change): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $html = $this->get(onlineQuizUrl($quiz, $page))->assertOk()->getContent();
+    $typed = onlineQuizTab($quiz, ['revision' => onlineQuizPageRevision($html), 'name' => 'Birinchi oynada yozilgan nom']);
+
+    $change($this, $quiz)->assertSessionHasNoErrors();
+    $stored = storedOnlineQuiz($quiz);
+
+    $this->from(onlineQuizUrl($quiz, $page))
+        ->put(onlineQuizUrl($quiz), $typed)
+        ->assertRedirect(onlineQuizUrl($quiz, $page))
+        ->assertSessionHasErrors(['revision' => __('online-quiz.manage.changed_title')]);
+
+    expect(storedOnlineQuiz($quiz))->toBe($stored);
+
+    $html = $this->get(onlineQuizUrl($quiz, $page))->assertOk()->getContent();
+    $notice = Str::betweenFirst($html, 'data-builder-summary', '</a>');
+
+    expect($html)->toContain('name: '.Js::from('Birinchi oynada yozilgan nom')->toHtml())
+        ->and($html)->not->toContain(e(__('games.builder.server_errors_title')))
+        ->and(onlineQuizPageRevision($html))->toBe(OnlineQuizEdit::revision($quiz))
+        ->and($notice)->toContain('role="alert"')
+        ->and($notice)->toContain('href="http://localhost'.onlineQuizUrl($quiz, '/edit').'" target="_blank"');
+
+    foreach ([__('online-quiz.manage.changed_title'), __('online-quiz.manage.changed_kept'), __('online-quiz.manage.changed_replace', ['button' => __('games.update_set')]), __('online-quiz.manage.changed_open')] as $line) {
+        expect($notice)->toContain(e($line));
+    }
+
+    $this->put(onlineQuizUrl($quiz), [...$typed, 'revision' => onlineQuizPageRevision($html)])->assertSessionHasNoErrors();
+
+    expect($quiz->fresh()->only(['name', 'visibility']))->toBe(['name' => 'Birinchi oynada yozilgan nom', 'visibility' => 'public'])
+        ->and($quiz->questions()->orderBy('sort_order')->pluck('question_text')->all())->toBe(array_column($typed['questions'], 'question_text'));
+})->with(['edit page' => '/edit', 'questions page' => ''])->with([
+    'made private' => [fn ($test, OnlineQuizSubject $quiz) => $test->patch(onlineQuizUrl($quiz, '/visibility'), ['visibility' => 'private'])],
+    'renamed' => [fn ($test, OnlineQuizSubject $quiz) => $test->patch(onlineQuizUrl($quiz, '/meta'), ['title' => 'Boshqa nom', 'description' => ''])],
+    'described' => [fn ($test, OnlineQuizSubject $quiz) => $test->patch(onlineQuizUrl($quiz, '/meta'), ['title' => $quiz->name, 'description' => 'Boshqa tavsif'])],
+    'question edited' => [fn ($test, OnlineQuizSubject $quiz) => $test->post(onlineQuizUrl($quiz, '/questions'), [...onlineQuizRow('Savol 1'), 'correct_option' => 1, 'question_id' => $quiz->questions()->min('id')])],
+    'question added' => [fn ($test, OnlineQuizSubject $quiz) => $test->post(onlineQuizUrl($quiz, '/questions'), onlineQuizRow('Yangi savol'))],
+    'question deleted' => [fn ($test, OnlineQuizSubject $quiz) => $test->delete(onlineQuizUrl($quiz, '/questions/'.$quiz->questions()->max('id')))],
+    'saved in full' => [fn ($test, OnlineQuizSubject $quiz) => $test->put(onlineQuizUrl($quiz), OnlineQuizEdit::opened($quiz, onlineQuizTab($quiz, ['language' => 'ru'])))],
+]);
+
+it('saves from a fresh page and leaves its fingerprint alone when nothing was changed', function (): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
+    $opened = onlineQuizPageRevision($html);
+    expect($html)->toContain('<input type="hidden" name="revision" value="'.$opened.'" autocomplete="off">');
+
+    $this->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['revision' => $opened]))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('success');
+
+    expect($opened)->toMatch('/^[a-f0-9]{64}$/')
+        ->and(onlineQuizPageRevision($this->get(onlineQuizUrl($quiz))->assertOk()->getContent()))->toBe($opened)
+        ->and(OnlineQuizEdit::revision($quiz))->toBe($opened);
+});
+
+it('refuses a save without a usable fingerprint and offers a fresh one', function (array $sent): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $stored = storedOnlineQuiz($quiz);
+
+    $this->from(onlineQuizUrl($quiz, '/edit'))
+        ->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['name' => 'Yangi nom', ...$sent]))
+        ->assertRedirect(onlineQuizUrl($quiz, '/edit'))
+        ->assertSessionHasErrors('revision');
+
+    $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
+
+    expect(storedOnlineQuiz($quiz))->toBe($stored)
+        ->and($html)->toContain(e(__('online-quiz.manage.changed_title')))
+        ->and(onlineQuizPageRevision($html))->toBe(OnlineQuizEdit::revision($quiz));
+
+    $this->putJson(onlineQuizUrl($quiz), onlineQuizTab($quiz, $sent))->assertUnprocessable()->assertJsonValidationErrorFor('revision');
+})->with([
+    'absent' => [[]],
+    'empty' => [['revision' => '']],
+    'another' => [['revision' => str_repeat('a', 64)]],
+    'a list' => [['revision' => ['x', ['y']]]],
+    'oversized' => [['revision' => str_repeat('a', 200000)]],
+]);
+
+it('keeps the fingerprint the page was opened with after another refusal', function (Closure $sent, bool $keeps): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $opened = OnlineQuizEdit::revision($quiz);
+    $this->from(onlineQuizUrl($quiz, '/edit'))
+        ->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, [...$sent($opened), 'name' => '']))
+        ->assertSessionHasErrors('name')
+        ->assertSessionDoesntHaveErrors('revision');
+
+    $this->app->make(OnlineQuizService::class)->updateVisibility($quiz->fresh(), 'private');
+    $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
+
+    expect($html)->toContain(e(__('games.builder.server_errors_title')))
+        ->and(onlineQuizPageRevision($html))->toBe($keeps ? $opened : '');
+
+    $this->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['revision' => onlineQuizPageRevision($html), 'visibility' => 'public']))
+        ->assertSessionHasErrors('revision');
+
+    expect($quiz->fresh()->visibility)->toBe('private');
+})->with([
+    'sent' => [fn (string $opened): array => ['revision' => $opened], true],
+    'absent' => [fn (string $opened): array => [], false],
+    'a list' => [fn (string $opened): array => ['revision' => ['x']], false],
+]);
+
+it('leaves no row and no file of the cover a refused save brought', function (): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $uploaded = [];
+    MediaAsset::created(function (MediaAsset $asset) use (&$uploaded): void {
+        $uploaded[] = Storage::disk('local')->exists($asset->path);
+    });
+
+    $this->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)]))
+        ->assertSessionHasErrors('revision');
+
+    expect($uploaded)->toBe([true])
+        ->and(MediaAsset::withTrashed()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles('games/online-quiz/covers'))->toBe([]);
+});
+
+function onlineQuizMedia(User $owner, string $kind): MediaAsset
+{
+    $path = 'games/online-quiz/'.Str::random(12).'.webp';
+    Storage::disk('local')->put($path, 'abc');
+
+    return MediaAsset::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'user_id' => $owner->getKey(),
+        'disk' => 'local',
+        'path' => $path,
+        'original_name' => basename($path),
+        'mime_type' => 'image/webp',
+        'size_bytes' => 3,
+        'kind' => $kind,
+    ]);
+}
+
+function onlineQuizPictureReplaced(array $tab, User $owner): array
+{
+    $picture = onlineQuizMedia($owner, GameContentService::TEMP_QUESTION_IMAGE_KIND);
+
+    return array_replace_recursive($tab, ['questions' => [[
+        'temp_image_uuid' => $picture->uuid,
+        'image_preview_url' => MediaAssetUrl::image($picture, 'uz'),
+        'image_name' => $picture->original_name,
+    ]]]);
+}
+
+function picturedOnlineQuiz(User $owner): OnlineQuizSubject
+{
+    $quiz = openedOnlineQuiz($owner);
+    $quiz->forceFill(['cover_media_id' => onlineQuizMedia($owner, GameContentService::COVER_IMAGE_KIND)->getKey()])->save();
+    $quiz->questions()->orderBy('sort_order')->take(2)->get()->each(
+        fn (OnlineQuizQuestion $question) => $question->forceFill(['image_media_id' => onlineQuizMedia($owner, 'online-quiz-question-image')->getKey()])->save(),
+    );
+
+    return $quiz;
+}
+
+function onlineQuizPageValue(string $html, string $key): mixed
+{
+    if (preg_match('/^\s*'.$key.': (?:JSON\.parse\(\'(.*)\'\)|\'(.*)\'),$/m', $html, $match) !== 1) {
+        return null;
+    }
+
+    $text = json_decode('"'.($match[2] ?? $match[1]).'"', false, 512, JSON_THROW_ON_ERROR);
+
+    return isset($match[2]) ? $text : json_decode($text, true, 512, JSON_THROW_ON_ERROR);
+}
+
+function onlineQuizPageTab(OnlineQuizSubject $quiz, string $html): array
+{
+    return onlineQuizTab($quiz, [
+        'name' => onlineQuizPageValue($html, 'name'),
+        'revision' => onlineQuizPageRevision($html),
+        'existing_cover_media_uuid' => onlineQuizPageValue($html, 'existingCoverMediaId'),
+        'questions' => array_map(fn (array $question): array => [
+            ...$question,
+            'image_preview_url' => $question['imagePreviewUrl'],
+            'image_name' => $question['imageName'],
+        ], onlineQuizPageValue($html, 'questions')),
+    ]);
+}
+
+function onlineQuizPictures(OnlineQuizSubject $quiz): array
+{
+    return $quiz->questions()->with('imageMedia')->orderBy('sort_order')->get()
+        ->map(fn (OnlineQuizQuestion $question): string => (string) $question->imageMedia?->uuid)->all();
+}
+
+it('gets a page out whose pictures another save took away', function (Closure $change, bool $repeated, array $typed): void {
+    $owner = User::factory()->create();
+    $quiz = picturedOnlineQuiz($owner);
+    $edit = onlineQuizUrl($quiz, '/edit');
+    $opened = onlineQuizPageTab($quiz, $this->get($edit)->assertOk()->getContent());
+    $before = MediaAsset::query()->count();
+    $other = $change($opened, $owner);
+    $stale = [...($repeated ? $other : $opened), ...$typed];
+
+    $this->from($edit)->put(onlineQuizUrl($quiz), $other)->assertSessionHasNoErrors();
+    $stored = storedOnlineQuiz($quiz);
+    $pictures = onlineQuizPictures($quiz);
+    $cover = (string) $quiz->fresh()->coverMedia?->uuid;
+    expect(MediaAsset::withTrashed()->count())->toBeLessThanOrEqual($before);
+
+    if ($typed['name'] === '') {
+        $this->put(onlineQuizUrl($quiz), $stale)->assertRedirect($edit);
+        expect(array_keys(session('errors')->getMessages()))->toBe(['name']);
+        $stale = [...onlineQuizPageTab($quiz, $this->get($edit)->assertOk()->getContent()), 'name' => 'Birinchi oynada yozilgan nom'];
+    }
+
+    $this->put(onlineQuizUrl($quiz), $stale)->assertRedirect($edit);
+
+    expect(array_keys(session('errors')->getMessages()))->toBe(['revision'])
+        ->and(storedOnlineQuiz($quiz))->toBe($stored);
+
+    $page = onlineQuizPageTab($quiz, $this->get($edit)->assertOk()->getContent());
+    $shown = array_map(fn (array $question): string => $question['temp_image_uuid'] ?: $question['existing_media_uuid'], $page['questions']);
+
+    expect($page['name'])->toBe('Birinchi oynada yozilgan nom')
+        ->and($page['existing_cover_media_uuid'])->toBe($cover)
+        ->and(array_column($page['questions'], 'question_text'))->toBe(array_column($opened['questions'], 'question_text'))
+        ->and($shown)->toBe(count($pictures) === count($shown) ? $pictures : ['', ...$pictures]);
+
+    foreach ($page['questions'] as $index => $question) {
+        $picture = MediaAsset::query()->firstWhere('uuid', $shown[$index]);
+
+        expect($question['imagePreviewUrl'])->toBe((string) MediaAssetUrl::image($picture, 'uz'))
+            ->and($question['imageName'])->toBe((string) $picture?->original_name)
+            ->and(array_filter([$question['existing_media_uuid'], $question['temp_image_uuid']], fn (string $uuid): bool => $uuid !== '' && MediaAsset::query()->where('uuid', $uuid)->doesntExist()))->toBe([]);
+    }
+
+    $this->put(onlineQuizUrl($quiz), $page)->assertSessionHasNoErrors();
+
+    expect(onlineQuizPictures($quiz))->toBe($shown)
+        ->and((string) $quiz->fresh()->coverMedia?->uuid)->toBe($cover)
+        ->and($quiz->fresh()->name)->toBe('Birinchi oynada yozilgan nom');
+
+    foreach (array_filter([...$shown, $cover]) as $uuid) {
+        $asset = MediaAsset::query()->where('uuid', $uuid)->firstOrFail();
+
+        expect(Storage::disk('local')->exists($asset->path))->toBeTrue();
+    }
+})->with([
+    'picture replaced' => [onlineQuizPictureReplaced(...), false],
+    'picture removed' => [fn (array $tab, User $owner): array => array_replace_recursive($tab, ['questions' => [['remove_image' => 1]]]), false],
+    'question with a picture deleted' => [fn (array $tab, User $owner): array => [...$tab, 'questions' => array_slice($tab['questions'], 1)], false],
+    'cover replaced' => [fn (array $tab, User $owner): array => [...$tab, 'existing_cover_media_uuid' => '', 'cover_media_uuid' => onlineQuizMedia($owner, GameContentService::TEMP_COVER_IMAGE_KIND)->uuid], false],
+    'cover removed' => [fn (array $tab, User $owner): array => [...$tab, 'existing_cover_media_uuid' => '', 'remove_cover_image' => 1], false],
+    'picture replaced by this very page before Back' => [onlineQuizPictureReplaced(...), true],
+])->with([
+    'complete' => [['name' => 'Birinchi oynada yozilgan nom']],
+    'without a name' => [['name' => '']],
+]);
+
+it('keeps the stored pictures when a save names a picture or a cover that no longer exists', function (string $suffix, string|int $gone): void {
+    $owner = User::factory()->create();
+    $quiz = picturedOnlineQuiz($owner);
+    $pictures = onlineQuizPictures($quiz);
+    $cover = $quiz->cover_media_id;
+    $tab = OnlineQuizEdit::opened($quiz, onlineQuizTab($quiz, ['existing_cover_media_'.$suffix => $gone]));
+    $tab['questions'][0]['existing_media_'.$suffix] = $gone;
+
+    $this->put(onlineQuizUrl($quiz), $tab)->assertSessionHasNoErrors();
+
+    expect(onlineQuizPictures($quiz))->toBe($pictures)
+        ->and($quiz->fresh()->cover_media_id)->toBe($cover)
+        ->and(MediaAsset::query()->count())->toBe(3);
+})->with([
+    'uuid' => ['uuid', '11111111-1111-4111-8111-111111111111'],
+    'legacy id' => ['id', 999999],
+]);
+
+it('still refuses a new picture or cover that is gone and never borrows the picture of another person', function (): void {
+    $owner = User::factory()->create();
+    $quiz = picturedOnlineQuiz($owner);
+    $gone = (string) Str::uuid();
+    $tab = OnlineQuizEdit::opened($quiz, onlineQuizTab($quiz));
+
+    $this->put(onlineQuizUrl($quiz), array_replace_recursive($tab, ['cover_media_uuid' => $gone, 'questions' => [['temp_image_uuid' => $gone]]]))
+        ->assertSessionHasErrors(['cover_media_uuid', 'questions.0.temp_image_uuid']);
+
+    $foreign = onlineQuizMedia(User::factory()->create(), 'online-quiz-question-image');
+    $this->put(onlineQuizUrl($quiz), array_replace_recursive($tab, ['questions' => [['existing_media_uuid' => $foreign->uuid]]]))
+        ->assertSessionHasNoErrors();
+
+    expect(onlineQuizPictures($quiz)[0])->toBe('')
+        ->and($foreign->fresh())->not->toBeNull();
+});
+
+it('keeps a living picture a returned row names by its legacy id', function (): void {
+    $owner = User::factory()->create();
+    $quiz = openedOnlineQuiz($owner);
+    $picture = onlineQuizMedia($owner, 'online-quiz-question-image');
+
+    $html = $this->withSession(['_old_input' => ['name' => 'Kimyo', 'questions' => [[...onlineQuizRow('Savol'), 'existing_media_id' => (string) $picture->getKey()]]]])
+        ->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
+
+    expect(onlineQuizPageValue($html, 'questions')[0])->toMatchArray([
+        'existing_media_uuid' => (string) $picture->getKey(),
+        'imagePreviewUrl' => MediaAssetUrl::image($picture, 'uz'),
+    ]);
+});
+
+it('asks for no fingerprint when a quiz is created', function (): void {
+    $html = $this->actingAs(User::factory()->create())->get('/uz/games/online-quiz/create')->assertOk()->getContent();
+
+    expect($html)->not->toContain('name="revision"');
+});

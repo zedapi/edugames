@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -135,9 +136,9 @@ it('refuses a claimed cover the CDN will never serve, on update', function (): v
     $asset = oqcBlockedAsset($owner, GameContentService::TEMP_COVER_IMAGE_KIND);
 
     $this->actingAs($owner)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), oqcSubjectPayload([
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, oqcSubjectPayload([
             'cover_media_uuid' => (string) $asset->uuid,
-        ]))
+        ])))
         ->assertSessionHasErrors('cover_image');
 
     expect((int) $subject->fresh()->cover_media_id)->toBe(0);
@@ -149,9 +150,9 @@ it('refuses an existing cover the CDN will never serve', function (): void {
     $asset = oqcBlockedAsset($owner, GameContentService::COVER_IMAGE_KIND);
 
     $this->actingAs($owner)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), oqcSubjectPayload([
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, oqcSubjectPayload([
             'existing_cover_media_uuid' => (string) $asset->uuid,
-        ]))
+        ])))
         ->assertSessionHasErrors('cover_image');
 
     expect((int) $subject->fresh()->cover_media_id)->toBe(0);
@@ -164,9 +165,9 @@ it('names the field instead of answering 500 when the CDN refuses a cover upload
     $subject = oqcSubject($owner);
 
     $this->actingAs($owner)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), oqcSubjectPayload([
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, oqcSubjectPayload([
             'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
-        ]))
+        ])))
         ->assertStatus(302)
         ->assertSessionHasErrors('cover_image');
 
@@ -179,9 +180,9 @@ it('still saves a subject whose cover was blocked after it was stored', function
     $subject = oqcSubject($owner, $blocked);
 
     $this->actingAs($owner)
-        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), oqcSubjectPayload([
+        ->put('/uz/games/online-quiz/subjects/'.$subject->getKey(), OnlineQuizEdit::opened($subject, oqcSubjectPayload([
             'name' => 'Renamed while the cover is blocked',
-        ]))
+        ])))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

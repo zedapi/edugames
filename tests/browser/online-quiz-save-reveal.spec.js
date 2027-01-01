@@ -87,6 +87,12 @@ function gradeServerBlock() {
     return `${open}${serverLine('grade_ids')}</div>`;
 }
 
+const CHANGED_NOTICE = () => readFileSync(path.resolve(HERE, '../../resources/views/pages/games/partials/online-quiz-changed-notice.blade.php'), 'utf8')
+    .replace(/<x-menu\.icon[^>]*\/>/g, '')
+    .replace(/href="\{\{[^"]*\}\}"/, 'href="/edit"')
+    .replace(/\{\{[^}]*changed_open[^}]*\}\}/, 'Open the saved version')
+    .replace(/\{\{[^}]*\}\}/g, 'text');
+
 const question = (text, overrides = {}) => ({ question_text: text, option_a: 'A', option_b: 'B', correct_option: 0, time_limit_sec: 20, points: 1000, ...overrides });
 
 const configWith = (initial = {}, extra = {}) => ({
@@ -141,6 +147,7 @@ ${ANCHOR_CSS}
 <header class="app-header">header</header>
 <div x-data="onlineQuizSubjectForm(window.__config)">
     ${formOpeningTag()}
+        ${config.serverErrors.revision ? filler + CHANGED_NOTICE() : ''}
         ${NAME_ANCHOR()}
             <label for="onlineQuizSubjectName" data-builder-label>Nomi</label>
             ${NAME_INPUT()}
@@ -236,6 +243,10 @@ async function openHarness(page, config = configWith()) {
 
         if (pathname === '/alpine.js') {
             return route.fulfill({ contentType: 'text/javascript', path: ALPINE_SCRIPT });
+        }
+
+        if (pathname === '/edit') {
+            return route.fulfill({ contentType: 'text/html', body: '<h1>editor</h1>' });
         }
 
         if (pathname === '/save') {
@@ -455,6 +466,26 @@ test('a server error after a redirect back is revealed at its field with one toa
     expect(await visibleToasts(page)).toEqual(['Server refused these points.']);
 
     await points.fill('900');
+    await page.locator('#save').click();
+    await expect.poll(() => posts.length).toBe(1);
+});
+
+test('a save refused because the quiz changed meanwhile brings its notice into view, opens the saved version and saves on the next click', async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    const { posts } = await openHarness(page, configWith({ subject_id: '7' }, { serverErrors: { revision: ['Changed.'] } }));
+    const notice = page.locator('[data-builder-summary]');
+
+    await expect(notice).toBeFocused();
+    await expectInsideVisibleArea(page, notice);
+    expect(await visibleToasts(page)).toEqual([]);
+
+    const [editor] = await Promise.all([
+        context.waitForEvent('page'),
+        notice.getByRole('link', { name: 'Open the saved version' }).click(),
+    ]);
+    await expect(editor.getByRole('heading', { name: 'editor' })).toBeVisible();
+    expect(new URL(editor.url()).pathname).toBe('/edit');
+
     await page.locator('#save').click();
     await expect.poll(() => posts.length).toBe(1);
 });

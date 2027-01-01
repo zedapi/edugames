@@ -13544,6 +13544,14 @@ window.onlineQuizSubjectForm = (config = {}) => ({
         };
     },
     initServerErrors(messages) {
+        if (messages?.revision) {
+            this.$nextTick(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const { entries, unmapped } = serverErrorEntries(messages, (key) => this.serverErrorTarget(key));
 
         this.serverErrors = entries;

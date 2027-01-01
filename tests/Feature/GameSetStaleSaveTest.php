@@ -8,12 +8,16 @@ use App\Services\Games\GameContentService;
 use App\Services\Games\GameHubCacheService;
 use App\Services\Games\OnlineQuizService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\OnlineQuizEdit;
 
 uses(RefreshDatabase::class);
 
@@ -254,7 +258,7 @@ it('writes every chosen value of an online quiz over a save that came after it w
         'visibility' => 'public',
     ])->save();
 
-    $saved = app(OnlineQuizService::class)->updateSubject($loaded, staleQuizPayload());
+    $saved = app(OnlineQuizService::class)->updateSubject($loaded, OnlineQuizEdit::opened($loaded, staleQuizPayload()));
 
     expect($loaded->fresh()->only(array_keys($chosen)))->toBe($chosen)
         ->and($saved->only(array_keys($chosen)))->toBe($chosen)
@@ -267,10 +271,10 @@ it('keeps the theme of an online quiz another save chose when this one names non
     $loaded = staleQuiz($this->owner);
     $quizzes = app(OnlineQuizService::class);
     $theme = ['preset' => 'ocean'];
-    $quizzes->updateSubject($loaded->fresh(), staleQuizPayload(['theme' => $theme]));
+    $quizzes->updateSubject($loaded->fresh(), OnlineQuizEdit::opened($loaded, staleQuizPayload(['theme' => $theme])));
     $stored = data_get($loaded->fresh()->config, 'theme');
 
-    $quizzes->updateSubject($loaded, staleQuizPayload());
+    $quizzes->updateSubject($loaded, OnlineQuizEdit::opened($loaded, staleQuizPayload()));
 
     expect($stored)->not->toBe($quizzes->normalizeThemeConfig([]))
         ->and(data_get($loaded->fresh()->config, 'theme'))->toBe($stored);
@@ -290,8 +294,84 @@ it('never brings back a cover of an online quiz another save removed', function 
     $loaded = staleQuiz($this->owner, ['cover_media_id' => $cover->getKey()])->fresh('coverMedia');
     $loaded->fresh()->forceFill(['cover_media_id' => null])->save();
 
-    app(OnlineQuizService::class)->updateSubject($loaded, staleQuizPayload());
+    app(OnlineQuizService::class)->updateSubject($loaded, OnlineQuizEdit::opened($loaded, staleQuizPayload()));
 
     expect($loaded->fresh()->cover_media_id)->toBeNull()
         ->and($loaded->coverMedia)->toBeNull();
+});
+
+it('reads the questions of an online quiz only after its row is locked', function (): void {
+    $quiz = staleQuiz($this->owner);
+    $payload = OnlineQuizEdit::opened($quiz, staleQuizPayload());
+    $outermost = DB::transactionLevel();
+    $reads = [];
+    DB::listen(function (QueryExecuted $query) use (&$reads, $outermost): void {
+        if (DB::transactionLevel() > $outermost && str_starts_with($query->sql, 'select')) {
+            $reads[] = Str::match('/from "(\w+)"/', $query->sql);
+        }
+    });
+
+    app(OnlineQuizService::class)->updateSubject($quiz, $payload);
+
+    expect(array_slice($reads, 0, 2))->toBe(['online_quiz_subjects', 'online_quiz_questions']);
+});
+
+it('gives an online quiz one fingerprint however it was loaded', function (): void {
+    $quiz = staleQuiz($this->owner, ['grade_id' => null, 'config' => null]);
+    $quizzes = app(OnlineQuizService::class);
+    $quizzes->saveQuestion($quiz, [...staleQuizPayload()['questions'][0], 'option_c' => null]);
+    $quizzes->saveQuestion($quiz, staleQuizPayload()['questions'][1]);
+    $texts = $quiz->fresh();
+    $texts->setRawAttributes(array_map(fn (mixed $value): mixed => is_int($value) ? (string) $value : $value, $texts->getAttributes()), true);
+    $questions = $texts->questions()->orderByDesc('id')->get()->each(
+        fn ($question) => $question->setRawAttributes(array_map(fn (mixed $value): mixed => is_int($value) ? (string) $value : $value, $question->getAttributes()), true),
+    );
+    $opened = OnlineQuizEdit::revision($quiz);
+
+    expect($opened)->toMatch('/^[a-f0-9]{64}$/')
+        ->and($quizzes->revision($texts, $questions))->toBe($opened);
+
+    $quizzes->updateSubject($quiz, ['revision' => $opened, ...staleQuizPayload([
+        'questions' => $quiz->fresh()->questions->map->only(['question_text', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_option', 'time_limit_sec', 'points'])->all(),
+    ])]);
+
+    expect($quiz->fresh()->config)->not->toBeNull()
+        ->and(OnlineQuizEdit::revision($quiz))->toBe($opened);
+});
+
+it('sees every edited value of an online quiz in its fingerprint', function (string $table, array $values): void {
+    $quiz = staleQuiz($this->owner);
+    $question = app(OnlineQuizService::class)->saveQuestion($quiz, [...staleQuizPayload()['questions'][0], 'option_c' => 'C', 'option_d' => 'D']);
+    $opened = OnlineQuizEdit::revision($quiz);
+    Schema::disableForeignKeyConstraints();
+
+    DB::table($table)->where('id', $table === 'online_quiz_subjects' ? $quiz->getKey() : $question->getKey())->update($values);
+
+    expect(OnlineQuizEdit::revision($quiz))->not->toBe($opened);
+})->with([
+    'grade' => ['online_quiz_subjects', ['grade_id' => 7]],
+    'grades' => ['online_quiz_subjects', ['config' => '{"grade_ids":[7,8]}']],
+    'subject' => ['online_quiz_subjects', ['subject_id' => 7]],
+    'other subject' => ['online_quiz_subjects', ['config' => '{"subject_selection":"other"}']],
+    'cover' => ['online_quiz_subjects', ['cover_media_id' => 7]],
+    'language' => ['online_quiz_subjects', ['language' => 'ru']],
+    'theme' => ['online_quiz_subjects', ['config' => '{"theme":{"preset":"ocean"}}']],
+    'another setting' => ['online_quiz_subjects', ['config' => '{"another":1}']],
+    'question' => ['online_quiz_questions', ['question_text' => 'X']],
+    'option a' => ['online_quiz_questions', ['option_a' => 'X']],
+    'option b' => ['online_quiz_questions', ['option_b' => 'X']],
+    'option c' => ['online_quiz_questions', ['option_c' => 'X']],
+    'option d' => ['online_quiz_questions', ['option_d' => 'X']],
+    'time' => ['online_quiz_questions', ['time_limit_sec' => 31]],
+    'points' => ['online_quiz_questions', ['points' => 101]],
+    'picture' => ['online_quiz_questions', ['image_media_id' => 7]],
+]);
+
+it('leaves the fingerprint of an online quiz alone when nothing edited changed', function (): void {
+    $quiz = staleQuiz($this->owner);
+    $opened = OnlineQuizEdit::revision($quiz);
+
+    DB::table('online_quiz_subjects')->where('id', $quiz->getKey())->update(['updated_at' => now()->addHour(), 'slug' => 'boshqa', 'is_active' => false]);
+
+    expect(OnlineQuizEdit::revision($quiz))->toBe($opened);
 });
