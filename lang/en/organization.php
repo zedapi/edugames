@@ -345,6 +345,7 @@ return [
         'reserved_description' => 'It activates automatically on :date, when your personal plan ends.',
         'reserved_action' => 'Activate now',
         'reserved_confirm' => 'The remaining part of your personal plan will be lost. Continue?',
+        'ask_administrator' => 'Contact your school\'s administrator.',
         'leave' => 'Leave organization',
         'leave_confirm' => 'Your limits drop back to the free tier. Continue?',
         'join_title' => 'Join a school',

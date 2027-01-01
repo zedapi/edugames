@@ -117,6 +117,28 @@ it('tells of an unfinished order in every language and keeps the way to buy', fu
     ['es', 'Si ya pagó, espere unos minutos y no pague de nuevo.', 'Si no ha pagado, continúe.'],
 ])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
 
+it('leads on from an unfinished order and to the payments made', function (string $locale, string $continue, string $history, string $buy, string $path): void {
+    $school = OrganizationTestSupport::organization();
+    consoleOrder(consolePendingLicence($school));
+    $ended = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($ended, 6, ['status' => 'expired', 'active_organization_id' => null, 'current_period_ends_at' => '2026-12-30 10:00:00']);
+    $ways = function (Organization $school) use ($locale, $path): array {
+        $html = html_entity_decode((string) $this->actingAs($school->owner)->get('/'.$locale.'/dashboard/organization'.$path)->assertOk()->getContent(), ENT_QUOTES);
+        preg_match_all('/<a href="([^"]+)".*?<\/svg>(.*?)<\/a>/s', Str::between($html, 'data-no-licence>', '</div>'), $links);
+
+        return array_combine($links[1], array_map(trim(...), $links[2]));
+    };
+
+    expect($ways($school))->toBe(['/'.$locale.'/pricing?for=team&organization='.$school->uuid => $continue, '/'.$locale.'/payments' => $history])
+        ->and($ways($ended))->toBe(['/'.$locale.'/pricing?for=team&organization='.$ended->uuid => $buy]);
+})->with([
+    ['uz', 'Davom etish', "To'lovlar tarixi", 'Sotib olish'],
+    ['ru', 'Продолжить', 'История оплат', 'Купить'],
+    ['en', 'Continue', 'Payment history', 'Buy'],
+    ['de', 'Fortfahren', 'Zahlungsverlauf', 'Kaufen'],
+    ['es', 'Continuar', 'Historial de pagos', 'Comprar'],
+])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
 it('invites nobody to pay while money that came is checked', function (string $path): void {
     $school = OrganizationTestSupport::organization();
     $licence = consolePendingLicence($school);

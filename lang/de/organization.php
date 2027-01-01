@@ -345,6 +345,7 @@ return [
         'reserved_description' => 'Er wird am :date automatisch aktiv, wenn Ihr persönlicher Tarif endet.',
         'reserved_action' => 'Jetzt aktivieren',
         'reserved_confirm' => 'Der Rest Ihres persönlichen Tarifs geht verloren. Fortfahren?',
+        'ask_administrator' => 'Wenden Sie sich an die Administration Ihrer Schule.',
         'leave' => 'Organisation verlassen',
         'leave_confirm' => 'Ihre Limits fallen auf den kostenlosen Tarif zurück. Fortfahren?',
         'join_title' => 'Einer Schule beitreten',

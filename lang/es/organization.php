@@ -345,6 +345,7 @@ return [
         'reserved_description' => 'Se activa automáticamente el :date, cuando termine su plan personal.',
         'reserved_action' => 'Activar ahora',
         'reserved_confirm' => 'Se perderá la parte restante de su plan personal. ¿Continuar?',
+        'ask_administrator' => 'Póngase en contacto con el administrador de su escuela.',
         'leave' => 'Salir de la organización',
         'leave_confirm' => 'Sus límites vuelven al plan gratuito. ¿Continuar?',
         'join_title' => 'Unirse a una escuela',

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Enums\SeatStatus;
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\JoinOrganizationRequest;
 use App\Models\Organization;
@@ -135,7 +136,14 @@ class OrganizationJoinController extends Controller
 
         abort_unless($member instanceof OrganizationMember, 404);
 
-        $this->seats->activate($member, forfeitPersonal: true, ignoreCooldown: true);
+        try {
+            $this->seats->activate($member, forfeitPersonal: true, ignoreCooldown: true);
+        } catch (SeatConflictException $refusal) {
+            $request->session()->flash('ask_school_administrator', ! $member->managesOrganization()
+                && in_array($refusal->reason, [SeatConflictException::LICENCE_INACTIVE, SeatConflictException::NO_FREE_SEAT], true));
+
+            throw $refusal;
+        }
 
         return back()->with('status', __('organization.flash.seat_activated'));
     }
