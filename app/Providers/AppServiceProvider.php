@@ -772,7 +772,10 @@ class AppServiceProvider extends ServiceProvider
 
                     return $request->expectsJson()
                         ? ApiResponse::rateLimit($retryAfter, $headers)
-                        : back()->withErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', (int) ceil($retryAfter / 60))]);
+                        : back()
+                            ->withInput($request->only('join_code'))
+                            ->with('join_code_wait', true)
+                            ->withErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', (int) ceil($retryAfter / 60))]);
                 });
         });
 

@@ -75,7 +75,7 @@ class OrganizationJoinController extends Controller
         $this->seats->acceptInvite($invite, $request->user());
 
         return redirect()
-            ->to(Localization::path('/dashboard/organization'))
+            ->to(Localization::path('/dashboard/organization').'?organization='.$invite->organization?->uuid)
             ->with('status', __('organization.flash.seat_activated'));
     }
 
@@ -93,14 +93,17 @@ class OrganizationJoinController extends Controller
                 return ApiResponse::rateLimit($wait, ['Retry-After' => $wait]);
             }
 
-            return back()->withErrors(['join_code' => $wait === null
-                ? __('organization.errors.join_code_invalid')
-                : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
+            return back()
+                ->withInput($request->only('join_code'))
+                ->with('join_code_wait', $wait !== null)
+                ->withErrors(['join_code' => $wait === null
+                    ? __('organization.errors.join_code_invalid')
+                    : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
         }
 
         return $this->organizations->requestToJoin($organization, $request->user())
             ? back()->with('status', __('organization.flash.join_request_sent'))
-            : redirect()->to(Localization::path('/dashboard/organization'));
+            : redirect()->to(Localization::path('/dashboard/organization').'?organization='.$organization->uuid);
     }
 
     /**

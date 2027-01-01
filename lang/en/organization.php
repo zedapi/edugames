@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'The payment has arrived and is being checked. You do not need to pay again.',
+        'order_open' => 'There is an unfinished payment for the licence. If you have paid, wait a few minutes and do not pay again. If you have not paid, continue.',
         'nav' => 'Organization',
         'overview' => [
             'title' => 'Organization',
@@ -247,6 +248,7 @@ return [
             'rotate_code' => 'New code',
             'recent_activity' => 'Recent activity',
             'empty_activity' => 'Nothing has happened yet.',
+            'licence_ended' => 'Licence ended on :date',
             'no_licence' => 'No licence yet',
             'no_licence_description' => 'Buy places to activate the organization.',
         ],

@@ -18,23 +18,8 @@
             :description="__('organization.console.overview.description')"
             :can-manage="$canManage"
         >
-            @if (! $licence && $renewalAwaitsReview)
-                    <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200">
-                        <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span class="min-w-0">{{ __('organization.console.renewal_awaiting_review') }}</span>
-                    </div>
-            @elseif (! $licence)
-                <div class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-300 px-6 py-12 text-center dark:border-gray-700">
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-white/[0.06] dark:text-gray-300">
-                        <x-menu.icon name="users" class="h-7 w-7" aria-hidden="true" />
-                    </span>
-                    <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ __('organization.console.overview.no_licence') }}</h2>
-                    <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">{{ __('organization.console.overview.no_licence_description') }}</p>
-                    <a href="{{ Localization::path('/pricing').'?for=team' }}" class="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
-                        <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
-                        {{ __('organization.pricing.buy') }}
-                    </a>
-                </div>
+            @if (! $licence)
+                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :ended-on="$licenceEndedOn" />
             @else
                 @if ($renewalAwaitsReview)
                     <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200">

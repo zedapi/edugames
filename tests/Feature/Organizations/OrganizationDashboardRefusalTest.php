@@ -1,0 +1,72 @@
+<?php
+
+use App\Models\User;
+use App\Support\RecentAuthentication;
+use Database\Seeders\PlansSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Organizations\OrganizationTestSupport;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $this->seed(PlansSeeder::class);
+    config()->set('organizations.enabled', true);
+});
+
+it('says why a waiting place could not be opened at once', function (): void {
+    $school = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($school, 6);
+    $teacher = User::factory()->create();
+    $member = OrganizationTestSupport::member($school, $teacher, ['seat_status' => 'pending_personal_expiry', 'held_seat_user_id' => $teacher->getKey()]);
+    $school->forceFill(['status' => 'suspended'])->save();
+
+    $this->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp])->actingAs($teacher)
+        ->from('/uz/dashboard')->followingRedirects()
+        ->post('/uz/organizations/seat/activate', ['member' => $member->getKey()])
+        ->assertOk()
+        ->assertSee(__('organization.teacher.reserved_action'))
+        ->assertSeeInOrder(['role="alert"', __('organization.errors.licence_inactive')], false);
+});
+
+it('brings a refused join code back to its field', function (string $case, string $code, string $message, bool $wrong): void {
+    $teacher = User::factory()->create();
+    $join = fn () => $this->actingAs($teacher)->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => $code]);
+
+    for ($try = 0; $try < ($case === 'address' ? 5 : ($case === 'person' ? 20 : 0)); $try++) {
+        $this->withServerVariables(['REMOTE_ADDR' => $case === 'person' ? '10.0.0.'.$try : '10.0.0.1']);
+        $join();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => $case === 'person' ? '10.0.1.1' : '10.0.0.1']);
+    $join()->assertRedirect('/uz/dashboard');
+    $html = html_entity_decode((string) $this->get('/uz/dashboard')->assertOk()->getContent(), ENT_QUOTES);
+    preg_match('/<input id="dashboard-join-code".*?\/>/s', $html, $field);
+    preg_match('/<p id="dashboard-join-code-error".*?<\/p>/s', $html, $error);
+
+    expect($field[0])->toContain('value="'.$code.'"')
+        ->toContain('autofocus')
+        ->toContain('aria-describedby="dashboard-join-code-error"')
+        ->and(str_contains($field[0], 'aria-invalid="true"'))->toBe($wrong)
+        ->and($error[0])->toContain($message)
+        ->and(str_contains($error[0], 'x-show'))->toBe($wrong)
+        ->and(substr_count($html, $message))->toBe(1);
+
+    expect((string) $this->get('/uz/dashboard')->getContent())->not->toContain('dashboard-join-code-error');
+})->with([
+    'wrong code' => ['code', 'wrong234', "Bu kod noto'g'ri.", true],
+    'too short' => ['short', 'abc', 'kamida 6', true],
+    'too many from the address' => ['address', 'WRONG234', "1 daqiqadan keyin qayta urinib ko'ring.", false],
+    'too many from the person' => ['person', 'WRONG234', "60 daqiqadan keyin qayta urinib ko'ring.", false],
+]);
+
+it('names the field of a join code that is too short', function (string $locale, string $words): void {
+    $this->actingAs(User::factory()->create())->from('/'.$locale.'/dashboard')
+        ->post('/'.$locale.'/organizations/join', ['join_code' => 'abc'])
+        ->assertSessionHasErrors(['join_code' => $words]);
+})->with([
+    ['uz', "Qo'shilish kodi kamida 6 ta belgidan iborat bo'lishi kerak."],
+    ['ru', 'Поле Код присоединения должно содержать не менее 6 символов.'],
+    ['en', 'The Join code field must be at least 6 characters.'],
+    ['de', 'Das Feld Beitrittscode muss mindestens 6 Zeichen enthalten.'],
+    ['es', 'El campo Código de acceso debe tener al menos 6 caracteres.'],
+]);

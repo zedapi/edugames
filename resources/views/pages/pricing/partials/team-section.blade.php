@@ -1,5 +1,7 @@
 @php
     use App\Support\Localization;
+    use App\Support\QueryParam;
+    use Illuminate\Support\Str;
 
     $headingLevel = $headingLevel ?? 'h2';
     $featureIcons = [
@@ -11,6 +13,8 @@
         'game_free' => 'game',
         'support' => 'shield-check',
     ];
+    $namedSchool = QueryParam::string(request(), 'organization');
+    $namedSchool = auth()->check() && Str::isUuid($namedSchool) ? $namedSchool : null;
     $quote = $team->quote;
     $features = $team->features;
     $invoicesOpen = app(\App\Services\Organizations\OrganizationInvoiceAvailability::class)->isOpen();
@@ -156,6 +160,9 @@
                             @csrf
                             <input type="hidden" name="channel" value="card" />
                             <input type="hidden" name="seats" :value="quotedSeats" />
+                            @if ($namedSchool !== null)
+                                <input type="hidden" name="organization" value="{{ $namedSchool }}" />
+                            @endif
                             <button type="submit" class="{{ $ctaClass }} {{ $primaryCtaClass }}">
                                 <x-menu.icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
                                 <span>{{ __('organization.pricing.buy') }}</span>
@@ -168,6 +175,9 @@
                                 @csrf
                                 <input type="hidden" name="channel" value="invoice" />
                                 <input type="hidden" name="seats" :value="quotedSeats" />
+                                @if ($namedSchool !== null)
+                                    <input type="hidden" name="organization" value="{{ $namedSchool }}" />
+                                @endif
                                 <button type="submit" class="{{ $ctaClass }} {{ $secondaryCtaClass }}">
                                     <x-menu.icon name="clipboard-list" class="h-4 w-4" aria-hidden="true" />
                                     <span>{{ __('organization.pricing.invoice') }}</span>

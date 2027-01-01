@@ -239,7 +239,7 @@ it('tells a school what its payment bought', function (string $case, string $mes
     expect($html)->toContain(e($message))
         ->toMatch(resultRow("To'langan o'rinlar", $seats))
         ->toMatch(resultRow(__('billing.result.valid_until'), $endsOn))
-        ->and($hrefs[1])->toBe(['/uz/dashboard/organization/members', '/uz/payments'])
+        ->and($hrefs[1])->toBe(['/uz/dashboard/organization/members?organization='.PaymentIntent::query()->latest('id')->first()->organizationSubscription->organization->uuid, '/uz/payments'])
         ->and(resultActions($html))->toContain(e("O'qituvchi taklif qilish"));
 })->with([
     'first purchase' => ['first purchase', "Maktab litsenziyasi to'landi. Endi o'qituvchilaringizni taklif qiling.", '7', '29.12.2027'],
@@ -262,6 +262,41 @@ it('promises a school no licence while its payment is held or after it was taken
         ->not->toContain(e(__('billing.result.school.paid_seats')))
         ->and(resultActions($html))->not->toContain('/dashboard/organization/members');
 })->with(['held', 'taken back']);
+
+it('leads the head of two schools to the members of the school that was paid', function (): void {
+    $intent = resultSchoolPaid('first purchase');
+    $paid = $intent->organizationSubscription->organization;
+    $paid->forceFill(['name' => 'Paid School'])->save();
+    $first = OrganizationTestSupport::organization($intent->user, ['name' => 'First School']);
+    OrganizationTestSupport::licence($first, 6);
+    $member = fn ($school) => $school->members()->where('user_id', $intent->user_id)->sole();
+    $member($paid)->forceFill(['role' => OrganizationRole::Admin->value, 'held_seat_user_id' => null, 'seat_status' => 'removed'])->save();
+    $member($first)->forceFill(['held_seat_user_id' => $intent->user_id, 'seat_status' => 'active'])->save();
+
+    $this->actingAs($intent->user)->get('/uz/dashboard/organization')->assertOk()->assertViewHas('organization', fn ($school): bool => $school->is($first));
+
+    preg_match_all('/<a href="([^"]+)"/', resultActions(resultSchoolPage($intent)), $hrefs);
+    expect($hrefs[1][0])->toBe('/uz/dashboard/organization/members?organization='.$paid->uuid);
+    $this->get($hrefs[1][0])->assertOk()->assertSee('Paid School')->assertDontSee('First School');
+});
+
+it('tells a school whose payment is not confirmed about its licence and not to pay again', function (string $locale, string $notAgain): void {
+    [, $licence] = resultSchool(false);
+    $intent = resultSchoolOrder($licence, 7);
+
+    $html = (string) $this->actingAs($intent->user)->get(route('payments.return', ['locale' => $locale, 'provider' => 'click', 'intent' => $intent->public_id]))
+        ->assertOk()->assertViewHas('state', 'pending')->getContent();
+
+    expect($html)->toContain(e($notAgain))
+        ->toContain(e(__('billing.result.school.pending', [], $locale)))
+        ->not->toContain(e(__('billing.result.pending.message', [], $locale)));
+})->with([
+    ['uz', "Qayta to'lamang"],
+    ['ru', 'Не платите ещё раз'],
+    ['en', 'Please do not pay again'],
+    ['de', 'Bitte zahlen Sie nicht noch einmal'],
+    ['es', 'No pague de nuevo'],
+]);
 
 it('leads a school back to its own order', function (string $status, bool $added): void {
     [$school, $licence] = resultSchool();
@@ -313,6 +348,7 @@ it('leaves the pages of a personal purchase as they were', function (): void {
         ->toContain(e(__('billing.result.unlocked_title')))
         ->not->toContain(e(__('billing.result.school.paid_seats')))
         ->and($hrefs[1])->toBe(['/uz/dashboard', '/uz/payments'])
+        ->and($page('pending'))->toContain(e(__('billing.result.pending.message')))
         ->and(resultActions($page('failed')))->toContain("\$dispatch('checkout:open', JSON.parse(")
         ->and(resultActions($page('expired')))->toContain('href="/uz/pricing"');
 });

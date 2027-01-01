@@ -43,6 +43,7 @@
     if ($school !== null) {
         $stateMessage = match ($state) {
             'paid' => $purchase->message(),
+            'pending' => __('billing.result.school.pending'),
             'expired' => __('billing.result.school.expired'),
             default => $stateMessage,
         };
@@ -104,7 +105,7 @@
         $supportCta = ['label' => __('billing.result.cta_support'), 'href' => \App\Support\Localization::path('/support'), 'icon' => 'support'];
         $schoolCta = match (true) {
             $state !== 'paid' => ['label' => __('billing.result.cta_retry'), 'href' => $school['retryHref'], 'icon' => 'refresh'],
-            $purchase->kind === \App\Support\Billing\SchoolPurchase::RECEIVED, $school['membersHref'] === null => ['label' => __('organization.checkout.open_billing'), 'href' => $school['billingHref'], 'icon' => 'credit-card'],
+            $purchase->kind === \App\Support\Billing\SchoolPurchase::RECEIVED => ['label' => __('organization.checkout.open_billing'), 'href' => $school['billingHref'], 'icon' => 'credit-card'],
             default => ['label' => __('billing.result.school.cta_invite'), 'href' => $school['membersHref'], 'icon' => 'users'],
         };
         $schoolCtas = match ($state) {

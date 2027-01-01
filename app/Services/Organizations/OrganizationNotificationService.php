@@ -170,6 +170,10 @@ class OrganizationNotificationService
             return;
         }
 
+        if (str_starts_with($path, '/dashboard/organization')) {
+            $path .= '?organization='.$organization->uuid;
+        }
+
         $locale = $target->preferredLocale();
         $messageKey = 'organization.notifications.'.$key;
 
