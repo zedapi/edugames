@@ -349,12 +349,7 @@ class OnlineQuizController extends Controller
         $name = trim((string) $validated['title']);
         $description = trim((string) ($validated['description'] ?? ''));
 
-        $subject->forceFill([
-            'name' => $name,
-            'description' => $description !== '' ? $description : null,
-        ])->save();
-
-        $this->onlineQuiz->flushSubjectCache($user);
+        $this->onlineQuiz->changeMeta($subject, $name, $description !== '' ? $description : null);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
