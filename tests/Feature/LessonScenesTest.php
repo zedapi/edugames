@@ -6,6 +6,7 @@ use App\Services\Lessons\LessonAccess;
 use App\Services\Lessons\LessonScenes;
 use App\Services\Lessons\LessonValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\Process\Process;
 use Tests\Support\MarkedLesson;
 use Tests\Support\SceneLesson;
 
@@ -395,4 +396,18 @@ it('prints the task, the answer and the reason of build slides and both sides of
 
 it('gives the texts of the scenes to the script in the language of the page', function (): void {
     expect(html_entity_decode(sceneLessonPage(true), ENT_QUOTES))->toContain(json_encode(__('lessons.present.scene.again', locale: 'uz')));
+});
+
+it('lets the lesson gate see what the importer refuses', function (): void {
+    $lesson = SceneLesson::document();
+    $last = array_key_last($lesson['slides']);
+    $lesson['slides'][$last]['homework'] = [str_repeat('a', 29)];
+    $file = tempnam(sys_get_temp_dir(), 'lesson');
+    file_put_contents($file, json_encode($lesson, JSON_THROW_ON_ERROR));
+    $run = new Process([PHP_BINARY, base_path('scripts/render-lesson.php'), $file]);
+    $run->mustRun();
+    unlink($file);
+
+    expect(json_decode($run->getOutput(), true, flags: JSON_THROW_ON_ERROR)['problems'])
+        ->toContain("slides.{$last}.homework.0: must be 3 to 28 characters, has 29");
 });

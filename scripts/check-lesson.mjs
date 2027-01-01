@@ -333,12 +333,13 @@ async function main(parameters) {
     try {
         for (const file of files) {
             const lesson = renderLesson(file);
-            const problems = [...scriptProblems(JSON.parse(readFileSync(file, 'utf8'))), ...await measureLesson(browser, lesson)];
+            const problems = lesson.problems?.map((text) => ({ slide: 'file', size: '-', state: 'importer', text }))
+                ?? [...scriptProblems(JSON.parse(readFileSync(file, 'utf8'))), ...await measureLesson(browser, lesson)];
             refused += problems.length > 0 ? 1 : 0;
             console.log(`${path.basename(file)}: ${lesson.slides.length} slides at ${SIZES.length} sizes, ${problems.length === 0 ? 'fits' : `refused, ${problems.length} problems`}`);
             problems.forEach(({ slide, size, state, text }) => console.log(`  ${slide} ${size} ${state}: ${text}`));
 
-            if (folder) {
+            if (folder && !lesson.problems) {
                 await photograph(browser, lesson, path.join(folder, path.basename(file, '.json')), [[1600, 900], [390, 844]]);
             }
         }

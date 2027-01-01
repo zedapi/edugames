@@ -517,6 +517,16 @@ describe('frame', () => {
     });
 });
 
+describe('blocks', () => {
+    it('joins the ones before the tens', () => {
+        const scene = { type: 'blocks', a: 47, b: 25, sign: '+' };
+        const fresh = TOOLS.blocks.start(scene);
+        const first = TOOLS.blocks.next(scene, fresh);
+        assert.equal(TOOLS.blocks.act(scene, fresh, { ...first, place: first.place + 1 }).reason?.[0], 'blocks.right_first');
+        assert.equal(TOOLS.blocks.act(scene, fresh, first).result, 'right');
+    });
+});
+
 describe('bars', () => {
     it('names the sum a wrong number came from', () => {
         const scene = { type: 'bar', model: 'more', a: 5, b: 3, ask: 'by', names: ['olma', 'nok'] };

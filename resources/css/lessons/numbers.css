@@ -63,6 +63,10 @@
     margin-bottom: 0.25em;
 }
 
+.ls-slide .ls-home:has(.ls-frac) p {
+    row-gap: 0.4em;
+}
+
 .lesson-tiles {
     --frac-least: 16px;
 }

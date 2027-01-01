@@ -6,6 +6,7 @@ use App\Models\Lesson;
 use App\Models\User;
 use App\Services\Lessons\LessonAccess;
 use App\Services\Lessons\LessonCatalog;
+use App\Services\Lessons\LessonValidator;
 use App\Services\Maths\MathsGameButton;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel;
@@ -56,6 +57,14 @@ if (config('database.default') !== 'sqlite' || config('database.connections.sqli
 
 config()->set('app.debug', false);
 config()->set('edugames.analytics.enabled', false);
+
+$problems = $app->make(LessonValidator::class)->validate($document, host: false)['problems'];
+
+if ($problems !== []) {
+    echo json_encode(['slides' => array_column($document['slides'], 'id'), 'problems' => $problems], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    exit(0);
+}
 
 $lesson = (new Lesson)->forceFill([
     ...array_intersect_key($document, array_flip(['source', 'slug', 'language', 'quarter', 'title', 'summary', 'minutes'])),

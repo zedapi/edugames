@@ -356,7 +356,7 @@ it('refuses words in a maths lesson and writes nothing', function (Closure $brea
     'mistake in words' => [fn (array &$l) => $l['slides'][7]['wrong'] = 'quti', 'slides.7.wrong: must hold one of =, < or >'],
     'answer longer than a calculation' => [fn (array &$l) => $l['slides'][8]['items'][0]['answer'] = str_repeat('a', 29), 'slides.8.items.0.answer: must be 3 to 28 characters, has 29'],
     'answer in words' => [fn (array &$l) => $l['slides'][8]['items'][1]['answer'] = 'quti', 'slides.8.items.1.answer: must hold one of =, < or >'],
-    'homework longer than a calculation' => [fn (array &$l) => $l['slides'][11]['homework'][0] = str_repeat('a', 21), 'slides.11.homework.0: must be 3 to 20 characters, has 21'],
+    'homework longer than a calculation' => [fn (array &$l) => $l['slides'][11]['homework'][0] = str_repeat('a', 29), 'slides.11.homework.0: must be 3 to 28 characters, has 29'],
     'sort in place of practice' => [fn (array &$l) => $l['slides'][8] = InventedLesson::languageLesson()['slides'][8], 'slides: at least one practice is needed'],
     'wrong sum in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = 5`'], ['text' => '`5 · 2 = 10`'], ['text' => '`10 − 1 = 9`']]], "slides.9.items.0.text: '2 + 2 = 5' is not true"],
     'open question in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = ?`'], ['text' => 'ikki'], ['text' => 'uch']]], "slides.9.items.0.text: '2 + 2 = ?' may not hold ? here"],

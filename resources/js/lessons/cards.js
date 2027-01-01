@@ -1,4 +1,4 @@
-export function startCards(slide, { say, changed, ended }) {
+export function startCards(slide, { say, changed, ended, reveal }) {
     const cards = [...slide.frame.querySelectorAll('[data-card]')];
     const isShut = (card) => card.classList.contains('ls-shut');
     const isDone = () => !cards.some(isShut);
@@ -34,7 +34,11 @@ export function startCards(slide, { say, changed, ended }) {
     return {
         isDone,
         press,
-        advance: () => press(cards.find(isShut)),
+        advance: () => {
+            const card = cards.find(isShut);
+            press(card);
+            reveal(card);
+        },
         undo: () => last && turn(last, !isShut(last)),
         finish: () => cards.forEach((card) => turn(card, false)),
     };

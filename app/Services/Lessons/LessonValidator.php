@@ -150,7 +150,7 @@ class LessonValidator
         ],
         'finish' => [
             'items' => ['list', 1, 3, ['text', 1, 58]],
-            'homework?' => ['list', 1, 3, ['text', 3, 20]],
+            'homework?' => ['list', 1, 3, ['text', 3, 28]],
         ],
         'passage' => self::LANGUAGE_ONLY,
         'sort' => ['sort'],
@@ -271,7 +271,7 @@ class LessonValidator
      * @param  array<array-key, mixed>  $lesson
      * @return array{problems: list<string>, warnings: list<string>, unchecked: list<string>}
      */
-    public function validate(array $lesson): array
+    public function validate(array $lesson, bool $host = true): array
     {
         $words = in_array($lesson['subject'] ?? null, self::LANGUAGE_SUBJECTS, true);
         $problems = $this->shapeProblems($lesson, ['object', $words ? self::LANGUAGE_HEAD : self::HEAD], '');
@@ -281,7 +281,7 @@ class LessonValidator
         }
 
         $problems = [
-            ...$this->headProblems($lesson),
+            ...$this->headProblems($lesson, $host),
             ...$this->artProblems($lesson),
             ...$this->orderProblems($lesson, $words),
         ];
@@ -347,7 +347,7 @@ class LessonValidator
                 $unchecked[] = "{$slide['kind']}: {$slide['id']}: {$this->answer($slide, $lesson['slides'])}";
             }
 
-            if ($slide['kind'] === 'game') {
+            if ($host && $slide['kind'] === 'game') {
                 [$found, $warned] = $this->gameProblems($lesson, $slide['game'], "{$at}.game");
                 $problems = [...$problems, ...$found];
                 $warnings = [...$warnings, ...$warned];
@@ -529,15 +529,15 @@ class LessonValidator
      * @param  array<string, mixed>  $lesson
      * @return list<string>
      */
-    private function headProblems(array $lesson): array
+    private function headProblems(array $lesson, bool $host): array
     {
         $problems = [];
 
-        if (EducationGrade::query()->where('number', $lesson['grade'])->count() !== 1) {
+        if ($host && EducationGrade::query()->where('number', $lesson['grade'])->count() !== 1) {
             $problems[] = "grade: {$lesson['grade']} must match exactly one grade";
         }
 
-        if (EducationSubject::query()->where('code', $lesson['subject'])->count() !== 1) {
+        if ($host && EducationSubject::query()->where('code', $lesson['subject'])->count() !== 1) {
             $problems[] = "subject: {$lesson['subject']} must match exactly one subject";
         }
 

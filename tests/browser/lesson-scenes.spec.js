@@ -11,6 +11,7 @@ const SLIDE = { cards: 2, frame: 3, think: 4, explain: 5, steps: 6, mistake: 7, 
 const COUNT = 17;
 const PART = { share: 2, add: 3, circles: 4, take: 5, hundred: 6, area: 7, around: 8, division: 9, rest: 10, round: 11, middle: 12 };
 const PARTS = 15;
+const EIGHT = 16;
 
 const html = ({ scripts = true, lesson = 'scenes' } = {}) => `<!doctype html><html lang="uz" class="lesson-page${scripts ? ' lesson-live' : ''}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -67,6 +68,8 @@ test('without the file of the tools the lesson still goes on and explains', asyn
     await page.evaluate((number) => {
         location.hash = `#s=${number}`;
     }, SLIDE.frame);
+    await expect(why(page)).toBeVisible();
+    await expect(why(page)).not.toHaveClass(/ls-later/);
     await expect(why(page)).toContainText('8 + 2 + 4 = 14');
     await page.keyboard.press('ArrowRight');
     expect(await at(page)).toBe(`${SLIDE.frame + 1} / ${COUNT}`);
@@ -131,6 +134,44 @@ test('the script and style of a lesson with three tools stay inside 40 KB over t
 
     expect(tools).toHaveLength(14);
     expect(weigh(always) + heaviest.reduce((sum, bytes) => sum + bytes, 0)).toBeLessThanOrEqual(FIRST_RELEASE + 40 * 1024);
+});
+
+const overBar = (locator) => locator.evaluateAll((nodes) => {
+    const bar = document.querySelector('[data-part="bar"]').getBoundingClientRect().top;
+
+    return nodes.map((node) => node.getBoundingClientRect()).filter((box) => box.height > 0).every((box) => box.bottom <= bar + 1);
+});
+
+for (const size of [PHONE, [740, 360]]) {
+    test(`a card opened by the key stands over the bar, ${size.join(' x ')}`, async ({ page }) => {
+        await open(page, EIGHT, { size });
+        await expect(current(page, '[data-card]')).toHaveCount(8);
+
+        for (let opened = 1; opened <= 8; opened += 1) {
+            await page.keyboard.press('ArrowRight');
+            await expect(current(page, '[data-card]:not(.ls-shut)')).toHaveCount(opened);
+            expect(await overBar(current(page, `[data-card="${opened - 1}"]`)), `card ${opened}`).toBe(true);
+        }
+    });
+}
+
+test('six cards fit on a phone that lies on its side', async ({ page }) => {
+    await open(page, SLIDE.cards, { size: [740, 360] });
+    await expect(current(page, '[data-card]')).toHaveCount(6);
+    expect(await overBar(current(page, '[data-card]'))).toBe(true);
+});
+
+test('ten digits stand in one row over the bar of an upright tablet', async ({ page }) => {
+    await open(page, PART.division, { lesson: 'parts', size: [768, 1024] });
+    await expect(current(page, '.ls-screen-only .sc-choice')).toHaveCount(10);
+    expect(await overBar(current(page, '.ls-screen-only .sc-choice'))).toBe(true);
+    expect(new Set(await current(page, '.ls-screen-only .sc-choice').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)))).size).toBe(1);
+});
+
+test('answers longer than three signs do not stand in three columns on an upright tablet', async ({ page }) => {
+    await open(page, 13, { lesson: 'sums', size: [768, 1024] });
+    await expect(current(page, '.ls-three:not(.ls-brief) [data-option]')).toHaveCount(3);
+    expect(new Set(await current(page, '[data-option]').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))).size).toBeLessThan(3);
 });
 
 test('a thing let go outside the drawing does not stick to the mouse', async ({ page }) => {
@@ -475,7 +516,9 @@ for (const size of [LAPTOP, PHONE]) {
         test('the hands turn together by buttons and by a drag', async ({ page }) => {
             await openTool(page, TOOL.clock, { size });
             await expect(choice(page, '+1 soat')).toHaveCount(0);
-            await expect(current(page, '.ls-screen-only.ls-live')).toHaveAttribute('aria-label', /\S/);
+            await choice(page, '+5 min').click();
+            await expect(current(page, '.ls-screen-only.ls-live')).toHaveAttribute('aria-label', await told(page).textContent());
+            await current(page, '.ls-again').click();
             await choice(page, '−5 min').click();
             await expect(told(page)).toContainText('oldinga yuradi');
             const before = await turnOf(page, 'hour');

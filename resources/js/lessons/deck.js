@@ -411,6 +411,7 @@ export function startDeck(deck, startLive = showWhy) {
         const hooks = {
             words: words.scene,
             say: (text) => slide === now() && say(text),
+            reveal,
             changed: ({ restarted = false }) => {
                 fresh = restarted ? null : { until: performance.now() + TAKE_BACK_MS };
                 draw();
