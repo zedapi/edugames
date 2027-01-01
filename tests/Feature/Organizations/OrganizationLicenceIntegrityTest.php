@@ -520,8 +520,9 @@ it('announces a team payment as active only when the licence was activated', fun
             ->and($document['receipt']['end_date'])->toBe('')
             ->and($document['receipt']['duration'])->toBe('');
     } else {
-        expect($document['documentSubtitle'])->not->toBe($notice)
-            ->and($document['security']['points'])->toContain(__('billing.receipt.note', [], 'en'));
+        expect($document['documentSubtitle'])->toBe(App\Support\Billing\SchoolPurchase::fromPayment($intent->payment->fresh())->message('en'))
+            ->and($document['security']['points'])->toContain(__('billing.result.school.received', [], 'en'))
+            ->not->toContain(__('billing.receipt.note', [], 'en'));
     }
 })->with(['deferred' => true, 'activated' => false]);
 

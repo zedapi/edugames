@@ -552,17 +552,20 @@ it('shows the earlier payment of the live school and writes it on its row', func
             [['2', (string) $school->getKey(), 'yes', '6', '12', '2026-12-27 16:20:30', '2027-12-27 16:20:30', '777']],
         )
         ->doesntExpectOutputToContain('not attached')
+        ->doesntExpectOutputToContain('has no row')
         ->assertSuccessful();
     expect(OrganizationLicenceEntry::query()->count())->toBe(0);
 
     $this->artisan('organizations:record-licence-entries', ['--write' => true])
         ->expectsOutputToContain('777')
         ->doesntExpectOutputToContain('not attached')
+        ->doesntExpectOutputToContain('has no row')
         ->assertSuccessful();
     $entry = OrganizationLicenceEntry::query()->sole();
 
     $this->artisan('organizations:record-licence-entries', ['--write' => true])
         ->expectsOutputToContain('written=0')
+        ->doesntExpectOutputToContain('Licence')
         ->assertSuccessful();
 
     expect(OrganizationLicenceEntry::query()->count())->toBe(1)
@@ -590,7 +593,7 @@ it('writes nothing for a licence whose earlier payment is in doubt and says so, 
     ['licence' => $licence] = offsiteDoubtfulSchool($case);
     $other = OrganizationTestSupport::licence(OrganizationTestSupport::organization(), 3);
     $run = function (array $options = []): string {
-        expect(Artisan::call('organizations:record-licence-entries', $options))->toBe(0);
+        expect(Artisan::call('organizations:record-licence-entries', $options))->toBe(1);
 
         return Artisan::output();
     };
@@ -619,7 +622,7 @@ it('decides about the earlier payment under the lock it writes with', function (
     $this->artisan('organizations:record-licence-entries', ['--write' => true])
         ->expectsOutputToContain('777, 955 not attached, there is more than one. Nothing was written for it.')
         ->expectsOutputToContain('written=0')
-        ->assertSuccessful();
+        ->assertFailed();
 
     expect(OrganizationLicenceEntry::query()->count())->toBe(0);
 });
@@ -645,6 +648,48 @@ it('attaches the earlier payment of this licence alone and only while it is paid
 
     expect(OrganizationLicenceEntry::query()->sole()->payment_id)->toBeNull();
 })->with(['refunded', 'another licence']);
+
+it('names a paid payment of the licence whose note is not ours, before its row is written and after', function (?string $note): void {
+    ['licence' => $licence] = offsiteLiveSchool(payment: ['note' => $note]);
+    offsiteEarlierPayment($licence, ['id' => 955, 'public_id' => 'PAY-20261227-00000955', 'external_transaction_id' => null, 'note' => 'organization-grant:licence:2', 'status' => 'refunded']);
+    $run = function (array $options = []): string {
+        expect(Artisan::call('organizations:record-licence-entries', $options))->toBe(0);
+
+        return Artisan::output();
+    };
+    $named = 'Licence 2: payment 777 is paid and has no row, ';
+
+    expect($run())->toContain($named.'the row of the licence would be written without it.', 'would_write=1')
+        ->and(OrganizationLicenceEntry::query()->count())->toBe(0)
+        ->and($run(['--write' => true]))->toContain($named.'the row of the licence was written without it.', 'written=1')
+        ->and(OrganizationLicenceEntry::query()->sole()->payment_id)->toBeNull()
+        ->and($run())->toContain($named.'the rows of the licence are written without it.', 'would_write=0')
+        ->and($run(['--write' => true]))->toContain($named, 'written=0');
+})->with(['typed by hand' => ['Organization-grant: licence 2'], 'another licence' => ['organization-grant:licence:20'], 'no note' => [null]]);
+
+it('names every paid payment of a licence it leaves for a person', function (): void {
+    ['licence' => $licence] = offsiteDoubtfulSchool('two of them');
+    offsiteEarlierPayment($licence, ['id' => 956, 'public_id' => 'PAY-20261227-00000956', 'external_transaction_id' => null, 'note' => null]);
+
+    expect(Artisan::call('organizations:record-licence-entries', ['--write' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('Licence 2: payment 777, 955 not attached', 'Licence 2: payment 956 is paid and has no row')
+        ->and($licence->entries()->count())->toBe(0);
+});
+
+it('goes on naming the payment in doubt once the next purchase wrote the row without it', function (string $case, string $ids): void {
+    ['school' => $school, 'staff' => $staff, 'licence' => $licence] = offsiteDoubtfulSchool($case);
+    expect(Artisan::call('organizations:record-licence-entries'))->toBe(1);
+
+    offsiteGrant($school, $staff, money: offsiteMoney(1_000_000));
+    expect($licence->entries()->where('reason', OrganizationLicenceEntry::REASON_ADOPTED)->sole()->payment_id)->toBeNull();
+
+    foreach ([[], ['--write' => true]] as $options) {
+        expect(Artisan::call('organizations:record-licence-entries', $options))->toBe(0)
+            ->and(Artisan::output())->toContain('Licence 2: payment '.$ids.' is paid and has no row', '=0');
+    }
+
+    expect($licence->entries()->count())->toBe(2);
+})->with(['two of them' => ['two of them', '777, 955'], 'above the price' => ['above the price', '777'], 'not a grant' => ['not a grant', '777']]);
 
 it('treats the earlier payment as entered by hand in every reader', function (): void {
     ['school' => $school, 'payment' => $payment] = offsiteLiveSchool();
