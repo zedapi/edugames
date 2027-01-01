@@ -231,7 +231,9 @@ test("30: a room that is gone after a reconnect is asked about again", () => {
     const gone = event("room:sync", { ok: false, error_code: "not_in_room" });
     const state = reduce(asked, gone);
     assert.deepEqual([state.screen, state.status, state.question, state.mySide], ["checking", "", null, ""]);
-    assert.equal(reduce(screens.result, gone), screens.result);
+    const over = reduce(screens.result, gone);
+    assert.deepEqual([over.screen, over.mySide, over.ending, over.rematchUntil], ["result", "host", screens.result.ending, 5000]);
+    assert.equal(reduce(screens.result, event("room:sync", { ok: false, error_code: "rate_limited" })), screens.result);
 });
 
 test("30: the last answer stays until the server says the questions are over", () => {

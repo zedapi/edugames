@@ -119,3 +119,30 @@ test("S-10: a rematch is over at the time the server named, on the clock of the 
 
     assert.equal(rematchIsOver(ended(), at(9e12)), false);
 });
+
+test("QA-20: a room that is gone after a reconnect takes the offer with it, a living one keeps it", () => {
+    const at = (now) => ({ remaining: (until) => Math.max(0, until - now) });
+    const offer = { offeredBy: "host", expiresAt: 21000 };
+    const sync = (state, payload) => reduce(state, { type: "room:sync", payload, at: 9000 });
+    const gone = (state) => sync(state, { ok: false, error_code: "not_in_room" });
+    const buttons = (state) => rematchOf(state, rematchIsOver(state, at(9000)));
+    const players = { host: player("Aziza", 7), guest: player("Bekzod", 1) };
+    const living = { code: "627248", status: "finished", matchId: "m1", winner: "host", finishReason: "rope", rematchUntil: 40000, players };
+    const left = { ...players, guest: { ...players.guest, connected: false, left: true } };
+    const closed = (why) => reduce(ended({ over: { rematch: offer } }), { type: "room:rematch:closed", payload: { why, by: "guest" }, at: 2 });
+
+    for (const side of ["host", "guest"]) {
+        const open = ended({ side, over: { rematch: offer, rematchUntil: 40000 } });
+        const over = gone(open);
+        assert.deepEqual([over.screen, over.rematch, over.ending], ["result", null, open.ending], side);
+        assert.deepEqual(buttons(over), { main: "new", line: "over" }, side);
+
+        const back = sync(open, { ok: true, side, code: "627248", state: { ...living, rematch: offer } });
+        assert.deepEqual(buttons(back), buttons(open), side);
+        assert.notEqual(buttons(back).main, "new", side);
+        assert.deepEqual(buttons(sync(over, { ok: true, side, code: "627248", state: living })), { main: "again" }, side);
+    }
+
+    assert.deepEqual([ended(), closed("declined"), closed("expired")].map((state) => buttons(gone(state))), Array(3).fill({ main: "new", line: "over" }));
+    assert.deepEqual(buttons(gone(ended({ over: { players: left } }))), { main: "new", line: "left", name: "Bekzod" });
+});
