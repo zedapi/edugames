@@ -521,3 +521,40 @@ test('"Back" in the list hands the focus to the next one, at last to the list @e
     await expect(listOf(page)).toBeHidden();
     await expect(page.locator('[data-left]')).toHaveText('6');
 });
+
+test('a slow opening of the list leaves the focus on the "Back" already reached', async ({ page }) => {
+    await ready(page, 2, { cards: 6, rules: { check: 'end' } });
+    for (let index = 0; index < 3; index += 1) {
+        await press(page, 2);
+        await page.waitForTimeout(260);
+    }
+    await openSettings(page);
+    await page.locator('[data-groups]').focus();
+    await page.evaluate(() => {
+        const held = [];
+        const next = window.requestAnimationFrame;
+
+        window.requestAnimationFrame = (run) => held.push(run);
+        window.oneFrame = () => held.splice(0).forEach((run) => run(performance.now()));
+        window.freeFrames = () => {
+            window.requestAnimationFrame = next;
+            window.oneFrame();
+        };
+    });
+    await page.keyboard.press('Enter');
+
+    const backs = listOf(page).locator('.gg-list__back');
+
+    await expect(backs).toHaveCount(3);
+    await expect.poll(() => page.evaluate(() => {
+        window.oneFrame();
+
+        return document.querySelector('.gg-list__back').getClientRects().length;
+    })).toBe(1);
+    await backs.nth(1).focus();
+    await page.keyboard.press('Enter');
+    await expect(backs).toHaveCount(2);
+    await expect(backs.nth(1)).toBeFocused();
+    await page.evaluate(() => window.freeFrames());
+    await expect(backs.nth(1)).toBeFocused();
+});

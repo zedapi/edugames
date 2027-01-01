@@ -13,6 +13,8 @@
 #     request_terminate_timeout, pm.status_path) — max_children is derived per host
 #     (docs/production-operations.md, "PHP-FPM pool sizing"), so only its presence
 #     is checked, while pm.max_requests is pinned at 500 by the runbook;
+#   * process_control_timeout in the [global] section of php-fpm.conf, pinned at 3s,
+#     because without it a reload cuts the requests that are still open;
 #   * the Redis eviction policy and persistence, because the queue shares the
 #     instance with the cache and an evicting policy discards queued jobs silently;
 #     the instance asked is the one the booted application is configured for;
@@ -23,8 +25,10 @@
 #     keep the server's zone and write NOW() into rows PHP reads on app.timezone.
 #
 # Override the discovered paths with PHP_FPM_CONF_DIR, PHP_FPM_POOL_DIR and
-# REDIS_CLI when this host lays them out differently. Run by root, the application
-# boots as the owner of bootstrap/cache; override that with APP_USER.
+# REDIS_CLI when this host lays them out differently. php-fpm.conf is read from the
+# pool directory when it is there, otherwise from the directory above it. Run by
+# root, the application boots as the owner of bootstrap/cache; override that with
+# APP_USER.
 #
 # --app names the directory of the application to boot, a live release for example.
 # The expected settings still come from the checkout this script is in, so root can
@@ -173,6 +177,20 @@ if [ -n "$POOL_DIR" ] && [ -d "$POOL_DIR" ]; then
             pass "$KEY = $VALUE"
         fi
     done
+
+    GLOBAL_CONF="$POOL_DIR/php-fpm.conf"
+    [ -f "$GLOBAL_CONF" ] || GLOBAL_CONF="$(dirname -- "$POOL_DIR")/php-fpm.conf"
+
+    count
+    VALUE="$(sed -n 's/^[[:space:]]*process_control_timeout[[:space:]]*=[[:space:]]*//p' "$GLOBAL_CONF" 2>/dev/null | sed 's/[[:space:]]*;.*$//;s/[[:space:]]*$//' | tail -n 1)"
+
+    if [ -z "$VALUE" ]; then
+        fail "process_control_timeout is not set in $GLOBAL_CONF"
+    elif [ "$VALUE" != "3s" ] && [ "$VALUE" != "3" ]; then
+        fail "process_control_timeout = $VALUE, expected 3s — a reload cuts the requests that are still open"
+    else
+        pass "process_control_timeout = $VALUE"
+    fi
 else
     count
     fail "PHP-FPM pool.d not found (set PHP_FPM_POOL_DIR)"

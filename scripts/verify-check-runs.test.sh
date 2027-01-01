@@ -55,7 +55,20 @@ page() {
     printf '{"total_count":%s,"check_runs":[%s]}' "$total" "$joined"
 }
 
-cr() { printf '{"id":%s,"name":"%s","status":"%s","conclusion":%s}' "$1" "$2" "$3" "$4"; }
+cr() { printf '{"id":%s,"name":"%s","status":"%s","conclusion":%s,"check_suite":{"id":%s}}' "$1" "$2" "$3" "$4" "${5:-7}"; }
+
+# One workflow run: a scope name, the first id, the suite, and the conclusion of each of the four.
+workflow_run() {
+    local scope="$1" id="$2" suite="$3" name
+    cr "$id" "$scope" completed '"success"' "$suite"
+    shift 3
+    for name in deploy-artefacts checks browser tests; do
+        id=$((id + 1))
+        printf ','
+        cr "$id" "$name" completed "\"$1\"" "$suite"
+        shift
+    done
+}
 
 GREEN4="$(page 4 \
     "$(cr 11 deploy-artefacts completed '"success"')" \
@@ -146,9 +159,38 @@ run_case non-numeric-id "$(page 4 \
     "$(cr 11 deploy-artefacts completed '"success"')" \
     "$(cr 12 checks completed '"success"')" \
     "$(cr 13 browser completed '"success"')" \
-    "$(printf '{"id":"not-a-number","name":"tests","status":"completed","conclusion":"success"}')")" "$SHA"
+    "$(printf '{"id":"not-a-number","name":"tests","status":"completed","conclusion":"success","check_suite":{"id":7}}')")" "$SHA"
 check "a non-numeric check-run id: exit 1" rc_is non-numeric-id 1
 check "a non-numeric check-run id: named" says non-numeric-id "CI check-run id is not numeric"
+
+run_case pull-request-only "$(page 5 "$(workflow_run 'scope (pull request)' 10 8 success success success success)")" "$SHA"
+check "only a green pull request run: exit 1" rc_is pull-request-only 1
+check "only a green pull request run: named" says pull-request-only "only a pull request run exists for this commit; CI must run on the commit itself"
+
+run_case hidden-red "$(page 10 "$(workflow_run scope 10 7 success success failure success)" \
+    "$(workflow_run 'scope (pull request)' 20 8 success success success success)")" "$SHA"
+check "a red run hidden by a newer green pull request run: exit 1" rc_is hidden-red 1
+check "a red run hidden by a newer green pull request run: named" says hidden-red "CI browser is completed/failure"
+
+run_case outsider "$(page 15 "$(workflow_run scope 10 7 success success success success)" \
+    "$(workflow_run 'scope (pull request)' 20 8 success failure success success)" \
+    "$(workflow_run 'scope (another branch)' 30 9 failure success success failure)")" "$SHA"
+check "a green run and newer red pull request runs: exit 0" rc_is outsider 0
+
+run_case before-the-mark "$(page 5 "$(workflow_run scope 10 7 success success success success)")" "$SHA"
+check "a run without a mark counts as before: exit 0" rc_is before-the-mark 0
+
+for suite in null '"none"'; do
+    run_case no-suite "$(page 4 \
+        "$(cr 11 deploy-artefacts completed '"success"')" \
+        "$(cr 12 checks completed '"success"')" \
+        "$(cr 13 browser completed '"success"')" \
+        "$(cr 14 tests completed '"success"' "$suite")")" "$SHA"
+    check "a check suite id of $suite: exit 1" rc_is no-suite 1
+    check "a check suite id of $suite: named" says no-suite "CI check-run has no numeric check suite id"
+done
+run_case no-suite-at-all "$(page 1 '{"id":11,"name":"tests","status":"completed","conclusion":"success"}')" "$SHA"
+check "a check-run without a check suite: named" says no-suite-at-all "CI check-run has no numeric check suite id"
 
 run_case malformed '{"total_count": 4, "check_runs": [' "$SHA"
 check "malformed JSON: exit 1" rc_is malformed 1
