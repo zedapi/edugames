@@ -154,7 +154,7 @@ it('locks the whole row of the set before anything else in the save', function (
     GameContentService::GAME_TICKETS,
 ]);
 
-it('locks the row before a quick switch writes it', function (string $table, Closure $act): void {
+it('locks the row before a quick switch or a full quiz save writes it', function (string $table, Closure $act): void {
     $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
     $quiz = OnlineQuizSubject::query()->create([
         'user_id' => $this->owner->getKey(),
@@ -173,6 +173,7 @@ it('locks the row before a quick switch writes it', function (string $table, Clo
     'title of a set' => ['content_sets', fn (ContentSet $set) => app(GameContentService::class)->changeMeta($set, 'Yangi nom', 'Yangi tavsif')],
     'visibility of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateVisibility($quiz, 'private')],
     'title of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->changeMeta($quiz, 'Yangi nom', null)],
+    'full save of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateSubject($quiz, ['name' => 'Yangi nom'])],
 ]);
 
 it('uploads a new cover before it locks the set', function (string $gameKey): void {
@@ -248,6 +249,29 @@ it('leaves a cover refused right after its upload to the prune of temporary pict
 
     expect(MediaAsset::withTrashed()->count())->toBe(0)
         ->and($cdn->requests)->toBe(['upload', 'GET', 'DELETE']);
+});
+
+it('uploads a new cover of a quiz before it locks the quiz', function (): void {
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Viktorina',
+        'slug' => 'viktorina',
+        'language' => 'uz',
+        'visibility' => 'private',
+    ]);
+    $cdn = setSaveCdn();
+
+    $statements = setSaveStatements(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'name' => 'Viktorina',
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ]));
+
+    expect($cdn->requests)->toBe(['upload'])
+        ->and($cdn->levels)->toBe([0])
+        ->and($statements)->not->toContain('insert media_assets')
+        ->and($quiz->fresh()->coverMedia?->kind)->toBe('content-set-cover')
+        ->and($quiz->coverMedia?->kind)->toBe('content-set-cover')
+        ->and(MediaAsset::query()->count())->toBe(1);
 });
 
 it('asks the service about a picture still in work once, before the save opens its transaction', function (string $act, string $answer): void {

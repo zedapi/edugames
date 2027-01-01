@@ -211,3 +211,87 @@ it('shows the new title of an online quiz in the list a host picks from', functi
 
     expect($names())->toBe(['Yangi nom']);
 });
+
+function staleQuiz(User $owner, array $values = []): OnlineQuizSubject
+{
+    return OnlineQuizSubject::query()->create([
+        'user_id' => $owner->getKey(),
+        'name' => 'Birinchi nom',
+        'slug' => 'birinchi-nom',
+        'description' => 'Birinchi tavsif',
+        'language' => 'uz',
+        'visibility' => 'private',
+        ...$values,
+    ]);
+}
+
+function staleQuizPayload(array $values = []): array
+{
+    return [
+        'name' => 'Birinchi nom',
+        'description' => 'Birinchi tavsif',
+        'language' => 'uz',
+        'visibility' => 'private',
+        'questions' => array_map(fn (int $number): array => [
+            'question_text' => 'Savol '.$number,
+            'option_a' => 'A',
+            'option_b' => 'B',
+            'correct_option' => 0,
+            'time_limit_sec' => 30,
+            'points' => 100,
+        ], [1, 2, 3]),
+        ...$values,
+    ];
+}
+
+it('writes every chosen value of an online quiz over a save that came after it was loaded', function (): void {
+    $loaded = staleQuiz($this->owner)->fresh(['questions', 'coverMedia']);
+    $chosen = $loaded->only(['name', 'description', 'language', 'visibility']);
+    $loaded->fresh()->forceFill([
+        'name' => 'Boshqa nom',
+        'description' => 'Boshqa tavsif',
+        'language' => 'ru',
+        'visibility' => 'public',
+    ])->save();
+
+    $saved = app(OnlineQuizService::class)->updateSubject($loaded, staleQuizPayload());
+
+    expect($loaded->fresh()->only(array_keys($chosen)))->toBe($chosen)
+        ->and($saved->only(array_keys($chosen)))->toBe($chosen)
+        ->and($saved->questions)->toHaveCount(3)
+        ->and($loaded->only(array_keys($chosen)))->toBe($chosen)
+        ->and($loaded->questions)->toHaveCount(3);
+});
+
+it('keeps the theme of an online quiz another save chose when this one names none', function (): void {
+    $loaded = staleQuiz($this->owner);
+    $quizzes = app(OnlineQuizService::class);
+    $theme = ['preset' => 'ocean'];
+    $quizzes->updateSubject($loaded->fresh(), staleQuizPayload(['theme' => $theme]));
+    $stored = data_get($loaded->fresh()->config, 'theme');
+
+    $quizzes->updateSubject($loaded, staleQuizPayload());
+
+    expect($stored)->not->toBe($quizzes->normalizeThemeConfig([]))
+        ->and(data_get($loaded->fresh()->config, 'theme'))->toBe($stored);
+});
+
+it('never brings back a cover of an online quiz another save removed', function (): void {
+    Storage::fake('local');
+    $cover = MediaAsset::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'disk' => 'local',
+        'path' => 'covers/old.webp',
+        'original_name' => 'old.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 6,
+        'kind' => 'content-set-cover',
+    ]);
+    $loaded = staleQuiz($this->owner, ['cover_media_id' => $cover->getKey()])->fresh('coverMedia');
+    $loaded->fresh()->forceFill(['cover_media_id' => null])->save();
+
+    app(OnlineQuizService::class)->updateSubject($loaded, staleQuizPayload());
+
+    expect($loaded->fresh()->cover_media_id)->toBeNull()
+        ->and($loaded->coverMedia)->toBeNull();
+});
