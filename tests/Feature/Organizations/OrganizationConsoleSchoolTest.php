@@ -17,6 +17,7 @@ use App\Services\Organizations\OrganizationQuoteService;
 use App\Services\Organizations\SeatService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -138,6 +139,113 @@ it('leads on from an unfinished order and to the payments made', function (strin
     ['de', 'Fortfahren', 'Zahlungsverlauf', 'Kaufen'],
     ['es', 'Continuar', 'Historial de pagos', 'Comprar'],
 ])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
+it('shows a licence that ended minutes ago as ended on every page before the hourly job', function (string $case, string $path): void {
+    $school = OrganizationTestSupport::organization();
+    $licence = OrganizationTestSupport::licence($school, 6, ['current_period_starts_at' => '2026-01-01 09:55:00', 'current_period_ends_at' => '2027-01-01 09:55:00']);
+
+    if ($case !== 'nothing paid') {
+        $order = consoleOrder($licence);
+    }
+
+    if ($case === 'money held') {
+        $school->forceFill(['status' => 'suspended'])->save();
+        app(CheckoutService::class)->confirmPaid($order, 'ext-held', []);
+        $school->forceFill(['status' => 'active'])->save();
+    }
+
+    $html = consolePage($school->owner, $path);
+    $shows = fn (string $words): bool => str_contains($html, $words);
+
+    expect($licence->fresh()->status)->toBe(OrganizationSubscriptionStatus::Active)
+        ->and($shows('Litsenziya 01.01.2027 da tugadi'))->toBe($case === 'nothing paid')
+        ->and($shows('/uz/pricing?for=team&organization='.$school->uuid))->toBe($case !== 'money held')
+        ->and($shows(__('organization.console.order_open')))->toBe($case === 'order open')
+        ->and($shows(__('organization.console.renewal_awaiting_review')))->toBe($case === 'money held')
+        ->and($html)->not->toContain(__('organization.console.overview.licence_ends', ['date' => '01.01.2027']))
+        ->not->toContain('name="added_seats"')
+        ->not->toContain('name="emails_raw"');
+})->with(['nothing paid', 'order open', 'money held'])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
+it('keeps a licence paid ahead running when its first year ends', function (string $path, string $shown): void {
+    $school = OrganizationTestSupport::organization();
+    $quote = app(OrganizationQuoteService::class)->quote(OrganizationTestSupport::teamPlan(), 6);
+    $this->travelTo('2026-01-01 09:55:00');
+    $licence = app(OrganizationLicenceService::class)->activate(consolePendingLicence($school), $quote);
+    app(OrganizationLicenceService::class)->renew($licence, $quote);
+    $this->travelTo('2027-01-01 10:00:00');
+
+    expect(consolePage($school->owner, $path))->toContain($shown)
+        ->not->toContain('data-no-licence');
+})->with([
+    'overview' => ['', '01.01.2028'],
+    'billing' => ['/billing', '01.01.2027 – 01.01.2028'],
+    'members' => ['/members', 'name="emails_raw"'],
+]);
+
+it('offers to pay only to a person who may pay for the school', function (string $case): void {
+    $school = OrganizationTestSupport::organization();
+    $licence = OrganizationTestSupport::licence($school, 6, ['current_period_ends_at' => '2027-01-01 09:55:00']);
+    $teacher = OrganizationTestSupport::member($school, null, ['seat_status' => 'active'])->user;
+
+    if ($case === 'teacher, order open') {
+        consoleOrder($licence);
+    }
+
+    if ($case === 'suspended school') {
+        $school->forceFill(['status' => 'suspended'])->save();
+    }
+
+    $html = consolePage($case === 'suspended school' ? $school->owner : $teacher, '', $school);
+
+    expect($html)->toContain('Litsenziya 01.01.2027 da tugadi')
+        ->not->toContain(__('organization.console.order_open'))
+        ->and(Str::between($html, 'data-no-licence>', '</section>'))->not->toContain('<a ');
+})->with(['teacher', 'teacher, order open', 'suspended school']);
+
+it('leads to the payments only the person who made the unfinished one', function (string $path): void {
+    $school = OrganizationTestSupport::organization();
+    $admin = OrganizationTestSupport::member($school, null, ['role' => OrganizationRole::Admin->value])->user;
+    consoleOrder(consolePendingLicence($school));
+    $ways = function (User $person) use ($school, $path): array {
+        preg_match_all('/<a href="([^"]+)"/', Str::between(consolePage($person, $path, $school), 'data-no-licence>', '</div>'), $links);
+
+        return $links[1];
+    };
+    $continue = '/uz/pricing?for=team&organization='.$school->uuid;
+
+    expect($ways($admin))->toBe([$continue])
+        ->and($ways($school->owner))->toBe([$continue, '/uz/payments']);
+})->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
+it('sends an administrator who removed themself to a page they may open', function (): void {
+    [$head, , $second] = consoleTwoSchools();
+    $admin = OrganizationTestSupport::member($second, null, ['role' => OrganizationRole::Admin->value]);
+    $teacher = app(SeatService::class)->activate(OrganizationTestSupport::member($second));
+    $page = '/uz/dashboard/organization/members?organization='.$second->uuid;
+    $this->withSession([RecentAuthentication::SESSION_KEY => now()->timestamp]);
+    $remove = fn (User $actor, int $member) => $this->actingAs($actor)->from($page)->delete('/uz/dashboard/organization/members/'.$member);
+
+    $remove($admin->user, $teacher->id)->assertRedirect($page);
+    $remove($admin->user, $admin->id)->assertRedirect('/uz/dashboard')->assertSessionHas('status', __('organization.flash.member_removed'));
+    $this->get('/uz/dashboard')->assertOk();
+    $this->get($page)->assertForbidden();
+
+    $again = OrganizationTestSupport::member($second, null, ['role' => OrganizationRole::Admin->value]);
+    $remove($head, $again->id)->assertRedirect($page);
+});
+
+it('opens no people and no use of a closed school even to a superadmin who headed it', function (string $path): void {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $school = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($school, 6);
+    $school->owner->assignRole(config('admin.roles.superadmin'));
+    $open = fn () => $this->actingAs($school->owner)->get('/uz/dashboard/organization'.$path.'?organization='.$school->uuid);
+
+    $open()->assertOk();
+    $school->forceFill(['status' => Organization::STATUS_CLOSED])->save();
+    $open()->assertNotFound();
+})->with(['overview' => '', 'members' => '/members', 'usage' => '/usage', 'export' => '/usage/export']);
 
 it('invites nobody to pay while money that came is checked', function (string $path): void {
     $school = OrganizationTestSupport::organization();
