@@ -1473,10 +1473,7 @@ class OrganizationLicenceService
             } elseif ($payment instanceof Payment && $payment->status !== PaymentStatus::Paid) {
                 throw SeatConflictException::of(SeatConflictException::PAYMENT_RETURNED);
             } elseif ($refundOpen) {
-                throw ValidationException::withMessages(['separate_from_grant' => __('admin.organizations.review_cover_refund_open', [
-                    'settle' => __('admin.refund_requests.settle'),
-                    'abandon' => __('admin.actions.abandon_refund'),
-                ])]);
+                throw $this->refundStillOpen('separate_from_grant', $payment);
             } else {
                 $grants = $this->grantIdsSince($licence, $first);
                 $besideGrant = $grants !== [];
@@ -1539,6 +1536,16 @@ class OrganizationLicenceService
         }, 3);
     }
 
+    private function refundStillOpen(string $field, Payment $payment): ValidationException
+    {
+        return ValidationException::withMessages([$field => __('admin.organizations.review_refund_open', [
+            'payment' => $payment->displayReference(),
+            'settle' => __('admin.refund_requests.settle'),
+            'confirm' => __('admin.actions.confirm_stale_refund'),
+            'abandon' => __('admin.actions.abandon_refund'),
+        ])]);
+    }
+
     private function refreshReceipt(Payment $payment): void
     {
         DB::afterCommit(function () use ($payment): void {
@@ -1580,10 +1587,7 @@ class OrganizationLicenceService
             }
 
             if ($refundOpen) {
-                throw ValidationException::withMessages(['grant_entry_id' => __('admin.organizations.review_cover_refund_open', [
-                    'settle' => __('admin.refund_requests.settle'),
-                    'abandon' => __('admin.actions.abandon_refund'),
-                ])]);
+                throw $this->refundStillOpen('grant_entry_id', $payment);
             }
 
             $grant = $this->grantsCovering($held->setRelation('payment', $payment), $grantEntryId)->first();

@@ -857,18 +857,34 @@ it('reads the smaller term before an invitation already sent is accepted', funct
         ->and(OrganizationMember::query()->where('organization_id', $licence->organization_id)->where('seat_status', 'active')->count())->toBe(4);
 });
 
-it('remembers what our staff decided about a refunded term with a later year paid', function (bool $keep): void {
+/**
+ * The running year was paid back while the next one is already paid.
+ *
+ * @return array{0: OrganizationSubscription, 1: PaymentIntent, 2: PaymentIntent}
+ */
+function ledgerRefundedTerm(): array
+{
     $owner = User::factory()->create();
-    $organization = OrganizationTestSupport::organization($owner);
+    $plan = OrganizationTestSupport::teamPlan();
+    $licence = app(OrganizationLicenceService::class)->createPending(
+        OrganizationTestSupport::organization($owner),
+        $plan,
+        app(OrganizationQuoteService::class)->quote($plan, 6),
+        'card',
+    );
+    $running = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
+    $next = ledgerPay(ledgerPeriodOrder($owner, $licence->refresh(), 8));
+    $running->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+    ledgerReturn($running);
+
+    return [$licence, $running, $next];
+}
+
+it('remembers what our staff decided about a refunded term with a later year paid', function (bool $keep): void {
+    [$licence, $yearA, $yearB] = ledgerRefundedTerm();
     $plan = OrganizationTestSupport::teamPlan();
     $staff = ledgerStaff();
     $licences = app(OrganizationLicenceService::class);
-    $licence = $licences->createPending($organization, $plan, app(OrganizationQuoteService::class)->quote($plan, 6), 'card');
-    $yearA = ledgerPay(ledgerPeriodOrder($owner, $licence, 6));
-    $yearB = ledgerPay(ledgerPeriodOrder($owner, $licence->refresh(), 8));
-
-    $yearA->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
-    ledgerReturn($yearA);
     $waiting = $licence->entries()->awaitingDecision()->sole();
     $next = $licence->entries()->where('payment_id', $yearB->payment->getKey())->sole()->getAttributes();
 
@@ -1809,6 +1825,16 @@ it('offers the same late transfer in the panel and names the period before it is
     expect((int) $grant->fresh()->payment_id)->toBe((int) $held->payment_id);
 });
 
+function ledgerRefundOpen(Payment $payment): string
+{
+    return __('admin.organizations.review_refund_open', [
+        'payment' => $payment->displayReference(),
+        'settle' => __('admin.refund_requests.settle'),
+        'confirm' => __('admin.actions.confirm_stale_refund'),
+        'abandon' => __('admin.actions.abandon_refund'),
+    ]);
+}
+
 it('covers no payment whose refund is open, and a later refund takes the period back', function (): void {
     [, $licence, $held, $staff] = ledgerHeldPeriod();
     $endsAt = $licence->refresh()->current_period_ends_at->copy();
@@ -1823,7 +1849,7 @@ it('covers no payment whose refund is open, and a later refund takes the period 
     $this->actingAs($staff);
     $cover = fn (): bool => $licences->coverByGrant($held->fresh(), $staff, (int) $grant->getKey());
 
-    expect($cover)->toThrow(ValidationException::class, __('admin.organizations.review_cover_refund_open', ['settle' => __('admin.refund_requests.settle'), 'abandon' => __('admin.actions.abandon_refund')]))
+    expect($cover)->toThrow(ValidationException::class, ledgerRefundOpen($payment))
         ->and($held->fresh()->status)->toBe('deferred')
         ->and($grant->fresh()->payment_id)->toBeNull();
 
@@ -1849,7 +1875,7 @@ it('applies no held payment whose refund is open, and applies it once the refund
     $this->actingAs($staff);
     $apply = fn (): bool => app(OrganizationLicenceService::class)->decide($held->fresh(), $staff, true);
 
-    expect($apply)->toThrow(ValidationException::class, __('admin.organizations.review_cover_refund_open', ['settle' => __('admin.refund_requests.settle'), 'abandon' => __('admin.actions.abandon_refund')]))
+    expect($apply)->toThrow(ValidationException::class, ledgerRefundOpen($payment))
         ->and([$held->fresh()->status, $held->fresh()->applied_at])->toBe(['deferred', null])
         ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue();
 
@@ -1945,6 +1971,87 @@ function ledgerReviewPanel(OrganizationSubscription $licence, User $staff): Test
 
     return Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class]);
 }
+
+it('says that the licence closes, and from which day it opens again, only where that happens', function (): void {
+    [$licence] = ledgerRefundedTerm();
+    $waiting = $licence->entries()->awaitingDecision()->sole();
+    $staff = ledgerStaff();
+    $returned = TestAction::make('returnEntry')->table($waiting);
+    $next = $licence->entries()->where('starts_at', '>', now())->sole()->starts_at->format('d.m.Y');
+    $closing = [
+        __('admin.organizations.review_close_heading'),
+        __('admin.organizations.review_close_submit'),
+        __('admin.organizations.review_close_description'),
+    ];
+
+    ledgerReviewPanel($licence, $staff)->mountAction($returned)->assertMountedActionModalSee([
+        $licence->organization->name,
+        $waiting->payment->displayReference(),
+        ...$closing,
+        __('admin.organizations.review_close_next', ['date' => $next]),
+        __('admin.organizations.review_returned_final'),
+    ]);
+
+    ledgerReviewPanel($licence, $staff)->mountAction(TestAction::make('applyEntry')->table($waiting))->assertMountedActionModalSee([
+        __('admin.organizations.review_keep_heading'),
+        __('admin.organizations.review_keep_submit'),
+        __('admin.organizations.review_keep_description', ['date' => $waiting->ends_at->format('d.m.Y')]),
+        __('admin.organizations.review_keep_final'),
+    ])->assertMountedActionModalDontSee(__('admin.organizations.review_apply_description'));
+
+    $this->travelTo($waiting->ends_at->copy()->addDay());
+
+    ledgerReviewPanel($licence, $staff)->mountAction($returned)
+        ->assertMountedActionModalSee(__('admin.organizations.review_returned_over'))
+        ->assertMountedActionModalDontSee($closing);
+
+    $this->travelBack();
+
+    ledgerReviewPanel($licence, $staff)->callAction($returned)->assertNotified(__('admin.organizations.review_closed'));
+
+    expect($licence->refresh()->grantsAccess())->toBeFalse()
+        ->and($waiting->fresh()->status)->toBe('reversed');
+});
+
+it('says nothing of the licence when a payment that was only held went back', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+
+    ledgerReviewPanel($licence, $staff)->mountAction(TestAction::make('returnEntry')->table($held))
+        ->assertMountedActionModalSee([
+            $licence->organization->name,
+            $held->payment->displayReference(),
+            __('admin.organizations.review_returned_heading'),
+            __('admin.organizations.review_returned_submit'),
+            __('admin.organizations.review_returned_description'),
+            __('admin.organizations.review_returned_final'),
+        ])
+        ->assertMountedActionModalDontSee([
+            __('admin.organizations.review_close_submit'),
+            __('admin.organizations.review_close_description'),
+        ]);
+
+    ledgerReviewPanel($licence, $staff)->mountAction(TestAction::make('applyEntry')->table($held))->assertMountedActionModalSee([
+        __('admin.organizations.review_apply_heading'),
+        __('admin.organizations.review_apply_description'),
+        __('admin.organizations.review_apply_final'),
+    ]);
+});
+
+it('tells whoever comes second that a colleague has already decided', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $grant = ledgerGrant($licence, $staff);
+    $apply = ledgerReviewPanel($licence, $staff)->mountAction(TestAction::make('applyEntry')->table($held))
+        ->setActionData(['separate_from_grant' => true]);
+    $cover = ledgerReviewPanel($licence, $staff)->mountAction(TestAction::make('coverEntry')->table($held))
+        ->assertMountedActionModalSee(__('admin.organizations.review_cover_grant_help'))
+        ->setActionData(['grant_entry_id' => (int) $grant->getKey()]);
+
+    expect(app(OrganizationLicenceService::class)->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeTrue();
+
+    $cover->callMountedAction()->assertHasActionErrors(['grant_entry_id']);
+    $apply->callMountedAction()->assertNotified(__('admin.organizations.review_already_decided'));
+    ledgerReviewPanel($licence, $staff)->assertCanNotSeeTableRecords([$held]);
+});
 
 /**
  * A licence our staff gave before licences had rows, after the money that waits came.
