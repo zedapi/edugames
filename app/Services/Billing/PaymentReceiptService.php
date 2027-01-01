@@ -8,6 +8,7 @@ use App\Models\PaymentReceipt;
 use App\Models\User;
 use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
 use App\Services\Organizations\OrganizationInvoiceService;
+use App\Support\Billing\SchoolPurchase;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -151,10 +152,11 @@ class PaymentReceiptService
         $withheld = data_get($intentMetadata, CheckoutService::ACTIVATION_WITHHELD) === true;
         $withheldNotice = $this->translated('billing.receipt.activation_withheld', $locale, fallbackLiteral: 'Payment received, but this payment did not activate a plan. Please contact support.');
         $security = $this->security($payment, $locale, $isActivation);
+        $heldNotice = $this->licenceHeldNotice($payment, $locale);
 
-        if ($payment->organization_subscription_id !== null && $this->licenceDeferred($payment)) {
+        if ($heldNotice !== null) {
             $withheld = true;
-            $withheldNotice = $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not been applied to the school licence yet. Please contact support.');
+            $withheldNotice = $heldNotice;
         }
 
         if ($withheld) {
@@ -175,9 +177,11 @@ class PaymentReceiptService
             'documentStatus' => $isActivation
                 ? $this->translated('billing.receipt.activation_status', $locale, fallbackLiteral: 'Activated')
                 : (string) __('billing.statuses.paid', [], $locale),
-            'documentSubtitle' => $withheld
-                ? $withheldNotice
-                : $this->translated('billing.receipt.plan_activated', $locale, ['plan' => $planName], $planName.' activated'),
+            'documentSubtitle' => match (true) {
+                $withheld => $withheldNotice,
+                $payment->organization_subscription_id !== null => SchoolPurchase::fromPayment($payment)->message($locale),
+                default => $this->translated('billing.receipt.plan_activated', $locale, ['plan' => $planName], $planName.' activated'),
+            },
             'sandboxBadge' => $this->translated('billing.receipt.sandbox_badge', $locale, fallbackLiteral: 'Sandbox test'),
             'seller' => $this->seller($payment, $locale, $isActivation),
             'buyer' => $this->buyer($user, $locale, $isActivation),
@@ -230,6 +234,13 @@ class PaymentReceiptService
         $days = (int) $startsAt->diffInDays($endsAt, true);
 
         return $days < 1 ? '' : (string) trans_choice('billing.receipt.days', $days, ['count' => $days], $locale);
+    }
+
+    public function licenceHeldNotice(Payment $payment, string $locale): ?string
+    {
+        return $payment->organization_subscription_id !== null && $this->licenceDeferred($payment)
+            ? $this->translated('billing.receipt.licence_deferred', $locale, fallbackLiteral: 'Payment received, but it has not been applied to the school licence yet. Please contact support.')
+            : null;
     }
 
     private function licenceDeferred(Payment $payment): bool
@@ -322,7 +333,9 @@ class PaymentReceiptService
      */
     private function security(Payment $payment, string $locale, bool $isActivation): array
     {
-        $points = [$this->translated('billing.receipt.note', $locale, fallbackLiteral: 'The features included in your plan are now active.')];
+        $points = [$payment->organization_subscription_id === null
+            ? $this->translated('billing.receipt.note', $locale, fallbackLiteral: 'The features included in your plan are now active.')
+            : SchoolPurchase::received()->message($locale)];
 
         if ($this->cardRail($payment)) {
             $points[] = $this->translated('billing.receipt.security_warning', $locale, fallbackLiteral: 'We never ask for SMS codes or passwords.');

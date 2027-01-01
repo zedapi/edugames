@@ -12,6 +12,7 @@ const OPERATIONS = ["+", "-", "*", "/", "compare"];
 const DIGITS = [1, 2, 3];
 const TIMES = [60, 180, 300, 600, 0];
 const STEPS = ["opponent", "questions", "time"];
+const OWN_ADDRESS_MS = 3000;
 
 export const BOT_LEVELS = {
     easy: { accuracy: 65, reaction: 0, minDelayMs: 4000, maxDelayMs: 7000 },
@@ -94,6 +95,41 @@ export function widensNumbers(choice, widened) {
     return widened.some((entry) => choice.operations.includes(entry.operation) && Number(entry.difficulty) === choice.digits);
 }
 
+async function addressIsGone(address) {
+    const controller = new AbortController();
+    const limit = setTimeout(() => controller.abort(), OWN_ADDRESS_MS);
+    try {
+        const { status } = await fetch(address, {
+            method: "HEAD",
+            mode: "same-origin",
+            credentials: "same-origin",
+            cache: "no-store",
+            redirect: "manual",
+            signal: controller.signal,
+        });
+        return status === 404 || status === 410;
+    } catch (_) {
+        return false;
+    } finally {
+        clearTimeout(limit);
+    }
+}
+
+function createDeparture(location, entryUrl) {
+    let leaving = false;
+    return async () => {
+        if (leaving) {
+            return;
+        }
+        leaving = true;
+        if (await addressIsGone(location.href)) {
+            location.replace(entryUrl);
+        } else {
+            location.reload();
+        }
+    };
+}
+
 export function mountSetup({
     root,
     config,
@@ -108,7 +144,7 @@ export function mountSetup({
         csrfToken: config.csrfToken,
         onlineTarget: window,
         storage: storageOf("sessionStorage"),
-        goToEntry: () => window.location.reload(),
+        goToEntry: createDeparture(location, config.entryUrl),
     }),
 }) {
     const find = (selector) => root.querySelector(selector);

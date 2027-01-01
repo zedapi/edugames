@@ -109,11 +109,13 @@
                         @endif
 
                         @if ($seatsOffered)
-                            <p x-cloak x-show="sum !== ''" aria-live="polite" class="mt-3 flex items-start gap-1.5 text-sm font-semibold text-gray-900 dark:text-white" data-added-seats-sum>
-                                <x-menu.icon name="banknote" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                            <p id="added-seats-sum" aria-live="polite" class="flex items-start gap-1.5 text-sm font-semibold text-gray-900 dark:text-white" x-bind:class="sum !== '' && 'mt-3'" data-added-seats-sum>
+                                <span x-cloak x-show="sum !== ''" class="mt-0.5 shrink-0 text-brand-600 dark:text-brand-300">
+                                    <x-menu.icon name="banknote" class="h-4 w-4" aria-hidden="true" />
+                                </span>
                                 <span class="min-w-0" x-text="sum"></span>
                             </p>
-                            <button type="submit" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
+                            <button type="submit" aria-describedby="added-seats-sum" class="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600">
                                 <x-menu.icon name="plus" class="h-4 w-4" aria-hidden="true" />
                                 {{ __('organization.console.billing.add_seats') }}
                             </button>
@@ -156,11 +158,8 @@
                         @endif
                     </form>
                 </div>
-            @elseif ($renewalAwaitsReview)
-                    <div role="status" class="mb-5 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-200">
-                        <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span class="min-w-0">{{ __('organization.console.renewal_awaiting_review') }}</span>
-                    </div>
+            @else
+                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :own-order-open="$ownOrderOpen" :ended-on="$licenceEndedOn" />
             @endif
 
             @if ($showInvoices)

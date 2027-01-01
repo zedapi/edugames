@@ -66,8 +66,8 @@ const harnessHtml = () => `<!doctype html>
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
 
-const serve = async (page) => {
-    const server = { bundles: 0, answers: 0, loseNextAnswer: false, picture: 'cat', forgetTokens: () => tokens.clear() };
+const serve = async (page, { prompt = 'Only prompt' } = {}) => {
+    const server = { bundles: 0, answers: 0, loseNextAnswer: false, picture: 'cat', prompt, forgetTokens: () => tokens.clear() };
     const tokens = new Map();
 
     const bundle = () => {
@@ -80,7 +80,7 @@ const serve = async (page) => {
         return {
             success: true,
             answer_salt: `salt-${server.bundles}`,
-            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Only prompt', options, grade_token: token, revision: server.picture, imageUrl: `${ORIGIN}/picture/${server.picture}?v=${server.bundles}` }],
+            questions: [{ id: 'q1', type: 'single_choice', prompt: server.prompt, options, grade_token: token, revision: server.picture, imageUrl: `${ORIGIN}/picture/${server.picture}?v=${server.bundles}` }],
         };
     };
 
@@ -221,39 +221,124 @@ test('retries the choice when only the picture address has rotated', async ({ pa
     expect(server.answers).toBe(2);
 });
 
-const SCREENS = [
-    ['a phone', { width: 390, height: 844 }],
-    ['a desktop', { width: 1366, height: 768 }],
-];
+test('draws no box for the words of a picture question until words arrive', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page, { prompt: '' });
+    const words = page.locator('#questionPrompt');
+    const dialog = page.locator('#questionModal [role="dialog"]');
+
+    await openQuestion(page);
+    await expect(page.locator('#questionImage')).toBeVisible();
+    await expect(words).toBeHidden();
+    await expect(dialog).toHaveAccessibleName(I18N.question_number.replace(':number', '1'));
+    await expect(page.locator('#questionImage')).toHaveAccessibleName(I18N.question_modal_title);
+
+    server.forgetTokens();
+    server.picture = 'dog';
+    server.prompt = 'Which animal is it?';
+    await press(page);
+
+    await expect(words).toBeVisible();
+    await expect(words).toHaveText('Which animal is it?');
+    await expect(page.locator('#questionImage')).toHaveAccessibleName('Which animal is it?');
+});
+
+const SCREENS = [[320, 568], [390, 844], [667, 375], [844, 390], [1366, 768]];
+const LOCALES = ['en', 'uz', 'ru', 'de', 'es'];
+const NOTICES = LOCALES.flatMap((locale) => {
+    const { question_updated: updated, answer_check_failed: failed, question_error: error } = translations(locale);
+
+    return [updated, failed, error];
+});
+
+const COUNTERS = LOCALES.map((locale) => translations(locale).question_progress_count.replace(':used', '100').replace(':total', '100'));
 
 const firstAnswer = (page) => page.locator('#questionOptions .baraban-option').first();
 
-const noticeOverAnswer = (page) => page.evaluate(() => {
-    const notice = document.querySelector('.baraban-toast');
-    const box = notice.getBoundingClientRect();
-    const answers = [...document.querySelectorAll('#questionOptions .baraban-option')];
+const noticeFaults = (page) => page.evaluate(({ notices, counters }) => {
+    const notice = document.querySelector('.baraban-toast:last-child');
+    const body = document.querySelector('.baraban-question-modal__body');
+    const header = document.querySelector('.baraban-question-modal__header').getBoundingClientRect();
+    const strip = window.innerWidth < 740;
+    const close = document.querySelector('#closeQuestionModalBtn').getBoundingClientRect();
+    const title = document.querySelector('#questionStudentName');
+    const counter = document.querySelector('#questionProgress');
+    const words = [title.textContent, counter.textContent];
+    const obstacles = [...document.querySelectorAll('#questionOptions .baraban-option, #closeQuestionModalBtn')];
+    const { scrollTop } = body;
+    const { textContent } = notice;
+    const faults = [];
+    const under = (selector, box) => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        const apart = rect.right <= box.left || rect.left >= box.right || rect.bottom <= box.top || rect.top >= box.bottom;
+        const whole = rect.left >= box.left && rect.right <= box.right && rect.top >= box.top && rect.bottom <= box.bottom;
+
+        return { apart, whole };
+    };
+
+    title.textContent = 'A question for Abdurahmon Abdurahmonov, a pupil with a long name';
 
     notice.style.pointerEvents = 'auto';
-    const onTop = notice.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+
+    for (const dark of [false, true]) {
+        document.documentElement.classList.toggle('dark', dark);
+
+        for (const text of notices) {
+            notice.textContent = text;
+            counter.textContent = counters[notices.indexOf(text) % counters.length];
+
+            for (const top of [0, body.scrollHeight]) {
+                body.scrollTop = top;
+                const box = notice.getBoundingClientRect();
+                const name = `${dark ? 'dark' : 'light'}, scrolled to ${Math.round(body.scrollTop)}: ${text}`;
+
+                if (box.top < 0 || box.left < 0 || box.right > window.innerWidth || box.bottom > header.bottom) {
+                    faults.push(`outside the header by ${box.bottom - header.bottom}px, ${name}`);
+                }
+
+                const pill = under('.baraban-question-modal__progress', box);
+
+                if (strip && ! (pill.whole && under('#questionModal .baraban-modal__heading', box).whole)) {
+                    faults.push(`the title or the counter looks out, ${name}`);
+                }
+
+                if (! strip && ! pill.whole && ! pill.apart) {
+                    faults.push(`cuts through the counter, ${name}`);
+                }
+
+                if (strip && (box.height < close.height || Math.abs(box.top - header.top - (header.bottom - 1 - box.bottom)) > 1)) {
+                    faults.push(`uneven in the header, ${name}`);
+                }
+
+                if (obstacles.some((node) => {
+                    const rect = node.getBoundingClientRect();
+                    const visibleTop = body.contains(node) ? Math.max(rect.top, header.bottom) : rect.top;
+
+                    return rect.left < box.right && rect.right > box.left && visibleTop < box.bottom && rect.bottom > box.top;
+                })) {
+                    faults.push(`over a button, ${name}`);
+                }
+
+                if (! notice.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
+                    faults.push(`covered, ${name}`);
+                }
+            }
+        }
+    }
+
+    document.documentElement.classList.remove('dark');
     notice.style.pointerEvents = '';
+    notice.textContent = textContent;
+    [title.textContent, counter.textContent] = words;
+    body.scrollTop = scrollTop;
 
-    const [under] = answers.map((answer, index) => {
-        const rect = answer.getBoundingClientRect();
-        const left = Math.max(rect.left, box.left);
-        const right = Math.min(rect.right, box.right);
-        const top = Math.max(rect.top, box.top);
-        const bottom = Math.min(rect.bottom, box.bottom);
+    return faults;
+}, { notices: NOTICES, counters: COUNTERS });
 
-        return { index, width: right - left, height: bottom - top, x: (left + right) / 2, y: (top + bottom) / 2 };
-    }).filter(({ width, height }) => width > 8 && height > 8);
-
-    return { onTop, under };
-});
-
-for (const [screen, viewport] of SCREENS) {
-    test(`shows the changed picture and waits for a fresh choice on ${screen}`, async ({ page }) => {
+for (const [width, height] of SCREENS) {
+    test(`shows the changed picture under a notice clear of the answers at ${width}x${height}`, async ({ page }) => {
         test.setTimeout(90000);
-        await page.setViewportSize(viewport);
+        await page.setViewportSize({ width, height });
         const server = await serve(page);
 
         await openQuestion(page);
@@ -262,18 +347,14 @@ for (const [screen, viewport] of SCREENS) {
         await press(page);
 
         await expect(page.getByText(I18N.question_updated)).toBeVisible();
+        expect(await noticeFaults(page)).toEqual([]);
         await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/dog\?v=2$/);
         await expect(page.locator('#continueQuestionBtn')).toBeHidden();
         await expect(firstAnswer(page)).toBeEnabled();
         await expect(firstAnswer(page)).toBeFocused();
         expect(server.answers).toBe(1);
 
-        const { onTop, under } = await noticeOverAnswer(page);
-        expect(onTop, 'the notice is painted over the question window').toBe(true);
-        expect(under, 'an answer lies under the notice').toBeTruthy();
-
-        await page.mouse.click(under.x, under.y);
-        await expect(page.locator('#questionOptions .baraban-option').nth(under.index)).toHaveClass(/is-(correct|wrong)/);
+        await press(page);
         await expectGraded(page);
         expect(server.answers).toBe(2);
     });

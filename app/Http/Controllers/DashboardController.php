@@ -191,7 +191,7 @@ class DashboardController extends Controller
         // was switched off.
         $seat = OrganizationSupport::isEnabled()
             ? OrganizationMember::query()
-                ->with('organization:id,name')
+                ->with('organization:id,uuid,name')
                 ->where('held_seat_user_id', $user->getKey())
                 ->first()
             : null;
@@ -224,6 +224,7 @@ class DashboardController extends Controller
             'dashboardOrganizationSeat' => $seat === null ? null : [
                 'id' => (int) $seat->getKey(),
                 'name' => (string) ($seat->organization->name ?? ''),
+                'organization' => (string) ($seat->organization->uuid ?? ''),
                 'status' => $seat->seat_status->value,
                 'reserved_until' => $seat->seat_status === SeatStatus::PendingPersonalExpiry
                     ? $periodEnd?->format('d.m.Y')

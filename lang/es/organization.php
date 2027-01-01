@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'El pago ha llegado y se está revisando. No hace falta pagar de nuevo.',
+        'order_open' => 'Hay un pago sin terminar de la licencia. Si ya pagó, espere unos minutos y no pague de nuevo. Si no ha pagado, continúe.',
         'nav' => 'Organización',
         'overview' => [
             'title' => 'Organización',
@@ -247,6 +248,7 @@ return [
             'rotate_code' => 'Código nuevo',
             'recent_activity' => 'Actividad reciente',
             'empty_activity' => 'Todavía no ha ocurrido nada.',
+            'licence_ended' => 'La licencia terminó el :date',
             'no_licence' => 'Sin licencia',
             'no_licence_description' => 'Compre plazas para activar la organización.',
         ],
@@ -343,6 +345,7 @@ return [
         'reserved_description' => 'Se activa automáticamente el :date, cuando termine su plan personal.',
         'reserved_action' => 'Activar ahora',
         'reserved_confirm' => 'Se perderá la parte restante de su plan personal. ¿Continuar?',
+        'ask_administrator' => 'Póngase en contacto con el administrador de su escuela.',
         'leave' => 'Salir de la organización',
         'leave_confirm' => 'Sus límites vuelven al plan gratuito. ¿Continuar?',
         'join_title' => 'Unirse a una escuela',

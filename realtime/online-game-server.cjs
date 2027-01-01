@@ -6553,6 +6553,7 @@ async function shutdown(signal) {
   closing = true;
   giveUpAllSaving("shutdown");
   rooms.forEach(function (room) {
+    if (room.status === "finished") return;
     emitRoomEvent(room.code, "room:closed", { code: "server_restart", redirectToMain: true });
   });
   await new Promise(function (resolve) {

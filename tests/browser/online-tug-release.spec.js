@@ -75,6 +75,38 @@ test('setting up gets through a release, twice in one tab, with one reload each 
     await host.context.close();
 });
 
+test('REG-10: after a rollback setting up ends on the entry page, not on an address that is gone', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const host = await visit(browser, 'host', '/games/online/new');
+    await host.page.locator('[data-sets-state="ready"]').waitFor({ state: 'attached' });
+    await host.context.route(/\/games\/online\/new$/, (route) => route.fulfill({ status: 404, body: 'gone' }));
+
+    await host.world.release(host.page);
+    expect(new URL(host.page.url()).pathname).toBe('/uz/games/online');
+    await expect(host.page.locator('[data-online-entry]')).toBeVisible();
+    await host.context.close();
+});
+
+test('REG-10: setting up reloads in place when its own address never answers', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const host = await visit(browser, 'host', '/games/online/new');
+    const ready = host.page.locator('[data-sets-state="ready"]');
+    const asked = [];
+    await ready.waitFor({ state: 'attached' });
+    await host.context.route(/\/games\/online\/new$/, (route) => {
+        if (route.request().method() === 'GET') {
+            return route.fallback();
+        }
+        asked.push(route.request().method());
+    });
+
+    await host.world.release(host.page);
+    await expect.poll(() => host.loads, { timeout: 10_000 }).toEqual(['/uz/games/online/new', '/uz/games/online/new']);
+    await expect(ready).toHaveJSProperty('hidden', false, { timeout: 20_000 });
+    expect(asked).toEqual(['HEAD']);
+    await host.context.close();
+});
+
 test('the list of public games comes back after a release', async ({ browser }) => {
     test.setTimeout(90_000);
     const guest = await visit(browser, 'third', '/games/online', true);

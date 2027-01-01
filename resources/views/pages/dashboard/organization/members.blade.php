@@ -14,7 +14,7 @@
         SeatStatus::Removed->value => ['icon' => 'user-minus', 'classes' => 'bg-gray-100 text-gray-600 ring-gray-200 dark:bg-white/5 dark:text-gray-300 dark:ring-gray-700'],
     ];
 
-    $noFreeSeat = $licence?->isUsable() === true && $seatSummary['available'] < 1;
+    $noFreeSeat = $licenceRuns && $seatSummary['available'] < 1;
     $ownsSchool = (int) $organization->owner_user_id === (int) $member->user_id;
     $billingUrl = Localization::path('/dashboard/organization/billing').'?organization='.$organization->uuid;
 
@@ -24,7 +24,7 @@
     $actionError = 'border-error-200 bg-error-50 text-error-600 hover:bg-error-100 dark:border-error-500/40 dark:bg-error-500/10 dark:text-error-300 dark:hover:bg-error-500/20';
     $actionNeutral = 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.06]';
 
-    $memberRows = $members->map(static function ($row) use ($member, $noFreeSeat): array {
+    $memberRows = $members->map(static function ($row) use ($member, $noFreeSeat, $licenceRuns): array {
         $status = SeatStatus::normalize($row->seat_status);
         $awaitsResume = $row->awaitsResume();
         $shownStatus = $awaitsResume ? SeatStatus::Suspended : $status;
@@ -47,7 +47,7 @@
             'can_resume' => $awaitsResume && ($isOwner ? $row->user_id === $member->user_id : $outranks),
             'can_remove' => ! $isOwner && ($shownStatus !== SeatStatus::Removed || $row->endedWithLicence())
                 && ($outranks || ($row->user_id === $member->user_id && ! $awaitsResume)),
-            'can_readd' => ! $isOwner && $status === SeatStatus::Removed && ! $awaitsResume && $email !== '' && ! $noFreeSeat,
+            'can_readd' => ! $isOwner && $status === SeatStatus::Removed && ! $awaitsResume && $email !== '' && $licenceRuns && ! $noFreeSeat,
             'show_pending_hint' => $status === SeatStatus::PendingPersonalExpiry,
             'muted' => $shownStatus === SeatStatus::Removed,
             'remove_description' => __('organization.console.members.remove_confirm_description', ['name' => $name]),
@@ -136,7 +136,9 @@
                 </div>
             @endif
 
-            @if (! $noFreeSeat || $ownsSchool)
+            @if (! $licenceRuns)
+                <x-organization.no-licence :organization="$organization" :awaits-review="$renewalAwaitsReview" :order-open="$orderOpen" :own-order-open="$ownOrderOpen" :ended-on="$licenceEndedOn" class="mb-6" />
+            @elseif (! $noFreeSeat || $ownsSchool)
             <form method="POST" action="{{ Localization::path('/dashboard/organization/invites') }}" class="mb-6 rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-800 dark:bg-white/[0.03] sm:p-5" x-data>
                 @csrf
                 <input type="hidden" name="organization" value="{{ $organization->uuid }}" />

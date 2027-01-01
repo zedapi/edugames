@@ -154,7 +154,7 @@ it('locks the whole row of the set before anything else in the save', function (
     GameContentService::GAME_TICKETS,
 ]);
 
-it('locks the row before a quick switch writes it', function (string $table, Closure $act): void {
+it('locks the row before a quick switch or a full quiz save writes it', function (string $table, Closure $act): void {
     $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
     $quiz = OnlineQuizSubject::query()->create([
         'user_id' => $this->owner->getKey(),
@@ -173,6 +173,7 @@ it('locks the row before a quick switch writes it', function (string $table, Clo
     'title of a set' => ['content_sets', fn (ContentSet $set) => app(GameContentService::class)->changeMeta($set, 'Yangi nom', 'Yangi tavsif')],
     'visibility of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateVisibility($quiz, 'private')],
     'title of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->changeMeta($quiz, 'Yangi nom', null)],
+    'full save of a quiz' => ['online_quiz_subjects', fn (ContentSet $set, OnlineQuizSubject $quiz) => app(OnlineQuizService::class)->updateSubject($quiz, ['name' => 'Yangi nom'])],
 ]);
 
 it('uploads a new cover before it locks the set', function (string $gameKey): void {
@@ -227,6 +228,92 @@ it('leaves no cover behind when the save fails after the upload', function (): v
         ->and(Storage::disk('local')->allFiles('content/covers'))->toBe([])
         ->and(MediaAsset::withTrashed()->count())->toBe(0)
         ->and($set->fresh()->cover_media_id)->toBeNull();
+});
+
+it('leaves a cover refused right after its upload to the prune of temporary pictures', function (): void {
+    $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
+    $cdn = setSaveCdn(uploaded: 'processing', read: 'failed');
+
+    expect(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, [
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ])))->toThrow(ValidationException::class)
+        ->and($cdn->requests)->toBe(['upload', 'GET'])
+        ->and(MediaAsset::query()->count())->toBe(1)
+        ->and($set->fresh()->cover_media_id)->toBeNull();
+
+    $this->artisan('media:prune-temporary', ['--hours' => 24])->assertSuccessful();
+    expect(MediaAsset::query()->count())->toBe(1);
+
+    $this->travel(25)->hours();
+    $this->artisan('media:prune-temporary', ['--hours' => 24])->assertSuccessful();
+
+    expect(MediaAsset::withTrashed()->count())->toBe(0)
+        ->and($cdn->requests)->toBe(['upload', 'GET', 'DELETE']);
+});
+
+it('uploads a new cover of a quiz before it locks the quiz', function (): void {
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Viktorina',
+        'slug' => 'viktorina',
+        'language' => 'uz',
+        'visibility' => 'private',
+    ]);
+    $cdn = setSaveCdn();
+
+    $statements = setSaveStatements(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'name' => 'Viktorina',
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ]));
+
+    expect($cdn->requests)->toBe(['upload'])
+        ->and($cdn->levels)->toBe([0])
+        ->and($statements)->not->toContain('insert media_assets')
+        ->and($quiz->fresh()->coverMedia?->kind)->toBe('content-set-cover')
+        ->and($quiz->coverMedia?->kind)->toBe('content-set-cover')
+        ->and(MediaAsset::query()->count())->toBe(1);
+});
+
+it('leaves no new cover of a quiz behind and keeps the old one when the save fails after the upload', function (): void {
+    $old = MediaAsset::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'disk' => 'local',
+        'path' => 'games/online-quiz/covers/old.webp',
+        'original_name' => 'old.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 3,
+        'kind' => GameContentService::COVER_IMAGE_KIND,
+    ]);
+    Storage::disk('local')->put($old->path, 'old');
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Viktorina',
+        'slug' => 'viktorina',
+        'language' => 'uz',
+        'visibility' => 'private',
+        'cover_media_id' => $old->getKey(),
+    ]);
+    $uploaded = [];
+    MediaAsset::created(function (MediaAsset $asset) use (&$uploaded): void {
+        $uploaded[] = [$asset->kind, Storage::disk('local')->exists($asset->path)];
+    });
+    $written = null;
+    OnlineQuizSubject::saved(function (OnlineQuizSubject $saved) use (&$written): void {
+        $written = (int) $saved->cover_media_id;
+
+        throw new RuntimeException('refused');
+    });
+
+    expect(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'name' => 'Viktorina',
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ]))->toThrow(RuntimeException::class, 'refused');
+
+    expect($uploaded)->toBe([[GameContentService::TEMP_COVER_IMAGE_KIND, true]])
+        ->and($written)->toBeGreaterThan((int) $old->getKey())
+        ->and(MediaAsset::withTrashed()->pluck('id')->all())->toBe([$old->getKey()])
+        ->and(Storage::disk('local')->allFiles('games/online-quiz/covers'))->toBe([$old->path])
+        ->and((int) $quiz->fresh()->cover_media_id)->toBe((int) $old->getKey());
 });
 
 it('asks the service about a picture still in work once, before the save opens its transaction', function (string $act, string $answer): void {

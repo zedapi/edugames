@@ -2,6 +2,7 @@
 
 use App\Enums\OrganizationRole;
 use App\Models\Organization;
+use App\Models\OrganizationMember;
 use App\Models\OrganizationSubscription;
 use App\Models\PaymentIntent;
 use App\Models\PaymentProvider;
@@ -13,6 +14,7 @@ use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\OrganizationLicenceService;
 use App\Services\Organizations\OrganizationQuoteService;
 use Database\Seeders\PlansSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -237,7 +239,7 @@ it('tells a school what its payment bought', function (string $case, string $mes
     expect($html)->toContain(e($message))
         ->toMatch(resultRow("To'langan o'rinlar", $seats))
         ->toMatch(resultRow(__('billing.result.valid_until'), $endsOn))
-        ->and($hrefs[1])->toBe(['/uz/dashboard/organization/members', '/uz/payments'])
+        ->and($hrefs[1])->toBe(['/uz/dashboard/organization/members?organization='.PaymentIntent::query()->latest('id')->first()->organizationSubscription->organization->uuid, '/uz/payments'])
         ->and(resultActions($html))->toContain(e("O'qituvchi taklif qilish"));
 })->with([
     'first purchase' => ['first purchase', "Maktab litsenziyasi to'landi. Endi o'qituvchilaringizni taklif qiling.", '7', '29.12.2027'],
@@ -260,6 +262,41 @@ it('promises a school no licence while its payment is held or after it was taken
         ->not->toContain(e(__('billing.result.school.paid_seats')))
         ->and(resultActions($html))->not->toContain('/dashboard/organization/members');
 })->with(['held', 'taken back']);
+
+it('leads the head of two schools to the members of the school that was paid', function (): void {
+    $intent = resultSchoolPaid('first purchase');
+    $paid = $intent->organizationSubscription->organization;
+    $paid->forceFill(['name' => 'Paid School'])->save();
+    $first = OrganizationTestSupport::organization($intent->user, ['name' => 'First School']);
+    OrganizationTestSupport::licence($first, 6);
+    $member = fn ($school) => $school->members()->where('user_id', $intent->user_id)->sole();
+    $member($paid)->forceFill(['role' => OrganizationRole::Admin->value, 'held_seat_user_id' => null, 'seat_status' => 'removed'])->save();
+    $member($first)->forceFill(['held_seat_user_id' => $intent->user_id, 'seat_status' => 'active'])->save();
+
+    $this->actingAs($intent->user)->get('/uz/dashboard/organization')->assertOk()->assertViewHas('organization', fn ($school): bool => $school->is($first));
+
+    preg_match_all('/<a href="([^"]+)"/', resultActions(resultSchoolPage($intent)), $hrefs);
+    expect($hrefs[1][0])->toBe('/uz/dashboard/organization/members?organization='.$paid->uuid);
+    $this->get($hrefs[1][0])->assertOk()->assertSee('Paid School')->assertDontSee('First School');
+});
+
+it('tells a school whose payment is not confirmed about its licence and not to pay again', function (string $locale, string $notAgain): void {
+    [, $licence] = resultSchool(false);
+    $intent = resultSchoolOrder($licence, 7);
+
+    $html = (string) $this->actingAs($intent->user)->get(route('payments.return', ['locale' => $locale, 'provider' => 'click', 'intent' => $intent->public_id]))
+        ->assertOk()->assertViewHas('state', 'pending')->getContent();
+
+    expect($html)->toContain(e($notAgain))
+        ->toContain(e(__('billing.result.school.pending', [], $locale)))
+        ->not->toContain(e(__('billing.result.pending.message', [], $locale)));
+})->with([
+    ['uz', "Qayta to'lamang"],
+    ['ru', 'Не платите ещё раз'],
+    ['en', 'Please do not pay again'],
+    ['de', 'Bitte zahlen Sie nicht noch einmal'],
+    ['es', 'No pague de nuevo'],
+]);
 
 it('leads a school back to its own order', function (string $status, bool $added): void {
     [$school, $licence] = resultSchool();
@@ -311,6 +348,7 @@ it('leaves the pages of a personal purchase as they were', function (): void {
         ->toContain(e(__('billing.result.unlocked_title')))
         ->not->toContain(e(__('billing.result.school.paid_seats')))
         ->and($hrefs[1])->toBe(['/uz/dashboard', '/uz/payments'])
+        ->and($page('pending'))->toContain(e(__('billing.result.pending.message')))
         ->and(resultActions($page('failed')))->toContain("\$dispatch('checkout:open', JSON.parse(")
         ->and(resultActions($page('expired')))->toContain('href="/uz/pricing"');
 });
@@ -346,5 +384,125 @@ it('writes to a school about the school in the receipt letter', function (bool $
     }
 
     expect(substr_count($words, "Maktab litsenziyasining keyingi davri to'landi. U 29.06.2027 da boshlanadi"))->toBe($personal ? 0 : 3)
-        ->and(str_contains($words, '/uz/dashboard/organization/members'))->toBe(! $personal);
+        ->and(str_contains($words, '/uz/dashboard/organization/billing?organization='))->toBe(! $personal)
+        ->and($words)->not->toContain('/uz/dashboard/organization/members');
 })->with(['school' => false, 'personal' => true]);
+
+/**
+ * @return array{words: string, link: string, label: string}
+ */
+function resultSchoolLetter(PaymentIntent $intent): array
+{
+    $payment = $intent->payment()->sole();
+    $receipt = app(PaymentReceiptService::class)->generate($payment, 'uz');
+    app()->detectEnvironment(fn (): string => 'local');
+    expect(app(PaymentReceiptMailService::class)->send($payment, $receipt))->toBeTrue();
+    app()->detectEnvironment(fn (): string => 'testing');
+
+    $letter = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+    $text = (string) $letter->getTextBody();
+    $words = html_entity_decode((string) $letter->getHtmlBody(), ENT_QUOTES).$text;
+    preg_match_all('/^(.+): https?:\/\/[^\/\s]+(\/\S+)$/m', $text, $links, PREG_SET_ORDER);
+    [, $label, $link] = $links[0];
+
+    expect($words)->toMatch('/<a href="https?:\/\/[^\/"]+'.preg_quote($link, '/').'"[^>]*>\s*'.preg_quote($label, '/').'\s*<\/a>/');
+
+    return ['words' => $words, 'link' => $link, 'label' => $label];
+}
+
+it('links the letter to the billing page of the school that paid, whichever the console opens first', function (): void {
+    $intent = resultSchoolPaid('added places');
+    $paid = $intent->organizationSubscription->organization;
+    $other = OrganizationTestSupport::organization($intent->user);
+    OrganizationTestSupport::licence($other, 6);
+    OrganizationMember::query()->where('organization_id', $paid->getKey())->where('user_id', $intent->user_id)->update(['role' => OrganizationRole::Admin->value, 'held_seat_user_id' => null]);
+    OrganizationMember::query()->where('organization_id', $other->getKey())->where('user_id', $intent->user_id)->update(['held_seat_user_id' => $intent->user_id]);
+
+    $letter = resultSchoolLetter($intent);
+
+    expect(OrganizationMember::query()->forConsole($intent->user_id)->pluck('organization_id')->all())->toBe([$other->getKey(), $paid->getKey()])
+        ->and($letter['link'])->toBe('/uz/dashboard/organization/billing?organization='.$paid->uuid)
+        ->and($letter['label'])->toBe("To'lovlar sahifasiga o'tish")
+        ->and($letter['words'])->not->toContain($other->uuid);
+    $this->actingAs($intent->user)->get($letter['link'])->assertOk()
+        ->assertViewHas('organization', fn (Organization $shown): bool => $shown->is($paid));
+});
+
+it('sends a payer who no longer manages the school to their own payments', function (string $case): void {
+    $intent = resultSchoolPaid('paid ahead');
+    $school = $intent->organizationSubscription->organization;
+    OrganizationTestSupport::licence(OrganizationTestSupport::organization($intent->user), 6);
+    $member = OrganizationMember::query()->where('organization_id', $school->getKey())->where('user_id', $intent->user_id);
+
+    match ($case) {
+        'teacher' => $member->update(['role' => OrganizationRole::Teacher->value]),
+        'gone' => $member->delete(),
+        'gone superadmin' => [
+            $member->delete(),
+            $this->seed(RolesAndPermissionsSeeder::class),
+            $intent->user->assignRole(config('admin.roles.superadmin')),
+        ],
+        'suspended' => $school->forceFill(['status' => 'suspended'])->save(),
+        'switched off' => config()->set('organizations.enabled', false),
+    };
+
+    $letter = resultSchoolLetter($intent->fresh());
+
+    expect($letter['link'])->toBe('/uz/payments')
+        ->and($letter['label'])->toBe(__('billing.result.cta_history'))
+        ->and($letter['words'])->not->toContain('/dashboard/organization');
+    $this->actingAs($intent->user->fresh())->get($letter['link'])->assertOk()
+        ->assertViewHas('payments', fn ($payments): bool => $payments->contains($intent->payment->getKey()));
+})->with(['teacher', 'gone', 'gone superadmin', 'suspended', 'switched off']);
+
+it('tells a payer who no longer manages the school only that the payment was received, once', function (string $case, bool $manages): void {
+    $intent = resultSchoolPaid($case);
+    $manages || OrganizationMember::query()->where('organization_id', $intent->organizationSubscription->organization_id)->where('user_id', $intent->user_id)->delete();
+
+    $letter = resultSchoolLetter($intent->fresh());
+    $text = (string) Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+    $received = __('billing.result.school.received', [], 'uz');
+    $bought = __('billing.result.school.'.['first purchase' => 'running', 'added places' => 'seats', 'paid ahead' => 'ahead'][$case], ['date' => '29.06.2027'], 'uz');
+
+    expect(substr_count($text, $received))->toBe(1)
+        ->and(substr_count($letter['words'], $bought))->toBe($manages ? 3 : 0)
+        ->and(substr_count($letter['words'], $received))->toBe($manages ? 1 : 3)
+        ->and($letter['words'])->not->toContain(__('billing.receipt.note', [], 'uz'))
+        ->not->toContain(__('billing.receipt.email_confirmation', ['plan' => $intent->plan->name], 'uz'));
+})->with(['first purchase', 'added places', 'paid ahead'])->with(['manages' => true, 'gone' => false]);
+
+it('says in the letter about a held payment what its document says and links to support', function (bool $manages): void {
+    $intent = resultSchoolPaid('held');
+    $manages || OrganizationMember::query()->where('organization_id', $intent->organizationSubscription->organization_id)->where('user_id', $intent->user_id)->delete();
+    $notice = __('billing.receipt.licence_deferred', [], 'uz');
+    $letter = resultSchoolLetter($intent);
+
+    expect(app(PaymentReceiptService::class)->data($intent->payment->fresh(), 'uz')['documentSubtitle'])->toBe($notice)
+        ->and(substr_count($letter['words'], $notice))->toBe(3)
+        ->and($letter['link'])->toBe('/uz/support')
+        ->and($letter['label'])->toBe(__('billing.result.cta_support'))
+        ->and($letter['words'])->not->toContain('/dashboard/organization');
+})->with(['manages' => true, 'gone' => false]);
+
+it('says in the document of a school payment what its letter says', function (string $case, string $locale): void {
+    $intent = resultSchoolPaid($case);
+    $kind = ['first purchase' => 'running', 'added places' => 'seats', 'paid ahead' => 'ahead'][$case];
+    $sentence = __('billing.result.school.'.$kind, ['date' => '29.06.2027'], $locale);
+    $data = app(PaymentReceiptService::class)->data($intent->payment->fresh(), $locale);
+    $html = html_entity_decode(view('pdf.payment-receipt', $data)->render(), ENT_QUOTES);
+
+    expect($data['documentSubtitle'])->toBe($sentence)
+        ->and($html)->toContain($sentence)
+        ->not->toContain(__('billing.receipt.note', [], $locale))
+        ->not->toContain(__('billing.receipt.plan_activated', ['plan' => $intent->plan->name], $locale));
+})->with(['first purchase', 'added places', 'paid ahead'])->with(['en', 'uz', 'ru', 'de', 'es']);
+
+it('leaves the document of a personal payment as it was', function (): void {
+    activeLocalPaymentProviders();
+    $intent = app(CheckoutService::class)->createIntent(User::factory()->create(), 'premium', 'click', null)['intent'];
+    app(CheckoutService::class)->confirmPaid($intent, 'ext-personal', []);
+    $data = app(PaymentReceiptService::class)->data($intent->payment()->sole(), 'uz');
+
+    expect($data['documentSubtitle'])->toBe(__('billing.receipt.plan_activated', ['plan' => $data['receipt']['plan']], 'uz'))
+        ->and($data['security']['points'][0])->toBe(__('billing.receipt.note', [], 'uz'));
+});

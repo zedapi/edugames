@@ -512,12 +512,19 @@ class OnlineQuizService
         $userId = (int) $subject->user_id;
         $name = trim((string) $payload['name']);
         $owner = User::query()->findOrFail($userId);
-        [$subjectId, $configPatch] = $this->resolveSubjectSelection($payload, (array) $subject->config);
-        [$gradeId, $configPatch] = $this->resolveGradeSelection($payload, $configPatch);
-        $configPatch = $this->resolveThemeConfig($payload, $configPatch);
-        $previousCover = $subject->coverMedia;
+        $previousCover = null;
+        $uploadedCover = $this->uploadCover($owner, $payload);
 
-        $coverMedia = DB::transaction(function () use ($subject, $payload, $userId, $name, $subjectId, $gradeId, $configPatch, $owner): ?MediaAsset {
+        if ($uploadedCover !== null) {
+            $payload['cover_media_uuid'] = $uploadedCover->uuid;
+        }
+
+        $write = function () use ($subject, $payload, $userId, $name, $owner, &$previousCover): ?MediaAsset {
+            $this->reloadLocked($subject);
+            [$subjectId, $configPatch] = $this->resolveSubjectSelection($payload, (array) $subject->config);
+            [$gradeId, $configPatch] = $this->resolveGradeSelection($payload, $configPatch);
+            $configPatch = $this->resolveThemeConfig($payload, $configPatch);
+            $previousCover = $subject->coverMedia()->first();
             $coverMedia = $this->resolveCoverMedia($owner, $subject, $payload);
 
             $subject->fill([
@@ -542,7 +549,15 @@ class OnlineQuizService
             }
 
             return $coverMedia;
-        });
+        };
+
+        try {
+            $coverMedia = DB::transaction($write);
+        } catch (\Throwable $exception) {
+            rescue(fn () => $this->deleteMediaAsset($uploadedCover));
+
+            throw $exception;
+        }
 
         if ($previousCover && (! $coverMedia || (int) $previousCover->getKey() !== (int) $coverMedia->getKey())) {
             $this->deleteMediaAsset($previousCover);
@@ -975,10 +990,26 @@ class OnlineQuizService
         return $config;
     }
 
+    private function uploadCover(User $owner, array $data): ?MediaAsset
+    {
+        $file = $data['cover_image'] ?? null;
+
+        if (! $file instanceof UploadedFile || MediaIdentifier::fromInput($data, 'cover_media_uuid', 'cover_media_id') !== null) {
+            return null;
+        }
+
+        return $this->refusingCover(fn (): MediaAsset => $this->storeCoverImage($owner, $file, GameContentService::TEMP_COVER_IMAGE_KIND));
+    }
+
     private function resolveCoverMedia(User $owner, OnlineQuizSubject $subject, array $data): ?MediaAsset
     {
+        return $this->refusingCover(fn (): ?MediaAsset => $this->resolveCoverMediaClaim($owner, $subject, $data));
+    }
+
+    private function refusingCover(\Closure $callback): ?MediaAsset
+    {
         try {
-            return $this->resolveCoverMediaClaim($owner, $subject, $data);
+            return $callback();
         } catch (PurgedMediaException) {
             throw MediaAssetReferences::gone('cover_image');
         } catch (CdnMediaRefused $exception) {
@@ -1193,15 +1224,18 @@ class OnlineQuizService
         return true;
     }
 
-    private function storeCoverImage(User $owner, UploadedFile $file): MediaAsset
-    {
+    private function storeCoverImage(
+        User $owner,
+        UploadedFile $file,
+        string $kind = GameContentService::COVER_IMAGE_KIND,
+    ): MediaAsset {
         $asset = $this->imageUploads->storeUploadedImage(
             refuseUnusable: true,
             user: $owner,
             file: $file,
-            kind: GameContentService::COVER_IMAGE_KIND,
+            kind: $kind,
             visibility: 'public',
-            localStore: function (array $image) use ($owner): MediaAsset {
+            localStore: function (array $image) use ($owner, $kind): MediaAsset {
                 $disk = 'local';
                 $path = sprintf('games/online-quiz/covers/%s.%s', (string) Str::uuid(), $image['extension']);
 
@@ -1216,7 +1250,7 @@ class OnlineQuizService
                     'original_name' => $image['original_name'],
                     'mime_type' => $image['mime_type'],
                     'size_bytes' => $image['size_bytes'],
-                    'kind' => GameContentService::COVER_IMAGE_KIND,
+                    'kind' => $kind,
                     'metadata' => array_merge($image['metadata'], [
                         'source' => 'online_quiz',
                     ]),

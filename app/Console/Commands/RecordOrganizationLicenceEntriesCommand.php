@@ -23,16 +23,31 @@ class RecordOrganizationLicenceEntriesCommand extends Command
         $write = (bool) $this->option('write');
         $rows = [];
         $unattached = [];
+        $beside = [];
 
         OrganizationSubscription::query()
             ->with('plan')
             ->whereIn('status', OrganizationSubscriptionStatus::accessGrantingValues())
             ->where('current_period_ends_at', '>', now())
             ->lazyById(100)
-            ->each(function (OrganizationSubscription $licence) use ($ledger, $capacity, $write, &$rows, &$unattached): void {
-                [$entry, $payment, $left] = $write
+            ->each(function (OrganizationSubscription $licence) use ($ledger, $capacity, $write, &$rows, &$unattached, &$beside): void {
+                [$entry, $payment, $left, $unrecorded] = $write
                     ? DB::transaction(fn (): array => $this->write($ledger, $capacity, $licence), 3)
                     : $this->examine($ledger, $licence);
+
+                if ($unrecorded->isNotEmpty()) {
+                    $beside[] = sprintf(
+                        'Licence %d: payment %s is paid and has no row, %s. Look at it by hand.',
+                        $licence->getKey(),
+                        $unrecorded->pluck('id')->implode(', '),
+                        match (true) {
+                            $entry === null => 'the rows of the licence are written without it',
+                            $left->isNotEmpty() => 'nor has the licence',
+                            $write => 'the row of the licence was written without it',
+                            default => 'the row of the licence would be written without it',
+                        },
+                    );
+                }
 
                 if ($entry === null) {
                     return;
@@ -68,7 +83,7 @@ class RecordOrganizationLicenceEntriesCommand extends Command
 
         $this->table(['licence', 'organization', 'grant', 'seats', 'months', 'starts_at', 'ends_at', 'payment'], $rows);
 
-        foreach ($unattached as $line) {
+        foreach ([...$unattached, ...$beside] as $line) {
             $this->warn($line);
         }
 
@@ -78,18 +93,18 @@ class RecordOrganizationLicenceEntriesCommand extends Command
             $this->line('Nothing was written. Run again with --write to write these rows.');
         }
 
-        return self::SUCCESS;
+        return $unattached === [] ? self::SUCCESS : self::FAILURE;
     }
 
     /**
-     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>}
+     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>, 3: Collection<int, Payment>}
      */
     private function write(OrganizationLicenceLedger $ledger, SeatCapacityService $capacity, OrganizationSubscription $licence): array
     {
         [, $locked] = $capacity->lockSchoolAndLicence((int) $licence->organization_id);
 
         if (! $locked instanceof OrganizationSubscription) {
-            return [null, null, collect()];
+            return [null, null, collect(), collect()];
         }
 
         $found = $this->examine($ledger, $ledger->hold($locked));
@@ -102,18 +117,21 @@ class RecordOrganizationLicenceEntriesCommand extends Command
     }
 
     /**
-     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>}
+     * @return array{0: OrganizationLicenceEntry|null, 1: Payment|null, 2: Collection<int, Payment>, 3: Collection<int, Payment>}
      */
     private function examine(OrganizationLicenceLedger $ledger, OrganizationSubscription $licence): array
     {
         $entry = $ledger->unwritten($licence);
+        $paid = $ledger->paidWithoutRow($licence);
 
         if ($entry === null) {
-            return [null, null, collect()];
+            return [null, null, collect(), $paid];
         }
 
         $payment = $ledger->paymentOfGrant($licence, $entry);
+        $left = $ledger->paymentsWithoutRow($licence)->reject(fn (Payment $other): bool => $other->is($payment));
+        $named = $left->pluck('id')->push($payment?->getKey());
 
-        return [$entry, $payment, $ledger->paymentsWithoutRow($licence)->reject(fn (Payment $other): bool => $other->is($payment))];
+        return [$entry, $payment, $left, $paid->reject(fn (Payment $other): bool => $named->contains($other->getKey()))];
     }
 }

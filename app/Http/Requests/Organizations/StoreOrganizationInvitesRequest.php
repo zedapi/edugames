@@ -46,6 +46,18 @@ class StoreOrganizationInvitesRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'emails' => __('organization.console.members.email'),
+            'emails.*' => __('organization.console.members.email'),
+            'role' => __('organization.console.members.role'),
+        ];
+    }
+
     public function after(): array
     {
         return [

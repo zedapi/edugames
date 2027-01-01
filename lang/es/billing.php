@@ -272,6 +272,7 @@ return [
             'ahead' => 'El próximo periodo de la licencia de la escuela está pagado. Empieza el :date; hasta entonces el número de plazas no cambia.',
             'seats' => 'Las plazas nuevas se añadieron a la licencia de la escuela. Ahora invite a sus docentes.',
             'received' => 'Se recibió el pago de la escuela.',
+            'pending' => 'Esperamos la confirmación del pago de la licencia de la escuela. Puede tardar unos minutos. No pague de nuevo: una vez confirmado, el pago se aplicará a la licencia de la escuela.',
             'expired' => 'El tiempo para este pago terminó. Para continuar, inicie el pago de nuevo.',
             'paid_seats' => 'Plazas pagadas',
             'cta_invite' => 'Invitar docentes',

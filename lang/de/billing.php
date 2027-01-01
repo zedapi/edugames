@@ -272,6 +272,7 @@ return [
             'ahead' => 'Der nächste Zeitraum der Schullizenz ist bezahlt. Er beginnt am :date; bis dahin bleibt die Zahl der Plätze gleich.',
             'seats' => 'Die neuen Plätze wurden zur Schullizenz hinzugefügt. Laden Sie jetzt Ihre Lehrkräfte ein.',
             'received' => 'Die Zahlung für die Schule ist eingegangen.',
+            'pending' => 'Wir warten auf die Bestätigung der Zahlung für die Schullizenz. Das kann einige Minuten dauern. Bitte zahlen Sie nicht noch einmal: Nach der Bestätigung wird die Zahlung der Schullizenz zugeordnet.',
             'expired' => 'Die Zeit für diese Zahlung ist abgelaufen. Starten Sie die Zahlung erneut, um fortzufahren.',
             'paid_seats' => 'Bezahlte Plätze',
             'cta_invite' => 'Lehrkräfte einladen',

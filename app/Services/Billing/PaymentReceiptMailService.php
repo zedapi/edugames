@@ -2,6 +2,8 @@
 
 namespace App\Services\Billing;
 
+use App\Models\Organization;
+use App\Models\OrganizationMember;
 use App\Models\Payment;
 use App\Models\PaymentReceipt;
 use App\Models\User;
@@ -9,7 +11,9 @@ use App\Support\Billing\SchoolPurchase;
 use App\Support\BrandAssets;
 use App\Support\Localization;
 use App\Support\Money;
+use App\Support\OrganizationSupport;
 use App\Support\SafeExternalFailure;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -48,7 +52,15 @@ class PaymentReceiptMailService
         $duration = (string) data_get($receipt->data, 'duration', '');
         $dashboardUrl = Localization::appAbsoluteUrl(Localization::path('/dashboard', $locale));
         $supportUrl = Localization::appAbsoluteUrl(Localization::path('/support', $locale));
-        $schoolMessage = $payment->organization_subscription_id === null ? null : SchoolPurchase::fromPayment($payment)->message($locale);
+        $heldNotice = app(PaymentReceiptService::class)->licenceHeldNotice($payment, $locale);
+        $billedSchool = $this->schoolToOpen($payment, $user);
+        $schoolReceived = SchoolPurchase::received()->message($locale);
+        $schoolMessage = match (true) {
+            $payment->organization_subscription_id === null => null,
+            $heldNotice !== null => $heldNotice,
+            $billedSchool === null => $schoolReceived,
+            default => SchoolPurchase::fromPayment($payment)->message($locale),
+        };
 
         $data = [
             'locale' => $locale,
@@ -109,10 +121,9 @@ class PaymentReceiptMailService
                 'preheader' => $schoolMessage,
                 'heroCopy' => __('billing.receipt.email_title', [], $locale),
                 'emailSubtitle' => $schoolMessage,
-                'emailConfirmation' => $schoolMessage,
-                'note' => SchoolPurchase::received()->message($locale),
-                'ctaText' => __('billing.result.school.cta_invite', [], $locale),
-                'dashboardUrl' => Localization::appAbsoluteUrl(Localization::path('/dashboard/organization/members', $locale)),
+                'emailConfirmation' => $schoolMessage === $schoolReceived ? '' : $schoolMessage,
+                'note' => $schoolReceived,
+                ...$this->schoolLink($billedSchool, $locale, $supportUrl, $heldNotice !== null),
             ]);
         }
 
@@ -121,6 +132,40 @@ class PaymentReceiptMailService
         }
 
         return $this->sendViaBrevoApi($payment, $user, $path, $data);
+    }
+
+    /**
+     * @return array{ctaText: string, dashboardUrl: string}
+     */
+    private function schoolLink(?Organization $school, string $locale, string $supportUrl, bool $held): array
+    {
+        if ($held) {
+            return ['ctaText' => __('billing.result.cta_support', [], $locale), 'dashboardUrl' => $supportUrl];
+        }
+
+        if ($school === null) {
+            return [
+                'ctaText' => __('billing.result.cta_history', [], $locale),
+                'dashboardUrl' => Localization::appAbsoluteUrl(Localization::path('/payments', $locale)),
+            ];
+        }
+
+        return [
+            'ctaText' => __('organization.checkout.open_billing', [], $locale),
+            'dashboardUrl' => Localization::appAbsoluteUrl(Localization::path('/dashboard/organization/billing', $locale)).'?organization='.$school->uuid,
+        ];
+    }
+
+    private function schoolToOpen(Payment $payment, User $user): ?Organization
+    {
+        $school = $payment->organizationSubscription?->organization;
+
+        return $school instanceof Organization
+            && OrganizationSupport::isEnabled()
+            && OrganizationMember::query()->forConsole($user->getKey())->where('organization_id', $school->getKey())->exists()
+            && Gate::forUser($user)->allows('manageBilling', $school)
+                ? $school
+                : null;
     }
 
     private function sendViaSmtp(Payment $payment, User $user, string $path, array $data): bool

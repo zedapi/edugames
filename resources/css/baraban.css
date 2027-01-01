@@ -1979,6 +1979,63 @@ body.baraban-modal-open .view-controls {
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
 }
 
+#questionModal:not([hidden]) ~ .baraban-toast-stack {
+    top: calc(env(safe-area-inset-top) + 10px);
+    right: 64px;
+    bottom: auto;
+    left: 64px;
+    justify-items: center;
+}
+
+#questionModal:not([hidden]) ~ .baraban-toast-stack .baraban-toast {
+    min-width: 0;
+    max-width: 480px;
+    padding: 8px 14px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+}
+
+#questionModal:not([hidden]) ~ .baraban-toast-stack .baraban-toast:not(:last-child) {
+    display: none;
+}
+
+@media (min-width: 640px) and (max-width: 739.98px) {
+    .baraban-question-modal__header-actions {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+
+    .baraban-question-modal__student {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack {
+        top: calc(env(safe-area-inset-top) + 6px);
+        right: 66px;
+        left: 6px;
+        justify-items: stretch;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack .baraban-toast {
+        display: flex;
+        align-items: center;
+        min-height: 64px;
+        max-width: none;
+        border-radius: 12px;
+    }
+}
+
+@media (min-width: 740px) and (max-width: 1199.98px) {
+    #questionModal:not([hidden]) ~ .baraban-toast-stack {
+        right: 352px;
+        left: 16px;
+        justify-items: end;
+    }
+}
+
 .baraban-toast--danger {
     border-color: rgba(239, 68, 68, 0.24);
 }
@@ -2552,6 +2609,24 @@ body.baraban-modal-open .view-controls {
     #closeQuestionModalBtn {
         width: 40px;
         height: 40px;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack {
+        top: calc(env(safe-area-inset-top) + 4px);
+        right: 58px;
+        left: 6px;
+        justify-items: stretch;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack .baraban-toast {
+        display: flex;
+        align-items: center;
+        min-height: 52px;
+        max-width: none;
+        padding: 2px 10px;
+        border-radius: 12px;
+        font-size: 0.8125rem;
+        line-height: 1.2;
     }
 
     .baraban-question-modal__body {

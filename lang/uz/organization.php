@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => "To'lov yetib keldi va tekshirilmoqda. Qayta to'lash shart emas.",
+        'order_open' => "Litsenziya uchun tugallanmagan to'lov bor. To'lagan bo'lsangiz, bir necha daqiqa kuting va qayta to'lamang. To'lamagan bo'lsangiz, davom eting.",
         'nav' => 'Tashkilot',
         'overview' => [
             'title' => 'Tashkilot',
@@ -247,6 +248,7 @@ return [
             'rotate_code' => 'Yangi kod',
             'recent_activity' => "So'nggi harakatlar",
             'empty_activity' => "Hali hech narsa bo'lmadi.",
+            'licence_ended' => 'Litsenziya :date da tugadi',
             'no_licence' => 'Litsenziya yo\'q',
             'no_licence_description' => "Tashkilotni faollashtirish uchun o'rin sotib oling.",
         ],
@@ -343,6 +345,7 @@ return [
         'reserved_description' => 'Shaxsiy tarifingiz tugagach, :date da avtomatik faollashadi.',
         'reserved_action' => 'Hozir faollashtirish',
         'reserved_confirm' => "Shaxsiy tarifingizning qolgan qismi yo'qoladi. Davom etamizmi?",
+        'ask_administrator' => 'Maktabingiz administratoriga murojaat qiling.',
         'leave' => 'Tashkilotdan chiqish',
         'leave_confirm' => 'Limitlaringiz bepul tarifga qaytadi. Davom etamizmi?',
         'join_title' => "Maktabga qo'shilish",

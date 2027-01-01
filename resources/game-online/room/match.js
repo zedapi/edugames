@@ -284,12 +284,14 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         frame.style.setProperty("--og-bar", `${Math.round(above + 14 + lines * 12)}px`);
     }
 
-    const observer = new ResizeObserver(() => {
+    function refit() {
         fit();
         if (shown) {
             question.reveal();
         }
-    });
+    }
+
+    const observer = new ResizeObserver(refit);
     observer.observe(match);
     answers.buttons.forEach((button, index) => {
         button.addEventListener("pointerdown", () => {
@@ -304,8 +306,8 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
     notice.action.addEventListener("click", runNotice);
     part("leave").addEventListener("click", () => actions.leave());
     page.addEventListener("keydown", pressKey);
-    page.fonts?.ready.then(fit);
-    page.fonts?.addEventListener("loadingdone", fit);
+    page.fonts?.ready.then(refit);
+    page.fonts?.addEventListener("loadingdone", refit);
 
     const api = {
         screens: [...PLAYING, ...TAKEN_OVER],
@@ -361,7 +363,7 @@ export function createMatchView({ root, t, actions, clock, config, announce, i18
         },
         destroy() {
             page.removeEventListener("keydown", pressKey);
-            page.fonts?.removeEventListener("loadingdone", fit);
+            page.fonts?.removeEventListener("loadingdone", refit);
             [finishTimer, absenceTimer, sendingTimer].forEach(clearTimeout);
             speaker.stop();
             settings.destroy();

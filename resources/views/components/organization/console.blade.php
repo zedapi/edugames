@@ -3,11 +3,12 @@
 @php
     use App\Support\Localization;
 
+    $named = $organization ? '?organization='.$organization->uuid : '';
     $tabs = array_values(array_filter([
-        ['key' => 'overview', 'label' => __('organization.console.overview.title'), 'icon' => 'dashboard', 'href' => Localization::path('/dashboard/organization')],
-        $canManage ? ['key' => 'members', 'label' => __('organization.console.members.title'), 'icon' => 'users', 'href' => Localization::path('/dashboard/organization/members')] : null,
-        $canManage ? ['key' => 'usage', 'label' => __('organization.console.usage.title'), 'icon' => 'bar-chart', 'href' => Localization::path('/dashboard/organization/usage')] : null,
-        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing').($organization ? '?organization='.$organization->uuid : '')] : null,
+        ['key' => 'overview', 'label' => __('organization.console.overview.title'), 'icon' => 'dashboard', 'href' => Localization::path('/dashboard/organization').$named],
+        $canManage ? ['key' => 'members', 'label' => __('organization.console.members.title'), 'icon' => 'users', 'href' => Localization::path('/dashboard/organization/members').$named] : null,
+        $canManage ? ['key' => 'usage', 'label' => __('organization.console.usage.title'), 'icon' => 'bar-chart', 'href' => Localization::path('/dashboard/organization/usage').$named] : null,
+        $canManage ? ['key' => 'billing', 'label' => __('organization.console.billing.title'), 'icon' => 'credit-card', 'href' => Localization::path('/dashboard/organization/billing').$named] : null,
     ]));
 @endphp
 
@@ -20,6 +21,9 @@
                 </span>
                 <div class="dashboard-page-copy">
                     <h1 class="dashboard-page-title">{{ $heading }}</h1>
+                    @if ($organization)
+                        <p class="mt-1 break-words text-sm font-medium text-gray-600 dark:text-gray-300" data-organization-name>{{ $organization->name }}</p>
+                    @endif
                 </div>
             </div>
             <p class="dashboard-page-subtitle">{{ $description }}</p>

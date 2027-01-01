@@ -234,6 +234,7 @@ return [
 
     'console' => [
         'renewal_awaiting_review' => 'Die Zahlung ist eingegangen und wird geprüft. Sie müssen nicht noch einmal zahlen.',
+        'order_open' => 'Es gibt eine nicht abgeschlossene Zahlung für die Lizenz. Wenn Sie bezahlt haben, warten Sie einige Minuten und zahlen Sie nicht noch einmal. Wenn Sie nicht bezahlt haben, fahren Sie fort.',
         'nav' => 'Organisation',
         'overview' => [
             'title' => 'Organisation',
@@ -247,6 +248,7 @@ return [
             'rotate_code' => 'Neuer Code',
             'recent_activity' => 'Letzte Aktivitäten',
             'empty_activity' => 'Bisher ist nichts passiert.',
+            'licence_ended' => 'Die Lizenz ist am :date abgelaufen',
             'no_licence' => 'Noch keine Lizenz',
             'no_licence_description' => 'Kaufen Sie Plätze, um die Organisation zu aktivieren.',
         ],
@@ -343,6 +345,7 @@ return [
         'reserved_description' => 'Er wird am :date automatisch aktiv, wenn Ihr persönlicher Tarif endet.',
         'reserved_action' => 'Jetzt aktivieren',
         'reserved_confirm' => 'Der Rest Ihres persönlichen Tarifs geht verloren. Fortfahren?',
+        'ask_administrator' => 'Wenden Sie sich an die Administration Ihrer Schule.',
         'leave' => 'Organisation verlassen',
         'leave_confirm' => 'Ihre Limits fallen auf den kostenlosen Tarif zurück. Fortfahren?',
         'join_title' => 'Einer Schule beitreten',

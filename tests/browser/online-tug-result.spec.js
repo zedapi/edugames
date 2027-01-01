@@ -844,6 +844,27 @@ test.describe('two players', () => {
         });
     });
 
+    test('QA-21: a stop of the room server under an open offer leaves both with their result and a new game', async ({ browser }) => {
+        await pair(browser, stand, async ({ host, guest }) => {
+            await winByRope(host);
+            await Promise.all([host, guest].map(opened));
+            await action(host, 'result-main').click();
+            await expect(action(guest, 'result-main')).toHaveText(/Ha, o'ynaymiz/);
+            await expect(action(host, 'result-main')).toHaveText(/Malika javobini kutyapmiz/);
+            await stand.restartRoomServer();
+
+            await Promise.all([[host, 'Siz yutdingiz!'], [guest, 'Bu safar Anvar kuchliroq chiqdi']].map(async ([page, title]) => {
+                await expect(action(page, 'result-main')).toHaveText(/Yangi o'yin/, { timeout: 20_000 });
+                await expect(action(page, 'result-main')).not.toHaveAttribute('aria-disabled');
+                await expect(page.locator('[data-line-text]')).toHaveText("Endi yangi o'yin oching");
+                await expect(action(page, 'decline')).toBeHidden();
+                await expect(page.locator('[data-result-title]')).toHaveText(title);
+                await action(page, 'result-main').click();
+                await page.waitForURL(/\/uz\/games\/online\/new$/);
+            }));
+        }, { cuts: true });
+    });
+
     test('an open question about leaving goes when the match ends under it, and the window takes the focus', async ({ browser }) => {
         await pair(browser, stand, async ({ host, guest }) => {
             await guest.locator('[data-leave]').click();

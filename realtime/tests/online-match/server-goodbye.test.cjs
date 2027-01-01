@@ -3,8 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { startGame, until, bank } = require("../support/online-live-run.cjs");
-const { withHarness } = require("./server-finished.cjs");
-const { openMatch } = require("./room.cjs");
+const { finished, withHarness } = require("./server-finished.cjs");
+const { openMatch, started } = require("./room.cjs");
 
 test("18: at SIGTERM a websocket and a polling page both hear server_restart before the server ends (S-09)", async (t) => {
   const game = await startGame(t, { sets: { 3: bank(8) } });
@@ -41,3 +41,17 @@ test("room:closed carries a code and no sentence or address (E-07, E-04)", () =>
     harness.elapse(900000);
     assert.deepEqual(closed(waited.code), [{ code: "wait_timeout", redirectToMain: true, waitTimeoutSec: 900 }]);
   }));
+
+for (const [status, open] of [["waiting", openMatch], ["active", started]]) {
+  test("REG-09: at SIGTERM a room that is " + status + " is told, a finished one keeps its result", () =>
+    withHarness({}, async (harness) => {
+      const over = await finished(harness);
+      const other = await open(harness);
+      assert.deepEqual([over, other].map((match) => match.state().status), ["finished", status]);
+      harness.raise("SIGTERM");
+      assert.deepEqual(
+        [over, other].map((match) => match.toRoom("room:closed")),
+        [[], [{ code: "server_restart", redirectToMain: true }]],
+      );
+    }));
+}

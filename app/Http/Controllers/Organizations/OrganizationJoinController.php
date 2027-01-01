@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Organizations;
 
 use App\Enums\SeatStatus;
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\JoinOrganizationRequest;
 use App\Models\Organization;
@@ -75,7 +76,7 @@ class OrganizationJoinController extends Controller
         $this->seats->acceptInvite($invite, $request->user());
 
         return redirect()
-            ->to(Localization::path('/dashboard/organization'))
+            ->to(Localization::path('/dashboard/organization').'?organization='.$invite->organization?->uuid)
             ->with('status', __('organization.flash.seat_activated'));
     }
 
@@ -93,14 +94,17 @@ class OrganizationJoinController extends Controller
                 return ApiResponse::rateLimit($wait, ['Retry-After' => $wait]);
             }
 
-            return back()->withErrors(['join_code' => $wait === null
-                ? __('organization.errors.join_code_invalid')
-                : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
+            return back()
+                ->withInput($request->only('join_code'))
+                ->with('join_code_wait', $wait !== null)
+                ->withErrors(['join_code' => $wait === null
+                    ? __('organization.errors.join_code_invalid')
+                    : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
         }
 
         return $this->organizations->requestToJoin($organization, $request->user())
             ? back()->with('status', __('organization.flash.join_request_sent'))
-            : redirect()->to(Localization::path('/dashboard/organization'));
+            : redirect()->to(Localization::path('/dashboard/organization').'?organization='.$organization->uuid);
     }
 
     /**
@@ -132,7 +136,14 @@ class OrganizationJoinController extends Controller
 
         abort_unless($member instanceof OrganizationMember, 404);
 
-        $this->seats->activate($member, forfeitPersonal: true, ignoreCooldown: true);
+        try {
+            $this->seats->activate($member, forfeitPersonal: true, ignoreCooldown: true);
+        } catch (SeatConflictException $refusal) {
+            $request->session()->flash('ask_school_administrator', ! $member->managesOrganization()
+                && in_array($refusal->reason, [SeatConflictException::LICENCE_INACTIVE, SeatConflictException::NO_FREE_SEAT], true));
+
+            throw $refusal;
+        }
 
         return back()->with('status', __('organization.flash.seat_activated'));
     }

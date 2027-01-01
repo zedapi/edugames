@@ -59,17 +59,20 @@ class TeamCheckoutController extends Controller
         $request->session()->put(self::SESSION_KEY, [
             'seats' => $quote['seats'],
             'channel' => $quote['channel'],
+            'organization' => $request->validated('organization'),
         ]);
 
-        return redirect()->to(Localization::path('/checkout/team'));
+        return redirect()->to(Localization::path('/checkout/team').($request->filled('organization') ? '?organization='.$request->validated('organization').'&chosen=1' : ''));
     }
 
     public function index(Request $request, CheckoutService $checkout): View|RedirectResponse|JsonResponse
     {
         $plan = $this->requireTeamPlan();
         // The billing page names the school and pays for the number planned there, so an older
-        // choice made on the pricing page does not follow it.
-        $selection = $request->has('organization') ? [] : (array) $request->session()->get(self::SESSION_KEY, []);
+        // choice made on the pricing page does not follow it, nor one made for another school.
+        $selection = (array) $request->session()->get(self::SESSION_KEY, []);
+        $sameSchool = ($selection['organization'] ?? null) === $request->input('organization');
+        $selection = $sameSchool && (! $request->has('organization') || $request->boolean('chosen')) ? $selection : [];
         $channel = (string) ($selection['channel'] ?? OrganizationQuoteService::CHANNEL_CARD);
 
         if ($channel === OrganizationQuoteService::CHANNEL_INVOICE && ! $this->invoiceAvailability->isOpen()) {
@@ -144,7 +147,7 @@ class TeamCheckoutController extends Controller
         $request->session()->forget(self::SESSION_KEY);
 
         $url = (string) ($result['checkout']['url'] ?? '');
-        $target = $url === '' ? Localization::path('/dashboard/organization') : $url;
+        $target = $url === '' ? Localization::path('/dashboard/organization').'?organization='.$licence->organization?->uuid : $url;
 
         if ($request->expectsJson()) {
             return response()->json(['redirect' => $target]);
