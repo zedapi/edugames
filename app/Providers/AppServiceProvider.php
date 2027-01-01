@@ -765,7 +765,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('org.join', function (Request $request) {
             $userKey = (string) (optional($request->user())->getAuthIdentifier() ?: 'guest');
 
-            return $this->apiLimit('org.join.user|'.$userKey, 60, 20);
+            return Limit::perMinutes(60, 20)
+                ->by('org.join.user|'.$userKey)
+                ->response(function (Request $request, array $headers) {
+                    $retryAfter = max(60, (int) ($headers['Retry-After'] ?? 60));
+
+                    return $request->expectsJson()
+                        ? ApiResponse::rateLimit($retryAfter, $headers)
+                        : back()->withErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', (int) ceil($retryAfter / 60))]);
+                });
         });
 
         RateLimiter::for('org.lead', function (Request $request) {

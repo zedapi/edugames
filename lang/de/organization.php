@@ -126,6 +126,7 @@ return [
         'personal_purchase_blocked' => 'Ihre Organisation bezahlt dieses Konto bereits, daher ist kein persönlicher Tarif möglich.',
         'seat_managed_by_licence' => 'Dieses Abonnement gehört zu einer Organisationslizenz und wird dort verwaltet.',
         'join_code_invalid' => 'Dieser Code ist ungültig.',
+        'join_too_many_attempts' => '{1} Zu viele Versuche. Bitte versuchen Sie es in :count Minute erneut.|[2,*] Zu viele Versuche. Bitte versuchen Sie es in :count Minuten erneut.',
         'page_outdated' => 'Diese Seite ist veraltet. Laden Sie sie neu und versuchen Sie es noch einmal.',
         'join_refused_recently' => 'Die Schule hat Ihre Anfrage nicht bestätigt. Ab :date können Sie erneut anfragen.',
         'tin_format' => 'Geben Sie eine 9- oder 14-stellige Steuernummer ein.',

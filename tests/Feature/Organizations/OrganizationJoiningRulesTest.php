@@ -2,6 +2,8 @@
 
 use App\Enums\OrganizationRole;
 use App\Enums\SubscriptionStatus;
+use App\Filament\Resources\Organizations\Pages\EditOrganization;
+use App\Filament\Resources\Organizations\Pages\ListOrganizations;
 use App\Jobs\SendOrganizationInviteEmailJob;
 use App\Jobs\SendOrganizationLeadAlertJob;
 use App\Mail\Organizations\OrganizationEventMail;
@@ -28,10 +30,14 @@ use App\Services\Profile\AccountDeletionService;
 use App\Support\RecentAuthentication;
 use Database\Seeders\PlansSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
 uses(RefreshDatabase::class);
@@ -428,6 +434,30 @@ it('withdraws the invitations of a deleted account in every school', function ()
     expect($entry['invite']->refresh()->status)->toBe('revoked');
 });
 
+it('withdraws the other invitations of a deleted account when one fails and names its school only', function (): void {
+    $teacher = User::factory()->create();
+    [$stuck, $next, $last] = collect(range(1, 3))->map(function () use ($teacher): OrganizationInvite {
+        [$owner, $school] = joiningSchool();
+
+        return invitationFor($school, $owner, $teacher->email)['invite'];
+    })->all();
+    OrganizationInvite::saving(function (OrganizationInvite $invite) use ($stuck, $teacher): void {
+        throw_if($invite->is($stuck), new RuntimeException($teacher->email));
+    });
+    $logged = Log::spy();
+
+    app(AccountDeletionService::class)->delete($teacher);
+
+    expect(User::query()->whereKey($teacher->id)->exists())->toBeFalse()
+        ->and($stuck->refresh()->status)->toBe('pending')
+        ->and($next->refresh()->status)->toBe('revoked')
+        ->and($last->refresh()->status)->toBe('revoked');
+    $logged->shouldHaveReceived('warning')->with('profile.account_close_invite_withdrawal_failed', [
+        'organization_ids' => [$stuck->organization_id],
+        'exception' => RuntimeException::class,
+    ])->once();
+});
+
 it('does not bring back a person who was removed, left or closed the account after the end', function (string $act): void {
     [$owner, $school, $licence] = joiningSchool();
     $teacher = User::factory()->create();
@@ -534,24 +564,112 @@ it('counts wrong and dead codes for the address and never a valid one', function
             ->assertSessionHasErrors('join_code');
     }
 
-    $this->actingAs(User::factory()->create())->post('/uz/organizations/join', ['join_code' => 'WRONG238'])->assertStatus(429);
-    $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertStatus(429);
+    $refused = trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz');
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG238'])
+        ->assertRedirect('/uz/dashboard')
+        ->assertSessionHasErrors(['join_code' => $refused]);
+    $this->get('/uz/dashboard')->assertOk()->assertSee($refused);
+
+    foreach (['', '/'.str_repeat('x', 48)] as $path) {
+        $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join'.$path, ['join_code' => 'WRONG238'])
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', 60)
+            ->assertJsonPath('code', 'too_many_attempts');
+    }
+
+    $limited = $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48));
+    $limited->assertNotFound()->assertSee('<html', false);
+    expect($limited->headers->has('Retry-After'))->toBeFalse();
     askToJoin($this, User::factory()->create(), $school)->assertSessionHasNoErrors();
     $this->travel(61)->seconds();
     $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertNotFound();
 });
 
+it('counts dead invitations of a browser towards the same limit', function (): void {
+    foreach (range(1, 5) as $try) {
+        $this->actingAs(User::factory()->create())->post('/uz/organizations/join/'.str_repeat('x', 48))->assertNotFound();
+    }
+
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz')]);
+});
+
+it('says one minute in the words of the language, for a wrong code and a dead one alike', function (string $locale, string $refused): void {
+    [, $dead] = joiningSchool(6, ['join_code_expires_at' => now()->subDay()]);
+    $try = fn (string $code) => $this->actingAs(User::factory()->create())->from('/'.$locale.'/dashboard')
+        ->post('/'.$locale.'/organizations/join', ['join_code' => $code]);
+
+    foreach (range(1, 5) as $wrong) {
+        $try('WRONG23'.$wrong)->assertSessionHasErrors('join_code');
+    }
+
+    $try('WRONG238')->assertSessionHasErrors(['join_code' => $refused]);
+    $try($dead->join_code)->assertSessionHasErrors(['join_code' => $refused]);
+})->with([
+    'en' => ['en', 'Too many attempts. Please try again in 1 minute.'],
+    'uz' => ['uz', "Juda ko'p urinish bo'ldi. 1 daqiqadan keyin qayta urinib ko'ring."],
+    'ru' => ['ru', 'Слишком много попыток. Повторите через 1 минуту.'],
+    'de' => ['de', 'Zu viele Versuche. Bitte versuchen Sie es in 1 Minute erneut.'],
+    'es' => ['es', 'Demasiados intentos. Vuelva a intentarlo en 1 minuto.'],
+]);
+
+it('counts longer waits in the plural of the language', function (string $locale, int $minutes, string $words): void {
+    expect(trans_choice('organization.errors.join_too_many_attempts', $minutes, [], $locale))->toContain(' '.$words);
+})->with([
+    ['en', 60, '60 minutes.'],
+    ['uz', 60, '60 daqiqadan'],
+    ['ru', 2, '2 минуты.'],
+    ['ru', 21, '21 минуту.'],
+    ['ru', 60, '60 минут.'],
+    ['de', 60, '60 Minuten'],
+    ['es', 60, '60 minutos.'],
+]);
+
+it('asks for one second at the very second the wrong codes are forgotten', function (): void {
+    $this->travelTo(now()->setTime(10, 0, 0, 500_000));
+
+    foreach (range(1, 5) as $try) {
+        $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join', ['join_code' => 'WRONG234']);
+    }
+
+    $this->travelTo(now()->setTime(10, 1, 0, 400_000));
+    $this->actingAs(User::factory()->create())->postJson('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After', 1);
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => trans_choice('organization.errors.join_too_many_attempts', 1, [], 'uz')]);
+
+    $this->travelTo(now()->setTime(10, 1, 0, 500_000));
+    $this->actingAs(User::factory()->create())->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+        ->assertSessionHasErrors(['join_code' => __('organization.errors.join_code_invalid', [], 'uz')]);
+});
+
 it('keeps one person to twenty tries an hour from any address', function (): void {
-    [, $school] = joiningSchool();
+    [$head, $school] = joiningSchool();
     $teacher = User::factory()->create();
 
     foreach (range(1, 20) as $try) {
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$try]);
-        askToJoin($this, $teacher, $school)->assertRedirect();
+        $this->actingAs($teacher)->from('/uz/dashboard')->post('/uz/organizations/join', ['join_code' => 'WRONG234'])
+            ->assertSessionHasErrors(['join_code' => __('organization.errors.join_code_invalid', [], 'uz')]);
     }
 
     $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1']);
-    askToJoin($this, $teacher, $school)->assertStatus(429);
+    $refused = trans_choice('organization.errors.join_too_many_attempts', 60, [], 'uz');
+    $invitation = invitationFor($school, $head, $teacher->email)['token'];
+
+    foreach (['/uz/dashboard' => '/uz/organizations/join', '/uz/organizations/join/'.$invitation => '/uz/organizations/join/'.$invitation] as $page => $form) {
+        $this->actingAs($teacher)->from($page)->post($form, ['join_code' => $school->join_code])
+            ->assertRedirect($page)
+            ->assertSessionHasErrors(['join_code' => $refused]);
+        $this->get($page)->assertOk()->assertSee($refused);
+    }
+
+    $this->actingAs($teacher)->from('/uz/dashboard')->postJson('/uz/organizations/join', ['join_code' => $school->join_code])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After', 3600)
+        ->assertJsonPath('code', 'too_many_attempts');
+    expect($school->members()->where('user_id', $teacher->id)->exists())->toBeFalse();
 });
 
 it('reads a closed school as no access everywhere', function (): void {
@@ -582,6 +700,11 @@ it('reads a closed school as no access everywhere', function (): void {
         $this->actingAs($owner)->get('/uz/dashboard/organization'.$page)->assertNotFound();
     }
 
+    $this->actingAs($owner)->get('/uz/checkout/team')->assertOk()
+        ->assertSee('id="org-name"', false)
+        ->assertDontSee($school->name)
+        ->assertDontSee(__('organization.errors.organization_closed', [], 'uz'));
+
     askToJoin($this, $invited, $school)->assertSessionHasErrors('join_code');
     $this->actingAs($invited)->get('/uz/organizations/join/'.$entry['token'])->assertNotFound();
     $this->actingAs($invited)->post('/uz/organizations/join/'.$entry['token'])->assertNotFound();
@@ -595,6 +718,16 @@ it('reads a closed school as no access everywhere', function (): void {
     $before = Notification::query()->count();
     app(App\Services\Organizations\OrganizationNotificationService::class)->licenceExpiring($owner, $school, 7);
     expect(Notification::query()->count())->toBe($before);
+
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $staff = User::factory()->create();
+    $staff->assignRole(config('admin.roles.superadmin'));
+    $this->actingAs($staff->fresh(), 'admin');
+    Filament::setCurrentPanel('admin');
+    Livewire::test(ListOrganizations::class)
+        ->assertActionHidden(TestAction::make('grantLicence')->table($school))
+        ->assertActionHidden(TestAction::make('toggleSuspension')->table($school));
+    Livewire::test(EditOrganization::class, ['record' => $school->getRouteKey()])->assertFormFieldHidden('status');
 
     app(AccountDeletionService::class)->delete($owner);
     expect(User::query()->whereKey($owner->id)->exists())->toBeFalse();

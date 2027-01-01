@@ -58,7 +58,11 @@ class OrganizationJoinController extends Controller
         $invite = $this->invites->findByToken($token);
 
         if (! $invite instanceof OrganizationInvite || ! $this->invites->isOpenFor($invite)) {
-            return $this->wrongCodeLimit($request) ?? abort(404);
+            $wait = $this->wrongCodeWait($request);
+
+            return $wait !== null && $request->expectsJson()
+                ? ApiResponse::rateLimit($wait, ['Retry-After' => $wait])
+                : abort(404);
         }
 
         // The token is a delivery mechanism, not an identity. A forwarded link must not
@@ -83,8 +87,15 @@ class OrganizationJoinController extends Controller
             // The attempted code is never logged: it is a shared secret.
             Log::info('organization.join.rejected', ['user_id' => (int) $request->user()->getKey()]);
 
-            return $this->wrongCodeLimit($request)
-                ?? back()->withErrors(['join_code' => __('organization.errors.join_code_invalid')]);
+            $wait = $this->wrongCodeWait($request);
+
+            if ($wait !== null && $request->expectsJson()) {
+                return ApiResponse::rateLimit($wait, ['Retry-After' => $wait]);
+            }
+
+            return back()->withErrors(['join_code' => $wait === null
+                ? __('organization.errors.join_code_invalid')
+                : trans_choice('organization.errors.join_too_many_attempts', (int) ceil($wait / 60))]);
         }
 
         return $this->organizations->requestToJoin($organization, $request->user())
@@ -92,12 +103,15 @@ class OrganizationJoinController extends Controller
             : redirect()->to(Localization::path('/dashboard/organization'));
     }
 
-    private function wrongCodeLimit(Request $request): ?JsonResponse
+    /**
+     * The seconds to wait once the address has spent its wrong codes, or null.
+     */
+    private function wrongCodeWait(Request $request): ?int
     {
         $key = 'org.join.wrong|'.($request->ip() ?: 'unknown');
 
         if (RateLimiter::tooManyAttempts($key, self::WRONG_CODES_A_MINUTE)) {
-            return ApiResponse::rateLimit(RateLimiter::availableIn($key));
+            return max(1, RateLimiter::availableIn($key));
         }
 
         RateLimiter::hit($key);

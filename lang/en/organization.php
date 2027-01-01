@@ -126,6 +126,7 @@ return [
         'personal_purchase_blocked' => 'Your organization already covers this account, so a personal plan cannot be bought.',
         'seat_managed_by_licence' => 'This subscription belongs to an organization licence and is managed there.',
         'join_code_invalid' => 'That code is not valid.',
+        'join_too_many_attempts' => '{1} Too many attempts. Please try again in :count minute.|[2,*] Too many attempts. Please try again in :count minutes.',
         'page_outdated' => 'This page is out of date. Refresh it and try again.',
         'join_refused_recently' => 'The school did not approve your request. You can ask again after :date.',
         'tin_format' => 'Enter a 9 or 14 digit taxpayer number.',
