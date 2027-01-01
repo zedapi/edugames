@@ -307,6 +307,7 @@ return [
             'total_price' => 'Gesamt für diesen Zeitraum, mit hinzugefügten Plätzen',
             'add_seats' => 'Plätze hinzufügen',
             'add_seats_hint' => 'Neue Plätze werden für den Rest des Zeitraums berechnet.',
+            'add_seats_sum' => 'Gesamt: :total. Die Plätze gelten bis :date.',
             'period_seats' => 'Plätze in diesem Zeitraum',
             'next_period_paid' => 'Nächster Zeitraum bezahlt: :seats Plätze, ab :date',
             'next_period_given' => 'Nächster Zeitraum gewährt: :seats Plätze, ab :date',
