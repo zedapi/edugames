@@ -308,6 +308,7 @@ return [
             'total_price' => 'Total de este periodo, con las plazas añadidas',
             'add_seats' => 'Añadir plazas',
             'add_seats_hint' => 'Las plazas nuevas se cobran por la parte restante del periodo.',
+            'add_seats_sum' => 'Total: :total. Las plazas son válidas hasta el :date.',
             'period_seats' => 'Plazas en este periodo',
             'next_period_paid' => 'Próximo periodo pagado: :seats plazas, desde el :date',
             'next_period_given' => 'Próximo periodo concedido: :seats plazas, desde el :date',

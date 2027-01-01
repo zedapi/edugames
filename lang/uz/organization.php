@@ -308,6 +308,7 @@ return [
             'total_price' => "Shu davr uchun jami, qo'shilgan o'rinlar bilan",
             'add_seats' => "O'rin qo'shish",
             'add_seats_hint' => "Yangi o'rinlar davrning qolgan qismi uchun hisoblanadi.",
+            'add_seats_sum' => "Jami: :total. O'rinlar :date gacha amal qiladi.",
             'period_seats' => "Shu davrdagi o'rinlar",
             'next_period_paid' => "Keyingi davr to'langan: :seats ta o'rin, :date dan",
             'next_period_given' => "Keyingi davr berilgan: :seats ta o'rin, :date dan",

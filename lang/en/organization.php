@@ -308,6 +308,7 @@ return [
             'total_price' => 'Total for this period, added places included',
             'add_seats' => 'Add places',
             'add_seats_hint' => 'New places are charged for the remaining part of the period.',
+            'add_seats_sum' => 'Total: :total. The places are valid until :date.',
             'period_seats' => 'Places in this period',
             'next_period_paid' => 'Next period paid: :seats places, from :date',
             'next_period_given' => 'Next period granted: :seats places, from :date',
