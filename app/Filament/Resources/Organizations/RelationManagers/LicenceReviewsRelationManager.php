@@ -55,7 +55,7 @@ class LicenceReviewsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('id')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->awaitingDecision()->with(['payment', 'invoice:id,number', 'licence']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->awaitingDecision()->with(['payment', 'invoice:id,number,issued_at', 'licence']))
             ->columns([
                 TextColumn::make('payment_id')
                     ->label(AdminIcon::label('heroicon-o-banknotes', __('admin.organizations.review_payment')))

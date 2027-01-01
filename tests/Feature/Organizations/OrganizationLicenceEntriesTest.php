@@ -1225,12 +1225,12 @@ it('tells our staff once a day when a failed attempt cannot be counted', functio
     expect($raised(3))->toBe(2);
 })->with(['read but not written' => true, 'neither read nor written' => false]);
 
-it('raises the alert again on the next run when Telegram refused it', function (): void {
+it('raises the alert again on the next run when Telegram refused it or no chat is set', function (string $chatId): void {
     $storage = new stdClass;
     [$payment] = ledgerExhausted($storage, 1);
     $counter = app(LicenceRecoveryCounter::class);
     $id = (int) $payment->getKey();
-    config(['edugames.contact.telegram_chat_id' => '-100']);
+    config(['edugames.contact.telegram_chat_id' => $chatId]);
     $this->mock(TelegramBotApiClient::class)->shouldReceive(['sendMessage' => false, 'lastStatus' => 429]);
     $send = fn (string $reason) => SendLicenceReviewAlertJob::dispatchSync(1, $id, $reason);
     Bus::swap(Bus::getFacadeRoot()->dispatcher);
@@ -1240,7 +1240,7 @@ it('raises the alert again on the next run when Telegram refused it', function (
     expect($counter->states([$id])[$id]['alerted'])->toBeTrue();
     $send(SeatConflictException::PROCESSING_FAILED);
     expect($counter->states([$id])[$id]['alerted'])->toBeFalse();
-});
+})->with(['refused' => '-100', 'no chat' => '']);
 
 it('raises the alert the queue refused on the next run, and only once', function (): void {
     $storage = new stdClass;
@@ -1758,7 +1758,13 @@ it('does not take a period paid for off the site for one that made up for the pa
         ->and($licences->grantsCovering($held->fresh())->all())->toBe([]);
 });
 
-it('covers a bank transfer with a period given before our staff marked it paid', function (): void {
+/**
+ * A bank transfer our staff marked paid the day after they had already given a period for it.
+ *
+ * @return array{0: OrganizationSubscription, 1: OrganizationInvoice, 2: User, 3: OrganizationLicenceEntry, 4: OrganizationLicenceEntry}
+ */
+function ledgerLateTransfer(): array
+{
     [, $licence] = ledgerSchool(6);
     OrganizationTestSupport::openInvoices();
     $invoices = app(OrganizationInvoiceService::class);
@@ -1769,17 +1775,38 @@ it('covers a bank transfer with a period given before our staff marked it paid',
         OrganizationInvoice::KIND_RENEWAL,
     );
     $staff = ledgerStaff();
-    $this->travel(1)->days();
+    test()->travel(1)->days();
     $grant = ledgerGrant($licence, $staff);
-    $this->travel(1)->days();
+    test()->travel(1)->days();
     $invoices->markPaid($invoice, $staff, 'MT-940-LATE');
-    $held = $licence->entries()->awaitingDecision()->sole();
+
+    return [$licence, $invoice, $staff, $grant, $licence->entries()->awaitingDecision()->sole()];
+}
+
+it('covers a bank transfer with a period given before our staff marked it paid', function (): void {
+    [, $invoice, $staff, $grant, $held] = ledgerLateTransfer();
     $licences = app(OrganizationLicenceService::class);
 
     expect($held->payment->paid_at->greaterThan($grant->applied_at))->toBeTrue()
         ->and(fn () => $licences->decide($held, $staff, true))->toThrow(ValidationException::class, __('admin.organizations.review_grant_overlap'))
         ->and($licences->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeTrue()
         ->and((int) $grant->fresh()->organization_invoice_id)->toBe((int) $invoice->getKey());
+});
+
+it('offers the same late transfer in the panel and names the period before it is applied', function (): void {
+    [$licence, , $staff, $grant, $held] = ledgerLateTransfer();
+    $cover = TestAction::make('coverEntry')->table($held);
+
+    ledgerReviewPanel($licence, $staff)->assertActionVisible($cover)
+        ->mountAction(TestAction::make('applyEntry')->table($held))
+        ->assertSet('reviewedGrantIds', [(int) $grant->getKey()])
+        ->assertMountedActionModalSee(__('admin.organizations.review_separate_from_grant'));
+
+    ledgerReviewPanel($licence, $staff)->callAction($cover, data: ['grant_entry_id' => (int) $grant->getKey()])
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('admin.organizations.review_covered'));
+
+    expect((int) $grant->fresh()->payment_id)->toBe((int) $held->payment_id);
 });
 
 it('covers no payment whose refund is open, and a later refund takes the period back', function (): void {
@@ -1830,6 +1857,32 @@ it('applies no held payment whose refund is open, and applies it once the refund
 
     expect($apply())->toBeTrue()
         ->and($held->fresh()->status)->toBe('applied');
+});
+
+it('records the transfer of a held payment although the school has spent its one refund', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $payment = $held->payment;
+    $earlier = $payment->replicate()->forceFill([
+        'public_id' => (string) Illuminate\Support\Str::ulid(), 'external_transaction_id' => 'ext-earlier', 'payment_intent_id' => null,
+        'status' => 'refunded', 'refunded_at' => now(),
+    ]);
+    $earlier->save();
+    $licence->entries()->create([
+        'payment_id' => $earlier->getKey(), 'kind' => 'period', 'part' => 1, 'status' => 'reversed', 'reason' => 'refunded',
+        'seats' => 6, 'applied_at' => now()->subYear(), 'starts_at' => now()->subYear(), 'ends_at' => now()->subMonths(6),
+    ]);
+    $refund = $payment->transactions()->create([
+        'provider_id' => $payment->provider_id, 'type' => 'refund', 'idempotency_key' => 'open-1', 'status' => 'pending_manual_review',
+        'amount_minor' => $payment->amount_minor, 'payload' => ['gateway' => ['review_reason' => 'provider_not_supported']],
+    ]);
+    $this->actingAs($staff);
+
+    expect(fn () => app(OrganizationLicenceService::class)->decide($held->fresh(), $staff, true))->toThrow(ValidationException::class);
+
+    app(RefundService::class)->settleManually($refund, 'BACK-1');
+
+    expect($payment->fresh()->status->value)->toBe('refunded')
+        ->and($held->fresh()->status)->toBe('reversed');
 });
 
 it('refuses to cover a payment that went back, and refuses whoever may not manage licences', function (): void {

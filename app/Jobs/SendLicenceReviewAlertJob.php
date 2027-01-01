@@ -34,6 +34,8 @@ class SendLicenceReviewAlertJob implements ShouldQueue
         $chatId = trim((string) config('edugames.contact.telegram_chat_id'));
 
         if ($chatId === '') {
+            $this->failed();
+
             return;
         }
 
