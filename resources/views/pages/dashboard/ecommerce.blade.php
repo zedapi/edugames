@@ -15,6 +15,13 @@
             <x-dashboard.announcement :announcement="$dashboardAnnouncement" />
         @endif
 
+        @error('seats')
+            <div role="alert" class="flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
+                <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <span class="min-w-0">{{ $message }}</span>
+            </div>
+        @enderror
+
         @if ($dashboardOrganizationSeat && $dashboardOrganizationSeat['status'] === 'pending_personal_expiry')
             <div class="flex flex-col gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 sm:flex-row sm:items-center dark:border-warning-500/30 dark:bg-warning-500/10">
                 <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning-100 text-warning-700 dark:bg-warning-500/20 dark:text-warning-200">
@@ -85,7 +92,7 @@
 
                 <div class="dashboard-page-actions">
                     @if ($dashboardOrganizationSeat)
-                        <a href="{{ Localization::path('/dashboard/organization') }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-500 px-5 text-sm font-semibold text-brand-600 transition hover:bg-brand-50 sm:w-auto dark:text-brand-300 dark:hover:bg-brand-500/10">
+                        <a href="{{ Localization::path('/dashboard/organization').'?organization='.$dashboardOrganizationSeat['organization'] }}" class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-500 px-5 text-sm font-semibold text-brand-600 transition hover:bg-brand-50 sm:w-auto dark:text-brand-300 dark:hover:bg-brand-500/10">
                             <x-menu.icon name="users" class="h-4 w-4" aria-hidden="true" />
                             {{ __('organization.teacher.badge', ['name' => $dashboardOrganizationSeat['name']]) }}
                         </a>
@@ -363,23 +370,30 @@
                 </div>
 
                 <div class="dashboard-surface-body pt-5">
-                    @error('join_code')
-                        <div class="mb-4 flex items-start gap-3 rounded-2xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-200">
-                            <x-menu.icon name="warning" class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                            <span class="min-w-0">{{ $message }}</span>
-                        </div>
-                    @enderror
+                    @php
+                        $joinRefused = $errors->has('join_code');
+                        $codeIsWrong = $joinRefused && ! session('join_code_wait');
+                    @endphp
 
-                    <form method="POST" action="{{ Localization::path('/organizations/join') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <form method="POST" action="{{ Localization::path('/organizations/join') }}" class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+                        @if ($codeIsWrong) x-data="{ refused: true }" @endif>
                         @csrf
                         <div class="min-w-0 flex-1">
                             <label for="dashboard-join-code" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">
                                 {{ __('organization.teacher.join_code') }}<span class="text-error-500">*</span>
                             </label>
                             <input id="dashboard-join-code" name="join_code" type="text" required minlength="6" maxlength="12"
-                                autocomplete="off" spellcheck="false"
-                                class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 font-mono text-base uppercase tracking-widest text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white" />
+                                autocomplete="off" spellcheck="false" value="{{ is_string(old('join_code')) ? old('join_code') : '' }}"
+                                @if ($joinRefused) autofocus aria-describedby="dashboard-join-code-error" @endif
+                                @if ($codeIsWrong) aria-invalid="true" x-bind:aria-invalid="refused" x-on:input="refused = false" @endif
+                                class="h-11 w-full rounded-xl border bg-white px-3 font-mono text-base uppercase tracking-widest text-gray-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:bg-white/[0.03] dark:text-white {{ $codeIsWrong ? 'border-error-300 dark:border-error-500/50' : 'border-gray-300 dark:border-gray-700' }}" />
                         </div>
+                        @error('join_code')
+                            <p id="dashboard-join-code-error" @if ($codeIsWrong) x-show="refused" @endif class="flex w-full items-start gap-1.5 text-sm text-error-600 dark:text-error-400 sm:order-last">
+                                <x-menu.icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="min-w-0">{{ $message }}</span>
+                            </p>
+                        @enderror
                         <button type="submit" class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white shadow-theme-sm transition hover:bg-brand-600 sm:w-auto">
                             <x-menu.icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
                             {{ __('organization.teacher.join_submit') }}
