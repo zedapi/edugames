@@ -31,6 +31,8 @@ for (const size of WIDTHS) {
                 [box.right - 8, box.bottom - 8],
             ];
 
+            node.style.pointerEvents = 'auto';
+
             return points.filter(([x, y]) => ! node.contains(document.elementFromPoint(x, y))).length;
         });
 

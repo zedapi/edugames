@@ -406,6 +406,35 @@ test.describe('with a mouse', () => {
 
         await expect(page.locator('#questionAnswerInput')).toBeFocused();
     });
+
+    test('returns to the answer field when a text answer could not be checked, and a held Enter sends it once', async ({ page }) => {
+        test.setTimeout(60000);
+        servedQuestions = openQuestionsPayload;
+        await openGame(page);
+        await page.locator('[data-cookie-consent="accept"]').click();
+        await openNextQuestion(page, (locator) => locator.click());
+
+        await page.evaluate(() => {
+            window.crypto.subtle.digest = () => {
+                window.TextEncoder = undefined;
+
+                return new Promise((resolve, reject) => setTimeout(reject, 100));
+            };
+        });
+
+        const input = page.locator('#questionAnswerInput');
+        await input.pressSequentially('javob');
+
+        for (let repeat = 0; repeat < 16; repeat += 1) {
+            await page.keyboard.down('Enter');
+            await page.waitForTimeout(50);
+        }
+
+        await page.keyboard.up('Enter');
+        await expect(page.getByText(I18N.question_error)).toHaveCount(1);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('javob');
+    });
 });
 
 test('says the picture is unavailable instead of reading as a question with no content', async ({ page }) => {
