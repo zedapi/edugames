@@ -243,7 +243,7 @@ test('draws no box for the words of a picture question until words arrive', asyn
     await expect(page.locator('#questionImage')).toHaveAccessibleName('Which animal is it?');
 });
 
-const SCREENS = [[320, 568], [390, 844], [844, 390], [1366, 768]];
+const SCREENS = [[320, 568], [390, 844], [667, 375], [844, 390], [1366, 768]];
 const LOCALES = ['en', 'uz', 'ru', 'de', 'es'];
 const NOTICES = LOCALES.flatMap((locale) => {
     const { question_updated: updated, answer_check_failed: failed, question_error: error } = translations(locale);
@@ -259,7 +259,7 @@ const noticeFaults = (page) => page.evaluate(({ notices, counters }) => {
     const notice = document.querySelector('.baraban-toast:last-child');
     const body = document.querySelector('.baraban-question-modal__body');
     const header = document.querySelector('.baraban-question-modal__header').getBoundingClientRect();
-    const phone = window.innerWidth < 640;
+    const strip = window.innerWidth < 740;
     const close = document.querySelector('#closeQuestionModalBtn').getBoundingClientRect();
     const title = document.querySelector('#questionStudentName');
     const counter = document.querySelector('#questionProgress');
@@ -298,22 +298,23 @@ const noticeFaults = (page) => page.evaluate(({ notices, counters }) => {
 
                 const pill = under('.baraban-question-modal__progress', box);
 
-                if (phone && ! (pill.whole && under('#questionModal .baraban-modal__heading', box).whole)) {
+                if (strip && ! (pill.whole && under('#questionModal .baraban-modal__heading', box).whole)) {
                     faults.push(`the title or the counter looks out, ${name}`);
                 }
 
-                if (! phone && ! pill.whole && ! pill.apart) {
+                if (! strip && ! pill.whole && ! pill.apart) {
                     faults.push(`cuts through the counter, ${name}`);
                 }
 
-                if (phone && (box.height < close.height || Math.abs(box.top - header.top - (header.bottom - 1 - box.bottom)) > 1)) {
+                if (strip && (box.height < close.height || Math.abs(box.top - header.top - (header.bottom - 1 - box.bottom)) > 1)) {
                     faults.push(`uneven in the header, ${name}`);
                 }
 
                 if (obstacles.some((node) => {
                     const rect = node.getBoundingClientRect();
+                    const visibleTop = body.contains(node) ? Math.max(rect.top, header.bottom) : rect.top;
 
-                    return rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top;
+                    return rect.left < box.right && rect.right > box.left && visibleTop < box.bottom && rect.bottom > box.top;
                 })) {
                     faults.push(`over a button, ${name}`);
                 }
