@@ -490,9 +490,12 @@ function apply(state, type, payload, at) {
             if (payload.ok) {
                 return applySeat(state, payload, at);
             }
-            return payload.error_code === "not_in_room" && state.status && state.status !== "finished"
-                ? { ...state, ...noRoom(), mySide: "", entry: "checking" }
-                : state;
+            if (payload.error_code !== "not_in_room" || !state.status) {
+                return state;
+            }
+            return state.status === "finished"
+                ? { ...state, rematch: null, rematchUntil: at }
+                : { ...state, ...noRoom(), mySide: "", entry: "checking" };
         case "room:create":
             return payload.ok ? applySeat(state, payload, at) : { ...state, refusal: refusalOf(payload) };
         case "room:join":
