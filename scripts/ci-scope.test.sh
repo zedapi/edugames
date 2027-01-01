@@ -852,6 +852,37 @@ printf 'odd' > "$api/runs"
 check 'an unreadable list of runs' '1 0' "$(night)"
 check 'a night without a token' '1 0' "$(night GITHUB_TOKEN=)"
 
+mkdir -p "$tmp/local/scripts" "$tmp/local-bin" && cd "$tmp/local" || exit 1
+git init -q .
+cp "$tree/scripts/ci-local.sh" scripts/
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$PHP_CALLS"\n' > "$tmp/local-bin/php"
+chmod +x "$tmp/local-bin/php"
+printf 'APP_NAME=example\nREDIS_CLIENT=phpredis\n' > .env.example
+
+local_php_suite() {
+    local code
+    : > "$tmp/php-calls"
+    PHP_CALLS="$tmp/php-calls" TMPDIR="$tmp" PATH="$tmp/local-bin:$PATH" bash scripts/ci-local.sh --only='php suite' > "$tmp/local.out" 2>&1
+    code=$?
+    printf '%s %s' "$code" "$(paste -sd' ' "$tmp/php-calls")"
+}
+
+suite_ran='0 artisan test --parallel'
+for env in 'REDIS_CLIENT=predis' 'export REDIS_CLIENT = "predis" # old' "REDIS_CLIENT=phpredis\nREDIS_CLIENT='predis'" 'REDIS_CLIENT='; do
+    printf "REDIS_PASSWORD=quiet-word\n$env\n" > .env
+    check "the local PHP suite does not start with $env" '1 ' "$(local_php_suite)"
+    check "the refusal names the key and the value for $env" 1 "$(grep -c 'REDIS_CLIENT must be phpredis, as in .env.example' "$tmp/local.out")"
+    check "the refusal prints nothing else of .env for $env" 0 "$(grep -cE 'quiet-word|predis( |$)' "$tmp/local.out")"
+done
+for env in 'REDIS_CLIENT=phpredis' 'REDIS_CLIENT="phpredis"\r' 'REDIS_CLIENT=phpredis # the extension' '#REDIS_CLIENT=predis' 'OLD_REDIS_CLIENT=predis'; do
+    printf "$env\n" > .env
+    check "the local PHP suite starts with $env" "$suite_ran" "$(local_php_suite)"
+done
+cp .env.example .env
+check 'the local PHP suite starts with a copy of .env.example' "$suite_ran" "$(local_php_suite)"
+rm .env
+check 'the local PHP suite starts without .env' "$suite_ran" "$(local_php_suite)"
+
 # --- the workflow ----------------------------------------------------------------
 
 cd "$tree" || exit 1
