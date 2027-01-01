@@ -66,8 +66,8 @@ const harnessHtml = () => `<!doctype html>
 
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css' };
 
-const serve = async (page) => {
-    const server = { bundles: 0, answers: 0, loseNextAnswer: false, picture: 'cat', forgetTokens: () => tokens.clear() };
+const serve = async (page, { prompt = 'Only prompt' } = {}) => {
+    const server = { bundles: 0, answers: 0, loseNextAnswer: false, picture: 'cat', prompt, forgetTokens: () => tokens.clear() };
     const tokens = new Map();
 
     const bundle = () => {
@@ -80,7 +80,7 @@ const serve = async (page) => {
         return {
             success: true,
             answer_salt: `salt-${server.bundles}`,
-            questions: [{ id: 'q1', type: 'single_choice', prompt: 'Only prompt', options, grade_token: token, revision: server.picture, imageUrl: `${ORIGIN}/picture/${server.picture}?v=${server.bundles}` }],
+            questions: [{ id: 'q1', type: 'single_choice', prompt: server.prompt, options, grade_token: token, revision: server.picture, imageUrl: `${ORIGIN}/picture/${server.picture}?v=${server.bundles}` }],
         };
     };
 
@@ -219,6 +219,28 @@ test('retries the choice when only the picture address has rotated', async ({ pa
     await expectGraded(page);
     await expect(page.locator('#questionImage')).toHaveAttribute('src', /\/picture\/cat\?v=2$/);
     expect(server.answers).toBe(2);
+});
+
+test('draws no box for the words of a picture question until words arrive', async ({ page }) => {
+    test.setTimeout(90000);
+    const server = await serve(page, { prompt: '' });
+    const words = page.locator('#questionPrompt');
+    const dialog = page.locator('#questionModal [role="dialog"]');
+
+    await openQuestion(page);
+    await expect(page.locator('#questionImage')).toBeVisible();
+    await expect(words).toBeHidden();
+    await expect(dialog).toHaveAccessibleName(I18N.question_number.replace(':number', '1'));
+    await expect(page.locator('#questionImage')).toHaveAccessibleName(I18N.question_modal_title);
+
+    server.forgetTokens();
+    server.picture = 'dog';
+    server.prompt = 'Which animal is it?';
+    await press(page);
+
+    await expect(words).toBeVisible();
+    await expect(words).toHaveText('Which animal is it?');
+    await expect(page.locator('#questionImage')).toHaveAccessibleName('Which animal is it?');
 });
 
 const SCREENS = [

@@ -3045,6 +3045,7 @@ class BarabanApp {
 
         if (!question) {
             if (this.elements.questionPrompt) {
+                this.elements.questionPrompt.hidden = false;
                 this.elements.questionPrompt.textContent = this.questionAvailabilityMessage();
             }
 
@@ -3090,6 +3091,7 @@ class BarabanApp {
         }
 
         if (this.elements.questionPrompt) {
+            this.elements.questionPrompt.hidden = !question.prompt;
             renderRich(this.elements.questionPrompt, question.prompt, { displayAuto: true });
         }
 

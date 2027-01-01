@@ -481,6 +481,7 @@ test('opens a picture card that carries no caption', async ({ page }) => {
     await openNextQuestion(page);
 
     await expect(page.locator('#questionImage')).toBeVisible();
+    await expect(page.locator('#questionPrompt')).toBeHidden();
     await expect(page.locator('#questionImageUnavailable')).toBeHidden();
     await expect(page.locator('#questionOptions .baraban-option').first()).toBeVisible();
 });
