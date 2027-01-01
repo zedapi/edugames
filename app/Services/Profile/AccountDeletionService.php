@@ -701,6 +701,7 @@ class AccountDeletionService
             $this->invites->withdrawAddress($email);
         } catch (Throwable $exception) {
             Log::warning('profile.account_close_invite_withdrawal_failed', [
+                'organization_ids' => rescue(fn (): array => $this->invites->schoolsInviting($email), [], false),
                 'exception' => $exception::class,
             ]);
         }
