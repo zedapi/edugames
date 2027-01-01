@@ -22,7 +22,7 @@ use App\Services\Billing\BillingInvariantMonitor;
 use App\Services\Billing\CheckoutService;
 use App\Services\Billing\PaymentReceiptService;
 use App\Services\Organizations\InviteService;
-use App\Services\Organizations\OrganizationAuditService;
+use App\Services\Organizations\LicenceRecoveryCounter;
 use App\Services\Organizations\OrganizationInvoiceService;
 use App\Services\Organizations\OrganizationLicenceLedger;
 use App\Services\Organizations\OrganizationLicenceService;
@@ -45,6 +45,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Testing\Fakes\BusFake;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\Feature\Organizations\OrganizationTestSupport;
 
@@ -1115,41 +1116,44 @@ it('reads the role again under the lock before it writes the row', function (): 
         ->and($licence->entries()->count())->toBe(0);
 });
 
-function ledgerOtherWorkerFailed(Payment $payment, OrganizationSubscription $licence, bool $alerted): void
+function ledgerAttempts(Payment $payment): array
+{
+    return app(LicenceRecoveryCounter::class)->states([(int) $payment->getKey()])[(int) $payment->getKey()] ?? [];
+}
+
+function ledgerOtherWorkerFailed(Payment $payment, bool $alerted): void
 {
     $written = false;
-    Event::listen(TransactionRolledBack::class, function () use (&$written, $payment, $licence, $alerted): void {
+    Event::listen(TransactionRolledBack::class, function () use (&$written, $payment, $alerted): void {
         if ($written) {
             return;
         }
 
         $written = true;
-
-        app(OrganizationAuditService::class)->record((int) $licence->organization_id, 'licence.recovery_failed', null, null, [
-            'licence_id' => (int) $licence->getKey(),
-            'payment_id' => (int) $payment->getKey(),
-        ] + ($alerted ? ['alerted' => true] : []));
+        $counter = app(LicenceRecoveryCounter::class);
+        $counter->countFailure((int) $payment->getKey());
+        $alerted && $counter->claimAlert((int) $payment->getKey(), OrganizationLicenceService::RECOVERY_ATTEMPTS);
     });
 }
 
 it('raises one alert when another worker carries the failures past the limit', function (bool $alreadyRaised): void {
     $storage = new stdClass;
-    [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+    [, , $payment] = ledgerUnrecorded('card', $storage);
 
     foreach (range(1, 4) as $hour) {
         $this->artisan('organizations:maintain')->assertExitCode(0);
     }
 
     $alerts = Bus::dispatched(SendLicenceReviewAlertJob::class)->count();
-    ledgerOtherWorkerFailed($payment, $licence, $alreadyRaised);
+    ledgerOtherWorkerFailed($payment, $alreadyRaised);
     $this->artisan('organizations:maintain')->assertExitCode(0);
 
-    expect(ledgerFailures($payment))->toBe(6)
+    expect(ledgerAttempts($payment))->toBe(['attempts' => 6, 'alerted' => true])
         ->and(Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts)->toBe($alreadyRaised ? 0 : 1)
-        ->and(OrganizationAuditLog::query()->where('context->alerted', true)->count())->toBe(1);
+        ->and(OrganizationAuditLog::query()->where('context->alerted', true)->count())->toBe($alreadyRaised ? 0 : 1);
 })->with(['not yet raised' => false, 'raised by the other worker' => true]);
 
-it('tells our staff when a failed attempt cannot be counted', function (): void {
+it('keeps the limit and the one alert while the audit log cannot be written', function (): void {
     $storage = new stdClass;
     [, , $payment] = ledgerUnrecorded('card', $storage);
     OrganizationAuditLog::creating(function (OrganizationAuditLog $log): void {
@@ -1158,11 +1162,72 @@ it('tells our staff when a failed attempt cannot be counted', function (): void 
         }
     });
     $alerts = Bus::dispatched(SendLicenceReviewAlertJob::class)->count();
+    $raised = [];
 
+    foreach (range(1, 8) as $hour) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+        $raised[] = Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts;
+    }
+
+    expect($raised)->toBe([0, 0, 0, 0, 1, 1, 1, 1])
+        ->and(ledgerFailures($payment))->toBe(0)
+        ->and(ledgerAttempts($payment))->toBe(['attempts' => 5, 'alerted' => true]);
+});
+
+it('tells our staff once a day when a failed attempt cannot be counted', function (): void {
+    $storage = new stdClass;
+    ledgerUnrecorded('card', $storage);
+    $this->app->bind(LicenceRecoveryCounter::class, fn (): LicenceRecoveryCounter => new class extends LicenceRecoveryCounter
+    {
+        public function countFailure(int $paymentId): void
+        {
+            throw new RuntimeException('counter unavailable');
+        }
+    });
+    $alerts = Bus::dispatched(SendLicenceReviewAlertJob::class)->count();
+    $raised = function (int $runs) use ($alerts): int {
+        foreach (range(1, $runs) as $hour) {
+            $this->artisan('organizations:maintain')->assertExitCode(0);
+        }
+
+        return Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts;
+    };
+
+    expect($raised(3))->toBe(1);
+
+    $this->travel(25)->hours();
+
+    expect($raised(3))->toBe(2);
+});
+
+it('raises the alert the queue refused on the next run, and only once', function (): void {
+    $storage = new stdClass;
+    [, , $payment] = ledgerUnrecorded('card', $storage);
+    $queue = new class(Bus::getFacadeRoot()->dispatcher, [SendLicenceReviewAlertJob::class]) extends BusFake
+    {
+        public bool $down = true;
+
+        public function dispatch($command)
+        {
+            throw_if($this->down && $command instanceof SendLicenceReviewAlertJob, new RuntimeException('queue down'));
+
+            return parent::dispatch($command);
+        }
+    };
+    Bus::swap($queue);
+
+    foreach (range(1, 6) as $hour) {
+        $this->artisan('organizations:maintain')->assertExitCode(0);
+    }
+
+    expect(ledgerAttempts($payment))->toBe(['attempts' => 5, 'alerted' => false]);
+
+    $queue->down = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
     $this->artisan('organizations:maintain')->assertExitCode(0);
 
-    expect(ledgerFailures($payment))->toBe(0)
-        ->and(Bus::dispatched(SendLicenceReviewAlertJob::class)->count() - $alerts)->toBe(1);
+    expect(ledgerAttempts($payment))->toBe(['attempts' => 5, 'alerted' => true])
+        ->and($queue->dispatched(SendLicenceReviewAlertJob::class)->count())->toBe(1);
 });
 
 function ledgerExhausted(stdClass $storage, int $payments): array
@@ -1170,13 +1235,14 @@ function ledgerExhausted(stdClass $storage, int $payments): array
     $exhausted = [];
 
     foreach (range(1, $payments) as $number) {
-        [, $licence, $payment] = ledgerUnrecorded('card', $storage);
+        [, , $payment] = ledgerUnrecorded('card', $storage);
+        $counter = app(LicenceRecoveryCounter::class);
 
-        foreach (range(1, 5) as $attempt) {
-            app(OrganizationAuditService::class)->record((int) $licence->organization_id, 'licence.recovery_failed', null, null, [
-                'payment_id' => (int) $payment->getKey(),
-            ]);
+        foreach (range(1, OrganizationLicenceService::RECOVERY_ATTEMPTS) as $attempt) {
+            $counter->countFailure((int) $payment->getKey());
         }
+
+        $counter->claimAlert((int) $payment->getKey(), OrganizationLicenceService::RECOVERY_ATTEMPTS);
 
         $exhausted[] = $payment;
     }

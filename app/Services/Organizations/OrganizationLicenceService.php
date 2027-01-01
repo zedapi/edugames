@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -77,6 +78,7 @@ class OrganizationLicenceService
         private readonly SeatCapacityService $capacity,
         private readonly LicencePaymentWriter $payments,
         private readonly AdminAuditLogService $adminAudit,
+        private readonly LicenceRecoveryCounter $recoveries,
     ) {
         $this->schools = new WeakMap;
     }
@@ -424,12 +426,16 @@ class OrganizationLicenceService
                 $after = $last->getAttribute('paid_at');
                 $afterId = (int) $last->getKey();
                 $ids = array_values($batch->map(fn (Payment $payment): int => (int) $payment->getKey())->all());
-                $failures = $this->recoveryFailures($ids);
+                $recoveries = $this->recoveries->states($ids);
 
                 foreach ($batch as $payment) {
                     $id = (int) $payment->getKey();
 
-                    if (($failures[$id] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                    if (($recoveries[$id]['attempts'] ?? 0) >= self::RECOVERY_ATTEMPTS) {
+                        if (! $recoveries[$id]['alerted']) {
+                            $this->alertUnrecorded($payment);
+                        }
+
                         continue;
                     }
 
@@ -542,57 +548,89 @@ class OrganizationLicenceService
         }, 3);
     }
 
-    /**
-     * @param  list<int>  $paymentIds
-     * @return array<int, int> failed attempts by payment
-     */
-    private function recoveryFailures(array $paymentIds): array
-    {
-        return OrganizationAuditLog::query()
-            ->where('action', self::ACTION_RECOVERY_FAILED)
-            ->whereIn('context->payment_id', $paymentIds)
-            ->select('context->payment_id as payment_id')
-            ->selectRaw('COUNT(*) as attempts')
-            ->groupBy('context->payment_id')
-            ->toBase()
-            ->get()
-            ->mapWithKeys(fn (object $row): array => [(int) $row->payment_id => (int) $row->attempts])
-            ->all();
-    }
-
     private function noteRecoveryFailure(Payment $payment): void
     {
-        $licence = null;
+        $paymentId = (int) $payment->getKey();
+
+        try {
+            $this->recoveries->countFailure($paymentId);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->alertUncounted($payment);
+
+            return;
+        }
+
+        $alerted = $this->alertUnrecorded($payment);
 
         try {
             $licence = OrganizationSubscription::query()->findOrFail($payment->organization_subscription_id);
 
-            DB::transaction(function () use ($payment, $licence): void {
-                $paymentId = (int) $payment->getKey();
-                Payment::query()->whereKey($paymentId)->lockForUpdate()->first();
-                $alerts = ($this->recoveryFailures([$paymentId])[$paymentId] ?? 0) + 1 >= self::RECOVERY_ATTEMPTS
-                    && ! OrganizationAuditLog::query()
-                        ->where('organization_id', $licence->organization_id)
-                        ->where('action', self::ACTION_RECOVERY_FAILED)
-                        ->where('context->payment_id', $paymentId)
-                        ->where('context->alerted', true)
-                        ->exists();
+            $this->audit->record((int) $licence->organization_id, self::ACTION_RECOVERY_FAILED, null, null, [
+                'licence_id' => (int) $licence->getKey(),
+                'payment_id' => $paymentId,
+            ] + ($alerted ? ['alerted' => true] : []));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
 
-                $this->audit->record((int) $licence->organization_id, self::ACTION_RECOVERY_FAILED, null, null, [
-                    'licence_id' => (int) $licence->getKey(),
-                    'payment_id' => $paymentId,
-                ] + ($alerts ? ['alerted' => true] : []));
+    /**
+     * @param  list<int>  $paymentIds
+     * @return array<int, int> failed attempts by payment
+     */
+    private function alertUnrecorded(Payment $payment): bool
+    {
+        $paymentId = (int) $payment->getKey();
 
-                if ($alerts) {
-                    $this->alertStaff($licence, $paymentId, SeatConflictException::PROCESSING_FAILED);
-                }
-            }, 3);
+        try {
+            if (! $this->recoveries->claimAlert($paymentId, self::RECOVERY_ATTEMPTS)) {
+                return false;
+            }
+
+            if ($this->sendUnrecordedAlert($payment)) {
+                return true;
+            }
+
+            $this->recoveries->releaseAlert($paymentId);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        return false;
+    }
+
+    /**
+     * The failure could not be counted, so nothing tells how often it happened: our staff
+     * hear of it at once, and not again for a day.
+     */
+    private function alertUncounted(Payment $payment): void
+    {
+        $key = 'organizations:licence-recovery-uncounted:'.$payment->getKey();
+
+        try {
+            $first = Cache::add($key, true, now()->addDay());
+        } catch (Throwable $exception) {
+            report($exception);
+            $first = true;
+        }
+
+        if ($first && ! $this->sendUnrecordedAlert($payment)) {
+            rescue(fn () => Cache::forget($key));
+        }
+    }
+
+    private function sendUnrecordedAlert(Payment $payment): bool
+    {
+        try {
+            $licence = OrganizationSubscription::query()->findOrFail($payment->organization_subscription_id);
+            SendLicenceReviewAlertJob::dispatch((int) $licence->organization_id, (int) $payment->getKey(), SeatConflictException::PROCESSING_FAILED);
+
+            return true;
         } catch (Throwable $exception) {
             report($exception);
 
-            if ($licence instanceof OrganizationSubscription) {
-                $this->alertStaff($licence, (int) $payment->getKey(), SeatConflictException::PROCESSING_FAILED);
-            }
+            return false;
         }
     }
 
