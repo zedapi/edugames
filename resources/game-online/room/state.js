@@ -519,7 +519,7 @@ function apply(state, type, payload, at) {
         case "room:rematch:closed":
             return { ...state, rematch: null, rematchClosed: { why: payload.why || "", by: payload.by || "" } };
         case "room:closed":
-            return { ...state, closed: { code: payload.code || "", reason: payload.reason || "" } };
+            return state.status === "finished" ? state : { ...state, closed: { code: payload.code || "", reason: payload.reason || "" } };
         case "answer:chosen":
             return state.question && !state.answer && state.chosenIndex === null
                 ? { ...state, chosenIndex: payload.optionIndex }

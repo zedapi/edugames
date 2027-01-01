@@ -190,6 +190,7 @@ test("shutdown writes out a match whose write is running, and one queued behind 
   return withHarness({ db: db.db }, async (harness) => {
     harness.makeLogDirectory();
     await twoMatches(harness);
+    await openMatch(harness);
     harness.raise("SIGTERM");
     harness.raise("SIGTERM");
     await harness.settle();
