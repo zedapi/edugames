@@ -43,13 +43,20 @@ const faults = (page) => page.evaluate(() => {
 
 const next = (page) => page.locator('[data-setup-next]').click();
 
+const arrived = async (page, name) => {
+    const step = page.locator(`[data-setup-step="${name}"]`);
+
+    await expect(step).toBeVisible();
+    await step.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+};
+
 for (const [width, height] of SIZES) {
     test(`@turn lays every step out at ${width}x${height}`, async ({ browser }) => {
         for (const [theme, locale] of [['light', 'uz'], ['dark', 'de']]) {
             const { page, context, errors } = await open(browser, { size: [width, height], theme, locale });
 
             for (const step of ['opponent', 'questions', 'time']) {
-                await expect(page.locator(`[data-setup-step="${step}"]`)).toBeVisible();
+                await arrived(page, step);
                 const found = await faults(page);
                 expect(found.sideways, step).toBeLessThanOrEqual(0);
                 expect(found.small, step).toEqual([]);
