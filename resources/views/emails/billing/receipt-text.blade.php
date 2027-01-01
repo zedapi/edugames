@@ -2,7 +2,7 @@
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 {!! __('billing.receipt.email_greeting', ['name' => $name ?? ''], $locale) !!}
-{!! __('billing.receipt.email_confirmation', ['plan' => $planName], $locale) !!}
+{!! $emailConfirmation ?? __('billing.receipt.email_confirmation', ['plan' => $planName], $locale) !!}
 
 {!! $heroCopy ?? __('billing.receipt.hero_copy', [], $locale) !!}
 
@@ -24,7 +24,7 @@
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-{!! __('billing.receipt.note', [], $locale) !!}
+{!! $note ?? __('billing.receipt.note', [], $locale) !!}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 {!! $securityTitle ?? __('billing.receipt.security_title', [], $locale) !!}
@@ -36,7 +36,7 @@
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-{!! __('billing.receipt.cta_dashboard', [], $locale) !!}: {!! $dashboardUrl !!}
+{!! $ctaText ?? __('billing.receipt.cta_dashboard', [], $locale) !!}: {!! $dashboardUrl !!}
 
 {!! __('notifications.common.thanks_support', [], $locale) !!}
 

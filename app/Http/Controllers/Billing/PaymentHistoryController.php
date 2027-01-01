@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Billing;
 use App\Enums\PaymentStatus;
 use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
+use App\Models\OrganizationMember;
+use App\Models\OrganizationSubscription;
 use App\Models\Payment;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMethod;
@@ -19,10 +21,14 @@ use App\Services\Billing\Refunds\RefundGatewayResult;
 use App\Services\Billing\SupportRefundRequestService;
 use App\Services\Billing\Webhooks\LemonSqueezyWebhookService;
 use App\Support\AnalyticsGoals;
+use App\Support\Billing\SchoolPurchase;
+use App\Support\Localization;
+use App\Support\OrganizationSupport;
 use App\Support\QueryParam;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PaymentHistoryController extends Controller
 {
@@ -169,9 +175,39 @@ class PaymentHistoryController extends Controller
             'provider' => $provider,
             'subscription' => $intent?->subscription,
             'payment' => $payment,
+            'school' => $intent?->organization_subscription_id === null ? null : $this->schoolOrder($request, $intent, $state),
             'resumable' => $state === 'pending' && $intent !== null && $checkout->isResumable($intent),
             'restartable' => $state === 'pending' && $intent !== null && ! $checkout->chargeMayBeInFlight($intent),
         ]);
+    }
+
+    /**
+     * @return array{purchase: SchoolPurchase, retryHref: string|null, billingHref: string|null, membersHref: string|null}
+     */
+    private function schoolOrder(Request $request, PaymentIntent $intent, string $state): array
+    {
+        $licence = $intent->organizationSubscription;
+        $organization = $licence instanceof OrganizationSubscription ? $licence->organization : null;
+        $memberships = OrganizationMember::query()->forConsole($request->user()?->getKey())->pluck('organization_id');
+        $manages = $organization !== null
+            && OrganizationSupport::isEnabled()
+            && $memberships->contains($organization->getKey())
+            && Gate::allows('manageBilling', $organization);
+
+        if (! $manages) {
+            return ['purchase' => SchoolPurchase::received(), 'retryHref' => null, 'billingHref' => null, 'membersHref' => null];
+        }
+
+        $named = '?organization='.$organization->uuid;
+        $billing = Localization::path('/dashboard/organization/billing').$named;
+        $addsSeats = data_get($intent->metadata, 'licence_action') === CheckoutService::LICENCE_ACTION_ADD_SEATS;
+
+        return [
+            'purchase' => $state === 'paid' ? SchoolPurchase::fromPayment($intent->payment) : SchoolPurchase::received(),
+            'retryHref' => $addsSeats ? $billing : Localization::path('/checkout/team').$named,
+            'billingHref' => $billing,
+            'membersHref' => $memberships->first() === $organization->getKey() ? Localization::path('/dashboard/organization/members') : null,
+        ];
     }
 
     private function queueSettledCheckoutGoal(Request $request, AdminImpersonationService $impersonation): void
