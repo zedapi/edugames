@@ -419,8 +419,25 @@ it('sends a payer who no longer manages the school to their own payments', funct
         ->assertViewHas('payments', fn ($payments): bool => $payments->contains($intent->payment->getKey()));
 })->with(['teacher', 'gone', 'gone superadmin', 'suspended', 'switched off']);
 
-it('says in the letter about a held payment what its document says and links to support', function (): void {
+it('tells a payer who no longer manages the school only that the payment was received, once', function (string $case, bool $manages): void {
+    $intent = resultSchoolPaid($case);
+    $manages || OrganizationMember::query()->where('organization_id', $intent->organizationSubscription->organization_id)->where('user_id', $intent->user_id)->delete();
+
+    $letter = resultSchoolLetter($intent->fresh());
+    $text = (string) Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody();
+    $received = __('billing.result.school.received', [], 'uz');
+    $bought = __('billing.result.school.'.['first purchase' => 'running', 'added places' => 'seats', 'paid ahead' => 'ahead'][$case], ['date' => '29.06.2027'], 'uz');
+
+    expect(substr_count($text, $received))->toBe(1)
+        ->and(substr_count($letter['words'], $bought))->toBe($manages ? 3 : 0)
+        ->and(substr_count($letter['words'], $received))->toBe($manages ? 1 : 3)
+        ->and($letter['words'])->not->toContain(__('billing.receipt.note', [], 'uz'))
+        ->not->toContain(__('billing.receipt.email_confirmation', ['plan' => $intent->plan->name], 'uz'));
+})->with(['first purchase', 'added places', 'paid ahead'])->with(['manages' => true, 'gone' => false]);
+
+it('says in the letter about a held payment what its document says and links to support', function (bool $manages): void {
     $intent = resultSchoolPaid('held');
+    $manages || OrganizationMember::query()->where('organization_id', $intent->organizationSubscription->organization_id)->where('user_id', $intent->user_id)->delete();
     $notice = __('billing.receipt.licence_deferred', [], 'uz');
     $letter = resultSchoolLetter($intent);
 
@@ -429,7 +446,7 @@ it('says in the letter about a held payment what its document says and links to 
         ->and($letter['link'])->toBe('/uz/support')
         ->and($letter['label'])->toBe(__('billing.result.cta_support'))
         ->and($letter['words'])->not->toContain('/dashboard/organization');
-});
+})->with(['manages' => true, 'gone' => false]);
 
 it('says in the document of a school payment what its letter says', function (string $case, string $locale): void {
     $intent = resultSchoolPaid($case);

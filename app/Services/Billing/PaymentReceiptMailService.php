@@ -53,7 +53,14 @@ class PaymentReceiptMailService
         $dashboardUrl = Localization::appAbsoluteUrl(Localization::path('/dashboard', $locale));
         $supportUrl = Localization::appAbsoluteUrl(Localization::path('/support', $locale));
         $heldNotice = app(PaymentReceiptService::class)->licenceHeldNotice($payment, $locale);
-        $schoolMessage = $payment->organization_subscription_id === null ? null : $heldNotice ?? SchoolPurchase::fromPayment($payment)->message($locale);
+        $billedSchool = $this->schoolToOpen($payment, $user);
+        $schoolReceived = SchoolPurchase::received()->message($locale);
+        $schoolMessage = match (true) {
+            $payment->organization_subscription_id === null => null,
+            $heldNotice !== null => $heldNotice,
+            $billedSchool === null => $schoolReceived,
+            default => SchoolPurchase::fromPayment($payment)->message($locale),
+        };
 
         $data = [
             'locale' => $locale,
@@ -114,9 +121,9 @@ class PaymentReceiptMailService
                 'preheader' => $schoolMessage,
                 'heroCopy' => __('billing.receipt.email_title', [], $locale),
                 'emailSubtitle' => $schoolMessage,
-                'emailConfirmation' => $schoolMessage,
-                'note' => SchoolPurchase::received()->message($locale),
-                ...$this->schoolLink($payment, $user, $locale, $supportUrl, $heldNotice !== null),
+                'emailConfirmation' => $schoolMessage === $schoolReceived ? '' : $schoolMessage,
+                'note' => $schoolReceived,
+                ...$this->schoolLink($billedSchool, $locale, $supportUrl, $heldNotice !== null),
             ]);
         }
 
@@ -130,15 +137,13 @@ class PaymentReceiptMailService
     /**
      * @return array{ctaText: string, dashboardUrl: string}
      */
-    private function schoolLink(Payment $payment, User $user, string $locale, string $supportUrl, bool $held): array
+    private function schoolLink(?Organization $school, string $locale, string $supportUrl, bool $held): array
     {
         if ($held) {
             return ['ctaText' => __('billing.result.cta_support', [], $locale), 'dashboardUrl' => $supportUrl];
         }
 
-        $school = $payment->organizationSubscription?->organization;
-
-        if (! $school instanceof Organization || ! $this->mayOpenBilling($user, $school)) {
+        if ($school === null) {
             return [
                 'ctaText' => __('billing.result.cta_history', [], $locale),
                 'dashboardUrl' => Localization::appAbsoluteUrl(Localization::path('/payments', $locale)),
@@ -151,11 +156,16 @@ class PaymentReceiptMailService
         ];
     }
 
-    private function mayOpenBilling(User $user, Organization $school): bool
+    private function schoolToOpen(Payment $payment, User $user): ?Organization
     {
-        return OrganizationSupport::isEnabled()
+        $school = $payment->organizationSubscription?->organization;
+
+        return $school instanceof Organization
+            && OrganizationSupport::isEnabled()
             && OrganizationMember::query()->forConsole($user->getKey())->where('organization_id', $school->getKey())->exists()
-            && Gate::forUser($user)->allows('manageBilling', $school);
+            && Gate::forUser($user)->allows('manageBilling', $school)
+                ? $school
+                : null;
     }
 
     private function sendViaSmtp(Payment $payment, User $user, string $path, array $data): bool
