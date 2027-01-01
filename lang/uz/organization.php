@@ -345,6 +345,7 @@ return [
         'reserved_description' => 'Shaxsiy tarifingiz tugagach, :date da avtomatik faollashadi.',
         'reserved_action' => 'Hozir faollashtirish',
         'reserved_confirm' => "Shaxsiy tarifingizning qolgan qismi yo'qoladi. Davom etamizmi?",
+        'ask_administrator' => 'Maktabingiz administratoriga murojaat qiling.',
         'leave' => 'Tashkilotdan chiqish',
         'leave_confirm' => 'Limitlaringiz bepul tarifga qaytadi. Davom etamizmi?',
         'join_title' => "Maktabga qo'shilish",

@@ -117,6 +117,28 @@ it('tells of an unfinished order in every language and keeps the way to buy', fu
     ['es', 'Si ya pagó, espere unos minutos y no pague de nuevo.', 'Si no ha pagado, continúe.'],
 ])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
 
+it('leads on from an unfinished order and to the payments made', function (string $locale, string $continue, string $history, string $buy, string $path): void {
+    $school = OrganizationTestSupport::organization();
+    consoleOrder(consolePendingLicence($school));
+    $ended = OrganizationTestSupport::organization();
+    OrganizationTestSupport::licence($ended, 6, ['status' => 'expired', 'active_organization_id' => null, 'current_period_ends_at' => '2026-12-30 10:00:00']);
+    $ways = function (Organization $school) use ($locale, $path): array {
+        $html = html_entity_decode((string) $this->actingAs($school->owner)->get('/'.$locale.'/dashboard/organization'.$path)->assertOk()->getContent(), ENT_QUOTES);
+        preg_match_all('/<a href="([^"]+)".*?<\/svg>(.*?)<\/a>/s', Str::between($html, 'data-no-licence>', '</div>'), $links);
+
+        return array_combine($links[1], array_map(trim(...), $links[2]));
+    };
+
+    expect($ways($school))->toBe(['/'.$locale.'/pricing?for=team&organization='.$school->uuid => $continue, '/'.$locale.'/payments' => $history])
+        ->and($ways($ended))->toBe(['/'.$locale.'/pricing?for=team&organization='.$ended->uuid => $buy]);
+})->with([
+    ['uz', 'Davom etish', "To'lovlar tarixi", 'Sotib olish'],
+    ['ru', 'Продолжить', 'История оплат', 'Купить'],
+    ['en', 'Continue', 'Payment history', 'Buy'],
+    ['de', 'Fortfahren', 'Zahlungsverlauf', 'Kaufen'],
+    ['es', 'Continuar', 'Historial de pagos', 'Comprar'],
+])->with(['overview' => '', 'billing' => '/billing', 'members' => '/members']);
+
 it('invites nobody to pay while money that came is checked', function (string $path): void {
     $school = OrganizationTestSupport::organization();
     $licence = consolePendingLicence($school);
@@ -229,13 +251,58 @@ it('sells the school whose page led to the prices and not the first one', functi
     expect($prices)->toContain('name="organization" value="'.$second->uuid.'"');
 
     $page = $this->post('/uz/checkout/team/select', ['seats' => 9, 'channel' => 'card', 'organization' => $second->uuid])
-        ->assertRedirect('/uz/checkout/team?organization='.$second->uuid);
+        ->assertRedirect('/uz/checkout/team?organization='.$second->uuid.'&chosen=1');
     $this->get($page->headers->get('Location'))->assertOk()
         ->assertViewHas('organization', fn (Organization $school): bool => $school->is($second))
         ->assertSee('name="seats" value="9"', false);
 
     $this->get('/uz/pricing?for=team&organization=%22%3E%3Cb%3E')->assertOk()->assertDontSee('name="organization"', false);
 });
+
+it('pays for the planned number of a school after an older choice made for it', function (string $channel): void {
+    OrganizationTestSupport::openInvoices();
+    [$head, , $second] = consoleTwoSchools();
+    $this->actingAs($head)->post('/uz/checkout/team/select', ['seats' => 40, 'channel' => $channel, 'organization' => $second->uuid]);
+    $this->post('/uz/dashboard/organization/seats', ['organization' => $second->uuid, 'seats_next' => 10])->assertSessionHasNoErrors();
+
+    preg_match('/<a href="([^"]+)" data-pay-next-period/', consolePage($head, '/billing', $second), $pay);
+    $this->get($pay[1])->assertOk()
+        ->assertViewHas('organization', fn (Organization $school): bool => $school->is($second))
+        ->assertViewHas('channel', 'card')
+        ->assertSee('name="seats" value="10"', false);
+})->with(['card', 'invoice']);
+
+it('keeps the choice just made through a reload, a refused form, another language and the way back', function (): void {
+    [$head, , $second] = consoleTwoSchools();
+    $chosen = $this->actingAs($head)->post('/uz/checkout/team/select', ['seats' => 9, 'channel' => 'card', 'organization' => $second->uuid])->headers->get('Location');
+    $shows = fn (string $url) => $this->get($url)->assertOk()
+        ->assertViewHas('organization', fn (Organization $school): bool => $school->is($second))
+        ->assertSee('name="seats" value="9"', false);
+
+    $shows($chosen);
+    $shows($chosen);
+    $refused = $this->post('/uz/checkout/team', ['organization' => $second->uuid, 'seats' => 9])->assertSessionHasErrors('name');
+    $page = html_entity_decode((string) $shows($refused->headers->get('Location'))->getContent(), ENT_QUOTES);
+
+    expect(preg_match('/href="([^"]*\/ru\/checkout\/team\?[^"]*)"/', $page, $russian))->toBe(1);
+    $shows($russian[1]);
+
+    $this->get('/uz/checkout/team?organization='.$second->uuid)->assertOk()->assertSee('name="seats" value="6"', false);
+    $shows($chosen);
+});
+
+it('uses a choice made for one school for no other', function (string $channel): void {
+    OrganizationTestSupport::openInvoices();
+    [$head, $first, $second] = consoleTwoSchools();
+    $this->actingAs($head)->post('/uz/checkout/team/select', ['seats' => 40, 'channel' => $channel, 'organization' => $second->uuid]);
+
+    foreach (['', '?organization='.$first->uuid, '?organization='.$first->uuid.'&chosen=1'] as $address) {
+        $this->get('/uz/checkout/team'.$address)->assertOk()
+            ->assertViewHas('organization', fn (Organization $school): bool => $school->is($first))
+            ->assertViewHas('channel', 'card')
+            ->assertSee('name="seats" value="6"', false);
+    }
+})->with(['card', 'invoice']);
 
 it('opens, names and links the school its address names on every page of the console', function (string $path): void {
     [$head, $first, $second] = consoleTwoSchools();
