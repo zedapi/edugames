@@ -153,7 +153,13 @@ it('counts a guest\'s baraban play through the page rail', function (): void {
         ->postJson($boot['url'], ['game' => $boot['game'], 'play_token' => $boot['token']])
         ->assertOk();
 
-    expect(barabanDailyGameWrites($redis))->toHaveCount(1);
+    $starts = array_values(array_filter(
+        $redis->writes,
+        fn (array $write): bool => $write[0] === 'hIncrBy' && str_ends_with((string) $write[2], '|gameplay_start|baraban'),
+    ));
+
+    expect(barabanDailyGameWrites($redis))->toHaveCount(1)
+        ->and(array_column($starts, 2))->toBe(['guest|0|gameplay_start|baraban']);
 });
 
 it('ships no play record for a baraban set that projects no question', function (): void {

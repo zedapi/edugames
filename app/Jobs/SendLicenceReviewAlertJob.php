@@ -2,8 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\Organizations\SeatConflictException;
 use App\Models\Organization;
 use App\Services\Notifications\TelegramBotApiClient;
+use App\Services\Organizations\LicenceRecoveryCounter;
 use App\Support\AdminSupport;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,6 +34,8 @@ class SendLicenceReviewAlertJob implements ShouldQueue
         $chatId = trim((string) config('edugames.contact.telegram_chat_id'));
 
         if ($chatId === '') {
+            $this->failed();
+
             return;
         }
 
@@ -53,5 +57,12 @@ class SendLicenceReviewAlertJob implements ShouldQueue
         ]);
 
         $this->fail(new RuntimeException('organization_licence_alert_rejected'));
+    }
+
+    public function failed(): void
+    {
+        if ($this->paymentId !== null && $this->reason === SeatConflictException::PROCESSING_FAILED) {
+            app(LicenceRecoveryCounter::class)->releaseAlert($this->paymentId);
+        }
     }
 }

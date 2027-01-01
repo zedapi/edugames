@@ -61,6 +61,7 @@ return [
         'licence_period_reversed' => 'A paid period removed after a refund',
         'licence_payment_held' => 'A payment arrived and is being checked',
         'licence_payment_applied' => 'The checked payment was applied',
+        'licence_payment_covered' => 'The checked payment was counted towards the period already given',
         'licence_recovery_failed' => 'A payment could not be written down for checking',
         'licence_payment_entered' => 'Money received was entered for the licence',
         'licence_payment_returned' => 'The checked payment was returned',

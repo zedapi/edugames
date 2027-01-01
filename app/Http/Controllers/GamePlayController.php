@@ -917,7 +917,7 @@ class GamePlayController extends Controller
 
         $this->quota->spend($request->user(), $request);
 
-        if ($validated['game'] === GameContentService::GAME_BARABAN && $request->user() !== null) {
+        if ($validated['game'] === GameContentService::GAME_BARABAN) {
             $this->analytics->recordUserEvent(
                 DailyAnalyticsService::EVENT_GAMEPLAY_START,
                 $request->user(),

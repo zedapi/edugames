@@ -61,6 +61,7 @@ return [
         'licence_period_reversed' => 'Periodo pagado retirado tras un reembolso',
         'licence_payment_held' => 'Ha llegado un pago y se está revisando',
         'licence_payment_applied' => 'El pago revisado se ha aplicado',
+        'licence_payment_covered' => 'El pago revisado se ha asignado al periodo ya concedido',
         'licence_recovery_failed' => 'No se pudo registrar un pago para su revisión',
         'licence_payment_entered' => 'Se registró un pago recibido por la licencia',
         'licence_payment_returned' => 'El pago revisado se ha devuelto',

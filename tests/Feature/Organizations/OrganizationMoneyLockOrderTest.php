@@ -265,6 +265,29 @@ function moneyAct(string $name): Closure
 
             return fn () => $licences->decide($entry, $staff, $name === 'apply a held payment');
         })(),
+        'cover a held payment' => (function () use ($year, $pay, $licence, $licences, $staff): Closure {
+            $intent = $year(4);
+            $licence->forceFill(['seats_used' => 5])->save();
+            $pay($intent);
+            $entry = $licence->entries()->awaitingDecision()->sole();
+            test()->travel(1)->hours();
+            $licences->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), 6, 12, $staff);
+            $grant = $licences->grantsCovering($entry->fresh())->sole();
+
+            return fn () => $licences->coverByGrant($entry, $staff, (int) $grant->getKey());
+        })(),
+        'cover a held bank transfer' => (function () use ($school, $licence, $licences, $quotes, $plan, $staff): Closure {
+            OrganizationTestSupport::openInvoices();
+            $invoices = app(OrganizationInvoiceService::class);
+            $invoice = $invoices->issue($school, $licence, $quotes->quote($plan, 6, 'invoice'), OrganizationInvoice::KIND_RENEWAL);
+            test()->travel(1)->hours();
+            $licences->grantByAdmin($school, $plan, 6, 12, $staff);
+            $invoices->markPaid($invoice, $staff, 'MT-940');
+            $entry = $licence->entries()->awaitingDecision()->sole();
+            $grant = $licences->grantsCovering($entry)->sole();
+
+            return fn () => $licences->coverByGrant($entry, $staff, (int) $grant->getKey());
+        })(),
     };
 }
 
@@ -315,4 +338,6 @@ it('takes the locks of a money act in the one order', function (string $act, str
     ['refund in the panel', 'payment refund school, then payment refund, then users subscriptions, then payment refund school, then payment refund school licence rows invitations members users subscriptions, then users subscriptions'],
     ['apply a held payment', 'payment school licence rows invitations members subscriptions'],
     ['close a held payment', 'payment school licence rows'],
+    ['cover a held payment', 'payment school licence rows'],
+    ['cover a held bank transfer', 'invoice payment school licence rows'],
 ]);

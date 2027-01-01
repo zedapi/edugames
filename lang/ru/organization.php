@@ -61,6 +61,7 @@ return [
         'licence_period_reversed' => 'Оплаченный период снят после возврата',
         'licence_payment_held' => 'Платёж получен и проверяется',
         'licence_payment_applied' => 'Проверенный платёж применён',
+        'licence_payment_covered' => 'Проверенный платёж зачтён в счёт уже предоставленного срока',
         'licence_recovery_failed' => 'Платёж не удалось записать на проверку',
         'licence_payment_entered' => 'Внесена оплата за лицензию',
         'licence_payment_returned' => 'Проверенный платёж возвращён',
