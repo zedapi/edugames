@@ -15,6 +15,7 @@ use App\Support\AdminIcon;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -94,6 +95,7 @@ class LicenceReviewsRelationManager extends RelationManager
                                 'sum' => Money::format($returned, (string) $record->payment?->currency),
                             ]));
                     }),
+                $this->coverByGrant(),
                 $this->decision('returnEntry', false)
                     ->label(__('admin.organizations.review_returned'))
                     ->icon('heroicon-o-arrow-uturn-left')
@@ -232,6 +234,64 @@ class LicenceReviewsRelationManager extends RelationManager
                         : 'admin.organizations.review_closed'))->send()
                     : Notification::make()->warning()->title(__('admin.organizations.review_already_decided'))->send();
             });
+    }
+
+    private function coverByGrant(): Action
+    {
+        return Action::make('coverEntry')
+            ->label(__('admin.organizations.review_cover'))
+            ->icon('heroicon-o-link')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalDescription(__('admin.organizations.review_cover_description'))
+            ->visible(fn (OrganizationLicenceEntry $record): bool => $this->coveringGrants($record) !== [])
+            ->authorize(fn (): bool => $this->canDecide())
+            ->schema(fn (OrganizationLicenceEntry $record): array => [
+                Select::make('grant_entry_id')
+                    ->label(__('admin.organizations.review_cover_grant'))
+                    ->options($this->coveringGrants($record))
+                    ->native(false)
+                    ->required(),
+            ])
+            ->action(function (OrganizationLicenceEntry $record, array $data): void {
+                $admin = Auth::user();
+
+                if (! $admin instanceof User) {
+                    return;
+                }
+
+                try {
+                    $covered = app(OrganizationLicenceService::class)->coverByGrant($record, $admin, (int) $data['grant_entry_id']);
+                } catch (ValidationException|SeatConflictException $exception) {
+                    Notification::make()
+                        ->danger()
+                        ->title(__('admin.organizations.review_not_closed'))
+                        ->body($exception instanceof SeatConflictException ? $exception->translatedMessage() : $exception->getMessage())
+                        ->send();
+
+                    return;
+                }
+
+                $this->dispatch(ViewOrganization::LICENCE_CHANGED);
+
+                $covered
+                    ? Notification::make()->success()->title(__('admin.organizations.review_covered'))->send()
+                    : Notification::make()->warning()->title(__('admin.organizations.review_already_decided'))->send();
+            });
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function coveringGrants(OrganizationLicenceEntry $record): array
+    {
+        return app(OrganizationLicenceService::class)->grantsCovering($record)
+            ->mapWithKeys(fn (OrganizationLicenceEntry $grant): array => [(int) $grant->getKey() => __('admin.organizations.review_cover_option', [
+                'seats' => $grant->seats,
+                'from' => $grant->starts_at?->format('d.m.Y') ?? '—',
+                'until' => $grant->ends_at?->format('d.m.Y') ?? '—',
+            ])])
+            ->all();
     }
 
     private function reason(OrganizationLicenceEntry $record): string

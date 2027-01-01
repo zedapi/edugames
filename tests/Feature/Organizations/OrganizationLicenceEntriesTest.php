@@ -1488,3 +1488,218 @@ it('refuses a join request the outstanding invitations of a smaller term leave n
         ->and((int) $licence->fresh()->seats_used)->toBe(3)
         ->and(OrganizationInvite::query()->where('status', 'pending')->count())->toBe(2);
 });
+
+/**
+ * @return array{0: User, 1: OrganizationSubscription, 2: OrganizationLicenceEntry, 3: User}
+ */
+function ledgerHeldPeriod(int $seats = 4): array
+{
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, $seats);
+    $licence->forceFill(['seats_used' => 5])->save();
+    ledgerPay($intent);
+    test()->travel(1)->hours();
+
+    return [$owner, $licence, $licence->entries()->awaitingDecision()->sole(), ledgerStaff()];
+}
+
+function ledgerGrant(OrganizationSubscription $licence, User $staff, int $seats = 6, int $months = 12): OrganizationLicenceEntry
+{
+    app(OrganizationLicenceService::class)->grantByAdmin($licence->organization, OrganizationTestSupport::teamPlan(), $seats, $months, $staff);
+
+    return $licence->entries()->whereNotNull('granted_by_admin_id')->latest('id')->firstOrFail();
+}
+
+it('closes a held payment with the period given for it and frees the school to buy again', function (string $channel): void {
+    $storage = new stdClass;
+    [, $licence, $payment] = ledgerUnrecorded($channel, $storage);
+    $storage->broken = false;
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    Bus::fake([SendLicenceReviewAlertJob::class, App\Jobs\SendPaymentReceiptEmailJob::class]);
+    $this->travel(1)->hours();
+    $staff = ledgerStaff();
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $invoiceId = $held->organization_invoice_id;
+    $grant = ledgerGrant($licence, $staff);
+    $columns = ledgerColumns($licence);
+    $licences = app(OrganizationLicenceService::class);
+    $waiting = fn (): int => app(BillingInvariantMonitor::class)->snapshot()['organization_paid_without_active_licence'];
+
+    expect($licences->awaitsReview($licence->fresh()))->toBeTrue()
+        ->and($waiting())->toBe(1)
+        ->and($licences->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeTrue()
+        ->and($licences->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeFalse();
+
+    $closed = $held->fresh();
+    $covered = $grant->fresh();
+
+    expect([$closed->status, $closed->reason, $closed->payment_id, $closed->organization_invoice_id, $closed->decided_by_admin_id])
+        ->toBe(['reversed', 'covered', null, null, (int) $staff->getKey()])
+        ->and([$covered->status, $covered->payment_id, $covered->organization_invoice_id])
+        ->toBe(['applied', (int) $payment->getKey(), $invoiceId])
+        ->and($channel === 'invoice')->toBe($invoiceId !== null)
+        ->and(ledgerColumns($licence))->toBe($columns)
+        ->and($licences->awaitsReview($licence->fresh()))->toBeFalse()
+        ->and($waiting())->toBe(0)
+        ->and(app(PaymentReceiptService::class)->data($payment->fresh(), 'uz')['documentSubtitle'])->not->toBe(__('billing.receipt.licence_deferred', [], 'uz'));
+
+    $audit = AdminAuditLog::query()->where('action', 'payment.covered_by_grant')->sole();
+
+    expect([$audit->after['payment_id'], $audit->after['licence_entry_id'], $audit->after['grant_entry_id']])
+        ->toBe([$payment->displayReference(), (int) $held->getKey(), (int) $grant->getKey()])
+        ->and(OrganizationAuditLog::query()->where('action', 'licence.payment_covered')->sole()->context['payment_id'])->toBe((int) $payment->getKey());
+
+    Bus::assertDispatchedTimes(App\Jobs\SendPaymentReceiptEmailJob::class, $channel === 'card' ? 1 : 0);
+
+    $this->artisan('organizations:maintain')->assertExitCode(0);
+    expect($licence->entries()->awaitingDecision()->count())->toBe(0);
+})->with(['card', 'invoice']);
+
+it('takes the given period back when the payment it covered is refunded', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $endsAt = $licence->refresh()->current_period_ends_at->copy();
+    $grant = ledgerGrant($licence, $staff);
+    $licences = app(OrganizationLicenceService::class);
+    $payment = $held->payment;
+
+    expect($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeFalse()
+        ->and($licences->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeTrue();
+
+    $payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+    DB::transaction(fn () => $licences->reverseForPayment($payment->fresh(), 'refund'));
+
+    expect([$grant->fresh()->status, $grant->fresh()->reason])->toBe(['reversed', 'refunded'])
+        ->and($licence->refresh()->current_period_ends_at->equalTo($endsAt))->toBeTrue()
+        ->and(app(BillingInvariantMonitor::class)->snapshot()['organization_rows_left_by_refund'])->toBe(0);
+});
+
+it('lets the school buy its next year once the payment that stopped it is covered', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $intent = ledgerPeriodOrder($owner, $licence, 4);
+    $licence->forceFill(['seats_used' => 5])->save();
+    ledgerPay($intent);
+    $licences = app(OrganizationLicenceService::class);
+    $licences->expire(OrganizationTestSupport::runOut($licence));
+    $this->travel(1)->hours();
+    $staff = ledgerStaff();
+    $held = $licence->entries()->awaitingDecision()->sole();
+    $grant = ledgerGrant($licence, $staff);
+
+    expect($licences->purchaseRefusal($licence->fresh())?->reason)->toBe(SeatConflictException::PAYMENT_UNDER_REVIEW)
+        ->and($licences->coverByGrant($held, $staff, (int) $grant->getKey()))->toBeTrue()
+        ->and($licences->purchaseRefusal($licence->fresh()))->toBeNull();
+
+    ledgerPay(ledgerPeriodOrder($owner, $licence->fresh(), 6));
+
+    expect($licence->entries()->awaitingDecision()->count())->toBe(0)
+        ->and($licence->refresh()->current_period_ends_at->equalTo($grant->ends_at->copy()->addYear()))->toBeTrue();
+});
+
+it('offers no period that cannot stand for the payment', function (string $case): void {
+    [$owner, $licence, $held, $staff] = ledgerHeldPeriod();
+    $licences = app(OrganizationLicenceService::class);
+    $grant = match ($case) {
+        'fewer places' => ledgerGrant($licence, $staff, 6),
+        'fewer months' => ledgerGrant($licence, $staff, 6, 6),
+        default => ledgerGrant($licence, $staff),
+    };
+
+    match ($case) {
+        'fewer places' => $held->forceFill(['seats' => 7])->save(),
+        'given before the money' => $held->payment->forceFill(['paid_at' => now()->addMinute()])->save(),
+        'already paid off the site' => $grant->forceFill(['payment_id' => Payment::query()->create([
+            'public_id' => 'PAY-20261229-ABCDEF', 'user_id' => $owner->getKey(), 'plan_id' => $licence->plan_id, 'organization_subscription_id' => $licence->getKey(),
+            'amount_minor' => 1, 'currency' => 'UZS', 'status' => 'paid', 'paid_at' => now(),
+        ])->getKey()])->save(),
+        'taken back' => $grant->forceFill(['status' => 'reversed'])->save(),
+        'adopted from the columns' => $grant->forceFill(['reason' => 'adopted'])->save(),
+        'day not known' => $grant->forceFill(['applied_at' => null])->save(),
+        'of another school' => $grant->forceFill(['organization_subscription_id' => ledgerSchool(6)[1]->getKey()])->save(),
+        'added places' => $held->forceFill(['kind' => OrganizationLicenceEntry::KIND_SEATS])->save(),
+        default => null,
+    };
+
+    expect($licences->grantsCovering($held->fresh())->all())->toBe([])
+        ->and(fn () => $licences->coverByGrant($held->fresh(), $staff, (int) $grant->getKey()))->toThrow(ValidationException::class)
+        ->and($held->fresh()->status)->toBe('deferred')
+        ->and($held->fresh()->payment_id)->not->toBeNull()
+        ->and(AdminAuditLog::query()->where('action', 'payment.covered_by_grant')->count())->toBe(0);
+})->with(['fewer places', 'fewer months', 'given before the money', 'already paid off the site', 'taken back', 'adopted from the columns', 'day not known', 'of another school', 'added places']);
+
+it('leaves out a period given before the money when a later one can cover it', function (): void {
+    [$owner, $licence] = ledgerSchool(6);
+    $staff = ledgerStaff();
+    $before = ledgerGrant($licence, $staff);
+    $this->travel(1)->hours();
+    $held = $licence->entries()->create([
+        'kind' => OrganizationLicenceEntry::KIND_PERIOD, 'part' => 1, 'seats' => 4, 'months' => 12, 'status' => 'deferred',
+        'reason' => SeatConflictException::NEXT_YEAR_PAID,
+        'payment_id' => tap(new Payment, fn (Payment $payment) => $payment->forceFill([
+            'public_id' => 'PAY-20261229-ABCDEF', 'user_id' => $owner->getKey(), 'plan_id' => $licence->plan_id,
+            'organization_subscription_id' => $licence->getKey(), 'amount_minor' => 1, 'currency' => 'UZS', 'status' => 'paid', 'paid_at' => now(),
+        ])->save())->getKey(),
+    ]);
+    $this->travel(1)->hours();
+    $after = ledgerGrant($licence, $staff);
+
+    expect($after->getKey())->not->toBe($before->getKey())
+        ->and(app(OrganizationLicenceService::class)->grantsCovering($held->fresh())->pluck('id')->all())->toBe([(int) $after->getKey()]);
+});
+
+it('lets one given period cover one payment only', function (): void {
+    [$owner, $licence, $first, $staff] = ledgerHeldPeriod();
+    $second = $first->replicate();
+    $copy = $first->payment->replicate(['payment_intent_id', 'external_transaction_id']);
+    $copy->forceFill(['public_id' => 'PAY-20261229-ABCDEF'])->save();
+    $second->payment_id = $copy->getKey();
+    $second->save();
+    $grant = ledgerGrant($licence, $staff);
+    $licences = app(OrganizationLicenceService::class);
+
+    expect($licences->coverByGrant($first, $staff, (int) $grant->getKey()))->toBeTrue()
+        ->and(fn () => $licences->coverByGrant($second, $staff, (int) $grant->getKey()))->toThrow(ValidationException::class)
+        ->and((int) $grant->fresh()->payment_id)->toBe((int) $first->payment_id)
+        ->and($second->fresh()->status)->toBe('deferred');
+});
+
+it('refuses to cover a payment that went back, and refuses whoever may not manage licences', function (): void {
+    [$owner, $licence, $held, $staff] = ledgerHeldPeriod();
+    $grant = ledgerGrant($licence, $staff);
+    $licences = app(OrganizationLicenceService::class);
+
+    expect(fn () => $licences->coverByGrant($held, $owner, (int) $grant->getKey()))->toThrow(AuthorizationException::class);
+
+    $held->payment->forceFill(['status' => 'refunded', 'refunded_at' => now()])->save();
+
+    expect(fn () => $licences->coverByGrant($held->fresh(), $staff, (int) $grant->getKey()))->toThrow(SeatConflictException::class)
+        ->and($grant->fresh()->payment_id)->toBeNull()
+        ->and($held->fresh()->status)->toBe('deferred');
+});
+
+it('offers the covering period in the panel and closes the payment with the one chosen', function (): void {
+    [, $licence, $held, $staff] = ledgerHeldPeriod();
+    $this->actingAs($staff);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $cover = TestAction::make('coverEntry')->table($held);
+    $panel = fn () => Livewire::test(LicenceReviewsRelationManager::class, ['ownerRecord' => $licence->organization, 'pageClass' => ViewOrganization::class]);
+
+    $panel()->assertActionHidden($cover);
+
+    $grant = ledgerGrant($licence, $staff);
+
+    $panel()->assertActionVisible($cover)
+        ->callAction($cover)
+        ->assertHasActionErrors(['grant_entry_id']);
+    expect($held->fresh()->status)->toBe('deferred');
+
+    $panel()->callAction($cover, data: ['grant_entry_id' => (int) $held->getKey()])
+        ->assertHasActionErrors(['grant_entry_id']);
+    expect($held->fresh()->status)->toBe('deferred');
+
+    $panel()->callAction($cover, data: ['grant_entry_id' => (int) $grant->getKey()])
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('admin.organizations.review_covered'));
+
+    expect($held->fresh()->reason)->toBe('covered')
+        ->and((int) $grant->fresh()->payment_id)->toBe((int) $held->payment_id);
+});

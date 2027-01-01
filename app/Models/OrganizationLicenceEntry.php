@@ -57,6 +57,8 @@ class OrganizationLicenceEntry extends Model
 
     public const REASON_REFUND_KEPT = 'refund_kept';
 
+    public const REASON_COVERED = 'covered';
+
     /** A refunded row carrying one of these is known to this code: it waits or stays. */
     private const REFUND_SEEN_REASONS = [self::REASON_REFUND_WAITS, self::REASON_REFUND_KEPT];
 
