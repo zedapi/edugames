@@ -274,6 +274,48 @@ it('uploads a new cover of a quiz before it locks the quiz', function (): void {
         ->and(MediaAsset::query()->count())->toBe(1);
 });
 
+it('leaves no new cover of a quiz behind and keeps the old one when the save fails after the upload', function (): void {
+    $old = MediaAsset::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'disk' => 'local',
+        'path' => 'games/online-quiz/covers/old.webp',
+        'original_name' => 'old.webp',
+        'mime_type' => 'image/webp',
+        'size_bytes' => 3,
+        'kind' => GameContentService::COVER_IMAGE_KIND,
+    ]);
+    Storage::disk('local')->put($old->path, 'old');
+    $quiz = OnlineQuizSubject::query()->create([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Viktorina',
+        'slug' => 'viktorina',
+        'language' => 'uz',
+        'visibility' => 'private',
+        'cover_media_id' => $old->getKey(),
+    ]);
+    $uploaded = [];
+    MediaAsset::created(function (MediaAsset $asset) use (&$uploaded): void {
+        $uploaded[] = [$asset->kind, Storage::disk('local')->exists($asset->path)];
+    });
+    $written = null;
+    OnlineQuizSubject::saved(function (OnlineQuizSubject $saved) use (&$written): void {
+        $written = (int) $saved->cover_media_id;
+
+        throw new RuntimeException('refused');
+    });
+
+    expect(fn () => app(OnlineQuizService::class)->updateSubject($quiz, [
+        'name' => 'Viktorina',
+        'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
+    ]))->toThrow(RuntimeException::class, 'refused');
+
+    expect($uploaded)->toBe([[GameContentService::TEMP_COVER_IMAGE_KIND, true]])
+        ->and($written)->toBeGreaterThan((int) $old->getKey())
+        ->and(MediaAsset::withTrashed()->pluck('id')->all())->toBe([$old->getKey()])
+        ->and(Storage::disk('local')->allFiles('games/online-quiz/covers'))->toBe([$old->path])
+        ->and((int) $quiz->fresh()->cover_media_id)->toBe((int) $old->getKey());
+});
+
 it('asks the service about a picture still in work once, before the save opens its transaction', function (string $act, string $answer): void {
     Queue::fake();
     $games = app(GameContentService::class);

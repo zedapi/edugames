@@ -1999,6 +1999,35 @@ body.baraban-modal-open .view-controls {
     display: none;
 }
 
+@media (min-width: 640px) and (max-width: 739.98px) {
+    .baraban-question-modal__header-actions {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+
+    .baraban-question-modal__student {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack {
+        top: calc(env(safe-area-inset-top) + 6px);
+        right: 66px;
+        left: 6px;
+        justify-items: stretch;
+    }
+
+    #questionModal:not([hidden]) ~ .baraban-toast-stack .baraban-toast {
+        display: flex;
+        align-items: center;
+        min-height: 64px;
+        max-width: none;
+        border-radius: 12px;
+    }
+}
+
 @media (min-width: 740px) and (max-width: 1199.98px) {
     #questionModal:not([hidden]) ~ .baraban-toast-stack {
         right: 352px;
