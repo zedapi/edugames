@@ -6,12 +6,14 @@ use App\Http\Requests\Games\Concerns\ReadsScalarInput;
 use App\Http\Requests\Games\Concerns\ValidatesMediaIdentifiers;
 use App\Http\Requests\Games\Concerns\ValidatesQuestionAllowance;
 use App\Models\EducationSubject;
+use App\Models\MediaAsset;
 use App\Models\OnlineQuizSubject;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameSetQuota;
 use App\Support\ContentLanguages;
 use App\Support\UploadPolicy;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -224,6 +226,20 @@ class OnlineQuizUpdateSubjectRequest extends FormRequest
             })
             ->values()
             ->all();
+        $existingCoverUuid = $this->mediaUuidInput($this->all(), 'existing_cover_media_uuid');
+        $existingCoverId = $this->positiveIdOrRaw($this->input('existing_cover_media_id'));
+        $purged = $this->purgedMedia([
+            $existingCoverUuid,
+            $existingCoverId,
+            ...array_column($questions, 'existing_media_uuid'),
+            ...array_column($questions, 'existing_media_id'),
+        ]);
+        $unlessPurged = fn (mixed $identifier): mixed => in_array($identifier, $purged, true) ? null : $identifier;
+        $questions = array_map(fn (array $question): array => [
+            ...$question,
+            'existing_media_uuid' => $unlessPurged($question['existing_media_uuid']),
+            'existing_media_id' => $unlessPurged($question['existing_media_id']),
+        ], $questions);
 
         $this->merge([
             'revision' => $this->scalarText($this->input('revision')),
@@ -243,7 +259,36 @@ class OnlineQuizUpdateSubjectRequest extends FormRequest
                 'surface_color' => strtoupper(trim((string) ($theme['surface_color'] ?? ''))),
                 'use_cover_image' => filter_var($theme['use_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN),
             ],
+            'existing_cover_media_uuid' => $unlessPurged($existingCoverUuid),
+            'existing_cover_media_id' => $unlessPurged($existingCoverId),
             'questions' => $questions,
         ]);
+    }
+
+    /**
+     * @param  array<int, mixed>  $identifiers
+     * @return list<int|string>
+     */
+    private function purgedMedia(array $identifiers): array
+    {
+        $purged = [];
+        $named = array_filter($identifiers, fn (mixed $identifier): bool => is_int($identifier) || (is_string($identifier) && Str::isUuid($identifier)));
+
+        foreach (array_chunk(array_unique($named), 500) as $chunk) {
+            $stored = MediaAsset::withTrashed()
+                ->whereIn('uuid', array_filter($chunk, is_string(...)))
+                ->orWhereIn('id', array_filter($chunk, is_int(...)))
+                ->get(['id', 'uuid'])
+                ->flatMap(fn (MediaAsset $asset): array => [(int) $asset->getKey(), Str::lower((string) $asset->uuid)])
+                ->all();
+
+            foreach ($chunk as $identifier) {
+                if (! in_array(is_string($identifier) ? Str::lower($identifier) : $identifier, $stored, true)) {
+                    $purged[] = $identifier;
+                }
+            }
+        }
+
+        return $purged;
     }
 }

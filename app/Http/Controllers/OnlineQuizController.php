@@ -22,6 +22,7 @@ use App\Services\Media\CdnMediaRefused;
 use App\Support\ContentLanguages;
 use App\Support\Localization;
 use App\Support\MediaAssetUrl;
+use App\Support\MediaIdentifier;
 use App\Support\QueryParam;
 use App\Support\ReturnPath;
 use App\Support\StructuredData;
@@ -701,27 +702,27 @@ class OnlineQuizController extends Controller
      */
     private function savedQuestionImages(?User $user): array
     {
-        $uuids = collect(old('questions', []))
+        $identifiers = collect(old('questions', []))
             ->filter(fn ($question): bool => is_array($question))
-            ->map(fn (array $question): string => trim((string) ($question['existing_media_uuid'] ?? '')))
-            ->filter(fn (string $uuid): bool => $uuid !== '')
+            ->map(fn (array $question): int|string|null => MediaIdentifier::fromInput($question, 'existing_media_uuid', 'existing_media_id'))
+            ->filter()
             ->unique()
             ->values();
 
-        if ($user === null || $uuids->isEmpty()) {
+        if ($user === null || $identifiers->isEmpty()) {
             return [];
         }
 
         return MediaAsset::query()
-            ->whereIn('uuid', $uuids->all())
+            ->where(fn ($query) => $query
+                ->whereIn('uuid', $identifiers->filter(fn (int|string $identifier): bool => is_string($identifier))->all())
+                ->orWhereIn('id', $identifiers->filter(fn (int|string $identifier): bool => is_int($identifier))->all()))
             ->where('user_id', $user->getKey())
             ->get(['id', 'uuid', 'disk', 'path', 'original_name', 'mime_type', 'metadata'])
-            ->mapWithKeys(fn (MediaAsset $asset): array => [
-                (string) $asset->uuid => [
-                    'url' => (string) (MediaAssetUrl::image($asset, app()->getLocale()) ?? ''),
-                    'name' => (string) $asset->original_name,
-                ],
-            ])
+            ->mapWithKeys(fn (MediaAsset $asset): array => array_fill_keys([(string) $asset->uuid, (string) $asset->getKey()], [
+                'url' => (string) (MediaAssetUrl::image($asset, app()->getLocale()) ?? ''),
+                'name' => (string) $asset->original_name,
+            ]))
             ->all();
     }
 

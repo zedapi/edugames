@@ -31,11 +31,17 @@
     $selectedSubjectId = old('subject_id', $subject?->selectedSubjectId() ?? '');
     $changedMeanwhile = $isEdit && $errors->has('revision');
     $revision = $changedMeanwhile || old() === [] ? $storedRevision : $scalarString(old('revision'));
-    $existingCoverMediaId = $changedMeanwhile ? $mediaRef($subject->coverMedia?->uuid) : $mediaRef(
-        old('existing_cover_media_uuid', $subject?->coverMedia?->uuid),
-        old('existing_cover_media_id'),
-    );
+    $existingCoverMediaId = $isEdit
+        ? $mediaRef($subject->coverMedia?->uuid)
+        : $mediaRef(old('existing_cover_media_uuid'), old('existing_cover_media_id'));
     $existingCoverPreviewUrl = old('cover_preview_url', $subject?->cover_url ?? '');
+    $storedQuestionImages = collect($subject?->questions)->mapWithKeys(fn (\App\Models\OnlineQuizQuestion $question): array => [
+        (int) $question->getKey() => [
+            'uuid' => (string) ($question->imageMedia?->uuid ?? ''),
+            'url' => (string) ($question->image_url ?? ''),
+            'name' => (string) ($question->imageMedia?->original_name ?? ''),
+        ],
+    ])->all();
     $initialQuestions = collect(old(
         'questions',
         $subject?->questions
@@ -43,13 +49,6 @@
                 ->values()
                 ->map(fn (\App\Models\OnlineQuizQuestion $question): array => [
                     'question_id' => (int) $question->getKey(),
-                    'existing_media_uuid' => (string) ($question->imageMedia?->uuid ?? ''),
-                    'temp_image_uuid' => '',
-                    'remove_image' => false,
-                    'imagePreviewUrl' => (string) ($question->image_url ?? ''),
-                    'imageName' => (string) ($question->imageMedia?->original_name ?? ''),
-                    'existing_image_preview_url' => (string) ($question->image_url ?? ''),
-                    'existing_image_name' => (string) ($question->imageMedia?->original_name ?? ''),
                     'question_text' => (string) $question->question_text,
                     'option_a' => (string) $question->option_a,
                     'option_b' => (string) $question->option_b,
@@ -63,16 +62,27 @@
             : []
     ))
         ->values()
-        ->map(function ($row, int $index) use ($defaultQuestionTimeLimit, $defaultQuestionPoints, $mediaRef, $scalarText, $scalarString, $errors, $savedQuestionImages): array {
+        ->map(function ($row, int $index) use ($defaultQuestionTimeLimit, $defaultQuestionPoints, $mediaRef, $scalarText, $scalarString, $errors, $savedQuestionImages, $storedQuestionImages, $isEdit): array {
             $question = is_array($row) ? $row : [];
             $imageGone = $errors->has('questions.'.$index.'.image');
             $existingMediaUuid = $imageGone ? '' : $mediaRef($question['existing_media_uuid'] ?? null, $question['existing_media_id'] ?? null);
+            $tempImageUuid = $imageGone ? '' : $mediaRef($question['temp_image_uuid'] ?? null, $question['temp_image_id'] ?? null);
             $savedImage = $savedQuestionImages[$existingMediaUuid] ?? null;
+
+            if ($isEdit && ! $imageGone) {
+                $savedImage = $storedQuestionImages[(int) $scalarText($question['question_id'] ?? null)] ?? $savedImage;
+                $existingMediaUuid = $savedImage ? ($savedImage['uuid'] ?? $existingMediaUuid) : '';
+            }
+
+            if ($isEdit && $tempImageUuid === '') {
+                $question['image_preview_url'] = $savedImage['url'] ?? '';
+                $question['image_name'] = $savedImage['name'] ?? '';
+            }
 
             return [
                 'question_id' => isset($question['question_id']) && (int) $question['question_id'] > 0 ? (int) $question['question_id'] : null,
                 'existing_media_uuid' => $existingMediaUuid,
-                'temp_image_uuid' => $imageGone ? '' : $mediaRef($question['temp_image_uuid'] ?? null, $question['temp_image_id'] ?? null),
+                'temp_image_uuid' => $tempImageUuid,
                 'remove_image' => filter_var($question['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 'imagePreviewUrl' => $imageGone ? '' : $scalarString($question['image_preview_url'] ?? $question['imagePreviewUrl'] ?? ''),
                 'imageName' => $imageGone ? '' : $scalarString($question['image_name'] ?? $question['imageName'] ?? ''),
