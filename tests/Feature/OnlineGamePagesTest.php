@@ -51,6 +51,27 @@ it('keeps the viewer out of search and the entry page in it', function (): void 
     expect((string) $response->headers->get('X-Robots-Tag'))->not->toContain('noindex');
 });
 
+it('names no other language on an address that carries a code or a token, and keeps every language on the entry page', function (string $address, string $canonical): void {
+    $this->get($address)
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost'.$canonical.'">', false)
+        ->assertSee('<meta property="og:url" content="http://localhost'.$canonical.'">', false)
+        ->assertDontSee('hreflang=', false);
+
+    $entry = $this->get('/uz/games/online')
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="http://localhost/uz/games/online">', false)
+        ->assertSee('hreflang="x-default" href="http://localhost/uz/games/online"', false);
+
+    foreach (['en', 'uz', 'ru', 'de', 'es'] as $locale) {
+        $entry->assertSee('hreflang="'.$locale.'" href="http://localhost/'.$locale.'/games/online"', false);
+    }
+})->with([
+    'room' => ['/uz/games/online/627248', '/uz/games/online/627248'],
+    'invitation' => ['/uz/games/online/invite/abcdef123456', '/uz/games/online/invite/abcdef123456'],
+    'watching link' => ['/uz/games/online/watch?token=watch-token_1234', '/uz/games/online/watch'],
+]);
+
 it('opens the page for watching with the link and without a room or a seat', function (string $query, string $token): void {
     $html = (string) $this->get('/uz/games/online/watch'.$query)->assertOk()->getContent();
 
