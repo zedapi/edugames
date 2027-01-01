@@ -226,14 +226,14 @@ class GameContentService
 
     public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null, ?callable $beforeWrite = null): ContentSet
     {
-        $previousVisibility = (string) $set->visibility;
-        $previousOwnerId = (int) $set->owner_id;
+        $previousVisibility = '';
+        $previousOwnerId = 0;
         $gameKey = $this->normalizeGameKey($data['game_key'] ?? data_get($set->config, 'game_key'));
-        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite): ContentSet {
-            if ($gameKey === self::GAME_GROUPING) {
-                $set->config = ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->firstOrFail(['id', 'config'])->config;
-                $set->syncOriginalAttribute('config');
-            }
+        $updated = DB::transaction(function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, &$previousVisibility, &$previousOwnerId): ContentSet {
+            $stored = ContentSet::withTrashed()->whereKey($set->getKey())->lockForUpdate()->firstOrFail();
+            $set->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
+            $previousVisibility = (string) $set->visibility;
+            $previousOwnerId = (int) $set->owner_id;
 
             [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
             [$gradeId, $configPatch] = $this->resolveGradeSelection($data, $configPatch);

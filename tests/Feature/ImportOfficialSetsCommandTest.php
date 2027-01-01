@@ -2885,6 +2885,45 @@ it('keeps the background the builder chose after the import of a grouping set wa
     'removed' => ['forest', ''],
 ]);
 
+it('gives back every value the file owns when the builder changed it after the import was planned', function (Closure $file, Closure $change): void {
+    Storage::fake('local');
+    $document = $file($this->setsDir);
+    writeOfficialSet($this->setsDir, $document);
+    importOfficialDir($this);
+    $set = officialSetsFor($this->owner)->sole();
+    $owned = ['title', 'description', 'language', 'subject_id', 'grade_id', 'visibility'];
+    $before = $set->only($owned);
+
+    writeOfficialSet($this->setsDir, $change($document));
+    $importer = app(OfficialSetImporter::class);
+    $path = $this->setsDir.'/'.$document['source'].'.json';
+    $plan = $importer->plan($path, $this->owner);
+    expect($plan['status'])->toBe(OfficialSetImporter::STATUS_UPDATE);
+
+    $set->forceFill([
+        'title' => 'Another title',
+        'description' => 'Another description, long enough for the builder.',
+        'language' => 'ru',
+        'subject_id' => null,
+        'grade_id' => null,
+        'visibility' => 'private',
+    ])->save();
+
+    $importer->apply($this->owner, $plan);
+
+    expect($set->fresh()->only($owned))->toBe($before)
+        ->and($importer->plan($path, $this->owner)['status'])->toBe(OfficialSetImporter::STATUS_UNCHANGED);
+})->with([
+    'tug of war' => [
+        fn (string $dir): array => officialSet('en-vocab-animals-a1'),
+        fn (array $set): array => array_replace_recursive($set, ['questions' => [['prompt' => 'Which animal is first?']]]),
+    ],
+    'grouping' => [
+        fn (string $dir): array => groupingSet($dir),
+        fn (array $set): array => array_replace_recursive($set, ['groups' => [['name' => 'Uydagi hayvonlar']]]),
+    ],
+]);
+
 it('refuses a grouping set that carries one drawing under two names', function (): void {
     $set = groupingSet($this->setsDir);
     copy($this->setsDir.'/pictures/cat.webp', $this->setsDir.'/pictures/mushuk.webp');
