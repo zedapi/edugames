@@ -106,6 +106,17 @@ test('options and cards keep one height beside a fraction', async ({ page }) => 
     }
 });
 
+test('short sums with fractions stand on cards in two columns on a phone', async ({ page }) => {
+    for (const size of [[320, 568], [360, 740], [390, 844]]) {
+        await open(page, SLIDE.cards, size);
+        const lines = await page.locator('.ls-on .ls-front > span').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).fontSize)));
+        const places = await page.locator('.ls-on .ls-flip').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
+
+        expect(new Set(places).size, `${size}`).toBe(2);
+        expect(Math.max(...lines), `${size}`).toBeLessThan(2.4);
+    }
+});
+
 test('words and a fraction on a card stand in one line', async ({ page }) => {
     await open(page, SLIDE.cards, [1600, 900]);
     const card = page.locator('.ls-on [data-card="1"] .ls-front > span');
@@ -144,5 +155,5 @@ test('slides and the plan keep the fractions on paper', async ({ page }) => {
         expect(share).toBeCloseTo(0.85, 2);
         expect(high).toBeGreaterThan(10);
     });
-    await expect(page.locator('.lesson-plan')).toContainText('60\u202f000 : 2 = ?');
+    await expect(page.locator('.lesson-plan')).toContainText('60\u202f000 : 2');
 });

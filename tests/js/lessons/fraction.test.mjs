@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fractionHeight, hasFraction, lettersIn, runsOf, written } from '../../../resources/js/lessons/scenes/fraction.js';
+import { fractionHeight, hasFraction, lettersIn, runsOf, tied, writeIn, written } from '../../../resources/js/lessons/scenes/fraction.js';
 import { markupOf } from '../../../resources/js/lessons/scenes/shapes.js';
 import { lengthOf } from '../../../resources/js/lessons/scenes/support.js';
 
@@ -48,6 +48,21 @@ describe('fractions in a scene', () => {
                 spans.slice(1).forEach(([from], index) => assert.ok(from > spans[index][1] + 5, `${text}: parts touch`));
             });
         });
+    });
+
+    it('keeps a short sum in one piece and lets a long one break', () => {
+        const shown = (text) => {
+            const node = {};
+            writeIn(node, text);
+
+            return (node.textContent ?? node.innerHTML).replaceAll('\u00A0', '_');
+        };
+
+        assert.equal(tied('Endi 7 − 3 = ? Ayting.').replaceAll('\u00A0', '_'), 'Endi 7_−_3_=_? Ayting.');
+        assert.equal(shown('Javob: 2 · 3 = 6.'), 'Javob: 2_·_3_=_6.');
+        assert.equal(shown('25 + 17 + 30 = 72'), '25 + 17 + 30 = 72');
+        assert.equal(shown('5 ta olma va 3 ta nok'), '5 ta olma va 3 ta nok');
+        assert.match(shown('Demak, 2/9 + 5/9.'), /^Demak, <span class="ls-frac">.*<\/span>_\+_<span class="ls-frac">.*<\/span>\.$/);
     });
 
     it('draws a fraction in a pill and in a bar too', () => {

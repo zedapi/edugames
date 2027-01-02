@@ -1,3 +1,5 @@
+const SUM = /\d+(?:,\d+)?(?: [+−·:=<>≈] (?:\d+(?:,\d+)?|\?))+/g;
+const SHORT = 12;
 const FRACTION = /(^|[^\d/,])(\d{1,3})\/(\d{1,3})(?![\d/])/g;
 const DIGIT = 0.64;
 const SMALLER = 0.85;
@@ -43,10 +45,12 @@ export const written = (text) => runsOf(text).map((run) => (typeof run === 'stri
     ? escape(run)
     : `<span class="ls-frac"><span>${run.top}/${run.low}</span><span aria-hidden="true" data-top="${run.top}" data-low="${run.low}"></span></span>`)).join('');
 
+export const tied = (text) => text.replace(SUM, (found) => (found.length > SHORT ? found : found.replaceAll(' ', '\u00A0')));
+
 export function writeIn(node, text) {
     if (hasFraction(text)) {
-        node.innerHTML = written(text);
+        node.innerHTML = written(tied(text));
     } else {
-        node.textContent = text;
+        node.textContent = tied(text);
     }
 }

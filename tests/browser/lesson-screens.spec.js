@@ -234,6 +234,23 @@ test('the tick of a sorted card leaves its first letter free on a phone', async 
     }
 });
 
+test('a word of nine letters stays whole in a basket of the smallest phone', async ({ page }) => {
+    await open(page, 'words', { size: [320, 568], number: 8 });
+    await everyState(page, async () => {});
+    const word = current(page, '.ls-screen-only .ls-basket .ls-piece').filter({ hasText: 'kuchukcha' });
+
+    await expect(word).toHaveCount(1);
+    expect(await word.evaluate((card) => {
+        const words = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, (node) => (node.data.includes('kuchukcha') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP));
+        const text = document.createRange();
+        const from = words.nextNode().data.indexOf('kuchukcha');
+        text.setStart(words.currentNode, from);
+        text.setEnd(words.currentNode, from + 'kuchukcha'.length);
+
+        return new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size;
+    })).toBe(1);
+});
+
 test('text grows into the free room once and not while the slide is open', async ({ page }) => {
     for (const size of [WIDE, TABLET, PHONES[0]]) {
         await open(page, 'sums', { size });
@@ -354,9 +371,9 @@ test.describe('a card is dragged', () => {
             await move(piece('iliq'), basket(1));
             await expect(solved).toHaveCount(1);
             await expect(basket(1)).toContainText('iliq');
-            await move(piece('ayvon'), current(page, '.ls-strip'));
+            await move(piece('kuchukcha'), current(page, '.ls-strip'));
             await expect(solved).toHaveCount(1);
-            await expect(piece('ayvon')).not.toHaveClass(/ls-bad|ls-sel/);
+            await expect(piece('kuchukcha')).not.toHaveClass(/ls-bad|ls-sel/);
             expect(await at(page)).toBe('8 / 15');
 
             await go(page, 9);
@@ -407,7 +424,7 @@ test('the last right answer bursts from what was pressed', async ({ page }) => {
     await open(page, 'words', { number: 8, motion: 'no-preference' });
     await confetti(page);
 
-    for (const [text, place] of [['ayvon', 0], ['iliq', 1], ['shamol', 0], ['kulrang', 1], ['jajji', 1]]) {
+    for (const [text, place] of [['kuchukcha', 0], ['iliq', 1], ['shamol', 0], ['kulrang', 1], ['jajji', 1]]) {
         expect(await page.evaluate(() => window.bursts.length)).toBe(0);
         await current(page, '.ls-screen-only [data-piece]').filter({ hasText: text }).click();
         await current(page, `.ls-screen-only [data-place="${place}"]`).click();

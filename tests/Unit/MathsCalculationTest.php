@@ -5,24 +5,24 @@ use App\Support\MathsCalculation;
 it('judges a calculation', function (string $calculation, bool $holds): void {
     expect(MathsCalculation::holds($calculation))->toBe($holds);
 })->with([
-    ['17 : 5 = 3 (qold. 2)', true],
-    ['17 : 5 = 3 (qold. 3)', false],
-    ['17 : 4 = 3 (qold. 5)', false],
-    ['5 · 3 + 2 = 17', true],
+    ['23 : 7 = 3 (qold. 2)', true],
+    ['23 : 7 = 3 (qold. 3)', false],
+    ['29 : 7 = 3 (qold. 8)', false],
+    ['7 · 3 + 2 = 23', true],
     ['2 · (3 + 4) = 14', true],
     ['1,5 + 2,25 = 3,75', true],
-    ['17 : 5 = 3', false],
+    ['23 : 7 = 3', false],
     ['10 − 6 = 2', false],
     ['2 < 5', true],
     ['5 > 6', false],
     ['64 − 38 = ?', true],
-    ['2/8 + 3/8 = 5/8', true],
-    ['2/8 + 3/8 = 5/16', false],
-    ['1/6 > 1/8', true],
-    ['5/8 + 3/8 = 1', true],
-    ['9/9 − 5/9 = 4/9', true],
+    ['2/11 + 3/11 = 5/11', true],
+    ['2/11 + 3/11 = 5/22', false],
+    ['1/13 > 1/17', true],
+    ['7/11 + 4/11 = 1', true],
+    ['13/13 − 5/13 = 8/13', true],
     ['1 : 2/3 = 3/2', true],
-    ['0,12 < 0,9', true],
+    ['0,17 < 0,6', true],
 ]);
 
 it('refuses text it cannot read', function (string $calculation, string $message): void {

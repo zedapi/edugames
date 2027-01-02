@@ -12,14 +12,14 @@ function lessonMeasureHolds(string $calculation): bool
 it('judges a calculation with units', function (string $calculation, bool $holds): void {
     expect(lessonMeasureHolds($calculation))->toBe($holds);
 })->with([
-    ['5 kg 37 g = 5037 g', true],
-    ['5 kg 37 g = 5370 g', false],
-    ['4070 g = 4 kg 70 g', true],
-    ['4070 g = 4 kg 7 g', false],
-    ['2 kg 30 g = 2030 g', true],
-    ['1 kg = 1000 g', true],
-    ['1 soat = 60 min', true],
-    ['1 soat = 100 min', false],
+    ['7 kg 43 g = 7043 g', true],
+    ['7 kg 43 g = 7430 g', false],
+    ['8060 g = 8 kg 60 g', true],
+    ['8060 g = 8 kg 6 g', false],
+    ['9 kg 20 g = 9020 g', true],
+    ['11 kg = 11000 g', true],
+    ['11 soat = 660 min', true],
+    ['11 soat = 1100 min', false],
     ['1 soat 20 min = 80 min', true],
     ['1/4 soat = 15 min', true],
     ['1,5 kg = 1500 g', true],
@@ -49,14 +49,14 @@ it('refuses units that do not fit', function (string $calculation): void {
     'a bare side and two units' => ['1500 = 1 kg 500 g'],
     'a bare side and a sum' => ['5 = 3 kg + 2 kg'],
     'a number divided by a unit' => ['12 : 3 kg = 4 kg'],
-    'units that rise' => ['37 g 5 kg = 5037 g'],
+    'units that rise' => ['43 g 7 kg = 7043 g'],
     'one unit twice' => ['2 kg 3 kg = 5 kg'],
     'a unit without a number' => ['kg = 1000 g'],
     'an unknown unit' => ['5 kg = 5 litr'],
 ]);
 
 it('leaves a calculation without units as it is', function (): void {
-    expect(LessonMeasures::plain('17 : 5 = 3 (qold. 2)'))->toBe(['17 : 5 = 3 (qold. 2)']);
+    expect(LessonMeasures::plain('23 : 7 = 3 (qold. 2)'))->toBe(['23 : 7 = 3 (qold. 2)']);
 });
 
 it('draws fractions, large numbers and calculations', function (string $text, string $html): void {
@@ -71,5 +71,5 @@ it('draws fractions, large numbers and calculations', function (string $text, st
     ['U — -ning bilan, `-ni` esa', 'U — <span class="ls-nw">-ning</span> bilan, <b class="ls-calc"><span class="ls-nw">-ni</span></b> esa'],
     ['bitta-bitta - va 5-sinf', 'bitta-bitta - va 5-sinf'],
     ["bo'lak <b>", 'bo&#039;lak &lt;b&gt;'],
-    ['`17 : 5 = 3 (qold. 2)`', '<b class="ls-calc">17 : 5 = 3 <span class="ls-nw">(qold. 2)</span></b>'],
+    ['`23 : 7 = 3 (qold. 2)`', '<b class="ls-calc">23 : 7 = 3 <span class="ls-nw">(qold. 2)</span></b>'],
 ]);

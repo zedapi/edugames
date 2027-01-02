@@ -162,6 +162,11 @@
     cursor: pointer;
 }
 
+.ls-slide .sc-choice .ls-frac {
+    top: 0.04em;
+    font-size: 0.75em;
+}
+
 .ls-slide .sc-choice:hover {
     border-color: var(--main);
 }
@@ -615,6 +620,10 @@
         border-width: 2px;
         border-bottom-width: 5px;
         border-radius: calc(14 * var(--p));
+    }
+
+    .ls-slide .sc-choice .ls-frac {
+        font-size: 0.85em;
     }
 
     .ls-foot {

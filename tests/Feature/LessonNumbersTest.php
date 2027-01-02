@@ -46,7 +46,7 @@ it('accepts fractions, units and large numbers, and lists what it did not check'
         'problems' => [],
         'warnings' => [],
         'unchecked' => [
-            'cards: kartalar: `2/15 + 9/15 = ?` – 11/15; 28 ning `1/7` qismi – 4; `6 kg = ? g` – 6000; `1/6` va `1/3` – <; Dars qachon? – 8:30; `60000 : 2 = ?` – 30000',
+            'cards: kartalar: `2/15 + 9/15 = ?` – 11/15; 28 ning `1/7` – 4; `6 kg = ? g` – 6000; `1/6` va `1/3` – <; Qachon? – 8:30; `60000 : 2` – 30000',
             'sort: savat: Katta: `8/9`, `6/7`; Kichik: `1/8`, `2/11`',
         ],
     ]);
