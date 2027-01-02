@@ -8,6 +8,9 @@
     <div class="min-w-0">
         <p class="font-semibold">{{ $errors->first('revision') }}</p>
         <p class="mt-1">{{ __('games.changed.kept') }}</p>
+        @if (($pictureNote ?? '') !== '')
+            <p class="mt-1">{{ $pictureNote }}</p>
+        @endif
         <p class="mt-1">{{ __('games.changed.replace', ['button' => $saveLabel]) }}</p>
         <a href="{{ $savedUrl }}" target="_blank" rel="noopener" class="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4">
             <x-menu.icon name="external-link" class="h-4 w-4 shrink-0" aria-hidden="true" />

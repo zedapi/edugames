@@ -35,12 +35,36 @@ window.speedReadingForm = (config = {}) => ({
     topic: '',
     wordCount: 120,
     busy: false,
+    submitting: false,
     message: '',
     deleteOpen: false,
     titleLength: Number(config.titleLength) || 0,
     bodyText: typeof config.bodyText === 'string' ? config.bodyText : '',
     visibility: config.visibility === 'public' ? 'public' : 'private',
     language: typeof config.language === 'string' ? config.language : 'uz',
+
+    init() {
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                this.submitting = false;
+            }
+        });
+        this.$nextTick(() => {
+            void window.builderErrorReveal?.revealBuilderError({
+                resolveAnchor: () => this.$root.querySelector('[data-builder-summary]'),
+            }, { win: window });
+        });
+    },
+
+    holdRepeatedSubmit(event) {
+        if (this.submitting) {
+            event.preventDefault();
+
+            return;
+        }
+
+        this.submitting = true;
+    },
 
     bodyWordCount() {
         return this.bodyText.trim() === '' ? 0 : this.bodyText.trim().split(/\s+/u).length;

@@ -6,6 +6,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use Database\Seeders\PlansSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\ReadingPassageEdit;
 
 uses(RefreshDatabase::class);
 
@@ -236,9 +237,9 @@ it('clears the flag when the box is unticked on an edit', function (): void {
     $passage = ReadingPassage::query()->firstOrFail();
     expect($passage->syllable_split)->toBeTrue();
 
-    $this->actingAs($user)->put('/uz/games/speed-reading/'.$passage->public_id, passagePayload([
+    $this->actingAs($user)->put('/uz/games/speed-reading/'.$passage->public_id, ReadingPassageEdit::opened($passage, passagePayload([
         'syllable_split' => '0',
-    ]))->assertRedirect();
+    ])))->assertRedirect();
 
     expect($passage->fresh()->syllable_split)->toBeFalse();
 });

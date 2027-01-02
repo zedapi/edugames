@@ -7,6 +7,7 @@ use App\Services\Reading\ReadingPassageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\ReadingPassageEdit;
 
 uses(RefreshDatabase::class);
 
@@ -243,6 +244,7 @@ it('keeps a free-text grade label a write does not name', function (): void {
     ]);
 
     app(ReadingPassageService::class)->update($passage, $owner, [
+        'revision' => ReadingPassageEdit::revision($passage),
         'title' => 'Yangi sarlavha',
         'language' => 'uz',
         'body' => $passage->body,
@@ -252,6 +254,7 @@ it('keeps a free-text grade label a write does not name', function (): void {
     expect($passage->fresh()->grade_label)->toBe("Boshlang'ich");
 
     app(ReadingPassageService::class)->update($passage, $owner, [
+        'revision' => ReadingPassageEdit::revision($passage),
         'title' => 'Yangi sarlavha',
         'language' => 'uz',
         'body' => $passage->body,

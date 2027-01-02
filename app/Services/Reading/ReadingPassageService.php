@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ReadingPassageService
@@ -77,10 +78,14 @@ class ReadingPassageService
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
         $language = $this->language($data['language'] ?? null);
         $grade = $this->resolveGrade($data);
+        $this->refuseStaleSave(ReadingPassage::query()->whereKey($passage->getKey())->firstOrFail(), $data);
+        $previousCover = null;
+        $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
 
-        return DB::transaction(function () use ($passage, $owner, $data, $body, $language, $grade): ReadingPassage {
+        $write = function () use ($passage, $data, $body, $language, $grade, $cover, &$previousCover): void {
+            $this->reloadLocked($passage);
+            $this->refuseStaleSave($passage, $data);
             $previousCover = $passage->coverMedia;
-            $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
             $removeCover = filter_var($data['remove_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $passage->fill([
@@ -107,14 +112,60 @@ class ReadingPassageService
             }
 
             $passage->save();
+        };
 
-            if ($previousCover instanceof MediaAsset
-                && (int) $previousCover->getKey() !== (int) ($passage->cover_media_id ?? 0)) {
-                $this->discardCover($previousCover);
-            }
+        try {
+            DB::transaction($write);
+        } catch (Throwable $exception) {
+            $this->discardCover($cover);
 
-            return $passage->fresh(['coverMedia']) ?? $passage;
-        });
+            throw $exception;
+        }
+
+        if ((int) $previousCover?->getKey() !== (int) $passage->cover_media_id) {
+            $this->discardCover($previousCover);
+        }
+
+        return $passage->fresh(['coverMedia']) ?? $passage;
+    }
+
+    private function reloadLocked(ReadingPassage $passage): void
+    {
+        $stored = ReadingPassage::query()->whereKey($passage->getKey())->lockForUpdate()->firstOrFail();
+        $passage->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
+    }
+
+    public function revision(ReadingPassage $passage): string
+    {
+        return hash_hmac(
+            'sha256',
+            'reading-passage-revision|'.json_encode([
+                (string) $passage->title,
+                (string) $passage->body,
+                (string) $passage->language,
+                (int) $passage->grade_id,
+                (string) $passage->grade_label,
+                (bool) $passage->syllable_split,
+                (string) $passage->visibility,
+                (int) $passage->cover_media_id,
+            ], JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function refuseStaleSave(ReadingPassage $passage, array $data): void
+    {
+        if (hash_equals($this->revision($passage), (string) ($data['revision'] ?? ''))) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'revision' => __('games.changed.passage'),
+            ...(($data['cover_image'] ?? null) instanceof UploadedFile ? ['cover_image' => __('games.changed.picture')] : []),
+        ]);
     }
 
     public function delete(ReadingPassage $passage): void
@@ -474,8 +525,12 @@ class ReadingPassageService
         return $asset;
     }
 
-    private function discardCover(MediaAsset $asset): void
+    private function discardCover(?MediaAsset $asset): void
     {
+        if ($asset === null) {
+            return;
+        }
+
         try {
             MediaAssetReferences::purge($asset, fn (MediaAsset $row) => $this->mediaUploads->deleteAssetFile($row));
         } catch (\Throwable $exception) {

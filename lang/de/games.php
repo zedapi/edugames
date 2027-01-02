@@ -299,6 +299,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'set' => 'Das Fragenset wurde geändert, nachdem diese Seite geöffnet wurde.',
         'passage' => 'Der Text wurde geändert, nachdem diese Seite geöffnet wurde.',
         'kept' => 'Ihre Eingaben sind noch nicht gespeichert, stehen aber weiterhin auf dieser Seite.',
+        'picture' => 'Das von Ihnen gewählte Bild wurde nicht gespeichert und steht nicht mehr auf dieser Seite. Wählen Sie es vor dem Speichern erneut aus.',
         'replace' => 'Wenn Sie unten auf der Seite erneut auf „:button“ klicken, ersetzt diese Seite die gespeicherte Version, und die dortigen Änderungen gehen verloren.',
         'open' => 'Gespeicherte Version öffnen',
     ],
