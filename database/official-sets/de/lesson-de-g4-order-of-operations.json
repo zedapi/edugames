@@ -1,0 +1,214 @@
+{
+  "source": "lesson-de-g4-order-of-operations",
+  "game_key": "tug_of_war",
+  "title": "Mathe Klasse 4: Punkt vor Strich, 20 Fragen",
+  "description": "Aufgaben mit und ohne Klammern bis 100 in der richtigen Reihenfolge rechnen. 20 Fragen für Klasse 4. Zwei Teams spielen an einem Bildschirm.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    4
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "50 − (20 + 7) = ?",
+      "options": [
+        "37",
+        "13",
+        "25",
+        "23"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 + 4 · 7 = ?",
+      "options": [
+        "34",
+        "70",
+        "35",
+        "24"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "52 − 4 · 9 = ?",
+      "options": [
+        "17",
+        "16",
+        "432",
+        "26"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(7 + 2) · 6 = ?",
+      "options": [
+        "19",
+        "53",
+        "54",
+        "56"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 · (4 + 3) = ?",
+      "options": [
+        "37",
+        "36",
+        "35",
+        "23"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(9 − 2) · 4 = ?",
+      "options": [
+        "1",
+        "30",
+        "18",
+        "28"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "18 : 3 · 2 = ?",
+      "options": [
+        "2",
+        "13",
+        "12",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 · 9 − 6 = ?",
+      "options": [
+        "15",
+        "49",
+        "40",
+        "39"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "64 : 8 + 24 = ?",
+      "options": [
+        "2",
+        "32",
+        "22",
+        "33"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "30 + 6 · 5 = ?",
+      "options": [
+        "60",
+        "180",
+        "50",
+        "61"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "50 − 20 + 7 = ?",
+      "options": [
+        "39",
+        "27",
+        "37",
+        "23"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "27 + 9 : 3 = ?",
+      "options": [
+        "12",
+        "29",
+        "40",
+        "30"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 · 7 + 14 = ?",
+      "options": [
+        "69",
+        "70",
+        "168",
+        "60"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "20 − 2 · 8 = ?",
+      "options": [
+        "14",
+        "4",
+        "5",
+        "144"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "35 − 20 : 5 = ?",
+      "options": [
+        "31",
+        "3",
+        "41",
+        "30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "(28 + 14) : 7 = ?",
+      "options": [
+        "6",
+        "5",
+        "30",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "54 : 9 − 3 = ?",
+      "options": [
+        "9",
+        "2",
+        "3",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "40 − 16 : 4 = ?",
+      "options": [
+        "36",
+        "35",
+        "26",
+        "6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "72 : (3 + 6) = ?",
+      "options": [
+        "7",
+        "30",
+        "18",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "(60 − 12) : 6 = ?",
+      "options": [
+        "58",
+        "8",
+        "7",
+        "9"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

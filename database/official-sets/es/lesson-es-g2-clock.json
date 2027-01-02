@@ -1,0 +1,214 @@
+{
+  "source": "lesson-es-g2-clock",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas 2.º grado: la hora y los minutos, 20 preguntas",
+  "description": "Leer las agujas del reloj y calcular qué hora será después. 20 preguntas para 2.º grado. Dos equipos juegan en una pantalla.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "La aguja corta está entre el 8 y el 9; la larga, en el 11. ¿Qué hora es?",
+      "options": [
+        "8:55",
+        "11:40",
+        "9:55",
+        "8:11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Es la una y media. ¿Cómo lo escribimos?",
+      "options": [
+        "1:45",
+        "1:30",
+        "1:15",
+        "2:30"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "La aguja corta está entre el 7 y el 8; la larga, en el 5. ¿Qué hora es?",
+      "options": [
+        "7:30",
+        "5:35",
+        "8:25",
+        "7:25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Faltan 15 minutos para las siete. ¿Cómo lo escribimos?",
+      "options": [
+        "6:45",
+        "5:45",
+        "6:30",
+        "7:45"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Son las 5:40. ¿Qué hora será dentro de 20 minutos?",
+      "options": [
+        "5:00",
+        "5:55",
+        "6:10",
+        "6:00"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Son las 7:10. ¿Qué hora será dentro de 30 minutos?",
+      "options": [
+        "7:45",
+        "8:40",
+        "7:35",
+        "7:40"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "La aguja corta está entre el 9 y el 10; la larga, en el 4. ¿Qué hora es?",
+      "options": [
+        "9:04",
+        "9:20",
+        "10:20",
+        "9:25"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Son las siete y media. ¿Cómo lo escribimos?",
+      "options": [
+        "7:30",
+        "7:15",
+        "7:45",
+        "8:30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La aguja corta está entre el 5 y el 6; la larga, en el 10. ¿Qué hora es?",
+      "options": [
+        "10:25",
+        "5:55",
+        "5:50",
+        "6:50"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Son las cinco y cuarto. ¿Cómo lo escribimos?",
+      "options": [
+        "4:15",
+        "5:15",
+        "5:30",
+        "6:15"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Son las 3:55. ¿Qué hora será dentro de 10 minutos?",
+      "options": [
+        "4:15",
+        "4:00",
+        "4:05",
+        "3:05"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Son las 8:20. ¿Qué hora será dentro de 15 minutos?",
+      "options": [
+        "8:40",
+        "8:35",
+        "9:35",
+        "8:45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "La aguja corta está entre el 2 y el 3; la larga, en el 8. ¿Qué hora es?",
+      "options": [
+        "3:40",
+        "2:08",
+        "2:40",
+        "8:10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Son las 10:35. ¿Qué hora será dentro de 25 minutos?",
+      "options": [
+        "11:10",
+        "10:00",
+        "10:55",
+        "11:00"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Son las ocho y cuarto. ¿Cómo lo escribimos?",
+      "options": [
+        "7:15",
+        "9:15",
+        "8:30",
+        "8:15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Faltan 15 minutos para las cinco. ¿Cómo lo escribimos?",
+      "options": [
+        "4:45",
+        "3:45",
+        "5:45",
+        "4:30"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "La aguja corta está entre el 11 y el 12; la larga, en el 1. ¿Qué hora es?",
+      "options": [
+        "1:55",
+        "12:05",
+        "11:05",
+        "11:01"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Son las 9:50. ¿Qué hora será dentro de 15 minutos?",
+      "options": [
+        "9:05",
+        "10:15",
+        "10:05",
+        "10:00"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "La aguja corta está entre el 4 y el 5; la larga, en el 2. ¿Qué hora es?",
+      "options": [
+        "5:10",
+        "4:10",
+        "2:20",
+        "4:02"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "La aguja corta está entre el 1 y el 2; la larga, en el 7. ¿Qué hora es?",
+      "options": [
+        "1:35",
+        "1:07",
+        "1:40",
+        "2:35"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

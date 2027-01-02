@@ -1,0 +1,214 @@
+{
+  "source": "lesson-de-g3-remainder",
+  "game_key": "tug_of_war",
+  "title": "Mathe Klasse 3: Teilen mit Rest, 20 Fragen",
+  "description": "Das Ergebnis und den Rest finden. 20 Fragen für Klasse 3. Zwei Teams spielen an einem Bildschirm.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "13 : 4 = ?",
+      "options": [
+        "3 Rest 2",
+        "2 Rest 5",
+        "3 Rest 1",
+        "2 Rest 1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "65 : 9 = ?",
+      "options": [
+        "6 Rest 11",
+        "6 Rest 2",
+        "8 Rest 2",
+        "7 Rest 2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "37 : 6 = ?",
+      "options": [
+        "5 Rest 7",
+        "5 Rest 1",
+        "6 Rest 1",
+        "6 Rest 2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "11 : 2 = ?",
+      "options": [
+        "5 Rest 0",
+        "6 Rest 1",
+        "4 Rest 3",
+        "5 Rest 1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "43 : 5 = ?",
+      "options": [
+        "9 Rest 3",
+        "7 Rest 8",
+        "8 Rest 3",
+        "8 Rest 4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "27 : 4 = ?",
+      "options": [
+        "6 Rest 3",
+        "5 Rest 7",
+        "7 Rest 3",
+        "6 Rest 2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "51 : 6 = ?",
+      "options": [
+        "9 Rest 3",
+        "8 Rest 3",
+        "7 Rest 3",
+        "7 Rest 9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "22 : 9 = ?",
+      "options": [
+        "2 Rest 4",
+        "1 Rest 4",
+        "2 Rest 5",
+        "1 Rest 13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "47 : 6 = ?",
+      "options": [
+        "6 Rest 11",
+        "7 Rest 5",
+        "6 Rest 5",
+        "8 Rest 5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "33 : 5 = ?",
+      "options": [
+        "5 Rest 8",
+        "7 Rest 3",
+        "6 Rest 3",
+        "6 Rest 4"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "22 : 3 = ?",
+      "options": [
+        "7 Rest 1",
+        "6 Rest 4",
+        "6 Rest 1",
+        "7 Rest 2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "58 : 8 = ?",
+      "options": [
+        "8 Rest 2",
+        "6 Rest 2",
+        "6 Rest 10",
+        "7 Rest 2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "30 : 8 = ?",
+      "options": [
+        "2 Rest 6",
+        "2 Rest 14",
+        "3 Rest 6",
+        "3 Rest 7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "14 : 3 = ?",
+      "options": [
+        "3 Rest 5",
+        "4 Rest 1",
+        "3 Rest 2",
+        "4 Rest 2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "37 : 7 = ?",
+      "options": [
+        "4 Rest 9",
+        "5 Rest 2",
+        "4 Rest 2",
+        "5 Rest 3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "26 : 5 = ?",
+      "options": [
+        "5 Rest 1",
+        "4 Rest 1",
+        "4 Rest 6",
+        "5 Rest 2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "73 : 8 = ?",
+      "options": [
+        "8 Rest 9",
+        "9 Rest 1",
+        "10 Rest 1",
+        "8 Rest 1"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "29 : 4 = ?",
+      "options": [
+        "6 Rest 1",
+        "6 Rest 5",
+        "7 Rest 2",
+        "7 Rest 1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "34 : 7 = ?",
+      "options": [
+        "4 Rest 6",
+        "5 Rest 6",
+        "3 Rest 6",
+        "3 Rest 13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "60 : 7 = ?",
+      "options": [
+        "8 Rest 5",
+        "8 Rest 4",
+        "9 Rest 4",
+        "7 Rest 11"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

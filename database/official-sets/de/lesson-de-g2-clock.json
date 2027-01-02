@@ -1,0 +1,214 @@
+{
+  "source": "lesson-de-g2-clock",
+  "game_key": "tug_of_war",
+  "title": "Mathe Klasse 2: die Uhr, 20 Fragen",
+  "description": "Zeiger lesen, halbe Stunden und Viertelstunden verstehen, Uhrzeiten berechnen. 20 Fragen für Klasse 2. Zwei Teams spielen an einem Bildschirm.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 4 und 5, der lange auf der 2. Wie spät ist es?",
+      "options": [
+        "4:10 Uhr",
+        "5:10 Uhr",
+        "4:02 Uhr",
+        "2:20 Uhr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 9 und 10, der lange auf der 4. Wie spät ist es?",
+      "options": [
+        "9:25 Uhr",
+        "9:04 Uhr",
+        "10:20 Uhr",
+        "9:20 Uhr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Es ist halb acht. Wie schreiben wir das?",
+      "options": [
+        "8:30 Uhr",
+        "6:30 Uhr",
+        "7:15 Uhr",
+        "7:30 Uhr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Es ist Viertel vor fünf. Wie schreiben wir das?",
+      "options": [
+        "5:45 Uhr",
+        "4:30 Uhr",
+        "4:45 Uhr",
+        "5:00 Uhr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 11 und 12, der lange auf der 1. Wie spät ist es?",
+      "options": [
+        "11:05 Uhr",
+        "11:01 Uhr",
+        "1:55 Uhr",
+        "12:05 Uhr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Es ist 5:40 Uhr. Wie spät ist es in 20 Minuten?",
+      "options": [
+        "6:05 Uhr",
+        "5:55 Uhr",
+        "6:00 Uhr",
+        "5:00 Uhr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 7 und 8, der lange auf der 5. Wie spät ist es?",
+      "options": [
+        "7:05 Uhr",
+        "7:25 Uhr",
+        "8:25 Uhr",
+        "5:35 Uhr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Es ist Viertel nach acht. Wie schreiben wir das?",
+      "options": [
+        "9:15 Uhr",
+        "8:15 Uhr",
+        "8:30 Uhr",
+        "7:15 Uhr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 2 und 3, der lange auf der 8. Wie spät ist es?",
+      "options": [
+        "3:40 Uhr",
+        "2:40 Uhr",
+        "8:10 Uhr",
+        "2:45 Uhr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 5 und 6, der lange auf der 10. Wie spät ist es?",
+      "options": [
+        "6:50 Uhr",
+        "5:50 Uhr",
+        "5:55 Uhr",
+        "5:10 Uhr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 1 und 2, der lange auf der 7. Wie spät ist es?",
+      "options": [
+        "7:05 Uhr",
+        "2:35 Uhr",
+        "1:35 Uhr",
+        "1:40 Uhr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Es ist 7:10 Uhr. Wie spät ist es in 30 Minuten?",
+      "options": [
+        "7:40 Uhr",
+        "7:45 Uhr",
+        "8:40 Uhr",
+        "7:35 Uhr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Es ist 9:50 Uhr. Wie spät ist es in 15 Minuten?",
+      "options": [
+        "10:15 Uhr",
+        "10:00 Uhr",
+        "9:05 Uhr",
+        "10:05 Uhr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Der kurze Zeiger ist zwischen 8 und 9, der lange auf der 11. Wie spät ist es?",
+      "options": [
+        "8:55 Uhr",
+        "8:50 Uhr",
+        "9:55 Uhr",
+        "11:40 Uhr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Es ist 10:35 Uhr. Wie spät ist es in 25 Minuten?",
+      "options": [
+        "11:05 Uhr",
+        "11:10 Uhr",
+        "11:00 Uhr",
+        "10:00 Uhr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Es ist 8:20 Uhr. Wie spät ist es in 15 Minuten?",
+      "options": [
+        "9:35 Uhr",
+        "8:35 Uhr",
+        "8:40 Uhr",
+        "8:45 Uhr"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Es ist Viertel vor sieben. Wie schreiben wir das?",
+      "options": [
+        "6:45 Uhr",
+        "7:00 Uhr",
+        "6:30 Uhr",
+        "7:45 Uhr"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Es ist Viertel nach fünf. Wie schreiben wir das?",
+      "options": [
+        "5:00 Uhr",
+        "6:15 Uhr",
+        "4:15 Uhr",
+        "5:15 Uhr"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Es ist 3:55 Uhr. Wie spät ist es in 10 Minuten?",
+      "options": [
+        "4:10 Uhr",
+        "4:00 Uhr",
+        "4:05 Uhr",
+        "3:05 Uhr"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Es ist halb zwei. Wie schreiben wir das?",
+      "options": [
+        "1:15 Uhr",
+        "2:30 Uhr",
+        "12:30 Uhr",
+        "1:30 Uhr"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

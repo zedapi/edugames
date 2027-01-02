@@ -1,0 +1,214 @@
+{
+  "source": "lesson-de-g2-equal-groups",
+  "game_key": "tug_of_war",
+  "title": "Mathe Klasse 2: was „mal“ bedeutet, 20 Fragen",
+  "description": "Gleiche Zahlen zusammenzählen, als Malaufgabe schreiben und gleich große Gruppen zählen. 20 Fragen für Klasse 2. Zwei Teams spielen an einem Bildschirm.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "In 4 Körben liegen je 10 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "14",
+        "41",
+        "50",
+        "40"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 · 6 = ?",
+      "options": [
+        "18",
+        "12",
+        "8",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "2 + 2 + 2 + 2 + 2 = ? · 2",
+      "options": [
+        "6",
+        "5",
+        "7",
+        "2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "10 + 10 + 10 = ? · 10",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "In 4 Körben liegen je 8 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "12",
+        "24",
+        "32",
+        "31"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 + 2 + 2 = ? · 2",
+      "options": [
+        "2",
+        "4",
+        "3",
+        "5"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In 5 Körben liegen je 7 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "12",
+        "36",
+        "35",
+        "42"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In 6 Körben liegen je 5 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "30",
+        "29",
+        "11",
+        "31"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "3 + 3 + 3 = ? · 3",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 · 9 = ?",
+      "options": [
+        "19",
+        "18",
+        "17",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 · 9 = ?",
+      "options": [
+        "27",
+        "13",
+        "45",
+        "36"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "4 + 4 + 4 + 4 = ? · 4",
+      "options": [
+        "4",
+        "16",
+        "6",
+        "5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 · 7 = ?",
+      "options": [
+        "27",
+        "11",
+        "21",
+        "28"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "In 5 Körben liegen je 10 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "40",
+        "50",
+        "49",
+        "15"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 4 = ? · 4",
+      "options": [
+        "1",
+        "4",
+        "2",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 · 6 = ?",
+      "options": [
+        "30",
+        "36",
+        "11",
+        "24"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 + 5 + 5 + 5 + 5 = ? · 5",
+      "options": [
+        "6",
+        "25",
+        "5",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "In 5 Körben liegen je 9 Äpfel. Wie viele Äpfel sind es?",
+      "options": [
+        "14",
+        "44",
+        "46",
+        "45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 · 10 = ?",
+      "options": [
+        "12",
+        "30",
+        "10",
+        "20"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 · 8 = ?",
+      "options": [
+        "13",
+        "40",
+        "39",
+        "32"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

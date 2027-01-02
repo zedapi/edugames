@@ -1,0 +1,214 @@
+{
+  "source": "lesson-en-g4-remainder",
+  "game_key": "tug_of_war",
+  "title": "Grade 4 math: division with remainders, 20 questions",
+  "description": "Find the quotient and the remainder. 20 questions for grade 4. Two teams play on one screen.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    4
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "37 ÷ 6 = ?",
+      "options": [
+        "5 R 7",
+        "7 R 1",
+        "6 R 1",
+        "5 R 1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "22 ÷ 9 = ?",
+      "options": [
+        "1 R 4",
+        "2 R 5",
+        "1 R 13",
+        "2 R 4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "14 ÷ 3 = ?",
+      "options": [
+        "5 R 2",
+        "3 R 5",
+        "4 R 2",
+        "4 R 1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "60 ÷ 7 = ?",
+      "options": [
+        "8 R 4",
+        "8 R 5",
+        "9 R 4",
+        "7 R 11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "43 ÷ 5 = ?",
+      "options": [
+        "7 R 8",
+        "9 R 3",
+        "7 R 3",
+        "8 R 3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "33 ÷ 5 = ?",
+      "options": [
+        "5 R 3",
+        "7 R 3",
+        "6 R 3",
+        "5 R 8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "27 ÷ 4 = ?",
+      "options": [
+        "7 R 3",
+        "6 R 3",
+        "5 R 7",
+        "6 R 2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "51 ÷ 6 = ?",
+      "options": [
+        "8 R 3",
+        "8 R 4",
+        "7 R 3",
+        "7 R 9"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "58 ÷ 8 = ?",
+      "options": [
+        "7 R 3",
+        "7 R 2",
+        "6 R 10",
+        "8 R 2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "29 ÷ 4 = ?",
+      "options": [
+        "7 R 1",
+        "8 R 1",
+        "6 R 1",
+        "6 R 5"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "11 ÷ 2 = ?",
+      "options": [
+        "5 R 0",
+        "4 R 3",
+        "5 R 1",
+        "6 R 1"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "30 ÷ 8 = ?",
+      "options": [
+        "3 R 6",
+        "2 R 14",
+        "4 R 6",
+        "3 R 7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "26 ÷ 5 = ?",
+      "options": [
+        "4 R 6",
+        "5 R 1",
+        "5 R 2",
+        "4 R 1"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "65 ÷ 9 = ?",
+      "options": [
+        "7 R 3",
+        "6 R 11",
+        "7 R 2",
+        "6 R 2"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "73 ÷ 8 = ?",
+      "options": [
+        "9 R 1",
+        "8 R 9",
+        "10 R 1",
+        "9 R 2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "13 ÷ 4 = ?",
+      "options": [
+        "2 R 5",
+        "2 R 1",
+        "3 R 2",
+        "3 R 1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "34 ÷ 7 = ?",
+      "options": [
+        "3 R 6",
+        "4 R 6",
+        "3 R 13",
+        "5 R 6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "22 ÷ 3 = ?",
+      "options": [
+        "8 R 1",
+        "6 R 1",
+        "6 R 4",
+        "7 R 1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "37 ÷ 7 = ?",
+      "options": [
+        "4 R 9",
+        "5 R 2",
+        "5 R 3",
+        "6 R 2"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "47 ÷ 6 = ?",
+      "options": [
+        "7 R 4",
+        "6 R 5",
+        "6 R 11",
+        "7 R 5"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

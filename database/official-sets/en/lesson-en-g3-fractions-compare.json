@@ -1,0 +1,214 @@
+{
+  "source": "lesson-en-g3-fractions-compare",
+  "game_key": "tug_of_war",
+  "title": "Grade 3 math: comparing fractions, 20 questions",
+  "description": "Find the largest or the smallest of four fractions. 20 questions for grade 3. Two teams play on one screen.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Which fraction is the largest: 4/8, 5/8, 6/8 or 2/8?",
+      "options": [
+        "6/8",
+        "4/8",
+        "2/8",
+        "5/8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which fraction is the smallest: 2/3, 2/4, 2/6 or 2/8?",
+      "options": [
+        "2/3",
+        "2/8",
+        "2/4",
+        "2/6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which fraction is the largest: 1/4, 1/6, 1/8 or 1/3?",
+      "options": [
+        "1/3",
+        "1/6",
+        "1/8",
+        "1/4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which fraction is the smallest: 5/8, 6/8, 7/8 or 3/8?",
+      "options": [
+        "6/8",
+        "7/8",
+        "3/8",
+        "5/8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which fraction is the largest: 1/8, 1/2, 1/4 or 1/6?",
+      "options": [
+        "1/2",
+        "1/8",
+        "1/4",
+        "1/6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which fraction is the smallest: 5/8, 7/8, 2/8 or 4/8?",
+      "options": [
+        "7/8",
+        "2/8",
+        "4/8",
+        "5/8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which fraction is the largest: 1/8, 2/8, 3/8 or 4/8?",
+      "options": [
+        "2/8",
+        "4/8",
+        "3/8",
+        "1/8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which fraction is the largest: 4/8, 5/8, 1/8 or 2/8?",
+      "options": [
+        "1/8",
+        "2/8",
+        "4/8",
+        "5/8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which fraction is the largest: 2/4, 2/6, 2/8 or 2/3?",
+      "options": [
+        "2/4",
+        "2/6",
+        "2/3",
+        "2/8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which fraction is the largest: 1/6, 1/8, 1/2 or 1/3?",
+      "options": [
+        "1/3",
+        "1/8",
+        "1/6",
+        "1/2"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which fraction is the smallest: 1/3, 1/4, 1/6 or 1/2?",
+      "options": [
+        "1/6",
+        "1/2",
+        "1/3",
+        "1/4"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which fraction is the smallest: 5/6, 1/6, 3/6 or 4/6?",
+      "options": [
+        "3/6",
+        "5/6",
+        "1/6",
+        "4/6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which fraction is the largest: 3/6, 4/6, 1/6 or 2/6?",
+      "options": [
+        "2/6",
+        "4/6",
+        "1/6",
+        "3/6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which fraction is the largest: 1/8, 3/8, 5/8 or 7/8?",
+      "options": [
+        "5/8",
+        "3/8",
+        "1/8",
+        "7/8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which fraction is the largest: 2/6, 4/6, 5/6 or 1/6?",
+      "options": [
+        "5/6",
+        "2/6",
+        "4/6",
+        "1/6"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Which fraction is the smallest: 4/6, 5/6, 2/6 or 3/6?",
+      "options": [
+        "5/6",
+        "2/6",
+        "3/6",
+        "4/6"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Which fraction is the smallest: 5/8, 6/8, 7/8 or 4/8?",
+      "options": [
+        "6/8",
+        "5/8",
+        "7/8",
+        "4/8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which fraction is the smallest: 7/8, 1/8, 3/8 or 6/8?",
+      "options": [
+        "6/8",
+        "3/8",
+        "1/8",
+        "7/8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Which fraction is the smallest: 1/6, 1/8, 1/3 or 1/4?",
+      "options": [
+        "1/4",
+        "1/3",
+        "1/6",
+        "1/8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Which fraction is the smallest: 1/2, 1/3, 1/4 or 1/8?",
+      "options": [
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/3"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "source": "lesson-es-g2-subtract-open-ten",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas 2.º grado: restar desagrupando, 20 preguntas",
+  "description": "Restar números de dos cifras desagrupando una decena. 20 preguntas para 2.º grado. Dos equipos juegan en una pantalla.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "65 − 39 = ?",
+      "options": [
+        "27",
+        "34",
+        "26",
+        "36"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "63 − 27 = ?",
+      "options": [
+        "36",
+        "46",
+        "35",
+        "44"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "84 − 66 = ?",
+      "options": [
+        "17",
+        "22",
+        "19",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "70 − 23 = ?",
+      "options": [
+        "47",
+        "48",
+        "57",
+        "53"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "54 − 29 = ?",
+      "options": [
+        "26",
+        "35",
+        "24",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "75 − 48 = ?",
+      "options": [
+        "27",
+        "33",
+        "17",
+        "28"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "42 − 26 = ?",
+      "options": [
+        "16",
+        "15",
+        "24",
+        "26"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "73 − 35 = ?",
+      "options": [
+        "48",
+        "42",
+        "37",
+        "38"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "94 − 46 = ?",
+      "options": [
+        "38",
+        "52",
+        "48",
+        "49"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "95 − 58 = ?",
+      "options": [
+        "38",
+        "37",
+        "43",
+        "47"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "82 − 57 = ?",
+      "options": [
+        "15",
+        "35",
+        "24",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "51 − 18 = ?",
+      "options": [
+        "47",
+        "23",
+        "33",
+        "32"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "83 − 25 = ?",
+      "options": [
+        "58",
+        "48",
+        "62",
+        "57"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "60 − 42 = ?",
+      "options": [
+        "17",
+        "18",
+        "22",
+        "19"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "91 − 36 = ?",
+      "options": [
+        "45",
+        "65",
+        "54",
+        "55"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "62 − 38 = ?",
+      "options": [
+        "36",
+        "24",
+        "14",
+        "23"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "37 − 19 = ?",
+      "options": [
+        "8",
+        "18",
+        "22",
+        "17"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "41 − 17 = ?",
+      "options": [
+        "14",
+        "34",
+        "24",
+        "36"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "33 − 14 = ?",
+      "options": [
+        "29",
+        "18",
+        "19",
+        "21"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "46 − 28 = ?",
+      "options": [
+        "22",
+        "18",
+        "28",
+        "8"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "source": "lesson-ru-g3-order-of-operations",
+  "game_key": "tug_of_war",
+  "title": "Математика, 3 класс: порядок действий, 20 вопросов",
+  "description": "Считаем выражения со скобками и без скобок в пределах 100. 20 вопросов для 3 класса. Две команды играют на одном экране.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "(9 − 2) · 4 = ?",
+      "options": [
+        "1",
+        "29",
+        "28",
+        "27"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 · (4 + 3) = ?",
+      "options": [
+        "35",
+        "23",
+        "34",
+        "25"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "64 : 8 + 24 = ?",
+      "options": [
+        "2",
+        "31",
+        "32",
+        "22"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "6 + 4 · 7 = ?",
+      "options": [
+        "36",
+        "24",
+        "70",
+        "34"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "(28 + 14) : 7 = ?",
+      "options": [
+        "6",
+        "30",
+        "7",
+        "16"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "20 − 2 · 8 = ?",
+      "options": [
+        "14",
+        "3",
+        "4",
+        "144"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "52 − 4 · 9 = ?",
+      "options": [
+        "16",
+        "6",
+        "432",
+        "17"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 · 9 − 6 = ?",
+      "options": [
+        "29",
+        "39",
+        "15",
+        "41"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "40 − 16 : 4 = ?",
+      "options": [
+        "46",
+        "35",
+        "6",
+        "36"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "18 : 3 · 2 = ?",
+      "options": [
+        "22",
+        "3",
+        "12",
+        "13"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "54 : 9 − 3 = ?",
+      "options": [
+        "9",
+        "2",
+        "5",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 · 7 + 14 = ?",
+      "options": [
+        "80",
+        "72",
+        "168",
+        "70"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "72 : (3 + 6) = ?",
+      "options": [
+        "30",
+        "8",
+        "10",
+        "9"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "50 − (20 + 7) = ?",
+      "options": [
+        "37",
+        "23",
+        "24",
+        "25"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "30 + 6 · 5 = ?",
+      "options": [
+        "59",
+        "180",
+        "60",
+        "62"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "(60 − 12) : 6 = ?",
+      "options": [
+        "58",
+        "8",
+        "7",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "27 + 9 : 3 = ?",
+      "options": [
+        "12",
+        "30",
+        "31",
+        "40"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "(7 + 2) · 6 = ?",
+      "options": [
+        "53",
+        "56",
+        "19",
+        "54"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "35 − 20 : 5 = ?",
+      "options": [
+        "31",
+        "3",
+        "32",
+        "33"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "50 − 20 + 7 = ?",
+      "options": [
+        "37",
+        "47",
+        "23",
+        "39"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+{
+  "source": "lesson-es-g2-equal-groups",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas 2.º grado: qué es multiplicar, 20 preguntas",
+  "description": "Escribir sumas de números iguales como multiplicación y contar grupos iguales. 20 preguntas para 2.º grado. Dos equipos juegan en una pantalla.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "Hay 5 bolsas con 9 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "45",
+        "46",
+        "14",
+        "54"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 × 7 = ?",
+      "options": [
+        "21",
+        "28",
+        "27",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 4 + 4 + 4 = ? × 4",
+      "options": [
+        "16",
+        "4",
+        "3",
+        "5"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "2 + 2 + 2 = ? × 2",
+      "options": [
+        "2",
+        "4",
+        "3",
+        "6"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 × 6 = ?",
+      "options": [
+        "6",
+        "11",
+        "12",
+        "8"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Hay 5 bolsas con 10 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "50",
+        "49",
+        "15",
+        "40"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Hay 4 bolsas con 10 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "14",
+        "30",
+        "40",
+        "50"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 × 8 = ?",
+      "options": [
+        "13",
+        "40",
+        "48",
+        "39"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 × 9 = ?",
+      "options": [
+        "37",
+        "13",
+        "35",
+        "36"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 × 9 = ?",
+      "options": [
+        "9",
+        "11",
+        "17",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 × 6 = ?",
+      "options": [
+        "31",
+        "11",
+        "36",
+        "30"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Hay 6 bolsas con 5 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "31",
+        "11",
+        "30",
+        "25"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 × 10 = ?",
+      "options": [
+        "20",
+        "10",
+        "30",
+        "12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 + 2 + 2 + 2 + 2 = ? × 2",
+      "options": [
+        "7",
+        "4",
+        "2",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Hay 5 bolsas con 7 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "42",
+        "35",
+        "28",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 + 3 + 3 = ? × 3",
+      "options": [
+        "3",
+        "4",
+        "9",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "10 + 10 + 10 = ? × 10",
+      "options": [
+        "5",
+        "10",
+        "2",
+        "3"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Hay 4 bolsas con 8 manzanas cada una. ¿Cuántas manzanas hay?",
+      "options": [
+        "33",
+        "32",
+        "24",
+        "12"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 + 4 = ? × 4",
+      "options": [
+        "4",
+        "8",
+        "2",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 + 5 + 5 + 5 + 5 = ? × 5",
+      "options": [
+        "5",
+        "6",
+        "4",
+        "25"
+      ],
+      "correct_option": 0
+    }
+  ]
+}
