@@ -197,7 +197,7 @@
 }
 
 .lesson-rating :is(.lesson-rating__said, .lesson-rating__word):empty {
-    display: none;
+    position: absolute;
 }
 
 .lesson-rating.is-thanked .lesson-rating__panel {
@@ -251,7 +251,7 @@
     }
 }
 
-@media (max-height: 480px) and (min-width: 600px) {
+@media (max-height: 480px) and (min-width: 560px) {
     .lesson-rating__panel {
         width: min(820px, 100%);
         padding-top: 20px;

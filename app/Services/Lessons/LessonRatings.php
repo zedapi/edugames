@@ -31,6 +31,12 @@ class LessonRatings
             && $this->access->hasFull($user);
     }
 
+    public function offers(?User $user, Lesson $lesson): bool
+    {
+        return $this->accepts($user, $lesson)
+            && LessonRating::query()->where('lesson_id', $lesson->getKey())->where('user_id', $user?->getKey())->doesntExist();
+    }
+
     public function store(User $user, Lesson $lesson, int $stars, ?string $comment): void
     {
         $comment = Str::squish((string) preg_replace('/\p{Cc}+/u', ' ', (string) $comment));

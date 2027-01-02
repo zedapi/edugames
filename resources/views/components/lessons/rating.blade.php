@@ -1,7 +1,7 @@
 @props(['lesson'])
 
 @php
-    $offered = app(\App\Services\Lessons\LessonRatings::class)->accepts(auth()->user(), $lesson)
+    $offered = app(\App\Services\Lessons\LessonRatings::class)->offers(auth()->user(), $lesson)
         && ! app(\App\Services\Auth\AdminImpersonationService::class)->isActive(request());
 @endphp
 

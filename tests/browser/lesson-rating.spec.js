@@ -321,7 +321,7 @@ for (const [size, left] of [[[360, 740], 440], [[740, 360], 190]]) {
         await page.addInitScript((height) => {
             Object.defineProperty(window, 'visualViewport', { value: Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height }) });
         }, size[1]);
-        await open(page, { size });
+        await open(page, { size, answers: [{ status: 500 }] });
         await finish(page);
         await star(page, 4).click();
         await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -337,6 +337,11 @@ for (const [size, left] of [[[360, 740], 440], [[740, 360], 190]]) {
         expect(top).toBeGreaterThanOrEqual(0);
         expect(bottom).toBeLessThan(left + 1);
         expect((await seen(size[1]))[1]).toBeGreaterThan(left);
+
+        await seen(left);
+        await send(page).click();
+        await expect(page.getByRole('status')).toHaveText(FAILED);
+        expect(await page.getByRole('status').evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(left + 1);
     });
 }
 
@@ -348,6 +353,45 @@ test('a second call while the window stands waits for the same end', async ({ pa
     expect(await ends(page)).toEqual([]);
     await page.keyboard.press('Escape');
     await expect.poll(() => ends(page)).toEqual([true, true]);
+});
+
+test('what is being sent cannot be changed, and the vote outlives the page', async ({ page }) => {
+    let answer;
+    const calls = await open(page, { answers: [{ status: 200, held: new Promise((resolve) => { answer = resolve; }) }] });
+    await page.evaluate(() => {
+        const real = window.fetch;
+        window.fetch = (url, options) => {
+            window.kept = options.keepalive;
+
+            return real(url, options);
+        };
+    });
+    await finish(page);
+    await star(page, 2).click();
+    await send(page).click();
+    await expect(page.getByRole('status')).toHaveText('Yuborilmoqda');
+    await star(page, 5).click();
+    expect(await lit(page)).toBe(2);
+    await expect(page.getByLabel('Izoh')).not.toBeEditable();
+    answer();
+    await expect(page.getByRole('status')).toHaveText(THANKS);
+    expect(await lit(page)).toBe(2);
+    expect(calls.map(({ body }) => body)).toEqual([{ stars: 2, comment: '' }]);
+    expect(await page.evaluate(() => window.kept)).toBe(true);
+});
+
+test('focus stays in the thanks, and both live regions are there before they speak', async ({ page }) => {
+    await open(page);
+    await finish(page);
+    expect(await page.locator('[data-rating-said]').evaluate((node) => getComputedStyle(node).display)).not.toBe('none');
+    expect(await word(page).evaluate((node) => getComputedStyle(node).display)).not.toBe('none');
+    await star(page, 3).click();
+    await send(page).click();
+    await expect(page.locator('[data-rating-done]')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('[data-rating-done]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('[data-rating-done]')).toBeFocused();
 });
 
 test('closing while the vote is on its way leaves the page alone', async ({ page }) => {
@@ -380,7 +424,7 @@ test('the window is seen over a full screen deck, also when it stands outside of
     })).toBe(true);
 });
 
-for (const [name, size] of [['a phone of 360 px', [360, 740]], ['a phone on its side', [740, 360]]]) {
+for (const [name, size] of [['a phone of 360 px', [360, 740]], ['a phone on its side', [740, 360]], ['a small phone on its side', [568, 320]]]) {
     test(`${name} reaches every control without a sideways scroll`, async ({ browser }) => {
         const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: size[0], height: size[1] } });
         const page = await context.newPage();
