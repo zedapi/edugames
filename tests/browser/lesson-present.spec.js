@@ -1116,6 +1116,11 @@ test('the end offers the rating once and then leaves for the lesson page', async
     await expect(page.locator('[data-lesson-rating]')).toBeHidden();
     await page.locator('[data-part="forward"]').click();
     await expect(page.locator('[data-lesson-rating]')).toBeVisible();
+    await expect(page.locator('[data-star="1"]')).toBeFocused();
+    const last = await at(page);
+    await press(page, 'PageUp', 'o', 'p');
+    expect(await at(page)).toBe(last);
+    await expect(page.locator('[data-lesson-deck]')).not.toHaveClass(/is-pen/);
     await page.waitForTimeout(300);
     await page.locator('[data-star="4"]').click();
     await page.locator('[data-rating-send]').click();

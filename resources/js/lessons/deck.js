@@ -469,7 +469,7 @@ export function startDeck(deck, startLive = showWhy) {
             print(button.dataset.print);
         }
 
-        if ((event.detail > 0 && !over.contains(document.activeElement)) || document.activeElement === document.body) {
+        if ((event.detail > 0 && !document.activeElement?.closest('[role="dialog"]')) || document.activeElement === document.body) {
             holdFocus();
         }
     });

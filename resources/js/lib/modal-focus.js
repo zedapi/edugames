@@ -34,7 +34,7 @@ function isHidden(element) {
         return true;
     }
 
-    return Boolean(element.closest('[hidden], [aria-hidden="true"], [style*="display: none"]'));
+    return Boolean(element.closest('[hidden], [inert], [aria-hidden="true"], [style*="display: none"]'));
 }
 
 export function focusableElementsWithin(container) {

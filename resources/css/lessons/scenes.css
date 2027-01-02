@@ -773,6 +773,7 @@
 
     .lesson-live .ls-k-build .sc-choices:not(.sc-many, .sc-long) .sc-choice {
         padding-inline: calc(14 * var(--u));
+        font-size: calc(44 * var(--u));
     }
 
     .lesson-live .ls-k-build .sc-choice:has(.ls-frac) {

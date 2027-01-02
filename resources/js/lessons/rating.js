@@ -72,7 +72,16 @@ const openWindow = (shell) => new Promise((resolve) => {
         }, calm() ? 0 : LEAVE_MS);
     };
 
+    const say = (text) => {
+        said.textContent = text;
+        said.scrollIntoView({ block: 'nearest' });
+    };
+
     const choose = (star) => {
+        if (sending) {
+            return;
+        }
+
         chosen = star;
         stars.forEach((button, index) => {
             button.classList.toggle('is-on', index < chosen);
@@ -88,18 +97,20 @@ const openWindow = (shell) => new Promise((resolve) => {
         }
 
         sending = true;
-        said.textContent = shell.dataset.sending;
+        comment.readOnly = true;
+        say(shell.dataset.sending);
 
-        const answer = await sendInSession(shell.dataset.url, { stars: chosen, comment: comment.value }).catch(() => null);
+        const answer = await sendInSession(shell.dataset.url, { stars: chosen, comment: comment.value }, { keepalive: true }).catch(() => null);
 
         sending = false;
+        comment.readOnly = false;
 
         if (listening.signal.aborted) {
             return;
         }
 
         if (!answer?.ok) {
-            said.textContent = (EXPLAINED.includes(answer?.status) && answer.payload?.code && answer.payload.message) || shell.dataset.failed;
+            say((EXPLAINED.includes(answer?.status) && answer.payload?.code && answer.payload.message) || shell.dataset.failed);
 
             return;
         }
