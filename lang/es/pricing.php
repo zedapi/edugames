@@ -56,7 +56,7 @@ return [
         'game_free' => 'Juegos de ejemplo',
         'support' => 'Soporte',
         'library' => 'Biblioteca',
-        'lesson' => 'Lecciones listas',
+        'lesson' => 'Clases listas',
     ],
     'features' => [
         'presentation' => ':count presentaciones',
@@ -68,7 +68,7 @@ return [
         'game_free' => 'Juega todos los juegos del catálogo, sin límites',
         'support' => 'Soporte 24/7',
         'library' => 'Acceso a la biblioteca',
-        'lesson' => 'Lecciones listas en uzbeko: todas las diapositivas',
+        'lesson' => 'Clases listas en uzbeko: todas las diapositivas',
     ],
     'features_open' => [
         'lesson' => 'Clases listas: todas las diapositivas',

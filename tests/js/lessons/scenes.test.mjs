@@ -107,11 +107,11 @@ describe('drawings on the card', () => {
         const scene = { type: 'groups', total: 14, size: 4, made: 2, hint: true };
         const texts = LOCALES.map((locale) => elements(drawing(scene, '', WORDS[locale])).filter(({ name }) => name === 'text').map(({ content }) => content));
         const whole = LOCALES.map((locale) => elements(drawing({ type: 'groups', total: 14, size: 4, made: 3 }, '', WORDS[locale])).filter(({ name }) => name === 'text').at(-1).content);
-        const trayed = LOCALES.map((locale) => trays({ total: 14, size: 4, made: 3 }, WORDS[locale]).boxes.at(-1)).map(({ label, more }) => label + more);
+        const trayed = LOCALES.map((locale) => trays({ total: 14, size: 4, made: 3 }, WORDS[locale]).boxes.at(-1)).map(({ before, label, more }) => before + label + more);
 
         assert.deepEqual(texts, [['4 ta', '4 ta', 'yana 4 ta', '2 ta'], ['4', '4', '4 more', '2'], ['4', '4', 'ещё 4', '2'], ['4', '4', 'noch 4', '2'], ['4', '4', '4 más', '2']]);
-        assert.deepEqual(whole, ['2 ta ortdi', '2 left', '2 осталось', '2 übrig', '2 sobran']);
-        assert.deepEqual(trayed, ['2 ta ortdi', '2 left', '2 осталось', '2 übrig', '2 sobran']);
+        assert.deepEqual(whole, ['2 ta ortdi', '2 left', 'осталось 2', '2 übrig', 'residuo 2']);
+        assert.deepEqual(trayed, ['2 ta ortdi', '2 left', 'осталось 2', '2 übrig', 'residuo 2']);
     });
 
     it('draws every line of jumps inside its frame', () => {

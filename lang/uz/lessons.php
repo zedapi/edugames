@@ -151,7 +151,7 @@ return [
             'groups' => [
                 'count' => ':count ta',
                 'more' => 'yana :count ta',
-                'left' => 'ortdi',
+                'left' => ':count ta ortdi',
             ],
             'frame' => [
                 'count' => 'Jami :all ta doiracha kerak. Hozir :now ta. Yana bosing.',

@@ -84,7 +84,7 @@ function groups({ total, size, made, hint = false }, thing, words) {
     const counted = phrase(words, 'count', { count: loose });
     const [looseAcross, looseDown] = loose > 0 ? extent(Math.min(loose, 2)) : [0, 0];
     const [across, down] = extent(size);
-    const [looseLabel, looseWidth, boxWidth, diameter] = [...(hint ? [] : [`${counted} ${phrase(words, 'left')}`]), counted].map((label) => {
+    const [looseLabel, looseWidth, boxWidth, diameter] = [...(hint ? [] : [phrase(words, 'left', { count: loose })]), counted].map((label) => {
         const aside = loose > 0 ? Math.max(Math.ceil(widthOf(label)), looseAcross * 64) : 0;
         const box = Math.min(280, (WIDTH - 80 - aside - looseGap - hintGap - gap * (made - 1)) / boxes);
 

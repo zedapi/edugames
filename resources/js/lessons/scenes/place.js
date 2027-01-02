@@ -36,11 +36,11 @@ function layTable(host, scene, source, words) {
         place(label, { l: box.x + box.width / 2, t: box.y });
         label.textContent = box.label;
 
-        if (box.more) {
-            const more = document.createElement('span');
-            more.textContent = box.more;
-            label.append(more);
-        }
+        [[box.before, 'prepend'], [box.more, 'append']].filter(([words]) => words).forEach(([words, put]) => {
+            const beside = document.createElement('span');
+            beside.textContent = words;
+            label[put](beside);
+        });
 
         nodes.push(tray, label);
     });
