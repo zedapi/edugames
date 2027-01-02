@@ -210,9 +210,9 @@ function plan(scene, narrow) {
 
 function placeOf(figure, n, piece) {
     if (figure.r) {
-        const turn = -TURN / 4 + (TURN * piece) / n;
+        const begin = -TURN / 4 + (TURN * piece) / n;
 
-        return { x: figure.x, y: figure.y, w: figure.w, h: figure.h, turn, till: turn + TURN / n };
+        return { x: figure.x, y: figure.y, w: figure.w, h: figure.h, begin, till: begin + TURN / n };
     }
 
     const w = figure.w / n;
@@ -284,7 +284,7 @@ function thingsOf(scene, state, at) {
 
         const place = placeOf(figure, n, piece);
         const seat = seats[round];
-        const middle = (place.turn + place.till) / 2;
+        const middle = (place.begin + place.till) / 2;
 
         return { key, ...look, x: figure.r ? place.x + Math.cos(middle + seat.angle) * seat.reach : place.x + seat.x, y: figure.r ? place.y + Math.sin(middle + seat.angle) * seat.reach : place.y + seat.y, w: seat.size, h: seat.size };
     });

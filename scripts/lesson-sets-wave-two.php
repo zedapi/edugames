@@ -51,7 +51,7 @@ function lessonSetMissingPart(): array
 function lessonSetHowManyMore(): array
 {
     $more = [[9, 7], [8, 3], [10, 6], [7, 2], [6, 1], [10, 4], [8, 7], [9, 2], [5, 2], [10, 1]];
-    $less = [[8, 6], [9, 1], [7, 3], [10, 5], [6, 4], [8, 1], [9, 8], [10, 2], [7, 6], [5, 1]];
+    $less = [[8, 6], [9, 1], [7, 3], [10, 5], [6, 4], [8, 2], [9, 8], [10, 2], [7, 6], [5, 1]];
     $ask = fn (string $form): Closure => function (array $pair) use ($form): array {
         [$large, $small] = $pair;
         $value = $large - $small;

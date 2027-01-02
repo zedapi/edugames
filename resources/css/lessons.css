@@ -2160,12 +2160,12 @@ button.ls-piece:hover {
     }
 
     .lesson-live .ls-slide {
-        --u: 0.48px;
+        --u: 0.53px;
         height: var(--lesson-low);
     }
 
     .lesson-live .ls-slide .ls-panel {
-        --u: 0.48px;
+        --u: 0.53px;
     }
 
     .lesson-live .ls-pic {
@@ -2267,7 +2267,7 @@ button.ls-piece:hover {
     }
 
     .lesson-live .ls-alt {
-        font-size: 16px;
+        font-size: 18px;
     }
 
     .lesson-live .ls-tag {

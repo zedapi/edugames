@@ -407,7 +407,12 @@ export function startSurface(surface, { brush, changed, card }) {
             return;
         }
 
-        if (isPalm(event) && hand.style.colour) {
+        if (isPalm(event) && hand.style.kind !== 'laser') {
+            if (!hand.style.colour) {
+                takeBack(sheet);
+                drawDone();
+            }
+
             drop(event.pointerId);
 
             return;

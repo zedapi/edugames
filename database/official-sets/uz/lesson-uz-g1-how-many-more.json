@@ -71,21 +71,21 @@
       "correct_option": 1
     },
     {
-      "prompt": "1 soni 8 dan nechta kam?",
+      "prompt": "2 soni 8 dan nechta kam?",
       "options": [
-        "7",
-        "9",
         "6",
-        "8"
+        "5",
+        "2",
+        "10"
       ],
       "correct_option": 0
     },
     {
       "prompt": "1 soni 9 dan nechta kam?",
       "options": [
-        "1",
-        "9",
         "10",
+        "9",
+        "1",
         "8"
       ],
       "correct_option": 3
@@ -95,16 +95,16 @@
       "options": [
         "7",
         "6",
-        "11",
-        "2"
+        "8",
+        "11"
       ],
       "correct_option": 0
     },
     {
       "prompt": "8 soni 7 dan nechta ko'p?",
       "options": [
-        "15",
         "2",
+        "15",
         "1",
         "3"
       ],
@@ -113,19 +113,19 @@
     {
       "prompt": "4 soni 6 dan nechta kam?",
       "options": [
-        "3",
+        "10",
         "2",
-        "1",
-        "10"
+        "4",
+        "3"
       ],
       "correct_option": 1
     },
     {
       "prompt": "8 soni 9 dan nechta kam?",
       "options": [
+        "3",
         "17",
         "8",
-        "3",
         "1"
       ],
       "correct_option": 3
@@ -133,9 +133,9 @@
     {
       "prompt": "2 soni 10 dan nechta kam?",
       "options": [
-        "2",
-        "10",
         "12",
+        "9",
+        "7",
         "8"
       ],
       "correct_option": 3
@@ -143,9 +143,9 @@
     {
       "prompt": "7 soni 2 dan nechta ko'p?",
       "options": [
-        "9",
-        "7",
+        "6",
         "2",
+        "9",
         "5"
       ],
       "correct_option": 3
@@ -153,19 +153,19 @@
     {
       "prompt": "1 soni 5 dan nechta kam?",
       "options": [
+        "3",
         "6",
-        "5",
         "4",
-        "3"
+        "5"
       ],
       "correct_option": 2
     },
     {
       "prompt": "3 soni 7 dan nechta kam?",
       "options": [
-        "3",
         "10",
         "5",
+        "6",
         "4"
       ],
       "correct_option": 3
@@ -173,9 +173,9 @@
     {
       "prompt": "6 soni 1 dan nechta ko'p?",
       "options": [
-        "6",
-        "5",
         "4",
+        "5",
+        "1",
         "7"
       ],
       "correct_option": 1
@@ -183,10 +183,10 @@
     {
       "prompt": "6 soni 8 dan nechta kam?",
       "options": [
-        "1",
+        "4",
         "2",
-        "14",
-        "3"
+        "1",
+        "14"
       ],
       "correct_option": 1
     },
@@ -194,9 +194,9 @@
       "prompt": "8 soni 3 dan nechta ko'p?",
       "options": [
         "4",
-        "11",
+        "6",
         "5",
-        "7"
+        "11"
       ],
       "correct_option": 2
     },
@@ -204,9 +204,9 @@
       "prompt": "5 soni 10 dan nechta kam?",
       "options": [
         "5",
+        "7",
         "15",
-        "4",
-        "7"
+        "6"
       ],
       "correct_option": 0
     }

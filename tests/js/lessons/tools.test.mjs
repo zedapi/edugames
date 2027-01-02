@@ -654,6 +654,22 @@ describe('fractions', () => {
         }
     });
 
+    it('cuts a circle into pieces that meet and never turns one', () => {
+        for (const scene of parts.filter(({ shape }) => shape === 'circle')) {
+            for (const narrow of [false, true]) {
+                scene.rows.forEach(({ n }, row) => {
+                    const pieces = shown(scene, last(scene), `piece-${row}-`, narrow);
+                    assert.equal(pieces.length, n, JSON.stringify(scene));
+                    pieces.forEach((piece, index) => {
+                        const next = pieces[(index + 1) % n];
+                        assert.equal(piece.turn, undefined, `${JSON.stringify(scene)}: a piece is turned`);
+                        assert.ok(Math.abs(((next.begin - piece.till) / (Math.PI * 2)) % 1) < 1e-9, `${JSON.stringify(scene)}: two pieces do not meet`);
+                    });
+                });
+            }
+        }
+    });
+
     it('is one pressed part on a phone', () => {
         const scene = strip({ n: 12, k: 5 }, 'shade');
         assert.equal(TOOLS.parts.view(scene, TOOLS.parts.start(scene), true).parts.filter(({ press }) => press).length, 1);

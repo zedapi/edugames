@@ -352,6 +352,46 @@ test('the bars stay while the tray is open', async ({ page }) => {
     await expect(page.locator('[data-lesson-deck]')).toHaveClass(/is-idle/);
 });
 
+test('a palm that spreads while it rubs gives back what it took', async ({ page }) => {
+    await open(page);
+    await looseCapture(page);
+    await press(page, 'p');
+    await pointer(page, 'pointerdown', [0.2, 0.3]);
+    await pointer(page, 'pointermove', [0.6, 0.3]);
+    await pointer(page, 'pointerup', [0.6, 0.3]);
+    const drawn = await ink(page);
+    await tool(page, 'rub').click();
+    const rub = async (first, then) => {
+        await pointer(page, 'pointerdown', [0.3, 0.3], { width: first, height: first });
+        await pointer(page, 'pointermove', [0.4, 0.3], { width: then, height: then });
+        await pointer(page, 'pointerup', [0.4, 0.3], { width: then, height: then });
+        await settle(page);
+
+        return ink(page);
+    };
+
+    expect(await rub(90, 90)).toBe(drawn);
+    expect(await rub(10, 90)).toBe(drawn);
+    await press(page, 'z');
+    expect(await ink(page)).toBe(0);
+    await press(page, 'Shift+Z');
+    expect(await ink(page)).toBe(drawn);
+    expect(await rub(10, 10)).toBeLessThan(drawn);
+});
+
+test('the slide stays where it is when the pen opens on a phone', async ({ page }) => {
+    await open(page, { size: [390, 844] });
+    const top = () => page.locator('.ls-on .ls-slide').evaluate((slide) => Math.round(slide.getBoundingClientRect().top));
+    const before = await top();
+    await page.locator('[data-pen]:visible').first().click();
+    await expect(page.locator('[data-lesson-deck]')).toHaveClass(/is-pen/);
+    expect(await top()).toBe(before);
+    await expect(page.locator('.lesson-top')).toBeHidden();
+    await press(page, 'p');
+    await expect(page.locator('[data-lesson-deck]')).not.toHaveClass(/is-pen/);
+    expect(await top()).toBe(before);
+});
+
 test('a cancelled touch, a palm and a finger after a pen', async ({ page }) => {
     await open(page);
     await looseCapture(page);
@@ -441,7 +481,7 @@ test.describe('with a finger', () => {
             await tool(page, 'done').tap();
             await settle(page);
             const after = await part(page, 'surface').boundingBox();
-            expect([after.width, after.height]).toEqual([shape.width, shape.height]);
+            expect([after.x, after.y, after.width]).toEqual([shape.x, shape.y, shape.width]);
             expect(await ink(page)).toBe(drawn);
             await swipe(page, [300, 300], -200);
             expect(await at(page)).toBe('2 / 16');

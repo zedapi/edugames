@@ -48,6 +48,13 @@ final class LessonMeasures
         $least = min(array_intersect_key($scales[0], array_flip($units)));
         $scale = array_map(fn (int $size): int => intdiv($size, $least), $scales[0]);
         $parts = (array) preg_split('/([=<>])/', $calculation, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        for ($i = 2; $i < count($parts) - 1; $i += 2) {
+            if (count($units) > 1 && self::units((string) $parts[$i]) === []) {
+                throw new InvalidArgumentException('a number without a unit stands between two units');
+            }
+        }
+
         $plain = [];
 
         for ($i = 1; $i < count($parts); $i += 2) {

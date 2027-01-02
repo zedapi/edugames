@@ -337,19 +337,19 @@ function slice({ w, h, tone }) {
         + box(-w / 2 + 10, -h / 2 + 10, w - 20, 8, { rx: 4, fill: light });
 }
 
-function sectorPath({ w, turn, till }, inset = 0) {
+function sectorPath({ w, begin, till }, inset = 0) {
     const r = w / 2 - inset;
-    const middle = (turn + till) / 2;
-    const shift = inset / Math.sin((till - turn) / 2);
+    const middle = (begin + till) / 2;
+    const shift = inset / Math.sin((till - begin) / 2);
     const [cx, cy] = [Math.cos(middle) * shift, Math.sin(middle) * shift];
     const lean = Math.asin(inset / r);
     const at = (angle) => `${num(Math.cos(angle) * r)} ${num(Math.sin(angle) * r)}`;
 
-    return `M${num(cx)} ${num(cy)}L${at(turn + lean)}A${num(r)} ${num(r)} 0 ${till - turn - lean * 2 > Math.PI ? 1 : 0} 1 ${at(till - lean)}z`;
+    return `M${num(cx)} ${num(cy)}L${at(begin + lean)}A${num(r)} ${num(r)} 0 ${till - begin - lean * 2 > Math.PI ? 1 : 0} 1 ${at(till - lean)}z`;
 }
 
 function sector(part) {
-    const { w, turn, till, tone } = part;
+    const { w, begin, till, tone } = part;
 
     if (plain[tone]) {
         return tag('path', { d: sectorPath(part, 4), 'stroke-linejoin': 'round', ...plain[tone] });
@@ -357,11 +357,11 @@ function sector(part) {
 
     const { main, light, dark } = TONES[tone];
     const r = w / 2 - 15;
-    const edge = Math.min(0.16, (till - turn) / 5);
+    const edge = Math.min(0.16, (till - begin) / 5);
     const at = (angle) => `${num(Math.cos(angle) * r)} ${num(Math.sin(angle) * r)}`;
 
     return tag('path', { d: sectorPath(part, 4), fill: main, stroke: dark, 'stroke-width': 5, 'stroke-linejoin': 'round' })
-        + tag('path', { d: `M${at(turn + edge)}A${num(r)} ${num(r)} 0 ${till - turn - edge * 2 > Math.PI ? 1 : 0} 1 ${at(till - edge)}`, fill: 'none', stroke: light, 'stroke-width': 7, 'stroke-linecap': 'round' });
+        + tag('path', { d: `M${at(begin + edge)}A${num(r)} ${num(r)} 0 ${till - begin - edge * 2 > Math.PI ? 1 : 0} 1 ${at(till - edge)}`, fill: 'none', stroke: light, 'stroke-width': 7, 'stroke-linecap': 'round' });
 }
 
 function board({ w, h, u, bold }) {

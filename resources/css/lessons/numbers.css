@@ -93,7 +93,7 @@
 
 @media screen and (min-width: 641px) and (max-height: 480px) {
     .lesson-live .ls-slide {
-        --frac-least: 16px;
+        --frac-least: 18px;
     }
 
     .lesson-live .ls-card > .ls-strip:has(.ls-calc) {

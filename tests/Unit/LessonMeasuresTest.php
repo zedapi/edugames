@@ -33,6 +33,8 @@ it('judges a calculation with units', function (string $calculation, bool $holds
     ['7 − 2 = 5 cm', true],
     ['5 cm = 7 − 2', true],
     ['7 − 2 = 5 cm = 50 mm', true],
+    ['1 m = 100 cm = 1000 mm', true],
+    ['1 m = 1 cm', false],
     ['3 · 2 kg 500 g = 7 kg 500 g', true],
     ['12 kg : 4 = 3 kg', true],
     ['6 m : 2 m = 3', true],
@@ -52,6 +54,8 @@ it('refuses units that do not fit', function (string $calculation): void {
     'units that rise' => ['43 g 7 kg = 7043 g'],
     'one unit twice' => ['2 kg 3 kg = 5 kg'],
     'a unit without a number' => ['kg = 1000 g'],
+    'a bare number between two units' => ['1 m = 1 = 1 cm'],
+    'bare numbers between two units' => ['1 m = 1 = 1 = 1 cm'],
     'an unknown unit' => ['5 kg = 5 litr'],
 ]);
 
