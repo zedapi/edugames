@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g4-rounding",
+  "game_key": "tug_of_war",
+  "title": "4-sinf matematika: yaxlitlash, 20 ta savol",
+  "description": "Sonlarni o'nliklargacha va yuzliklargacha yaxlitlashga oid 20 ta savol. 4-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    4
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "347 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "300",
+        "400",
+        "500",
+        "350"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "761 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "900",
+        "1000",
+        "700",
+        "800"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "950 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "900",
+        "950",
+        "1100",
+        "1000"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "43 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "30",
+        "60",
+        "40",
+        "50"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "895 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "900",
+        "800",
+        "1100",
+        "1000"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "97 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "90",
+        "110",
+        "100",
+        "120"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "582 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "580",
+        "600",
+        "800",
+        "500"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "849 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "900",
+        "800",
+        "1000",
+        "700"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "129 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "200",
+        "100",
+        "300",
+        "130"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "450 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "400",
+        "500",
+        "450",
+        "600"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "238 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "300",
+        "100",
+        "200",
+        "400"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "564 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "560",
+        "600",
+        "570",
+        "550"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "372 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "400",
+        "380",
+        "390",
+        "370"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "614 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "600",
+        "500",
+        "800",
+        "700"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "205 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "230",
+        "200",
+        "210",
+        "220"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "125 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "140",
+        "130",
+        "120",
+        "100"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "86 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "90",
+        "80",
+        "110",
+        "100"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "506 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "700",
+        "510",
+        "600",
+        "500"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "651 sonini o'nliklargacha yaxlitlang.",
+      "options": [
+        "670",
+        "660",
+        "650",
+        "640"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "373 sonini yuzliklargacha yaxlitlang.",
+      "options": [
+        "300",
+        "600",
+        "370",
+        "400"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

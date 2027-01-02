@@ -40,7 +40,7 @@ function readSets(locale, base) {
         .filter((name) => name.endsWith('.json'))
         .sort()
         .map((name) => JSON.parse(readFileSync(path.join(directory, name), 'utf8')))
-        .filter((set) => GAMES.includes(set.game_key) && LEVELS.includes(set.level) && !UNSOLVABLE_IN_TIME.includes(set.source));
+        .filter((set) => GAMES.includes(set.game_key) && LEVELS.includes(set.level) && !UNSOLVABLE_IN_TIME.includes(set.source) && !set.source.startsWith('lesson-'));
 }
 
 function official(locale, base) {

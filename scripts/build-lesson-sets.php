@@ -7,6 +7,7 @@ use Random\Engine\Mt19937;
 use Random\Randomizer;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/lesson-sets-wave-two.php';
 
 const LESSON_SET_SEED = 20261228;
 
@@ -153,7 +154,7 @@ function lessonSetArrange(Randomizer $random, array $questions): array
 
     return array_map(function (array $question, int $place) use ($random): array {
         [$prompt, $right, $near] = $question;
-        $near = array_values(array_unique(array_filter($near, fn (?int $value): bool => $value !== null && $value > 0 && $value !== $right)));
+        $near = array_values(array_unique(array_filter($near, fn (int|string|null $value): bool => $value !== null && $value !== '' && (is_string($value) || $value > 0) && $value !== $right)));
 
         if (count($near) < 3) {
             failLessonSets("Too few wrong answers: {$prompt}");
@@ -170,12 +171,17 @@ $root = dirname(__DIR__);
 $check = in_array('--check', $argv, true);
 $stale = [];
 
-foreach (LESSON_SETS as $source => $set) {
-    $random = new Randomizer(new Mt19937(LESSON_SET_SEED + $set['grade']));
-    $questions = match ($set['grade']) {
-        1 => lessonSetFirstGrade(),
-        2 => lessonSetSecondGrade(),
-        4 => lessonSetFourthGrade($random),
+$second = lessonSetsWaveTwo();
+$sets = LESSON_SETS + $second;
+
+foreach ($sets as $source => $set) {
+    $later = array_search($source, array_keys($second), true);
+    $random = new Randomizer(new Mt19937($later === false ? LESSON_SET_SEED + $set['grade'] : LESSON_SET_WAVE_TWO_SEED + $later));
+    $questions = match ($source) {
+        'lesson-uz-g1-add-cross-ten' => lessonSetFirstGrade(),
+        'lesson-uz-g2-multiply-first' => lessonSetSecondGrade(),
+        'lesson-uz-g4-order-of-operations' => lessonSetFourthGrade($random),
+        default => $set['questions'](),
     };
 
     if (count($questions) !== $set['count']) {
@@ -207,4 +213,4 @@ if ($stale !== []) {
     failLessonSets('Out of date: '.implode(', ', $stale));
 }
 
-echo ($check ? 'Checked ' : 'Wrote ').count(LESSON_SETS).' lesson sets.'.PHP_EOL;
+echo ($check ? 'Checked ' : 'Wrote ').count($sets).' lesson sets.'.PHP_EOL;

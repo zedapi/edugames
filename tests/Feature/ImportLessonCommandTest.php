@@ -9,6 +9,7 @@ use App\Models\EducationSubject;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Services\Lessons\LessonImporter;
+use App\Services\Lessons\LessonScenes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -218,7 +219,7 @@ it('refuses a broken lesson and writes nothing', function (Closure $break, strin
         unset($l['slides'][2]['alt']);
     }, 'slides.2: scene and alt must stand together'],
     'correct is false' => [fn (array &$l) => $l['slides'][5]['options'][1]['correct'] = false, 'slides.5.options.1.correct: must be true'],
-    'part without corner' => [fn (array &$l) => $l['slides'][4]['steps'][0]['part'] = 1, 'slides.4.steps.0.part: part exists only beside a corner scene'],
+    'part of a step' => [fn (array &$l) => $l['slides'][4]['steps'][0]['part'] = 1, 'slides.4.steps.0.part: is unknown'],
     'art as a list' => [fn (array &$l) => $l['art'] = [], 'art: must be an object'],
     'art key form' => [fn (array &$l) => $l['art']['Rasm'] = $l['art']['sinov-bir'], 'art.Rasm: is not a usable picture key'],
     'too many pictures' => [function (array &$l): void {
@@ -282,9 +283,9 @@ it('refuses a broken lesson and writes nothing', function (Closure $break, strin
         $l['slides'][5]['options'] = [['text' => '2 + 2', 'correct' => true, 'why' => 'A'], ['text' => '3', 'why' => 'B']];
     }, "slides.5.options.0: '2 + 2' in place of ? is not true, but marked correct"],
 
-    'corner' => [fn (array &$l) => $l['slides'][4]['scene'] = ['type' => 'corner', 'all' => 14, 'by' => 4], 'slides.4.scene.type: corner is not supported yet'],
-    'pile outside think' => [fn (array &$l) => $l['slides'][2]['scene'] = ['type' => 'pile', 'total' => 14, 'item' => 'apple'], 'slides.2.scene.type: must be one of groups, jumps on this slide'],
-    'groups on think' => [fn (array &$l) => $l['slides'][1]['scene'] = $l['slides'][2]['scene'], 'slides.1.scene.type: must be one of pile on this slide'],
+    'corner' => [fn (array &$l) => $l['slides'][4]['scene'] = ['type' => 'corner', 'all' => 14, 'by' => 4], 'slides.4.scene.type: must be one of groups, jumps, '.implode(', ', LessonScenes::LIVE).' on this slide'],
+    'pile outside think' => [fn (array &$l) => $l['slides'][2]['scene'] = ['type' => 'pile', 'total' => 14, 'item' => 'apple'], 'slides.2.scene.type: must be one of groups, jumps, '.implode(', ', LessonScenes::LIVE).' on this slide'],
+    'groups on think' => [fn (array &$l) => $l['slides'][1]['scene'] = $l['slides'][2]['scene'], 'slides.1.scene.type: must be one of pile, '.implode(', ', LessonScenes::LIVE).' on this slide'],
     'pile total' => [fn (array &$l) => $l['slides'][1]['scene']['total'] = 37, 'slides.1.scene.total: must be a whole number from 2 to 36'],
     'unknown item' => [fn (array &$l) => $l['slides'][1]['scene']['item'] = 'pear', 'slides.1.scene.item: must be "apple" or "flower"'],
     'unknown item in groups' => [fn (array &$l) => $l['slides'][2]['scene']['item'] = 'pear', 'slides.2.scene.item: must be "apple" or "flower"'],
@@ -328,7 +329,7 @@ it('refuses a broken lesson and writes nothing', function (Closure $break, strin
     'invisible character' => [fn (array &$l) => $l['slides'][3]['notes'] = "Bir\u{200B}ikki", 'slides.3.notes: has a line break or an invisible character'],
     'hyphen for minus' => [fn (array &$l) => $l['slides'][3]['notes'] = '9 - 4', 'slides.3.notes: minus is written −'],
     'cross for multiplication' => [fn (array &$l) => $l['slides'][3]['notes'] = '9 × 4', 'slides.3.notes: multiplication is written · and division :'],
-    'fraction' => [fn (array &$l) => $l['slides'][3]['notes'] = '1/2 qism', 'slides.3.notes: fractions are not supported'],
+    'fraction' => [fn (array &$l) => $l['slides'][3]['notes'] = '1/2 qism', 'slides.3.notes: a fraction must stand between backticks'],
     'spaced thousands' => [fn (array &$l) => $l['slides'][3]['notes'] = '12 000 ta', 'slides.3.notes: thousands are written without a space'],
     'lone backtick' => [fn (array &$l) => $l['slides'][3]['notes'] = 'Bir ` ikki', 'slides.3.notes: a backtick has no pair'],
 
@@ -355,7 +356,7 @@ it('refuses words in a maths lesson and writes nothing', function (Closure $brea
     'mistake in words' => [fn (array &$l) => $l['slides'][7]['wrong'] = 'quti', 'slides.7.wrong: must hold one of =, < or >'],
     'answer longer than a calculation' => [fn (array &$l) => $l['slides'][8]['items'][0]['answer'] = str_repeat('a', 29), 'slides.8.items.0.answer: must be 3 to 28 characters, has 29'],
     'answer in words' => [fn (array &$l) => $l['slides'][8]['items'][1]['answer'] = 'quti', 'slides.8.items.1.answer: must hold one of =, < or >'],
-    'homework longer than a calculation' => [fn (array &$l) => $l['slides'][11]['homework'][0] = str_repeat('a', 21), 'slides.11.homework.0: must be 3 to 20 characters, has 21'],
+    'homework longer than a calculation' => [fn (array &$l) => $l['slides'][11]['homework'][0] = str_repeat('a', 29), 'slides.11.homework.0: must be 3 to 28 characters, has 29'],
     'sort in place of practice' => [fn (array &$l) => $l['slides'][8] = InventedLesson::languageLesson()['slides'][8], 'slides: at least one practice is needed'],
     'wrong sum in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = 5`'], ['text' => '`5 · 2 = 10`'], ['text' => '`10 − 1 = 9`']]], "slides.9.items.0.text: '2 + 2 = 5' is not true"],
     'open question in a sort' => [fn (array &$l) => $l['slides'][9] = [...InventedLesson::languageLesson()['slides'][9], 'items' => [['text' => '`2 + 2 = ?`'], ['text' => 'ikki'], ['text' => 'uch']]], "slides.9.items.0.text: '2 + 2 = ?' may not hold ? here"],

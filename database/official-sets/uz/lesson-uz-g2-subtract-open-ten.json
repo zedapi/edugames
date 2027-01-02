@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g2-subtract-open-ten",
+  "game_key": "tug_of_war",
+  "title": "2-sinf matematika: o'nlikni ochib ayirish, 20 ta savol",
+  "description": "Ikki xonali sonlarni o'nlikni ochib ayirishga oid 20 ta savol. 2-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "46 − 28 = ?",
+      "options": [
+        "18",
+        "22",
+        "8",
+        "28"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "37 − 19 = ?",
+      "options": [
+        "8",
+        "18",
+        "22",
+        "19"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "41 − 17 = ?",
+      "options": [
+        "24",
+        "14",
+        "36",
+        "23"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "60 − 42 = ?",
+      "options": [
+        "28",
+        "22",
+        "18",
+        "19"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "83 − 25 = ?",
+      "options": [
+        "58",
+        "57",
+        "48",
+        "62"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "73 − 35 = ?",
+      "options": [
+        "42",
+        "38",
+        "28",
+        "48"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "82 − 57 = ?",
+      "options": [
+        "26",
+        "25",
+        "24",
+        "35"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "70 − 23 = ?",
+      "options": [
+        "57",
+        "53",
+        "46",
+        "47"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "54 − 29 = ?",
+      "options": [
+        "26",
+        "35",
+        "25",
+        "15"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "62 − 38 = ?",
+      "options": [
+        "23",
+        "36",
+        "34",
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "94 − 46 = ?",
+      "options": [
+        "48",
+        "47",
+        "52",
+        "49"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "84 − 66 = ?",
+      "options": [
+        "19",
+        "22",
+        "18",
+        "17"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "91 − 36 = ?",
+      "options": [
+        "56",
+        "55",
+        "45",
+        "65"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "33 − 14 = ?",
+      "options": [
+        "20",
+        "9",
+        "21",
+        "19"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "75 − 48 = ?",
+      "options": [
+        "27",
+        "37",
+        "33",
+        "26"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "63 − 27 = ?",
+      "options": [
+        "37",
+        "36",
+        "46",
+        "44"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "95 − 58 = ?",
+      "options": [
+        "43",
+        "38",
+        "47",
+        "37"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "42 − 26 = ?",
+      "options": [
+        "24",
+        "17",
+        "16",
+        "15"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "51 − 18 = ?",
+      "options": [
+        "47",
+        "23",
+        "34",
+        "33"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "65 − 39 = ?",
+      "options": [
+        "34",
+        "36",
+        "26",
+        "27"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

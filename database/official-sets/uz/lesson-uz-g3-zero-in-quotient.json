@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g3-zero-in-quotient",
+  "game_key": "tug_of_war",
+  "title": "3-sinf matematika: bo'linmadagi nol, 20 ta savol",
+  "description": "Bo'linmasining o'rtasida nol bor bo'lish misollariga oid 20 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "816 : 8 = ?",
+      "options": [
+        "12",
+        "102",
+        "101",
+        "112"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "327 : 3 = ?",
+      "options": [
+        "110",
+        "108",
+        "19",
+        "109"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "906 : 3 = ?",
+      "options": [
+        "303",
+        "32",
+        "320",
+        "302"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "408 : 4 = ?",
+      "options": [
+        "120",
+        "102",
+        "12",
+        "101"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "540 : 5 = ?",
+      "options": [
+        "108",
+        "109",
+        "118",
+        "18"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "721 : 7 = ?",
+      "options": [
+        "104",
+        "102",
+        "103",
+        "13"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "820 : 4 = ?",
+      "options": [
+        "215",
+        "205",
+        "250",
+        "25"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "618 : 3 = ?",
+      "options": [
+        "206",
+        "205",
+        "26",
+        "260"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "428 : 4 = ?",
+      "options": [
+        "106",
+        "107",
+        "170",
+        "17"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "406 : 2 = ?",
+      "options": [
+        "213",
+        "203",
+        "202",
+        "23"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "608 : 2 = ?",
+      "options": [
+        "34",
+        "340",
+        "314",
+        "304"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "642 : 6 = ?",
+      "options": [
+        "108",
+        "117",
+        "107",
+        "17"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "810 : 2 = ?",
+      "options": [
+        "404",
+        "45",
+        "405",
+        "406"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "630 : 6 = ?",
+      "options": [
+        "15",
+        "104",
+        "105",
+        "150"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "603 : 3 = ?",
+      "options": [
+        "201",
+        "21",
+        "211",
+        "202"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "728 : 7 = ?",
+      "options": [
+        "104",
+        "103",
+        "14",
+        "140"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "212 : 2 = ?",
+      "options": [
+        "16",
+        "107",
+        "106",
+        "160"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "903 : 3 = ?",
+      "options": [
+        "300",
+        "31",
+        "311",
+        "301"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "312 : 3 = ?",
+      "options": [
+        "104",
+        "14",
+        "114",
+        "105"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "954 : 9 = ?",
+      "options": [
+        "16",
+        "107",
+        "116",
+        "106"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

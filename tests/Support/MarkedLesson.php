@@ -55,8 +55,8 @@ final class MarkedLesson
             self::slide('rule', 1, 'Yozuvi', 'board', ['math' => '53 : 6 = 8 (qold. 5)', 'lines' => ['Birinchi qoida.', 'Ikkinchi qoida.']]),
             self::slide('steps', 1, "Chiziqda ko'ramiz", 'stream', [
                 'steps' => [
-                    ['text' => 'To\'qqiztadan sakraymiz.'],
-                    ['text' => "Yo'lni sanaymiz.", 'math' => '9 · 4 = 36'],
+                    ['text' => 'To\'qqiztadan sakraymiz.', 'at' => 1],
+                    ['text' => "Yo'lni sanaymiz.", 'math' => '9 · 4 = 36', 'at' => 4],
                     ['text' => "Farqni ko'ramiz.", 'math' => '37 − 36 = 1'],
                 ],
                 'scene' => ['type' => 'jumps', 'to' => 37, 'step' => 9, 'max' => 39],

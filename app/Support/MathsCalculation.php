@@ -33,6 +33,10 @@ final class MathsCalculation
     public static function value(array|string $node): array
     {
         if (is_string($node)) {
+            if (str_contains($node, '/')) {
+                return self::fraction(...array_map(intval(...), explode('/', $node)));
+            }
+
             [$whole, $part] = array_pad(explode(',', $node), 2, '');
 
             return self::fraction((int) ($whole.$part), 10 ** strlen($part));
@@ -56,7 +60,7 @@ final class MathsCalculation
      */
     public static function tree(string $expression): array|string
     {
-        preg_match_all('/\d+(?:,\d+)?|\S/u', $expression, $found);
+        preg_match_all('/\d+(?:[\/,]\d+)?|\S/u', $expression, $found);
         $tokens = $found[0];
         $at = 0;
 
@@ -74,7 +78,7 @@ final class MathsCalculation
                     return $inner;
                 }
 
-                if (preg_match('/^\d+(,\d+)?$/', $token) !== 1) {
+                if (preg_match('/^\d+([\/,]\d+)?$/', $token) !== 1) {
                     throw new InvalidArgumentException("unexpected '{$token}'");
                 }
 

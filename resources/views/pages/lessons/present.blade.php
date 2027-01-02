@@ -4,6 +4,7 @@
     @php
         $words = [
             ...__('lessons.present.script'),
+            'scene' => __('lessons.present.scene'),
             'closed_slides' => __('lessons.present.script.closed_slides', ['count' => $left]),
         ];
         $sounds = [
@@ -29,6 +30,23 @@
                     />
                 @endif
             </div>
+            <div class="lesson-ink" data-part="ink" data-used="pen" hidden>
+                <div class="lesson-board" data-part="board" data-sheet="squared" hidden></div>
+                <div class="lesson-surface" data-part="surface"><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div>
+                <div class="lesson-grounds" role="group" aria-label="{{ __('lessons.present.ink.grounds') }}" data-part="grounds" hidden>
+                    @foreach (['squared', 'ruled', 'plain'] as $ground)
+                        <button type="button" aria-pressed="false" aria-label="{{ __("lessons.present.ink.ground.{$ground}") }}" title="{{ __("lessons.present.ink.ground.{$ground}") }}" data-ground="{{ $ground }}"></button>
+                    @endforeach
+                </div>
+                <div class="lesson-curtain" data-part="curtain" hidden>
+                    <div class="lesson-grip" data-grip>
+                        <p>
+                            <button type="button" aria-label="{{ __('lessons.present.ink.cover_more') }}" title="{{ __('lessons.present.ink.cover_more') }}" data-curtain="more"><x-menu.icon name="chevron-up" aria-hidden="true" /></button>
+                            <button type="button" aria-label="{{ __('lessons.present.ink.cover_less') }}" title="{{ __('lessons.present.ink.cover_less') }}" data-curtain="less"><x-menu.icon name="chevron-down" aria-hidden="true" /></button>
+                        </p>
+                    </div>
+                </div>
+            </div>
             <div class="lesson-over" role="dialog" aria-label="{{ __('lessons.present.grid') }}" data-part="over" hidden>
                 <div class="lesson-tiles" data-tiles></div>
                 <p class="lesson-prints">
@@ -46,16 +64,20 @@
                 <strong class="lesson-draft">{{ __('lessons.present.draft') }}</strong>
             @endif
             <span class="lesson-time" role="timer" aria-label="{{ __('lessons.present.time') }}" data-part="time" hidden>0:00</span>
+            <button type="button" class="lesson-button lesson-pen-top" aria-expanded="false" aria-controls="lesson-tray" aria-keyshortcuts="P" data-pen hidden><x-menu.icon name="pen" aria-hidden="true" /><span>{{ __('lessons.present.ink.open') }}</span></button>
             <button type="button" class="lesson-button lesson-sound" aria-pressed="true" data-part="sound" hidden><x-menu.icon name="volume-high" aria-hidden="true" /><x-menu.icon name="volume-off" aria-hidden="true" /><span>{{ __('lessons.present.sound') }}</span></button>
         </div>
 
         <div class="lesson-bar" data-part="bar" hidden>
             <button type="button" class="lesson-button" aria-label="{{ __('lessons.present.back') }}" data-part="back"><x-menu.icon name="chevron-left" aria-hidden="true" /></button>
             <span class="lesson-count" data-part="count"></span>
+            <button type="button" class="lesson-button lesson-pen" aria-expanded="false" aria-controls="lesson-tray" aria-keyshortcuts="P" data-pen hidden><x-menu.icon name="pen" aria-hidden="true" /><span>{{ __('lessons.present.ink.open') }}</span></button>
             <button type="button" class="lesson-button" data-part="grid"><x-menu.icon name="layout-grid" aria-hidden="true" /><span>{{ __('lessons.present.grid') }}</span></button>
             <button type="button" class="lesson-button lesson-full" aria-pressed="false" data-part="full"><x-menu.icon name="fullscreen-enter" aria-hidden="true" /><span>{{ __('lessons.present.full') }}</span></button>
             <button type="button" class="lesson-button lesson-next" data-part="forward">{{ __('lessons.present.script.forward') }}</button>
         </div>
+
+        <x-lessons.tray />
 
         <p class="lesson-said" aria-live="polite" data-part="said"></p>
         <template data-tick><x-lessons.mark /></template>
@@ -67,7 +89,7 @@
                 var asked = /^#s=(\d{1,3})$/.exec(location.hash);
                 var number = Math.min(frames.length, Math.max(1, asked ? Number(asked[1]) : 1));
                 var release = function () {
-                    if (!page.classList.contains('lesson-ready')) {
+                    if (!page.classList.contains('lesson-ready') && !page.classList.contains('lesson-starting')) {
                         page.classList.remove('lesson-live');
                     }
                 };

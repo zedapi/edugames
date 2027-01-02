@@ -12,7 +12,13 @@ export function startOverview(panel, { frames, words, current, choose, closed })
         picture.loading = 'lazy';
         picture.src = frame.querySelector('.ls-pic > img').src;
         number.textContent = index + 1;
-        title.textContent = frame.dataset.kind === 'lock' ? words.closed_slides : frame.dataset.title;
+
+        if (frame.dataset.kind === 'lock') {
+            title.textContent = words.closed_slides;
+        } else {
+            title.append(...[...frame.querySelector('.ls-strip, .ls-title').childNodes].map((node) => node.cloneNode(true)));
+        }
+
         button.append(picture, number, title);
         button.addEventListener('click', () => choose(index));
 

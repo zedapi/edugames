@@ -13,7 +13,7 @@ const num = (value) => Number(value.toFixed(2));
 const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const attributes = (map) => Object.entries(map).filter(([, value]) => value !== undefined).map(([key, value]) => ` ${key}="${typeof value === 'number' ? num(value) : escape(value)}"`).join('');
 const tag = (name, map) => `<${name}${attributes(map)}/>`;
-const text = (value, x, y, { role, fill = COLORS.text, weight = 600 } = {}) => `<text${attributes({ 'data-role': role, x, y, 'text-anchor': 'middle', 'font-size': SIZE, 'font-weight': weight, fill })}>${escape(value)}</text>`;
+const text = (value, x, y, { role, reach, fill = COLORS.text, weight = 600 } = {}) => `<text${attributes({ class: reach === undefined ? undefined : 'ls-hop', 'data-role': role, 'data-reach': reach, x, y, 'text-anchor': 'middle', 'font-size': SIZE, 'font-weight': weight, fill })}>${escape(value)}</text>`;
 
 export const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + (/\s/.test(char) ? 0.27 : /[0-9+]/.test(char) ? 0.63 : 0.48), 0) * SIZE;
 
@@ -144,6 +144,7 @@ function jumps({ to, step, max }) {
         'data-role': role,
         'data-from': from,
         'data-to': till,
+        pathLength: 1,
         d: `M${num(at(from))} ${line}A${num((at(till) - at(from)) / 2)} ${height} 0 0 1 ${num(at(till))} ${line}`,
         fill: 'none',
         stroke: colour,
@@ -155,28 +156,24 @@ function jumps({ to, step, max }) {
     for (let value = 0; value <= max; value += 1) {
         const long = value % step === 0;
         const half = long ? 26 : 14;
-        const last = rest > 0 && value === to;
-        out += tag('line', { 'data-role': 'tick', 'data-value': value, x1: at(value), y1: line - (last ? 26 : half), x2: at(value), y2: line + (last ? (low ? 112 : 26) : half), stroke: last ? COLORS.rest : COLORS.axis, 'stroke-width': long || last ? 6 : 4 });
+        out += tag('line', { 'data-role': 'tick', 'data-value': value, x1: at(value), y1: line - half, x2: at(value), y2: line + half, stroke: COLORS.axis, 'stroke-width': long ? 6 : 4 });
 
         if (long) {
-            out += text(value, at(value), line + 96, { role: 'axis-label' });
+            out += text(value, at(value), line + 96, { role: 'axis-label', reach: value > 0 && value <= reached ? value / step : undefined });
         }
     }
 
     const span = Math.min(120, (step * unit) / 2);
 
     for (let from = 0; from < reached; from += step) {
-        out += arc(from, from + step, span, COLORS.main, 'arc')
-            + text(`+${step}`, at(from + step / 2), line - span - 26, { role: 'arc-label', fill: COLORS.main, weight: 700 });
+        out += `<g class="ls-hop" data-jump="${from / step + 1}">${arc(from, from + step, span, COLORS.main, 'arc')}${text(`+${step}`, at(from + step / 2), line - span - 26, { role: 'arc-label', fill: COLORS.main, weight: 700 })}</g>`;
     }
 
     if (rest > 0) {
         const small = Math.min(60, span / 2);
         const clear = reached > 0 ? at(reached - step / 2) + (widthOf(`+${step}`) + widthOf(`+${rest}`)) / 2 + 8 : 0;
         const aside = Math.max(at(reached + rest / 2), span - small < SIZE ? clear : 0);
-        out += arc(reached, to, small, COLORS.rest, 'rest-arc')
-            + text(`+${rest}`, aside, line - small - 26, { role: 'rest-label', fill: COLORS.rest, weight: 700 })
-            + text(to, at(to), line + (low ? 172 : 96), { role: 'to-label', fill: COLORS.rest, weight: 700 });
+        out += `<g class="ls-hop" data-jump="${reached / step + 1}">${tag('line', { 'data-role': 'to-tick', x1: at(to), y1: line - 26, x2: at(to), y2: line + (low ? 112 : 26), stroke: COLORS.rest, 'stroke-width': 6 })}${arc(reached, to, small, COLORS.rest, 'rest-arc')}${text(`+${rest}`, aside, line - small - 26, { role: 'rest-label', fill: COLORS.rest, weight: 700 })}${text(to, at(to), line + (low ? 172 : 96), { role: 'to-label', fill: COLORS.rest, weight: 700 })}</g>`;
     }
 
     return out;

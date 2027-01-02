@@ -226,7 +226,7 @@ function mathsCalculations(array $lesson): array
 function mathsExpressions(string $text): array
 {
     $text = strtr($text, ['×' => '·', '÷' => ':', '-' => '−']);
-    preg_match_all('/\(*\d+(?:,\d+)?\)*(?:\s*[+−·:]\s*\(*\d+(?:,\d+)?\)*)+/u', $text, $found);
+    preg_match_all('/\(*\d+(?:[\/,]\d+)?\)*(?:\s*[+−·:]\s*\(*\d+(?:[\/,]\d+)?\)*)+/u', $text, $found);
 
     return array_map(fn (string $expression): string => preg_replace('/\s+/u', '', $expression), $found[0]);
 }

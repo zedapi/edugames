@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g3-kilogram-gram",
+  "game_key": "tug_of_war",
+  "title": "3-sinf matematika: kilogramm va gramm, 20 ta savol",
+  "description": "Kilogramm va grammni grammga aylantirishga oid 20 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "1 kg 9 g necha gramm?",
+      "options": [
+        "10009",
+        "19",
+        "1009",
+        "2009"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 kg 250 g necha gramm?",
+      "options": [
+        "750",
+        "5025",
+        "5250",
+        "50250"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 kg 600 g necha gramm?",
+      "options": [
+        "5600",
+        "4060",
+        "4600",
+        "1000"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 kg 80 g necha gramm?",
+      "options": [
+        "70080",
+        "7800",
+        "780",
+        "7080"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3 kg 300 g necha gramm?",
+      "options": [
+        "600",
+        "4300",
+        "3030",
+        "3300"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 kg 350 g necha gramm?",
+      "options": [
+        "2035",
+        "20350",
+        "2350",
+        "550"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "6 kg 3 g necha gramm?",
+      "options": [
+        "6003",
+        "603",
+        "6030",
+        "63"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "2 kg 60 g necha gramm?",
+      "options": [
+        "3060",
+        "2060",
+        "2600",
+        "260"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "4 kg 25 g necha gramm?",
+      "options": [
+        "425",
+        "4025",
+        "5025",
+        "40025"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 kg 90 g necha gramm?",
+      "options": [
+        "9090",
+        "10090",
+        "9900",
+        "990"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "1 kg 50 g necha gramm?",
+      "options": [
+        "150",
+        "2050",
+        "1050",
+        "10050"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 kg 7 g necha gramm?",
+      "options": [
+        "2007",
+        "20007",
+        "27",
+        "207"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 kg 30 g necha gramm?",
+      "options": [
+        "8030",
+        "80030",
+        "830",
+        "8300"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 kg 40 g necha gramm?",
+      "options": [
+        "540",
+        "5040",
+        "6040",
+        "5400"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 kg 4 g necha gramm?",
+      "options": [
+        "10004",
+        "90004",
+        "94",
+        "9004"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 kg 70 g necha gramm?",
+      "options": [
+        "5070",
+        "5700",
+        "570",
+        "50070"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "3 kg 5 g necha gramm?",
+      "options": [
+        "35",
+        "3005",
+        "305",
+        "30005"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 kg 45 g necha gramm?",
+      "options": [
+        "7045",
+        "6450",
+        "645",
+        "6045"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 kg 15 g necha gramm?",
+      "options": [
+        "8150",
+        "8015",
+        "80015",
+        "815"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "7 kg 125 g necha gramm?",
+      "options": [
+        "825",
+        "70125",
+        "8125",
+        "7125"
+      ],
+      "correct_option": 3
+    }
+  ]
+}

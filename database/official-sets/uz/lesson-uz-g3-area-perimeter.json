@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g3-area-perimeter",
+  "game_key": "tug_of_war",
+  "title": "3-sinf matematika: yuz va perimetr, 20 ta savol",
+  "description": "To'g'ri to'rtburchakning yuzi va perimetrini ajratishga oid 20 ta savol. 3-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    3
+  ],
+  "level": "medium",
+  "questions": [
+    {
+      "prompt": "Bo'yi 9 m, eni 6 m. Yuzi necha m²?",
+      "options": [
+        "30",
+        "63",
+        "15",
+        "54"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bo'yi 10 m, eni 3 m. Yuzi necha m²?",
+      "options": [
+        "30",
+        "27",
+        "26",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bo'yi 7 m, eni 6 m. Perimetri necha m?",
+      "options": [
+        "42",
+        "26",
+        "20",
+        "28"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bo'yi 9 m, eni 5 m. Perimetri necha m?",
+      "options": [
+        "23",
+        "28",
+        "45",
+        "30"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bo'yi 8 m, eni 7 m. Perimetri necha m?",
+      "options": [
+        "56",
+        "32",
+        "30",
+        "23"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'yi 6 m, eni 5 m. Yuzi necha m²?",
+      "options": [
+        "22",
+        "30",
+        "11",
+        "36"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bo'yi 5 m, eni 2 m. Yuzi necha m²?",
+      "options": [
+        "10",
+        "14",
+        "8",
+        "7"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bo'yi 11 m, eni 6 m. Perimetri necha m?",
+      "options": [
+        "36",
+        "17",
+        "66",
+        "34"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bo'yi 8 m, eni 6 m. Yuzi necha m²?",
+      "options": [
+        "28",
+        "42",
+        "48",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'yi 7 m, eni 2 m. Perimetri necha m?",
+      "options": [
+        "20",
+        "14",
+        "9",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bo'yi 9 m, eni 7 m. Perimetri necha m?",
+      "options": [
+        "25",
+        "34",
+        "32",
+        "63"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'yi 5 m, eni 4 m. Perimetri necha m?",
+      "options": [
+        "14",
+        "18",
+        "9",
+        "20"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bo'yi 8 m, eni 3 m. Perimetri necha m?",
+      "options": [
+        "24",
+        "22",
+        "19",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "Bo'yi 7 m, eni 5 m. Yuzi necha m²?",
+      "options": [
+        "30",
+        "24",
+        "12",
+        "35"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bo'yi 9 m, eni 4 m. Yuzi necha m²?",
+      "options": [
+        "13",
+        "45",
+        "36",
+        "26"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'yi 7 m, eni 3 m. Yuzi necha m²?",
+      "options": [
+        "21",
+        "20",
+        "18",
+        "28"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bo'yi 12 m, eni 3 m. Perimetri necha m?",
+      "options": [
+        "30",
+        "36",
+        "32",
+        "15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "Bo'yi 10 m, eni 7 m. Yuzi necha m²?",
+      "options": [
+        "80",
+        "17",
+        "34",
+        "70"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "Bo'yi 8 m, eni 2 m. Yuzi necha m²?",
+      "options": [
+        "14",
+        "20",
+        "16",
+        "24"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "Bo'yi 10 m, eni 4 m. Perimetri necha m?",
+      "options": [
+        "28",
+        "24",
+        "40",
+        "30"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

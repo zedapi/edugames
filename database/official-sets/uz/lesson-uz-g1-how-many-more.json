@@ -1,0 +1,214 @@
+{
+  "source": "lesson-uz-g1-how-many-more",
+  "game_key": "tug_of_war",
+  "title": "1-sinf matematika: nechta ko'p, nechta kam, 20 ta savol",
+  "description": "Ikki sonni taqqoslab, nechta ko'p yoki kam ekanini topishga oid 20 ta savol. 1-sinf uchun, ikki jamoa bitta ekranda o'ynaydi.",
+  "language": "uz",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "9 soni 7 dan nechta ko'p?",
+      "options": [
+        "7",
+        "16",
+        "2",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "10 soni 6 dan nechta ko'p?",
+      "options": [
+        "4",
+        "16",
+        "5",
+        "3"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "10 soni 4 dan nechta ko'p?",
+      "options": [
+        "4",
+        "8",
+        "6",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 soni 2 dan nechta ko'p?",
+      "options": [
+        "3",
+        "4",
+        "7",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "10 soni 1 dan nechta ko'p?",
+      "options": [
+        "10",
+        "9",
+        "11",
+        "8"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 soni 7 dan nechta kam?",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "13"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "1 soni 8 dan nechta kam?",
+      "options": [
+        "7",
+        "9",
+        "6",
+        "8"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "1 soni 9 dan nechta kam?",
+      "options": [
+        "1",
+        "9",
+        "10",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 soni 2 dan nechta ko'p?",
+      "options": [
+        "7",
+        "6",
+        "11",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 soni 7 dan nechta ko'p?",
+      "options": [
+        "15",
+        "2",
+        "1",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 soni 6 dan nechta kam?",
+      "options": [
+        "3",
+        "2",
+        "1",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 soni 9 dan nechta kam?",
+      "options": [
+        "17",
+        "8",
+        "3",
+        "1"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 soni 10 dan nechta kam?",
+      "options": [
+        "2",
+        "10",
+        "12",
+        "8"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 soni 2 dan nechta ko'p?",
+      "options": [
+        "9",
+        "7",
+        "2",
+        "5"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "1 soni 5 dan nechta kam?",
+      "options": [
+        "6",
+        "5",
+        "4",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "3 soni 7 dan nechta kam?",
+      "options": [
+        "3",
+        "10",
+        "5",
+        "4"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 soni 1 dan nechta ko'p?",
+      "options": [
+        "6",
+        "5",
+        "4",
+        "7"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 soni 8 dan nechta kam?",
+      "options": [
+        "1",
+        "2",
+        "14",
+        "3"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 soni 3 dan nechta ko'p?",
+      "options": [
+        "4",
+        "11",
+        "5",
+        "7"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 soni 10 dan nechta kam?",
+      "options": [
+        "5",
+        "15",
+        "4",
+        "7"
+      ],
+      "correct_option": 0
+    }
+  ]
+}
