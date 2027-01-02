@@ -29,7 +29,7 @@
     $quickLanguageCodes = \App\Support\ContentLanguages::quickCodes();
 @endphp
 
-<form id="jeopardyBuilderForm" method="POST" action="{{ $formAction }}" novalidate enctype="multipart/form-data" class="space-y-6" data-consent-yield>
+<form id="jeopardyBuilderForm" method="POST" action="{{ $formAction }}" novalidate enctype="multipart/form-data" class="space-y-6"@isset($editing) autocomplete="off"@endisset data-consent-yield>
     @csrf
     @if ($httpMethod)
         @method($httpMethod)
@@ -40,7 +40,7 @@
     <input type="hidden" id="jeopardyExistingCoverInput" name="existing_cover_media_uuid" value="{{ $existingCoverMediaId }}">
     <input type="hidden" id="jeopardyRemoveCoverInput" name="remove_cover_image" value="{{ $removeCover ? '1' : '0' }}">
 
-    @include('partials.builder-error-summary')
+    @include('pages.games.partials.edit-guard')
 
     <x-games.builder-panel
         body-class="space-y-4 p-3 sm:space-y-5 sm:p-5"

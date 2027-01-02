@@ -143,7 +143,7 @@ function setSavePicture(User $owner, string $kind): MediaAsset
 it('locks the whole row of the set before anything else in the save', function (string $gameKey): void {
     $set = GameSetFactory::create($this->owner, $gameKey);
 
-    $statements = setSaveStatements(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload($gameKey)));
+    $statements = setSaveStatements(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload($gameKey), revision: null));
 
     expect($statements[0])->toBe('select * from `content_sets` where `content_sets`.`id` = ? limit 1 for update')
         ->and($statements)->toContain('update content_sets');
@@ -185,7 +185,7 @@ it('uploads a new cover before it locks the set', function (string $gameKey): vo
 
     $statements = setSaveStatements(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload($gameKey, [
         'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
-    ])));
+    ]), revision: null));
 
     $cover = $set->fresh()->coverMedia;
 
@@ -205,7 +205,7 @@ it('uploads no file when the save names a cover that is already stored', functio
     app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, [
         'cover_media_uuid' => $stored->uuid,
         'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
-    ]));
+    ]), revision: null);
 
     expect($cdn->requests)->toBe([])
         ->and((int) $set->fresh()->cover_media_id)->toBe((int) $stored->getKey());
@@ -225,6 +225,7 @@ it('leaves no cover behind when the save fails after the upload', function (): v
         $set,
         GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, ['cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)]),
         beforeCommit: fn () => throw new RuntimeException('refused'),
+        revision: null,
     ))->toThrow(RuntimeException::class, 'refused');
 
     expect($paths)->toHaveCount(1)
@@ -239,7 +240,7 @@ it('leaves a cover refused right after its upload to the prune of temporary pict
 
     expect(fn () => app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, [
         'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480),
-    ])))->toThrow(ValidationException::class)
+    ]), revision: null))->toThrow(ValidationException::class)
         ->and($cdn->requests)->toBe(['upload', 'GET'])
         ->and(MediaAsset::query()->count())->toBe(1)
         ->and($set->fresh()->cover_media_id)->toBeNull();
@@ -333,7 +334,7 @@ it('asks the service about a picture still in work once, before the save opens i
     $payload['questions'][0]['existing_media_uuid'] = $picture->uuid;
     $payload['questions'][1]['existing_media_uuid'] = $picture->uuid;
 
-    $saved = $act === 'update' ? $games->update($this->owner, $set, $payload) : $games->create($this->owner, $payload);
+    $saved = $act === 'update' ? $games->update($this->owner, $set, $payload, revision: null) : $games->create($this->owner, $payload);
 
     expect($cdn->requests)->toBe(['GET', 'GET'])
         ->and($cdn->levels)->toBe([0, 0])
@@ -350,7 +351,7 @@ it('refuses a picture the service will never serve without asking about it', fun
     $payload = GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR);
     $payload['questions'][0]['existing_media_uuid'] = $picture->uuid;
 
-    expect(fn () => app(GameContentService::class)->update($this->owner, $set, $payload))->toThrow(ValidationException::class)
+    expect(fn () => app(GameContentService::class)->update($this->owner, $set, $payload, revision: null))->toThrow(ValidationException::class)
         ->and($cdn->requests)->toBe([]);
 })->with([
     'blocked' => [['cdn' => ['status' => 'failed', 'scan_status' => 'clean', 'unavailable_reason' => 'blocked']]],
@@ -364,7 +365,7 @@ it('never asks the service about a picture of another person', function (): void
     $payload = GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR);
     $payload['questions'][0]['existing_media_uuid'] = $picture->uuid;
 
-    app(GameContentService::class)->update($this->owner, $set, $payload);
+    app(GameContentService::class)->update($this->owner, $set, $payload, revision: null);
 
     expect($cdn->requests)->toBe([])
         ->and(ContentSet::query()->whereHas('items', fn ($items) => $items->where('media_id', $picture->getKey()))->exists())->toBeFalse();
@@ -374,7 +375,7 @@ it('keeps the cover of a stored save when clearing the old one fails', function 
     $set = GameSetFactory::create($this->owner, GameContentService::GAME_TUG_OF_WAR);
     $games = app(GameContentService::class);
     $cover = fn (): array => GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, ['cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)]);
-    $games->update($this->owner, $set, $cover());
+    $games->update($this->owner, $set, $cover(), revision: null);
     $old = (int) $set->fresh()->cover_media_id;
     $failed = false;
     MediaAsset::forceDeleting(function (MediaAsset $asset) use ($old, &$failed): void {
@@ -386,7 +387,7 @@ it('keeps the cover of a stored save when clearing the old one fails', function 
     });
 
     try {
-        $games->update($this->owner, $set, $cover());
+        $games->update($this->owner, $set, $cover(), revision: null);
     } catch (RuntimeException $exception) {
         expect($exception->getMessage())->toBe('clearing failed');
     }
@@ -413,6 +414,7 @@ it('answers with the reason of the failed save when its cover cannot be cleared 
         $set,
         GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR, ['cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)]),
         beforeCommit: fn () => throw new RuntimeException('refused'),
+        revision: null,
     ))->toThrow(RuntimeException::class, 'refused')
         ->and($asked)->toBeTrue();
 });

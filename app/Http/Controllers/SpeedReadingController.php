@@ -24,6 +24,7 @@ use App\Support\Localization;
 use App\Support\MediaAssetUrl;
 use App\Support\OpenLessons;
 use App\Support\QueryParam;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -480,6 +481,7 @@ class SpeedReadingController extends Controller
             'generateUrl' => route('api.reading.passages.generate', [], false),
             'attemptStatusUrlTemplate' => route('api.materials.attempts.show', ['attempt' => '__ATTEMPT__'], false),
             'coverUrl' => $this->passages->coverUrl($passage, $locale),
+            'storedRevision' => $this->passages->revision($passage),
             'gradeVocabulary' => $this->passages->gradeVocabulary($locale),
         ]);
     }
@@ -492,6 +494,8 @@ class SpeedReadingController extends Controller
             $this->passages->update($passage, $request->user(), $request->validated() + [
                 'cover_image' => $request->file('cover_image'),
             ]);
+        } catch (ModelNotFoundException $exception) {
+            throw $exception;
         } catch (CdnMediaRefused $exception) {
             return back()->withInput()->withErrors(['cover_image' => $exception->userMessage()]);
         } catch (RuntimeException $exception) {

@@ -168,6 +168,7 @@ function publicRoomFlipVisibility(
             $owner,
             $set->fresh(),
             publicRoomUpdatePayload($set->fresh(), $visibility),
+            revision: null,
         ),
         PUBLIC_ROOM_WRITER_CONTROLLER => $test->actingAs($owner)
             ->patchJson('/uz/games/'.$set->uuid.'/visibility', ['visibility' => $visibility])

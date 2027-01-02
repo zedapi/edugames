@@ -469,7 +469,7 @@ class OfficialSetImporter
             }
 
             if ($existing !== null) {
-                return $this->games->update($owner, $existing, $data, [], $storeOfficialKeys, $refuseStalePlan);
+                return $this->games->update($owner, $existing, $data, [], $storeOfficialKeys, $refuseStalePlan, revision: null);
             }
 
             if ($this->storedSet($owner, (string) $plan['source']) !== null) {

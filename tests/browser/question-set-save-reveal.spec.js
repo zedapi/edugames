@@ -281,3 +281,25 @@ test('a control taller than half the viewport is aligned to the top below the st
     await expect(prompt).toBeFocused();
     await expect.poll(async () => Math.round((await prompt.boundingBox()).y)).toBeGreaterThanOrEqual(HEADER_HEIGHT);
 });
+
+test('a double click posts once, also while the save waits for a draft write', async ({ page }) => {
+    const { posts, drafts } = await openHarness(page, { config: configWith({ subject_id: '7' }), draftDelayMs: 800 });
+    await data(page, "b.form.title = 'Ingliz tili 8'; b.flushServerDraft();");
+    await expect.poll(() => drafts.length).toBe(1);
+
+    await page.evaluate(() => {
+        const submit = HTMLFormElement.prototype.submit;
+        HTMLFormElement.prototype.submit = function counted() {
+            sessionStorage.setItem('nativeSubmits', String(Number(sessionStorage.getItem('nativeSubmits') || 0) + 1));
+
+            return submit.call(this);
+        };
+    });
+    await page.locator('#save').dblclick({ force: true });
+    await page.evaluate(() => document.querySelector('form').requestSubmit());
+
+    await expect.poll(() => posts.length, { timeout: 5000 }).toBe(1);
+    await page.waitForTimeout(300);
+    expect(posts.length).toBe(1);
+    expect(await page.evaluate(() => sessionStorage.getItem('nativeSubmits'))).toBe('1');
+});

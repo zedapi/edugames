@@ -14,6 +14,14 @@
         $languageValue = (string) old('language', $passage?->language ?? app()->getLocale());
         $syllableSplitValue = (bool) old('syllable_split', $passage?->syllable_split ?? false);
 
+        $removeCoverValue = filter_var(old('remove_cover_image'), FILTER_VALIDATE_BOOLEAN);
+        $changedMeanwhile = $passage !== null && $errors->has('revision');
+        $postedRevision = old('revision');
+        $revision = match (true) {
+            $changedMeanwhile, old() === [] => $storedRevision ?? '',
+            default => is_scalar($postedRevision) ? (string) $postedRevision : '',
+        };
+
         $labelClass = 'mb-1.5 inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300';
         $counterClass = 'shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400';
         $inputClass = 'h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-base sm:text-sm text-gray-800 outline-hidden transition placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';
@@ -25,7 +33,7 @@
         $primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 disabled:shadow-none dark:disabled:bg-gray-700 dark:disabled:text-gray-400';
     @endphp
 
-    @include('partials.form-feedback')
+    @include('partials.form-feedback', ['builderErrorSummary' => $changedMeanwhile])
 
     <div
         class="space-y-6"
@@ -91,10 +99,19 @@
             ></p>
         </x-games.builder-panel>
 
-        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="min-w-0 space-y-6">
+        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="min-w-0 space-y-6" x-on:submit="holdRepeatedSubmit($event)"@if ($passage) autocomplete="off"@endif>
             @csrf
             @if ($passage)
                 @method('PUT')
+                <input type="hidden" name="revision" value="{{ $revision }}"@if (old() !== []) data-returned="{{ is_scalar($postedRevision) ? $postedRevision : '' }}"@endif autocomplete="off">
+            @endif
+
+            @if ($changedMeanwhile)
+                @include('partials.builder-changed-notice', [
+                    'savedUrl' => route('games.speed-reading.edit', ['locale' => $locale, 'passage' => $passage->public_id]),
+                    'saveLabel' => __('speed_reading.actions.save'),
+                    'pictureNote' => $errors->first('cover_image'),
+                ])
             @endif
 
             <x-games.builder-panel body-class="space-y-4 p-3 sm:space-y-5 sm:p-5">
@@ -256,12 +273,12 @@
                             @if ($passage?->cover_media_id)
                                 @if ($coverUrl)
                                     <div class="mt-3 aspect-[16/9] w-40 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900">
-                                        <img src="{{ $coverUrl }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                                        <img src="{{ $coverUrl }}?v={{ $storedRevision }}" alt="" class="h-full w-full object-cover" loading="lazy">
                                     </div>
                                 @endif
 
                                 <label class="mt-2 inline-flex min-h-11 items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                                    <input type="checkbox" name="remove_cover_image" value="1" class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-600 dark:bg-gray-900">
+                                    <input type="checkbox" name="remove_cover_image" value="1" class="h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500/30 dark:border-gray-600 dark:bg-gray-900" @checked($removeCoverValue)>
                                     {{ __('speed_reading.fields.remove_cover_image') }}
                                 </label>
                             @endif
@@ -290,9 +307,10 @@
                             {{ __('speed_reading.actions.cancel') }}
                         </a>
 
-                        <button type="submit" class="{{ $primaryButtonClass }} sm:min-w-[200px]">
-                            <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('speed_reading.actions.save') }}
+                        <button type="submit" class="{{ $primaryButtonClass }} sm:min-w-[200px]" x-bind:disabled="submitting" x-bind:aria-busy="submitting ? 'true' : 'false'">
+                            <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                            <x-menu.icon name="check" class="h-4 w-4" x-show="!submitting" aria-hidden="true" />
+                            <span x-text="submitting ? @js(__('games.builder.saving')) : @js(__('speed_reading.actions.save'))">{{ __('speed_reading.actions.save') }}</span>
                         </button>
                     </div>
                 </div>

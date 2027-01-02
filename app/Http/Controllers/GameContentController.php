@@ -8,6 +8,8 @@ use App\Http\Controllers\Concerns\GameControllerHelpers;
 use App\Http\Controllers\Concerns\RespondsToGameSetQuota;
 use App\Http\Requests\Games\StoreGameContentSetRequest;
 use App\Http\Requests\Games\UpdateGameContentSetRequest;
+use App\Models\ContentItem;
+use App\Models\ContentItemOption;
 use App\Models\ContentSet;
 use App\Models\MediaAsset;
 use App\Models\OnlineQuizSubject;
@@ -37,6 +39,8 @@ class GameContentController extends Controller
 {
     use GameControllerHelpers;
     use RespondsToGameSetQuota;
+
+    private const SAVED_VERSION = 'saved';
 
     public function __construct(
         private readonly GameContentService $games,
@@ -270,6 +274,7 @@ class GameContentController extends Controller
         $contentSet->loadMissing(['grade', 'subject', 'coverMedia', 'items.options.media', 'items.media']);
         $gameKey = $this->games->normalizeGameKey(data_get($contentSet->config, 'game_key'));
         $catalog = $this->educationCatalog();
+        $editing = $this->editingState($request, $contentSet);
 
         if ($gameKey === GameContentService::GAME_GROUPING) {
             return view('pages.games.grouping-edit', [
@@ -285,6 +290,7 @@ class GameContentController extends Controller
                 'gameMeta' => $this->gameMeta($gameKey),
                 'limits' => $this->groupingLimits($request->user(), $contentSet),
                 'draftKey' => $this->draftKeyForGame($gameKey, $contentSet),
+                'editing' => $editing,
             ]);
         }
 
@@ -302,6 +308,7 @@ class GameContentController extends Controller
                 'gameKey' => $gameKey,
                 'gameMeta' => $this->gameMeta($gameKey),
                 'draftKey' => $this->draftKeyForGame($gameKey, $contentSet),
+                'editing' => $editing,
                 'limits' => [
                     'min' => (int) config('games.questions.min', 1),
                     'max' => $this->maxQuestions($request->user(), $gameKey, $contentSet),
@@ -324,6 +331,7 @@ class GameContentController extends Controller
                 'gameMeta' => $this->gameMeta($gameKey),
                 'jeopardyConfig' => $this->jeopardyConfig($request->user(), $contentSet),
                 'draftKey' => $this->draftKeyForGame($gameKey, $contentSet),
+                'editing' => $editing,
             ]);
         }
 
@@ -341,6 +349,7 @@ class GameContentController extends Controller
                 'gameMeta' => $this->gameMeta($gameKey),
                 'ticketsConfig' => $this->ticketsConfig($request->user(), $contentSet),
                 'draftKey' => $this->draftKeyForGame($gameKey, $contentSet),
+                'editing' => $editing,
             ]);
         }
 
@@ -357,6 +366,7 @@ class GameContentController extends Controller
             'gameKey' => $gameKey,
             'gameMeta' => $this->gameMeta($gameKey),
             'draftKey' => $this->draftKeyForGame($gameKey, $contentSet),
+            'editing' => $editing,
             'limits' => [
                 'min' => (int) config('games.questions.min', 1),
                 'max' => $this->maxQuestions($request->user(), $gameKey, $contentSet),
@@ -374,6 +384,7 @@ class GameContentController extends Controller
                 'cover_image' => $request->file('cover_image'),
             ],
             $request->file('questions', []),
+            revision: (string) $request->validated('revision'),
         );
 
         $this->drafts->retire($request->user(), (string) data_get($set->config, 'game_key'), $set);
@@ -615,6 +626,96 @@ class GameContentController extends Controller
     }
 
     /**
+     * @return array{revision: string, draftRevision: string, returned: bool, changedMeanwhile: bool, savedVersion: bool, restoreDraft: bool, savedUrl: string, coverMediaUuid: string}
+     */
+    private function editingState(Request $request, ContentSet $set): array
+    {
+        $stored = $this->games->revision($set, $set->items);
+        $returned = $request->session()->hasOldInput();
+        $errors = $request->session()->get('errors');
+        $changed = $errors instanceof ViewErrorBag && $errors->has('revision');
+        $old = static function (string $key) use ($request): ?string {
+            $value = $request->session()->getOldInput($key);
+
+            return is_string($value) ? $value : null;
+        };
+        $posted = $old('revision') ?? '';
+        $savedVersion = QueryParam::nullable($request, self::SAVED_VERSION) !== null;
+
+        return [
+            'revision' => $changed || ! $returned ? $stored : $posted,
+            'draftRevision' => match (true) {
+                ! $returned => $stored,
+                $changed => $posted,
+                array_key_exists('draft_revision', (array) $request->session()->getOldInput()) => $old('draft_revision') ?? '',
+                default => $posted,
+            },
+            'returned' => $returned,
+            'changedMeanwhile' => $changed,
+            'savedVersion' => $savedVersion,
+            'restoreDraft' => ! $returned && ! $savedVersion,
+            'savedUrl' => route('games.edit', ['locale' => app()->getLocale(), 'contentSet' => $set, self::SAVED_VERSION => 1]),
+            'coverMediaUuid' => $this->returnedCoverMediaUuid($request, $set),
+        ];
+    }
+
+    private function returnedCoverMediaUuid(Request $request, ContentSet $set): string
+    {
+        $row = Arr::only((array) $request->session()->getOldInput(), ['cover_media_uuid', 'cover_media_id']);
+        $cover = $this->oldInputMediaAsset(
+            $this->oldInputMediaAssets($request, [$row], [['cover_media_uuid', 'cover_media_id']]),
+            $row,
+            'cover_media_uuid',
+            'cover_media_id',
+        );
+
+        return $cover === null || (int) $cover->getKey() === (int) $set->cover_media_id ? '' : (string) $cover->uuid;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $rows
+     * @param  iterable<array<string, mixed>>  $storedRows
+     * @param  list<string>  $names
+     * @return array<array-key, mixed>
+     */
+    private function withStoredMedia(array $rows, iterable $storedRows, array $names, string $key = 'persistedId'): array
+    {
+        $stored = collect($storedRows)->keyBy(fn (array $row): string => (string) $row[$key]);
+
+        return array_map(function (mixed $row) use ($stored, $names): mixed {
+            $id = is_array($row) && is_scalar($row['id'] ?? null) ? trim((string) $row['id']) : '';
+
+            return $stored->has($id) ? $this->withMediaOf($row, $stored[$id], $names) : $row;
+        }, $rows);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $stored
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     */
+    private function withMediaOf(array $row, array $stored, array $names): array
+    {
+        foreach ($names as $name) {
+            unset($row[$name.'_id']);
+            $row[$name.'_uuid'] = (string) ($stored[$name.'_uuid'] ?? '');
+        }
+
+        if (is_array($row['options'] ?? null) && isset($stored['options'])) {
+            $attached = array_filter(array_column($stored['options'], 'existing_media_uuid'));
+
+            foreach ($row['options'] as $index => $option) {
+                if (is_array($option) && ! in_array($option['existing_media_uuid'] ?? '', $attached, true)) {
+                    $row['options'][$index] = $this->withMediaOf($option, $stored['options'][$index] ?? [], $names);
+                }
+            }
+        }
+
+        return $row;
+    }
+
+    /**
      * @return array<string, int>
      */
     private function ticketsConfig(?User $user = null, ?ContentSet $contentSet = null): array
@@ -640,6 +741,10 @@ class GameContentController extends Controller
 
         if (! is_array($questions) || $questions === []) {
             return null;
+        }
+
+        if ($contentSet !== null) {
+            $questions = $this->withStoredMedia($questions, $this->games->ticketsEditorQuestions($contentSet, $locale), ['existing_media']);
         }
 
         $mediaAssets = $this->oldInputMediaAssets($request, $questions, [
@@ -719,6 +824,16 @@ class GameContentController extends Controller
 
         if (! array_is_list($questions) && array_filter(array_keys($questions), 'is_int') === array_keys($questions)) {
             ksort($questions, SORT_NUMERIC);
+        }
+
+        if ($contentSet !== null) {
+            $questions = $this->withStoredMedia($questions, $contentSet->items->map(fn (ContentItem $item): array => [
+                'persistedId' => $item->getKey(),
+                'existing_media_uuid' => $item->media?->uuid,
+                'options' => $item->options->sortBy('sort_order')->values()
+                    ->map(fn (ContentItemOption $option): array => ['existing_media_uuid' => $option->media?->uuid])
+                    ->all(),
+            ]), ['existing_media']);
         }
 
         $mediaAssets = $this->oldInputMediaAssets($request, $questions, [
@@ -872,6 +987,10 @@ class GameContentController extends Controller
             return null;
         }
 
+        if ($contentSet !== null) {
+            $pairs = $this->withStoredMedia($pairs, $this->games->matchPairsEditorPairs($contentSet, $locale), ['left_existing_media', 'right_existing_media']);
+        }
+
         $mediaAssets = $this->oldInputMediaAssets($request, $pairs, [
             ['left_existing_media_uuid', 'left_existing_media_id'],
             ['left_temp_image_uuid', 'left_temp_image_id'],
@@ -931,6 +1050,13 @@ class GameContentController extends Controller
                 : ['groups' => [], 'elements' => []];
         }
 
+        $stored = $contentSet ? $this->games->groupingEditorData($contentSet, $locale) : ['groups' => [], 'elements' => []];
+
+        if ($contentSet !== null) {
+            $oldGroups = $this->withStoredMedia($oldGroups, $stored['groups'], ['existing_background'], 'id');
+            $oldElements = $this->withStoredMedia($oldElements, $stored['elements'], ['existing_media'], 'id');
+        }
+
         $groupMedia = $this->oldInputMediaAssets($request, $oldGroups, [
             ['existing_background_uuid', 'existing_background_id'],
             ['temp_background_uuid', 'temp_background_id'],
@@ -940,13 +1066,13 @@ class GameContentController extends Controller
             ['temp_image_uuid', 'temp_image_id'],
         ]);
 
-        $storedPictures = $contentSet
-            ? array_column($this->games->groupingEditorData($contentSet, $locale)['groups'], 'picture', 'id')
-            : [];
+        $storedPictures = array_column($stored['groups'], 'picture', 'id');
+        $attached = [...array_column($stored['groups'], 'existing_background_uuid'), ...array_column($stored['elements'], 'existing_media_uuid')];
+        $stillAttached = static fn (?MediaAsset $asset): ?MediaAsset => $contentSet === null || in_array($asset?->uuid, $attached, true) ? $asset : null;
 
-        $groups = collect($oldGroups)->values()->map(function (array $group) use ($contentSet, $locale, $groupMedia, $storedPictures): array {
+        $groups = collect($oldGroups)->values()->map(function (array $group) use ($contentSet, $locale, $groupMedia, $storedPictures, $stillAttached): array {
             $temp = $this->oldInputMediaAsset($groupMedia, $group, 'temp_background_uuid', 'temp_background_id');
-            $existing = $this->oldInputMediaAsset($groupMedia, $group, 'existing_background_uuid', 'existing_background_id');
+            $existing = $stillAttached($this->oldInputMediaAsset($groupMedia, $group, 'existing_background_uuid', 'existing_background_id'));
             $removed = filter_var($group['remove_background'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $asset = $temp ?? ($removed ? null : $existing);
             $picture = array_key_exists('picture', $group)
@@ -965,9 +1091,9 @@ class GameContentController extends Controller
                 'picture' => $asset instanceof MediaAsset ? '' : (string) GroupPicture::resolve($picture),
             ];
         })->all();
-        $elements = collect($oldElements)->values()->map(function (array $element) use ($contentSet, $locale, $elementMedia): array {
+        $elements = collect($oldElements)->values()->map(function (array $element) use ($contentSet, $locale, $elementMedia, $stillAttached): array {
             $temp = $this->oldInputMediaAsset($elementMedia, $element, 'temp_image_uuid', 'temp_image_id');
-            $existing = $this->oldInputMediaAsset($elementMedia, $element, 'existing_media_uuid', 'existing_media_id');
+            $existing = $stillAttached($this->oldInputMediaAsset($elementMedia, $element, 'existing_media_uuid', 'existing_media_id'));
             $asset = $temp ?? $existing;
 
             return [
@@ -994,6 +1120,10 @@ class GameContentController extends Controller
 
         if (! is_array($questions) || $questions === []) {
             return null;
+        }
+
+        if ($contentSet !== null) {
+            $questions = $this->withStoredMedia($questions, $this->games->jeopardyEditorQuestions($contentSet, $locale), ['existing_media']);
         }
 
         $mediaAssets = $this->oldInputMediaAssets($request, $questions, [

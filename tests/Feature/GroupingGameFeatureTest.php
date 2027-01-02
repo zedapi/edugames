@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -285,7 +286,7 @@ it('updates grouping groups and elements and removes deleted items', function ()
         ],
     ]);
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect();
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect();
 
     $fresh = $set->fresh('items');
     expect($fresh->title)->toBe('Yangilangan guruhlash')
@@ -312,7 +313,7 @@ it('keeps a stored group picture when the saving form does not know the field', 
         'color' => $group->answer_payload['color'],
     ])->all();
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect();
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect();
 
     expect($groups[0]->fresh()->answer_payload)->toBe(['key' => 'domestic', 'color' => 'emerald', 'picture' => 'savanna'])
         ->and($groups[0]->fresh()->prompt)->toBe('Yangi Uy hayvonlari')

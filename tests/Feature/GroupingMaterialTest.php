@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -90,7 +91,7 @@ it('stores the chosen picture and feeds it to the play page and to the editor', 
 it('changes the picture, keeps it when the field is absent and removes it when the field is empty', function (): void {
     $set = materialSet($this->owner, ['groups' => materialGroups(['picture' => 'savanna'])]);
     $save = fn (array $first) => $this->actingAs($this->owner)
-        ->put('/uz/games/'.$set->uuid, materialPayload(['groups' => savedGroups($set, $first)]))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload(['groups' => savedGroups($set, $first)])))
         ->assertRedirect()->assertSessionHasNoErrors();
 
     $save(['picture' => 'jungle']);
@@ -142,17 +143,17 @@ it('keeps the upload and stores no key when a request carries both', function ()
 it('replaces an upload by our picture and our picture by an upload', function (): void {
     $set = materialSet($this->owner, ['groups' => materialGroups(['temp_background_uuid' => $upload = materialUpload($this->owner)])]);
 
-    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, materialPayload(['groups' => savedGroups($set, [
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload(['groups' => savedGroups($set, [
         'existing_background_uuid' => $upload, 'remove_background' => 1, 'picture' => 'winter',
-    ])]))->assertSessionHasNoErrors();
+    ])])))->assertSessionHasNoErrors();
 
     expect(firstGroup($set)->media_asset_id)->toBeNull()
         ->and(firstGroup($set)->answer_payload['picture'])->toBe('winter');
 
     $second = materialUpload($this->owner, 'ikkinchi.png');
-    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, materialPayload(['groups' => savedGroups($set, [
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload(['groups' => savedGroups($set, [
         'temp_background_uuid' => $second,
-    ])]))->assertSessionHasNoErrors();
+    ])])))->assertSessionHasNoErrors();
 
     expect(firstGroup($set)->media?->uuid)->toBe($second)
         ->and(firstGroup($set)->answer_payload)->toBe(['key' => 'wild', 'color' => 'amber']);
@@ -179,12 +180,12 @@ it('brings the picture and the ground back after a failed save on both builder p
         ->assertSee(builderSeed('"ground":"tea"'), false);
 
     $this->actingAs($this->owner)->from($edit)->followingRedirects()
-        ->put('/uz/games/'.$set->uuid, materialPayload(['title' => '', 'ground' => '', 'groups' => savedGroups($set, ['picture' => ''])]))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload(['title' => '', 'ground' => '', 'groups' => savedGroups($set, ['picture' => ''])])))
         ->assertSee(builderSeed('"ground":""'), false)
         ->assertDontSee(builderSeed('"picture":"savanna"'), false);
 
     $this->actingAs($this->owner)->from($edit)->followingRedirects()
-        ->put('/uz/games/'.$set->uuid, materialPayload(['title' => '', 'groups' => savedGroups($set, [])]))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload(['title' => '', 'groups' => savedGroups($set, [])])))
         ->assertSee(builderSeed('"ground":"ocean"'), false)
         ->assertSee(builderSeed('"picture":"savanna"'), false);
 });
@@ -194,11 +195,11 @@ it('gives the flags of a replayed form back as true and false', function (): voi
 
     foreach (['0' => 'false', '1' => 'true'] as $sent => $read) {
         $this->actingAs($this->owner)->from('/uz/games/'.$set->uuid.'/edit')->followingRedirects()
-            ->put('/uz/games/'.$set->uuid, materialPayload([
+            ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload([
                 'title' => '',
                 'remove_cover_image' => (string) $sent,
                 'groups' => savedGroups($set, ['existing_background_uuid' => $upload, 'remove_background' => (string) $sent]),
-            ]))
+            ])))
             ->assertSee(builderSeed('"remove_background":'.$read), false)
             ->assertSee(builderSeed('"remove_cover_image":'.$read), false)
             ->assertDontSee(builderSeed('"remove_background":"'.$sent.'"'), false);
@@ -209,7 +210,7 @@ it('stores the ground, keeps it when absent and removes it when empty', function
     $set = materialSet($this->owner, ['ground' => 'ocean']);
     $before = $set->config;
     $save = fn (array $fields) => $this->actingAs($this->owner)
-        ->put('/uz/games/'.$set->uuid, materialPayload($fields))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload($fields)))
         ->assertRedirect()->assertSessionHasNoErrors();
 
     expect($before['ground'])->toBe('ocean');
@@ -341,7 +342,7 @@ it('refuses one identifier in two rows and leaves the set as it was', function (
     app()->setLocale('uz');
 
     $message = __('validation.distinct', ['attribute' => __($attribute)]);
-    $response = $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, $payload)
+    $response = $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors([$rows.'.0.id' => $message, $rows.'.1.id' => $message]);
 
     expect(savedRows($set))->toBe($before)
@@ -362,7 +363,7 @@ it('saves several new groups and cards that carry no identifier', function (arra
     $set = materialSet($this->owner);
     $kept = savedCards($set);
 
-    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, materialPayload([
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, materialPayload([
         'groups' => [
             ...savedGroups($set, []),
             ['key' => 'sea', 'name' => 'Dengiz', 'color' => 'blue', ...$blank],
@@ -372,7 +373,7 @@ it('saves several new groups and cards that carry no identifier', function (arra
             ...$kept,
             ...array_map(static fn (string $key): array => ['group_key' => $key, 'type' => 'text', 'text' => 'Yangi '.$key, ...$blank], ['sea', 'sky', 'wild']),
         ],
-    ]))->assertRedirect()->assertSessionHasNoErrors();
+    ])))->assertRedirect()->assertSessionHasNoErrors();
 
     $cards = savedCards($set);
 

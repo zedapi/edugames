@@ -773,7 +773,7 @@ class OnlineQuizService
             return;
         }
 
-        throw ValidationException::withMessages(['revision' => __('online-quiz.manage.changed_title')]);
+        throw ValidationException::withMessages(['revision' => __('games.changed.set')]);
     }
 
     public function questionOptions(OnlineQuizQuestion $question): array

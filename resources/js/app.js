@@ -8,12 +8,14 @@ import { formatMoney, MINOR_SCALE } from './lib/money';
 import { clearPendingSecurityAction } from './lib/pending-security-action';
 import { localeHrefWithSearch } from './lib/locale-href';
 import { watchTemporaryImage } from './lib/media-upload-state';
+import { keepTypedPage } from './lib/typed-page';
 import { createContentProtection } from './lib/content-protection';
 import { ignoreEarlyPresses } from './lib/result-window';
 import { isPlayableQuizQuestion, playableQuizQuestionCount } from './lib/online-quiz-playable';
 import { choosePlural } from './lib/plural-choice';
 import { isCsrfMismatch, noteServerContact, refreshCsrfToken, sendWithCsrfRetry, watchCsrfTokenIdleRefresh } from './lib/csrf-session';
 
+window.typedPage = { keepTypedPage };
 window.builderErrorReveal = { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors, waitForPendingWrites };
 
 window.Alpine = Alpine;
@@ -10050,6 +10052,9 @@ window.gameContentBuilder = (config = {}) => ({
     draftClearUrl: gameDraftEndpointUrl(config.draftClearUrl),
     draftServerDebounceMs: Math.max(1000, Number(config.draftServerDebounceMs ?? 7000)),
     contentSetUuid: config.contentSetUuid ? String(config.contentSetUuid) : '',
+    revision: String(config.revision ?? ''),
+    draftRevision: String(config.draftRevision ?? config.revision ?? ''),
+    savedVersion: config.savedVersion === true,
     uploadUrl: String(config.imageUploadUrl || ''),
     coverUploadUrl: String(config.coverUploadUrl || ''),
     tempMediaDeleteUrlTemplate: String(config.tempMediaDeleteUrlTemplate || ''),
@@ -10213,8 +10218,18 @@ window.gameContentBuilder = (config = {}) => ({
 
         return draft;
     },
+    leaveSavedVersion() {
+        if (!this.savedVersion) {
+            return;
+        }
+
+        this.savedVersion = false;
+        window.history?.replaceState?.(window.history.state, '', window.location.pathname);
+    },
     persistDraft() {
         if (!this.draftKey) return;
+
+        this.leaveSavedVersion();
 
         const payload = this.buildPersistedDraftPayload();
 
@@ -10479,6 +10494,8 @@ window.gameContentBuilder = (config = {}) => ({
         return serverAge <= localAge ? serverDraft : localDraft;
     },
     applyDraftPayload(draft) {
+        this.revision = String(draft.revision ?? '');
+        this.draftRevision = this.revision;
         this.form = {
             ...this.form,
             ...(draft.form || {}),
@@ -10606,7 +10623,7 @@ window.gameContentBuilder = (config = {}) => ({
         }
     },
     flushServerDraft(options = {}) {
-        if (!this.draftSyncUrl || this.isSubmitting || !this.hasPendingChanges()) {
+        if (!this.draftSyncUrl || this.isSubmitting || this.savedVersion || !this.hasPendingChanges()) {
             return;
         }
 
@@ -10704,6 +10721,7 @@ window.gameContentBuilder = (config = {}) => ({
             },
             questions: safeQuestions,
             gameKey: safeForms.game_key,
+            ...(this.contentSetUuid ? { revision: this.draftRevision } : {}),
             v: GAME_BUILDER_DRAFT_VERSION,
         };
     },
@@ -11220,6 +11238,14 @@ window.gameContentBuilder = (config = {}) => ({
         };
     },
     initServerErrors() {
+        if (config.serverErrors?.revision) {
+            this.$nextTick(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const { entries, unmapped } = serverErrorEntries(config.serverErrors, (key) => this.serverErrorTarget(key));
 
         this.serverErrors = entries;
@@ -12482,7 +12508,80 @@ window.onlineQuizSubjectForm = (config = {}) => ({
         this.applyInitial(config.initial || {});
         this.syncSubjectSelection();
         this.syncSubjectSelectElement();
+        window.typedPage?.keepTypedPage({
+            root: this.$root,
+            read: () => this.typedState(),
+            write: (state, options) => this.writeTypedState(state, options),
+            essence: (state) => this.typedEssence(state),
+            sending: () => this.submitting,
+        });
         this.initServerErrors(config.serverErrors);
+    },
+    typedState() {
+        const { name, description, language, grade_ids, subject_id, visibility } = this.form;
+
+        return {
+            form: { name, description, language, grade_ids: [...grade_ids], subject_id, visibility },
+            removeCover: this.removeCover,
+            cover: this.coverMediaValue() === '' || this.coverUploading ? null : { id: this.coverMediaId, preview: this.coverPreviewUrl },
+            questions: this.questions.map((question) => ({
+                question_id: question.question_id,
+                question_text: question.question_text,
+                option_a: question.option_a,
+                option_b: question.option_b,
+                option_c: question.option_c,
+                option_d: question.option_d,
+                correct_option: question.correct_option,
+                time_limit_sec: question.time_limit_sec,
+                points: question.points,
+                temp_image_id: question.temp_image_id,
+                remove_image: question.remove_image,
+                imagePreviewUrl: question.temp_image_id ? this.questionServerPreviewValue(question) : '',
+                imageName: question.temp_image_id ? question.imageName : '',
+            })),
+        };
+    },
+    writeTypedState(state, { spent }) {
+        const stored = new Map(this.questions.filter((question) => question.question_id).map((question) => [question.question_id, question]));
+
+        this.form = { ...this.form, ...state.form };
+        this.syncPrimaryGrade();
+        this.syncSubjectSelection();
+        this.syncSubjectSelectElement();
+        this.removeCover = state.removeCover;
+
+        if (state.cover && !spent) {
+            this.coverMediaId = state.cover.id;
+            this.coverPreviewUrl = state.cover.preview;
+            this.coverIsTemporary = true;
+        } else if (state.removeCover) {
+            this.coverPreviewUrl = '';
+        }
+
+        this.questions = state.questions.map((row) => {
+            const saved = row.question_id ? stored.get(row.question_id) : null;
+            const picture = {
+                existing_media_id: saved?.existing_media_id,
+                existingImagePreviewUrl: saved?.existingImagePreviewUrl,
+                existingImageName: saved?.existingImageName,
+            };
+
+            return this.createQuestion(row.temp_image_id && !spent ? { ...row, ...picture } : {
+                ...row,
+                ...picture,
+                temp_image_id: '',
+                imagePreviewUrl: saved?.existingImagePreviewUrl,
+                imageName: saved?.existingImageName,
+            });
+        });
+    },
+    typedEssence(state) {
+        const { name, description, language, grade_ids, subject_id, visibility } = state.form;
+
+        return [
+            name, description, language, [...grade_ids].sort(), subject_id, visibility,
+            state.questions.map((row) => [row.question_text, row.option_a, row.option_b, row.option_c, row.option_d, row.correct_option, row.time_limit_sec, row.points]),
+        ];
     },
     applyInitial(initial) {
         this.form = {

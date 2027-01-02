@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -123,12 +124,12 @@ it('stops a page whose card was given another text and group under the same id',
         'id' => $element['id'], 'group_key' => $element['group_key'], 'type' => 'text', 'text' => $element['text'],
     ])->all();
     $questions[0] = [...$questions[0], 'text' => 'Boshqa karta', 'group_key' => 'wild'];
-    $this->put('/uz/games/'.$set->uuid, GameSetFactory::payload(GameContentService::GAME_GROUPING, [
+    $this->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, GameSetFactory::payload(GameContentService::GAME_GROUPING, [
         'groups' => collect($editor['groups'])->map(fn (array $group): array => [
             'id' => $group['id'], 'key' => $group['key'], 'name' => $group['name'], 'color' => $group['color'],
         ])->all(),
         'questions' => $questions,
-    ]))->assertSessionHasNoErrors()->assertRedirect();
+    ])))->assertSessionHasNoErrors()->assertRedirect();
 
     expect(checkContractAnswers($set)[0])->toBe(['element_id' => $cards[0]['element_id'], 'group_key' => 'wild']);
 

@@ -9,8 +9,7 @@
 
 @section('content')
     @php
-        // Cover media is a uuid string; the legacy int key is only a deprecated replay fallback.
-        $oldCoverMediaUuid = trim((string) old('cover_media_uuid', old('cover_media_id', '')));
+        $oldCoverMediaUuid = $editing['coverMediaUuid'];
         $metadata = [
             'title' => old('title', $set->title),
             'description' => old('description', $set->description),

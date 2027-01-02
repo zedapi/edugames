@@ -40,7 +40,7 @@
 <form
     x-data="ticketsBuilder(@js($builderBoot), @js($builderExtras))"
     method="POST"
-    action="{{ $formAction }}"
+    action="{{ $formAction }}"@isset($editing) autocomplete="off"@endisset
     novalidate
     enctype="multipart/form-data"
     class="space-y-6"
@@ -55,6 +55,9 @@
 
     <input type="hidden" name="game_key" value="{{ $gameKey }}">
     <input type="hidden" name="existing_cover_media_uuid" value="{{ $existingCoverMediaId }}">
+    @isset($editing)
+        <input type="hidden" name="cover_media_uuid" value="{{ $editing['coverMediaUuid'] }}" :value="removeCover ? '' : coverMediaUuid">
+    @endisset
     <input type="hidden" name="remove_cover_image" :value="removeCover ? '1' : '0'">
     <input type="hidden" name="grade_id" :value="selectedGrades[0] || ''">
     <input type="hidden" name="visibility" :value="visibility">
@@ -64,7 +67,7 @@
     </template>
     <input type="hidden" name="grade_other" :value="gradeOtherLabel()">
 
-    @include('partials.builder-error-summary')
+    @include('pages.games.partials.edit-guard')
 
     {{-- Reactive submit payload: one flat, contiguous question list grouped by ticket order. --}}
     <template x-for="(entry, index) in flatQuestions" :key="entry.uid">
@@ -437,11 +440,12 @@
     <x-games.builder-footer>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-sm text-gray-500 dark:text-gray-400">
-                <span x-show="isValid" x-cloak class="inline-flex items-center gap-1.5 text-success-600 dark:text-success-300">
+                <span x-show="submitting" x-cloak>{{ __('games.builder.saving') }}</span>
+                <span x-show="isValid && ! submitting" x-cloak class="inline-flex items-center gap-1.5 text-success-600 dark:text-success-300">
                     <x-menu.icon name="check" class="h-4 w-4" />
                     {{ __('tickets.builder.ready_hint') }}
                 </span>
-                <span x-show="! isValid" class="inline-flex items-center gap-1.5">
+                <span x-show="! isValid && ! submitting" class="inline-flex items-center gap-1.5">
                     <x-menu.icon name="info" class="h-4 w-4" />
                     {{ __('tickets.builder.incomplete_hint') }}
                 </span>
@@ -455,8 +459,9 @@
                     {{ $cancelLabel }}
                 </a>
                 <button type="submit" :disabled="submitting" :aria-busy="submitting ? 'true' : 'false'" class="inline-flex min-w-[220px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-500">
-                    <x-menu.icon name="check" class="h-4 w-4" />
-                    {{ $submitLabel }}
+                    <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                    <x-menu.icon name="check" class="h-4 w-4" x-show="! submitting" />
+                    <span x-text="submitting ? @js(__('games.builder.saving')) : @js($submitLabel)">{{ $submitLabel }}</span>
                 </button>
             </div>
         </div>

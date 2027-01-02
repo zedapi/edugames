@@ -232,11 +232,11 @@
     })"
     class="space-y-6"
 >
-    <form method="POST" action="{{ $action }}" novalidate @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
+    <form method="POST" action="{{ $action }}"@if ($isEdit) autocomplete="off"@endif novalidate @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
         @csrf
         @if ($isEdit)
             @method('PUT')
-            <input type="hidden" name="revision" value="{{ $revision }}" autocomplete="off">
+            <input type="hidden" name="revision" value="{{ $revision }}"@if (old() !== []) data-returned="{{ $scalarString(old('revision')) }}"@endif autocomplete="off">
         @endif
 
         <input type="hidden" :name="coverMediaField()" :value="coverMediaValue()">
@@ -249,7 +249,10 @@
         <input type="hidden" name="visibility" x-model="form.visibility">
 
         @if ($changedMeanwhile)
-            @include('pages.games.partials.online-quiz-changed-notice')
+            @include('partials.builder-changed-notice', [
+                'savedUrl' => route('games.online-quiz.subjects.edit', ['locale' => app()->getLocale(), 'subject' => $subject]),
+                'saveLabel' => __('games.update_set'),
+            ])
         @else
             @include('partials.builder-error-summary')
         @endif

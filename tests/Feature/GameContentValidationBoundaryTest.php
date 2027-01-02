@@ -9,6 +9,7 @@ use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -209,11 +210,11 @@ it('keeps a set updatable at the same title and description ceilings it was crea
     $set = ContentSet::query()->firstOrFail();
 
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, qaGamePayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, qaGamePayload([
             'title' => str_repeat('c', 150),
             'description' => str_repeat('d', 300),
             'subject_id' => 'other',
-        ]))
+        ])))
         ->assertSessionHasNoErrors();
 
     expect($set->fresh()->title)->toBe(str_repeat('c', 150));
@@ -227,10 +228,10 @@ it('accepts editing a content set into a non-UI ISO 639-1 language', function ()
     $set = ContentSet::query()->firstOrFail();
 
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, qaGamePayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, qaGamePayload([
             'language' => 'sw',
             'subject_id' => 'other',
-        ]))
+        ])))
         ->assertSessionHasNoErrors();
 
     expect($set->fresh()->language)->toBe('sw');

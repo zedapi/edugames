@@ -141,7 +141,7 @@ const bootWith = (overrides = {}) => ({
 
 const filler = '<div style="height:1400px" aria-hidden="true"></div>';
 
-const harnessHtml = (boot, { title = 'Jeopardy taxtasi', grades = ['6'], buttonDisabled = true, visibility = 'private' } = {}) => `<!doctype html>
+const harnessHtml = (boot, { title = 'Jeopardy taxtasi', grades = ['6'], buttonDisabled = true, visibility = 'private', editing = '' } = {}) => `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><title>jeopardy reveal harness</title>
 <link rel="stylesheet" href="/resources/jeopardy/builder.css">
 <style>
@@ -155,6 +155,7 @@ ${ANCHOR_CSS}
 <main class="app-shell-main">
 <header class="app-header">header</header>
 <form id="jeopardyBuilderForm" method="POST" action="/save" novalidate enctype="multipart/form-data">
+    ${editing}
     <input type="hidden" id="jeopardyCoverMediaInput" name="cover_media_uuid" value="">
     <input type="hidden" id="jeopardyExistingCoverInput" name="existing_cover_media_uuid" value="">
     <input type="hidden" id="jeopardyRemoveCoverInput" name="remove_cover_image" value="0">
@@ -1015,4 +1016,97 @@ test('the question dialog still takes focus when the operator has not reached it
     await page.locator('[data-slot="1:2"]').click();
 
     await expect(page.locator('#qbQuestionText')).toBeFocused();
+});
+
+test('a double click on a changed edit posts once, also while the save waits for a draft write', async ({ page }) => {
+    const { posts, drafts, releaseDrafts } = await openBuilder(page, { boot: bootWith({ isEdit: true, draftKey: 'edugames:builder:jeopardy:double', draftSyncUrl: `${ORIGIN}/uz/games/drafts`, draftServerDebounceMs: 1000 }), holdDrafts: true });
+
+    await page.fill('#jeopardyTitle', 'Jeopardy taxtasi (tahrir)');
+    await expect.poll(() => drafts.length, { timeout: 8000 }).toBe(1);
+    await save(page).dblclick({ force: true });
+    await page.evaluate(() => document.querySelector('#jeopardyBuilderForm').requestSubmit());
+    expect(posts).toEqual([]);
+    releaseDrafts();
+
+    await expect.poll(() => posts.length, { timeout: 5000 }).toBe(1);
+    await page.waitForTimeout(300);
+    expect(posts.length).toBe(1);
+    expect(await page.evaluate(() => sessionStorage.getItem('nativeSubmits'))).toBe('1');
+});
+
+const editFields = (notice = '') => `<input type="hidden" name="revision" value="stored-now" autocomplete="off"><input type="hidden" name="draft_revision" value="opened" autocomplete="off">${notice}`;
+const versionsOf = (page) => page.evaluate(() => ['revision', 'draft_revision'].map((name) => document.querySelector(`#jeopardyBuilderForm [name="${name}"]`).value));
+const versionedBoot = (overrides = {}) => bootWith({ isEdit: true, contentSetUuid: 'set-uuid', allowDraftRestoreOnSeed: true, draftKey: 'edugames:builder:jeopardy:versions', draftSyncUrl: `${ORIGIN}/uz/games/drafts`, revision: 'stored-now', draftRevision: 'stored-now', ...overrides });
+const localVersion = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('edugames:builder:jeopardy:versions') || 'null'));
+
+for (const [written, draft, expected] of [['with the version it was made from', { revision: 'opened' }, 'opened'], ['before versions were kept', {}, '']]) {
+    test(`a draft written ${written} puts that into the form over a newer board`, async ({ page }) => {
+        const boot = versionedBoot({ restoreDraft: true });
+        await openBuilder(page, { boot, html: { editing: editFields() }, localDraft: { key: boot.draftKey, value: { ...exactDuplicateDraft(CATEGORIES), ...draft } } });
+
+        await expect(page.locator('#jeopardyTitle')).toHaveValue('Qoralama');
+        expect(await versionsOf(page)).toEqual([expected, expected]);
+    });
+}
+
+test('a refused board shows its notice first, posts on the next click and keeps the old version in the draft', async ({ page }) => {
+    const boot = versionedBoot({ draftRevision: 'opened', rejectedSubmission: true, serverErrors: { revision: ['Changed.'] } });
+    const { posts } = await openBuilder(page, { boot, html: { editing: editFields('<div data-builder-summary role="alert" tabindex="-1">Changed.</div>') } });
+
+    await expect(page.locator('[data-builder-summary]')).toBeFocused();
+    await expectBelowHeader(page, page.locator('[data-builder-summary]'));
+    await page.fill('#jeopardyTitle', 'Rad etilgandan keyin');
+    await expect.poll(async () => (await localVersion(page))?.revision).toBe('opened');
+
+    await save(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatch(/name="revision"\r\n\r\nstored-now\r\n/);
+});
+
+test('the saved version writes no draft until something is typed there', async ({ page }) => {
+    const { drafts } = await openBuilder(page, { boot: versionedBoot({ savedVersion: true }), html: { editing: editFields() } });
+    await page.evaluate(() => {
+        document.querySelector('#jeopardyTitle').value = 'Differs from the snapshot';
+        Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('pagehide'));
+    });
+    await page.waitForTimeout(600);
+    expect([drafts, await localVersion(page)]).toEqual([[], null]);
+
+    await page.fill('#jeopardyTitle', 'Saqlangan nusxada yozilgan');
+    await expect.poll(async () => (await localVersion(page))?.revision).toBe('stored-now');
+});
+
+test('a save pressed while a category is being renamed waits and posts the version the rename wrote', async ({ page }) => {
+    const renames = [];
+    await page.route(`${ORIGIN}/rename`, (route) => { renames.push(route); });
+    const { posts } = await openBuilder(page, { boot: versionedBoot({ draftSyncUrl: '', urls: { coverUpload: '/cover-upload', renameCategory: `${ORIGIN}/rename` } }), html: { editing: editFields() } });
+
+    const name = page.locator('#qbBoard input').first();
+    await name.fill('Yangi nom');
+    await name.press('Enter');
+    await expect.poll(() => renames.length).toBe(1);
+    await page.fill('#jeopardyTitle', 'Nom almashayotganda yozilgan');
+    await save(page).click();
+    await page.waitForTimeout(400);
+    expect(posts).toEqual([]);
+
+    await renames[0].fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { categories: ['Yangi nom', ...CATEGORIES.slice(1)], revision: 'renamed' } }) });
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatch(/name="revision"\r\n\r\nrenamed\r\n/);
+});
+
+test('Back gives the typed board again from its draft, with the version it was opened with', async ({ page }) => {
+    const boot = (title, revision) => [versionedBoot({ restoreDraft: true, revision, draftRevision: revision }), { title, editing: editFields().replaceAll(/value="(?:stored-now|opened)"/g, `value="${revision}"`) }];
+    const [opened, html] = boot('Saqlangan taxta', 'opened');
+    await openBuilder(page, { boot: opened, html });
+    await page.fill('#jeopardyTitle', 'Yozilgan taxta');
+    await page.goto(`${ORIGIN}/elsewhere`);
+
+    await page.route(`${ORIGIN}/builder`, (route) => route.fulfill({ contentType: 'text/html', body: harnessHtml(...boot('Boshqa oynada saqlangan', 'moved')) }));
+    await page.goBack();
+
+    await expect(page.locator('#jeopardyTitle')).toHaveValue('Yozilgan taxta');
+    expect(await versionsOf(page)).toEqual(['opened', 'opened']);
 });

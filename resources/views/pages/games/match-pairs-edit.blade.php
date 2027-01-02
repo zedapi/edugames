@@ -11,8 +11,7 @@
     @php
         use App\Support\Localization;
 
-        // Cover media is a uuid string; the legacy int key is only a deprecated replay fallback.
-        $oldCoverMediaId = trim((string) old('cover_media_uuid', old('cover_media_id', '')));
+        $oldCoverMediaId = $editing['coverMediaUuid'];
         $existingCoverMediaId = (string) ($set->coverMedia?->uuid ?? '');
         $selectedGradeIds = collect(old('grade_ids', data_get($set->config, 'grade_ids', $set->grade_id ? [$set->grade_id] : [])))
             ->map(fn ($value): string => trim((string) $value))
@@ -42,13 +41,16 @@
             subjects: @js($subjectOptions),
             imageMaxKb: @js((int) config('games.questions.image_max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB)),
             coverMaxKb: @js((int) config('games.cover.max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB)),
-            restoreDraft: @js(!session()->hasOldInput()),
+            restoreDraft: @js($editing['restoreDraft']),
+            revision: @js($editing['revision']),
+            draftRevision: @js($editing['draftRevision']),
+            savedVersion: @js($editing['savedVersion']),
             allowDraftRestoreOnSeed: true,
             initial: {
                 game_key: @js(old('game_key', $gameKey)),
                 title: @js(old('title', $set->title)),
                 description: @js(old('description', $set->description ?? '')),
-                coverPreviewUrl: @js($oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : old('cover_preview_url', $set->cover_url ?? '')),
+                coverPreviewUrl: @js($oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : ($set->cover_url ?? '')),
                 coverMediaId: @js($oldCoverMediaId !== '' ? $oldCoverMediaId : $existingCoverMediaId),
                 existingCoverMediaId: @js($existingCoverMediaId),
                 existingCoverPreviewUrl: @js($set->cover_url ?? ''),

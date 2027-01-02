@@ -82,6 +82,15 @@ it('keeps Save clickable and disables it only while the save is in flight', func
         ->and($html)->not->toContain('step="50"');
 })->with('online quiz builder pages');
 
+it('keeps the browser from refilling the editor with what was typed before, and leaves the create page alone', function (): void {
+    $owner = User::factory()->create();
+    $edit = '/uz/games/online-quiz/subjects/'.onlineQuizBuilderSubject($owner)->getKey().'/edit';
+    $before = fn (string $url): string => Str::afterLast(Str::before($this->actingAs($owner)->get($url)->assertOk()->getContent(), 'novalidate @submit="prepareForSubmit($event)"'), '<form');
+
+    expect($before($edit))->toContain('autocomplete="off"')
+        ->and($before('/uz/games/online-quiz/create'))->not->toContain('autocomplete');
+});
+
 it('renders the error anchors and the question controls in the order the builder ranks its errors by', function (Closure $url): void {
     $owner = User::factory()->create();
     $html = $this->actingAs($owner)->get($url($owner))->assertOk()->getContent();
@@ -601,7 +610,7 @@ it('refuses a save of a quiz changed after its page was opened and keeps what wa
     $this->from(onlineQuizUrl($quiz, $page))
         ->put(onlineQuizUrl($quiz), $typed)
         ->assertRedirect(onlineQuizUrl($quiz, $page))
-        ->assertSessionHasErrors(['revision' => __('online-quiz.manage.changed_title')]);
+        ->assertSessionHasErrors(['revision' => __('games.changed.set')]);
 
     expect(storedOnlineQuiz($quiz))->toBe($stored);
 
@@ -611,10 +620,11 @@ it('refuses a save of a quiz changed after its page was opened and keeps what wa
     expect($html)->toContain('name: '.Js::from('Birinchi oynada yozilgan nom')->toHtml())
         ->and($html)->not->toContain(e(__('games.builder.server_errors_title')))
         ->and(onlineQuizPageRevision($html))->toBe(OnlineQuizEdit::revision($quiz))
+        ->and($html)->toContain('data-returned="'.$typed['revision'].'"')
         ->and($notice)->toContain('role="alert"')
         ->and($notice)->toContain('href="http://localhost'.onlineQuizUrl($quiz, '/edit').'" target="_blank"');
 
-    foreach ([__('online-quiz.manage.changed_title'), __('online-quiz.manage.changed_kept'), __('online-quiz.manage.changed_replace', ['button' => __('games.update_set')]), __('online-quiz.manage.changed_open')] as $line) {
+    foreach ([__('games.changed.set'), __('games.changed.kept'), __('games.changed.replace', ['button' => __('games.update_set')]), __('games.changed.open')] as $line) {
         expect($notice)->toContain(e($line));
     }
 
@@ -661,7 +671,7 @@ it('refuses a save without a usable fingerprint and offers a fresh one', functio
     $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
 
     expect(storedOnlineQuiz($quiz))->toBe($stored)
-        ->and($html)->toContain(e(__('online-quiz.manage.changed_title')))
+        ->and($html)->toContain(e(__('games.changed.set')))
         ->and(onlineQuizPageRevision($html))->toBe(OnlineQuizEdit::revision($quiz));
 
     $this->putJson(onlineQuizUrl($quiz), onlineQuizTab($quiz, $sent))->assertUnprocessable()->assertJsonValidationErrorFor('revision');
@@ -686,7 +696,8 @@ it('keeps the fingerprint the page was opened with after another refusal', funct
     $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
 
     expect($html)->toContain(e(__('games.builder.server_errors_title')))
-        ->and(onlineQuizPageRevision($html))->toBe($keeps ? $opened : '');
+        ->and(onlineQuizPageRevision($html))->toBe($keeps ? $opened : '')
+        ->and($html)->toContain('data-returned="'.($keeps ? $opened : '').'"');
 
     $this->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['revision' => onlineQuizPageRevision($html), 'visibility' => 'public']))
         ->assertSessionHasErrors('revision');

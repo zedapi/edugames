@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -495,10 +496,10 @@ it('keeps both flags when the owner edits an imported set in the builder', funct
     $set = officialSetsFor($this->owner)->sole();
 
     $this->actingAs($this->owner)
-        ->put('/uz/games/'.$set->uuid, GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT, [
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, GameSetFactory::payload(GameContentService::GAME_ODD_ONE_OUT, [
             'title' => 'Edited in the builder',
             'visibility' => 'public',
-        ]))
+        ])))
         ->assertRedirect()
         ->assertSessionHasNoErrors()
         ->assertSessionMissing('error');
@@ -2852,7 +2853,7 @@ it('keeps the background the builder chose after the import of a grouping set wa
 
     $editor = app(GameContentService::class)->groupingEditorData($set->fresh(), 'uz');
 
-    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, [
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, [
         'game_key' => 'grouping',
         'title' => $set->title,
         'description' => $set->description,
@@ -2869,7 +2870,7 @@ it('keeps the background the builder chose after the import of a grouping set wa
             'text' => $element['text'],
             'existing_media_uuid' => $element['existing_media_uuid'],
         ], $editor['elements']),
-    ])->assertRedirect()->assertSessionHasNoErrors();
+    ]))->assertRedirect()->assertSessionHasNoErrors();
 
     $expected = $chosen === '' ? null : $chosen;
     expect(data_get($set->fresh()->config, 'ground'))->toBe($expected);
@@ -3133,7 +3134,7 @@ it('keeps a card description through a builder save until the picture changes', 
     ], $editor['elements']);
     $elements[3]['existing_media_uuid'] = $elements[4]['existing_media_uuid'];
 
-    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, [
+    $this->actingAs($this->owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, [
         'game_key' => 'grouping',
         'title' => $set->title,
         'description' => $set->description,
@@ -3143,7 +3144,7 @@ it('keeps a card description through a builder save until the picture changes', 
         'visibility' => 'public',
         'groups' => array_map(fn (array $group): array => ['id' => $group['id'], 'key' => $group['key'], 'name' => $group['name'], 'color' => $group['color']], $editor['groups']),
         'questions' => $elements,
-    ])->assertRedirect()->assertSessionHasNoErrors();
+    ]))->assertRedirect()->assertSessionHasNoErrors();
 
     $saved = app(GameContentService::class)->groupingData($set->fresh(), 'uz')['elements'];
 

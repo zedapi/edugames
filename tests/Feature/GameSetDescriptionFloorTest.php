@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -66,7 +67,7 @@ it('refuses a description under twenty characters when a set is updated, in ever
     $payload['_method'] = 'PUT';
 
     $this->actingAs($owner)
-        ->post('/uz/games/'.$set->uuid, $payload)
+        ->post('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors(['description']);
 
     expect($set->fresh()->description)->toBe($stored);

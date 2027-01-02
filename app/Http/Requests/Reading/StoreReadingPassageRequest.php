@@ -24,6 +24,9 @@ class StoreReadingPassageRequest extends FormRequest
         if ($language === null || is_string($language)) {
             $this->merge(['language' => ContentLanguages::normalize($language)]);
         }
+
+        $revision = $this->input('revision');
+        $this->merge(['revision' => is_scalar($revision) ? (string) $revision : '']);
     }
 
     /**
@@ -32,6 +35,7 @@ class StoreReadingPassageRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'revision' => ['nullable', 'string'],
             'title' => ['required', 'string', 'min:2', 'max:120'],
             'language' => ['required', 'string', Rule::in(array_keys((array) config('content_languages', [])))],
             'grade_id' => ['nullable', 'integer', Rule::exists('education_grades', 'id')],

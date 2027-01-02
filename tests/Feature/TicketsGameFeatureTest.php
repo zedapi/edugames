@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -104,7 +105,7 @@ it('updates ticket questions and removes deleted items', function () {
         ),
     ]);
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect();
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect();
 
     $fresh = $set->fresh('items');
     expect($fresh->title)->toBe('Yangilangan biletlar')

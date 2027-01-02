@@ -13,7 +13,7 @@
     $quickLanguageCodes = \App\Support\ContentLanguages::quickCodes();
 @endphp
 
-<form method="POST" action="{{ $formAction }}" novalidate enctype="multipart/form-data" @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
+<form method="POST" action="{{ $formAction }}"@isset($editing) autocomplete="off"@endisset novalidate enctype="multipart/form-data" @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
     @csrf
     @if ($httpMethod)
         @method($httpMethod)
@@ -24,7 +24,7 @@
     <input type="hidden" :name="existingCoverMediaField()" :value="existingCoverMediaValue()">
     <input type="hidden" name="remove_cover_image" :value="removeCover ? 1 : 0">
 
-    @include('partials.builder-error-summary')
+    @include('pages.games.partials.edit-guard', ['bound' => true])
 
     @php $publicMin = \App\Services\Games\GameContentService::PUBLIC_MIN_ITEMS; @endphp
     <x-games.builder-panel

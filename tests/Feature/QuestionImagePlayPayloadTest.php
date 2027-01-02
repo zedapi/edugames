@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -312,7 +313,7 @@ it('frees option media of an odd one out question dropped by an update', functio
         'options' => $item->options->sortBy('sort_order')->map(fn ($option): array => ['text' => $option->text])->values()->all(),
     ])->all();
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect()->assertSessionMissing('error');
 
     expect(MediaAsset::query()->whereIn('id', $mediaIds)->count())->toBe(0);
 });
@@ -347,7 +348,7 @@ it('forgets the viewer authorization cache of an option image dropped by an edit
             : ['text' => $option->text, 'existing_media_uuid' => $option->media?->uuid ?? ''])->values()->all(),
     ])->all();
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect()->assertSessionMissing('error');
 
     expect(Cache::has($key))->toBeFalse();
 });
@@ -372,7 +373,7 @@ it('forgets the viewer authorization cache of option images of a question remove
         'options' => $item->options->sortBy('sort_order')->map(fn ($option): array => ['text' => $option->text])->values()->all(),
     ])->all();
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect()->assertSessionMissing('error');
 
     expect($keys)->toHaveCount(2)
         ->and(collect($keys)->contains(fn (string $key): bool => Cache::has($key)))->toBeFalse();

@@ -67,7 +67,7 @@ export const revealBuilderError = async (entry, { notify = null, tick = null, wi
         const viewport = Number(win?.innerHeight) || 0;
 
         scrollTarget.scrollIntoView?.({
-            block: viewport > 0 && height > viewport / 2 ? 'start' : 'center',
+            block: viewport > 0 && height > viewport / 3 ? 'start' : 'center',
             behavior: prefersReducedMotion(win) ? 'instant' : 'smooth',
         });
 

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -406,7 +407,7 @@ it('blocks a free plan owner from growing a tug of war set past ten questions', 
     $payload['questions'] = manyGameQuestions(11);
 
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors('questions');
 
     expect($set->fresh()->items_count)->toBe(10);
@@ -473,7 +474,7 @@ it('blocks a paid plan owner from growing a tug of war set past sixty questions'
     $payload['questions'] = manyGameQuestions(61);
 
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors('questions');
 
     expect($set->fresh()->items_count)->toBe(60);
@@ -1005,10 +1006,10 @@ it('forbids admins from managing another users question set', function () {
         ->assertForbidden();
 
     $this->actingAs($admin)
-        ->put('/uz/games/'.$set->uuid, gamePayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, gamePayload([
             'title' => 'Admin update attempt',
             'subject_id' => 'other',
-        ]))
+        ])))
         ->assertForbidden();
 
     $this->actingAs($admin)
@@ -1082,10 +1083,10 @@ it('preserves the existing visibility on update when the request sends an invali
     $set = ContentSet::query()->latest('id')->firstOrFail();
 
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, gamePayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, gamePayload([
             'title' => 'Still public',
             'visibility' => 'invalid-visibility',
-        ]))
+        ])))
         ->assertRedirect();
 
     expect($set->fresh()->visibility)->toBe(GameContentService::VISIBILITY_PUBLIC);
@@ -1226,7 +1227,7 @@ it('keeps replaced cover media on disk when the update transaction rolls back', 
 
     try {
         \Illuminate\Support\Facades\DB::transaction(function () use ($service, $owner, $set): void {
-            $service->update($owner, $set->fresh(), gamePayload(['remove_cover_image' => true]));
+            $service->update($owner, $set->fresh(), gamePayload(['remove_cover_image' => true]), revision: null);
 
             throw new RuntimeException('force rollback');
         });
@@ -1255,7 +1256,7 @@ it('purges removed cover media after the update transaction commits', function (
     expect($cover)->not->toBeNull();
     Storage::disk('local')->assertExists($cover->path);
 
-    app(GameContentService::class)->update($owner, $set->fresh(), gamePayload(['remove_cover_image' => true]));
+    app(GameContentService::class)->update($owner, $set->fresh(), gamePayload(['remove_cover_image' => true]), revision: null);
 
     Storage::disk('local')->assertMissing($cover->path);
     expect(MediaAsset::query()->whereKey($cover->getKey())->exists())->toBeFalse();

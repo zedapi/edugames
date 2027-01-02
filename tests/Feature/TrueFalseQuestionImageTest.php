@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -98,7 +99,7 @@ it('keeps the picture of an older set after the form saves it again', function (
     $payload = GameSetFactory::payload(GameContentService::GAME_TRUE_FALSE);
     $payload['questions'][0] += ['existing_media_uuid' => $asset->uuid];
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -114,7 +115,7 @@ it('returns to text once the picture is removed in the form', function (): void 
     $payload = GameSetFactory::payload(GameContentService::GAME_TRUE_FALSE);
     $payload['questions'][0] += ['remove_image' => '1'];
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
