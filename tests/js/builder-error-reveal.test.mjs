@@ -197,6 +197,15 @@ describe('builder blocked click', () => {
 
         assert.equal(calls[0].block, 'start');
     });
+
+    it('aligns a notice taller than a third of a short phone to the top and centres a smaller one', async () => {
+        const calls = [];
+        const notice = (height) => ({ scrollIntoView: (options) => calls.push(options.block), focus: () => {}, getBoundingClientRect: () => ({ height }) });
+        await revealBuilderError({ key: 'x', message: 'm', resolveAnchor: () => notice(282) }, { win: { innerHeight: 568 } });
+        await revealBuilderError({ key: 'x', message: 'm', resolveAnchor: () => notice(180) }, { win: { innerHeight: 568 } });
+
+        assert.deepEqual(calls, ['start', 'center']);
+    });
 });
 
 describe('builder error reveal helpers', () => {
