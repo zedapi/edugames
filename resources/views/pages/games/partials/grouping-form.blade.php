@@ -38,7 +38,12 @@
         draftClearUrl: @js(route('games.drafts.destroy', ['locale' => app()->getLocale()])),
         draftServerDebounceMs: @js((int) config('games.drafts.server_debounce_ms', 7000)),
         contentSetUuid: @js($isEdit ? $set->uuid : null),
-        restoreDraft: @js(! session()->hasOldInput()),
+        restoreDraft: @js($editing['restoreDraft'] ?? ! session()->hasOldInput()),
+        @isset($editing)
+        revision: @js($editing['revision']),
+        draftRevision: @js($editing['draftRevision']),
+        savedVersion: @js($editing['savedVersion']),
+        @endisset
         allowDraftRestoreOnSeed: @js($isEdit),
         labels: {
             imageTooLarge: @js(__('uploads.image_too_large', ['max' => ':max'])),
@@ -87,7 +92,7 @@
 
     @include('pages.games.partials.creation-gate-notice')
 
-    <form method="POST" action="{{ $formAction }}" novalidate enctype="multipart/form-data" @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
+    <form method="POST" action="{{ $formAction }}"@isset($editing) autocomplete="off"@endisset novalidate enctype="multipart/form-data" @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
         @csrf
         @if ($formMethod !== 'POST')
             @method($formMethod)
@@ -97,7 +102,7 @@
         <input type="hidden" :name="existingCoverMediaField()" :value="cover.existingId">
         <input type="hidden" name="remove_cover_image" :value="cover.remove ? 1 : 0">
 
-        @include('partials.builder-error-summary')
+        @include('pages.games.partials.edit-guard', ['bound' => true])
 
         <section class="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-theme-xs dark:border-gray-800 dark:bg-gray-900/40">
             <header class="border-b border-gray-100 px-5 py-5 dark:border-gray-800 sm:px-6">

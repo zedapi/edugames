@@ -25,6 +25,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -110,6 +111,16 @@ class GameContentService
     public const COVER_IMAGE_KIND = 'content-set-cover';
 
     public const TEMP_COVER_IMAGE_KIND = 'content-set-cover-temp';
+
+    private const EDITED_BOARD_KEYS = ['board_rows', 'point_step', 'categories', 'ground'];
+
+    private const EDITED_ANSWER_KEYS = [
+        'correct_option', 'correct', 'accepted_answers',
+        'left', 'right',
+        'key', 'color', 'picture', 'group_key', 'alt',
+        'category', 'points', 'content_type', 'caption', 'answer',
+        'ticket',
+    ];
 
     public function __construct(
         private readonly GameHubCacheService $hubCache,
@@ -225,7 +236,7 @@ class GameContentService
         return $set;
     }
 
-    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null, ?callable $beforeWrite = null): ContentSet
+    public function update(User $owner, ContentSet $set, array $data, array $questionFiles = [], ?callable $beforeCommit = null, ?callable $beforeWrite = null, ?string $revision = ''): ContentSet
     {
         $previousVisibility = '';
         $gameKey = $this->normalizeGameKey($data['game_key'] ?? data_get($set->config, 'game_key'));
@@ -236,8 +247,13 @@ class GameContentService
             $data['cover_media_uuid'] = $uploadedCover->uuid;
         }
 
-        $write = function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, &$previousVisibility): ContentSet {
+        $write = function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, $revision, &$previousVisibility): ContentSet {
             $this->reloadLocked($set);
+
+            if ($revision !== null) {
+                $this->refuseStaleSave($set, $revision);
+            }
+
             $previousVisibility = (string) $set->visibility;
 
             [$subjectId, $configPatch] = $this->resolveSubjectSelection($data, (array) $set->config);
@@ -417,6 +433,68 @@ class GameContentService
     }
 
     /**
+     * @param  Collection<int, ContentItem>  $items
+     */
+    public function revision(ContentSet $set, Collection $items): string
+    {
+        $config = (array) $set->config;
+        $inOrder = [['sort_order', 'asc'], ['id', 'asc']];
+
+        return hash_hmac(
+            'sha256',
+            'content-set-revision|'.json_encode([
+                (string) $set->title,
+                (string) $set->description,
+                $set->selectedGradeIds(),
+                (string) $set->gradeOtherLabel(),
+                $set->subject_id ? (int) $set->subject_id : (string) ($config['subject_fallback'] ?? ''),
+                (int) $set->cover_media_id,
+                (string) $set->language,
+                (string) $set->visibility,
+                $this->comparable(Arr::only($config, self::EDITED_BOARD_KEYS)),
+                $items->sortBy($inOrder)->values()->map(fn (ContentItem $item): array => [
+                    (string) $item->type,
+                    (string) $item->prompt,
+                    (int) $item->media_id,
+                    $this->comparable(Arr::only((array) $item->answer_payload, self::EDITED_ANSWER_KEYS)),
+                    $item->options->sortBy($inOrder)->values()->map(fn (ContentItemOption $option): array => [
+                        (string) $option->text,
+                        (bool) $option->is_correct,
+                        (int) $option->media_id,
+                    ])->all(),
+                ])->all(),
+            ], JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    private function refuseStaleSave(ContentSet $set, string $revision): void
+    {
+        if (hash_equals($this->revision($set, $set->items()->with('options')->get()), $revision)) {
+            return;
+        }
+
+        throw ValidationException::withMessages(['revision' => __('games.changed.set')]);
+    }
+
+    private function comparable(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return is_bool($value) ? (string) (int) $value : (string) $value;
+        }
+
+        $value = array_map($this->comparable(...), $value);
+
+        if (array_is_list($value)) {
+            return $value;
+        }
+
+        ksort($value);
+
+        return array_filter($value, static fn (mixed $entry): bool => $entry !== '' && $entry !== []);
+    }
+
+    /**
      * Takes the row lock, so it is called inside a transaction and before anything else there.
      */
     private function reloadLocked(ContentSet $set): void
@@ -446,7 +524,10 @@ class GameContentService
         return max(1, $configured);
     }
 
-    public function renameJeopardyCategory(User $owner, ContentSet $set, string $oldName, string $newName): array
+    /**
+     * @return array{categories: array<int, string>, revision: string|null}
+     */
+    public function renameJeopardyCategory(User $owner, ContentSet $set, string $oldName, string $newName, string $revision = ''): array
     {
         if (! $this->canManage($owner, $set) || ! $this->supportsGame($set, self::GAME_JEOPARDY)) {
             throw ValidationException::withMessages([
@@ -463,14 +544,16 @@ class GameContentService
             ]);
         }
 
-        $updated = DB::transaction(function () use ($set, $oldName, $newName): ContentSet {
+        $openedFromStored = false;
+        $updated = DB::transaction(function () use ($set, $oldName, $newName, $revision, &$openedFromStored): ContentSet {
             /** @var ContentSet $lockedSet */
             $lockedSet = ContentSet::query()
                 ->whereKey($set->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $lockedSet->loadMissing('items');
+            $lockedSet->loadMissing('items.options');
+            $openedFromStored = hash_equals($this->revision($lockedSet, $lockedSet->items), $revision);
 
             $categories = collect($this->jeopardyCategories($lockedSet))
                 ->map(fn ($value): string => $this->normalizeJeopardyCategoryName($value))
@@ -537,7 +620,10 @@ class GameContentService
         $this->hubCache->invalidateForSet($updated, self::GAME_JEOPARDY);
         $this->invalidateOnlineGameCaches((int) $updated->owner_id, (int) $updated->getKey());
 
-        return $this->jeopardyCategories($updated);
+        return [
+            'categories' => $this->jeopardyCategories($updated),
+            'revision' => $openedFromStored ? $this->revision($updated, $updated->items) : null,
+        ];
     }
 
     public function delete(ContentSet $set): bool

@@ -10050,6 +10050,9 @@ window.gameContentBuilder = (config = {}) => ({
     draftClearUrl: gameDraftEndpointUrl(config.draftClearUrl),
     draftServerDebounceMs: Math.max(1000, Number(config.draftServerDebounceMs ?? 7000)),
     contentSetUuid: config.contentSetUuid ? String(config.contentSetUuid) : '',
+    revision: String(config.revision ?? ''),
+    draftRevision: String(config.draftRevision ?? config.revision ?? ''),
+    savedVersion: config.savedVersion === true,
     uploadUrl: String(config.imageUploadUrl || ''),
     coverUploadUrl: String(config.coverUploadUrl || ''),
     tempMediaDeleteUrlTemplate: String(config.tempMediaDeleteUrlTemplate || ''),
@@ -10213,8 +10216,18 @@ window.gameContentBuilder = (config = {}) => ({
 
         return draft;
     },
+    leaveSavedVersion() {
+        if (!this.savedVersion) {
+            return;
+        }
+
+        this.savedVersion = false;
+        window.history?.replaceState?.(window.history.state, '', window.location.pathname);
+    },
     persistDraft() {
         if (!this.draftKey) return;
+
+        this.leaveSavedVersion();
 
         const payload = this.buildPersistedDraftPayload();
 
@@ -10479,6 +10492,8 @@ window.gameContentBuilder = (config = {}) => ({
         return serverAge <= localAge ? serverDraft : localDraft;
     },
     applyDraftPayload(draft) {
+        this.revision = String(draft.revision ?? '');
+        this.draftRevision = this.revision;
         this.form = {
             ...this.form,
             ...(draft.form || {}),
@@ -10606,7 +10621,7 @@ window.gameContentBuilder = (config = {}) => ({
         }
     },
     flushServerDraft(options = {}) {
-        if (!this.draftSyncUrl || this.isSubmitting || !this.hasPendingChanges()) {
+        if (!this.draftSyncUrl || this.isSubmitting || this.savedVersion || !this.hasPendingChanges()) {
             return;
         }
 
@@ -10704,6 +10719,7 @@ window.gameContentBuilder = (config = {}) => ({
             },
             questions: safeQuestions,
             gameKey: safeForms.game_key,
+            ...(this.contentSetUuid ? { revision: this.draftRevision } : {}),
             v: GAME_BUILDER_DRAFT_VERSION,
         };
     },
@@ -11220,6 +11236,14 @@ window.gameContentBuilder = (config = {}) => ({
         };
     },
     initServerErrors() {
+        if (config.serverErrors?.revision) {
+            this.$nextTick(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const { entries, unmapped } = serverErrorEntries(config.serverErrors, (key) => this.serverErrorTarget(key));
 
         this.serverErrors = entries;

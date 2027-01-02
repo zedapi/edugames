@@ -2,8 +2,19 @@
 
 namespace App\Http\Requests\Games\Concerns;
 
+use App\Models\MediaAsset;
+use Illuminate\Support\Str;
+
 trait ValidatesMediaIdentifiers
 {
+    private const STORED_MEDIA = [
+        'existing_cover_media',
+        'existing_media',
+        'left_existing_media',
+        'right_existing_media',
+        'existing_background',
+    ];
+
     /**
      * Clients send the asset uuid. The legacy integer key stays accepted as a
      * deprecated draft-compat fallback: builder drafts are retained 14 days and a
@@ -94,5 +105,78 @@ trait ValidatesMediaIdentifiers
         }
 
         return false;
+    }
+
+    /**
+     * @param  iterable<int, array<array-key, mixed>>  $lists  rows keyed by the most rows the rules allow
+     * @return array<int|string, true>
+     */
+    private function purgedMedia(iterable $lists): array
+    {
+        $purged = [];
+
+        foreach ($lists as $maxRows => $rows) {
+            if (count($rows) > $maxRows) {
+                return [];
+            }
+
+            foreach ($rows as $row) {
+                foreach (is_array($row) ? $this->storedMedia($row) : [] as $identifier) {
+                    $purged[$identifier] = true;
+                }
+            }
+        }
+
+        foreach (array_chunk(array_keys($purged), 500) as $chunk) {
+            MediaAsset::withTrashed()
+                ->whereIn('uuid', array_filter($chunk, is_string(...)))
+                ->orWhereIn('id', array_filter($chunk, is_int(...)))
+                ->get(['id', 'uuid'])
+                ->each(function (MediaAsset $asset) use (&$purged): void {
+                    unset($purged[(int) $asset->getKey()], $purged[Str::lower((string) $asset->uuid)]);
+                });
+        }
+
+        return $purged;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     * @param  array<int|string, true>  $purged
+     * @return array<array-key, mixed>
+     */
+    private function withoutPurgedMedia(array $row, array $purged): array
+    {
+        foreach ($this->storedMedia($row) as $field => $identifier) {
+            if (isset($purged[$identifier])) {
+                $row[$field] = null;
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     * @return array<string, int|string>
+     */
+    private function storedMedia(array $row): array
+    {
+        $stored = [];
+
+        foreach (self::STORED_MEDIA as $name) {
+            $uuid = $row[$name.'_uuid'] ?? null;
+            $legacyId = $row[$name.'_id'] ?? null;
+
+            if (is_string($uuid) && Str::isUuid(trim($uuid))) {
+                $stored[$name.'_uuid'] = Str::lower(trim($uuid));
+            }
+
+            if (is_numeric($legacyId) && (int) $legacyId > 0) {
+                $stored[$name.'_id'] = (int) $legacyId;
+            }
+        }
+
+        return $stored;
     }
 }

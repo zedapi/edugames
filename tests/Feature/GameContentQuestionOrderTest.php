@@ -7,6 +7,7 @@ use App\Services\Games\GameContentService;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -131,7 +132,7 @@ it('keeps the stored order when an interleaved set is re-saved from either tab',
     $payload['_method'] = 'PUT';
 
     $this->actingAs($owner)
-        ->post('/uz/games/'.$set->uuid, $payload)
+        ->post('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

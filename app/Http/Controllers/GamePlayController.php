@@ -721,20 +721,20 @@ class GamePlayController extends Controller
         $validated = $request->validate([
             'old_name' => ['required', 'string', 'max:120'],
             'new_name' => ['required', 'string', 'max:120'],
+            'revision' => ['nullable', 'string'],
         ]);
 
-        $categories = $this->games->renameJeopardyCategory(
+        $renamed = $this->games->renameJeopardyCategory(
             $user,
             $contentSet,
             (string) $validated['old_name'],
             (string) $validated['new_name'],
+            (string) ($validated['revision'] ?? ''),
         );
 
         return response()->json([
             'message' => __('games.messages.updated'),
-            'data' => [
-                'categories' => $categories,
-            ],
+            'data' => $renamed,
         ]);
     }
 

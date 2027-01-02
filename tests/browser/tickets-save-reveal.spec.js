@@ -55,11 +55,12 @@ const EXTRAS = {
     },
 };
 
-const harnessHtml = (boot, extras) => `<!doctype html>
+const harnessHtml = (boot, extras, editing = '') => `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><title>tickets reveal harness</title>
 <style>[x-cloak]{display:none}</style></head>
 <body>
 <form id="form" x-data="ticketsBuilder(window.__boot, window.__extras)" method="POST" action="/save" ${formAttributes()}>
+    ${editing}
     <div data-builder-field="title"><input id="ticketsTitle" name="title" x-model="title"></div>
     <div data-builder-field="grade"><button type="button">8</button></div>
     <div data-builder-field="language" :data-invalid="isMarked('language') ? 'true' : null"><button type="button" id="language-pill" @click="language = 'uz'">uz</button><input type="hidden" name="language" :value="language"></div>
@@ -103,7 +104,7 @@ document.addEventListener('alpine:init', () => {
 <script type="module" src="/alpine.js"></script>
 </body></html>`;
 
-async function openHarness(page, { boot = {}, extras = {} } = {}) {
+async function openHarness(page, { boot = {}, extras = {}, editing = '', coverUpload = null } = {}) {
     const posts = [];
 
     await page.context().route(`${ORIGIN}/**`, async (route) => {
@@ -111,7 +112,7 @@ async function openHarness(page, { boot = {}, extras = {} } = {}) {
         const { pathname } = new URL(request.url());
 
         if (pathname === '/') {
-            return route.fulfill({ contentType: 'text/html', body: harnessHtml({ ...BOOT, ...boot }, { ...EXTRAS, ...extras }) });
+            return route.fulfill({ contentType: 'text/html', body: harnessHtml({ ...BOOT, ...boot }, { ...EXTRAS, ...extras }, editing) });
         }
 
         if (pathname.startsWith('/css/')) {
@@ -124,6 +125,10 @@ async function openHarness(page, { boot = {}, extras = {} } = {}) {
 
         if (pathname === '/alpine.js') {
             return route.fulfill({ contentType: 'text/javascript', path: ALPINE_SCRIPT });
+        }
+
+        if (pathname === '/cover-upload') {
+            return coverUpload(route);
         }
 
         if (pathname === '/save') {
@@ -345,3 +350,36 @@ test('a second submit while the first is in flight never reaches the native subm
 
     expect(submits).toBe(1);
 });
+
+test('a set changed meanwhile shows its notice first and saves on the next click', async ({ page }) => {
+    const editing = '<div data-builder-summary role="alert" tabindex="-1">Changed.</div>';
+    const { posts } = await openHarness(page, { boot: { questions: five() }, extras: { serverErrors: { revision: ['Changed.'] } }, editing });
+
+    await expect(page.locator('[data-builder-summary]')).toBeFocused();
+
+    await page.locator('#save').click();
+    await expect.poll(() => posts.length).toBe(1);
+});
+
+for (const [answer, status, body, uuid] of [['taken', 200, '{"data":{"media_uuid":"new-cover"}}', 'new-cover'], ['refused', 500, '{}', '']]) {
+    test(`a cover chosen on the edit page is sent ahead, and the save waits for it (${answer})`, async ({ page }) => {
+        const editing = '<input type="file" name="cover_image" x-ref="coverInput" @change="onCoverChange($event)"><input type="hidden" name="cover_media_uuid" :value="removeCover ? \'\' : coverMediaUuid">';
+        const { posts } = await openHarness(page, {
+            boot: { questions: five(), coverUploadUrl: '/cover-upload', coverMediaUuid: 'stored-cover' },
+            editing,
+            coverUpload: async (route) => {
+                await new Promise((resolve) => setTimeout(resolve, 600));
+                await route.fulfill({ status, contentType: 'application/json', body });
+            },
+        });
+
+        await page.locator('[name="cover_image"]').setInputFiles({ name: 'muqova.png', mimeType: 'image/png', buffer: Buffer.from('png') });
+        await page.locator('#save').dblclick({ force: true });
+
+        await expect.poll(() => posts.length, { timeout: 5000 }).toBe(1);
+        const sent = new URLSearchParams(posts[0]);
+        expect([sent.get('cover_media_uuid'), sent.get('cover_image')]).toEqual([uuid, uuid === '' ? 'muqova.png' : '']);
+        await page.waitForTimeout(200);
+        expect(posts.length).toBe(1);
+    });
+}

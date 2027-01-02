@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -147,7 +148,7 @@ it('keeps the order when the set is saved again without changes', function (): v
         $payload['questions'][$index]['id'] = $item->getKey();
     }
 
-    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, $payload)->assertRedirect()->assertSessionMissing('error');
+    $this->actingAs($owner)->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))->assertRedirect()->assertSessionMissing('error');
 
     expect(ContentItemOption::query()->orderBy('id')->pluck('id')->all())->not->toBe($oldOptionIds)
         ->and(optionOrderTexts($this->actingAs($owner)->get('/uz/games/'.$set->uuid)->assertOk()->getContent()))->toBe($before);

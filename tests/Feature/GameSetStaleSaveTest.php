@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 use Tests\Support\OnlineQuizEdit;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -36,7 +37,7 @@ it('writes every chosen value over a save that came after the set was loaded', f
         'grade_id' => null,
     ])->save();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload($gameKey));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload($gameKey), revision: null);
 
     expect($loaded->fresh()->only(array_keys($chosen)))->toBe($chosen);
 })->with([GameContentService::GAME_TUG_OF_WAR, GameContentService::GAME_MATCH_PAIRS, GameContentService::GAME_GROUPING]);
@@ -47,18 +48,18 @@ it('keeps the background another save chose when this one names none', function 
     $loaded = $set->fresh();
     $set->forceFill(['config' => [...(array) $set->config, 'ground' => 'forest']])->save();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING), revision: null);
 
     expect(data_get($set->fresh()->config, 'ground'))->toBe('forest');
 });
 
 it('writes the chosen background over another save that came after the set was loaded', function (): void {
     $set = GameSetFactory::create($this->owner, GameContentService::GAME_GROUPING);
-    app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['ground' => 'ocean']));
+    app(GameContentService::class)->update($this->owner, $set, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['ground' => 'ocean']), revision: null);
     $loaded = $set->fresh();
     $set->fresh()->forceFill(['config' => [...(array) $loaded->config, 'ground' => 'forest']])->save();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['ground' => 'ocean']));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['ground' => 'ocean']), revision: null);
 
     expect(data_get($set->fresh()->config, 'ground'))->toBe('ocean');
 });
@@ -79,7 +80,7 @@ it('never brings back a cover another save removed after the set was loaded', fu
     $loaded = $set->fresh('coverMedia');
     $set->fresh()->forceFill(['cover_media_id' => null])->save();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR), revision: null);
 
     expect($set->fresh()->cover_media_id)->toBeNull();
 });
@@ -89,7 +90,7 @@ it('refreshes the public lists when it hides a set another save made public', fu
     $loaded->fresh()->forceFill(['visibility' => 'public'])->save();
     $generation = app(GameHubCacheService::class)->publicGeneration();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR), revision: null);
 
     expect($loaded->fresh()->visibility)->toBe('private')
         ->and(app(GameHubCacheService::class)->publicGeneration())->not->toBe($generation);
@@ -110,7 +111,7 @@ it('answers not found when the set is gone before its row is locked', function (
     });
 
     $this->actingAs($this->owner)
-        ->put('/uz/games/'.$set->uuid, GameSetFactory::payload(GameContentService::GAME_GROUPING))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, GameSetFactory::payload(GameContentService::GAME_GROUPING)))
         ->assertNotFound();
 
     expect($removed)->toBeTrue();
@@ -120,7 +121,7 @@ it('saves a set that was deleted after it was loaded and leaves it deleted', fun
     $loaded = GameSetFactory::create($this->owner, GameContentService::GAME_GROUPING);
     $loaded->fresh()->delete();
 
-    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['title' => 'Yangi nom']));
+    app(GameContentService::class)->update($this->owner, $loaded, GameSetFactory::payload(GameContentService::GAME_GROUPING, ['title' => 'Yangi nom']), revision: null);
 
     $stored = ContentSet::withTrashed()->findOrFail($loaded->getKey());
 

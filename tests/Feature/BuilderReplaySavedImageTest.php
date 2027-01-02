@@ -48,9 +48,10 @@ function brsiOwnerWithBothPictures(): array
     ];
 }
 
-function brsiReplay(User $owner, string $gameKey, array $old): string
+function brsiReplay(User $owner, string $gameKey, array $old, array $attached = []): string
 {
     $set = GameSetFactory::create($owner, $gameKey);
+    $set->items()->firstOrFail()->update($attached);
 
     return test()->actingAs($owner)
         ->withSession(['errors' => new Illuminate\Support\ViewErrorBag, '_old_input' => $old])
@@ -162,7 +163,7 @@ it('names the saved picture apart from the temporary one when a grouping save is
     $old['questions'][0]['existing_media_uuid'] = $saved->uuid;
     $old['questions'][0]['temp_image_uuid'] = $temporary->uuid;
 
-    $html = brsiReplay($owner, GameContentService::GAME_GROUPING, $old);
+    $html = brsiReplay($owner, GameContentService::GAME_GROUPING, $old, ['media_id' => $saved->getKey()]);
 
     expect($html)->toContain(brsiFragment(['existing_image_url' => MediaAssetUrl::image($saved, 'uz')]))
         ->and($html)->toContain(brsiFragment(['existing_image_name' => 'saved.webp']));
@@ -210,7 +211,7 @@ it('names the saved background of a replayed grouping group', function (): void 
     $old['groups'][0]['existing_background_uuid'] = $saved->uuid;
     $old['groups'][0]['temp_background_uuid'] = $temporary->uuid;
 
-    $html = brsiReplay($owner, GameContentService::GAME_GROUPING, $old);
+    $html = brsiReplay($owner, GameContentService::GAME_GROUPING, $old, ['media_id' => $saved->getKey()]);
 
     expect($html)->toContain(brsiFragment(['existing_background_url' => MediaAssetUrl::image($saved, 'uz')]))
         ->and($html)->toContain(brsiFragment(['existing_background_name' => 'saved.webp']));

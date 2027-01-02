@@ -93,6 +93,10 @@ window.groupingBuilder = (config = {}) => ({
     draftClearUrl: gameDraftEndpointUrl(config.draftClearUrl),
     draftServerDebounceMs: Math.max(1000, Number(config.draftServerDebounceMs ?? 7000)),
     contentSetUuid: config.contentSetUuid ? String(config.contentSetUuid) : '',
+    revision: String(config.revision ?? ''),
+    draftRevision: String(config.draftRevision ?? config.revision ?? ''),
+    savedVersion: config.savedVersion === true,
+    openedSignature: null,
     restoreDraftEnabled: config.restoreDraft !== false,
     allowDraftRestoreOnSeed: Boolean(config.allowDraftRestoreOnSeed),
     seededContent: false,
@@ -148,6 +152,7 @@ window.groupingBuilder = (config = {}) => ({
         while (this.elements.length < this.minElements) this.addElement();
         this.repairAssignments();
         this.syncSubjectSelectElement();
+        this.openedSignature = this.contentSetUuid ? this.draftPayloadSignature(this.buildDraftPayload()) : null;
         this.maybeRestoreDraft();
         this.initServerDraft();
         this.initServerErrors();
@@ -648,6 +653,7 @@ window.groupingBuilder = (config = {}) => ({
     buildDraftPayload() {
         return {
             version: GROUPING_DRAFT_VERSION,
+            ...(this.contentSetUuid ? { revision: this.draftRevision } : {}),
             updatedAt: Date.now(),
             metadata: {
                 title: this.form.title,
@@ -664,6 +670,21 @@ window.groupingBuilder = (config = {}) => ({
             elements: this.elements.map((element) => this.serializeElement(element)),
         };
     },
+    isAsOpened(payload) {
+        if (this.openedSignature === null) return false;
+        if (this.draftPayloadSignature(payload) === this.openedSignature) return true;
+        this.openedSignature = null;
+
+        return false;
+    },
+    leaveSavedVersion() {
+        if (!this.savedVersion) {
+            return;
+        }
+
+        this.savedVersion = false;
+        window.history?.replaceState?.(window.history.state, '', window.location.pathname);
+    },
     // Reactive autosave. Building the payload here makes Alpine track every
     // persisted field (including nested group/element edits) as a dependency, so
     // this effect re-runs on any change and debounces a localStorage write. It is
@@ -679,6 +700,8 @@ window.groupingBuilder = (config = {}) => ({
             return;
         }
         window.clearTimeout(this.draftTimer);
+        if (this.isAsOpened(payload)) return;
+        this.leaveSavedVersion();
         this.draftTimer = window.setTimeout(() => {
             try {
                 localStorage.setItem(this.draftKey, JSON.stringify(payload));
@@ -736,6 +759,9 @@ window.groupingBuilder = (config = {}) => ({
         const { groups, elements } = rows;
         if (!groups.length && text(metadata.title) === '') return false;
 
+        this.revision = String(draft.revision ?? '');
+        this.draftRevision = this.revision;
+        this.openedSignature = null;
         const gradeIds = this.normalizeGradeIds(metadata.grade_ids || (metadata.grade_id ? [metadata.grade_id] : []));
         this.form = {
             ...this.form,
@@ -989,6 +1015,8 @@ window.groupingBuilder = (config = {}) => ({
         } catch (_) {
             return;
         }
+
+        if (this.isAsOpened(payload)) return;
 
         const signature = this.draftPayloadSignature(payload);
         if (!options.force && signature === this.lastServerDraftSignature) return;
@@ -1332,6 +1360,14 @@ window.groupingBuilder = (config = {}) => ({
         return { ...this.itemTarget(element, 40, Number(elementMatch[1]), control, rank), snapshot: () => [element.type, element.text, element.groupKey, element.tempId, element.existingId, element.remove] };
     },
     initServerErrors() {
+        if (config.serverErrors?.revision) {
+            this.$nextTick?.(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const build = this.errorTools().serverErrorEntries;
 
         if (typeof build !== 'function') {

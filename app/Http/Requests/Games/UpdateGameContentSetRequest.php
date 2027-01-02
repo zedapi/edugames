@@ -25,6 +25,8 @@ class UpdateGameContentSetRequest extends FormRequest
     use ValidatesMediaIdentifiers;
     use ValidatesQuestionAllowance;
 
+    private bool $lostStoredPicture = false;
+
     public function authorize(): bool
     {
         $user = $this->user();
@@ -45,6 +47,17 @@ class UpdateGameContentSetRequest extends FormRequest
     }
 
     public function rules(): array
+    {
+        return [
+            'revision' => ['nullable', 'string'],
+            ...$this->contentRules(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function contentRules(): array
     {
         $min = (int) config('games.questions.min', 1);
         $max = (int) config('games.questions.max', 100);
@@ -218,151 +231,161 @@ class UpdateGameContentSetRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            $this->validateGradeSelection($validator);
-            $this->validateSubjectForGrade($validator);
-            $this->validateQuestionAllowance(
-                $validator,
-                (string) $this->input('game_key'),
-                $this->route('contentSet') instanceof ContentSet ? (int) $this->route('contentSet')->items_count : 0,
-            );
+            $reported = $validator->errors()->count();
+            $this->validateContent($validator);
 
-            if ($this->isMatchPairsGame()) {
-                $this->validateMatchPairs($validator);
-
-                return;
-            }
-
-            if ($this->isGroupingGame()) {
-                $this->validateGrouping($validator);
-
-                return;
-            }
-
-            if ($this->isJeopardyGame()) {
-                $this->validateJeopardyBoard($validator);
-
-                return;
-            }
-
-            if ($this->isTicketsGame()) {
-                $this->validateTicketsBoard($validator);
-
-                return;
-            }
-
-            $isTrueFalse = (string) $this->input('game_key') === GameContentService::GAME_TRUE_FALSE;
-            $isOddOneOut = (string) $this->input('game_key') === GameContentService::GAME_ODD_ONE_OUT;
-
-            foreach (array_values((array) $this->input('questions', [])) as $index => $question) {
-                if (! \is_array($question)) {
-                    continue;
-                }
-
-                $type = (string) ($question['type'] ?? GameContentService::ITEM_TEST);
-                $options = collect((array) ($question['options'] ?? []))
-                    ->map(fn (mixed $option): array => \is_array($option) ? $option : [])
-                    ->values();
-                $filledOptions = $options
-                    ->filter(fn (array $option): bool => trim((string) ($option['text'] ?? '')) !== '')
-                    ->values();
-
-                // A true/false set holds boolean statements only. The builder hides
-                // the test tab for this game key, but hiding is not enforcement:
-                // a crafted request has to be refused here.
-                if ($isTrueFalse && $type === GameContentService::ITEM_TEST) {
-                    $validator->errors()->add(
-                        "questions.$index.type",
-                        __('games.validation.true_false_boolean_only'),
-                    );
-
-                    continue;
-                }
-
-                if ($isOddOneOut && $type !== GameContentService::ITEM_TEST) {
-                    $validator->errors()->add(
-                        "questions.$index.type",
-                        __('games.validation.odd_one_out_test_only'),
-                    );
-
-                    continue;
-                }
-
-                if ($isOddOneOut) {
-                    $itemExists = fn (array $option): bool => trim((string) ($option['text'] ?? '')) !== ''
-                        || (! filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)
-                            && ($this->hasMediaIdentifier($option, 'temp_image_uuid', 'temp_image_id')
-                                || $this->hasMediaIdentifier($option, 'existing_media_uuid', 'existing_media_id')));
-
-                    if ($options->filter($itemExists)->count() !== 4) {
-                        $validator->errors()->add(
-                            "questions.$index.options",
-                            __('games.validation.odd_one_out_four_items'),
-                        );
-                    } elseif ($filledOptions->map(fn (array $option): string => mb_strtolower(trim((string) $option['text'])))->unique()->count() !== $filledOptions->count()) {
-                        $validator->errors()->add(
-                            "questions.$index.options",
-                            __('games.validation.odd_one_out_distinct_items'),
-                        );
-                    }
-
-                    $imageIdentifiers = $options
-                        ->reject(fn (array $option): bool => filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN))
-                        ->map(function (array $option): string {
-                            foreach (['temp_image_uuid', 'temp_image_id', 'existing_media_uuid', 'existing_media_id'] as $key) {
-                                $value = $option[$key] ?? '';
-
-                                if (is_scalar($value) && trim((string) $value) !== '') {
-                                    return trim((string) $value);
-                                }
-                            }
-
-                            return '';
-                        })
-                        ->filter(fn (string $identifier): bool => $identifier !== '');
-
-                    if ($imageIdentifiers->unique()->count() !== $imageIdentifiers->count()) {
-                        $validator->errors()->add(
-                            "questions.$index.options",
-                            __('games.validation.odd_one_out_distinct_images'),
-                        );
-                    }
-
-                    $correctOption = $question['correct_option'] ?? null;
-                    $correctIndex = is_numeric($correctOption) ? (int) $correctOption : -1;
-                    $correctOptionData = $correctIndex >= 0 && $correctIndex <= 3 ? $options->get($correctIndex) : null;
-
-                    if ($correctOptionData === null || ! $itemExists($correctOptionData)) {
-                        $validator->errors()->add(
-                            "questions.$index.correct_option",
-                            __('games.validation.correct_option'),
-                        );
-                    }
-
-                    continue;
-                }
-
-                if ($type === GameContentService::ITEM_TEST) {
-                    if ($filledOptions->count() < 2) {
-                        $validator->errors()->add("questions.$index.options", __('games.validation.test_options'));
-                    }
-
-                    $correctOption = $question['correct_option'] ?? null;
-                    $correctIndex = is_numeric($correctOption) ? (int) $correctOption : -1;
-                    $correctFilled = $correctIndex >= 0 && trim((string) data_get($options->get($correctIndex), 'text', '')) !== '';
-                    if (! $correctFilled) {
-                        $validator->errors()->add("questions.$index.correct_option", __('games.validation.correct_option'));
-                    }
-
-                    continue;
-                }
-
-                if (\in_array($type, ['yes_no', 'true_false'], true)) {
-                    if (! \in_array($question['correct_bool'] ?? null, [true, false, 1, 0, '1', '0'], true)) {
-                        $validator->errors()->add("questions.$index.correct_bool", __('games.validation.correct_bool'));
-                    }
-                }
+            if ($this->lostStoredPicture && $validator->errors()->count() > $reported) {
+                $validator->errors()->add('revision', __('games.changed.set'));
             }
         });
+    }
+
+    private function validateContent(Validator $validator): void
+    {
+        $this->validateGradeSelection($validator);
+        $this->validateSubjectForGrade($validator);
+        $this->validateQuestionAllowance(
+            $validator,
+            (string) $this->input('game_key'),
+            $this->route('contentSet') instanceof ContentSet ? (int) $this->route('contentSet')->items_count : 0,
+        );
+
+        if ($this->isMatchPairsGame()) {
+            $this->validateMatchPairs($validator);
+
+            return;
+        }
+
+        if ($this->isGroupingGame()) {
+            $this->validateGrouping($validator);
+
+            return;
+        }
+
+        if ($this->isJeopardyGame()) {
+            $this->validateJeopardyBoard($validator);
+
+            return;
+        }
+
+        if ($this->isTicketsGame()) {
+            $this->validateTicketsBoard($validator);
+
+            return;
+        }
+
+        $isTrueFalse = (string) $this->input('game_key') === GameContentService::GAME_TRUE_FALSE;
+        $isOddOneOut = (string) $this->input('game_key') === GameContentService::GAME_ODD_ONE_OUT;
+
+        foreach (array_values((array) $this->input('questions', [])) as $index => $question) {
+            if (! \is_array($question)) {
+                continue;
+            }
+
+            $type = (string) ($question['type'] ?? GameContentService::ITEM_TEST);
+            $options = collect((array) ($question['options'] ?? []))
+                ->map(fn (mixed $option): array => \is_array($option) ? $option : [])
+                ->values();
+            $filledOptions = $options
+                ->filter(fn (array $option): bool => trim((string) ($option['text'] ?? '')) !== '')
+                ->values();
+
+            // A true/false set holds boolean statements only. The builder hides
+            // the test tab for this game key, but hiding is not enforcement:
+            // a crafted request has to be refused here.
+            if ($isTrueFalse && $type === GameContentService::ITEM_TEST) {
+                $validator->errors()->add(
+                    "questions.$index.type",
+                    __('games.validation.true_false_boolean_only'),
+                );
+
+                continue;
+            }
+
+            if ($isOddOneOut && $type !== GameContentService::ITEM_TEST) {
+                $validator->errors()->add(
+                    "questions.$index.type",
+                    __('games.validation.odd_one_out_test_only'),
+                );
+
+                continue;
+            }
+
+            if ($isOddOneOut) {
+                $itemExists = fn (array $option): bool => trim((string) ($option['text'] ?? '')) !== ''
+                    || (! filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                        && ($this->hasMediaIdentifier($option, 'temp_image_uuid', 'temp_image_id')
+                            || $this->hasMediaIdentifier($option, 'existing_media_uuid', 'existing_media_id')));
+
+                if ($options->filter($itemExists)->count() !== 4) {
+                    $validator->errors()->add(
+                        "questions.$index.options",
+                        __('games.validation.odd_one_out_four_items'),
+                    );
+                } elseif ($filledOptions->map(fn (array $option): string => mb_strtolower(trim((string) $option['text'])))->unique()->count() !== $filledOptions->count()) {
+                    $validator->errors()->add(
+                        "questions.$index.options",
+                        __('games.validation.odd_one_out_distinct_items'),
+                    );
+                }
+
+                $imageIdentifiers = $options
+                    ->reject(fn (array $option): bool => filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN))
+                    ->map(function (array $option): string {
+                        foreach (['temp_image_uuid', 'temp_image_id', 'existing_media_uuid', 'existing_media_id'] as $key) {
+                            $value = $option[$key] ?? '';
+
+                            if (is_scalar($value) && trim((string) $value) !== '') {
+                                return trim((string) $value);
+                            }
+                        }
+
+                        return '';
+                    })
+                    ->filter(fn (string $identifier): bool => $identifier !== '');
+
+                if ($imageIdentifiers->unique()->count() !== $imageIdentifiers->count()) {
+                    $validator->errors()->add(
+                        "questions.$index.options",
+                        __('games.validation.odd_one_out_distinct_images'),
+                    );
+                }
+
+                $correctOption = $question['correct_option'] ?? null;
+                $correctIndex = is_numeric($correctOption) ? (int) $correctOption : -1;
+                $correctOptionData = $correctIndex >= 0 && $correctIndex <= 3 ? $options->get($correctIndex) : null;
+
+                if ($correctOptionData === null || ! $itemExists($correctOptionData)) {
+                    $validator->errors()->add(
+                        "questions.$index.correct_option",
+                        __('games.validation.correct_option'),
+                    );
+                }
+
+                continue;
+            }
+
+            if ($type === GameContentService::ITEM_TEST) {
+                if ($filledOptions->count() < 2) {
+                    $validator->errors()->add("questions.$index.options", __('games.validation.test_options'));
+                }
+
+                $correctOption = $question['correct_option'] ?? null;
+                $correctIndex = is_numeric($correctOption) ? (int) $correctOption : -1;
+                $correctFilled = $correctIndex >= 0 && trim((string) data_get($options->get($correctIndex), 'text', '')) !== '';
+                if (! $correctFilled) {
+                    $validator->errors()->add("questions.$index.correct_option", __('games.validation.correct_option'));
+                }
+
+                continue;
+            }
+
+            if (\in_array($type, ['yes_no', 'true_false'], true)) {
+                if (! \in_array($question['correct_bool'] ?? null, [true, false, 1, 0, '1', '0'], true)) {
+                    $validator->errors()->add("questions.$index.correct_bool", __('games.validation.correct_bool'));
+                }
+            }
+        }
     }
 
     /**
@@ -463,6 +486,7 @@ class UpdateGameContentSetRequest extends FormRequest
         );
 
         $this->merge([
+            'revision' => $this->scalarText($this->input('revision')),
             'title' => $this->trimmedOrRaw($this->input('title')),
             'description' => $this->trimmedOrRaw($this->input('description')),
             'game_key' => $gameKey,
@@ -483,6 +507,38 @@ class UpdateGameContentSetRequest extends FormRequest
         ]);
 
         $this->orderSharedBuilderQuestionsByPosition();
+        $this->forgetPurgedMedia();
+    }
+
+    private function forgetPurgedMedia(): void
+    {
+        $cover = $this->only(['existing_cover_media_uuid', 'existing_cover_media_id']);
+        $questions = (array) $this->input('questions', []);
+        $groups = (array) $this->input('groups', []);
+        $purged = $this->purgedMedia((static function () use ($cover, $questions, $groups): iterable {
+            yield 1 => [$cover];
+            yield (int) config('games.questions.max', 100) => $questions;
+            yield (int) config('games.grouping.max_groups', 8) => $groups;
+
+            foreach ($questions as $question) {
+                yield 4 => is_array($question) ? (array) ($question['options'] ?? []) : [];
+            }
+        })());
+
+        if ($purged === []) {
+            return;
+        }
+
+        $this->merge($this->withoutPurgedMedia($cover, $purged));
+
+        $kept = fn (mixed $row): mixed => is_array($row) ? $this->withoutPurgedMedia($row, $purged) : $row;
+        $keptQuestions = array_map(fn (mixed $question): mixed => is_array($question) && is_array($question['options'] ?? null)
+            ? [...$kept($question), 'options' => array_map($kept, $question['options'])]
+            : $kept($question), $questions);
+        $keptGroups = array_map($kept, $groups);
+        $this->lostStoredPicture = $keptQuestions !== $questions || $keptGroups !== $groups;
+
+        $this->merge(array_filter(['questions' => $keptQuestions, 'groups' => $keptGroups]));
     }
 
     private function normalizedGradeIds(): array

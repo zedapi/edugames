@@ -33,6 +33,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Monolog\Handler\NullHandler;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -776,7 +777,7 @@ it('shows a renamed set under its new title on the next load', function (string 
     $uuid = Str::afterLast($cards[$place]['path'], '/');
 
     $this->actingAs($this->official)
-        ->put('/uz/games/'.$uuid, homeCardsEdit('uz', 20, ['title' => 'A renamed set']))
+        ->put('/uz/games/'.$uuid, GameSetEdit::opened($uuidSets[$uuid], homeCardsEdit('uz', 20, ['title' => 'A renamed set'])))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -952,8 +953,8 @@ it('stops offering a set after an ordinary edit and keeps the others', function 
     expect(array_keys($pools->offered('uz')))->toBe(['math-uz-true-false-02']);
 })->with([
     'made private' => [fn (ContentSet $set) => test()->patchJson("/uz/games/{$set->uuid}/visibility", ['visibility' => 'private'])->assertOk()],
-    'moved to another language' => [fn (ContentSet $set) => test()->put('/uz/games/'.$set->uuid, homeCardsEdit('ru', 20))->assertRedirect()->assertSessionHasNoErrors()],
-    'cut to 9 questions' => [fn (ContentSet $set) => test()->put('/uz/games/'.$set->uuid, homeCardsEdit('uz', 9))->assertRedirect()->assertSessionHasNoErrors()],
+    'moved to another language' => [fn (ContentSet $set) => test()->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, homeCardsEdit('ru', 20)))->assertRedirect()->assertSessionHasNoErrors()],
+    'cut to 9 questions' => [fn (ContentSet $set) => test()->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, homeCardsEdit('uz', 9)))->assertRedirect()->assertSessionHasNoErrors()],
     'deleted' => [fn (ContentSet $set) => test()->delete('/uz/games/'.$set->uuid)->assertRedirect()],
 ]);
 

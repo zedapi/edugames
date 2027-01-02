@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
 use Tests\Support\OnlineQuizEdit;
 use Tests\TestCase;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -172,13 +173,13 @@ it('attaches an owner\'s own saved picture on update but never another teacher\'
     $own = MediaAsset::query()->where('uuid', $ownUuid)->firstOrFail();
 
     $this->actingAs($teacher)
-        ->put('/uz/games/'.$set->uuid, imageReuseSetPayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, imageReuseSetPayload([
             imageReuseQuestion(0, ['id' => $items[0]->getKey(), 'existing_media_uuid' => $ownUuid]),
             imageReuseQuestion(1, ['id' => $items[1]->getKey(), 'temp_image_uuid' => $ownUuid]),
             imageReuseQuestion(2, ['id' => $items[2]->getKey(), 'temp_image_uuid' => $foreignUuid]),
             imageReuseQuestion(3, ['id' => $items[3]->getKey()]),
             imageReuseQuestion(4, ['id' => $items[4]->getKey()]),
-        ]))
+        ])))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
@@ -206,13 +207,13 @@ it('keeps the shared picture on the other nine questions when one question clear
     $asset = MediaAsset::query()->where('uuid', $mediaUuid)->firstOrFail();
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, imageReuseSetPayload($items->map(
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, imageReuseSetPayload($items->map(
             fn (ContentItem $item, int $index): array => imageReuseQuestion($index, [
                 'id' => $item->getKey(),
                 'existing_media_uuid' => $mediaUuid,
                 'remove_image' => $index === 0 ? 1 : 0,
             ]),
-        )->all()))
+        )->all())))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

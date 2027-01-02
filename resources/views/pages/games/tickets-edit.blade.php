@@ -11,8 +11,7 @@
         ->all();
 
     $questionsSeed = collect($initialQuestions ?: $existingQuestions)->values()->all();
-    // Cover media is a uuid string; the legacy int key is only a deprecated replay fallback.
-    $oldCoverMediaUuid = trim((string) old('cover_media_uuid', old('cover_media_id', '')));
+    $oldCoverMediaUuid = $editing['coverMediaUuid'];
     $coverPreview = $oldCoverMediaUuid !== ''
         ? (string) route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaUuid], false)
         : (string) ($set->cover_url ?? '');
@@ -42,6 +41,9 @@
         'visibility' => old('visibility', $set->visibility),
         'coverName' => $oldCoverMediaUuid !== '' ? '' : (string) ($set->coverMedia?->original_name ?? ''),
         'coverPreview' => $coverPreview,
+        'coverUploadUrl' => route('games.cover-image.upload', ['locale' => app()->getLocale()]),
+        'coverMediaUuid' => $oldCoverMediaUuid,
+        'removeCover' => filter_var(old('remove_cover_image', false), FILTER_VALIDATE_BOOLEAN),
     ];
 @endphp
 
@@ -69,7 +71,7 @@
             'submitLabel' => __('tickets.builder.update_submit'),
             'cancelHref' => Localization::path('/games/'.$set->uuid),
             'gameKey' => $gameKey,
-            'existingCoverMediaId' => (string) old('existing_cover_media_uuid', $set->coverMedia?->uuid ?? ''),
+            'existingCoverMediaId' => (string) ($set->coverMedia?->uuid ?? ''),
             'languages' => $languages,
             'gradeOptions' => $gradeOptions,
             'builderBoot' => $builderBoot,

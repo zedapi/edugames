@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -96,7 +97,7 @@ it('drops the free level when the author moves the set onto a real grade', funct
     $payload['_method'] = 'PUT';
 
     $this->actingAs($owner)
-        ->post('/uz/games/'.$set->uuid, $payload)
+        ->post('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 

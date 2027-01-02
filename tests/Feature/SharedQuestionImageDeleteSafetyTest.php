@@ -152,7 +152,7 @@ function sharedImageSet(User $owner, string $game, array $rows, array $extra = [
 
 function sharedImageUpdate(User $owner, ContentSet $set, array $payload): void
 {
-    app(GameContentService::class)->update($owner, $set->fresh(), $payload);
+    app(GameContentService::class)->update($owner, $set->fresh(), $payload, revision: null);
 }
 
 it('keeps a shared picture when one question clears it', function (string $storage): void {
@@ -946,7 +946,7 @@ dataset('purged claim paths', function (): array {
             $set = $games->create($owner, $payload);
             $payload['questions'][0]['temp_image_uuid'] = $uuid;
 
-            return $games->update($owner, $set->fresh(), $payload);
+            return $games->update($owner, $set->fresh(), $payload, revision: null);
         }],
         'quiz question temp' => ['image', $gone('Question 1'), 0, 1, $quizQuestion('temp_image_uuid')],
         'quiz question existing' => ['image', $gone('Question 1'), 0, 1, $quizQuestion('existing_media_uuid')],

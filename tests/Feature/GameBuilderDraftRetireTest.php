@@ -12,6 +12,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -98,7 +99,7 @@ it('retires an edit draft on update so a page opened before the update cannot re
         ->assertOk();
 
     $this->actingAs($owner)
-        ->post('/uz/games/'.$set->uuid, [...GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR), '_method' => 'PUT'])
+        ->post('/uz/games/'.$set->uuid, GameSetEdit::opened($set, [...GameSetFactory::payload(GameContentService::GAME_TUG_OF_WAR), '_method' => 'PUT']))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 

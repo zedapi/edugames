@@ -133,6 +133,9 @@ window.matchPairsBuilder = (config = {}) => ({
     draftClearUrl: gameDraftEndpointUrl(config.draftClearUrl),
     draftServerDebounceMs: Math.max(1000, Number(config.draftServerDebounceMs ?? 7000)),
     contentSetUuid: config.contentSetUuid ? String(config.contentSetUuid) : '',
+    revision: String(config.revision ?? ''),
+    draftRevision: String(config.draftRevision ?? config.revision ?? ''),
+    savedVersion: config.savedVersion === true,
     imageUploadUrl: String(config.imageUploadUrl || ''),
     coverUploadUrl: String(config.coverUploadUrl || ''),
     tempMediaDeleteUrlTemplate: String(config.tempMediaDeleteUrlTemplate || ''),
@@ -557,13 +560,13 @@ window.matchPairsBuilder = (config = {}) => ({
         return this.labels.coverSelected || '';
     },
     coverMediaValue() {
-        return this.removeCover ? '' : String(this.coverMediaId || '');
+        return this.removeCover || this.coverMediaId === this.existingCoverMediaId ? '' : String(this.coverMediaId || '');
     },
     coverMediaField() {
         return mediaFieldName('cover_media', this.coverMediaValue());
     },
     existingCoverMediaValue() {
-        if (this.removeCover || this.coverMediaId) {
+        if (this.removeCover || this.coverMediaValue() !== '') {
             return '';
         }
 
@@ -1256,6 +1259,14 @@ window.matchPairsBuilder = (config = {}) => ({
         };
     },
     initServerErrors() {
+        if (config.serverErrors?.revision) {
+            this.$nextTick?.(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const build = this.errorTools().serverErrorEntries;
 
         if (typeof build !== 'function') {
@@ -1409,6 +1420,7 @@ window.matchPairsBuilder = (config = {}) => ({
     buildDraftPayload() {
         return {
             v: DRAFT_VERSION,
+            ...(this.contentSetUuid ? { revision: this.draftRevision } : {}),
             gameKey: String(this.form.game_key || 'match_pairs').slice(0, 40),
             form: {
                 title: String(this.form.title || '').slice(0, 150),
@@ -1578,6 +1590,8 @@ window.matchPairsBuilder = (config = {}) => ({
         }
     },
     applyDraftPayload(draft) {
+        this.revision = String(draft.revision ?? '');
+        this.draftRevision = this.revision;
         this.form = {
             ...this.form,
             ...(draft.form || {}),
@@ -1621,10 +1635,20 @@ window.matchPairsBuilder = (config = {}) => ({
 
         return draft;
     },
+    leaveSavedVersion() {
+        if (!this.savedVersion) {
+            return;
+        }
+
+        this.savedVersion = false;
+        window.history?.replaceState?.(window.history.state, '', window.location.pathname);
+    },
     persistDraft() {
         if (!this.draftKey) {
             return;
         }
+
+        this.leaveSavedVersion();
 
         const payload = this.buildPersistedDraftPayload();
 
@@ -1818,7 +1842,7 @@ window.matchPairsBuilder = (config = {}) => ({
         }
     },
     flushServerDraft(options = {}) {
-        if (!this.draftSyncUrl || this.submitting || !this.hasPendingChanges()) {
+        if (!this.draftSyncUrl || this.submitting || this.savedVersion || !this.hasPendingChanges()) {
             return;
         }
 

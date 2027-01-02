@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -475,10 +476,10 @@ it('pins an update to the surface the set was created on', function (): void {
 
     // Same payload shape as a baraban set: only the key differs.
     $this->actingAs($user)
-        ->put('/uz/games/'.$set->uuid, quotaGamePayload([
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, quotaGamePayload([
             'game_key' => GameContentService::GAME_BARABAN,
             'title' => 'Baraban deb qayta kalitlash',
-        ]))
+        ])))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 

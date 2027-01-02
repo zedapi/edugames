@@ -40,7 +40,7 @@
 <form
     x-data="ticketsBuilder(@js($builderBoot), @js($builderExtras))"
     method="POST"
-    action="{{ $formAction }}"
+    action="{{ $formAction }}"@isset($editing) autocomplete="off"@endisset
     novalidate
     enctype="multipart/form-data"
     class="space-y-6"
@@ -55,6 +55,9 @@
 
     <input type="hidden" name="game_key" value="{{ $gameKey }}">
     <input type="hidden" name="existing_cover_media_uuid" value="{{ $existingCoverMediaId }}">
+    @isset($editing)
+        <input type="hidden" name="cover_media_uuid" value="{{ $editing['coverMediaUuid'] }}" :value="removeCover ? '' : coverMediaUuid">
+    @endisset
     <input type="hidden" name="remove_cover_image" :value="removeCover ? '1' : '0'">
     <input type="hidden" name="grade_id" :value="selectedGrades[0] || ''">
     <input type="hidden" name="visibility" :value="visibility">
@@ -64,7 +67,7 @@
     </template>
     <input type="hidden" name="grade_other" :value="gradeOtherLabel()">
 
-    @include('partials.builder-error-summary')
+    @include('pages.games.partials.edit-guard')
 
     {{-- Reactive submit payload: one flat, contiguous question list grouped by ticket order. --}}
     <template x-for="(entry, index) in flatQuestions" :key="entry.uid">

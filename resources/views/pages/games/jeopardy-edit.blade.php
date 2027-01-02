@@ -16,10 +16,8 @@
         ->all();
     $subjectSeed = $set->subject_id ? (string) $set->subject_id : (data_get($set->config, 'subject_fallback') === 'other' ? 'other' : '');
     $pointStep = max(1, (int) old('point_step', data_get($set->config, 'point_step', $jeopardyConfig['pointStep'])));
-    // Cover media is a uuid string; the legacy int key is only a deprecated replay fallback.
-    $oldCoverMediaId = $scalarText(old('cover_media_uuid', old('cover_media_id', '')));
-    $existingCoverMediaId = $scalarString(old('existing_cover_media_uuid', $set->coverMedia?->uuid ?? ''));
-    $oldCoverPreviewUrl = $scalarString(old('cover_preview_url', $set->cover_url ?? ''));
+    $oldCoverMediaId = $editing['coverMediaUuid'];
+    $existingCoverMediaId = $scalarString($set->coverMedia?->uuid ?? '');
     // The saved cover, resolved from the set: a replay carries the temporary upload's url in
     // `coverPreviewUrl`, and a refusal that fell back to it would restore a purged row.
     $savedCoverPreviewUrl = $scalarString($set->cover_url ?? '');
@@ -100,14 +98,17 @@
         'draftClearUrl' => route('games.drafts.destroy', ['locale' => app()->getLocale()]),
         'draftServerDebounceMs' => (int) config('games.drafts.server_debounce_ms', 7000),
         'contentSetUuid' => $set->uuid,
-        'restoreDraft' => ! session()->hasOldInput(),
+        'restoreDraft' => $editing['restoreDraft'],
+        'revision' => $editing['revision'],
+        'draftRevision' => $editing['draftRevision'],
+        'savedVersion' => $editing['savedVersion'],
         'allowDraftRestoreOnSeed' => true,
         'selectedGradeIds' => $selectedGradeIds,
         'selectedSubjectId' => $scalarString(old('subject_id', $subjectSeed)),
         'subjects' => $subjectOptions,
         'imageMaxKb' => (int) config('games.questions.image_max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB),
         'coverMaxKb' => (int) config('games.cover.max_kb', \App\Support\UploadPolicy::DEFAULT_IMAGE_MAX_KB),
-        'coverPreviewUrl' => $oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : $oldCoverPreviewUrl,
+        'coverPreviewUrl' => $oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : $savedCoverPreviewUrl,
         'coverMediaId' => $oldCoverMediaId,
         'coverName' => $oldCoverMediaId !== '' ? '' : ($set->coverMedia?->original_name ?? ''),
         'existingCoverPreviewUrl' => $savedCoverPreviewUrl,
@@ -163,7 +164,7 @@
             'subjectValue' => $scalarString(old('subject_id', $subjectSeed)),
             'existingCoverMediaId' => $existingCoverMediaId,
             'coverMediaId' => $oldCoverMediaId,
-            'coverPreviewUrl' => $oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : $oldCoverPreviewUrl,
+            'coverPreviewUrl' => $oldCoverMediaId !== '' ? route('games.cover-temp-image', ['locale' => app()->getLocale(), 'mediaAsset' => $oldCoverMediaId], false) : $savedCoverPreviewUrl,
             'coverName' => $oldCoverMediaId !== '' ? '' : ($set->coverMedia?->original_name ?? ''),
             'existingCoverPreviewUrl' => $savedCoverPreviewUrl,
             'existingCoverName' => $savedCoverName,

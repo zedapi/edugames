@@ -48,6 +48,10 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     pendingServerDraftSignature: "",
     lastServerDraftSignature: "",
     userInteractedSinceInit: false,
+    revision: String(boot.revision ?? ""),
+    draftRevision: String(boot.draftRevision ?? boot.revision ?? ""),
+    savedVersion: boot.savedVersion === true,
+    categoryWrites: new Set(),
   };
 
   // Media identifiers travel as uuid strings. Builder drafts are retained for 14 days, so a
@@ -122,6 +126,8 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
 
   const refs = {
     planLimitHint: null,
+    revisionInput: document.querySelector('#jeopardyBuilderForm [name="revision"]'),
+    draftRevisionInput: document.querySelector('#jeopardyBuilderForm [name="draft_revision"]'),
     board: document.getElementById("qbBoard"),
     addColumnBtn: document.getElementById("qbAddColumnBtn"),
     addRowBtn: document.getElementById("qbAddRowBtn"),
@@ -664,10 +670,28 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     }, 350);
   }
 
+  function setRevision(revision, draftRevision) {
+    state.revision = revision;
+    state.draftRevision = draftRevision;
+    if (refs.revisionInput) refs.revisionInput.value = revision;
+    if (refs.draftRevisionInput) refs.draftRevisionInput.value = draftRevision;
+  }
+
+  function leaveSavedVersion() {
+    if (!state.savedVersion) {
+      return;
+    }
+
+    state.savedVersion = false;
+    window.history?.replaceState?.(window.history.state, "", window.location.pathname);
+  }
+
   function persistDraft() {
     if (!draftKey) {
       return;
     }
+
+    leaveSavedVersion();
 
     const payload = buildPersistedDraftPayload();
 
@@ -912,11 +936,13 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
       remove_image: Boolean(question.remove_image),
       })),
       gameKey: String(boot.gameKey || ""),
+      ...(contentSetUuid ? { revision: state.draftRevision } : {}),
       v: DRAFT_VERSION,
     };
   }
 
   function applyDraftPayload(draft) {
+    setRevision(String(draft.revision ?? ""), String(draft.revision ?? ""));
     if (refs.titleInput) refs.titleInput.value = String(draft.title || "");
     if (refs.descriptionInput) refs.descriptionInput.value = String(draft.description || "");
     if (refs.languageSelect && draft.language) {
@@ -1073,7 +1099,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   function flushServerDraft(options = {}) {
-    if (!draftSyncUrl || state.isSubmitting || !hasPendingChanges()) {
+    if (!draftSyncUrl || state.isSubmitting || state.savedVersion || !hasPendingChanges()) {
       return;
     }
 
@@ -1767,10 +1793,12 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   async function postForm() {
-    if (state.serverDraftWrites.size > 0) {
+    const pendingWrites = new Set([...state.serverDraftWrites, ...state.categoryWrites]);
+
+    if (pendingWrites.size > 0) {
       state.submitHeldForServerDraft = true;
       updateSubmitActionState();
-      await waitForPendingWrites(state.serverDraftWrites, DRAFT_WRITE_SUBMIT_WAIT_MS, window);
+      await waitForPendingWrites(pendingWrites, DRAFT_WRITE_SUBMIT_WAIT_MS, window);
     }
 
     const blocker = submitBlocker();
@@ -1960,6 +1988,14 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   function initServerErrors() {
+    if (boot.serverErrors?.revision) {
+      window.requestAnimationFrame(() => {
+        void revealError({ resolveAnchor: () => refs.form?.querySelector("[data-builder-summary]") });
+      });
+
+      return;
+    }
+
     const { entries, unmapped } = serverErrorEntries(boot.serverErrors, (key) => {
       const target = jeopardyServerTarget(key, {
         categories: state.categories,
@@ -2852,6 +2888,17 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
   }
 
   async function renameCategory(oldName, newName, index = -1) {
+    const write = saveCategoryName(oldName, newName, index);
+    state.categoryWrites.add(write);
+
+    try {
+      return await write;
+    } finally {
+      state.categoryWrites.delete(write);
+    }
+  }
+
+  async function saveCategoryName(oldName, newName, index) {
     const exists = state.categories.some((category) => jeopardyCategoryKey(category) === jeopardyCategoryKey(newName) && category !== oldName);
     if (exists) {
       showInfo(label("categoryDuplicate", "A category with this name already exists."));
@@ -2882,6 +2929,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
           body: JSON.stringify({
             old_name: oldName,
             new_name: newName,
+            revision: state.revision,
           }),
         }, { onCsrfMismatch: "reload" });
 
@@ -2891,8 +2939,13 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
 
         applyCategoryRenameLocal(oldName, newName, false);
         updateCategoriesFromServer(payload?.data?.categories || state.categories);
+        if (payload?.data?.revision) {
+          const renamed = String(payload.data.revision);
+          setRevision(renamed, state.draftRevision === state.revision ? renamed : state.draftRevision);
+        }
         if (hadPendingChanges) {
           state.hasUserChanges = true;
+          scheduleDraftPersist();
           updateSubmitActionState();
         } else {
           captureInitialSnapshot();

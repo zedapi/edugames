@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -121,7 +122,7 @@ it('refuses a repeated item id on update and leaves the set untouched', function
     expect($before['set']['visibility'])->toBe(GameContentService::VISIBILITY_PUBLIC);
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors(['questions.'.$last.'.id']);
 
     expect(identitySnapshot($set))->toBe($before);
@@ -139,7 +140,7 @@ it('keeps every row when distinct ids arrive with new ones', function (string $g
     $payload = identityWithNewRows(identityPayload($set, $gameKey), $gameKey);
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasNoErrors()
         ->assertRedirect();
 
@@ -172,7 +173,7 @@ it('refuses a repeated group id and leaves the set untouched', function () {
     $before = identitySnapshot($set);
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors(['groups.1.id']);
 
     expect(identitySnapshot($set))->toBe($before);
@@ -196,7 +197,7 @@ it('keeps the pictures of a set whose update repeats an item id', function () {
         ->and($before['items'][9]['media_id'])->not->toBeNull();
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, $payload)
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, $payload))
         ->assertSessionHasErrors(['questions.9.id']);
 
     expect(identitySnapshot($set))->toBe($before);

@@ -72,7 +72,10 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     visibility: boot.visibility === 'private' ? 'private' : 'public',
     coverName: String(boot.coverName || ''),
     coverPreview: String(boot.coverPreview || ''),
-    removeCover: false,
+    removeCover: boot.removeCover === true,
+    coverUploadUrl: String(boot.coverUploadUrl || ''),
+    coverMediaUuid: String(boot.coverMediaUuid || ''),
+    coverUpload: null,
     submitting: false,
     imageUploadUrl: String(boot.imageUploadUrl || ''),
     mediaStateUrlTemplate: String(boot.mediaStateUrlTemplate || ''),
@@ -563,6 +566,14 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     },
 
     initServerErrors(messages) {
+        if (messages?.revision) {
+            this.$nextTick?.(() => {
+                void this.revealError({ resolveAnchor: () => this.builderNode('[data-builder-summary]') });
+            });
+
+            return;
+        }
+
         const { entries, unmapped } = serverErrorEntries(messages, (key) => this.serverErrorTarget(key));
         this.serverErrors = entries;
 
@@ -602,6 +613,7 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     },
 
     async postForm(form) {
+        await this.coverUpload;
         await this.nextRender();
 
         const errors = this.collectErrors();
@@ -648,14 +660,56 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
         }
         this.releaseCoverBlob();
         this.coverName = file.name;
+        this.coverMediaUuid = '';
         this.removeCover = false;
         this.coverPreview = URL.createObjectURL(file);
+
+        if (this.coverUploadUrl) {
+            const upload = this.uploadCover(file, () => this.coverUpload === upload);
+            this.coverUpload = upload;
+        }
+    },
+
+    async uploadCover(file, isCurrent) {
+        const body = new FormData();
+        body.append('image', file);
+
+        try {
+            const response = await fetch(this.coverUploadUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-Locale': document.documentElement.lang || '',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                body,
+                signal: AbortSignal.timeout?.(30000),
+            });
+            const payload = await response.json().catch(() => ({}));
+            const mediaUuid = response.ok ? String(payload?.data?.media_uuid || '') : '';
+
+            if (mediaUuid === '' || !isCurrent()) {
+                return;
+            }
+
+            this.coverMediaUuid = mediaUuid;
+
+            if (this.$refs.coverInput) {
+                this.$refs.coverInput.value = '';
+            }
+        } catch (_) {
+            return;
+        }
     },
 
     clearCover() {
         this.releaseCoverBlob();
         this.coverName = '';
         this.coverPreview = '';
+        this.coverMediaUuid = '';
+        this.coverUpload = null;
         this.removeCover = true;
         if (this.$refs.coverInput) {
             this.$refs.coverInput.value = '';

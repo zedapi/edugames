@@ -10,6 +10,7 @@ use App\Services\Games\GameContentService;
 use Database\Seeders\EducationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\GameSetFactory;
+use Tests\Support\GameSetEdit;
 
 uses(RefreshDatabase::class);
 
@@ -291,11 +292,11 @@ it('keeps an oversized set editable after the plan lapses but refuses to grow it
     $owner->unsetRelation('activeSubscription');
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, ceilingPayload(GameContentService::GAME_TRUE_FALSE, 20))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, ceilingPayload(GameContentService::GAME_TRUE_FALSE, 20)))
         ->assertSessionHasNoErrors();
 
     $this->actingAs($owner)
-        ->put('/uz/games/'.$set->uuid, ceilingPayload(GameContentService::GAME_TRUE_FALSE, 21))
+        ->put('/uz/games/'.$set->uuid, GameSetEdit::opened($set, ceilingPayload(GameContentService::GAME_TRUE_FALSE, 21)))
         ->assertSessionHasErrors('questions');
 
     expect($set->fresh()->items_count)->toBe(20);
