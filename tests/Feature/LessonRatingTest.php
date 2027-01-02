@@ -328,5 +328,5 @@ it('holds the words of the window in five languages', function (string $locale, 
     ['en', 'Did you like the lesson?', '5 stars'],
     ['ru', 'Вам понравился урок?', '5 звёзд'],
     ['de', 'Hat Ihnen die Stunde gefallen?', '5 Sterne'],
-    ['es', '¿Le ha gustado la clase?', '5 estrellas'],
+    ['es', '¿Le gustó la clase?', '5 estrellas'],
 ]);
