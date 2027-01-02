@@ -554,7 +554,7 @@ jobs:
 
       - name: Install WebKit for the turning cases
         if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 13 && matrix.shard <= 15
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: npx playwright install --with-deps webkit
 
       - name: Run a third of the turning cases in WebKit
@@ -564,7 +564,7 @@ jobs:
 
       - name: Install the second engine for the grouping cases
         if: needs.scope.outputs.skip_browser != 'true' && matrix.shard >= 16 && matrix.shard <= 17
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: npx playwright install --with-deps ${{ matrix.shard == 16 && 'webkit' || 'firefox' }}
 
       - name: Run the grouping cases in the second engine
