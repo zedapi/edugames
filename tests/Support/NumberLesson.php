@@ -47,7 +47,7 @@ final class NumberLesson
                 self::slide('maqsad', 'goals', 0, 'Maqsad', 'finish', ['items' => ['`1/7` ni `1/2` bilan solishtiramiz.', "48000 ni o'qiymiz."]]),
                 self::slide('izoh', 'explain', 1, 'Tushuntirish', 'stream', ['lines' => ["Yashik og'ir: `6 kg 45 g = 6045 g`.", '`48000 : 2 = 24000`', "Yarim soat — `1/2` soat, soat `30 min` ko'rsatdi."]]),
                 self::slide('qoida', 'rule', 1, 'Qoida', 'teacher', ['math' => '2/13 + 5/13 = 7/13', 'lines' => ["Pastdagi son o'zgarmaydi.", 'Masalan, `2/13` va `5/13`: ikkalasida ham 13.']]),
-                self::slide('olchov', 'rule', 1, "O'lchov", 'lens', ['math' => '1 soat = 60 min', 'lines' => ['Soat 8:30 da boshladik.', '682 ≈ 700']]),
+                self::slide('olchov', 'rule', 1, "O'lchov", 'lens', ['math' => '11 soat = 660 min', 'lines' => ['Soat 8:30 da boshladik.', '682 ≈ 700']]),
                 self::slide('qadamlar', 'steps', 1, 'Qadamlar', 'stream', ['steps' => [
                     ['text' => 'Avval `9/14` ni yozamiz.', 'math' => '9 − 6 = 3'],
                     ['text' => "Keyin ayiramiz, pastki son o'zi qoladi.", 'math' => '9/14 − 6/14 = 3/14'],
@@ -67,9 +67,9 @@ final class NumberLesson
                     'options' => [['text' => '45', 'correct' => true, 'why' => '`6000 + 45 = 6045`'], ['text' => '450', 'why' => "Nol o'rnini yo'qotdi."], ['text' => '4', 'why' => 'Kam.'], ['text' => '5', 'why' => 'Kam.']],
                 ]),
                 self::slide('kartalar', 'cards', 2, 'Kartalar', 'stream', ['text' => 'Javobini ayting', 'items' => [
-                    ['text' => '`2/15 + 9/15 = ?`', 'answer' => '11/15'], ['text' => '28 ning `1/7` qismi', 'answer' => '4'],
+                    ['text' => '`12/25 + 11/25 = ?`', 'answer' => '23/25'], ['text' => '28 ning `1/7`', 'answer' => '4'],
                     ['text' => '`6 kg = ? g`', 'answer' => '6000'], ['text' => '`1/6` va `1/3`', 'answer' => '<'],
-                    ['text' => 'Dars qachon?', 'answer' => '8:30'], ['text' => '`60000 : 2 = ?`', 'answer' => '30000'],
+                    ['text' => 'Qachon?', 'answer' => '8:30'], ['text' => '`60000 : 2`', 'answer' => '30000'],
                 ]]),
                 self::slide('savat', 'sort', 2, 'Savatlar', 'stream', [
                     'mode' => 'baskets', 'text' => 'Yarimdan katta yoki kichik?', 'baskets' => ['Katta', 'Kichik'],

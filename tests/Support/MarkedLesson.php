@@ -135,7 +135,7 @@ final class MarkedLesson
                 'text' => "So'zni bosing, keyin savatni.",
                 'baskets' => ['Kim yoki nima', 'Qanday'],
                 'items' => [
-                    ['text' => 'ayvon', 'to' => 0], ['text' => 'iliq', 'to' => 1], ['text' => 'shamol', 'to' => 0],
+                    ['text' => 'kuchukcha', 'to' => 0], ['text' => 'iliq', 'to' => 1], ['text' => 'shamol', 'to' => 0],
                     ['text' => 'kulrang', 'to' => 1], ['text' => 'jajji', 'to' => 1],
                 ],
             ]),

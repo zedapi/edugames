@@ -162,6 +162,11 @@
     cursor: pointer;
 }
 
+.ls-slide .sc-choice .ls-frac {
+    top: 0.04em;
+    font-size: max(0.75em, var(--frac-least, 0px));
+}
+
 .ls-slide .sc-choice:hover {
     border-color: var(--main);
 }
@@ -617,6 +622,10 @@
         border-radius: calc(14 * var(--p));
     }
 
+    .ls-slide .sc-choice .ls-frac {
+        font-size: max(0.85em, var(--frac-least, 0px));
+    }
+
     .ls-foot {
         order: 1;
         gap: calc(10 * var(--p));
@@ -655,6 +664,13 @@
         height: calc(92 * var(--p));
         font-size: calc(22 * var(--p));
         border-radius: calc(16 * var(--p));
+    }
+
+    .ls-cards:not(.ls-long) .ls-back:has(.ls-frac) {
+        grid-auto-flow: row;
+        gap: 6px;
+        justify-items: center;
+        padding-block: calc(8 * var(--p));
     }
 
     .ls-cards.ls-long .ls-flip {

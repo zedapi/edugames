@@ -174,6 +174,29 @@ test('answers longer than three signs do not stand in three columns on an uprigh
     expect(new Set(await current(page, '[data-option]').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))).size).toBeLessThan(3);
 });
 
+for (const size of [[1366, 768], [1920, 1080], [740, 360], [360, 740]]) {
+    test(`a fraction stands in the middle of its answer button, ${size.join(' x ')}`, async ({ page }) => {
+        await open(page, PART.add, { lesson: 'parts', size });
+        const buttons = current(page, '.ls-screen-only .sc-choice:has(.ls-frac)');
+
+        for (let press = 0; press < 8 && await buttons.count() === 0; press += 1) {
+            await page.keyboard.press('ArrowRight');
+        }
+
+        await expect(buttons).toHaveCount(3);
+
+        for (const [above, below] of await buttons.evaluateAll((nodes) => nodes.map((node) => {
+            const [box, line, number] = [node.getBoundingClientRect(), getComputedStyle(node), node.querySelector('[data-top]').getBoundingClientRect()];
+
+            return [number.top - box.top - parseFloat(line.borderTopWidth), box.bottom - parseFloat(line.borderBottomWidth) - number.bottom];
+        }))) {
+            expect(above).toBeGreaterThan(3);
+            expect(below).toBeGreaterThan(3);
+            expect(Math.abs(above - below)).toBeLessThan(5);
+        }
+    });
+}
+
 test('a thing let go outside the drawing does not stick to the mouse', async ({ page }) => {
     await open(page, SLIDE.frame, { size: LAPTOP });
     const thing = current(page, '.ls-screen-only .sc-grab').last();
