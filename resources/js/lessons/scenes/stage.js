@@ -513,7 +513,7 @@ export function createStage(host, tool, scene, { words, act = null, choose = fal
         if (choose) {
             row.style.minHeight = '';
             const heights = everyState().map((state) => {
-                const { choices, buttons } = tool.view(scene, state, drawn.narrow);
+                const { choices, buttons } = tool.view(scene, state, drawn.narrow, words);
                 paintRow(choices, buttons);
 
                 return row.offsetHeight;

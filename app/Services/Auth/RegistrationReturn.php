@@ -6,6 +6,7 @@ use App\Models\ContentSet;
 use App\Models\LibraryBook;
 use App\Services\Games\GameContentService;
 use App\Services\Games\GameProjectionService;
+use App\Services\Lessons\LessonCatalog;
 use App\Services\Library\LibraryAccessService;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
@@ -20,6 +21,8 @@ class RegistrationReturn
     private const AUTH_PAGE_PATTERN = '#^/(?:[a-z]{2}/)?(?:login|register|forgot-password|confirm-password|auth/google)(?:/|$)#';
 
     private const SET_PAGE_ROUTE = 'games.show';
+
+    private const LESSON_ROUTE = 'lessons.present';
 
     private const DEMO_ROUTE = 'games.tug-of-war.demo.play';
 
@@ -40,6 +43,7 @@ class RegistrationReturn
         private readonly GameContentService $games,
         private readonly GameProjectionService $projection,
         private readonly LibraryAccessService $library,
+        private readonly LessonCatalog $lessons,
     ) {}
 
     public function remember(Request $request): void
@@ -68,7 +72,7 @@ class RegistrationReturn
         try {
             $match = $this->returnable((string) $this->carriedPath($request, $stored));
 
-            if ($match !== null && ! in_array($match['route'], Localization::CONTENT_SET_ROUTES, true)) {
+            if ($match !== null && ! in_array($match['route'], [...Localization::CONTENT_SET_ROUTES, self::LESSON_ROUTE], true)) {
                 $match = $this->returnable(Localization::path($match['path'], $locale));
             }
 
@@ -101,7 +105,7 @@ class RegistrationReturn
      */
     private function returnable(string $path): ?array
     {
-        return ReturnableGamePath::match($path, [self::SET_PAGE_ROUTE]);
+        return ReturnableGamePath::match($path, [self::SET_PAGE_ROUTE, self::LESSON_ROUTE]);
     }
 
     private function ownRefererPath(Request $request): ?string
@@ -124,6 +128,10 @@ class RegistrationReturn
 
         if (in_array($match['route'], ReturnableGamePath::LIBRARY_ROUTES, true)) {
             return $this->bookOpenToAnyone($match['route'], (string) ($parameters['slug'] ?? ''));
+        }
+
+        if ($match['route'] === self::LESSON_ROUTE) {
+            return $this->lessons->published((string) ($parameters['locale'] ?? ''), (string) ($parameters['slug'] ?? '')) !== null;
         }
 
         if ($match['route'] === self::DEMO_ROUTE) {

@@ -3,6 +3,7 @@
 use App\Filament\Resources\Lessons\Pages\ListLessons;
 use App\Helpers\MenuHelper;
 use App\Models\ContentSet;
+use App\Models\EducationGrade;
 use App\Models\Lesson;
 use App\Models\Plan;
 use App\Models\PlanFeature;
@@ -94,7 +95,7 @@ function languageAlternates(string $path): array
 {
     preg_match_all('/<link rel="alternate" hreflang="([^"]+)" href="https:\/\/edugames\.uz([^"]+)">/', languageHtml($path), $found);
 
-    return array_diff_key(array_combine($found[1], $found[2]), ['x-default' => true]);
+    return array_combine($found[1], $found[2]);
 }
 
 /**
@@ -242,12 +243,24 @@ it('names as alternates only pages that are indexed', function (): void {
     array_map(fn (string $slug): Lesson => languageOf('en', $slug, ['counterpart' => null]), ['two', 'three']);
     languageOf('de', 'twin-de', ['counterpart' => $base->source]);
 
-    expect(languageAlternates('/uz/lessons'))->toEqualCanonicalizing(['uz' => '/uz/lessons', 'en' => '/en/lessons'])
+    expect(languageAlternates('/uz/lessons'))->toEqualCanonicalizing(['uz' => '/uz/lessons', 'en' => '/en/lessons', 'x-default' => '/uz/lessons'])
         ->and(languageAlternates('/de/lessons'))->toBe([])
-        ->and(languageAlternates('/uz/lessons/asos'))->toEqualCanonicalizing(['uz' => '/uz/lessons/asos', 'en' => '/en/lessons/twin-en'])
-        ->and(languageAlternates('/en/lessons/twin-en'))->toEqualCanonicalizing(['uz' => '/uz/lessons/asos', 'en' => '/en/lessons/twin-en'])
+        ->and(languageAlternates('/uz/lessons?grade=3'))->toBe([])
+        ->and(languageAlternates('/uz/lessons/asos'))->toEqualCanonicalizing(['uz' => '/uz/lessons/asos', 'en' => '/en/lessons/twin-en', 'x-default' => '/uz/lessons/asos'])
+        ->and(languageAlternates('/en/lessons/twin-en'))->toEqualCanonicalizing(['uz' => '/uz/lessons/asos', 'en' => '/en/lessons/twin-en', 'x-default' => '/uz/lessons/asos'])
         ->and(languageAlternates('/de/lessons/twin-de'))->toBe([])
         ->and(languageAlternates('/en/lessons/two'))->toBe([]);
+});
+
+it('leads to lessons of the nearest grade when its own has too few', function (): void {
+    $grades = ['first' => 1, 'second' => 2, 'third' => 3, 'fourth' => 4, 'other-fourth' => 4];
+    $lessons = collect($grades)->map(fn (int $grade, string $slug): Lesson => languageOf('en', $slug, ['grade_id' => EducationGrade::query()->where('number', $grade)->sole()->getKey()]));
+    languageOf('de', 'zweite', ['grade_id' => $lessons['second']->grade_id]);
+    $near = fn (string $slug): array => array_column(app(LessonCatalog::class)->neighbours($lessons[$slug]), 'slug');
+
+    expect($near('first'))->toBe(['second', 'third'])
+        ->and($near('fourth'))->toBe(['other-fourth', 'third'])
+        ->and($near('second'))->toHaveCount(2)->not->toContain('zweite', 'second');
 });
 
 it('finds the lessons of a language in the search of that language only', function (): void {

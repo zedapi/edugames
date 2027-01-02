@@ -661,16 +661,18 @@ it('shows the game only when exactly its set is on this host', function (): void
         ->not->toContain(ListedLesson::CLOSED);
 });
 
-it('offers the next two lessons of the grade and leaves an empty part out', function (): void {
+it('offers the next two lessons, those of the grade first, and leaves an empty part out', function (): void {
+    ListedLesson::create('boshqa', grade: 4);
+    expect(lessonPagesHtml('/uz/lessons/boshqa'))->not->toContain(e(__('lessons.page.more')));
+
     foreach (range(1, 4) as $place) {
         ListedLesson::create('dars-'.$place, ['position' => $place]);
     }
-    ListedLesson::create('boshqa', grade: 4);
     ListedLesson::create('qoralama', ['status' => Lesson::STATUS_DRAFT, 'position' => 2]);
 
     expect(lessonPagesCards(lessonPagesHtml('/uz/lessons/dars-1')))->toBe(['dars-2', 'dars-3'])
         ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons/dars-3')))->toBe(['dars-4', 'dars-2'])
-        ->and(lessonPagesHtml('/uz/lessons/boshqa'))->not->toContain(e(__('lessons.page.more')));
+        ->and(lessonPagesCards(lessonPagesHtml('/uz/lessons/boshqa')))->toBe(['dars-1', 'dars-2']);
 });
 
 it('keeps the count for a while, forgets it on request and survives a broken cache', function (): void {

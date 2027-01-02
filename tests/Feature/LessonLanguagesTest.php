@@ -4,6 +4,8 @@ use App\Models\Lesson;
 use App\Services\Lessons\LessonImporter;
 use App\Services\Lessons\LessonNotation;
 use App\Services\Lessons\LessonValidator;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -142,10 +144,13 @@ it('imports lessons of every language and keeps one counterpart for a language',
         return $plan['problems'];
     };
 
+    expect($import('en'))->toBe(['counterpart: '.LanguageLesson::BASE.' is not a stored lesson']);
+    StoredLesson::create('namuna', ['source' => LanguageLesson::BASE]);
+
     expect($import('en'))->toBe([])
         ->and($import('en'))->toBe([])
         ->and($import('ru'))->toBe([])
-        ->and(Lesson::query()->orderBy('language')->get()->map(fn (Lesson $lesson): array => [$lesson->language, $lesson->quarter, $lesson->counterpart])->all())
+        ->and(Lesson::query()->where('language', '!=', 'uz')->orderBy('language')->get()->map(fn (Lesson $lesson): array => [$lesson->language, $lesson->quarter, $lesson->counterpart])->all())
         ->toBe([['en', null, LanguageLesson::BASE], ['ru', 2, LanguageLesson::BASE]]);
 
     $second = function (array &$lesson): void {
@@ -154,17 +159,26 @@ it('imports lessons of every language and keeps one counterpart for a language',
     };
 
     expect($import('en', $second))->toBe(['counterpart: '.LanguageLesson::BASE.' is taken by lesson-en-g3-sample'])
-        ->and(Lesson::query()->count())->toBe(2);
+        ->and(Lesson::query()->count())->toBe(3)
+        ->and(fn () => LanguageLesson::create('en', 'twin', ['counterpart' => LanguageLesson::BASE]))->toThrow(QueryException::class);
 });
 
 it('adds the language fields to a table with lessons and never rolls back', function (): void {
     $migration = require database_path('migrations/2027_01_02_120000_add_languages_to_lessons_table.php');
+    $stored = StoredLesson::create();
+    Schema::table('lessons', fn (Blueprint $table) => $table->dropUnique('lessons_counterpart_language_unique'));
+    Schema::table('lessons', fn (Blueprint $table) => $table->dropColumn('counterpart'));
+    Schema::table('lessons', fn (Blueprint $table) => $table->unsignedTinyInteger('quarter')->nullable(false)->change());
+    expect(collect(Schema::getColumns('lessons'))->firstWhere('name', 'quarter')['nullable'])->toBeFalse();
+
+    $migration->up();
     $migration->up();
     $columns = collect(Schema::getColumns('lessons'))->keyBy('name');
     LanguageLesson::create('en', 'sample');
 
     expect($columns['quarter']['nullable'])->toBeTrue()
         ->and($columns['counterpart']['nullable'])->toBeTrue()
-        ->and(DB::table('lessons')->value('quarter'))->toBeNull()
+        ->and(DB::table('lessons')->where('language', 'en')->value('quarter'))->toBeNull()
+        ->and($stored->fresh()?->only(['slug', 'quarter', 'counterpart']))->toBe(['slug' => 'sinov-darsi', 'quarter' => 1, 'counterpart' => null])
         ->and(fn () => $migration->down())->toThrow(RuntimeException::class, 'This migration is forward-only.');
 });

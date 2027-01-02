@@ -14,9 +14,9 @@ return new class extends Migration
             });
         }
 
-        if (! Schema::hasIndex('lessons', 'lessons_counterpart_language_idx')) {
+        if (! Schema::hasIndex('lessons', 'lessons_counterpart_language_unique')) {
             Schema::table('lessons', function (Blueprint $table): void {
-                $table->index(['counterpart', 'language'], 'lessons_counterpart_language_idx');
+                $table->unique(['counterpart', 'language'], 'lessons_counterpart_language_unique');
             });
         }
 

@@ -129,6 +129,10 @@ class LessonImporter
             $problems[] = "counterpart: {$counterpart} is taken by {$carried}";
         }
 
+        if ($counterpart !== null && Lesson::query()->forLanguage(LessonNotation::BASE)->where('source', $counterpart)->doesntExist()) {
+            $problems[] = "counterpart: {$counterpart} is not a stored lesson";
+        }
+
         if ($row?->status === Lesson::STATUS_PUBLISHED) {
             $problems = [...$problems, ...$warnings];
         }

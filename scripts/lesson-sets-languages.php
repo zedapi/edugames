@@ -8,7 +8,7 @@ const LESSON_SET_TITLES = [
     'en' => ['Grade %d math: %s, 20 questions', '%s 20 questions for grade %d. Two teams play on one screen.'],
     'ru' => ['Математика, %d класс: %s, 20 вопросов', '%s 20 вопросов для %d класса. Две команды играют на одном экране.'],
     'de' => ['Mathe Klasse %d: %s, 20 Fragen', '%s 20 Fragen für Klasse %d. Zwei Teams spielen an einem Bildschirm.'],
-    'es' => ['Matemáticas %d.º grado: %s, 20 preguntas', '%s 20 preguntas para %d.º grado. Dos equipos juegan en una pantalla.'],
+    'es' => ['Matemáticas, grado %d: %s, 20 preguntas', '%s 20 preguntas para el grado %d. Dos equipos juegan en una pantalla.'],
 ];
 
 function lessonSetsInLanguages(): array

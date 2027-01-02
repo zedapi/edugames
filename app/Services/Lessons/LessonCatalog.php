@@ -90,7 +90,16 @@ class LessonCatalog
                 ->orWhere(fn (Builder $other) => $other->published())));
         $at = (int) array_search($lesson->getKey(), array_column($cards, 'id'), true);
 
-        return array_slice([...array_slice($cards, $at + 1), ...array_reverse(array_slice($cards, 0, $at))], 0, self::MORE_LESSONS);
+        $near = [...array_slice($cards, $at + 1), ...array_reverse(array_slice($cards, 0, $at))];
+
+        if (count($near) < self::MORE_LESSONS) {
+            $grade = $cards[$at]->grade;
+            $others = $this->cards(Lesson::query()->forLanguage($lesson->language)->published()->where('grade_id', '!=', $lesson->grade_id));
+            usort($others, fn (LessonCard $first, LessonCard $second): int => abs($first->grade - $grade) <=> abs($second->grade - $grade));
+            $near = [...$near, ...$others];
+        }
+
+        return array_slice($near, 0, self::MORE_LESSONS);
     }
 
     public function forArticle(string $article): ?LessonCard

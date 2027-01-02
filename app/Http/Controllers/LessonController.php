@@ -41,7 +41,7 @@ class LessonController extends Controller
                 'title' => __('lessons.page.seo_title').' - '.self::PUBLISHER,
                 'description' => __('lessons.page.description'),
                 'canonical' => route('lessons.index', ['locale' => $locale]),
-                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection($locale) ? ['robots' => 'noindex, follow'] : []),
+                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection($locale) ? ['robots' => 'noindex, follow', 'alternates' => false] : []),
             ],
             'gradeOptions' => $this->grades($published, $grade),
             'subjectCatalog' => $this->subjects($published),

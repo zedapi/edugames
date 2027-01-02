@@ -6,9 +6,9 @@ return [
         'start' => 'Empezar la clase',
         'subtitle' => 'Diapositivas listas: ábralas y empiece en el aula.',
         'seo_title' => 'Clases: diapositivas listas para primaria',
-        'description' => 'Clases ilustradas y listas para docentes de primaria: elija el grado y la asignatura, abra la clase y empiece en el aula.',
-        'lesson_title' => ':title: diapositivas listas para :grade.º grado, :subject',
-        'grade' => ':number.º grado',
+        'description' => 'Clases ilustradas y listas para docentes de primaria: elija el grado y la asignatura y empiece en el aula. Las primeras diapositivas están abiertas para todos.',
+        'lesson_title' => ':title – diapositivas listas, grado :grade, :subject',
+        'grade' => 'Grado :number',
         'quarter' => ':number.º trimestre',
         'minutes' => ':count minutos',
         'slides' => ':count diapositivas',
@@ -43,7 +43,7 @@ return [
     'present' => [
         'suffix' => 'diapositivas listas',
         'deck' => 'Diapositivas de la clase',
-        'grade' => ':number.º grado',
+        'grade' => 'Grado :number',
         'subjects' => [
             'matematika' => 'Matemáticas',
             'ona_tili' => 'Lengua',
