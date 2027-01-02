@@ -45,7 +45,7 @@
                 @if ($slides !== [])
                     <section aria-labelledby="lessons-slides">
                         <h2 id="lessons-slides" class="{{ $heading }}">{{ $closed > 0 ? __('lessons.page.open_slides', ['count' => count($slides)]) : __('lessons.page.all_slides') }}</h2>
-                        <ol class="lessons-slides mt-3">
+                        <ol class="lessons-slides mt-3" data-scene-words="{{ json_encode(__('lessons.present.scene.groups')) }}">
                             @foreach ($slides as $slide)
                                 <li class="lessons-slide rounded-[10px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"><x-lessons.slide :lesson="$lesson" :slide="$slide" :number="$loop->iteration" /></li>
                             @endforeach

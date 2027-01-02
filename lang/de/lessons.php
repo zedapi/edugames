@@ -15,7 +15,7 @@ return [
         'opens' => '{1}:count Mal geöffnet|[2,*]:count Mal geöffnet',
         'subjects' => [
             'matematika' => 'Mathematik',
-            'ona_tili' => 'Muttersprache',
+            'ona_tili' => 'Deutsch',
             'oqish_savodxonligi' => 'Lesen',
         ],
         'view' => 'Folien ansehen',
@@ -46,7 +46,7 @@ return [
         'grade' => 'Klasse :number',
         'subjects' => [
             'matematika' => 'Mathematik',
-            'ona_tili' => 'Muttersprache',
+            'ona_tili' => 'Deutsch',
             'oqish_savodxonligi' => 'Lesen',
         ],
         'draft' => 'Entwurf',
@@ -147,6 +147,11 @@ return [
         ],
         'scene' => [
             'again' => 'Von vorn',
+            'groups' => [
+                'count' => ':count',
+                'more' => 'noch :count',
+                'left' => 'übrig',
+            ],
             'frame' => [
                 'count' => 'Wir brauchen :all Plättchen. Jetzt sind es :now. Noch einmal drücken.',
                 'to_ten' => 'Drückt ein gelbes Plättchen. Bis 10 fehlen :count.',
@@ -257,12 +262,12 @@ return [
                 'sign' => 'Das richtige Zeichen: :calc.',
             ],
             'clock' => [
-                'plus_hour' => '+1 Std.',
-                'plus_five' => '+5 Min.',
-                'minus_five' => '−5 Min.',
-                'min' => ':minutes Min.',
-                'hours' => ':hours Std.',
-                'both' => ':hours Std. :minutes Min.',
+                'plus_hour' => '+1 h',
+                'plus_five' => '+5 min',
+                'minus_five' => '−5 min',
+                'min' => ':minutes min',
+                'hours' => ':hours h',
+                'both' => ':hours h :minutes min',
                 'ask' => 'Der kurze Zeiger zeigt die Stunde, der lange die Minuten. Wie spät ist es?',
                 'reads' => 'Es ist :now Uhr.',
                 'turn' => 'Es ist :now. Dreht den langen Zeiger bis :to.',

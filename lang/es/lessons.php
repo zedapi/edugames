@@ -15,7 +15,7 @@ return [
         'opens' => '{1}Abierta :count vez|[2,*]Abierta :count veces',
         'subjects' => [
             'matematika' => 'Matemáticas',
-            'ona_tili' => 'Lengua materna',
+            'ona_tili' => 'Lengua',
             'oqish_savodxonligi' => 'Lectura',
         ],
         'view' => 'Ver las diapositivas',
@@ -43,10 +43,10 @@ return [
     'present' => [
         'suffix' => 'diapositivas listas',
         'deck' => 'Diapositivas de la lección',
-        'grade' => 'Grado :number',
+        'grade' => ':number.º grado',
         'subjects' => [
             'matematika' => 'Matemáticas',
-            'ona_tili' => 'Lengua materna',
+            'ona_tili' => 'Lengua',
             'oqish_savodxonligi' => 'Lectura',
         ],
         'draft' => 'Borrador',
@@ -117,7 +117,7 @@ return [
         ],
         'clock_more' => '+1 minuto',
         'game' => [
-            'start' => 'Empezar el juego · :count preguntas',
+            'start' => 'Empezar el juego: :count preguntas',
             'general' => 'Empezar el juego',
         ],
         'lock' => [
@@ -147,6 +147,11 @@ return [
         ],
         'scene' => [
             'again' => 'Empezar de nuevo',
+            'groups' => [
+                'count' => ':count',
+                'more' => ':count más',
+                'left' => 'sobran',
+            ],
             'frame' => [
                 'count' => 'Necesitamos :all fichas. Ahora hay :now. Pulsad otra vez.',
                 'to_ten' => 'Pulsad una ficha amarilla. Para llegar a 10 faltan :count.',
@@ -257,7 +262,7 @@ return [
                 'sign' => 'El signo correcto: :calc.',
             ],
             'clock' => [
-                'plus_hour' => '+1 hora',
+                'plus_hour' => '+1 h',
                 'plus_five' => '+5 min',
                 'minus_five' => '−5 min',
                 'min' => ':minutes min',
@@ -351,7 +356,7 @@ return [
             'division' => [
                 'ask' => '¿Cuántas veces cabe :by en :part? Elige la cifra.',
                 'zero' => ':part es menor que :by. Escribimos 0 en el cociente y no lo saltamos.',
-                'large' => ':figure · :by = :product, y es más que :part. Elige una cifra menor.',
+                'large' => ':figure × :by = :product, y es más que :part. Elige una cifra menor.',
                 'small' => 'Sobrarían :rest, así que :by cabe otra vez. Elige una cifra mayor.',
                 'done' => 'El cociente es :number.',
                 'done_rest' => 'El cociente es :number y el resto es :rest.',

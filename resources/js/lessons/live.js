@@ -75,7 +75,7 @@ function follower(slide, host, tool, scene, words) {
 
 function sayingsOf(tool, scene, words) {
     return [...new Set(walkThrough(tool, scene).flatMap((state) => {
-        const { parts, choices, buttons } = tool.view(scene, state, true);
+        const { parts, choices, buttons } = tool.view(scene, state, true, words);
         const actions = [...choices, ...buttons].map(({ action }) => action).concat(parts.map(({ press }) => press).filter(Boolean));
         const reasons = actions.map((action) => tool.act(scene, state, action)).filter(({ result }) => result === 'wrong').map(({ reason }) => phrase(words, ...reason));
 
@@ -139,7 +139,7 @@ function builder(slide, host, tool, scene, { words, say, changed, ended }) {
 
     const stage = slide.stage = createStage(host, tool, scene, { words, act: go, choose: true });
     host.setAttribute('role', 'group');
-    host.classList.toggle('ls-asks', walkThrough(tool, scene).map((state) => tool.view(scene, state, false)).some(({ choices, buttons }) => choices.length + buttons.length > 0));
+    host.classList.toggle('ls-asks', walkThrough(tool, scene).map((state) => tool.view(scene, state, false, words)).some(({ choices, buttons }) => choices.length + buttons.length > 0));
     picture(split(host), tool, scene, now(), words);
     line.hidden = again.hidden = slide.why.hidden = false;
     show();

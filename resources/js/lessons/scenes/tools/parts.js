@@ -1,4 +1,5 @@
 import { fractionHeight } from '../fraction.js';
+import { shown } from '../notation.js';
 import { NARROW, WIDE, accept, choicesOf, ignore, lengthOf, mixed, phrase, range, refuse, sum } from '../support.js';
 
 const SIGNS = ['<', '=', '>'];
@@ -314,7 +315,7 @@ function written(scene, state, at) {
     return out;
 }
 
-export function view(scene, state, narrow) {
+export function view(scene, state, narrow, words) {
     const { rows, shape } = scene;
     const at = plan(scene, narrow);
     const over = done(scene, state);
@@ -328,7 +329,7 @@ export function view(scene, state, narrow) {
     if (deals(scene)) {
         const rest = scene.of - state.dealt * rows[0].n;
         const ask = waiting(scene, state) === -1;
-        const text = `${shareText(scene)} = ${state.answer ?? '?'}`;
+        const text = shown(`${shareText(scene)} = ${state.answer ?? '?'}`, words);
         const big = narrow ? 56 : 62;
 
         if (deal) {

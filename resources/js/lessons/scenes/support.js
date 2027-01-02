@@ -1,4 +1,5 @@
 import { fractionWidth, runsOf } from './fraction.js';
+import { shown } from './notation.js';
 
 export const WIDE = 1200;
 export const NARROW = 600;
@@ -25,7 +26,7 @@ export function phrase(words, key, values = {}) {
         throw new Error(`${key}: there are no such words`);
     }
 
-    return text.replace(/:(\w+)/g, (found, name) => (`@${name}` in values ? phrase(words, values[`@${name}`]) : name in values ? String(values[name]) : found));
+    return text.replace(/:(\w+)/g, (found, name) => (`@${name}` in values ? phrase(words, values[`@${name}`]) : name in values ? shown(String(values[name]), words) : found));
 }
 
 export function mixed(list, seed) {

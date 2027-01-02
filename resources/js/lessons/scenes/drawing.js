@@ -1,3 +1,5 @@
+import { phrase } from './support.js';
+
 export const WIDTH = 1200;
 export const HEIGHTS = { groups: 484, jumps: 460 };
 export const SIZE = 60;
@@ -15,7 +17,7 @@ const attributes = (map) => Object.entries(map).filter(([, value]) => value !== 
 const tag = (name, map) => `<${name}${attributes(map)}/>`;
 const text = (value, x, y, { role, reach, fill = COLORS.text, weight = 600 } = {}) => `<text${attributes({ class: reach === undefined ? undefined : 'ls-hop', 'data-role': role, 'data-reach': reach, x, y, 'text-anchor': 'middle', 'font-size': SIZE, 'font-weight': weight, fill })}>${escape(value)}</text>`;
 
-export const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + (/\s/.test(char) ? 0.27 : /[0-9+]/.test(char) ? 0.63 : 0.48), 0) * SIZE;
+export const widthOf = (value) => [...String(value)].reduce((sum, char) => sum + (/\s/.test(char) ? 0.27 : /[0-9+]/.test(char) ? 0.63 : /\p{Script=Cyrillic}/u.test(char) ? 0.6 : 0.48), 0) * SIZE;
 
 const whole = (value, least) => Number.isInteger(value) && value >= least;
 
@@ -69,7 +71,7 @@ function extent(size) {
     return [Math.max(...places.map(([x]) => x)) * factor + 1, Math.max(...places.map(([, y]) => y)) * factor + 1];
 }
 
-function groups({ total, size, made, hint = false }, thing) {
+function groups({ total, size, made, hint = false }, thing, words) {
     assert(whole(total, 1) && whole(size, 1) && whole(made, 1) && made * size <= total, 'groups: made · size must be at most total');
     const rest = total - made * size;
     assert(!hint || rest >= size, 'groups: a hint needs a rest of at least one more group');
@@ -79,7 +81,7 @@ function groups({ total, size, made, hint = false }, thing) {
     const gap = 24;
     const hintGap = hint ? 40 : 0;
     const looseGap = loose > 0 ? (hint ? 88 : 48) : 0;
-    const looseLabel = `${loose} ta${hint ? '' : ' ortdi'}`;
+    const looseLabel = `${phrase(words, 'count', { count: loose })}${hint ? '' : ` ${phrase(words, 'left')}`}`;
     const [looseAcross, looseDown] = loose > 0 ? extent(Math.min(loose, 2)) : [0, 0];
     const looseWidth = loose > 0 ? Math.max(Math.ceil(widthOf(looseLabel)), looseAcross * 64) : 0;
     const boxWidth = Math.min(280, (WIDTH - 80 - looseWidth - looseGap - hintGap - gap * (made - 1)) / boxes);
@@ -97,7 +99,7 @@ function groups({ total, size, made, hint = false }, thing) {
     for (let i = 0; i < made; i += 1) {
         out += tag('rect', { 'data-role': 'box', x, y: top, width: boxWidth, height: boxHeight, rx: 28, fill: COLORS.mainTint, stroke: COLORS.main, 'stroke-width': 6 })
             + cluster(thing, size, x + boxWidth / 2, middle, diameter, { 'data-role': 'dot', 'data-group': i, fill: COLORS.main })
-            + text(`${size} ta`, x + boxWidth / 2, under, { role: 'count' });
+            + text(phrase(words, 'count', { count: size }), x + boxWidth / 2, under, { role: 'count' });
         x += boxWidth + (i < made - 1 ? gap : 0);
     }
 
@@ -105,7 +107,7 @@ function groups({ total, size, made, hint = false }, thing) {
         x += hintGap;
         out += tag('rect', { 'data-role': 'hint-box', x, y: top, width: boxWidth, height: boxHeight, rx: 28, fill: 'none', stroke: COLORS.main, 'stroke-width': 6, 'stroke-dasharray': '22 14' })
             + cluster(thing, size, x + boxWidth / 2, middle, diameter, { 'data-role': 'dot', 'data-group': 'hint', 'data-shape': 'ring', fill: 'none', stroke: COLORS.main, 'stroke-width': 10 })
-            + text(`yana ${size} ta`, x + boxWidth / 2, under, { role: 'more', fill: COLORS.main, weight: 700 });
+            + text(phrase(words, 'more', { count: size }), x + boxWidth / 2, under, { role: 'more', fill: COLORS.main, weight: 700 });
         x += boxWidth;
     }
 
@@ -181,8 +183,8 @@ function jumps({ to, step, max }) {
 
 const SCENES = { groups, jumps };
 
-export function drawing(scene, thing = '') {
+export function drawing(scene, thing, words) {
     assert(Object.hasOwn(SCENES, scene.type), `${scene.type}: there is no such drawing`);
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHTS[scene.type]}" aria-hidden="true">${SCENES[scene.type](scene, thing)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHTS[scene.type]}" aria-hidden="true">${SCENES[scene.type](scene, thing, words)}</svg>`;
 }

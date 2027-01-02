@@ -1,10 +1,11 @@
+import { shown } from '../notation.js';
 import { NARROW, WIDE, accept, ignore, lengthOf, numeral, phrase, range, refuse, sum } from '../support.js';
 
 const NAMES = ['thousand', 'hundred', 'ten', 'one'];
 const WORTH = ['thousands', 'hundreds', 'tens', 'ones'];
 const COUNT = NAMES.length;
 
-const unitsOf = ({ units }) => units.split(' ');
+const unitsOf = ({ units }, words) => units.split(' ').map((unit) => shown(unit, words));
 const wholeOf = ({ big, small }) => big * 1000 + small;
 const figures = (scene) => [...String(wholeOf(scene))].map(Number);
 const place = (index) => ({ '@place': `places.${WORTH[index]}` });
@@ -41,8 +42,8 @@ export function act(scene, state, { type, value }) {
     return refuse(state, all[put] === 0 ? 'places.none' : 'places.look', { ...place(put), small: scene.small, little });
 }
 
-function amount(scene, state, { width, size, high, y }) {
-    const [large, little] = unitsOf(scene);
+function amount(scene, state, { width, size, high, y }, words) {
+    const [large, little] = unitsOf(scene, words);
     const whole = numeral(wholeOf(scene));
     const chip = (text) => lengthOf(text, size) + 40;
     const items = [
@@ -62,7 +63,7 @@ function amount(scene, state, { width, size, high, y }) {
     });
 }
 
-export function view(scene, state, narrow) {
+export function view(scene, state, narrow, words) {
     const width = narrow ? NARROW : WIDE;
     const line = narrow ? { size: 44, high: 70, y: 43 } : { size: 60, high: 84, y: 50 };
     const column = narrow ? 138 : 200;
@@ -72,10 +73,10 @@ export function view(scene, state, narrow) {
     const high = narrow ? 210 : 230;
     const x = (index) => width / 2 + (index - (COUNT - 1) / 2) * (column + gap);
     const tile = top + band + 8 + 60 + (high - 72) / 2;
-    const [large, little] = unitsOf(scene);
+    const [large, little] = unitsOf(scene, words);
     const over = done(scene, state);
     const parts = [
-        ...amount(scene, state, { width, ...line }),
+        ...amount(scene, state, { width, ...line }, words),
         { key: 'band-big', shape: 'bar', tone: 'blue', text: large, size: narrow ? 40 : 46, x: x(0), y: top + band / 2, w: column, h: band },
         { key: 'band-small', shape: 'bar', tone: 'sun', text: little, size: narrow ? 40 : 46, x: x(2), y: top + band / 2, w: column * 3 + gap * 2, h: band },
     ];

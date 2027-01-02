@@ -15,7 +15,7 @@ return [
         'opens' => '{1}Opened :count time|[2,*]Opened :count times',
         'subjects' => [
             'matematika' => 'Mathematics',
-            'ona_tili' => 'Mother tongue',
+            'ona_tili' => 'Spelling',
             'oqish_savodxonligi' => 'Reading',
         ],
         'view' => 'View the slides',
@@ -46,7 +46,7 @@ return [
         'grade' => 'Grade :number',
         'subjects' => [
             'matematika' => 'Mathematics',
-            'ona_tili' => 'Mother tongue',
+            'ona_tili' => 'Spelling',
             'oqish_savodxonligi' => 'Reading',
         ],
         'draft' => 'Draft',
@@ -117,7 +117,7 @@ return [
         ],
         'clock_more' => '+1 minute',
         'game' => [
-            'start' => 'Start the game · :count questions',
+            'start' => 'Start the game: :count questions',
             'general' => 'Start the game',
         ],
         'lock' => [
@@ -147,6 +147,11 @@ return [
         ],
         'scene' => [
             'again' => 'Start again',
+            'groups' => [
+                'count' => ':count',
+                'more' => ':count more',
+                'left' => 'left',
+            ],
             'frame' => [
                 'count' => 'We need :all counters. Now there are :now. Press again.',
                 'to_ten' => 'Press a yellow counter. :count more to make 10.',
@@ -257,7 +262,7 @@ return [
                 'sign' => 'The right sign: :calc.',
             ],
             'clock' => [
-                'plus_hour' => '+1 hour',
+                'plus_hour' => '+1 h',
                 'plus_five' => '+5 min',
                 'minus_five' => '−5 min',
                 'min' => ':minutes min',
@@ -351,7 +356,7 @@ return [
             'division' => [
                 'ask' => 'How many times does :by go into :part? Choose the figure.',
                 'zero' => ':part is less than :by. We write 0 in the answer and never leave it out.',
-                'large' => ':figure · :by = :product, which is more than :part. Choose a smaller figure.',
+                'large' => ':figure × :by = :product, which is more than :part. Choose a smaller figure.',
                 'small' => ':rest would be left, so :by goes in again. Choose a larger figure.',
                 'done' => 'The quotient is :number.',
                 'done_rest' => 'The quotient is :number, the remainder is :rest.',

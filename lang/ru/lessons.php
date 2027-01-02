@@ -15,8 +15,8 @@ return [
         'opens' => 'Открыто :count раз|Открыто :count раза|Открыто :count раз',
         'subjects' => [
             'matematika' => 'Математика',
-            'ona_tili' => 'Родной язык',
-            'oqish_savodxonligi' => 'Чтение',
+            'ona_tili' => 'Русский язык',
+            'oqish_savodxonligi' => 'Литературное чтение',
         ],
         'view' => 'Посмотреть слайды',
         'draft' => 'Черновик',
@@ -46,8 +46,8 @@ return [
         'grade' => ':number класс',
         'subjects' => [
             'matematika' => 'Математика',
-            'ona_tili' => 'Родной язык',
-            'oqish_savodxonligi' => 'Чтение',
+            'ona_tili' => 'Русский язык',
+            'oqish_savodxonligi' => 'Литературное чтение',
         ],
         'draft' => 'Черновик',
         'exit' => 'Выйти',
@@ -147,6 +147,11 @@ return [
         ],
         'scene' => [
             'again' => 'Сначала',
+            'groups' => [
+                'count' => ':count',
+                'more' => 'ещё :count',
+                'left' => 'ост.',
+            ],
             'frame' => [
                 'count' => 'Нужно фишек: :all. Сейчас: :now. Нажмите ещё.',
                 'to_ten' => 'Нажмите жёлтую фишку. До 10 не хватает: :count.',
@@ -257,7 +262,7 @@ return [
                 'sign' => 'Верный знак: :calc.',
             ],
             'clock' => [
-                'plus_hour' => '+1 час',
+                'plus_hour' => '+1 ч',
                 'plus_five' => '+5 мин',
                 'minus_five' => '−5 мин',
                 'min' => ':minutes мин',

@@ -147,6 +147,11 @@ return [
         ],
         'scene' => [
             'again' => 'Boshidan',
+            'groups' => [
+                'count' => ':count ta',
+                'more' => 'yana :count ta',
+                'left' => 'ortdi',
+            ],
             'frame' => [
                 'count' => 'Jami :all ta doiracha kerak. Hozir :now ta. Yana bosing.',
                 'to_ten' => 'Sariq doirachani bosing. 10 ga yetishi uchun yana :count ta kerak.',

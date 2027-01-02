@@ -719,7 +719,7 @@ class LessonValidator
     private function languageProblems(string $text, string $at): array
     {
         $notation = $this->notation;
-        $foreign = '/\d\s*('.LessonNotation::either($notation->foreignUnits()).')(?![\p{L}\p{N}\'²])/u';
+        $foreign = '/\d(?!s\b)\s*('.LessonNotation::either($notation->foreignUnits()).')(?![\p{L}\p{N}\'²])/u';
         $problems = preg_match($foreign, $text, $unit) === 1 ? ["{$at}: {$unit[1]} is not a unit of the language {$notation->language}"] : [];
 
         if ($notation->language === LessonNotation::BASE) {

@@ -1,4 +1,5 @@
 import { assert, pattern } from './drawing.js';
+import { phrase } from './support.js';
 
 const TALL = 16 / 9;
 const TOP = 61;
@@ -30,7 +31,7 @@ export function pile(total, item = '') {
     });
 }
 
-export function trays({ total, size, made, item = '' }) {
+export function trays({ total, size, made, item = '' }, words) {
     const rest = total - made * size;
     assert(rest >= 0, 'trays: made · size must be at most total');
 
@@ -52,7 +53,7 @@ export function trays({ total, size, made, item = '' }) {
     let x = 50 - (made * width + gap * (made - 1) + restGap + restWidth) / 2;
 
     for (let group = 0; group < made; group += 1) {
-        boxes.push({ x, y: TOP, width, height: HEIGHT, label: `${size} ta`, more: '', rest: false });
+        boxes.push({ x, y: TOP, width, height: HEIGHT, label: phrase(words, 'count', { count: size }), more: '', rest: false });
 
         for (const [a, b] of places) {
             things.push([x + width / 2 + (a - cols / 2) * thing * pitchX, MIDDLE + (b - rows / 2) * thing * pitchY * TALL, thing]);
@@ -77,7 +78,7 @@ export function trays({ total, size, made, item = '' }) {
             ]);
         }
 
-        boxes.push({ x, y: TOP, width: restWidth, height: HEIGHT, label: `${rest} ta`, more: ' ortdi', rest: true });
+        boxes.push({ x, y: TOP, width: restWidth, height: HEIGHT, label: phrase(words, 'count', { count: rest }), more: ` ${phrase(words, 'left')}`, rest: true });
     }
 
     return { things, boxes };

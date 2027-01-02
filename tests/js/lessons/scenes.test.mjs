@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { HEIGHTS, SIZE, WIDTH, drawing, widthOf } from '../../../resources/js/lessons/scenes/drawing.js';
 import { pile, trays } from '../../../resources/js/lessons/scenes/table.js';
+import { sceneWords } from './support/words.mjs';
+
+const LOCALES = ['uz', 'en', 'ru', 'de', 'es'];
+const WORDS = Object.fromEntries(LOCALES.map((locale) => [locale, sceneWords(locale).groups]));
 
 const RATIO = { apple: 216 / 180, flower: 242 / 320, walnut: 278 / 320, dot: 1 };
 const ROUNDING = 0.1;
@@ -78,10 +82,10 @@ describe('drawings on the card', () => {
         assert.ok(jumpScenes.length > 1000);
     });
 
-    for (const thing of ['', '/images/lessons/apple.webp']) {
-        it(`draws every group scene inside its frame ${thing ? 'with things' : 'with dots'}`, () => {
+    for (const [thing, locale] of [...LOCALES.map((each) => ['', each]), ['/images/lessons/apple.webp', 'uz']]) {
+        it(`draws every group scene inside its frame ${thing ? 'with things' : 'with dots'}, ${locale}`, () => {
             for (const scene of groupScenes) {
-                const list = elements(drawing(scene, thing));
+                const list = elements(drawing(scene, thing, WORDS[locale]));
                 const dots = role(list, 'dot');
                 const boxes = [...role(list, 'box'), ...role(list, 'hint-box')].map(bounds);
                 checkFrame(list, scene);
@@ -99,9 +103,18 @@ describe('drawings on the card', () => {
         });
     }
 
+    it('counts a group and the rest in the words of the language', () => {
+        const scene = { type: 'groups', total: 14, size: 4, made: 2, hint: true };
+        const texts = LOCALES.map((locale) => elements(drawing(scene, '', WORDS[locale])).filter(({ name }) => name === 'text').map(({ content }) => content));
+        const trayed = LOCALES.map((locale) => trays({ total: 14, size: 4, made: 3 }, WORDS[locale]).boxes.at(-1)).map(({ label, more }) => label + more);
+
+        assert.deepEqual(texts, [['4 ta', '4 ta', 'yana 4 ta', '2 ta'], ['4', '4', '4 more', '2'], ['4', '4', 'ещё 4', '2'], ['4', '4', 'noch 4', '2'], ['4', '4', '4 más', '2']]);
+        assert.deepEqual(trayed, ['2 ta ortdi', '2 left', '2 ост.', '2 übrig', '2 sobran']);
+    });
+
     it('draws every line of jumps inside its frame', () => {
         for (const scene of jumpScenes) {
-            const list = elements(drawing(scene));
+            const list = elements(drawing(scene, '', WORDS.uz));
             const reached = Math.floor(scene.to / scene.step);
             checkFrame(list, scene);
             assert.equal(role(list, 'tick').length, scene.max + 1);
@@ -119,7 +132,7 @@ describe('drawings on the card', () => {
             { type: 'groups', total: 9, size: 5, made: 1, hint: true },
             { type: 'corner', all: 5, by: 9 },
         ]) {
-            assert.throws(() => drawing(scene), JSON.stringify(scene));
+            assert.throws(() => drawing(scene, '', WORDS.uz), JSON.stringify(scene));
         }
     });
 });
@@ -147,7 +160,7 @@ describe('things on the table', () => {
         for (const [item, ratio] of Object.entries(RATIO)) {
             for (const scene of groupScenes.filter(({ hint }) => !hint)) {
                 const name = `${JSON.stringify(scene)} ${item}`;
-                const { things, boxes } = trays({ ...scene, item });
+                const { things, boxes } = trays({ ...scene, item }, WORDS.uz);
                 const rest = scene.total - scene.size * scene.made;
                 assert.equal(things.length, scene.total, name);
                 assert.equal(boxes.length, scene.made + (rest > 0 ? 1 : 0), name);

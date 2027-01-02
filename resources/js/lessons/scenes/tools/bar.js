@@ -1,3 +1,4 @@
+import { shown } from '../notation.js';
 import { NARROW, WIDE, accept, calculationsOf, choicesOf, ignore, lengthOf, numeral, phrase, range, refuse, sum } from '../support.js';
 
 const TONES = ['blue', 'sun', 'sky'];
@@ -147,7 +148,7 @@ function plan(scene, narrow) {
     return { model, width, size, column, beside, from, unit: long / model.size, high, step, rowTop: narrow ? 52 : 0, foot: 12 + model.rows.length * step, height: 12 + model.rows.length * step + SUM + 34 };
 }
 
-export function view(scene, state, narrow) {
+export function view(scene, state, narrow, words) {
     const { model, width, size, column, beside, from, unit, high, step, rowTop, foot, height } = plan(scene, narrow);
     const ready = laid(scene).every((index) => state.laid.includes(index));
     const out = [];
@@ -155,21 +156,21 @@ export function view(scene, state, narrow) {
     model.rows.forEach((row, index) => {
         const top = 12 + index * step;
         const y = top + rowTop + high / 2;
-        const shown = row.late ? ready : state.laid.includes(index);
+        const lies = row.late ? ready : state.laid.includes(index);
         const name = { key: `name-${index}`, shape: 'text', size, align: 'start', weight: 600, ...(row.late ? { word: row.word, tone: 'dim' } : { text: row.name, tone: 'ink' }), ...(narrow ? { x: width / 2, y: top + 26, w: width - 24, h: size } : { x: column / 2, y, w: column - 24, h: size }) };
 
-        if (shown || !row.late) {
+        if (lies || !row.late) {
             out.push(name);
         }
 
-        if (!shown && !row.late) {
+        if (!lies && !row.late) {
             const room = row.fact ? lengthOf(row.fact, NUMBER) : 300;
             out.push({ key: `lane-${index}`, shape: 'ground', tone: 'lane', x: (from + width - 12) / 2, y, w: width - 12 - from, h: high });
             out.push({ key: `fact-${index}`, shape: 'text', ...(row.fact ? { text: row.fact } : { word: row.word }), size: row.fact ? NUMBER : size, tone: 'main', align: 'start', x: from + 30 + room / 2, y, w: room, h: NUMBER });
             out.push({ key: `row-${index}`, shape: 'pad', x: width / 2, y: narrow ? top + step / 2 - 4 : y, w: width - 12, h: step - 8, press: { type: 'lay', row: index }, name: ['bar.row', { name: row.name }] });
         }
 
-        if (!shown) {
+        if (!lies) {
             return;
         }
 
@@ -201,7 +202,7 @@ export function view(scene, state, narrow) {
     });
 
     if (state.calc) {
-        const text = `${model.right} = ${state.answer ? numeral(model.answer) : '?'}`;
+        const text = shown(`${model.right} = ${state.answer ? numeral(model.answer) : '?'}`, words);
         const fitted = Math.min(SUM, (SUM * (width - 24)) / lengthOf(text, SUM));
         out.push({ key: 'sum', shape: 'text', text, size: fitted, tone: 'main', x: width / 2, y: foot + 12 + SUM / 2, w: lengthOf(text, fitted), h: fitted });
     }
@@ -210,7 +211,7 @@ export function view(scene, state, narrow) {
         ? []
         : state.calc
             ? numbersFor(model).map((value) => ({ text: numeral(value), action: { type: 'answer', value } }))
-            : calculationsOf([model.right, model.answer], model.others, model.right + model.answer).map((text) => ({ text, action: { type: 'calc', text } }));
+            : calculationsOf([model.right, model.answer], model.others, model.right + model.answer).map((text) => ({ text: shown(text, words), action: { type: 'calc', text } }));
 
     return { width, height, parts: out, choices, buttons: [] };
 }

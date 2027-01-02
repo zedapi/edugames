@@ -5,6 +5,7 @@
         $words = [
             ...__('lessons.present.script'),
             'scene' => __('lessons.present.scene'),
+            'signs' => \App\Services\Lessons\LessonNotation::of($lesson->language)->signs(),
             'closed_slides' => __('lessons.present.script.closed_slides', ['count' => $left]),
         ];
         $sounds = [
@@ -16,7 +17,7 @@
     <main id="main-content" class="lesson-deck" tabindex="-1" aria-label="{{ __('lessons.present.deck') }}: {{ $lesson->title }}" data-lesson-deck data-total="{{ $total }}" data-words="{{ json_encode($words) }}" data-sounds="{{ json_encode($sounds) }}" @unless ($draft) data-lesson-event="{{ route('lessons.event', ['locale' => $lesson->language, 'slug' => $lesson->slug], false) }}" @endunless>
         <div class="lesson-stage" data-part="stage">
             <script nonce="{{ $cspNonce }}">document.documentElement.classList.add('lesson-live');</script>
-            <div class="lesson-slides">
+            <div class="lesson-slides" data-scene-words="{{ json_encode(__('lessons.present.scene.groups')) }}">
                 @foreach ($slides as $slide)
                     <x-lessons.slide :lesson="$lesson" :slide="$slide" :number="$loop->iteration" :main="true" />
                 @endforeach
