@@ -14,8 +14,10 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Grammars\MySqlGrammar;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +95,29 @@ function stalePayload(array $values = []): array
 function stalePicture(string $name = 'muqova.png'): UploadedFile
 {
     return UploadedFile::fake()->image($name, 640, 480);
+}
+
+function staleCdn(array $answer = ['status' => 'ready', 'scan_status' => 'clean'], int $status = 200): object
+{
+    config()->set('edugames.media.cdn.enabled', true);
+    config()->set('edugames.media.cdn.fail_open', false);
+    config()->set('edugames.media.cdn.base_url', 'https://cdn.test');
+    config()->set('edugames.media.cdn.internal_url', 'https://cdn.test');
+    config()->set('edugames.media.cdn.api_prefix', '/api/v1');
+    config()->set('edugames.media.cdn.hmac_secret', 'test-secret');
+    config()->set('edugames.media.cdn.ca_bundle', null);
+    config()->set('edugames.media.cdn.poll_ready_attempts', 0);
+    $seen = (object) ['levels' => [], 'requests' => []];
+    $outermost = DB::transactionLevel();
+
+    Http::fake(function (Request $request) use ($seen, $outermost, $answer, $status) {
+        $seen->levels[] = DB::transactionLevel() - $outermost;
+        $seen->requests[] = str_ends_with($request->url(), '/upload') ? 'upload' : $request->method();
+
+        return Http::response(['data' => ['uuid' => (string) Str::uuid(), ...$answer]], $status);
+    });
+
+    return $seen;
 }
 
 function stalePassage(array $values = []): ReadingPassage
@@ -340,9 +365,10 @@ it('leaves the fingerprint of a passage alone when nothing edited changed', func
     expect(ReadingPassageEdit::revision($passage))->toBe($opened);
 });
 
-it('locks the row of the passage before anything else in the save', function (): void {
+it('uploads a new cover before it locks the passage and locks the row before anything else', function (): void {
     $passage = stalePassage(['cover_image' => stalePicture()]);
     $data = ReadingPassageEdit::opened($passage, stalePayload(['cover_image' => stalePicture('yangi.png')]));
+    $cdn = staleCdn();
     $connection = DB::connection();
     $grammar = $connection->getQueryGrammar();
     $recorder = new PassageSaveRecorder($connection);
@@ -355,10 +381,103 @@ it('locks the row of the passage before anything else in the save', function ():
         $connection->setQueryGrammar($grammar);
     }
 
-    expect($recorder->statements[0])->toBe('select * from `reading_passages` where `reading_passages`.`id` = ? and `reading_passages`.`deleted_at` is null limit 1 for update')
-        ->and(array_search('insert media_assets', $recorder->statements, true))->toBeGreaterThan(0)
-        ->and(array_search('update reading_passages', $recorder->statements, true))->toBeGreaterThan(0);
+    expect($cdn->requests)->toBe(['upload'])
+        ->and($cdn->levels)->toBe([0])
+        ->and($recorder->statements[0])->toBe('select * from `reading_passages` where `reading_passages`.`id` = ? and `reading_passages`.`deleted_at` is null limit 1 for update')
+        ->and($recorder->statements)->toContain('update reading_passages')
+        ->and($recorder->statements)->not->toContain('insert media_assets')
+        ->and(MediaAsset::withTrashed()->orderBy('id')->pluck('id')->all())->toBe([$passage->fresh()->cover_media_id])
+        ->and($passage->fresh()->coverMedia?->disk)->toBe('cdn')
+        ->and(Storage::disk('local')->allFiles('reading/covers'))->toBe([]);
 });
+
+it('uploads nothing for an old tab', function (): void {
+    $passage = stalePassage();
+    $opened = ReadingPassageEdit::revision($passage);
+    DB::table('reading_passages')->update(['title' => 'Boshqa sarlavha']);
+    $cdn = staleCdn();
+
+    $payload = fn (): array => stalePayload(['revision' => $opened, 'cover_image' => stalePicture()]);
+
+    $this->put(staleUrl($passage), $payload())->assertSessionHasErrors(['revision', 'cover_image']);
+    expect(fn () => app(ReadingPassageService::class)->update($passage, $this->owner, $payload()))->toThrow(ValidationException::class);
+
+    expect($cdn->requests)->toBe([])
+        ->and(MediaAsset::withTrashed()->count())->toBe(0);
+});
+
+it('leaves no new cover behind when the passage changes while the cover travels', function (array $change, bool $missing): void {
+    $passage = stalePassage(['cover_image' => stalePicture()]);
+    $payload = ReadingPassageEdit::opened($passage, stalePayload(['title' => 'Birinchi oyna', 'cover_image' => stalePicture('yangi.png')]));
+    $old = $passage->coverMedia;
+    $uploaded = [];
+    MediaAsset::created(function (MediaAsset $asset) use ($passage, $change, &$uploaded): void {
+        $uploaded[] = Storage::disk('local')->exists($asset->path);
+        DB::table('reading_passages')->where('id', $passage->getKey())->update($change);
+    });
+
+    $response = $this->put(staleUrl($passage), $payload);
+    $missing
+        ? $response->assertNotFound()
+        : $response->assertSessionHasErrors(['revision' => __('games.changed.passage'), 'cover_image' => __('games.changed.picture')]);
+
+    expect($uploaded)->toBe([true])
+        ->and(DB::table('reading_passages')->first(['title', 'cover_media_id']))->toEqual((object) ['title' => $change['title'], 'cover_media_id' => $old->getKey()])
+        ->and(MediaAsset::withTrashed()->orderBy('id')->pluck('id')->all())->toBe([$old->getKey()])
+        ->and(Storage::disk('local')->allFiles('reading/covers'))->toBe([$old->path]);
+})->with([
+    'saved by another tab' => [['title' => 'Ikkinchi oyna'], false],
+    'deleted' => [['title' => 'Kuzgi bog', 'deleted_at' => '2027-01-02 00:00:00'], true],
+]);
+
+it('keeps the old cover and the first reason when the save fails after the upload', function (bool $clearingFails): void {
+    $passage = stalePassage(['cover_image' => stalePicture()]);
+    $stored = $passage->fresh()->getAttributes();
+    $old = $passage->coverMedia;
+    $data = ReadingPassageEdit::opened($passage, stalePayload(['title' => 'Yangi sarlavha', 'cover_image' => stalePicture('yangi.png')]));
+    $written = null;
+    $cleared = [];
+    ReadingPassage::saved(function (ReadingPassage $saved) use (&$written): void {
+        $written = (int) $saved->cover_media_id;
+
+        throw new RuntimeException('refused');
+    });
+    MediaAsset::forceDeleting(function (MediaAsset $asset) use ($clearingFails, &$cleared): void {
+        $cleared[] = (int) $asset->getKey();
+
+        if ($clearingFails) {
+            throw new RuntimeException('clearing failed');
+        }
+    });
+
+    expect(fn () => app(ReadingPassageService::class)->update($passage, $this->owner, $data))->toThrow(RuntimeException::class, 'refused');
+
+    expect($written)->toBeGreaterThan((int) $old->getKey())
+        ->and($cleared)->toBe([$written])
+        ->and($passage->fresh()->getAttributes())->toBe($stored)
+        ->and(Storage::disk('local')->exists($old->path))->toBeTrue()
+        ->and(MediaAsset::withTrashed()->orderBy('id')->pluck('id')->all())->toBe($clearingFails ? [$old->getKey(), $written] : [$old->getKey()])
+        ->and(Storage::disk('local')->allFiles('reading/covers'))->toHaveCount($clearingFails ? 2 : 1);
+})->with(['cleared' => false, 'clearing fails too' => true]);
+
+it('answers a cover the service refuses or cannot take and writes nothing', function (array $answer, int $status, string $message): void {
+    $passage = stalePassage(['cover_image' => stalePicture()]);
+    $stored = $passage->fresh()->getAttributes();
+    staleCdn($answer, $status);
+
+    $this->from(staleUrl($passage, '/edit'))
+        ->put(staleUrl($passage), ReadingPassageEdit::opened($passage, stalePayload(['title' => 'Yangi sarlavha', 'cover_image' => stalePicture('yangi.png')])))
+        ->assertRedirect(staleUrl($passage, '/edit'))
+        ->assertSessionHasErrors('cover_image')
+        ->assertSessionDoesntHaveErrors('revision');
+
+    expect(session('errors')->first('cover_image'))->toContain(__($message))
+        ->and($passage->fresh()->getAttributes())->toBe($stored)
+        ->and(Storage::disk('local')->exists($passage->coverMedia->path))->toBeTrue();
+})->with([
+    'undecodable' => [['status' => 'failed', 'unavailable_reason' => 'undecodable'], 200, 'uploads.image_encode_failed'],
+    'out of reach' => [[], 503, 'uploads.image_unavailable'],
+]);
 
 it('compares and writes the row as it is stored now, not as the request loaded it', function (): void {
     $refused = stalePassage(['cover_image' => stalePicture()]);

@@ -78,12 +78,14 @@ class ReadingPassageService
         $body = ReadingPassageText::normalize((string) ($data['body'] ?? ''));
         $language = $this->language($data['language'] ?? null);
         $grade = $this->resolveGrade($data);
+        $this->refuseStaleSave(ReadingPassage::query()->whereKey($passage->getKey())->firstOrFail(), $data);
+        $previousCover = null;
+        $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
 
-        return DB::transaction(function () use ($passage, $owner, $data, $body, $language, $grade): ReadingPassage {
+        $write = function () use ($passage, $data, $body, $language, $grade, $cover, &$previousCover): void {
             $this->reloadLocked($passage);
             $this->refuseStaleSave($passage, $data);
             $previousCover = $passage->coverMedia;
-            $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
             $removeCover = filter_var($data['remove_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $passage->fill([
@@ -110,14 +112,21 @@ class ReadingPassageService
             }
 
             $passage->save();
+        };
 
-            if ($previousCover instanceof MediaAsset
-                && (int) $previousCover->getKey() !== (int) ($passage->cover_media_id ?? 0)) {
-                $this->discardCover($previousCover);
-            }
+        try {
+            DB::transaction($write);
+        } catch (Throwable $exception) {
+            $this->discardCover($cover);
 
-            return $passage->fresh(['coverMedia']) ?? $passage;
-        });
+            throw $exception;
+        }
+
+        if ((int) $previousCover?->getKey() !== (int) $passage->cover_media_id) {
+            $this->discardCover($previousCover);
+        }
+
+        return $passage->fresh(['coverMedia']) ?? $passage;
     }
 
     private function reloadLocked(ReadingPassage $passage): void
@@ -516,8 +525,12 @@ class ReadingPassageService
         return $asset;
     }
 
-    private function discardCover(MediaAsset $asset): void
+    private function discardCover(?MediaAsset $asset): void
     {
+        if ($asset === null) {
+            return;
+        }
+
         try {
             MediaAssetReferences::purge($asset, fn (MediaAsset $row) => $this->mediaUploads->deleteAssetFile($row));
         } catch (\Throwable $exception) {
