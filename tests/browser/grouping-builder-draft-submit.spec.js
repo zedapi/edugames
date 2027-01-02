@@ -296,3 +296,37 @@ test('an id-less text-only edit draft is still restored with its saved item ids'
     expect(state.title).toBe('Draft title');
     expect(state.elements).toEqual([['3', 'domestic', 'text', ''], ['4', 'wild', 'text', '']]);
 });
+
+test('a double click posts once, also while the save waits for a draft write', async ({ page }) => {
+    let drafts = 0;
+    let posts = 0;
+    await serveHarness(page, {
+        config: FAST_DRAFT_CONFIG,
+        onDraftWrite: async (route) => {
+            drafts += 1;
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            await route.fulfill({ contentType: 'application/json', body: '{}' });
+        },
+        onSave: () => { posts += 1; },
+    });
+    await page.goto(`${ORIGIN}/`);
+    await builderReady(page);
+    await page.locator('input[name="title"]').fill('Saved set (edited)');
+    await expect.poll(() => drafts, { timeout: 5000 }).toBe(1);
+
+    await page.evaluate(() => {
+        const submit = HTMLFormElement.prototype.submit;
+        HTMLFormElement.prototype.submit = function counted() {
+            sessionStorage.setItem('nativeSubmits', String(Number(sessionStorage.getItem('nativeSubmits') || 0) + 1));
+
+            return submit.call(this);
+        };
+    });
+    await page.locator('button[type="submit"]').dblclick({ force: true });
+    await page.evaluate(() => document.querySelector('form').requestSubmit());
+
+    await expect.poll(() => posts, { timeout: 5000 }).toBe(1);
+    await page.waitForTimeout(300);
+    expect(posts).toBe(1);
+    expect(await page.evaluate(() => sessionStorage.getItem('nativeSubmits'))).toBe('1');
+});

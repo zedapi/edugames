@@ -82,6 +82,15 @@ it('keeps Save clickable and disables it only while the save is in flight', func
         ->and($html)->not->toContain('step="50"');
 })->with('online quiz builder pages');
 
+it('keeps the browser from refilling the editor with what was typed before, and leaves the create page alone', function (): void {
+    $owner = User::factory()->create();
+    $edit = '/uz/games/online-quiz/subjects/'.onlineQuizBuilderSubject($owner)->getKey().'/edit';
+    $before = fn (string $url): string => Str::afterLast(Str::before($this->actingAs($owner)->get($url)->assertOk()->getContent(), 'novalidate @submit="prepareForSubmit($event)"'), '<form');
+
+    expect($before($edit))->toContain('autocomplete="off"')
+        ->and($before('/uz/games/online-quiz/create'))->not->toContain('autocomplete');
+});
+
 it('renders the error anchors and the question controls in the order the builder ranks its errors by', function (Closure $url): void {
     $owner = User::factory()->create();
     $html = $this->actingAs($owner)->get($url($owner))->assertOk()->getContent();

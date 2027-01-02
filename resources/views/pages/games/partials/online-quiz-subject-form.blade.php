@@ -232,7 +232,7 @@
     })"
     class="space-y-6"
 >
-    <form method="POST" action="{{ $action }}" novalidate @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
+    <form method="POST" action="{{ $action }}"@if ($isEdit) autocomplete="off"@endif novalidate @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)" class="space-y-6" data-consent-yield>
         @csrf
         @if ($isEdit)
             @method('PUT')
