@@ -402,6 +402,34 @@ for (const [answer, status, body, uuid] of [['taken', 200, '{"data":{"media_uuid
     });
 }
 
+test('a cover whose upload answers after the next one does not take its place', async ({ page }) => {
+    const uploads = [];
+    const editing = '<input type="file" name="cover_image" x-ref="coverInput" @change="onCoverChange($event)"><input type="hidden" name="cover_media_uuid" :value="removeCover ? \'\' : coverMediaUuid">';
+    const { posts } = await openHarness(page, {
+        boot: { questions: five(), coverUploadUrl: '/cover-upload' },
+        editing,
+        coverUpload: (route) => uploads.push((uuid) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { media_uuid: uuid } }) })),
+    });
+    const choose = (name) => page.locator('[name="cover_image"]').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(name) });
+    const held = () => page.evaluate(() => window.Alpine.$data(document.querySelector('#form')).coverMediaUuid);
+
+    await choose('birinchi.png');
+    await expect.poll(() => uploads.length).toBe(1);
+    await choose('ikkinchi.png');
+    await expect.poll(() => uploads.length).toBe(2);
+    await uploads[1]('second-cover');
+    await expect.poll(held).toBe('second-cover');
+    const answered = page.waitForResponse('**/cover-upload');
+    await uploads[0]('first-cover');
+    await answered;
+    await page.waitForTimeout(200);
+
+    expect(await held()).toBe('second-cover');
+    await page.locator('#save').click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(new URLSearchParams(posts[0]).get('cover_media_uuid')).toBe('second-cover');
+});
+
 test('the footer says it is saving while the save waits for the cover', async ({ page }) => {
     let answer;
     const answered = new Promise((resolve) => { answer = resolve; });
@@ -420,7 +448,7 @@ test('the footer says it is saving while the save waits for the cover', async ({
     await expect(footer.locator('p')).toHaveText('Ready to save.', { useInnerText: true });
     await expect(button).toHaveText('Update tickets');
     await expect(button).toHaveAttribute('aria-busy', 'false');
-    expect(await button.locator('.animate-spin').evaluate((spinner) => getComputedStyle(spinner).display)).toBe('none');
+    await expect(button.locator('.animate-spin')).toHaveCSS('display', 'none');
 
     await page.locator('[name="cover_image"]').setInputFiles({ name: 'muqova.png', mimeType: 'image/png', buffer: Buffer.from('png') });
     await button.click();
@@ -428,7 +456,7 @@ test('the footer says it is saving while the save waits for the cover', async ({
     await expect(button).toHaveText('Saving...');
     await expect(button).toBeDisabled();
     await expect(button).toHaveAttribute('aria-busy', 'true');
-    expect(await button.locator('.animate-spin').evaluate((spinner) => getComputedStyle(spinner).display)).not.toBe('none');
+    await expect(button.locator('.animate-spin')).not.toHaveCSS('display', 'none');
     await expect(footer.locator('p')).toHaveText('Saving...', { useInnerText: true });
     expect(posts).toEqual([]);
 

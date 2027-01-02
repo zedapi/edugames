@@ -16,6 +16,8 @@ use Illuminate\Validation\Validator;
 
 trait ValidatesGroupingContent
 {
+    private bool $holdsUnattachedPicture = false;
+
     private function groupingRules(array $coverImageRules): array
     {
         $minGroups = (int) config('games.grouping.min_groups', 2);
@@ -162,6 +164,7 @@ trait ValidatesGroupingContent
             ->count();
 
         if ($matched !== $existingIdentifiers->count()) {
+            $this->holdsUnattachedPicture = true;
             $validator->errors()->add('questions', __('grouping.validation.media_invalid'));
         }
     }

@@ -44,10 +44,15 @@ async function open(kind, { config = {}, storage = new Map(), serverDraft = null
     const timers = new Map();
     const writes = [];
     const replaced = [];
+    const cleared = [];
     let timerId = 0;
     const answer = (options = {}) => {
         if (options.method === 'PUT') {
             writes.push(JSON.parse(options.body));
+        }
+
+        if (options.method === 'DELETE') {
+            cleared.push(JSON.parse(options.body).content_set_uuid);
         }
 
         return (options.method || 'GET') === 'GET' && serverDraft ? { data: { payload: serverDraft, saved_at: new Date().toISOString() } } : { data: null };
@@ -87,6 +92,7 @@ async function open(kind, { config = {}, storage = new Map(), serverDraft = null
         draftKey: DRAFT_KEY,
         draftSyncUrl: DRAFT_URL,
         draftLoadUrl: DRAFT_URL,
+        draftClearUrl: DRAFT_URL,
         contentSetUuid: 'set-uuid',
         restoreDraft: true,
         allowDraftRestoreOnSeed: true,
@@ -114,6 +120,7 @@ async function open(kind, { config = {}, storage = new Map(), serverDraft = null
         storage,
         writes,
         replaced,
+        cleared,
         run,
         draft: () => JSON.parse(storage.get(DRAFT_KEY) ?? 'null'),
         async type(title) {
@@ -220,3 +227,37 @@ for (const kind of Object.keys(BUILDERS)) {
         });
     });
 }
+
+describe('grouping draft written by a page where nothing was typed', () => {
+    const idle = async (change = {}) => {
+        const { revision, ...draft } = (await open('grouping')).builder.buildDraftPayload();
+
+        return JSON.parse(JSON.stringify({ ...draft, ...change }));
+    };
+
+    it('is dropped from the browser and leaves the page with its own fingerprint', async () => {
+        const storage = new Map([[DRAFT_KEY, JSON.stringify(await idle())]]);
+        const page = await open('grouping', { storage });
+        await page.run();
+
+        assert.deepEqual([page.builder.revision, page.builder.draftRevision], ['stored-now', 'stored-now']);
+        assert.deepEqual([page.draft(), page.writes, page.cleared], [null, [], []]);
+    });
+
+    it('is dropped from the server as well', async () => {
+        const page = await open('grouping', { serverDraft: await idle() });
+        await page.run();
+
+        assert.deepEqual([page.builder.revision, page.builder.draftRevision], ['stored-now', 'stored-now']);
+        assert.deepEqual([page.draft(), page.writes, page.cleared], [null, [], ['set-uuid']]);
+    });
+
+    it('still counts as unknown when the set moved after it', async () => {
+        const draft = await idle();
+        draft.elements[1].text = 'Avvalgi matn';
+        const page = await open('grouping', { storage: new Map([[DRAFT_KEY, JSON.stringify(draft)]]), serverDraft: draft });
+
+        assert.equal(page.builder.elements[1].text, 'Avvalgi matn');
+        assert.deepEqual([page.builder.revision, page.cleared], ['', []]);
+    });
+});

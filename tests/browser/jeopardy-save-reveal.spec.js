@@ -1077,3 +1077,36 @@ test('the saved version writes no draft until something is typed there', async (
     await page.fill('#jeopardyTitle', 'Saqlangan nusxada yozilgan');
     await expect.poll(async () => (await localVersion(page))?.revision).toBe('stored-now');
 });
+
+test('a save pressed while a category is being renamed waits and posts the version the rename wrote', async ({ page }) => {
+    const renames = [];
+    await page.route(`${ORIGIN}/rename`, (route) => { renames.push(route); });
+    const { posts } = await openBuilder(page, { boot: versionedBoot({ draftSyncUrl: '', urls: { coverUpload: '/cover-upload', renameCategory: `${ORIGIN}/rename` } }), html: { editing: editFields() } });
+
+    const name = page.locator('#qbBoard input').first();
+    await name.fill('Yangi nom');
+    await name.press('Enter');
+    await expect.poll(() => renames.length).toBe(1);
+    await page.fill('#jeopardyTitle', 'Nom almashayotganda yozilgan');
+    await save(page).click();
+    await page.waitForTimeout(400);
+    expect(posts).toEqual([]);
+
+    await renames[0].fulfill({ contentType: 'application/json', body: JSON.stringify({ data: { categories: ['Yangi nom', ...CATEGORIES.slice(1)], revision: 'renamed' } }) });
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toMatch(/name="revision"\r\n\r\nrenamed\r\n/);
+});
+
+test('Back gives the typed board again from its draft, with the version it was opened with', async ({ page }) => {
+    const boot = (title, revision) => [versionedBoot({ restoreDraft: true, revision, draftRevision: revision }), { title, editing: editFields().replaceAll(/value="(?:stored-now|opened)"/g, `value="${revision}"`) }];
+    const [opened, html] = boot('Saqlangan taxta', 'opened');
+    await openBuilder(page, { boot: opened, html });
+    await page.fill('#jeopardyTitle', 'Yozilgan taxta');
+    await page.goto(`${ORIGIN}/elsewhere`);
+
+    await page.route(`${ORIGIN}/builder`, (route) => route.fulfill({ contentType: 'text/html', body: harnessHtml(...boot('Boshqa oynada saqlangan', 'moved')) }));
+    await page.goBack();
+
+    await expect(page.locator('#jeopardyTitle')).toHaveValue('Yozilgan taxta');
+    expect(await versionsOf(page)).toEqual(['opened', 'opened']);
+});

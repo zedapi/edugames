@@ -310,7 +310,9 @@ it('keeps the fingerprint the page was opened with after another refusal', funct
     expect($html)->toContain(e(__('games.builder.server_errors_title')))
         ->and($html)->not->toContain(e(__('games.changed.set')))
         ->and(staleEditorField($html))->toBe($typed['revision'])
-        ->and(staleEditorField($html, 'draft_revision'))->toBe($typed['revision']);
+        ->and(staleEditorField($html, 'draft_revision'))->toBe($typed['revision'])
+        ->and($html)->toContain('data-returned="'.$typed['revision'].'"')
+        ->and(staleEditorPage($set))->not->toContain('data-returned');
 
     $this->put(staleEditorUrl($set), staleEditorTab($set, $html))->assertSessionHasErrors('revision');
     expect($set->fresh()->visibility)->toBe('private');
@@ -326,7 +328,8 @@ it('keeps the old fingerprint for the draft through a refusal and a mistake afte
     $html = staleEditorPage($set);
 
     expect(staleEditorField($html))->toBe(GameSetEdit::revision($set))
-        ->and(staleEditorField($html, 'draft_revision'))->toBe($typed['revision']);
+        ->and(staleEditorField($html, 'draft_revision'))->toBe($typed['revision'])
+        ->and($html)->toContain('data-returned="'.$typed['revision'].'"');
 });
 
 it('keeps a draft of an unknown version unknown through a refusal and a mistake after it', function (?string $unknown): void {
@@ -519,6 +522,66 @@ it('gets a page out whose picture another save took away', function (string $gam
         ->and($saved['existing_cover_media_uuid'])->toBe($now['existing_cover_media_uuid'])
         ->and(MediaAsset::query()->whereIn('uuid', [$picture, $saved['existing_cover_media_uuid']])->count())->toBe(2);
 })->with(STALE_EDITOR_PICTURES)->with(['replaced', 'removed'])->with(['complete' => false, 'without a title' => true]);
+
+it('answers with the notice, and lets the page out, when a grouping picture left the set but lives on in another', function (string $row, string $existing, string $temp, string $remove): void {
+    [$set, $field] = staleEditorPictured($this->owner, GameContentService::GAME_GROUPING, $row, $existing, $temp);
+    $opened = staleEditorTab($set, staleEditorPage($set));
+    $picture = data_get($opened, $field);
+    $other = GameSetFactory::create($this->owner, GameContentService::GAME_GROUPING);
+    $other->items()->firstOrFail()->forceFill(['media_id' => MediaAsset::query()->where('uuid', $picture)->value('id')])->save();
+
+    $elsewhere = $opened;
+    data_set($elsewhere, $row.$remove, 1);
+    data_set($elsewhere, $row.'type', 'text');
+    data_set($elsewhere, $row.'text', 'Rasm o‘rniga matn');
+    $this->put(staleEditorUrl($set), $elsewhere)->assertSessionHasNoErrors();
+    expect(MediaAsset::query()->where('uuid', $picture)->exists())->toBeTrue();
+
+    $current = staleEditorField(staleEditorPage($set));
+    $this->put(staleEditorUrl($set), [...$opened, 'revision' => $current])->assertSessionHasErrors('questions')->assertSessionDoesntHaveErrors('revision');
+    staleEditorPage($set);
+
+    $this->put(staleEditorUrl($set), $opened)->assertSessionHasErrors('revision');
+    $html = staleEditorPage($set);
+
+    expect($html)->toContain(e(__('games.changed.set')))->not->toContain($picture);
+
+    $page = staleEditorTab($set, $html);
+    data_set($page, $row.'type', 'text');
+    data_set($page, $row.'text', 'Eski oynadagi matn');
+    $this->put(staleEditorUrl($set), $page)->assertSessionHasNoErrors();
+})->with([
+    'group' => ['groups.0.', 'existing_background', 'temp_background', 'remove_background'],
+    'element' => ['questions.0.', 'existing_media', 'temp_image', 'remove_image'],
+]);
+
+it('lets a page out whose pictured row another save deleted while the picture lives on in another set', function (string $row, string $existing, string $temp): void {
+    [$set, $field] = staleEditorPictured($this->owner, GameContentService::GAME_GROUPING, $row, $existing, $temp);
+    $opened = staleEditorTab($set, staleEditorPage($set));
+    $picture = data_get($opened, $field);
+    $asset = MediaAsset::query()->where('uuid', $picture)->firstOrFail();
+    GameSetFactory::create($this->owner, GameContentService::GAME_GROUPING)->items()->firstOrFail()->forceFill(['media_id' => $asset->getKey()])->save();
+
+    $elsewhere = $opened;
+    data_set($elsewhere, $row.'id', null);
+    data_set($elsewhere, $field, null);
+    data_set($elsewhere, $row.'type', 'text');
+    data_set($elsewhere, $row.'text', 'Rasm o‘rniga matn');
+    $this->put(staleEditorUrl($set), $elsewhere)->assertSessionHasNoErrors();
+    expect($asset->fresh())->not->toBeNull();
+
+    $this->put(staleEditorUrl($set), $opened)->assertSessionHasErrors('revision');
+    $html = staleEditorPage($set);
+    expect($html)->not->toContain($picture);
+
+    $page = staleEditorTab($set, $html);
+    data_set($page, $row.'type', 'text');
+    data_set($page, $row.'text', 'Eski oynadagi matn');
+    $this->put(staleEditorUrl($set), $page)->assertSessionHasNoErrors();
+})->with([
+    'group' => ['groups.0.', 'existing_background', 'temp_background'],
+    'element' => ['questions.0.', 'existing_media', 'temp_image'],
+]);
 
 it('keeps a picture and a cover chosen in the old tab', function (string $game, string $row, string $existing, string $temp): void {
     [$set, $field] = staleEditorPictured($this->owner, $game, $row, $existing, $temp);

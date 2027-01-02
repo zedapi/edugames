@@ -234,7 +234,7 @@ class UpdateGameContentSetRequest extends FormRequest
             $reported = $validator->errors()->count();
             $this->validateContent($validator);
 
-            if ($this->lostStoredPicture && $validator->errors()->count() > $reported) {
+            if ($validator->errors()->count() > $reported && ($this->lostStoredPicture || ($this->holdsUnattachedPicture && $this->setHasMoved()))) {
                 $validator->errors()->add('revision', __('games.changed.set'));
 
                 if ($this->hasFile('cover_image') && ! $this->hasMediaIdentifier($this->all(), 'cover_media_uuid', 'cover_media_id')) {
@@ -242,6 +242,17 @@ class UpdateGameContentSetRequest extends FormRequest
                 }
             }
         });
+    }
+
+    private function setHasMoved(): bool
+    {
+        $set = $this->route('contentSet');
+
+        return $set instanceof ContentSet
+            && ! hash_equals(
+                app(GameContentService::class)->revision($set, $set->items()->with('options')->get()),
+                (string) $this->input('revision'),
+            );
     }
 
     private function validateContent(Validator $validator): void

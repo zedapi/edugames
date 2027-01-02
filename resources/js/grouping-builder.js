@@ -97,6 +97,7 @@ window.groupingBuilder = (config = {}) => ({
     draftRevision: String(config.draftRevision ?? config.revision ?? ''),
     savedVersion: config.savedVersion === true,
     openedSignature: null,
+    openedContent: null,
     restoreDraftEnabled: config.restoreDraft !== false,
     allowDraftRestoreOnSeed: Boolean(config.allowDraftRestoreOnSeed),
     seededContent: false,
@@ -153,6 +154,7 @@ window.groupingBuilder = (config = {}) => ({
         this.repairAssignments();
         this.syncSubjectSelectElement();
         this.openedSignature = this.contentSetUuid ? this.draftPayloadSignature(this.buildDraftPayload()) : null;
+        this.openedContent = this.contentSetUuid ? this.draftContent() : null;
         this.maybeRestoreDraft();
         this.initServerDraft();
         this.initServerErrors();
@@ -670,6 +672,11 @@ window.groupingBuilder = (config = {}) => ({
             elements: this.elements.map((element) => this.serializeElement(element)),
         };
     },
+    draftContent() {
+        const { metadata, groups, elements } = this.buildDraftPayload();
+
+        return JSON.stringify([metadata, groups, elements], (key, value) => (key.endsWith('_url') ? undefined : value));
+    },
     isAsOpened(payload) {
         if (this.openedSignature === null) return false;
         if (this.draftPayloadSignature(payload) === this.openedSignature) return true;
@@ -749,7 +756,7 @@ window.groupingBuilder = (config = {}) => ({
             this.removeLocalDraft();
         }
     },
-    applyDraftPayload(draft) {
+    applyDraftPayload(draft, drop = () => this.removeLocalDraft()) {
         const metadata = draft?.metadata || {};
         const rows = this.backfillLegacyDraftRows(this.values(draft?.groups), this.values(draft?.elements));
         if (!rows) {
@@ -758,6 +765,8 @@ window.groupingBuilder = (config = {}) => ({
         }
         const { groups, elements } = rows;
         if (!groups.length && text(metadata.title) === '') return false;
+
+        const { form, groups: openGroups, elements: openElements, revision, draftRevision, openedSignature } = this;
 
         this.revision = String(draft.revision ?? '');
         this.draftRevision = this.revision;
@@ -781,6 +790,14 @@ window.groupingBuilder = (config = {}) => ({
         while (this.groups.length < this.minGroups) this.addGroup();
         while (this.elements.length < this.minElements) this.addElement();
         this.repairAssignments();
+
+        if (!('revision' in draft) && this.openedContent !== null && this.draftContent() === this.openedContent) {
+            Object.assign(this, { form, groups: openGroups, elements: openElements, revision, draftRevision, openedSignature });
+            drop();
+
+            return false;
+        }
+
         this.syncSubjectSelectElement();
 
         return true;
@@ -921,7 +938,7 @@ window.groupingBuilder = (config = {}) => ({
                 return;
             }
 
-            if (!this.applyDraftPayload(serverDraft)) return;
+            if (!this.applyDraftPayload(serverDraft, () => this.clearServerDraft())) return;
 
             try {
                 localStorage.setItem(this.draftKey, JSON.stringify(serverDraft));

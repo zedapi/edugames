@@ -2916,8 +2916,6 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
     }
 
     if (urls.renameCategory && boot.isEdit) {
-      const hadPendingChanges = state.hasUserChanges || hasPendingChanges();
-
       try {
         const { response, payload } = await requestJson(String(urls.renameCategory), {
           method: "PATCH",
@@ -2937,6 +2935,7 @@ import { pendingPreview } from "../js/lib/media-upload-state.js";
           throw new Error(firstErrorMessage(payload) || label("genericError", "Something went wrong."));
         }
 
+        const hadPendingChanges = state.hasUserChanges || hasPendingChanges();
         applyCategoryRenameLocal(oldName, newName, false);
         updateCategoriesFromServer(payload?.data?.categories || state.categories);
         if (payload?.data?.revision) {
