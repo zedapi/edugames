@@ -1131,6 +1131,27 @@ test('the end offers the rating once and then leaves for the lesson page', async
     await expect(page).toHaveTitle('lesson page');
 });
 
+test('the way out offers the rating after the last slide only', async ({ page }) => {
+    await page.route('**/uz/lessons/belgili-sonlar', (route) => route.fulfill({ contentType: 'text/html', body: '<title>lesson page</title>' }));
+    await open(page, 'rated');
+    await page.locator('[data-part="exit"]').click();
+    await expect(page).toHaveTitle('lesson page');
+
+    await open(page, 'rated');
+    await press(page, 'End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+    await page.locator('[data-part="exit"]').click();
+    await expect(page.locator('[data-lesson-rating]')).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.locator('[data-rating-cross]').click();
+    await expect(page).toHaveTitle('lesson page');
+    expect(posted.filter(([kind]) => kind === 'rating')).toEqual([]);
+
+    await open(page, 'rated');
+    await press(page, 'End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+    await page.locator('[data-part="exit"]').click();
+    await expect(page).toHaveTitle('lesson page');
+});
+
 test('a print asked for from the panel waits for every picture', async ({ page }) => {
     await page.addInitScript(() => {
         window.print = () => {
