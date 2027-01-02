@@ -34,7 +34,6 @@ class LessonController extends Controller
         $shown = array_values(array_filter($lessons, fn (LessonCard $lesson): bool => ($grade === 0 || $lesson->grade === $grade)
             && ($subject === '' || $lesson->subject === $subject)));
         $opens = $stats->opens($shown);
-        $open = $catalog->opensSection($locale);
 
         return view('pages.lessons.index', [
             'title' => __('lessons.page.title'),
@@ -42,8 +41,7 @@ class LessonController extends Controller
                 'title' => __('lessons.page.seo_title').' - '.self::PUBLISHER,
                 'description' => __('lessons.page.description'),
                 'canonical' => route('lessons.index', ['locale' => $locale]),
-                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $open ? ['robots' => 'noindex, follow'] : []),
-                'alternates' => $open,
+                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection($locale) ? ['robots' => 'noindex, follow'] : []),
             ],
             'gradeOptions' => $this->grades($published, $grade),
             'subjectCatalog' => $this->subjects($published),

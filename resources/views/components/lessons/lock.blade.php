@@ -7,10 +7,10 @@
         <p class="ls-doors">
             <a class="ls-go" href="{{ $pricing }}">{{ __('lessons.present.lock.open') }}</a>
             @if ($login !== null)
-                <a class="ls-login" href="{{ $login }}">{{ __('lessons.present.lock.login') }}</a>
-            @endif
-            @if ($register !== null)
-                <a class="ls-login" href="{{ $register }}">{{ __('lessons.present.lock.register') }}</a>
+                <span>
+                    <a class="ls-login" href="{{ $login }}">{{ __('lessons.present.lock.login') }}</a>
+                    <a class="ls-login" href="{{ $register }}">{{ __('lessons.present.lock.register') }}</a>
+                </span>
             @endif
         </p>
     </div>

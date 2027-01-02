@@ -10,7 +10,7 @@
         $closed = $card->slides - count($slides);
         $chips = [
             ...$card->chips($opens[$card->id] ?? 0),
-            ...($rating !== null ? ['star-solid' => __('lessons.rating.average', ['average' => number_format($rating['average'], 1, ',', ' '), 'count' => $rating['votes']])] : []),
+            ...($rating !== null ? ['star-solid' => __('lessons.rating.average', ['average' => number_format($rating['average'], 1, $lesson->language === 'en' ? '.' : ',', ' '), 'count' => $rating['votes']])] : []),
         ];
         $heading = 'text-lg font-semibold text-gray-900 dark:text-white/90';
         $outlined = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5 dark:focus-visible:ring-brand-300';

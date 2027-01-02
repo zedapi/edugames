@@ -81,12 +81,15 @@ function groups({ total, size, made, hint = false }, thing, words) {
     const gap = 24;
     const hintGap = hint ? 40 : 0;
     const looseGap = loose > 0 ? (hint ? 88 : 48) : 0;
-    const looseLabel = `${phrase(words, 'count', { count: loose })}${hint ? '' : ` ${phrase(words, 'left')}`}`;
+    const counted = phrase(words, 'count', { count: loose });
     const [looseAcross, looseDown] = loose > 0 ? extent(Math.min(loose, 2)) : [0, 0];
-    const looseWidth = loose > 0 ? Math.max(Math.ceil(widthOf(looseLabel)), looseAcross * 64) : 0;
-    const boxWidth = Math.min(280, (WIDTH - 80 - looseWidth - looseGap - hintGap - gap * (made - 1)) / boxes);
     const [across, down] = extent(size);
-    const diameter = Math.min(72, (boxWidth - 36) / across);
+    const [looseLabel, looseWidth, boxWidth, diameter] = [...(hint ? [] : [`${counted} ${phrase(words, 'left')}`]), counted].map((label) => {
+        const aside = loose > 0 ? Math.max(Math.ceil(widthOf(label)), looseAcross * 64) : 0;
+        const box = Math.min(280, (WIDTH - 80 - aside - looseGap - hintGap - gap * (made - 1)) / boxes);
+
+        return [label, aside, box, Math.min(72, (box - 36) / across)];
+    }).find(([, , , wide], index, all) => wide >= 56 || index === all.length - 1);
     assert(diameter >= 56, 'groups: too many dots to draw them 56 px wide');
 
     const boxHeight = Math.max(Math.min(340, boxWidth * 1.2), diameter * down + 48);

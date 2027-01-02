@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\Feature\Organizations\OrganizationTestSupport;
+use Tests\Support\LanguageLesson;
 
 uses(RefreshDatabase::class);
 
@@ -183,6 +184,55 @@ it('names lessons to the support assistant only while the section is on', functi
         ->and($knowledge->text)->toContain(__('pricing.features.library'))
         ->and(str_contains($knowledge->text, __('pricing.features.lesson')))->toBe($on);
 })->with('lesson switch');
+
+it('drops the words about Uzbek in a language whose section is open', function (string $locale): void {
+    lessonSwitch(true);
+    publishLegalArchive();
+    activeLocalPaymentProviders();
+    $closed = __('pricing.features.lesson', locale: $locale);
+    $open = __('pricing.features_open.lesson', locale: $locale);
+    $buyer = User::factory()->create(['locale' => $locale]);
+    $plan = Plan::query()->where('code', 'premium')->sole();
+    $intent = PaymentIntent::query()->create([
+        'public_id' => (string) Str::ulid(),
+        'user_id' => $buyer->getKey(),
+        'plan_id' => $plan->getKey(),
+        'provider_id' => PaymentProvider::query()->firstOrCreate(['code' => 'click'], ['name' => 'Click', 'is_active' => true])->getKey(),
+        'amount_minor' => $plan->price_minor,
+        'currency' => 'UZS',
+        'status' => 'paid',
+        'metadata' => [],
+        'expires_at' => now()->addHour(),
+    ]);
+    $subscriber = lessonSubscriber();
+    $subscriber->update(['locale' => $locale]);
+    $places = function () use ($locale, $buyer, $subscriber, $intent): array {
+        app()->setLocale($locale);
+        $guest = (string) $this->get("/{$locale}/pricing")->assertOk()->getContent();
+        $shown = fn (User $person, string $url): string => (string) $this->actingAs($person)->get($url)->assertOk()->getContent();
+        $pages = [
+            'price list' => $guest,
+            'checkout' => $shown($buyer, "/{$locale}/checkout/panel"),
+            'result' => $shown($buyer, route('payments.return', ['locale' => $locale, 'provider' => 'click', 'intent' => $intent->public_id])),
+            'dashboard' => $shown($subscriber, "/{$locale}/dashboard"),
+            'assistant' => app(AiSupportKnowledge::class)->current($locale)->text,
+        ];
+        auth()->logout();
+
+        return array_map(fn (string $page): string => (string) preg_replace_callback('/\\\\+u([0-9a-f]{4})/i', fn (array $code): string => mb_chr(hexdec($code[1])), html_entity_decode($page)), $pages);
+    };
+    $lessons = fn (string $language): array => array_map(fn (string $slug) => LanguageLesson::create($language, $slug), ['one', 'two', 'three']);
+
+    $lessons($locale === 'en' ? 'de' : 'en');
+    foreach ($places() as $name => $page) {
+        expect($page)->toContain($closed)->not->toContain($open, $name);
+    }
+
+    $lessons($locale);
+    foreach ($places() as $name => $page) {
+        expect($page)->toContain($open)->not->toContain($closed, $name);
+    }
+})->with(['en', 'ru', 'de', 'es']);
 
 it('leaves the version of the support assistant as it was while the section is off', function (): void {
     $prompt = app(AiSupportPrompt::class);

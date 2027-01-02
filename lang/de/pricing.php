@@ -71,7 +71,7 @@ return [
         'lesson' => 'Fertige Stunden auf Usbekisch: alle Folien',
     ],
     'features_open' => [
-        'lesson' => 'Fertige Stunden: alle Folien',
+        'lesson' => 'Fertige Unterrichtsstunden: alle Folien',
     ],
     'features_scoped' => [
         'game_set' => 'Spiel-Sets: :count pro Spiel, bis zu :questions Fragen',

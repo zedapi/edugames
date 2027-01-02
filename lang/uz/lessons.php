@@ -106,6 +106,7 @@ return [
             ],
         ],
         'homework' => 'Uyga vazifa',
+        'letters' => 'ABCD',
         'between' => ' · ',
         'in_text' => 'Matnda: «:line»',
         'sorted' => 'Hammasi joyida.',
