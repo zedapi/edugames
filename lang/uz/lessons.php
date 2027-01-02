@@ -106,6 +106,7 @@ return [
             ],
         ],
         'homework' => 'Uyga vazifa',
+        'between' => ' · ',
         'in_text' => 'Matnda: «:line»',
         'sorted' => 'Hammasi joyida.',
         'hint' => [
@@ -124,6 +125,7 @@ return [
             'text' => 'Yana :count ta slayd: tushuntirish, savollar, mashqlar.',
             'open' => 'Obuna bilan ochish',
             'login' => 'Kirish',
+            'register' => "Ro'yxatdan o'tish",
         ],
         'print' => [
             'slides' => 'Slaydlarni chop etish',

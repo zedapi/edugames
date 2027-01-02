@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Lessons\LessonNotation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,12 +18,13 @@ use Illuminate\Support\Str;
  * @property string $language
  * @property int $subject_id
  * @property int $grade_id
- * @property int $quarter
+ * @property int|null $quarter
  * @property string $title
  * @property string $summary
  * @property int $minutes
  * @property int $slides_count
  * @property string|null $article
+ * @property string|null $counterpart
  * @property string $status
  * @property int|null $position
  * @property array<string, mixed> $document
@@ -50,6 +52,7 @@ class Lesson extends Model
         'minutes',
         'slides_count',
         'article',
+        'counterpart',
         'status',
         'position',
         'document',
@@ -82,6 +85,19 @@ class Lesson extends Model
             'document' => 'array',
             'published_at' => 'datetime',
         ];
+    }
+
+    public function counterpartKey(): ?string
+    {
+        return $this->language === LessonNotation::BASE ? $this->source : $this->counterpart;
+    }
+
+    public function shown(): self
+    {
+        $shown = clone $this;
+        $shown->document = LessonNotation::of($this->language)->document($this->document);
+
+        return $shown;
     }
 
     /**

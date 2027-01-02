@@ -1,4 +1,4 @@
-@props(['art', 'number', 'left', 'pricing', 'login' => null])
+@props(['art', 'number', 'left', 'pricing', 'login' => null, 'register' => null])
 <x-lessons.frame :art="$art" kind="lock" :number="$number" :title="__('lessons.present.lock.title')">
     <h2 class="ls-strip">{{ __('lessons.present.lock.title') }}</h2>
     <div class="ls-in">
@@ -8,6 +8,9 @@
             <a class="ls-go" href="{{ $pricing }}">{{ __('lessons.present.lock.open') }}</a>
             @if ($login !== null)
                 <a class="ls-login" href="{{ $login }}">{{ __('lessons.present.lock.login') }}</a>
+            @endif
+            @if ($register !== null)
+                <a class="ls-login" href="{{ $register }}">{{ __('lessons.present.lock.register') }}</a>
             @endif
         </p>
     </div>

@@ -159,7 +159,7 @@ final class LessonScenes
         }
 
         if (in_array($scene['type'], ['scale', 'places'], true)) {
-            $shown = $this->answer($scene);
+            $shown = $this->calculated($scene);
 
             return $this->shows($calculations, $scene) ? [] : ["{$at}: no calculation on the slide is {$shown}"];
         }
@@ -173,7 +173,15 @@ final class LessonScenes
     /**
      * @param  array<string, mixed>  $scene
      */
-    public function answer(array $scene): string
+    public function answer(array $scene, string $language = LessonNotation::BASE): string
+    {
+        return LessonNotation::of($language)->written($this->calculated($scene));
+    }
+
+    /**
+     * @param  array<string, mixed>  $scene
+     */
+    private function calculated(array $scene): string
     {
         if ($scene['type'] === 'scale') {
             return implode(' ', $this->weighed($scene));

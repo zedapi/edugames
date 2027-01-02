@@ -20,12 +20,13 @@ final readonly class LessonCard
     public function __construct(
         public int $id,
         public string $slug,
+        public string $language,
         public string $title,
         public string $summary,
         public int $grade,
         public string $subject,
         public string $subjectName,
-        public int $quarter,
+        public ?int $quarter,
         public ?int $position,
         public int $minutes,
         public int $slides,
@@ -43,6 +44,7 @@ final readonly class LessonCard
         return new self(
             id: (int) $lesson->getKey(),
             slug: $lesson->slug,
+            language: $lesson->language,
             title: LessonText::grouped($lesson->title),
             summary: LessonText::grouped($lesson->summary),
             grade: (int) $lesson->grade?->getAttribute('number'),
@@ -62,7 +64,7 @@ final readonly class LessonCard
 
     public function url(): string
     {
-        return route('lessons.show', ['locale' => LessonCatalog::LANGUAGE, 'slug' => $this->slug]);
+        return route('lessons.show', ['locale' => $this->language, 'slug' => $this->slug]);
     }
 
     /**
@@ -70,7 +72,7 @@ final readonly class LessonCard
      */
     public function presentUrl(array $query = []): string
     {
-        return route('lessons.present', ['locale' => LessonCatalog::LANGUAGE, 'slug' => $this->slug, ...$query]);
+        return route('lessons.present', ['locale' => $this->language, 'slug' => $this->slug, ...$query]);
     }
 
     public function cover(): ?string
@@ -94,7 +96,7 @@ final readonly class LessonCard
             'play-circle' => PlayCount::label($opens, 'lessons.page.opens'),
             'layer-group' => (string) __('lessons.page.grade', ['number' => $this->grade]),
             'book-open' => $this->subjectName,
-            'calendar' => (string) __('lessons.page.quarter', ['number' => $this->quarter]),
+            ...($this->quarter === null ? [] : ['calendar' => (string) __('lessons.page.quarter', ['number' => $this->quarter])]),
         ];
     }
 
@@ -107,7 +109,7 @@ final readonly class LessonCard
 
         return [
             $this->grade,
-            $this->quarter,
+            $this->quarter ?? 0,
             $this->position === null ? 1 : 0,
             $this->position ?? 0,
             $subject === false ? count(self::SUBJECTS) : $subject,

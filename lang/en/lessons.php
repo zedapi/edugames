@@ -106,6 +106,7 @@ return [
             ],
         ],
         'homework' => 'Homework',
+        'between' => ', ',
         'in_text' => 'In the text: “:line”',
         'sorted' => 'Everything is in its place.',
         'hint' => [
@@ -124,6 +125,7 @@ return [
             'text' => ':count more slides: explanation, questions, exercises.',
             'open' => 'Open with a plan',
             'login' => 'Sign in',
+            'register' => 'Create an account',
         ],
         'print' => [
             'slides' => 'Print the slides',

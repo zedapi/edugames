@@ -86,6 +86,7 @@ return [
         'model_label' => 'Dars',
         'plural_model_label' => 'Darslar',
         'fields' => [
+            'language' => 'Til',
             'grade' => 'Sinf',
             'subject' => 'Fan',
             'quarter' => 'Chorak',

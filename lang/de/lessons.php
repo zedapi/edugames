@@ -106,6 +106,7 @@ return [
             ],
         ],
         'homework' => 'Hausaufgabe',
+        'between' => ' · ',
         'in_text' => 'Im Text: „:line“',
         'sorted' => 'Alles ist an seinem Platz.',
         'hint' => [
@@ -124,6 +125,7 @@ return [
             'text' => 'Noch :count Folien: Erklärung, Fragen, Übungen.',
             'open' => 'Mit Abo öffnen',
             'login' => 'Anmelden',
+            'register' => 'Konto erstellen',
         ],
         'print' => [
             'slides' => 'Folien drucken',

@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\PlanFeature;
 use App\Services\Billing\FreeSubscriptionService;
 use App\Services\Games\GameSetQuota;
+use App\Services\Lessons\LessonAccess;
+use App\Services\Lessons\LessonCatalog;
 use Illuminate\Support\Facades\Lang;
 
 final class PlanFeatureCopy
@@ -28,6 +30,7 @@ final class PlanFeatureCopy
         }
 
         $group = match (true) {
+            $key === LessonAccess::FEATURE_KEY && app(LessonCatalog::class)->opensSection(app()->getLocale()) => 'features_open',
             self::isScoped($feature, $planCode) => 'features_scoped',
             $feature->period === 'monthly' && Lang::has('pricing.features_monthly.'.$key) => 'features_monthly',
             default => 'features',

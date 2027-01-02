@@ -32,9 +32,9 @@ class MathsGameButton
      * @param  array<string, mixed>  $game
      * @return array{url: string, label: string}
      */
-    public function resolve(array $game, int $grade): array
+    public function resolve(array $game, int $grade, string $language = self::LANGUAGE): array
     {
-        return $this->button($game, $grade, $this->sets([[$game, $grade]])[0]);
+        return $this->button($game, $grade, $this->sets([[$game, $grade]], $language)[0], $language);
     }
 
     /**
@@ -60,11 +60,11 @@ class MathsGameButton
      * @param  array<string, mixed>  $game
      * @return array{url: string, label: string}
      */
-    private function button(array $game, int $grade, ?ContentSet $set): array
+    private function button(array $game, int $grade, ?ContentSet $set, string $language = self::LANGUAGE): array
     {
         if ($set !== null) {
             return [
-                'url' => route(self::ROUTES[$this->key($game)], ['locale' => self::LANGUAGE, 'contentSet' => $set]),
+                'url' => route(self::ROUTES[$this->key($game)], ['locale' => $language, 'contentSet' => $set]),
                 'label' => (string) ($game['label'] ?? ''),
             ];
         }
@@ -76,7 +76,7 @@ class MathsGameButton
         }
 
         return [
-            'url' => route('games.tug-of-war.demo.play', ['locale' => self::LANGUAGE, 'slug' => 'math']),
+            'url' => route('games.tug-of-war.demo.play', ['locale' => $language, 'slug' => 'math']),
             'label' => (string) __('maths.game.general'),
         ];
     }
@@ -85,7 +85,7 @@ class MathsGameButton
      * @param  list<array{0: array<string, mixed>, 1: int}>  $asked
      * @return list<ContentSet|null>
      */
-    private function sets(array $asked): array
+    private function sets(array $asked, string $language = self::LANGUAGE): array
     {
         $sources = [];
 
@@ -100,7 +100,7 @@ class MathsGameButton
         $found = new Collection;
 
         foreach ($sources as $key => $names) {
-            $found = $found->concat($this->pools->offerable($key, self::LANGUAGE, array_values($names))
+            $found = $found->concat($this->pools->offerable($key, $language, array_values($names))
                 ->get(['id', 'uuid', 'subject_id', 'grade_id', 'config', 'items_count', 'plays_count']));
         }
 

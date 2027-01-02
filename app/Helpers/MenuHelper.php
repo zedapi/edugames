@@ -82,7 +82,7 @@ class MenuHelper
             ];
         }
 
-        if (app()->getLocale() === LessonCatalog::LANGUAGE && app(LessonCatalog::class)->opensSection()) {
+        if (app(LessonCatalog::class)->opensSection(app()->getLocale())) {
             $items[] = [
                 'icon' => 'presentation',
                 'name' => __('navigation.lessons'),

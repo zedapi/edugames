@@ -12,11 +12,9 @@ use Throwable;
 
 class LessonCatalog
 {
-    public const LANGUAGE = 'uz';
-
     private const SECTION_FROM = 3;
 
-    private const COUNT_KEY = 'lessons:published-count';
+    private const COUNT_KEY = 'lessons:published-count:';
 
     private const COUNT_SECONDS = 60;
 
@@ -27,38 +25,48 @@ class LessonCatalog
         return (bool) config('edugames.lessons.enabled', false);
     }
 
-    public function find(string $slug, ?User $user): ?Lesson
+    public function find(string $language, string $slug, ?User $user): ?Lesson
     {
         if (! $this->enabled()) {
             return null;
         }
 
-        $query = Lesson::query()->forLanguage(self::LANGUAGE)->where('slug', $slug);
-
-        return $user?->can('manage-lessons')
-            ? $query->whereIn('status', [Lesson::STATUS_DRAFT, Lesson::STATUS_PUBLISHED])->first()
-            : $query->published()->first();
+        return $this->visible($language, $slug, $user)->first();
     }
 
-    public function published(string $slug): ?Lesson
+    /**
+     * @return Builder<Lesson>
+     */
+    private function visible(string $language, string $slug, ?User $user): Builder
+    {
+        $query = Lesson::query()->forLanguage($language)->where('slug', $slug);
+
+        return $user?->can('manage-lessons')
+            ? $query->whereIn('status', [Lesson::STATUS_DRAFT, Lesson::STATUS_PUBLISHED])
+            : $query->published();
+    }
+
+    public function published(string $language, string $slug): ?Lesson
     {
         return $this->enabled()
-            ? Lesson::query()->forLanguage(self::LANGUAGE)->where('slug', $slug)->published()->select(['id', 'status', 'published_at'])->first()
+            ? Lesson::query()->forLanguage($language)->where('slug', $slug)->published()->select(['id', 'status', 'published_at'])->first()
             : null;
     }
 
     /**
      * @return list<LessonCard>
      */
-    public function listed(?User $user): array
+    public function listed(string $language, ?User $user): array
     {
         if (! $this->enabled()) {
             return [];
         }
 
+        $query = Lesson::query()->forLanguage($language);
+
         return $this->cards($user?->can('manage-lessons')
-            ? Lesson::query()->whereIn('status', [Lesson::STATUS_DRAFT, Lesson::STATUS_PUBLISHED])
-            : Lesson::query()->published());
+            ? $query->whereIn('status', [Lesson::STATUS_DRAFT, Lesson::STATUS_PUBLISHED])
+            : $query->published());
     }
 
     public function card(Lesson $lesson): LessonCard
@@ -75,6 +83,7 @@ class LessonCatalog
     public function neighbours(Lesson $lesson): array
     {
         $cards = $this->cards(Lesson::query()
+            ->forLanguage($lesson->language)
             ->where('grade_id', $lesson->grade_id)
             ->where(fn (Builder $query) => $query
                 ->where('id', $lesson->getKey())
@@ -87,58 +96,92 @@ class LessonCatalog
     public function forArticle(string $article): ?LessonCard
     {
         return $this->enabled()
-            ? $this->cards(Lesson::query()->published()->where('article', $article))[0] ?? null
+            ? $this->cards(Lesson::query()->forLanguage(LessonNotation::BASE)->published()->where('article', $article))[0] ?? null
             : null;
     }
 
-    public function sitemapVersion(): string
+    /**
+     * @return array<string, string>
+     */
+    public function translations(string $language, string $slug, ?User $user): array
     {
-        if (! $this->opensSection()) {
+        $seen = request()->attributes;
+        $name = "lessons.translations.{$language}.{$slug}";
+
+        if (! $seen->has($name)) {
+            $key = $this->enabled() ? $this->visible($language, $slug, $user)->first(['source', 'language', 'counterpart'])?->counterpartKey() : null;
+            $seen->set($name, $key === null ? [] : Lesson::query()
+                ->published()
+                ->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $base) => $base->where('source', $key)->where('language', LessonNotation::BASE))
+                    ->orWhere('counterpart', $key))
+                ->pluck('slug', 'language')
+                ->all());
+        }
+
+        return $seen->get($name);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function openLanguages(): array
+    {
+        return array_values(array_filter(LessonNotation::LANGUAGES, $this->opensSection(...)));
+    }
+
+    /**
+     * @param  list<string>  $open
+     */
+    public function sitemapVersion(array $open): string
+    {
+        if ($open === []) {
             return '';
         }
 
-        $state = Lesson::query()->forLanguage(self::LANGUAGE)->published()->toBase()
-            ->selectRaw('COUNT(*) AS total, SUM(id) AS ids, MAX(updated_at) AS changed')
-            ->first();
+        $state = Lesson::query()->whereIn('language', $open)->published()->toBase()
+            ->selectRaw('language, COUNT(*) AS total, SUM(id) AS ids, MAX(updated_at) AS changed')
+            ->groupBy('language')->orderBy('language')
+            ->get();
 
         return substr(hash('sha256', (string) json_encode($state)), 0, 12);
     }
 
-    public function publishedCount(): int
+    public function publishedCount(string $language): int
     {
         try {
-            return (int) Cache::remember(self::COUNT_KEY, self::COUNT_SECONDS, fn (): int => $this->countPublished());
+            return (int) Cache::remember(self::COUNT_KEY.$language, self::COUNT_SECONDS, fn (): int => $this->countPublished($language));
         } catch (Throwable $exception) {
             $this->logCacheFailure($exception);
 
-            return $this->countPublished();
+            return $this->countPublished($language);
         }
     }
 
-    public function forgetPublishedCount(): void
+    public function forgetPublishedCount(string $language): void
     {
-        DB::afterCommit(function (): void {
+        DB::afterCommit(function () use ($language): void {
             try {
-                Cache::forget(self::COUNT_KEY);
+                Cache::forget(self::COUNT_KEY.$language);
             } catch (Throwable $exception) {
                 $this->logCacheFailure($exception);
             }
         });
     }
 
-    public function opensSection(): bool
+    public function opensSection(string $language): bool
     {
-        return $this->enabled() && $this->publishedCount() >= self::SECTION_FROM;
+        return $this->enabled() && $this->publishedCount($language) >= self::SECTION_FROM;
     }
 
-    public function atSectionMinimum(): bool
+    public function atSectionMinimum(string $language): bool
     {
-        return $this->enabled() && $this->countPublished() === self::SECTION_FROM;
+        return $this->enabled() && $this->countPublished($language) === self::SECTION_FROM;
     }
 
-    private function countPublished(): int
+    private function countPublished(string $language): int
     {
-        return Lesson::query()->forLanguage(self::LANGUAGE)->published()->count();
+        return Lesson::query()->forLanguage($language)->published()->count();
     }
 
     private function logCacheFailure(Throwable $exception): void
@@ -153,8 +196,7 @@ class LessonCatalog
     private function cards(Builder $query): array
     {
         return $query
-            ->forLanguage(self::LANGUAGE)
-            ->select(['id', 'slug', 'title', 'summary', 'grade_id', 'subject_id', 'quarter', 'position', 'minutes', 'slides_count', 'status', 'updated_at'])
+            ->select(['id', 'slug', 'language', 'title', 'summary', 'grade_id', 'subject_id', 'quarter', 'position', 'minutes', 'slides_count', 'status', 'updated_at'])
             ->selectRaw("JSON_EXTRACT(document, '$.art') AS art, JSON_EXTRACT(document, '$.slides[0].art') AS cover")
             ->with(['grade:id,number', 'subject:id,code,name'])
             ->get()

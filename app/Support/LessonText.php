@@ -9,7 +9,7 @@ final class LessonText
     public static function html(string $text): string
     {
         return (string) preg_replace(
-            ['/(?<=\d) (?=(?:[mcd]m[²]?|km|m[²]?|kg|g|t|min|soat)(?![\p{L}\p{N}²]))/u', '/ ≈ /u', '/(?<![\p{L}\p{N}])-\p{L}+/u', '/`([^`]*)`/u', '/\(qold\. \d+\)/u', '/'.self::FRACTION.'/u'],
+            ['/(?<=\d) (?=(?:[mcd]m[²]?|km|m[²]?|kg|g|t|min|soat|h|[мсд]м[²]?|км|м[²]?|кг|г|мин|ч)(?![\p{L}\p{N}²]))/u', '/ ≈ /u', '/(?<![\p{L}\p{N}])-\p{L}+/u', '/`([^`]*)`/u', '/\((?:qold\.|ост\.|residuo) \d+\)|(?<=\d )(?:R|Rest) \d+/u', '/'.self::FRACTION.'/u'],
             ["\u{A0}", "\u{A0}≈\u{A0}", '<span class="ls-nw">$0</span>', '<b class="ls-calc">$1</b>', '<span class="ls-nw">$0</span>', '<span class="ls-frac"><span>$0</span><span aria-hidden="true" data-top="$1" data-low="$2"></span></span>'],
             e(self::grouped($text)),
         );

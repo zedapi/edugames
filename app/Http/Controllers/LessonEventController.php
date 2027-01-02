@@ -12,9 +12,7 @@ class LessonEventController extends Controller
 {
     public function __invoke(Request $request, string $locale, string $slug, LessonCatalog $catalog, LessonStats $stats): Response
     {
-        abort_unless($locale === LessonCatalog::LANGUAGE, 404);
-
-        $lesson = $catalog->published($slug);
+        $lesson = $catalog->published($locale, $slug);
         abort_if($lesson === null, 404);
 
         $event = $request->validate(['metric' => ['required', Rule::in(LessonStats::METRICS)]]);

@@ -106,6 +106,7 @@ return [
             ],
         ],
         'homework' => 'Tarea para casa',
+        'between' => ', ',
         'in_text' => 'En el texto: «:line»',
         'sorted' => 'Todo está en su sitio.',
         'hint' => [
@@ -124,6 +125,7 @@ return [
             'text' => ':count diapositivas más: explicación, preguntas y ejercicios.',
             'open' => 'Abrir con un plan',
             'login' => 'Iniciar sesión',
+            'register' => 'Crear una cuenta',
         ],
         'print' => [
             'slides' => 'Imprimir las diapositivas',

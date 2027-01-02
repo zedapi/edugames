@@ -20,7 +20,12 @@
         <p class="lesson-plan-mark"><img src="{{ asset('images/logo/icon-b.svg') }}" alt="">edugames.uz</p>
         <p>{{ __('lessons.present.plan.title') }}</p>
         <h2><x-lessons.text :value="$lesson->title" /></h2>
-        <p>{{ __('lessons.present.grade', ['number' => $document['grade']]) }} · {{ __('lessons.present.subjects.'.$document['subject']) }} · {{ __('lessons.present.plan.quarter', ['number' => $document['quarter']]) }} · {{ __('lessons.present.plan.minutes', ['count' => $document['minutes']]) }}</p>
+        <p>{{ implode(__('lessons.present.between'), [
+            __('lessons.present.grade', ['number' => $document['grade']]),
+            __('lessons.present.subjects.'.$document['subject']),
+            ...(isset($document['quarter']) ? [__('lessons.present.plan.quarter', ['number' => $document['quarter']])] : []),
+            __('lessons.present.plan.minutes', ['count' => $document['minutes']]),
+        ]) }}</p>
     </header>
     @foreach ($sections as $section => $group)
         <section>
@@ -70,7 +75,7 @@
                             </ol>
                             @break
                         @case('build')
-                            <p class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b> <x-lessons.text :value="$sentence(app(\App\Services\Lessons\LessonScenes::class)->answer($slide['scene']))" /> <x-lessons.text :value="$slide['why']" /></p>
+                            <p class="lesson-plan-answer"><b>{{ __('lessons.present.plan.answer') }}:</b> <x-lessons.text :value="$sentence(app(\App\Services\Lessons\LessonScenes::class)->answer($slide['scene'], $lesson->language))" /> <x-lessons.text :value="$slide['why']" /></p>
                             @break
                         @case('cards')
                             <ul>

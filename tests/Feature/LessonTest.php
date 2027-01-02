@@ -102,6 +102,7 @@ it('creates the lessons table with its indexes and never rolls it back', functio
 
     expect($indexes->except('primary')->sortKeys()->all())->toBe([
         'lessons_article_idx' => [['article'], false],
+        'lessons_counterpart_language_idx' => [['counterpart', 'language'], false],
         'lessons_language_slug_unique' => [['language', 'slug'], true],
         'lessons_source_unique' => [['source'], true],
         'lessons_status_language_idx' => [['status', 'language'], false],

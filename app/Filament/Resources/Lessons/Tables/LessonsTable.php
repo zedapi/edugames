@@ -8,6 +8,7 @@ use App\Models\EducationSubject;
 use App\Models\Lesson;
 use App\Models\LessonRating;
 use App\Services\Lessons\LessonCatalog;
+use App\Services\Lessons\LessonNotation;
 use App\Services\Lessons\LessonPublisher;
 use App\Services\Lessons\LessonStats;
 use App\Support\AdminIcon;
@@ -39,6 +40,10 @@ class LessonsTable
                 ->withAvg('ratings', 'stars')
                 ->withCount(['ratings', 'ratings as comments_count' => fn (Builder $ratings): Builder => $ratings->whereNotNull('comment')])))
             ->columns([
+                TextColumn::make('language')
+                    ->label(AdminIcon::label('heroicon-o-language', __('admin.lessons.fields.language')))
+                    ->formatStateUsing(fn (string $state): string => self::languageName($state))
+                    ->sortable(),
                 TextColumn::make('grade.number')
                     ->label(AdminIcon::label('heroicon-o-academic-cap', __('admin.lessons.fields.grade')))
                     ->formatStateUsing(fn (Lesson $record): string => (string) $record->grade?->localizedName()),
@@ -47,6 +52,7 @@ class LessonsTable
                     ->formatStateUsing(fn (Lesson $record): string => (string) $record->subject?->localizedName()),
                 TextColumn::make('quarter')
                     ->label(AdminIcon::label('heroicon-o-calendar', __('admin.lessons.fields.quarter')))
+                    ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('position')
                     ->label(AdminIcon::label('heroicon-o-numbered-list', __('admin.lessons.fields.position')))
@@ -99,6 +105,8 @@ class LessonsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort(fn (Builder $query): Builder => $query
+                ->orderByRaw('language <> ?', [LessonNotation::BASE])
+                ->orderBy('language')
                 ->orderBy(EducationGrade::query()->select('number')->whereColumn('education_grades.id', 'lessons.grade_id'))
                 ->orderBy('quarter')
                 ->orderByRaw('position is null')
@@ -109,6 +117,14 @@ class LessonsTable
             ->stackedOnMobile()
             ->paginationPageOptions([10, 25, 50])
             ->filters([
+                SelectFilter::make('language')
+                    ->label(__('admin.lessons.fields.language'))
+                    ->options(fn (): array => Lesson::query()
+                        ->distinct()
+                        ->orderBy('language')
+                        ->pluck('language')
+                        ->mapWithKeys(static fn (string $language): array => [$language => self::languageName($language)])
+                        ->all()),
                 SelectFilter::make('grade_id')
                     ->label(__('admin.lessons.fields.grade'))
                     ->options(fn (): array => EducationGrade::query()
@@ -138,6 +154,11 @@ class LessonsTable
             ]);
     }
 
+    private static function languageName(string $language): string
+    {
+        return Localization::enabled()[$language]['native'] ?? $language;
+    }
+
     private static function previewAction(string $name, string $route, string $icon): Action
     {
         return Action::make($name)
@@ -146,7 +167,7 @@ class LessonsTable
             ->color('gray')
             ->visible(fn (Lesson $record): bool => $record->status !== Lesson::STATUS_WITHDRAWN && app(LessonCatalog::class)->enabled())
             ->url(fn (Lesson $record): string => Localization::configuredAbsoluteUrl(
-                route($route, ['locale' => LessonCatalog::LANGUAGE, 'slug' => $record->slug], false),
+                route($route, ['locale' => $record->language, 'slug' => $record->slug], false),
             ))
             ->openUrlInNewTab();
     }
@@ -231,7 +252,7 @@ class LessonsTable
             ->requiresConfirmation()
             ->modalHeading(__('admin.lessons.confirm.withdraw_title'))
             ->modalDescription(fn (Lesson $record): string => __('admin.lessons.confirm.withdraw_body', ['title' => $record->title])
-                .(app(LessonCatalog::class)->atSectionMinimum() ? ' '.__('admin.lessons.confirm.withdraw_closes_section') : ''))
+                .(app(LessonCatalog::class)->atSectionMinimum($record->language) ? ' '.__('admin.lessons.confirm.withdraw_closes_section') : ''))
             ->modalSubmitActionLabel(__('admin.lessons.actions.withdraw'))
             ->modalCancelActionLabel(__('admin.actions.cancel'))
             ->action(fn (Lesson $record) => self::attempt(

@@ -186,7 +186,7 @@ it('refuses a broken lesson and writes nothing', function (Closure $break, strin
     'source with a line end' => [fn (array &$l) => $l['source'] .= "\n", 'source: is not in the allowed form'],
     'slug form' => [fn (array &$l) => $l['slug'] = 'Sinov', 'slug: is not in the allowed form'],
     'slug length' => [fn (array &$l) => $l['slug'] = str_repeat('a', 81), 'slug: is not in the allowed form'],
-    'another language' => [fn (array &$l) => $l['language'] = 'en', 'language: must be "uz"'],
+    'a language the site does not have' => [fn (array &$l) => $l['language'] = 'fr', 'language: must be "uz" or "ru" or "en" or "de" or "es"'],
     'another subject' => [fn (array &$l) => $l['subject'] = 'fizika', 'subject: must be "matematika"'],
     'grade range' => [fn (array &$l) => $l['grade'] = 12, 'grade: must be a whole number from 1 to 11'],
     'grade type' => [fn (array &$l) => $l['grade'] = '3', 'grade: must be a whole number from 1 to 11'],

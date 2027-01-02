@@ -143,6 +143,13 @@ test('the check refuses a picture that is not there', async ({ browser }) => {
     expect(problems.map(({ text }) => text)).toContain('there is no picture /images/lessons/orchard-gone-v1.webp');
 });
 
+test('the check refuses a page in another language than its lesson', async ({ browser }) => {
+    const lesson = { full: html('cut'), slides: idsOf('cut') };
+
+    expect(await measureLesson(browser, { ...lesson, language: 'uz' }, [[1600, 900]])).toEqual([]);
+    expect((await measureLesson(browser, { ...lesson, language: 'de' }, [[1600, 900]])).map(({ text }) => text)).toContain('the page speaks uz and the lesson de');
+});
+
 test('steps open one at a time and going back shows everything', async ({ page }) => {
     await open(page);
     await press(page, 'ArrowRight');

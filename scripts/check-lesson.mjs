@@ -236,7 +236,7 @@ const measuresOf = (width, height) => {
     return { upright: width <= 640 || tablet, least: tablet ? 56 : 44, smallest: width <= 640 ? 18 : tablet ? 24 : height <= 480 ? 18 : null };
 };
 
-export async function measureLesson(browser, { full, cut, slides }, sizes = SIZES) {
+export async function measureLesson(browser, { full, cut, slides, language }, sizes = SIZES) {
     if (!full && !cut) {
         return [{ slide: 'page', size: '-', state: 'closed', text: 'there is no page to measure' }];
     }
@@ -254,6 +254,12 @@ export async function measureLesson(browser, { full, cut, slides }, sizes = SIZE
         await page.goto(`${ORIGIN}/lesson`);
         const ready = await page.waitForSelector('.lesson-ready', { state: 'attached', timeout: 10000 }).catch(() => null);
         const found = ready ? await page.evaluate(walk, { only, ...measuresOf(width, height), pressedOnly: width === NARROWEST[0], closed: CLOSED, most: MOST_PRESSES }) : [{ slide: 0, state: 'closed', text: 'the presenter did not start' }];
+        const spoken = await page.evaluate(() => document.documentElement.lang);
+
+        if (language && spoken !== language) {
+            found.push({ slide: 0, state: 'open', text: `the page speaks ${spoken || 'no language'} and the lesson ${language}` });
+        }
+
         const name = (number) => (only === null ? slides[number - 1] ?? 'page' : 'the closed part');
         problems.push(...found.map(({ slide, state, text }) => ({ slide: name(slide), size: `${width}x${height}`, state, text })));
         [...missing].filter((file) => file.startsWith('/images/')).forEach((file) => problems.push({ slide: 'page', size: `${width}x${height}`, state: 'open', text: `there is no picture ${file}` }));

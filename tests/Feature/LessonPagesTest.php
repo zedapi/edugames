@@ -133,7 +133,7 @@ function lessonPagesChips(string $html, string $slug): array
 function lessonPagesStatus(string $slug, string $status): void
 {
     Lesson::query()->where('slug', $slug)->sole()->update(['status' => $status]);
-    app(LessonCatalog::class)->forgetPublishedCount();
+    app(LessonCatalog::class)->forgetPublishedCount('uz');
 }
 
 /**
@@ -296,8 +296,10 @@ it('puts the section after the games and only in Uzbek', function (): void {
     expect(array_slice(array_column(MenuHelper::getContentItems(), 'icon'), 0, 3))->toBe(['game', 'folder', 'presentation']);
 });
 
-it('exists in Uzbek only and leads the other languages to the games', function (string $path): void {
-    ListedLesson::create('bir');
+it('leads the other languages to the games while the lessons are in Uzbek only', function (string $path): void {
+    foreach (['bir', 'ikki', 'uch'] as $slug) {
+        ListedLesson::create($slug);
+    }
 
     foreach (['en', 'ru', 'de', 'es'] as $locale) {
         $this->get('/'.$locale.$path)->assertNotFound();
@@ -375,7 +377,7 @@ it('adds up the days of the opens only', function (): void {
     lessonPagesOpened('bir', 3, daysAgo: 90);
     lessonPagesOpened('bir', 40, 'lock');
     $catalog = app(LessonCatalog::class);
-    $cards = array_column($catalog->listed(null), null, 'slug');
+    $cards = array_column($catalog->listed('uz', null), null, 'slug');
 
     expect(app(LessonStats::class)->opens(array_values($cards)))->toBe([$cards['bir']->id => 5]);
 });
@@ -468,7 +470,7 @@ it('shows a draft to a content administrator only', function (): void {
     $guest = lessonPagesHtml('/uz/lessons');
 
     expect($guest)->not->toContain('data-lesson-draft')->not->toContain('qoralama')->not->toContain('olingan')->not->toContain('4-sinf')
-        ->and(app(LessonCatalog::class)->publishedCount())->toBe(1)
+        ->and(app(LessonCatalog::class)->publishedCount('uz'))->toBe(1)
         ->and(SearchDocument::query()->where('category', 'lessons')->pluck('url')->all())->toBe(['/uz/lessons/bir']);
 
     foreach (['qoralama', 'olingan'] as $slug) {
@@ -539,7 +541,7 @@ it('asks the database the same number of times for three and for twenty-four les
 it('never reads the closed document for the list', function (): void {
     ListedLesson::create('bir');
     DB::enableQueryLog();
-    app(LessonCatalog::class)->listed(null);
+    app(LessonCatalog::class)->listed('uz', null);
     $lessons = collect(DB::getQueryLog())->pluck('query')->first(fn (string $query): bool => str_contains($query, 'JSON_EXTRACT'));
 
     expect($lessons)->toContain("'$.art'")->toContain("'$.slides[0].art'")
@@ -676,25 +678,25 @@ it('keeps the count for a while, forgets it on request and survives a broken cac
         ListedLesson::create($slug);
     }
     $catalog = app(LessonCatalog::class);
-    expect($catalog->opensSection())->toBeTrue();
+    expect($catalog->opensSection('uz'))->toBeTrue();
 
     DB::table('lessons')->where('slug', 'uch')->update(['status' => Lesson::STATUS_WITHDRAWN]);
-    expect($catalog->opensSection())->toBeTrue();
+    expect($catalog->opensSection('uz'))->toBeTrue();
 
-    $catalog->forgetPublishedCount();
-    expect($catalog->opensSection())->toBeFalse()->and($catalog->publishedCount())->toBe(2);
+    $catalog->forgetPublishedCount('uz');
+    expect($catalog->opensSection('uz'))->toBeFalse()->and($catalog->publishedCount('uz'))->toBe(2);
 
     DB::transaction(function () use ($catalog): void {
         DB::table('lessons')->where('slug', 'uch')->update(['status' => Lesson::STATUS_PUBLISHED]);
-        $catalog->forgetPublishedCount();
-        expect(Cache::get('lessons:published-count'))->toBe(2);
+        $catalog->forgetPublishedCount('uz');
+        expect(Cache::get('lessons:published-count:uz'))->toBe(2);
     });
-    expect($catalog->opensSection())->toBeTrue();
+    expect($catalog->opensSection('uz'))->toBeTrue();
 
     Cache::shouldReceive('remember')->andThrow(new RuntimeException('cache down'));
     Cache::shouldReceive('forget')->andThrow(new RuntimeException('cache down'));
-    $catalog->forgetPublishedCount();
-    expect($catalog->publishedCount())->toBe(3);
+    $catalog->forgetPublishedCount('uz');
+    expect($catalog->publishedCount('uz'))->toBe(3);
 });
 
 it('renews the sitemap when a lesson changes', function (): void {

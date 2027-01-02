@@ -27,6 +27,7 @@
                         :left="$left"
                         :pricing="route('pricing.index', ['locale' => $lesson->language])"
                         :login="$guest ? route('login', ['locale' => $lesson->language]) : null"
+                        :register="$guest ? route('register', ['locale' => $lesson->language]) : null"
                     />
                 @endif
             </div>

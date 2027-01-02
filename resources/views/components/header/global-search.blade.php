@@ -17,7 +17,7 @@
     if (\App\Support\VideoLessonSupport::hasPublished()) {
         $suggestions[] = ['title' => __('navigation.videos'), 'url' => \App\Support\Localization::path('/videos')];
     }
-    $lessonsOpen = $locale === \App\Services\Lessons\LessonCatalog::LANGUAGE && app(\App\Services\Lessons\LessonCatalog::class)->opensSection();
+    $lessonsOpen = app(\App\Services\Lessons\LessonCatalog::class)->opensSection($locale);
     if ($lessonsOpen) {
         $suggestions[] = ['title' => __('search.types.lessons'), 'url' => \App\Support\Localization::path('/lessons')];
     }

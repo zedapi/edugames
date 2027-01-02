@@ -24,9 +24,7 @@ class LessonController extends Controller
 
     public function index(Request $request, string $locale, LessonCatalog $catalog, LessonAccess $access, LessonStats $stats): View
     {
-        abort_unless($locale === LessonCatalog::LANGUAGE, 404);
-
-        $lessons = $catalog->listed($request->user());
+        $lessons = $catalog->listed($locale, $request->user());
         abort_if($lessons === [], 404);
 
         $published = array_values(array_filter($lessons, fn (LessonCard $lesson): bool => ! $lesson->draft));
@@ -36,6 +34,7 @@ class LessonController extends Controller
         $shown = array_values(array_filter($lessons, fn (LessonCard $lesson): bool => ($grade === 0 || $lesson->grade === $grade)
             && ($subject === '' || $lesson->subject === $subject)));
         $opens = $stats->opens($shown);
+        $open = $catalog->opensSection($locale);
 
         return view('pages.lessons.index', [
             'title' => __('lessons.page.title'),
@@ -43,7 +42,8 @@ class LessonController extends Controller
                 'title' => __('lessons.page.seo_title').' - '.self::PUBLISHER,
                 'description' => __('lessons.page.description'),
                 'canonical' => route('lessons.index', ['locale' => $locale]),
-                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $catalog->opensSection() ? ['robots' => 'noindex, follow'] : []),
+                ...($chosen || $request->hasAny(['grade', 'subject']) || ! $open ? ['robots' => 'noindex, follow'] : []),
+                'alternates' => $open,
             ],
             'gradeOptions' => $this->grades($published, $grade),
             'subjectCatalog' => $this->subjects($published),
@@ -67,9 +67,7 @@ class LessonController extends Controller
         LessonRatings $ratings,
         LessonStats $stats,
     ): Response {
-        abort_unless($locale === LessonCatalog::LANGUAGE, 404);
-
-        $lesson = $catalog->find($slug, $request->user());
+        $lesson = $catalog->find($locale, $slug, $request->user())?->shown();
         abort_if($lesson === null, 404);
 
         $card = $catalog->card($lesson);
@@ -79,12 +77,12 @@ class LessonController extends Controller
         $title = __('lessons.page.lesson_title', [
             'title' => $card->title,
             'grade' => $card->grade,
-            'subject' => Str::lcfirst($card->subjectName),
+            'subject' => $locale === 'de' ? $card->subjectName : Str::lcfirst($card->subjectName),
         ]);
 
         $response = response()->view('pages.lessons.show', [
             'title' => $title,
-            'seo' => $this->seo($lesson, $card, $title, ! $catalog->opensSection(), $card->slides <= $access->openSlides()),
+            'seo' => $this->seo($lesson, $card, $title, ! $catalog->opensSection($locale), $card->slides <= $access->openSlides()),
             'lesson' => $lesson,
             'card' => $card,
             'full' => $full,
@@ -168,9 +166,9 @@ class LessonController extends Controller
             return null;
         }
 
-        $url = $button->resolve($game, $card->grade)['url'];
+        $url = $button->resolve($game, $card->grade, $lesson->language)['url'];
 
-        return $url === route('games.tug-of-war.demo.play', ['locale' => LessonCatalog::LANGUAGE, 'slug' => 'math'])
+        return $url === route('games.tug-of-war.demo.play', ['locale' => $lesson->language, 'slug' => 'math'])
             ? null
             : ['url' => $url, 'questions' => (int) ($game['questions'] ?? 0)];
     }
@@ -209,14 +207,15 @@ class LessonController extends Controller
                     'publisher' => $publisher,
                 ], fn (mixed $value): bool => $value !== null),
                 StructuredData::breadcrumbList([
-                    ['name' => (string) __('navigation.home'), 'url' => route('home', ['locale' => LessonCatalog::LANGUAGE])],
-                    ['name' => (string) __('lessons.page.title'), 'url' => route('lessons.index', ['locale' => LessonCatalog::LANGUAGE])],
+                    ['name' => (string) __('navigation.home'), 'url' => route('home', ['locale' => $lesson->language])],
+                    ['name' => (string) __('lessons.page.title'), 'url' => route('lessons.index', ['locale' => $lesson->language])],
                     ['name' => $lesson->title, 'url' => $card->url()],
                 ]),
             ],
             ...match (true) {
-                $card->draft => ['robots' => 'noindex, nofollow'],
-                $hidden => ['robots' => 'noindex, follow'],
+                $card->draft => ['robots' => 'noindex, nofollow', 'alternates' => false],
+                $hidden => ['robots' => 'noindex, follow', 'alternates' => false],
+                $lesson->counterpartKey() === null => ['alternates' => false],
                 default => [],
             },
         ];

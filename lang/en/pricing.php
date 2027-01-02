@@ -70,6 +70,9 @@ return [
         'library' => 'Library access',
         'lesson' => 'Ready lessons in Uzbek: all slides',
     ],
+    'features_open' => [
+        'lesson' => 'Ready lessons: all slides',
+    ],
     'features_scoped' => [
         'game_set' => 'Game sets: :count per game, up to :questions questions',
     ],

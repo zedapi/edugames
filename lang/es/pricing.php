@@ -70,6 +70,9 @@ return [
         'library' => 'Acceso a la biblioteca',
         'lesson' => 'Lecciones listas en uzbeko: todas las diapositivas',
     ],
+    'features_open' => [
+        'lesson' => 'Lecciones listas: todas las diapositivas',
+    ],
     'features_scoped' => [
         'game_set' => 'Conjuntos de juegos: :count por juego, hasta :questions preguntas',
     ],

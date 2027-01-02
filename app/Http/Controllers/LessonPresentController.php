@@ -13,10 +13,8 @@ class LessonPresentController extends Controller
 {
     public function __invoke(Request $request, string $locale, string $slug, LessonCatalog $catalog, LessonAccess $access): Response
     {
-        abort_unless($locale === LessonCatalog::LANGUAGE, 404);
-
         $user = $request->user();
-        $lesson = $catalog->find($slug, $user);
+        $lesson = $catalog->find($locale, $slug, $user)?->shown();
         abort_if($lesson === null, 404);
 
         $full = $access->hasFull($user);
