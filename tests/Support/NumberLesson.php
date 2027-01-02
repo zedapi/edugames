@@ -67,7 +67,7 @@ final class NumberLesson
                     'options' => [['text' => '45', 'correct' => true, 'why' => '`6000 + 45 = 6045`'], ['text' => '450', 'why' => "Nol o'rnini yo'qotdi."], ['text' => '4', 'why' => 'Kam.'], ['text' => '5', 'why' => 'Kam.']],
                 ]),
                 self::slide('kartalar', 'cards', 2, 'Kartalar', 'stream', ['text' => 'Javobini ayting', 'items' => [
-                    ['text' => '`2/15 + 9/15 = ?`', 'answer' => '11/15'], ['text' => '28 ning `1/7`', 'answer' => '4'],
+                    ['text' => '`12/25 + 11/25 = ?`', 'answer' => '23/25'], ['text' => '28 ning `1/7`', 'answer' => '4'],
                     ['text' => '`6 kg = ? g`', 'answer' => '6000'], ['text' => '`1/6` va `1/3`', 'answer' => '<'],
                     ['text' => 'Qachon?', 'answer' => '8:30'], ['text' => '`60000 : 2`', 'answer' => '30000'],
                 ]]),

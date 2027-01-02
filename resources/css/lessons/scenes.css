@@ -164,7 +164,7 @@
 
 .ls-slide .sc-choice .ls-frac {
     top: 0.04em;
-    font-size: 0.75em;
+    font-size: max(0.75em, var(--frac-least, 0px));
 }
 
 .ls-slide .sc-choice:hover {
@@ -623,7 +623,7 @@
     }
 
     .ls-slide .sc-choice .ls-frac {
-        font-size: 0.85em;
+        font-size: max(0.85em, var(--frac-least, 0px));
     }
 
     .ls-foot {
@@ -664,6 +664,13 @@
         height: calc(92 * var(--p));
         font-size: calc(22 * var(--p));
         border-radius: calc(16 * var(--p));
+    }
+
+    .ls-cards:not(.ls-long) .ls-back:has(.ls-frac) {
+        grid-auto-flow: row;
+        gap: 6px;
+        justify-items: center;
+        padding-block: calc(8 * var(--p));
     }
 
     .ls-cards.ls-long .ls-flip {
