@@ -67,6 +67,7 @@ use App\Http\Controllers\SupportRefundRequestController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\VideoLessonController;
 use App\Services\Lessons\LessonCatalog;
+use App\Services\Lessons\LessonNotation;
 use App\Services\Maths\MathsContent;
 use App\Support\LibrarySupport;
 use App\Support\Localization;
@@ -1494,7 +1495,7 @@ $fallbackPathPattern = '^(?!(?:'.implode('|', $excludedPaths).')(?:/|$)).*';
 $uzbekRedirect = function (Request $request, string $path) {
     $query = (string) $request->getQueryString();
 
-    return redirect()->to('/'.LessonCatalog::LANGUAGE.$path.($query !== '' ? '?'.$query : ''), 301);
+    return redirect()->to('/'.LessonNotation::BASE.$path.($query !== '' ? '?'.$query : ''), 301);
 };
 
 Route::get('/matematika', function (Request $request, MathsContent $maths) use ($uzbekRedirect) {
@@ -1510,19 +1511,19 @@ Route::get('/matematika/{slug}', function (Request $request, MathsContent $maths
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/lessons', function (Request $request, LessonCatalog $catalog) use ($uzbekRedirect) {
-    abort_unless($catalog->enabled() && $catalog->publishedCount() > 0, 404);
+    abort_unless($catalog->enabled() && $catalog->publishedCount(LessonNotation::BASE) > 0, 404);
 
     return $uzbekRedirect($request, '/lessons');
 });
 
 Route::get('/lessons/{slug}', function (Request $request, LessonCatalog $catalog, string $slug) use ($uzbekRedirect) {
-    abort_if($catalog->published($slug) === null, 404);
+    abort_if($catalog->published(LessonNotation::BASE, $slug) === null, 404);
 
     return $uzbekRedirect($request, '/lessons/'.$slug);
 })->where('slug', '[a-z0-9-]+');
 
 Route::get('/lessons/{slug}/present', function (Request $request, LessonCatalog $catalog, string $slug) use ($uzbekRedirect) {
-    abort_if($catalog->published($slug) === null, 404);
+    abort_if($catalog->published(LessonNotation::BASE, $slug) === null, 404);
 
     return $uzbekRedirect($request, '/lessons/'.$slug.'/present');
 })->where('slug', '[a-z0-9-]+');

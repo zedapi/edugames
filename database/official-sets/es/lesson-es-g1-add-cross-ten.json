@@ -1,0 +1,214 @@
+{
+  "source": "lesson-es-g1-add-cross-ten",
+  "game_key": "tug_of_war",
+  "title": "Matemáticas, grado 1: sumas que pasan de 10, 20 preguntas",
+  "description": "Sumas como 9 + 2 y 6 + 7, que pasan de 10. 20 preguntas para el grado 1. Dos equipos juegan en una pantalla.",
+  "language": "es",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "8 + 8 = ?",
+      "options": [
+        "15",
+        "16",
+        "18",
+        "14"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 9 = ?",
+      "options": [
+        "16",
+        "15",
+        "19",
+        "17"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "2 + 9 = ?",
+      "options": [
+        "9",
+        "11",
+        "10",
+        "21"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 + 2 = ?",
+      "options": [
+        "10",
+        "9",
+        "12",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 + 7 = ?",
+      "options": [
+        "13",
+        "15",
+        "14",
+        "12"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "4 + 9 = ?",
+      "options": [
+        "11",
+        "12",
+        "13",
+        "14"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 + 8 = ?",
+      "options": [
+        "27",
+        "7",
+        "16",
+        "17"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 + 5 = ?",
+      "options": [
+        "21",
+        "12",
+        "10",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "7 + 6 = ?",
+      "options": [
+        "3",
+        "13",
+        "12",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 + 7 = ?",
+      "options": [
+        "12",
+        "13",
+        "14",
+        "11"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "3 + 8 = ?",
+      "options": [
+        "10",
+        "1",
+        "11",
+        "9"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "9 + 9 = ?",
+      "options": [
+        "20",
+        "18",
+        "17",
+        "16"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 3 = ?",
+      "options": [
+        "12",
+        "9",
+        "11",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 8 = ?",
+      "options": [
+        "17",
+        "13",
+        "14",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 + 5 = ?",
+      "options": [
+        "14",
+        "15",
+        "24",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "6 + 6 = ?",
+      "options": [
+        "12",
+        "11",
+        "13",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 + 6 = ?",
+      "options": [
+        "11",
+        "10",
+        "1",
+        "21"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "8 + 7 = ?",
+      "options": [
+        "15",
+        "17",
+        "14",
+        "16"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "5 + 9 = ?",
+      "options": [
+        "14",
+        "12",
+        "24",
+        "13"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 + 4 = ?",
+      "options": [
+        "11",
+        "12",
+        "13",
+        "23"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

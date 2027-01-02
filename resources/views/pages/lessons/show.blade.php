@@ -10,7 +10,7 @@
         $closed = $card->slides - count($slides);
         $chips = [
             ...$card->chips($opens[$card->id] ?? 0),
-            ...($rating !== null ? ['star-solid' => __('lessons.rating.average', ['average' => number_format($rating['average'], 1, ',', ' '), 'count' => $rating['votes']])] : []),
+            ...($rating !== null ? ['star-solid' => __('lessons.rating.average', ['average' => number_format($rating['average'], 1, $lesson->language === 'en' ? '.' : ',', ' '), 'count' => $rating['votes']])] : []),
         ];
         $heading = 'text-lg font-semibold text-gray-900 dark:text-white/90';
         $outlined = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-white/5 dark:focus-visible:ring-brand-300';
@@ -45,7 +45,7 @@
                 @if ($slides !== [])
                     <section aria-labelledby="lessons-slides">
                         <h2 id="lessons-slides" class="{{ $heading }}">{{ $closed > 0 ? __('lessons.page.open_slides', ['count' => count($slides)]) : __('lessons.page.all_slides') }}</h2>
-                        <ol class="lessons-slides mt-3">
+                        <ol class="lessons-slides mt-3" data-scene-words="{{ json_encode(__('lessons.present.scene.groups')) }}">
                             @foreach ($slides as $slide)
                                 <li class="lessons-slide rounded-[10px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"><x-lessons.slide :lesson="$lesson" :slide="$slide" :number="$loop->iteration" /></li>
                             @endforeach

@@ -23,8 +23,8 @@ function thingNode(source) {
     return node;
 }
 
-function layTable(host, scene, source) {
-    const grouped = scene.type === 'groups' ? trays(scene) : { things: pile(scene.total, scene.item), boxes: [] };
+function layTable(host, scene, source, words) {
+    const grouped = scene.type === 'groups' ? trays(scene, words) : { things: pile(scene.total, scene.item), boxes: [] };
     const loose = pile(scene.total, scene.item);
     const nodes = [];
 
@@ -36,11 +36,11 @@ function layTable(host, scene, source) {
         place(label, { l: box.x + box.width / 2, t: box.y });
         label.textContent = box.label;
 
-        if (box.more) {
-            const more = document.createElement('span');
-            more.textContent = box.more;
-            label.append(more);
-        }
+        [[box.before, 'prepend'], [box.more, 'append']].filter(([words]) => words).forEach(([words, put]) => {
+            const beside = document.createElement('span');
+            beside.textContent = words;
+            label[put](beside);
+        });
 
         nodes.push(tray, label);
     });
@@ -68,9 +68,9 @@ function fit(svg) {
     }
 }
 
-function drawFigure(host, scene, source) {
+function drawFigure(host, scene, source, words) {
     const holder = document.createElement('template');
-    holder.innerHTML = drawing(scene, source);
+    holder.innerHTML = drawing(scene, source, words);
     const svg = holder.content.firstElementChild;
     host.replaceChildren(svg);
     fit(svg);
@@ -80,6 +80,7 @@ function drawFigure(host, scene, source) {
 
 export function drawScenes(root) {
     const figures = [];
+    const words = JSON.parse(root.querySelector('[data-scene-words]')?.dataset.sceneWords ?? 'null');
 
     root.querySelectorAll('[data-scene]').forEach((host) => {
         const said = host.textContent.trim();
@@ -89,9 +90,9 @@ export function drawScenes(root) {
             const scene = JSON.parse(host.dataset.scene);
 
             if (host.matches('.ls-table')) {
-                layTable(host, scene, host.dataset.thing);
+                layTable(host, scene, host.dataset.thing, words);
             } else {
-                figures.push(drawFigure(host, scene, host.dataset.thing));
+                figures.push(drawFigure(host, scene, host.dataset.thing, words));
             }
 
             host.setAttribute('role', 'img');

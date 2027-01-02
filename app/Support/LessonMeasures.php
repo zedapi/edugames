@@ -21,6 +21,14 @@ final class LessonMeasures
     /**
      * @return list<string>
      */
+    public static function names(): array
+    {
+        return array_keys(array_merge(...self::KINDS));
+    }
+
+    /**
+     * @return list<string>
+     */
     public static function units(string $calculation): array
     {
         preg_match_all('/'.self::AMOUNT.'/u', $calculation, $found);

@@ -67,7 +67,7 @@ if ($problems !== []) {
 }
 
 $lesson = (new Lesson)->forceFill([
-    ...array_intersect_key($document, array_flip(['source', 'slug', 'language', 'quarter', 'title', 'summary', 'minutes'])),
+    ...array_intersect_key($document, array_flip(['source', 'slug', 'language', 'quarter', 'counterpart', 'title', 'summary', 'minutes'])),
     'slides_count' => count($document['slides']),
     'status' => Lesson::STATUS_PUBLISHED,
     'document' => $document,
@@ -77,7 +77,7 @@ $app->instance(LessonCatalog::class, new class($lesson) extends LessonCatalog
 {
     public function __construct(private readonly Lesson $lesson) {}
 
-    public function find(string $slug, ?User $user): ?Lesson
+    public function find(string $language, string $slug, ?User $user): ?Lesson
     {
         return $this->lesson;
     }
@@ -87,7 +87,7 @@ $app->instance(MathsGameButton::class, new class extends MathsGameButton
 {
     public function __construct() {}
 
-    public function resolve(array $game, int $grade): array
+    public function resolve(array $game, int $grade, string $language = 'uz'): array
     {
         return ['url' => 'https://lesson-check.test/game', 'label' => (string) ($game['label'] ?? '')];
     }
@@ -104,7 +104,7 @@ $render = function (bool $full) use ($app, $document): string {
         }
     });
 
-    $response = $app->make(Kernel::class)->handle(Request::create("https://lesson-check.test/uz/lessons/{$document['slug']}/present"));
+    $response = $app->make(Kernel::class)->handle(Request::create("https://lesson-check.test/{$document['language']}/lessons/{$document['slug']}/present"));
 
     if ($response->getStatusCode() !== 200) {
         fwrite(STDERR, 'render-lesson: the page answered '.$response->getStatusCode()."\n".($response->exception ?? '')."\n");
@@ -117,6 +117,7 @@ $render = function (bool $full) use ($app, $document): string {
 
 echo json_encode([
     'slides' => array_column($document['slides'], 'id'),
+    'language' => $document['language'],
     'open' => (new LessonAccess)->openSlides(),
     'full' => $render(true),
     'cut' => $render(false),

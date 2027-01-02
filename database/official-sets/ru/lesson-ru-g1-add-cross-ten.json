@@ -1,0 +1,214 @@
+{
+  "source": "lesson-ru-g1-add-cross-ten",
+  "game_key": "tug_of_war",
+  "title": "Математика, 1 класс: сложение с переходом через десяток, 20 вопросов",
+  "description": "Примеры вида 9 + 2 и 6 + 7 с переходом через десяток. 20 вопросов для 1 класса. Две команды играют на одном экране.",
+  "language": "ru",
+  "subject_code": "matematika",
+  "grades": [
+    1
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "9 + 4 = ?",
+      "options": [
+        "12",
+        "3",
+        "14",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "9 + 2 = ?",
+      "options": [
+        "9",
+        "1",
+        "11",
+        "10"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "6 + 6 = ?",
+      "options": [
+        "12",
+        "11",
+        "13",
+        "2"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 + 8 = ?",
+      "options": [
+        "17",
+        "7",
+        "15",
+        "16"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "9 + 9 = ?",
+      "options": [
+        "17",
+        "18",
+        "8",
+        "28"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "6 + 7 = ?",
+      "options": [
+        "13",
+        "3",
+        "12",
+        "23"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "7 + 8 = ?",
+      "options": [
+        "14",
+        "16",
+        "15",
+        "17"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "5 + 6 = ?",
+      "options": [
+        "21",
+        "11",
+        "12",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "9 + 5 = ?",
+      "options": [
+        "13",
+        "12",
+        "14",
+        "16"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "7 + 7 = ?",
+      "options": [
+        "14",
+        "24",
+        "13",
+        "12"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "4 + 9 = ?",
+      "options": [
+        "23",
+        "12",
+        "13",
+        "3"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "2 + 9 = ?",
+      "options": [
+        "10",
+        "11",
+        "13",
+        "21"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 7 = ?",
+      "options": [
+        "17",
+        "14",
+        "25",
+        "15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "5 + 9 = ?",
+      "options": [
+        "4",
+        "12",
+        "13",
+        "14"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "8 + 8 = ?",
+      "options": [
+        "17",
+        "6",
+        "16",
+        "15"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "8 + 9 = ?",
+      "options": [
+        "17",
+        "7",
+        "16",
+        "18"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "7 + 6 = ?",
+      "options": [
+        "12",
+        "3",
+        "23",
+        "13"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "6 + 5 = ?",
+      "options": [
+        "13",
+        "10",
+        "9",
+        "11"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "3 + 8 = ?",
+      "options": [
+        "1",
+        "11",
+        "21",
+        "10"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "8 + 3 = ?",
+      "options": [
+        "10",
+        "11",
+        "9",
+        "13"
+      ],
+      "correct_option": 1
+    }
+  ]
+}

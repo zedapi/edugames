@@ -1199,6 +1199,10 @@ button.ls-piece:hover {
 
 .ls-doors {
     grid-column: 1 / -1;
+}
+
+.ls-doors,
+.ls-doors > span {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

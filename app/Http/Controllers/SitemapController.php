@@ -58,17 +58,21 @@ class SitemapController extends Controller
         // expensive; cache the rendered XML for a short window.
         $version = $maths->version();
         $key = 'sitemap.xml'.app(BannedAccounts::class)->cacheSuffix().($version === '' ? '' : ':m'.$version);
-        $lessonVersion = $lessons->sitemapVersion();
+        $lessonLanguages = $lessons->openLanguages();
+        $lessonVersion = $lessons->sitemapVersion($lessonLanguages);
         $key .= $lessonVersion === '' ? '' : ':l'.$lessonVersion;
         $key .= ':g'.$this->hubCache->publicGeneration();
-        $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths, $lessonVersion !== ''));
+        $xml = Cache::remember($key, now()->addMinutes(30), fn (): string => $this->render($maths, $lessonLanguages));
 
         return response($xml, 200)
             ->header('Content-Type', 'application/xml')
             ->header('Cache-Control', 'public, max-age=1800');
     }
 
-    private function render(MathsContent $maths, bool $withLessons): string
+    /**
+     * @param  list<string>  $lessonLanguages
+     */
+    private function render(MathsContent $maths, array $lessonLanguages): string
     {
         $writer = new XMLWriter;
         $writer->openMemory();
@@ -140,16 +144,16 @@ class SitemapController extends Controller
             }
         }
 
-        if ($withLessons) {
+        foreach ($lessonLanguages as $language) {
             $lessons = Lesson::query()
-                ->forLanguage(LessonCatalog::LANGUAGE)
+                ->forLanguage($language)
                 ->published()
                 ->orderBy('id')
                 ->get(['id', 'slug', 'updated_at']);
-            $writeUrl('/lessons', LessonCatalog::LANGUAGE, $lessons->max('updated_at'));
+            $writeUrl('/lessons', $language, $lessons->max('updated_at'));
 
             foreach ($lessons as $lesson) {
-                $writeUrl('/lessons/'.$lesson->slug, LessonCatalog::LANGUAGE, $lesson->updated_at);
+                $writeUrl('/lessons/'.$lesson->slug, $language, $lesson->updated_at);
             }
         }
 

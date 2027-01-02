@@ -60,6 +60,8 @@ describe('fractions in a scene', () => {
 
         assert.equal(tied('Endi 7 − 3 = ? Ayting.').replaceAll('\u00A0', '_'), 'Endi 7_−_3_=_? Ayting.');
         assert.equal(shown('Javob: 2 · 3 = 6.'), 'Javob: 2_·_3_=_6.');
+        assert.equal(shown('Answer: 2 × 3 = 6.'), 'Answer: 2_×_3_=_6.');
+        assert.equal(shown('Look: 12 ÷ 4 = 3'), 'Look: 12_÷_4_=_3');
         assert.equal(shown('25 + 17 + 30 = 72'), '25 + 17 + 30 = 72');
         assert.equal(shown('5 ta olma va 3 ta nok'), '5 ta olma va 3 ta nok');
         assert.match(shown('Demak, 2/9 + 5/9.'), /^Demak, <span class="ls-frac">.*<\/span>_\+_<span class="ls-frac">.*<\/span>\.$/);

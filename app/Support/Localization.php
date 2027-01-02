@@ -400,11 +400,31 @@ class Localization
 
     private static function lessonUrlFor(string $locale, array $query, bool $strict = false): string
     {
-        if ($locale === LessonCatalog::LANGUAGE) {
-            return self::appendQuery(url(self::path(request()->path(), $locale)), $query);
+        $catalog = app(LessonCatalog::class);
+        $current = (string) request()->route('locale');
+        $slug = request()->route('slug');
+
+        if ($strict && ! ($catalog->opensSection($locale) && $catalog->opensSection($current))) {
+            return '';
         }
 
-        return $strict ? '' : url(self::path('/games', $locale));
+        if (is_string($slug) && $locale !== $current) {
+            $found = $catalog->translations($current, $slug, request()->user())[$locale] ?? null;
+
+            if ($found !== null) {
+                return self::localizedRoute((string) request()->route()->getName(), ['locale' => $locale, 'slug' => $found], $query);
+            }
+
+            if ($strict) {
+                return '';
+            }
+
+            return url(self::path($catalog->opensSection($locale) ? '/lessons' : '/games', $locale));
+        }
+
+        return $locale === $current || $catalog->opensSection($locale)
+            ? self::appendQuery(url(self::path(request()->path(), $locale)), $query)
+            : url(self::path('/games', $locale));
     }
 
     private static function blogCategoryUrlFor(string $locale, array $query, bool $strict = false): ?string

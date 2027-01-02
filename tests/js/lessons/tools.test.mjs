@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { boxOf, markupOf, reachOf, touchOf } from '../../../resources/js/lessons/scenes/shapes.js';
+import { shown as shownIn } from '../../../resources/js/lessons/scenes/notation.js';
 import { MOST_ACTIONS, choicesOf, numeral, phrase, walkThrough } from '../../../resources/js/lessons/scenes/support.js';
 import { TOOLS } from '../../../resources/js/lessons/scenes/tools/index.js';
 import { sceneWords } from './support/words.mjs';
 
 const LOCALES = ['uz', 'en', 'ru', 'de', 'es'];
 const WORDS = Object.fromEntries(LOCALES.map((locale) => [locale, sceneWords(locale)]));
+const SCHOOL = { soat: 'h' };
+const SIGNS = {
+    uz: { times: '·', divide: ':', times_first: false, units: {} },
+    en: { times: '×', divide: '÷', times_first: true, units: SCHOOL },
+    ru: { times: '·', divide: ':', times_first: false, units: { mm: 'мм', cm: 'см', dm: 'дм', m: 'м', km: 'км', g: 'г', kg: 'кг', min: 'мин', soat: 'ч', 'mm²': 'мм²', 'cm²': 'см²', 'dm²': 'дм²', 'm²': 'м²' } },
+    de: { times: '·', divide: ':', times_first: true, units: SCHOOL },
+    es: { times: '×', divide: '÷', times_first: true, units: SCHOOL },
+};
+const INLANGUAGE = Object.fromEntries(LOCALES.map((locale) => [locale, { ...WORDS[locale], signs: SIGNS[locale] }]));
 const PIECES = ['counter', 'solid', 'bar', 'thing'];
 const WRITING = ['text', 'pill'];
 const ROUNDING = 0.6;
@@ -128,9 +138,9 @@ const PART_TWO = ['parts', 'hundred', 'grid', 'division', 'round'];
 const SCENES = { frame: frames, blocks, line: lines, bar: bars, share: shares, ruler: rulers, scale: scales, clock: clocks, places: placed, parts, hundred: hundreds, grid: grids, division: divisions, round: rounds };
 const WALKED = { blocks: twoDigits, parts: everyPart, hundred: everyHundred, division: everyDivision };
 
-function checkView(scene, state, narrow) {
+function checkView(scene, state, narrow, words) {
     const name = `${JSON.stringify(scene)} ${JSON.stringify(state)} ${narrow ? 'narrow' : 'wide'}`;
-    const { width, height, parts, choices } = TOOLS[scene.type].view(scene, state, narrow);
+    const { width, height, parts, choices } = TOOLS[scene.type].view(scene, state, narrow, words);
     assert.equal(width, narrow ? 600 : 1200, name);
     assert.ok(height > 200 && height <= (narrow ? 1100 : 760), `${name}: is ${height} high`);
     assert.equal(new Set(parts.map(({ key }) => key)).size, parts.length, `${name}: a key stands twice`);
@@ -788,5 +798,56 @@ describe('rounding', () => {
         assert.equal(walkThrough(TOOLS.round, middle).length, 3);
         assert.equal(refusal(middle, after(middle, 1), { type: 'nearest', value: 600 }), 'round.agreed');
         assert.match(TOOLS.round.told(middle, after(middle, 1), WORDS.uz), /Kelishilgan/);
+    });
+});
+
+describe('the notation of a language', () => {
+    const TIMES = { type: 'bar', model: 'times', one: 4, times: 3, ask: 'both', names: ['A', 'B'] };
+    const writtenIn = (locale, scene) => walkThrough(TOOLS[scene.type], scene).flatMap((state) => [false, true].flatMap((narrow) => {
+        const { parts, choices } = TOOLS[scene.type].view(scene, state, narrow, INLANGUAGE[locale]);
+
+        return [...parts, ...choices].map(({ text }) => text).filter(Boolean);
+    }).concat(TOOLS[scene.type].told(scene, state, INLANGUAGE[locale])));
+
+    it('writes a calculation with its signs, its order and its units', () => {
+        const calculation = (text) => LOCALES.map((locale) => shownIn(text, INLANGUAGE[locale]));
+
+        assert.deepEqual(calculation('5 · 3 = 15 cm²'), ['5 · 3 = 15 cm²', '3 × 5 = 15 cm²', '5 · 3 = 15 см²', '3 · 5 = 15 cm²', '3 × 5 = 15 cm²']);
+        assert.deepEqual(calculation('12 : 4 · 3'), ['12 : 4 · 3', '12 ÷ 4 × 3', '12 : 4 · 3', '12 : 4 · 3', '12 ÷ 4 × 3']);
+        assert.deepEqual(calculation('3 kg 200 g'), ['3 kg 200 g', '3 kg 200 g', '3 кг 200 г', '3 kg 200 g', '3 kg 200 g']);
+        assert.deepEqual(calculation('km'), ['km', 'km', 'км', 'km', 'km']);
+        assert.equal(shownIn('3:30'), '3:30');
+    });
+
+    for (const [name, scene, expected] of [
+        ['an area', { type: 'grid', w: 5, h: 3, show: 'area', unit: 'm' }, { uz: '5 · 3 = 15 m²', en: '3 × 5 = 15 m²', ru: '5 · 3 = 15 м²', de: '3 · 5 = 15 m²', es: '3 × 5 = 15 m²' }],
+        ['an area that grows', { type: 'grid', w: 5, h: 3, show: 'area' }, { uz: '5 · 2 = 10', en: '2 × 5 = 10', ru: '5 · 2 = 10', de: '2 · 5 = 10', es: '2 × 5 = 10' }],
+        ['a way around', { type: 'grid', w: 5, h: 3, show: 'around', unit: 'cm' }, { uz: '5 cm', en: '5 cm', ru: '5 см', de: '5 cm', es: '5 cm' }],
+        ['bars', TIMES, { uz: '4 · 3 + 4', en: '3 × 4 + 4', ru: '4 · 3 + 4', de: '3 · 4 + 4', es: '3 × 4 + 4' }],
+        ['a fraction of things', { type: 'parts', shape: 'strip', rows: [{ n: 4, k: 3 }], ask: 'shade', of: 12 }, { uz: '12 : 4 · 3 = 9', en: '12 ÷ 4 × 3 = 9', ru: '12 : 4 · 3 = 9', de: '12 : 4 · 3 = 9', es: '12 ÷ 4 × 3 = 9' }],
+        ['places', { type: 'places', big: 3, small: 200, units: 'kg g' }, { uz: '3 kg', en: '3 kg', ru: '3 кг', de: '3 kg', es: '3 kg' }],
+        ['a line', { type: 'line', min: 0, max: 100, tick: 10, label: 10, from: 10, jumps: [30], unit: 'kg' }, { uz: '40 kg', en: '40 kg', ru: '40 кг', de: '40 kg', es: '40 kg' }],
+        ['a long division', { type: 'division', a: 84, b: 4 }, {}],
+        ['a clock', { type: 'clock', from: '3:00', to: '4:30' }, {}],
+    ]) {
+        it(`writes ${name} in every language and keeps it in its place`, () => {
+            LOCALES.forEach((locale) => {
+                const texts = writtenIn(locale, scene);
+                const foreign = { en: /·| : |\d:(?!\d\d)|soat/, es: /·| : |soat/, de: /×|÷|soat/, ru: /×|÷|[a-zA-Z](?<![AB])/, uz: /×|÷|\p{Script=Cyrillic}/u }[locale];
+                assert.deepEqual(texts.filter((text) => foreign.test(text)), [], locale);
+                assert.ok(expected[locale] === undefined || texts.includes(expected[locale]), `${locale}: ${[...new Set(texts)].join(' | ')}`);
+                walkThrough(TOOLS[scene.type], scene).forEach((state) => [false, true].forEach((narrow) => checkView(scene, state, narrow, INLANGUAGE[locale])));
+            });
+        });
+    }
+
+    it('takes a calculation that was chosen in any language', () => {
+        LOCALES.forEach((locale) => {
+            const state = walkThrough(TOOLS.bar, TIMES).find((each) => each.laid.length === 2 && !each.calc);
+            const { choices } = TOOLS.bar.view(TIMES, state, false, INLANGUAGE[locale]);
+            const right = choices.find(({ action }) => TOOLS.bar.act(TIMES, state, action).result === 'right');
+
+            assert.equal(right.text, shownIn('4 · 3 + 4', INLANGUAGE[locale]));
+        });
     });
 });

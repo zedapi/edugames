@@ -1,0 +1,214 @@
+{
+  "source": "lesson-en-g2-clock",
+  "game_key": "tug_of_war",
+  "title": "Grade 2 math: telling time, 20 questions",
+  "description": "Read the hands of a clock and find the time a few minutes later. 20 questions for grade 2. Two teams play on one screen.",
+  "language": "en",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "The short hand is between 2 and 3. The long hand is on 8. What time is it?",
+      "options": [
+        "8:10",
+        "2:40",
+        "3:40",
+        "2:45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "It is quarter to 7. How do we write that?",
+      "options": [
+        "5:45",
+        "6:30",
+        "6:45",
+        "7:45"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "It is quarter past 5. How do we write that?",
+      "options": [
+        "6:15",
+        "5:30",
+        "5:00",
+        "5:15"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The short hand is between 5 and 6. The long hand is on 10. What time is it?",
+      "options": [
+        "6:50",
+        "5:10",
+        "5:50",
+        "5:55"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "It is 8:20. What time will it be in 15 minutes?",
+      "options": [
+        "9:35",
+        "8:35",
+        "8:40",
+        "8:45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "It is 5:40. What time will it be in 20 minutes?",
+      "options": [
+        "5:55",
+        "6:00",
+        "6:10",
+        "5:00"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "It is quarter to 5. How do we write that?",
+      "options": [
+        "3:45",
+        "5:45",
+        "4:30",
+        "4:45"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The short hand is between 7 and 8. The long hand is on 5. What time is it?",
+      "options": [
+        "5:35",
+        "8:25",
+        "7:30",
+        "7:25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "It is 3:55. What time will it be in 10 minutes?",
+      "options": [
+        "4:10",
+        "3:05",
+        "4:15",
+        "4:05"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "It is quarter past 8. How do we write that?",
+      "options": [
+        "8:15",
+        "7:15",
+        "8:00",
+        "9:15"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "It is 10:35. What time will it be in 25 minutes?",
+      "options": [
+        "11:05",
+        "11:00",
+        "10:00",
+        "10:55"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "It is half past 1. How do we write that?",
+      "options": [
+        "1:45",
+        "1:15",
+        "1:30",
+        "2:30"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "It is 9:50. What time will it be in 15 minutes?",
+      "options": [
+        "10:05",
+        "10:15",
+        "9:05",
+        "10:10"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "It is half past 7. How do we write that?",
+      "options": [
+        "7:15",
+        "7:30",
+        "8:30",
+        "7:45"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "The short hand is between 8 and 9. The long hand is on 11. What time is it?",
+      "options": [
+        "8:55",
+        "9:55",
+        "8:50",
+        "8:11"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The short hand is between 11 and 12. The long hand is on 1. What time is it?",
+      "options": [
+        "11:01",
+        "12:05",
+        "11:05",
+        "1:55"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "The short hand is between 9 and 10. The long hand is on 4. What time is it?",
+      "options": [
+        "9:20",
+        "4:45",
+        "10:20",
+        "9:25"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "The short hand is between 1 and 2. The long hand is on 7. What time is it?",
+      "options": [
+        "2:35",
+        "1:07",
+        "1:35",
+        "1:40"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "It is 7:10. What time will it be in 30 minutes?",
+      "options": [
+        "7:50",
+        "8:40",
+        "7:35",
+        "7:40"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "The short hand is between 4 and 5. The long hand is on 2. What time is it?",
+      "options": [
+        "4:10",
+        "4:02",
+        "4:15",
+        "5:10"
+      ],
+      "correct_option": 0
+    }
+  ]
+}

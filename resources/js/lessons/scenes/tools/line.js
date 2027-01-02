@@ -1,3 +1,4 @@
+import { shown } from '../notation.js';
 import { NARROW, WIDE, accept, choicesOf, ignore, lengthOf, numeral, phrase, range, refuse, sum } from '../support.js';
 
 const TALL = 130;
@@ -52,8 +53,9 @@ export function act(scene, state, { type, value }) {
     return refuse(state, 'line.tick');
 }
 
-function plan(scene, narrow) {
-    const { min, max, tick, label, unit } = scene;
+function plan(scene, narrow, words) {
+    const { min, max, tick, label } = scene;
+    const unit = shown(scene.unit ?? '', words);
     const width = narrow ? NARROW : WIDE;
     const size = narrow ? 42 : 46;
     const widest = Math.max(lengthOf(numeral(min), size), lengthOf(numeral(max), size));
@@ -65,7 +67,7 @@ function plan(scene, narrow) {
     const steps = [1, 2, 4, 5, 10, 20].map((times) => times * label).filter((value) => (value / (max - min)) * long >= widest + 16);
     const step = steps.find((value) => (max - min) % value === 0) ?? steps[0] ?? max - min;
     const notch = [1, 2, 5, 10].map((times) => times * tick).find((value) => label % value === 0 && (value / (max - min)) * long >= CLOSE) ?? label;
-    const marked = range(Math.floor((max - min) / step) + 1).map((index) => min + index * step).filter((value) => value === max || unit === undefined || at(max) - at(value) >= widest + 16);
+    const marked = range(Math.floor((max - min) / step) + 1).map((index) => min + index * step).filter((value) => value === max || unit === '' || at(max) - at(value) >= widest + 16);
     const arcs = scene.jumps.map((jump, index) => {
         const [x1, x2] = [at(reached[index]), at(reached[index + 1])];
         const w = Math.abs(x2 - x1);
@@ -118,7 +120,7 @@ function plan(scene, narrow) {
     const above = Math.max(BALL / 2 + 8, ...signs.map(({ y, h }) => h / 2 - y)) + 8;
     const below = Math.max(numbers + size / 2 + 10, ...flags.map(({ y, h }) => y + h / 2 + 8));
 
-    return { width, height: above + below, line: above, at, size, marked, arcs, signs, flags, numbers, reached, long, edge, tail, notch };
+    return { width, height: above + below, line: above, at, size, marked, arcs, signs, flags, numbers, reached, long, edge, tail, notch, unit };
 }
 
 function road(arc, line) {
@@ -133,9 +135,9 @@ function road(arc, line) {
     return points.map((point, index) => ({ ...point, offset: sum(lengths.slice(0, index)) / whole }));
 }
 
-export function view(scene, state, narrow) {
-    const { width, height, line, at, size, marked, arcs, signs, flags, numbers, reached, long, edge, tail, notch } = plan(scene, narrow);
-    const { min, max, label, unit } = scene;
+export function view(scene, state, narrow, words) {
+    const { width, height, line, at, size, marked, arcs, signs, flags, numbers, reached, long, edge, tail, notch, unit } = plan(scene, narrow, words);
+    const { min, max, label } = scene;
     const seen = reached.slice(0, state.made + 1);
     const here = seen.at(-1);
     const middle = edge + long / 2;
@@ -164,7 +166,7 @@ export function view(scene, state, narrow) {
         width,
         height,
         parts,
-        choices: done(scene, state) ? [] : offered(scene, state).map((value) => ({ text: withUnit(scene, value), action: { type: 'land', value } })),
+        choices: done(scene, state) ? [] : offered(scene, state).map((value) => ({ text: shown(withUnit(scene, value), words), action: { type: 'land', value } })),
         buttons: [],
     };
 }

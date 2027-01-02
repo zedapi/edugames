@@ -73,13 +73,13 @@ class SearchService
      *
      * @return array<int, string>
      */
-    public static function types(): array
+    public static function types(?string $locale = null): array
     {
         $excluded = [SearchDocumentIndexer::CATEGORY_SUBJECTS];
         if (! LibrarySupport::isEnabled()) {
             $excluded[] = SearchDocumentIndexer::CATEGORY_LIBRARY;
         }
-        if (! app(LessonCatalog::class)->opensSection()) {
+        if (! app(LessonCatalog::class)->opensSection($locale ?? app()->getLocale())) {
             $excluded[] = SearchDocumentIndexer::CATEGORY_LESSONS;
         }
 
@@ -89,8 +89,8 @@ class SearchService
     public function search(?User $user, ?string $query, string $type, string $locale, int $limit = 12, int $page = 1, string $layout = 'flat'): array
     {
         $query = $this->normalizeQuery($query);
-        $type = in_array($type, self::types(), true) ? $type : 'all';
         $locale = Localization::isEnabled($locale) ? $locale : Localization::defaultLocale();
+        $type = in_array($type, self::types($locale), true) ? $type : 'all';
         $limit = max(1, min(20, $limit));
         $layout = $layout === 'blocks' ? 'blocks' : 'flat';
 
@@ -145,7 +145,7 @@ class SearchService
         // the display payload is joined back by primary key after the ranking is done.
         $base = SearchDocument::query()
             ->select(['id', 'category', 'visibility', 'owner_id', 'weight', 'popularity', 'source_updated_at'])
-            ->where('status', 'active')->whereIn('category', self::types())
+            ->where('status', 'active')->whereIn('category', self::types($locale))
             ->where(fn (Builder $b) => $b->whereNull('locale')->orWhere('locale', $locale))
             ->where(function (Builder $b) use ($user): void {
                 $b->where('visibility', SearchDocument::VISIBILITY_PUBLIC);
@@ -206,7 +206,7 @@ class SearchService
             // GROUP BY leaves the row order to the engine, and the tab strip is rendered from
             // these keys: without a fixed order the tabs reshuffle between two identical
             // requests. The vocabulary's own order is the one the product already states.
-            $totals = array_replace(array_intersect_key(array_fill_keys(self::types(), 0), $totals), $totals);
+            $totals = array_replace(array_intersect_key(array_fill_keys(self::types($locale), 0), $totals), $totals);
             $total = $type === 'all' ? array_sum($totals) : ($totals[$type] ?? 0);
             $lastPage = max(1, (int) ceil(min($total, self::CATEGORY_DEPTH) / self::PAGE_SIZE));
             // Neither layout of the `all` tab paginates, so reporting anything but page 1
@@ -315,7 +315,7 @@ class SearchService
     {
         // The flag joins the key: without it, turning the library off keeps serving
         // library hits from the guest cache for the rest of its window.
-        $gates = (LibrarySupport::isEnabled() ? 'l1' : 'l0').(app(LessonCatalog::class)->opensSection() ? 'd1' : '');
+        $gates = (LibrarySupport::isEnabled() ? 'l1' : 'l0').(app(LessonCatalog::class)->opensSection($locale) ? 'd1' : '');
 
         $reader = ! config('search.blob_reads_enabled') ? 'legacy' : (config('search.blob_only') ? 'blob-only' : 'dual');
 
@@ -354,7 +354,7 @@ class SearchService
         if (VideoLessonSupport::hasPublished($locale)) {
             $suggestions[] = ['title' => __('navigation.videos', [], $locale), 'url' => Localization::path('/videos', $locale)];
         }
-        if ($locale === LessonCatalog::LANGUAGE && app(LessonCatalog::class)->opensSection()) {
+        if (app(LessonCatalog::class)->opensSection($locale)) {
             $suggestions[] = ['title' => __('search.types.lessons', [], $locale), 'url' => Localization::path('/lessons', $locale)];
         }
         if (LibrarySupport::isEnabled()) {

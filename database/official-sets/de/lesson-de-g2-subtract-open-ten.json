@@ -1,0 +1,214 @@
+{
+  "source": "lesson-de-g2-subtract-open-ten",
+  "game_key": "tug_of_war",
+  "title": "Mathe Klasse 2: Minus über den Zehner, 20 Fragen",
+  "description": "Zweistellige Zahlen mit Zehnerübergang abziehen. 20 Fragen für Klasse 2. Zwei Teams spielen an einem Bildschirm.",
+  "language": "de",
+  "subject_code": "matematika",
+  "grades": [
+    2
+  ],
+  "level": "easy",
+  "questions": [
+    {
+      "prompt": "63 − 27 = ?",
+      "options": [
+        "46",
+        "36",
+        "44",
+        "37"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "41 − 17 = ?",
+      "options": [
+        "14",
+        "24",
+        "36",
+        "23"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "46 − 28 = ?",
+      "options": [
+        "18",
+        "28",
+        "17",
+        "22"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "82 − 57 = ?",
+      "options": [
+        "35",
+        "26",
+        "24",
+        "25"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "70 − 23 = ?",
+      "options": [
+        "53",
+        "48",
+        "37",
+        "47"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "91 − 36 = ?",
+      "options": [
+        "55",
+        "65",
+        "54",
+        "45"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "95 − 58 = ?",
+      "options": [
+        "37",
+        "43",
+        "36",
+        "38"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "73 − 35 = ?",
+      "options": [
+        "38",
+        "42",
+        "28",
+        "37"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "75 − 48 = ?",
+      "options": [
+        "33",
+        "37",
+        "27",
+        "26"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "62 − 38 = ?",
+      "options": [
+        "34",
+        "36",
+        "25",
+        "24"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "60 − 42 = ?",
+      "options": [
+        "8",
+        "22",
+        "19",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "83 − 25 = ?",
+      "options": [
+        "57",
+        "58",
+        "62",
+        "48"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "65 − 39 = ?",
+      "options": [
+        "27",
+        "26",
+        "34",
+        "25"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "54 − 29 = ?",
+      "options": [
+        "15",
+        "35",
+        "25",
+        "26"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "84 − 66 = ?",
+      "options": [
+        "28",
+        "17",
+        "22",
+        "18"
+      ],
+      "correct_option": 3
+    },
+    {
+      "prompt": "51 − 18 = ?",
+      "options": [
+        "23",
+        "43",
+        "33",
+        "47"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "42 − 26 = ?",
+      "options": [
+        "24",
+        "16",
+        "26",
+        "17"
+      ],
+      "correct_option": 1
+    },
+    {
+      "prompt": "33 − 14 = ?",
+      "options": [
+        "21",
+        "20",
+        "19",
+        "29"
+      ],
+      "correct_option": 2
+    },
+    {
+      "prompt": "37 − 19 = ?",
+      "options": [
+        "18",
+        "8",
+        "28",
+        "22"
+      ],
+      "correct_option": 0
+    },
+    {
+      "prompt": "94 − 46 = ?",
+      "options": [
+        "47",
+        "38",
+        "48",
+        "52"
+      ],
+      "correct_option": 2
+    }
+  ]
+}

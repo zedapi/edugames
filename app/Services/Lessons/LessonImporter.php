@@ -118,6 +118,21 @@ class LessonImporter
             $problems[] = "slug: {$document['slug']} belongs to another lesson";
         }
 
+        $counterpart = $document['counterpart'] ?? null;
+        $carried = $counterpart === null ? null : Lesson::query()
+            ->forLanguage($document['language'])
+            ->where('counterpart', $counterpart)
+            ->where('source', '!=', $document['source'])
+            ->value('source');
+
+        if ($carried !== null) {
+            $problems[] = "counterpart: {$counterpart} is taken by {$carried}";
+        }
+
+        if ($counterpart !== null && Lesson::query()->forLanguage(LessonNotation::BASE)->where('source', $counterpart)->doesntExist()) {
+            $problems[] = "counterpart: {$counterpart} is not a stored lesson";
+        }
+
         if ($row?->status === Lesson::STATUS_PUBLISHED) {
             $problems = [...$problems, ...$warnings];
         }
@@ -157,12 +172,13 @@ class LessonImporter
             ...($row?->published_at === null ? ['slug' => $document['slug'], 'language' => $document['language']] : []),
             'subject_id' => EducationSubject::query()->where('code', $document['subject'])->sole()->getKey(),
             'grade_id' => EducationGrade::query()->where('number', $document['grade'])->sole()->getKey(),
-            'quarter' => $document['quarter'],
+            'quarter' => $document['quarter'] ?? null,
             'title' => $document['title'],
             'summary' => $document['summary'],
             'minutes' => $document['minutes'],
             'slides_count' => count($document['slides']),
             'article' => $document['article'] ?? null,
+            'counterpart' => $document['counterpart'] ?? null,
             'position' => $document['position'] ?? null,
             'document' => $document,
             'content_hash' => $fileHash,

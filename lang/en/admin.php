@@ -86,6 +86,7 @@ return [
         'model_label' => 'Lesson',
         'plural_model_label' => 'Lessons',
         'fields' => [
+            'language' => 'Language',
             'grade' => 'Grade',
             'subject' => 'Subject',
             'quarter' => 'Term',

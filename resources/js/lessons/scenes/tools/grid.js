@@ -1,3 +1,4 @@
+import { shown } from '../notation.js';
 import { NARROW, WIDE, accept, choicesOf, ignore, lengthOf, phrase, range, refuse, sum } from '../support.js';
 
 const SIDES = 4;
@@ -50,8 +51,9 @@ export function act(scene, state, { type, value }) {
     return refuse(state, known[value] ?? 'grid.count', { calc: calcOf(scene, pressesOf(scene)) });
 }
 
-function plan(scene, narrow) {
-    const { w, h, unit = '' } = scene;
+function plan(scene, narrow, words) {
+    const { w, h } = scene;
+    const unit = shown(scene.unit ?? '', words);
     const width = narrow ? NARROW : WIDE;
     const size = narrow ? 42 : 46;
     const across = (text) => (unit ? `${text} ${unit}` : String(text));
@@ -63,7 +65,7 @@ function plan(scene, narrow) {
     const [long, high] = [cell * w, cell * h];
     const result = `= ${rightOf(scene)}${unitOf(scene)}`;
     const split = walks(scene) && !narrow;
-    const text = split ? calcOf(scene, SIDES) : `${calcOf(scene, pressesOf(scene))} ${result}`;
+    const text = shown(split ? calcOf(scene, SIDES) : `${calcOf(scene, pressesOf(scene))} ${result}`, words);
     const block = column + long + right;
     const gap = 50;
     const room = narrow ? width - 24 : width - block - gap - 30;
@@ -78,9 +80,9 @@ function plan(scene, narrow) {
     return { width, height, split, size, cell, long, high, left, top, column, line, unit, big, across, block: { x: start + block / 2, y: top + (high + below - line) / 2, w: block, h: high + line + below }, calc: narrow ? { x: width / 2, y: height - foot / 2 } : { x: start + block + gap + calc / 2, y: top + high / 2 } };
 }
 
-export function view(scene, state, narrow) {
+export function view(scene, state, narrow, words) {
     const { w, h } = scene;
-    const { width, height, split, size, cell, long, high, left, top, column, line, unit, big, across, block, calc } = plan(scene, narrow);
+    const { width, height, split, size, cell, long, high, left, top, column, line, unit, big, across, block, calc } = plan(scene, narrow, words);
     const ready = state.made === pressesOf(scene);
     const [right, bottom] = [left + long, top + high];
     const parts = [{ key: 'board', shape: 'board', x: left + long / 2, y: top + high / 2, w: long, h: high, u: cell }];
@@ -126,7 +128,7 @@ export function view(scene, state, narrow) {
         parts.push({ key: 'asked', shape: 'pill', tone: 'asked', ...calc, w: 120, h: PILL, text: '?', size: 54 });
     } else {
         const result = `= ${!ready ? valueOf(scene, state.made) : state.answer ? `${rightOf(scene)}${unitOf(scene)}` : '?'}`;
-        const lines = split ? [calcOf(scene, state.made), result] : [`${calcOf(scene, state.made)} ${result}`];
+        const lines = (split ? [calcOf(scene, state.made), result] : [`${calcOf(scene, state.made)} ${result}`]).map((line) => shown(line, words));
         parts.push(...lines.map((text, index) => ({ key: `calc-${index}`, shape: 'text', tone: 'main', text, size: big, x: calc.x, y: calc.y + (index - (lines.length - 1) / 2) * big * 1.3, w: lengthOf(text, big), h: big })));
     }
 

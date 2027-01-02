@@ -412,7 +412,7 @@ export function startDeck(deck, startLive = showWhy) {
         }
 
         const hooks = {
-            words: words.scene,
+            words: { ...words.scene, signs: words.signs },
             say: (text) => slide === now() && say(text),
             reveal,
             changed: ({ restarted = false }) => {

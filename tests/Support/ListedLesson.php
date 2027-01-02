@@ -40,7 +40,7 @@ final class ListedLesson
             'content_hash' => str_repeat('a', 64),
             ...$values,
         ]);
-        app(LessonCatalog::class)->forgetPublishedCount();
+        app(LessonCatalog::class)->forgetPublishedCount($lesson->language);
 
         return $lesson;
     }
@@ -89,6 +89,7 @@ final class ListedLesson
         ];
 
         return [
+            'language' => 'uz',
             'grade' => $grade,
             'subject' => $subject,
             'sections' => ['Boshlash', 'Tushuntirish', 'Yakun'],

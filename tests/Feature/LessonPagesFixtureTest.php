@@ -111,7 +111,7 @@ it('keeps the lesson page fixture equal to the rendered pages', function (): voi
     auth()->logout();
 
     DB::table('lessons')->where('slug', '!=', 'sinov-3')->update(['status' => Lesson::STATUS_WITHDRAWN]);
-    app(LessonCatalog::class)->forgetPublishedCount();
+    app(LessonCatalog::class)->forgetPublishedCount('uz');
     $pages['one'] = $render('');
     $pages['alone'] = $render('/sinov-3');
 

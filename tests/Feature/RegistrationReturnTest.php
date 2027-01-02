@@ -2,6 +2,7 @@
 
 use App\Enums\MailSendResult;
 use App\Models\ContentSet;
+use App\Models\Lesson;
 use App\Models\LibraryBook;
 use App\Models\MediaAsset;
 use App\Models\User;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\GameSetFactory;
+use Tests\Support\LanguageLesson;
 
 uses(RefreshDatabase::class);
 
@@ -113,6 +115,21 @@ it('returns a new e-mail account to the game it came from', function (): void {
     openFrom($this, '/uz/register', RETURN_GAME)->assertOk();
 
     signUpByEmail($this)->assertRedirect(RETURN_GAME)->assertSessionHas('status');
+});
+
+it('returns a new account to the lesson it came from, in the language of the lesson', function (): void {
+    config()->set('edugames.lessons.enabled', true);
+    LanguageLesson::create('en', 'sample');
+    LanguageLesson::create('en', 'draft', ['status' => Lesson::STATUS_DRAFT]);
+    $from = 'http://localhost/en/lessons/sample/present';
+    openFrom($this, $from, 'https://www.google.com/')->assertOk();
+    openFrom($this, '/en/register', $from)->assertOk();
+
+    signUpByEmail($this)->assertRedirect($from);
+    auth()->logout();
+    $this->subject = 'draft-subject';
+
+    signUpByGoogle($this, 'http://localhost/en/lessons/draft/present')->assertRedirectContains('/dashboard');
 });
 
 it('keeps the game while the guest moves between the sign-in pages', function (string $between): void {

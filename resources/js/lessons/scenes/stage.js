@@ -66,7 +66,7 @@ export function createStage(host, tool, scene, { words, act = null, choose = fal
 
     const frameOf = (narrow) => {
         if (!frames.has(narrow)) {
-            const views = everyState().map((state) => tool.view(scene, state, narrow));
+            const views = everyState().map((state) => tool.view(scene, state, narrow, words));
             const [left, top, right, bottom] = around(views.flatMap(({ parts }) => parts.map(reachOf)));
             const { width } = views[0];
             frames.set(narrow, narrow ? [0, top - MARGIN, width, bottom + MARGIN] : [left - MARGIN, top - MARGIN, right + MARGIN, bottom + MARGIN]);
@@ -177,7 +177,7 @@ export function createStage(host, tool, scene, { words, act = null, choose = fal
     const draw = (instant) => {
         const narrow = isNarrow();
         const fresh = drawn === null || drawn.narrow !== narrow;
-        const view = tool.view(scene, shown.state, narrow);
+        const view = tool.view(scene, shown.state, narrow, words);
         const quiet = instant || fresh || calm();
         const keys = new Set(view.parts.map(({ key }) => key));
         const moving = [];
@@ -513,7 +513,7 @@ export function createStage(host, tool, scene, { words, act = null, choose = fal
         if (choose) {
             row.style.minHeight = '';
             const heights = everyState().map((state) => {
-                const { choices, buttons } = tool.view(scene, state, drawn.narrow);
+                const { choices, buttons } = tool.view(scene, state, drawn.narrow, words);
                 paintRow(choices, buttons);
 
                 return row.offsetHeight;
@@ -559,7 +559,7 @@ export function createStage(host, tool, scene, { words, act = null, choose = fal
 }
 
 export function picture(host, tool, scene, state, words) {
-    const view = tool.view(scene, state, false);
+    const view = tool.view(scene, state, false, words);
     const svg = element('svg', 'sc-view sc-quiet');
     svg.setAttribute('viewBox', `0 0 ${view.width} ${view.height}`);
     svg.setAttribute('aria-hidden', 'true');

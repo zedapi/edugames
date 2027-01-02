@@ -70,6 +70,9 @@ return [
         'library' => 'Kutubxonaga kirish',
         'lesson' => 'Tayyor darslar: hamma slaydlar',
     ],
+    'features_open' => [
+        'lesson' => 'Tayyor darslar: hamma slaydlar',
+    ],
     'features_scoped' => [
         'game_set' => "O'yin to'plami: har bir o'yindan :count ta, :questions tagacha savol",
     ],

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Services\Lessons\LessonNotation;
 use App\Support\MathsCalculation;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 require __DIR__.'/lesson-sets-wave-two.php';
+require __DIR__.'/lesson-sets-languages.php';
 
 const LESSON_SET_SEED = 20261228;
 
@@ -172,11 +174,18 @@ $check = in_array('--check', $argv, true);
 $stale = [];
 
 $second = lessonSetsWaveTwo();
-$sets = LESSON_SETS + $second;
+$foreign = lessonSetsInLanguages();
+$sets = LESSON_SETS + $second + $foreign;
 
 foreach ($sets as $source => $set) {
-    $later = array_search($source, array_keys($second), true);
-    $random = new Randomizer(new Mt19937($later === false ? LESSON_SET_SEED + $set['grade'] : LESSON_SET_WAVE_TWO_SEED + $later));
+    $language = $set['language'] ?? LessonNotation::BASE;
+    $notation = LessonNotation::of($language);
+    $seed = match (true) {
+        isset($second[$source]) => LESSON_SET_WAVE_TWO_SEED + array_search($source, array_keys($second), true),
+        isset($foreign[$source]) => LESSON_SET_LANGUAGES_SEED + array_search($source, array_keys($foreign), true),
+        default => LESSON_SET_SEED + $set['grade'],
+    };
+    $random = new Randomizer(new Mt19937($seed));
     $questions = match ($source) {
         'lesson-uz-g1-add-cross-ten' => lessonSetFirstGrade(),
         'lesson-uz-g2-multiply-first' => lessonSetSecondGrade(),
@@ -193,14 +202,18 @@ foreach ($sets as $source => $set) {
         'game_key' => 'tug_of_war',
         'title' => $set['title'],
         'description' => $set['description'],
-        'language' => 'uz',
+        'language' => $language,
         'subject_code' => 'matematika',
         'grades' => [$set['grade']],
         'level' => $set['grade'] <= 2 ? 'easy' : 'medium',
-        'questions' => lessonSetArrange($random, $questions),
+        'questions' => array_map(fn (array $question): array => [
+            'prompt' => $notation->shown($question['prompt']),
+            'options' => array_map($notation->shown(...), $question['options']),
+            'correct_option' => $question['correct_option'],
+        ], lessonSetArrange($random, $questions)),
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $json = preg_replace_callback('/^ +/m', fn (array $indent): string => str_repeat(' ', intdiv(strlen($indent[0]), 2)), $json)."\n";
-    $file = "{$root}/database/official-sets/uz/{$source}.json";
+    $file = "{$root}/database/official-sets/{$language}/{$source}.json";
 
     if (! $check) {
         file_put_contents($file, $json);

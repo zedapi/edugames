@@ -217,7 +217,7 @@ it('finds a draft for a content administrator only and a withdrawn lesson for no
     $operator->givePermissionTo(config('admin.permissions.admin_access'));
     $found = fn (?User $user): array => array_values(array_filter(
         ['qoralama', 'olingan', 'ochiq'],
-        fn (string $slug): bool => app(LessonCatalog::class)->find($slug, $user) !== null,
+        fn (string $slug): bool => app(LessonCatalog::class)->find('uz', $slug, $user) !== null,
     ));
 
     expect($found(null))->toBe(['ochiq'])

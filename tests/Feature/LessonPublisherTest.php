@@ -158,33 +158,33 @@ it('opens the section with the third published lesson and closes it when one is 
     StoredLesson::published('ikki');
     $third = StoredLesson::create('uch');
 
-    expect($this->catalog->opensSection())->toBeFalse();
+    expect($this->catalog->opensSection('uz'))->toBeFalse();
 
     $this->publisher->publish($third, $this->editor, $third->content_hash);
-    expect($this->catalog->opensSection())->toBeTrue()->and($this->catalog->publishedCount())->toBe(3);
+    expect($this->catalog->opensSection('uz'))->toBeTrue()->and($this->catalog->publishedCount('uz'))->toBe(3);
 
     $this->publisher->withdraw($third, $this->editor);
-    expect($this->catalog->opensSection())->toBeFalse()->and($this->catalog->publishedCount())->toBe(2);
+    expect($this->catalog->opensSection('uz'))->toBeFalse()->and($this->catalog->publishedCount('uz'))->toBe(2);
 });
 
 it('forgets the number of lessons only after the change is stored', function (): void {
     StoredLesson::game();
     $lesson = StoredLesson::create();
-    expect($this->catalog->publishedCount())->toBe(0);
+    expect($this->catalog->publishedCount('uz'))->toBe(0);
 
     DB::beginTransaction();
     $this->publisher->publish($lesson, $this->editor, $lesson->content_hash);
-    $before = $this->catalog->publishedCount();
+    $before = $this->catalog->publishedCount('uz');
     DB::commit();
 
-    expect($before)->toBe(0)->and($this->catalog->publishedCount())->toBe(1);
+    expect($before)->toBe(0)->and($this->catalog->publishedCount('uz'))->toBe(1);
 });
 
 it('keeps the section closed while the switch is off', function (): void {
     config()->set('edugames.lessons.enabled', false);
     array_map(StoredLesson::published(...), ['bir', 'ikki', 'uch']);
 
-    expect($this->catalog->publishedCount())->toBe(3)->and($this->catalog->opensSection())->toBeFalse();
+    expect($this->catalog->publishedCount('uz'))->toBe(3)->and($this->catalog->opensSection('uz'))->toBeFalse();
 });
 
 it('counts published lessons of the section language only', function (): void {
@@ -193,20 +193,20 @@ it('counts published lessons of the section language only', function (): void {
     StoredLesson::create('uch', ['status' => Lesson::STATUS_WITHDRAWN, 'published_at' => now()]);
     StoredLesson::create('tort', ['status' => Lesson::STATUS_PUBLISHED, 'published_at' => now(), 'language' => 'en']);
 
-    expect($this->catalog->publishedCount())->toBe(1);
+    expect($this->catalog->publishedCount('uz'))->toBe(1);
 });
 
 it('remembers the number of published lessons for a minute', function (): void {
     StoredLesson::published('bir');
-    expect($this->catalog->publishedCount())->toBe(1);
+    expect($this->catalog->publishedCount('uz'))->toBe(1);
     StoredLesson::published('ikki');
 
     DB::enableQueryLog();
     $this->travel(59)->seconds();
-    expect($this->catalog->publishedCount())->toBe(1)->and(DB::getQueryLog())->toBe([]);
+    expect($this->catalog->publishedCount('uz'))->toBe(1)->and(DB::getQueryLog())->toBe([]);
 
     $this->travel(2)->seconds();
-    expect($this->catalog->publishedCount())->toBe(2);
+    expect($this->catalog->publishedCount('uz'))->toBe(2);
 });
 
 it('asks the database when the cache fails and still publishes', function (): void {
@@ -217,9 +217,9 @@ it('asks the database when the cache fails and still publishes', function (): vo
     Cache::shouldReceive('forget')->andThrow(new RuntimeException('cache down'));
     Log::spy();
 
-    expect($this->catalog->publishedCount())->toBe(1);
+    expect($this->catalog->publishedCount('uz'))->toBe(1);
     $this->publisher->publish($lesson, $this->editor, $lesson->content_hash);
-    expect($this->catalog->publishedCount())->toBe(2);
+    expect($this->catalog->publishedCount('uz'))->toBe(2);
 
     Log::shouldHaveReceived('warning')->with('lessons.published_count.cache_failed', ['exception' => RuntimeException::class])->times(3);
 });

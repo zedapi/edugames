@@ -78,7 +78,7 @@ class LessonPublisher
             'source' => $row->source,
         ]);
 
-        $this->catalog->forgetPublishedCount();
+        $this->catalog->forgetPublishedCount($row->language);
 
         return $row;
     }

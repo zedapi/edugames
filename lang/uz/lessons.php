@@ -6,7 +6,7 @@ return [
         'start' => 'Darsni boshlash',
         'subtitle' => 'Tayyor slaydlar: oching va sinfda boshlang.',
         'seo_title' => "Darslar: boshlang'ich sinflar uchun tayyor slaydlar",
-        'description' => "Boshlang'ich sinf o'qituvchilari uchun rasmli tayyor darslar: sinf va fanni tanlang, darsni oching va sinfda boshlang.",
+        'description' => "Boshlang'ich sinf o'qituvchilari uchun rasmli tayyor darslar: sinf va fanni tanlang, darsni oching va sinfda boshlang. Dastlabki slaydlar hammaga ochiq.",
         'lesson_title' => ':title: :grade-sinf :subject darsi uchun tayyor slaydlar',
         'grade' => ':number-sinf',
         'quarter' => ':number-chorak',
@@ -106,6 +106,8 @@ return [
             ],
         ],
         'homework' => 'Uyga vazifa',
+        'letters' => 'ABCD',
+        'between' => ' · ',
         'in_text' => 'Matnda: «:line»',
         'sorted' => 'Hammasi joyida.',
         'hint' => [
@@ -124,6 +126,7 @@ return [
             'text' => 'Yana :count ta slayd: tushuntirish, savollar, mashqlar.',
             'open' => 'Obuna bilan ochish',
             'login' => 'Kirish',
+            'register' => "Ro'yxatdan o'tish",
         ],
         'print' => [
             'slides' => 'Slaydlarni chop etish',
@@ -145,6 +148,11 @@ return [
         ],
         'scene' => [
             'again' => 'Boshidan',
+            'groups' => [
+                'count' => ':count ta',
+                'more' => 'yana :count ta',
+                'left' => ':count ta ortdi',
+            ],
             'frame' => [
                 'count' => 'Jami :all ta doiracha kerak. Hozir :now ta. Yana bosing.',
                 'to_ten' => 'Sariq doirachani bosing. 10 ga yetishi uchun yana :count ta kerak.',

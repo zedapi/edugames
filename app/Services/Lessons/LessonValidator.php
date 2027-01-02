@@ -50,7 +50,7 @@ class LessonValidator
         'format' => ['one', [1]],
         'source' => ['code', '/\Alesson-[a-z0-9-]{3,90}\z/', 97],
         'slug' => ['code', self::SLUG, 80],
-        'language' => ['one', ['uz']],
+        'language' => ['one', LessonNotation::LANGUAGES],
         'subject' => ['one', ['matematika', ...self::LANGUAGE_SUBJECTS]],
         'grade' => ['int', 1, 11],
         'quarter' => ['int', 1, 4],
@@ -58,6 +58,7 @@ class LessonValidator
         'title' => ['text', 3, 32],
         'summary' => ['text', 20, 160],
         'article?' => ['code', self::SLUG, 80],
+        'counterpart?' => ['code', '/\Alesson-uz-[a-z0-9-]{3,}\z/', 97],
         'position?' => ['int', 1, 250],
         'sections' => ['list', 3, 6, ['text', 3, 28]],
         'art' => ['art'],
@@ -257,15 +258,23 @@ class LessonValidator
         ],
     ];
 
-    private const CODE_FIELDS = ['source', 'slug', 'language', 'subject', 'article', 'file', 'on', 'id', 'kind', 'art', 'type', 'item', 'slide', 'sign', 'way', 'model', 'ask'];
+    private const CODE_FIELDS = ['source', 'slug', 'language', 'subject', 'article', 'file', 'on', 'id', 'kind', 'art', 'type', 'item', 'slide', 'sign', 'way', 'model', 'ask', 'mode', 'shape', 'show', 'unit', 'units', 'counterpart'];
 
     private const UNREADABLE = 'cannot be read as a calculation';
+
+    private const QUOTATION = '/«[^»]*»|„[^“”]*[“”]|“[^”]*”/u';
+
+    private const SHORTENED = '/(?<!\p{L})(Mr|Mrs|Ms|Dr|Sr|Sra)\./u';
+
+    private LessonNotation $notation;
 
     public function __construct(
         private readonly MathsContent $maths,
         private readonly HomeCardPools $pools,
         private readonly LessonScenes $scenes,
-    ) {}
+    ) {
+        $this->notation = LessonNotation::of(LessonNotation::BASE);
+    }
 
     /**
      * @param  array<array-key, mixed>  $lesson
@@ -274,7 +283,9 @@ class LessonValidator
     public function validate(array $lesson, bool $host = true): array
     {
         $words = in_array($lesson['subject'] ?? null, self::LANGUAGE_SUBJECTS, true);
-        $problems = $this->shapeProblems($lesson, ['object', $words ? self::LANGUAGE_HEAD : self::HEAD], '');
+        $language = $lesson['language'] ?? null;
+        $this->notation = LessonNotation::of(is_string($language) ? $language : LessonNotation::BASE);
+        $problems = $this->shapeProblems($lesson, ['object', $this->head($words)], '');
 
         if ($problems !== []) {
             return ['problems' => $problems, 'warnings' => [], 'unchecked' => []];
@@ -287,7 +298,7 @@ class LessonValidator
         ];
 
         foreach ($this->texts($lesson) as $at => $text) {
-            $problems = [...$problems, ...$this->textProblems($text, $at)];
+            $problems = [...$problems, ...$this->textProblems($text, $at), ...$this->languageProblems($text, $at)];
         }
 
         $problems = [...$problems, ...$this->calculationProblems($lesson, $words)];
@@ -298,7 +309,7 @@ class LessonValidator
             $at = "slides.{$index}";
 
             if (isset($slide['scene'])) {
-                $problems = [...$problems, ...$this->sceneProblems($slide, $at)];
+                $problems = [...$problems, ...$this->sceneProblems($slide, $at), ...$this->notationProblems($slide, $at)];
             }
 
             if ($slide['kind'] === 'steps') {
@@ -355,6 +366,25 @@ class LessonValidator
         }
 
         return ['problems' => $problems, 'warnings' => $warnings, 'unchecked' => $unchecked];
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function head(bool $words): array
+    {
+        $language = $this->notation->language;
+        $head = $words ? self::LANGUAGE_HEAD : self::HEAD;
+        $refused = ['refused', "is refused in the language {$language}"];
+
+        if (! $this->notation->quarters) {
+            unset($head['quarter']);
+            $head['quarter?'] = $refused;
+        }
+
+        $head[$language === LessonNotation::BASE ? 'counterpart?' : 'article?'] = $refused;
+
+        return $head;
     }
 
     /**
@@ -684,6 +714,118 @@ class LessonValidator
     }
 
     /**
+     * @return list<string>
+     */
+    private function languageProblems(string $text, string $at): array
+    {
+        $notation = $this->notation;
+        $foreign = '/\d(?!s\b)\s*('.LessonNotation::either($notation->foreignUnits()).')(?![\p{L}\p{N}\'²])/u';
+        $problems = preg_match($foreign, $text, $unit) === 1 ? ["{$at}: {$unit[1]} is not a unit of the language {$notation->language}"] : [];
+
+        if ($notation->language === LessonNotation::BASE) {
+            return $problems;
+        }
+
+        if (in_array($at, ['title', 'summary'], true) && preg_match('/[+−·×÷=<>]|\d\s*:\s*\d/u', $text) === 1) {
+            $problems[] = "{$at}: may hold no sign of a calculation";
+        }
+
+        if ($notation->largest !== null && preg_match('/\d[.,]\d/', $text) === 1) {
+            $problems[] = "{$at}: decimal numbers are refused in the language {$notation->language}";
+        }
+
+        if ($notation->largest !== null && array_filter($this->numbers($text), fn (string $number): bool => (int) $number > $notation->largest) !== []) {
+            $problems[] = "{$at}: numbers go up to {$notation->largest} in the language {$notation->language}";
+        }
+
+        if (preg_match('/[\d)?]\s*:[\d(?]/', (string) preg_replace('/(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)/', '', $text)) === 1) {
+            $problems[] = "{$at}: division is written with a space on both sides of :";
+        }
+
+        if (preg_match('/\.scene\.(?!names\.)/', $at) === 1) {
+            return $problems;
+        }
+
+        $russian = $notation->language === 'ru';
+
+        if (preg_match($russian ? '/\p{Latin}/u' : '/\p{Cyrillic}/u', (string) preg_replace('/'.LessonNotation::REMAINDER.'/u', '', $text)) === 1) {
+            $problems[] = "{$at}: ".($russian ? 'Latin' : 'Cyrillic')." letters are refused in the language {$notation->language}";
+        }
+
+        $prose = (string) preg_replace('/`[^`]*`/', '', $text);
+
+        foreach ($notation->language === 'es' ? ['¿' => '?', '¡' => '!'] : [] as $opens => $closes) {
+            if (substr_count($prose, $opens) !== substr_count($prose, $closes)) {
+                $problems[] = "{$at}: {$opens} and {$closes} must stand in pairs";
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function numbers(string $text): array
+    {
+        preg_match_all('/\d+/', $text, $found);
+
+        return $found[0];
+    }
+
+    /**
+     * @param  array<string, mixed>  $slide
+     * @return list<string>
+     */
+    private function notationProblems(array $slide, string $at): array
+    {
+        [$language, $largest] = [$this->notation->language, $this->notation->largest];
+        $scene = $slide['scene'];
+        $problems = [];
+
+        if ($language !== LessonNotation::BASE) {
+            $units = explode(' ', (string) ($scene['units'] ?? $scene['unit'] ?? ''));
+
+            foreach (array_diff($units, ['', ...array_keys($this->notation->units)]) as $unit) {
+                $problems[] = "{$at}.scene: {$unit} is not a unit of the language {$language}";
+            }
+        }
+
+        array_walk_recursive($scene, function (mixed $value) use ($at, $largest, $language, &$problems): void {
+            if ($largest !== null && is_int($value) && abs($value) > $largest) {
+                $problems[] = "{$at}.scene: numbers go up to {$largest} in the language {$language}";
+            }
+        });
+
+        $pair = match (true) {
+            $scene['type'] === 'groups' => [$scene['size'], $scene['made']],
+            $scene['type'] === 'jumps' => [$scene['step'], intdiv($scene['to'], $scene['step'])],
+            $scene['type'] === 'grid' && $scene['show'] === 'area' => [$scene['w'], $scene['h']],
+            $scene['type'] === 'bar' && $scene['model'] === 'times' => [$scene['one'] ?? 0, $scene['times'] ?? 0],
+            default => [0, 0],
+        };
+        [$size, $times] = $pair;
+
+        if ($size === $times) {
+            return $problems;
+        }
+
+        $right = array_map('strval', $this->notation->timesFirst ? [$times, $size] : [$size, $times]);
+
+        foreach ($this->texts($slide) as $field => $text) {
+            preg_match_all('/(?<![\d,\/])(?=(\d+)(?:\s*[\p{L}²]+)?\s*·\s*(\d+)(?![\d,\/]))/u', $text, $found, PREG_SET_ORDER);
+
+            foreach ($found as [, $first, $second]) {
+                if ([$second, $first] === $right) {
+                    $problems[] = "{$at}.{$field}: {$first} · {$second} must be written ".implode(' · ', $right)." in the language {$language}";
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * @param  array<string, mixed>  $lesson
      * @return list<string>
      */
@@ -828,7 +970,7 @@ class LessonValidator
                 return ["{$at}: '{$piece}' must hold one ? and one of =, < or >"];
             }
 
-            $tried = ['7', ...array_map(fn (string $unit): string => "7 {$unit}", LessonMeasures::units(str_replace('?', '7', $piece)))];
+            $tried = ['7', ...array_map(fn (string $unit): string => "7 {$unit}", LessonMeasures::units($this->notation->canonical(str_replace('?', '7', $piece))))];
             $read = array_filter($tried, fn (string $number): bool => $this->holds(str_replace('?', $number, $piece)) !== null);
 
             return $read === [] ? ["{$at}: '{$piece}' ".self::UNREADABLE] : [];
@@ -855,7 +997,7 @@ class LessonValidator
     private function holds(string $calculation): ?bool
     {
         try {
-            $plain = LessonMeasures::plain($calculation);
+            $plain = LessonMeasures::plain($this->notation->canonical($calculation));
 
             if (preg_match('/\d{10}/', implode(' ', $plain)) === 1) {
                 return null;
@@ -984,10 +1126,12 @@ class LessonValidator
         $count = (int) preg_match_all('/[^\s]*[\p{L}\p{N}][^\s]*/u', implode(' ', $slide['lines']));
         $problems = $count > $most ? ["{$at}.lines: must hold at most {$most} words in grade {$grade}, has {$count}"] : [];
 
-        foreach ($slide['lines'] as $index => $line) {
-            $unquoted = (string) preg_replace('/«[^»]*»/u', '«»', $line);
+        $counted = $this->notation->language === 'de' ? '(?<!\d)' : '';
 
-            if (preg_match('/(?<![\s.]\p{Lu})(?<!\A\p{Lu})[.!?…]\s+[«–]?\s*\p{Lu}/u', $unquoted) === 1) {
+        foreach ($slide['lines'] as $index => $line) {
+            $unquoted = (string) preg_replace([self::QUOTATION, self::SHORTENED], ['«»', '$1'], $line);
+
+            if (preg_match('/(?<![\s.]\p{Lu})(?<!\A\p{Lu})(?:'.$counted.'\.|[!?…])\s+[«–¿¡]*\s*\p{Lu}/u', $unquoted) === 1) {
                 $problems[] = "{$at}.lines.{$index}: must hold one sentence";
             }
         }
@@ -1099,7 +1243,7 @@ class LessonValidator
         $fields = array_filter([$slide['right'] ?? '', ...array_column($slide['steps'] ?? [], 'math')]);
         $pieces = array_merge([], ...array_map($this->pieces(...), $this->slideTexts($slide)));
 
-        return array_values(array_filter([...$fields, ...$pieces], fn (string $piece): bool => preg_match('/[+−·:=<>]/u', $piece) === 1));
+        return array_map($this->notation->canonical(...), array_values(array_filter([...$fields, ...$pieces], fn (string $piece): bool => preg_match('/[+−·:=<>]/u', $piece) === 1)));
     }
 
     /**
