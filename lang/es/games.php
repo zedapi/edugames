@@ -295,6 +295,13 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'draft_saved' => 'Guardado',
     'draft_superseded' => 'Este borrador está desactualizado: el juego ya se ha guardado.',
+    'changed' => [
+        'set' => 'El conjunto de preguntas se modificó después de que se abriera esta página.',
+        'passage' => 'El texto se modificó después de que se abriera esta página.',
+        'kept' => 'Lo que escribió todavía no se ha guardado, pero sigue en esta página.',
+        'replace' => 'Si vuelve a pulsar «:button» al final de la página, esta página sustituirá la versión guardada, cuyos cambios se perderán.',
+        'open' => 'Abrir la versión guardada',
+    ],
     'draft_restored' => 'Borrador restaurado',
     'draft_clear' => 'Borrar borrador guardado',
     'draft_file_notice' => 'Revise la información del conjunto antes de guardarlo.',

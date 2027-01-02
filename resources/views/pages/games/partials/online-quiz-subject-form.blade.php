@@ -249,7 +249,10 @@
         <input type="hidden" name="visibility" x-model="form.visibility">
 
         @if ($changedMeanwhile)
-            @include('pages.games.partials.online-quiz-changed-notice')
+            @include('partials.builder-changed-notice', [
+                'savedUrl' => route('games.online-quiz.subjects.edit', ['locale' => app()->getLocale(), 'subject' => $subject]),
+                'saveLabel' => __('games.update_set'),
+            ])
         @else
             @include('partials.builder-error-summary')
         @endif

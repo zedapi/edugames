@@ -304,6 +304,13 @@ return [
     ],
     'draft_saved' => 'Saved',
     'draft_superseded' => 'This draft is out of date: the game has already been saved.',
+    'changed' => [
+        'set' => 'The question set was changed after this page was opened.',
+        'passage' => 'The text was changed after this page was opened.',
+        'kept' => 'What you entered is not saved yet, but it is still on this page.',
+        'replace' => 'If you press “:button” at the bottom of the page again, this page replaces the saved version and the changes in that version are lost.',
+        'open' => 'Open the saved version',
+    ],
     'draft_restored' => 'Draft restored',
     'draft_clear' => 'Clear saved form',
     'draft_file_notice' => 'Review the set information before saving.',

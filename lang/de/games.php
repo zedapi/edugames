@@ -295,6 +295,13 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     ],
     'draft_saved' => 'Gespeichert',
     'draft_superseded' => 'Dieser Entwurf ist veraltet: Das Spiel wurde bereits gespeichert.',
+    'changed' => [
+        'set' => 'Das Fragenset wurde geändert, nachdem diese Seite geöffnet wurde.',
+        'passage' => 'Der Text wurde geändert, nachdem diese Seite geöffnet wurde.',
+        'kept' => 'Ihre Eingaben sind noch nicht gespeichert, stehen aber weiterhin auf dieser Seite.',
+        'replace' => 'Wenn Sie unten auf der Seite erneut auf „:button“ klicken, ersetzt diese Seite die gespeicherte Version, und die dortigen Änderungen gehen verloren.',
+        'open' => 'Gespeicherte Version öffnen',
+    ],
     'draft_restored' => 'Entwurf wiederhergestellt',
     'draft_clear' => 'Gespeicherten Entwurf löschen',
     'draft_file_notice' => 'Prüfen Sie die Angaben zum Fragenset vor dem Speichern.',

@@ -304,6 +304,13 @@ return [
     ],
     'draft_saved' => 'Saqlandi',
     'draft_superseded' => 'Bu qoralama eskirgan: o\'yin allaqachon saqlangan.',
+    'changed' => [
+        'set' => "Bu sahifa ochilgandan keyin savol to'plami o'zgartirilgan.",
+        'passage' => "Bu sahifa ochilgandan keyin matn o'zgartirilgan.",
+        'kept' => 'Yozganlaringiz hali saqlanmadi, lekin shu sahifada turibdi.',
+        'replace' => "Sahifa oxiridagi «:button» tugmasini yana bossangiz, saqlangan nusxa o'rniga shu sahifadagisi yoziladi, saqlangan nusxadagi o'zgarishlar esa yo'qoladi.",
+        'open' => 'Saqlangan nusxani ochish',
+    ],
     'draft_restored' => 'Draft tiklandi',
     'draft_clear' => 'Qoralamani tozalash',
     'draft_file_notice' => "Saqlashdan oldin to'plam ma'lumotlarini tekshiring.",

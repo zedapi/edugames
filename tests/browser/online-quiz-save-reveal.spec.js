@@ -87,10 +87,10 @@ function gradeServerBlock() {
     return `${open}${serverLine('grade_ids')}</div>`;
 }
 
-const CHANGED_NOTICE = () => readFileSync(path.resolve(HERE, '../../resources/views/pages/games/partials/online-quiz-changed-notice.blade.php'), 'utf8')
+const CHANGED_NOTICE = () => readFileSync(path.resolve(HERE, '../../resources/views/partials/builder-changed-notice.blade.php'), 'utf8')
     .replace(/<x-menu\.icon[^>]*\/>/g, '')
     .replace(/href="\{\{[^"]*\}\}"/, 'href="/edit"')
-    .replace(/\{\{[^}]*changed_open[^}]*\}\}/, 'Open the saved version')
+    .replace(/\{\{[^}]*changed\.open[^}]*\}\}/, 'Open the saved version')
     .replace(/\{\{[^}]*\}\}/g, 'text');
 
 const question = (text, overrides = {}) => ({ question_text: text, option_a: 'A', option_b: 'B', correct_option: 0, time_limit_sec: 20, points: 1000, ...overrides });
