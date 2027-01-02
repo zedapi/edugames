@@ -106,7 +106,7 @@ page	match-pairs-builder	resources/views/pages/games/match-pairs-create.blade.ph
 page	match-pairs-builder	resources/views/pages/games/match-pairs-edit.blade.php
 page	match-pairs-builder	resources/views/pages/games/partials/match-pairs-form.blade.php
 page	match-pairs-builder	resources/js/match-pairs-builder.js
-specs	match-pairs-builder	builder-save-reveal.spec.js
+specs	match-pairs-builder	builder-edit-back.spec.js builder-save-reveal.spec.js
 page	jeopardy	resources/views/pages/games/jeopardy-play.blade.php
 page	jeopardy	resources/js/jeopardy.js
 page	jeopardy	resources/jeopardy/script.js
@@ -119,15 +119,15 @@ page	jeopardy-builder	resources/js/jeopardy-builder.js
 page	jeopardy-builder	resources/jeopardy/builder.js
 page	jeopardy-builder	resources/jeopardy/builder.css
 page	jeopardy-builder	resources/jeopardy/builder-errors.js
-specs	jeopardy-builder	jeopardy-builder-image-save.spec.js jeopardy-save-reveal.spec.js
+specs	jeopardy-builder	builder-edit-back.spec.js jeopardy-builder-image-save.spec.js jeopardy-save-reveal.spec.js
 page	tickets	resources/views/pages/games/tickets-play.blade.php
 page	tickets	resources/js/tickets.js
 page	tickets	resources/css/tickets.css
-specs	tickets	game-background-player.spec.js game-background-weight.spec.js game-pages.spec.js game-play-topbar.spec.js settings-card-games.spec.js tickets-end-window.spec.js tickets-save-reveal.spec.js
+specs	tickets	builder-edit-back.spec.js game-background-player.spec.js game-background-weight.spec.js game-pages.spec.js game-play-topbar.spec.js settings-card-games.spec.js tickets-end-window.spec.js tickets-save-reveal.spec.js
 page	tickets-builder	resources/views/pages/games/tickets-create.blade.php
 page	tickets-builder	resources/views/pages/games/tickets-edit.blade.php
 page	tickets-builder	resources/views/pages/games/partials/tickets-form.blade.php
-specs	tickets-builder	tickets-save-reveal.spec.js
+specs	tickets-builder	builder-edit-back.spec.js tickets-save-reveal.spec.js
 page	grouping	resources/views/pages/games/grouping-play.blade.php
 page	grouping	resources/views/pages/games/partials/grouping-dialogs.blade.php
 page	grouping	resources/js/grouping-game.js
@@ -141,7 +141,7 @@ page	grouping-builder	resources/views/pages/games/partials/grouping-form.blade.p
 page	grouping-builder	resources/views/pages/games/partials/grouping-ground.blade.php
 page	grouping-builder	resources/views/pages/games/partials/grouping-picture-dialog.blade.php
 page	grouping-builder	resources/js/grouping-builder.js
-specs	grouping-builder	grouping-builder-draft-submit.spec.js grouping-builder-selects.spec.js grouping-material.spec.js
+specs	grouping-builder	builder-edit-back.spec.js grouping-builder-draft-submit.spec.js grouping-builder-selects.spec.js grouping-material.spec.js
 page	odd-one-out	resources/views/pages/games/odd-one-out.blade.php
 page	odd-one-out	resources/js/odd-one-out.js
 page	odd-one-out	resources/odd-one-out/*
@@ -180,10 +180,13 @@ page	speed-reading	resources/views/pages/games/speed-reading-board.blade.php
 page	speed-reading	resources/js/speed-reading.js
 page	speed-reading	resources/css/speed-reading.css
 specs	speed-reading	game-pages.spec.js game-play-topbar.spec.js speed-reading-dialogs.spec.js speed-reading-read-aloud.spec.js speed-reading-run-end.spec.js speed-reading-scene.spec.js speed-reading-word-box.spec.js
+page	speed-reading-builder	resources/views/pages/games/speed-reading-form.blade.php
+page	speed-reading-builder	resources/js/speed-reading-form.js
+specs	speed-reading-builder	speed-reading-save-reveal.spec.js
 page	set-builder	resources/views/pages/games/create.blade.php
 page	set-builder	resources/views/pages/games/edit.blade.php
 page	set-builder	resources/views/pages/games/partials/content-set-form.blade.php
-specs	set-builder	builder-image-reuse.spec.js game-builder-chrome.spec.js question-set-save-reveal.spec.js
+specs	set-builder	builder-edit-back.spec.js builder-image-reuse.spec.js game-builder-chrome.spec.js question-set-save-reveal.spec.js
 page	set-page	resources/views/pages/games/show.blade.php
 specs	set-page	set-page-answers.spec.js
 page	grouping-set-page	resources/views/pages/games/grouping-show.blade.php
@@ -232,14 +235,12 @@ page	unopened	resources/views/pages/games/tickets-hub.blade.php
 page	unopened	resources/views/pages/games/true-false-hub.blade.php
 page	unopened	resources/views/pages/games/speed-reading-hub.blade.php
 page	unopened	resources/views/pages/games/speed-reading-history.blade.php
-page	unopened	resources/views/pages/games/speed-reading-form.blade.php
 page	unopened	resources/views/pages/games/jeopardy-show.blade.php
 page	unopened	resources/views/pages/games/match-pairs-show.blade.php
 page	unopened	resources/views/pages/games/tickets-show.blade.php
 page	unopened	resources/views/pages/games/rankings.blade.php
 page	unopened	resources/views/pages/games/partials/match-pair-entry.blade.php
 page	unopened	resources/views/pages/games/partials/speed-reading-passage-card.blade.php
-page	unopened	resources/js/speed-reading-form.js
 page	unopened	resources/views/pages/about/show.blade.php
 page	unopened	resources/views/pages/blog/index.blade.php
 page	unopened	resources/views/pages/blog/show.blade.php

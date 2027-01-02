@@ -463,7 +463,7 @@ jobs:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       # shard is 1 to 18 in a full run, "chosen ..." with its own specs, or "none".
