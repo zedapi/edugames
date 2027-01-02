@@ -17,6 +17,7 @@ import { createResultWindow } from './lib/result-window.js';
 import { createSettingsCard } from './lib/settings-card.js';
 import './lib/play-record.js';
 import { mergeServerErrors, notifyBuilderError, preventImplicitSubmit, revealBuilderError, serverErrorEntries, sortBuilderErrors } from './lib/builder-error-reveal.js';
+import { keepTypedPage } from './lib/typed-page.js';
 import './game-background/index.js';
 
 let uidCounter = 0;
@@ -75,6 +76,7 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
     removeCover: boot.removeCover === true,
     coverUploadUrl: String(boot.coverUploadUrl || ''),
     coverMediaUuid: String(boot.coverMediaUuid || ''),
+    coverServedPreview: String(boot.coverPreview || ''),
     coverUpload: null,
     submitting: false,
     imageUploadUrl: String(boot.imageUploadUrl || ''),
@@ -98,7 +100,79 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
         } else {
             this.tickets = [this.makeTicket()];
         }
+        keepTypedPage({
+            root: this.$root,
+            read: () => this.typedState(),
+            write: (state, options) => this.writeTypedState(state, options),
+            essence: (state) => this.typedEssence(state),
+            sending: () => this.submitting,
+        });
         this.initServerErrors(extras.serverErrors);
+    },
+
+    typedState() {
+        return {
+            title: this.title,
+            description: this.description,
+            language: this.language,
+            visibility: this.visibility,
+            selectedGrades: [...this.selectedGrades],
+            gradeOther: this.gradeOther,
+            subjectId: this.subjectId,
+            removeCover: this.removeCover,
+            cover: this.coverMediaUuid === '' ? null : { uuid: this.coverMediaUuid, name: this.coverName, preview: this.coverServedPreview },
+            questions: this.tickets.flatMap((ticket, index) => ticket.questions.map((question) => ({
+                ticket: index + 1,
+                persistedId: question.persistedId,
+                question: question.question,
+                answer: question.answer,
+                temp_image_uuid: question.tempMediaUuid,
+                remove_image: question.removeImage,
+                imagePreviewUrl: question.tempMediaUuid === '' ? '' : question.imageUrl,
+                imageName: question.tempMediaUuid === '' ? '' : question.imageName,
+            }))),
+        };
+    },
+
+    writeTypedState(state, { spent }) {
+        const { questions, cover, ...fields } = state;
+        const stored = new Map(this.tickets.flatMap((ticket) => ticket.questions).map((question) => [question.persistedId, question]));
+
+        Object.assign(this, fields);
+
+        if (cover && !spent) {
+            this.coverMediaUuid = cover.uuid;
+            this.coverName = cover.name;
+            this.coverPreview = cover.preview;
+            this.coverServedPreview = cover.preview;
+        } else if (state.removeCover) {
+            this.coverName = '';
+            this.coverPreview = '';
+        }
+
+        this.hydrate(questions.map((row) => {
+            const saved = row.persistedId === '' ? null : stored.get(row.persistedId);
+            const picture = {
+                existing_media_uuid: saved?.existingMediaUuid,
+                existingImagePreviewUrl: saved?.existingImageUrl,
+                existingImageName: saved?.existingImageName,
+            };
+
+            return row.temp_image_uuid !== '' && !spent ? { ...row, ...picture } : {
+                ...row,
+                ...picture,
+                temp_image_uuid: '',
+                imagePreviewUrl: row.remove_image ? '' : saved?.existingImageUrl,
+                imageName: row.remove_image ? '' : saved?.existingImageName,
+            };
+        }));
+    },
+
+    typedEssence(state) {
+        return [
+            state.title, state.description, state.language, state.visibility, [...state.selectedGrades].sort(), state.gradeOther, state.subjectId,
+            state.questions.filter((row) => this.isComplete(row)).map((row) => [row.ticket, row.question, row.answer]),
+        ];
     },
 
     makeQuestion(data = {}) {
@@ -695,6 +769,7 @@ window.ticketsBuilder = (boot = {}, extras = {}) => ({
             }
 
             this.coverMediaUuid = mediaUuid;
+            this.coverServedPreview = String(payload?.data?.preview_url || '');
 
             if (this.$refs.coverInput) {
                 this.$refs.coverInput.value = '';

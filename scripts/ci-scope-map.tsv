@@ -182,7 +182,7 @@ page	speed-reading	resources/css/speed-reading.css
 specs	speed-reading	game-pages.spec.js game-play-topbar.spec.js speed-reading-dialogs.spec.js speed-reading-read-aloud.spec.js speed-reading-run-end.spec.js speed-reading-scene.spec.js speed-reading-word-box.spec.js
 page	speed-reading-builder	resources/views/pages/games/speed-reading-form.blade.php
 page	speed-reading-builder	resources/js/speed-reading-form.js
-specs	speed-reading-builder	speed-reading-save-reveal.spec.js
+specs	speed-reading-builder	builder-edit-back.spec.js speed-reading-save-reveal.spec.js
 page	set-builder	resources/views/pages/games/create.blade.php
 page	set-builder	resources/views/pages/games/edit.blade.php
 page	set-builder	resources/views/pages/games/partials/content-set-form.blade.php

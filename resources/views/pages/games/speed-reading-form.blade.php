@@ -103,7 +103,7 @@
             @csrf
             @if ($passage)
                 @method('PUT')
-                <input type="hidden" name="revision" value="{{ $revision }}" autocomplete="off">
+                <input type="hidden" name="revision" value="{{ $revision }}"@if (old() !== []) data-returned="{{ is_scalar($postedRevision) ? $postedRevision : '' }}"@endif autocomplete="off">
             @endif
 
             @if ($changedMeanwhile)

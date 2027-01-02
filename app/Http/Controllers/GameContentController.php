@@ -626,7 +626,7 @@ class GameContentController extends Controller
     }
 
     /**
-     * @return array{revision: string, draftRevision: string, changedMeanwhile: bool, savedVersion: bool, restoreDraft: bool, savedUrl: string, coverMediaUuid: string}
+     * @return array{revision: string, draftRevision: string, returned: bool, changedMeanwhile: bool, savedVersion: bool, restoreDraft: bool, savedUrl: string, coverMediaUuid: string}
      */
     private function editingState(Request $request, ContentSet $set): array
     {
@@ -650,6 +650,7 @@ class GameContentController extends Controller
                 array_key_exists('draft_revision', (array) $request->session()->getOldInput()) => $old('draft_revision') ?? '',
                 default => $posted,
             },
+            'returned' => $returned,
             'changedMeanwhile' => $changed,
             'savedVersion' => $savedVersion,
             'restoreDraft' => ! $returned && ! $savedVersion,

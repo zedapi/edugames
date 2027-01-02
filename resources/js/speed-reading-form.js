@@ -50,9 +50,42 @@ window.speedReadingForm = (config = {}) => ({
             }
         });
         this.$nextTick(() => {
+            window.typedPage?.keepTypedPage({
+                root: this.$root,
+                read: () => this.typedState(),
+                write: (state) => this.writeTypedState(state),
+                essence: ({ remove_cover_image: _, ...state }) => state,
+                sending: () => this.submitting,
+            });
             void window.builderErrorReveal?.revealBuilderError({
                 resolveAnchor: () => this.$root.querySelector('[data-builder-summary]'),
             }, { win: window });
+        });
+    },
+
+    typedControls() {
+        const form = this.$root.querySelector('[name="revision"]').form;
+
+        return Array.from(form.elements).filter((control) => control.name
+            && control.type !== 'file'
+            && !['_token', '_method', 'revision'].includes(control.name)
+            && !(control.type === 'hidden' && control.name === 'syllable_split'));
+    },
+
+    typedState() {
+        return Object.fromEntries(this.typedControls().map((control) => [control.name, control.type === 'checkbox' ? control.checked : control.value]));
+    },
+
+    writeTypedState(state) {
+        this.typedControls().filter((control) => control.name in state).forEach((control) => {
+            if (control.type === 'checkbox') {
+                control.checked = state[control.name];
+            } else {
+                control.value = state[control.name];
+            }
+
+            control.dispatchEvent(new Event('input', { bubbles: true }));
+            control.dispatchEvent(new Event('change', { bubbles: true }));
         });
     },
 

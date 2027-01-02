@@ -236,7 +236,7 @@
         @csrf
         @if ($isEdit)
             @method('PUT')
-            <input type="hidden" name="revision" value="{{ $revision }}" autocomplete="off">
+            <input type="hidden" name="revision" value="{{ $revision }}"@if (old() !== []) data-returned="{{ $scalarString(old('revision')) }}"@endif autocomplete="off">
         @endif
 
         <input type="hidden" :name="coverMediaField()" :value="coverMediaValue()">

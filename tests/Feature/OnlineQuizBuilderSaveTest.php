@@ -620,6 +620,7 @@ it('refuses a save of a quiz changed after its page was opened and keeps what wa
     expect($html)->toContain('name: '.Js::from('Birinchi oynada yozilgan nom')->toHtml())
         ->and($html)->not->toContain(e(__('games.builder.server_errors_title')))
         ->and(onlineQuizPageRevision($html))->toBe(OnlineQuizEdit::revision($quiz))
+        ->and($html)->toContain('data-returned="'.$typed['revision'].'"')
         ->and($notice)->toContain('role="alert"')
         ->and($notice)->toContain('href="http://localhost'.onlineQuizUrl($quiz, '/edit').'" target="_blank"');
 
@@ -695,7 +696,8 @@ it('keeps the fingerprint the page was opened with after another refusal', funct
     $html = $this->get(onlineQuizUrl($quiz, '/edit'))->assertOk()->getContent();
 
     expect($html)->toContain(e(__('games.builder.server_errors_title')))
-        ->and(onlineQuizPageRevision($html))->toBe($keeps ? $opened : '');
+        ->and(onlineQuizPageRevision($html))->toBe($keeps ? $opened : '')
+        ->and($html)->toContain('data-returned="'.($keeps ? $opened : '').'"');
 
     $this->put(onlineQuizUrl($quiz), onlineQuizTab($quiz, ['revision' => onlineQuizPageRevision($html), 'visibility' => 'public']))
         ->assertSessionHasErrors('revision');

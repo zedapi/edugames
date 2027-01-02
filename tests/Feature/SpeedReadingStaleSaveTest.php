@@ -173,6 +173,7 @@ it('refuses a save of a passage changed after its page was opened and keeps what
         ->and($html)->not->toContain('$store.toasts.push')
         ->and($html)->toMatch('/<form method="POST"[^>]*enctype="multipart\/form-data"[^>]*>(?:\s*<input type="hidden"[^>]*>)+\s*<div\s+data-builder-summary/')
         ->and(stalePageRevision($html))->toBe(ReadingPassageEdit::revision($passage))
+        ->and($html)->toContain('data-returned="'.$opened.'"')
         ->and($notice)->toContain('role="alert"')
         ->and($notice)->toContain('href="http://localhost'.staleUrl($passage, '/edit').'" target="_blank"')
         ->and($notice)->not->toContain(e(__('games.changed.picture')));
@@ -312,7 +313,8 @@ it('keeps the fingerprint the page was opened with after another refusal', funct
 
     expect($html)->toContain('$store.toasts.push')
         ->and($html)->not->toContain('data-builder-summary')
-        ->and(stalePageRevision($html))->toBe($keeps ? $opened : '');
+        ->and(stalePageRevision($html))->toBe($keeps ? $opened : '')
+        ->and($html)->toContain('data-returned="'.($keeps ? $opened : '').'"');
 
     $this->put(staleUrl($passage), stalePayload(['revision' => stalePageRevision($html)]))->assertSessionHasErrors('revision');
 
