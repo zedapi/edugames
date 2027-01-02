@@ -15,6 +15,8 @@ class ImportLessonCommand extends Command
 
     private const LOCK_SECONDS = 600;
 
+    private const MOST_BYTES = 1_048_576;
+
     protected $signature = 'content:import-lesson
         {--apply : Write the lesson; without it the command only reports}
         {--digest= : Approved digest of the plan, required to apply}';
@@ -24,6 +26,12 @@ class ImportLessonCommand extends Command
     public function handle(LessonImporter $importer): int
     {
         $contents = $this->contents();
+
+        if ($contents !== null && strlen($contents) > self::MOST_BYTES) {
+            $this->error('The file is larger than '.self::MOST_BYTES.' bytes; nothing was written.');
+
+            return self::FAILURE;
+        }
 
         if ($contents === null) {
             $this->error('Pass the lesson file on standard input; nothing was written.');
@@ -54,22 +62,22 @@ class ImportLessonCommand extends Command
     {
         $plan = $importer->plan($contents);
 
-        $this->line('Lesson: '.OutputFormatter::escape($plan['source']));
+        $this->line('Lesson: '.$this->shown($plan['source']));
         $this->line('Action: '.$plan['action']);
         $this->line('Slides: '.$plan['slides_count']);
         $this->line('File: '.$plan['file_hash']);
 
         foreach ($plan['warnings'] as $warning) {
-            $this->warn('Warning: '.OutputFormatter::escape($warning));
+            $this->warn('Warning: '.$this->shown($warning));
         }
 
         foreach ($plan['unchecked'] as $slide) {
-            $this->warn('A person must check the '.OutputFormatter::escape($slide));
+            $this->warn('A person must check the '.$this->shown($slide));
         }
 
         if ($plan['digest'] === null) {
             foreach ($plan['problems'] as $problem) {
-                $this->line('  - '.OutputFormatter::escape($problem));
+                $this->line('  - '.$this->shown($problem));
             }
 
             $this->error(count($plan['problems']).' problem(s); nothing was written.');
@@ -111,6 +119,11 @@ class ImportLessonCommand extends Command
         return self::SUCCESS;
     }
 
+    private function shown(string $text): string
+    {
+        return OutputFormatter::escape((string) preg_replace('/[\p{Cc}\p{Cf}\x{2028}\x{2029}]+/u', ' ', mb_scrub($text)));
+    }
+
     private function digestRefusal(string $digest): ?string
     {
         $given = $this->option('digest');
@@ -136,7 +149,7 @@ class ImportLessonCommand extends Command
             return null;
         }
 
-        $contents = stream_get_contents($stream);
+        $contents = stream_get_contents($stream, self::MOST_BYTES + 1);
 
         return $contents === false || trim($contents) === '' ? null : $contents;
     }

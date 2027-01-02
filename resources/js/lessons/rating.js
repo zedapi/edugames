@@ -1,8 +1,12 @@
 import { trapDialogFocus } from '../lib/modal-focus.js';
+import { burst } from './burst.js';
+import { calm } from './scenes/stage.js';
 import { sendInSession } from './send.js';
 
 const STORAGE_PREFIX = 'edugames:lesson-rating:';
 const SETTLE_MS = 250;
+const LEAVE_MS = 200;
+const GLAD_FROM = 4;
 const EXPLAINED = [401, 403, 429];
 
 const offered = new Set();
@@ -26,8 +30,29 @@ const rememberOffer = (lesson) => {
     }
 };
 
+const standOverKeyboard = (shell, send, signal) => {
+    const seen = window.visualViewport;
+
+    if (!seen) {
+        return;
+    }
+
+    const fit = () => {
+        const covered = seen.scale > 1 ? 0 : document.documentElement.clientHeight - seen.offsetTop - seen.height;
+        shell.style.bottom = `${Math.max(0, Math.round(covered))}px`;
+
+        if (covered > 0 && document.activeElement?.matches('textarea')) {
+            send.scrollIntoView({ block: 'nearest' });
+        }
+    };
+
+    seen.addEventListener('resize', fit, { signal });
+    seen.addEventListener('scroll', fit, { signal });
+    fit();
+};
+
 const openWindow = (shell) => new Promise((resolve) => {
-    const [form, comment, send, said, done] = ['form', 'comment', 'send', 'said', 'done']
+    const [form, word, more, comment, send, said, done, cross] = ['form', 'word', 'more', 'comment', 'send', 'said', 'done', 'cross']
         .map((name) => shell.querySelector(`[data-rating-${name}]`));
     const stars = [...shell.querySelectorAll('[data-star]')];
     const listening = new AbortController();
@@ -38,18 +63,32 @@ const openWindow = (shell) => new Promise((resolve) => {
 
     const close = () => {
         listening.abort();
-        shell.hidden = true;
+        shell.classList.add('is-leaving');
         release();
-        resolve(true);
+        window.setTimeout(() => {
+            shell.hidden = true;
+            shell.classList.remove('is-leaving');
+            resolve(true);
+        }, calm() ? 0 : LEAVE_MS);
+    };
+
+    const say = (text) => {
+        said.textContent = text;
+        said.scrollIntoView({ block: 'nearest' });
     };
 
     const choose = (star) => {
+        if (sending) {
+            return;
+        }
+
         chosen = star;
         stars.forEach((button, index) => {
             button.classList.toggle('is-on', index < chosen);
             button.setAttribute('aria-pressed', String(index + 1 === chosen));
         });
-        send.disabled = false;
+        word.textContent = stars[star - 1].dataset.word;
+        more.hidden = false;
     };
 
     const submit = async () => {
@@ -58,20 +97,32 @@ const openWindow = (shell) => new Promise((resolve) => {
         }
 
         sending = true;
-        said.textContent = shell.dataset.sending;
+        comment.readOnly = true;
+        say(shell.dataset.sending);
 
-        const answer = await sendInSession(shell.dataset.url, { stars: chosen, comment: comment.value }).catch(() => null);
+        const answer = await sendInSession(shell.dataset.url, { stars: chosen, comment: comment.value }, { keepalive: true }).catch(() => null);
 
         sending = false;
+        comment.readOnly = false;
+
+        if (listening.signal.aborted) {
+            return;
+        }
 
         if (!answer?.ok) {
-            said.textContent = (EXPLAINED.includes(answer?.status) && answer.payload?.code && answer.payload.message) || shell.dataset.failed;
+            say((EXPLAINED.includes(answer?.status) && answer.payload?.code && answer.payload.message) || shell.dataset.failed);
 
             return;
         }
 
+        if (chosen >= GLAD_FROM) {
+            burst(shell, stars[chosen - 1].getBoundingClientRect());
+        }
+
         said.textContent = shell.dataset.thanks;
-        form.hidden = true;
+        shell.classList.add('is-thanked');
+        form.inert = true;
+        cross.hidden = true;
         done.hidden = false;
         settledAt = performance.now();
         done.focus({ preventScroll: true });
@@ -107,6 +158,7 @@ const openWindow = (shell) => new Promise((resolve) => {
         document.fullscreenElement.append(shell);
     }
 
+    standOverKeyboard(shell, send, listening.signal);
     shell.hidden = false;
     release = trapDialogFocus(shell, { onEscape: close, initialFocus: '[data-star="1"]' });
 });

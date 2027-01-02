@@ -136,6 +136,18 @@ it('refuses a lesson that is not published, also for a content administrator', f
     'one without a date' => [Lesson::STATUS_PUBLISHED, false],
 ]);
 
+it('is not offered again to a person who has rated the lesson, and is to another one', function (): void {
+    StoredLesson::published('boshqa');
+    $reader = ratingReader();
+    $offered = fn (User $user, string $slug = 'ochiq'): bool => str_contains((string) $this->actingAs($user)->get("/uz/lessons/{$slug}/present")->assertOk()->getContent(), 'data-lesson-rating=');
+
+    expect($offered($reader))->toBeTrue();
+    rate($reader)->assertOk();
+    expect($offered($reader))->toBeFalse()
+        ->and($offered($reader, 'boshqa'))->toBeTrue()
+        ->and($offered(ratingReader()))->toBeTrue();
+});
+
 it('does not exist for anybody while a switch is off', function (string $switch): void {
     $reader = ratingReader();
     $administrator = User::factory()->create();

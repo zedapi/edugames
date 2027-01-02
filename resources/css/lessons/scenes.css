@@ -768,7 +768,16 @@
     }
 
     .lesson-live .ls-k-build :is(.ls-task, .ls-foot > p, .ls-again) {
-        font-size: 17px;
+        font-size: 18px;
+    }
+
+    .lesson-live .ls-k-build .sc-choices:not(.sc-many, .sc-long) .sc-choice {
+        padding-inline: calc(14 * var(--u));
+        font-size: calc(44 * var(--u));
+    }
+
+    .lesson-live .ls-k-build .sc-choice:has(.ls-frac) {
+        min-height: 54px;
     }
 
     .lesson-live .ls-k-build.ls-slide .ls-mark {
@@ -799,7 +808,7 @@
     }
 
     .lesson-live .ls-slide .ls-asked {
-        font-size: 16px;
+        font-size: 18px;
     }
 
     .lesson-live .ls-slide .ls-back > b {

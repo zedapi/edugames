@@ -136,7 +136,7 @@ export function startDeck(deck, startLive = showWhy) {
 
         back.disabled = at === 0;
         forward.disabled = slide.kind === 'lock';
-        forward.textContent = at === slides.length - 1 && complete(slide) && slide.kind !== 'lock' ? words.end : words.forward;
+        forward.textContent = atEnd() ? words.end : words.forward;
     };
 
     const load = (slide) => slide.frame.querySelectorAll('img[loading="lazy"]').forEach((picture) => {
@@ -281,6 +281,9 @@ export function startDeck(deck, startLive = showWhy) {
         ink.rest(overview.isOpen());
     };
 
+    const atEnd = () => at === slides.length - 1 && now().kind !== 'lock' && complete(now());
+    const leave = () => offerRating(deck).then(() => location.assign(exit.href));
+
     const next = (event) => {
         if (overview.isOpen()) {
             overview.close();
@@ -299,8 +302,8 @@ export function startDeck(deck, startLive = showWhy) {
             open(slide);
         } else if (at < slides.length - 1) {
             show(at + 1);
-        } else if (event && slide.kind !== 'lock') {
-            offerRating(deck).then(() => location.assign(exit.href));
+        } else if (event && atEnd()) {
+            leave();
         }
     };
 
@@ -466,7 +469,7 @@ export function startDeck(deck, startLive = showWhy) {
             print(button.dataset.print);
         }
 
-        if ((event.detail > 0 && !over.contains(document.activeElement)) || document.activeElement === document.body) {
+        if ((event.detail > 0 && !document.activeElement?.closest('[role="dialog"]')) || document.activeElement === document.body) {
             holdFocus();
         }
     });
@@ -475,6 +478,12 @@ export function startDeck(deck, startLive = showWhy) {
     grid.addEventListener('click', toggleOverview);
     sound.addEventListener('click', sounds.toggle);
     full.addEventListener('click', toggleFull);
+    exit.addEventListener('click', (event) => {
+        if (atEnd() && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            event.preventDefault();
+            leave();
+        }
+    });
 
     const keys = {
         ArrowRight: () => next(),

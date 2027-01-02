@@ -233,7 +233,7 @@ const isTablet = (width, height) => width > 640 && width <= 1100 && height >= wi
 const measuresOf = (width, height) => {
     const tablet = isTablet(width, height);
 
-    return { upright: width <= 640 || tablet, least: tablet ? 56 : 44, smallest: width <= 640 ? 18 : tablet ? 24 : height <= 480 ? 16 : null };
+    return { upright: width <= 640 || tablet, least: tablet ? 56 : 44, smallest: width <= 640 ? 18 : tablet ? 24 : height <= 480 ? 18 : null };
 };
 
 export async function measureLesson(browser, { full, cut, slides }, sizes = SIZES) {

@@ -639,6 +639,38 @@ it('refuses a game set that does not belong to the lesson', function (array $val
     'a calculation of the lesson' => [[], ['81 : 9 = ?', '25 : 7 = ?'], 'repeats 25:7 from the lesson'],
 ]);
 
+it('refuses a question in words that asks a calculation of the lesson', function (string $prompt, string $answer, ?string $shared): void {
+    $item = ContentItem::query()->create(['set_id' => lessonGame()->getKey(), 'type' => 'question', 'prompt' => $prompt, 'sort_order' => 0]);
+    $item->options()->create(['text' => '1', 'is_correct' => false, 'sort_order' => 0]);
+    $item->options()->create(['text' => $answer, 'is_correct' => true, 'sort_order' => 1]);
+    [$code, $output] = runLessonImport(InventedLesson::json(fn (array &$l) => $l['slides'][9] = [
+        ...InventedLesson::languageLesson()['slides'][9],
+        'items' => [['text' => '`45 − 38 = 7`'], ['text' => '`45 + 38 = 83`'], ['text' => 'uch']],
+    ]));
+
+    $shared === null
+        ? expect($output)->not->toContain('repeats')->and($code)->toBe(0)
+        : expect($output)->toContain("sinov-toplam repeats {$shared} from the lesson")->and($code)->toBe(1);
+})->with([
+    'less than' => ['38 soni 45 dan nechta kam?', '7', '45−38'],
+    'more than' => ['45 dan 38 ta ko\'p son qaysi?', '83', '45+38'],
+    'another question with the same numbers' => ['45 va 38 ning kattasi qaysi?', '45', null],
+    'another calculation' => ['45 soni 39 dan nechta ko\'p?', '6', null],
+]);
+
+it('reads no more than a megabyte and shows no control characters', function (): void {
+    $lesson = json_decode(InventedLesson::json(), true);
+    $full = str_pad(json_encode($lesson), 1_048_576);
+    [$code, $output] = runLessonImport($full);
+    expect($output)->toContain('Digest: ')->and($code)->toBe(0);
+
+    [$code, $output] = runLessonImport($full.' ');
+    expect($output)->toContain('The file is larger than 1048576 bytes; nothing was written.')->not->toContain('Lesson: ')->and($code)->toBe(1);
+
+    [$code, $output] = runLessonImport(json_encode([...$lesson, "sir\u{1B}[2J\u{202E}\nsoxta" => 1]));
+    expect($output)->toContain('sir [2J soxta: is unknown')->not->toMatch('/[^\P{C}\n]/u')->and($code)->toBe(1);
+});
+
 it('refuses a source that names two sets', function (): void {
     lessonGame();
     lessonGame();

@@ -1328,8 +1328,10 @@ class LessonValidator
 
         $taught = array_merge(...array_map($this->expressions(...), array_values($this->texts($lesson))));
 
-        foreach ($set->items()->pluck('prompt') as $prompt) {
-            foreach (array_unique(array_intersect($this->expressions((string) $prompt), $taught)) as $shared) {
+        foreach ($set->items()->with('options:id,item_id,text,is_correct')->get(['id', 'set_id', 'prompt']) as $item) {
+            $asked = [...$this->expressions((string) $item->prompt), ...$this->meant((string) $item->prompt, (string) $item->options->firstWhere('is_correct', true)?->text)];
+
+            foreach (array_unique(array_intersect($asked, $taught)) as $shared) {
                 $problems[] = "{$at}: {$source} repeats {$shared} from the lesson";
             }
         }
@@ -1337,6 +1339,28 @@ class LessonValidator
         $open = $this->pools->offerable(GameContentService::GAME_TUG_OF_WAR, $lesson['language'], [$source])->exists();
 
         return [$problems, $problems !== [] || $open ? [] : ["{$at}: {$source} is not open to visitors on this host, so the lesson cannot be published"]];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function meant(string $prompt, string $answer): array
+    {
+        preg_match_all('/\d+/', $prompt, $found);
+
+        if (count($found[0]) !== 2 || preg_match('/\A\d+/', $answer, $right) !== 1 || preg_match('/\d[\/,:]\d/', $prompt.' '.$answer) === 1) {
+            return [];
+        }
+
+        [$first, $second] = $found[0];
+        [$large, $small] = (int) $first >= (int) $second ? [$first, $second] : [$second, $first];
+
+        return array_keys(array_filter([
+            "{$first}+{$second}" => (int) $first + (int) $second,
+            "{$large}−{$small}" => (int) $large - (int) $small,
+            "{$first}·{$second}" => (int) $first * (int) $second,
+            "{$large}:{$small}" => (int) $small === 0 ? -1 : (int) $large / (int) $small,
+        ], fn (int|float $value): bool => (float) $value === (float) $right[0]));
     }
 
     /**

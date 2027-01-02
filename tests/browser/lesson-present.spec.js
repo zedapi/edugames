@@ -1116,6 +1116,11 @@ test('the end offers the rating once and then leaves for the lesson page', async
     await expect(page.locator('[data-lesson-rating]')).toBeHidden();
     await page.locator('[data-part="forward"]').click();
     await expect(page.locator('[data-lesson-rating]')).toBeVisible();
+    await expect(page.locator('[data-star="1"]')).toBeFocused();
+    const last = await at(page);
+    await press(page, 'PageUp', 'o', 'p');
+    expect(await at(page)).toBe(last);
+    await expect(page.locator('[data-lesson-deck]')).not.toHaveClass(/is-pen/);
     await page.waitForTimeout(300);
     await page.locator('[data-star="4"]').click();
     await page.locator('[data-rating-send]').click();
@@ -1128,6 +1133,27 @@ test('the end offers the rating once and then leaves for the lesson page', async
     await open(page, 'rated');
     await press(page, 'End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
     await page.locator('[data-part="forward"]').click();
+    await expect(page).toHaveTitle('lesson page');
+});
+
+test('the way out offers the rating after the last slide only', async ({ page }) => {
+    await page.route('**/uz/lessons/belgili-sonlar', (route) => route.fulfill({ contentType: 'text/html', body: '<title>lesson page</title>' }));
+    await open(page, 'rated');
+    await page.locator('[data-part="exit"]').click();
+    await expect(page).toHaveTitle('lesson page');
+
+    await open(page, 'rated');
+    await press(page, 'End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+    await page.locator('[data-part="exit"]').click();
+    await expect(page.locator('[data-lesson-rating]')).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.locator('[data-rating-cross]').click();
+    await expect(page).toHaveTitle('lesson page');
+    expect(posted.filter(([kind]) => kind === 'rating')).toEqual([]);
+
+    await open(page, 'rated');
+    await press(page, 'End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight');
+    await page.locator('[data-part="exit"]').click();
     await expect(page).toHaveTitle('lesson page');
 });
 

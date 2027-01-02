@@ -755,3 +755,10 @@
         display: none !important;
     }
 }
+
+@media screen and (max-width: 640px), screen and (max-width: 1100px) and (max-aspect-ratio: 5/6) {
+    .is-pen .lesson-top {
+        display: flex;
+        visibility: hidden;
+    }
+}
