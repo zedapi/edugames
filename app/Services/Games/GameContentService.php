@@ -247,11 +247,11 @@ class GameContentService
             $data['cover_media_uuid'] = $uploadedCover->uuid;
         }
 
-        $write = function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, $revision, &$previousVisibility): ContentSet {
+        $write = function () use ($owner, $set, $data, $questionFiles, $gameKey, $beforeCommit, $beforeWrite, $revision, $uploadedCover, &$previousVisibility): ContentSet {
             $this->reloadLocked($set);
 
             if ($revision !== null) {
-                $this->refuseStaleSave($set, $revision);
+                $this->refuseStaleSave($set, $revision, $uploadedCover !== null);
             }
 
             $previousVisibility = (string) $set->visibility;
@@ -468,13 +468,16 @@ class GameContentService
         );
     }
 
-    private function refuseStaleSave(ContentSet $set, string $revision): void
+    private function refuseStaleSave(ContentSet $set, string $revision, bool $losesCover): void
     {
         if (hash_equals($this->revision($set, $set->items()->with('options')->get()), $revision)) {
             return;
         }
 
-        throw ValidationException::withMessages(['revision' => __('games.changed.set')]);
+        throw ValidationException::withMessages([
+            'revision' => __('games.changed.set'),
+            ...($losesCover ? ['cover_image' => __('games.changed.picture')] : []),
+        ]);
     }
 
     private function comparable(mixed $value): mixed

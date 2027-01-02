@@ -305,7 +305,7 @@ return [
     'draft_saved' => 'Saved',
     'draft_superseded' => 'This draft is out of date: the game has already been saved.',
     'changed' => [
-        'set' => 'The question set was changed after this page was opened.',
+        'set' => 'The saved question set may have been changed after you started editing.',
         'passage' => 'The text was changed after this page was opened.',
         'kept' => 'What you entered is not saved yet, but it is still on this page.',
         'picture' => 'The picture you chose was not saved and is no longer on this page. Choose it again before you save.',

@@ -296,7 +296,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
     'draft_saved' => 'Guardado',
     'draft_superseded' => 'Este borrador está desactualizado: el juego ya se ha guardado.',
     'changed' => [
-        'set' => 'El conjunto de preguntas se modificó después de que se abriera esta página.',
+        'set' => 'Es posible que el conjunto de preguntas guardado haya cambiado después de que usted empezara a editarlo.',
         'passage' => 'El texto se modificó después de que se abriera esta página.',
         'kept' => 'Lo que escribió todavía no se ha guardado, pero sigue en esta página.',
         'picture' => 'La imagen que eligió no se guardó y ya no está en esta página. Vuelva a elegirla antes de guardar.',

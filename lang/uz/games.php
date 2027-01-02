@@ -305,7 +305,7 @@ return [
     'draft_saved' => 'Saqlandi',
     'draft_superseded' => 'Bu qoralama eskirgan: o\'yin allaqachon saqlangan.',
     'changed' => [
-        'set' => "Bu sahifa ochilgandan keyin savol to'plami o'zgartirilgan.",
+        'set' => "Savol to'plamining saqlangan nusxasi siz tahrirlashni boshlaganingizdan keyin o'zgargan bo'lishi mumkin.",
         'passage' => "Bu sahifa ochilgandan keyin matn o'zgartirilgan.",
         'kept' => 'Yozganlaringiz hali saqlanmadi, lekin shu sahifada turibdi.',
         'picture' => 'Siz tanlagan rasm saqlanmadi va bu sahifada ham qolmadi. Saqlashdan oldin uni qaytadan tanlang.',

@@ -236,6 +236,10 @@ class UpdateGameContentSetRequest extends FormRequest
 
             if ($this->lostStoredPicture && $validator->errors()->count() > $reported) {
                 $validator->errors()->add('revision', __('games.changed.set'));
+
+                if ($this->hasFile('cover_image') && ! $this->hasMediaIdentifier($this->all(), 'cover_media_uuid', 'cover_media_id')) {
+                    $validator->errors()->add('cover_image', __('games.changed.picture'));
+                }
             }
         });
     }

@@ -4,7 +4,7 @@
 @endisset
 
 @if ($editing['changedMeanwhile'] ?? false)
-    @include('partials.builder-changed-notice', ['savedUrl' => $editing['savedUrl'], 'saveLabel' => $submitLabel])
+    @include('partials.builder-changed-notice', ['savedUrl' => $editing['savedUrl'], 'saveLabel' => $submitLabel, 'pictureNote' => $errors->first('cover_image')])
 @else
     @include('partials.builder-error-summary')
 @endif

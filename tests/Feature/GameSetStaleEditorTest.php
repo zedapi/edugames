@@ -352,8 +352,8 @@ it('says in plain words that the set changed meanwhile', function (string $local
     $this->put($url, $typed)->assertSessionHasErrors(['revision' => $sentence]);
     $this->get($url.'/edit')->assertOk()->assertSee($sentence);
 })->with([
-    ['uz', "Bu sahifa ochilgandan keyin savol to'plami o'zgartirilgan."],
-    ['ru', 'Набор вопросов изменился после того, как была открыта эта страница.'],
+    ['uz', "Savol to'plamining saqlangan nusxasi siz tahrirlashni boshlaganingizdan keyin o'zgargan bo'lishi mumkin."],
+    ['ru', 'Сохранённый набор вопросов мог измениться после того, как вы начали редактирование.'],
 ]);
 
 it('keeps the browser from refilling an editor with what was typed before', function (string $game): void {
@@ -404,6 +404,56 @@ it('leaves no row and no file of the cover a refused save brought', function ():
         ->and(Storage::disk($uploaded[0][0])->exists($uploaded[0][1]))->toBeFalse()
         ->and(MediaAsset::withTrashed()->count())->toBe(0);
 });
+
+it('says so when a refused save took the chosen cover with it', function (string $game, Closure $sent, bool $lost): void {
+    $set = GameSetFactory::create($this->owner, $game, ['visibility' => 'public']);
+    $typed = staleEditorTab($set, staleEditorPage($set), $sent($this->owner));
+    app(GameContentService::class)->changeVisibility($set->fresh(), 'private');
+
+    $this->put(staleEditorUrl($set), $typed)->assertSessionHasErrors('revision');
+    expect(session('errors')->get('cover_image'))->toBe($lost ? [__('games.changed.picture')] : []);
+
+    $html = staleEditorPage($set);
+    $notice = Str::betweenFirst($html, 'data-builder-summary', '</a>');
+
+    expect(str_contains($notice, e(__('games.changed.picture'))))->toBe($lost)
+        ->and(staleEditorTab($set, $html)['cover_media_uuid'] ?? '')->toBe($typed['cover_media_uuid'] ?? '');
+})->with([
+    'tickets' => [GameContentService::GAME_TICKETS],
+    'jeopardy' => [GameContentService::GAME_JEOPARDY],
+])->with([
+    'sent with the form' => [fn (): array => ['cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)], true],
+    'sent ahead' => [fn (User $owner): array => ['cover_media_uuid' => staleEditorMedia($owner, GameContentService::TEMP_COVER_IMAGE_KIND)->uuid], false],
+    'sent both ways' => [fn (User $owner): array => ['cover_media_uuid' => staleEditorMedia($owner, GameContentService::TEMP_COVER_IMAGE_KIND)->uuid, 'cover_image' => UploadedFile::fake()->image('cover.png', 640, 480)], false],
+    'not chosen' => [fn (): array => [], false],
+]);
+
+it('says so when the rules refuse the save for a lost picture and the chosen cover goes too', function (Closure $cover, ?string $note): void {
+    [$set, $field] = staleEditorPictured($this->owner, GameContentService::GAME_JEOPARDY, 'questions.0.', 'existing_media', 'temp_image');
+    $opened = staleEditorTab($set, staleEditorPage($set));
+    $other = $opened;
+    data_set($other, 'questions.0.temp_image_uuid', staleEditorMedia($this->owner, GameContentService::TEMP_QUESTION_IMAGE_KIND)->uuid);
+    $this->put(staleEditorUrl($set), $other)->assertSessionHasNoErrors();
+    expect(MediaAsset::withTrashed()->where('uuid', data_get($opened, $field))->exists())->toBeFalse();
+
+    $this->put(staleEditorUrl($set), [...$opened, 'cover_image' => $cover()])->assertSessionHasErrors('revision');
+    $errors = session('errors');
+    $said = $errors->first('cover_image');
+
+    expect(array_diff($errors->keys(), ['revision', 'cover_image']))->not->toBeEmpty()
+        ->and($said === __('games.changed.picture'))->toBe($note === 'lost')
+        ->and($said !== '')->toBe($note !== null);
+
+    $notice = Str::betweenFirst(staleEditorPage($set), 'data-builder-summary', '</a>');
+
+    expect($notice)->toContain(e(__('games.changed.set')))
+        ->and(substr_count($notice, '<p class="mt-1">'))->toBe($note === null ? 2 : 3)
+        ->and(str_contains($notice, '<p class="mt-1">'.e($said).'</p>'))->toBe($note !== null);
+})->with([
+    'a good cover' => [fn () => UploadedFile::fake()->image('cover.png', 640, 480), 'lost'],
+    'a file the rules refuse' => [fn () => UploadedFile::fake()->create('cover.pdf', 10, 'application/pdf'), 'its own reason'],
+    'no cover' => [fn () => null, null],
+]);
 
 it('gets a page out whose picture another save took away', function (string $game, string $row, string $existing, string $temp, string $remove, string $change, bool $mistake): void {
     [$set, $field] = staleEditorPictured($this->owner, $game, $row, $existing, $temp);

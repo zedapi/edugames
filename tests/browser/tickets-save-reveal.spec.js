@@ -21,6 +21,24 @@ function formAttributes() {
     return 'novalidate @submit="prepareForSubmit($event)" @keydown.enter="guardImplicitSubmit($event)"';
 }
 
+function footerMarkup(label) {
+    const footer = readFileSync(FORM_PARTIAL, 'utf8').match(/<x-games\.builder-footer>([\s\S]*?)<\/x-games\.builder-footer>/);
+
+    if (!footer) {
+        throw new Error('the footer was not found in tickets-form.blade.php');
+    }
+
+    return footer[1]
+        .replace(/<x-menu\.icon([^>]*)\/>/g, '<i$1></i>')
+        .replaceAll("@js(__('games.builder.saving'))", "'Saving...'")
+        .replaceAll('@js($submitLabel)', `'${label}'`)
+        .replaceAll("{{ __('games.builder.saving') }}", 'Saving...')
+        .replaceAll("{{ __('tickets.builder.ready_hint') }}", 'Ready to save.')
+        .replaceAll("{{ __('tickets.builder.incomplete_hint') }}", 'Not complete.')
+        .replaceAll('{{ $submitLabel }}', label)
+        .replaceAll('{{ $cancelLabel }}', 'Cancel');
+}
+
 const question = (text, answer, ticket = 1) => ({ ticket, question: text, answer });
 
 const BOOT = {
@@ -383,3 +401,37 @@ for (const [answer, status, body, uuid] of [['taken', 200, '{"data":{"media_uuid
         expect(posts.length).toBe(1);
     });
 }
+
+test('the footer says it is saving while the save waits for the cover', async ({ page }) => {
+    let answer;
+    const answered = new Promise((resolve) => { answer = resolve; });
+    const editing = `<input type="file" name="cover_image" x-ref="coverInput" @change="onCoverChange($event)"><div id="footer">${footerMarkup('Update tickets')}</div>`;
+    const { posts } = await openHarness(page, {
+        boot: { questions: five(), coverUploadUrl: '/cover-upload' },
+        editing,
+        coverUpload: async (route) => {
+            await answered;
+            await route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":{"media_uuid":"new-cover"}}' });
+        },
+    });
+    const footer = page.locator('#footer');
+    const button = footer.locator('button[type="submit"]');
+
+    await expect(footer.locator('p')).toHaveText('Ready to save.', { useInnerText: true });
+    await expect(button).toHaveText('Update tickets');
+    await expect(button).toHaveAttribute('aria-busy', 'false');
+    expect(await button.locator('.animate-spin').evaluate((spinner) => getComputedStyle(spinner).display)).toBe('none');
+
+    await page.locator('[name="cover_image"]').setInputFiles({ name: 'muqova.png', mimeType: 'image/png', buffer: Buffer.from('png') });
+    await button.click();
+
+    await expect(button).toHaveText('Saving...');
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(await button.locator('.animate-spin').evaluate((spinner) => getComputedStyle(spinner).display)).not.toBe('none');
+    await expect(footer.locator('p')).toHaveText('Saving...', { useInnerText: true });
+    expect(posts).toEqual([]);
+
+    answer();
+    await expect.poll(() => posts.length).toBe(1);
+});

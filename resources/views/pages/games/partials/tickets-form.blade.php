@@ -440,11 +440,12 @@
     <x-games.builder-footer>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p class="text-sm text-gray-500 dark:text-gray-400">
-                <span x-show="isValid" x-cloak class="inline-flex items-center gap-1.5 text-success-600 dark:text-success-300">
+                <span x-show="submitting" x-cloak>{{ __('games.builder.saving') }}</span>
+                <span x-show="isValid && ! submitting" x-cloak class="inline-flex items-center gap-1.5 text-success-600 dark:text-success-300">
                     <x-menu.icon name="check" class="h-4 w-4" />
                     {{ __('tickets.builder.ready_hint') }}
                 </span>
-                <span x-show="! isValid" class="inline-flex items-center gap-1.5">
+                <span x-show="! isValid && ! submitting" class="inline-flex items-center gap-1.5">
                     <x-menu.icon name="info" class="h-4 w-4" />
                     {{ __('tickets.builder.incomplete_hint') }}
                 </span>
@@ -458,8 +459,9 @@
                     {{ $cancelLabel }}
                 </a>
                 <button type="submit" :disabled="submitting" :aria-busy="submitting ? 'true' : 'false'" class="inline-flex min-w-[220px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-500">
-                    <x-menu.icon name="check" class="h-4 w-4" />
-                    {{ $submitLabel }}
+                    <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                    <x-menu.icon name="check" class="h-4 w-4" x-show="! submitting" />
+                    <span x-text="submitting ? @js(__('games.builder.saving')) : @js($submitLabel)">{{ $submitLabel }}</span>
                 </button>
             </div>
         </div>
