@@ -308,6 +308,7 @@ return [
         'set' => "Bu sahifa ochilgandan keyin savol to'plami o'zgartirilgan.",
         'passage' => "Bu sahifa ochilgandan keyin matn o'zgartirilgan.",
         'kept' => 'Yozganlaringiz hali saqlanmadi, lekin shu sahifada turibdi.',
+        'picture' => 'Siz tanlagan rasm saqlanmadi va bu sahifada ham qolmadi. Saqlashdan oldin uni qaytadan tanlang.',
         'replace' => "Sahifa oxiridagi «:button» tugmasini yana bossangiz, saqlangan nusxa o'rniga shu sahifadagisi yoziladi, saqlangan nusxadagi o'zgarishlar esa yo'qoladi.",
         'open' => 'Saqlangan nusxani ochish',
     ],

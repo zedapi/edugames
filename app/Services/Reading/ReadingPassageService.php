@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ReadingPassageService
@@ -79,6 +80,8 @@ class ReadingPassageService
         $grade = $this->resolveGrade($data);
 
         return DB::transaction(function () use ($passage, $owner, $data, $body, $language, $grade): ReadingPassage {
+            $this->reloadLocked($passage);
+            $this->refuseStaleSave($passage, $data);
             $previousCover = $passage->coverMedia;
             $cover = $this->storeCover($owner, $data['cover_image'] ?? null);
             $removeCover = filter_var($data['remove_cover_image'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -115,6 +118,45 @@ class ReadingPassageService
 
             return $passage->fresh(['coverMedia']) ?? $passage;
         });
+    }
+
+    private function reloadLocked(ReadingPassage $passage): void
+    {
+        $stored = ReadingPassage::query()->whereKey($passage->getKey())->lockForUpdate()->firstOrFail();
+        $passage->setRawAttributes($stored->getAttributes(), true)->unsetRelations();
+    }
+
+    public function revision(ReadingPassage $passage): string
+    {
+        return hash_hmac(
+            'sha256',
+            'reading-passage-revision|'.json_encode([
+                (string) $passage->title,
+                (string) $passage->body,
+                (string) $passage->language,
+                (int) $passage->grade_id,
+                (string) $passage->grade_label,
+                (bool) $passage->syllable_split,
+                (string) $passage->visibility,
+                (int) $passage->cover_media_id,
+            ], JSON_THROW_ON_ERROR),
+            (string) config('app.key'),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function refuseStaleSave(ReadingPassage $passage, array $data): void
+    {
+        if (hash_equals($this->revision($passage), (string) ($data['revision'] ?? ''))) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'revision' => __('games.changed.passage'),
+            ...(($data['cover_image'] ?? null) instanceof UploadedFile ? ['cover_image' => __('games.changed.picture')] : []),
+        ]);
     }
 
     public function delete(ReadingPassage $passage): void

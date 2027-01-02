@@ -308,6 +308,7 @@ return [
         'set' => 'The question set was changed after this page was opened.',
         'passage' => 'The text was changed after this page was opened.',
         'kept' => 'What you entered is not saved yet, but it is still on this page.',
+        'picture' => 'The picture you chose was not saved and is no longer on this page. Choose it again before you save.',
         'replace' => 'If you press “:button” at the bottom of the page again, this page replaces the saved version and the changes in that version are lost.',
         'open' => 'Open the saved version',
     ],

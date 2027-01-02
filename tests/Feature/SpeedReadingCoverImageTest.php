@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\ReadingPassageEdit;
 
 uses(RefreshDatabase::class);
 
@@ -136,9 +137,9 @@ it('replaces one cover with another and keeps no reference to the old asset', fu
     $passage = ReadingPassage::query()->firstOrFail();
     $first = (int) $passage->cover_media_id;
 
-    $this->actingAs($owner)->put('/uz/games/speed-reading/'.$passage->public_id, coverPassagePayload([
+    $this->actingAs($owner)->put('/uz/games/speed-reading/'.$passage->public_id, ReadingPassageEdit::opened($passage, coverPassagePayload([
         'cover_image' => UploadedFile::fake()->image('ikkinchi.png', 640, 480),
-    ]))->assertSessionHasNoErrors();
+    ])))->assertSessionHasNoErrors();
 
     $second = (int) $passage->fresh()->cover_media_id;
 
@@ -155,9 +156,9 @@ it('removes the cover when the teacher asks for it', function (): void {
 
     $passage = ReadingPassage::query()->firstOrFail();
 
-    $this->actingAs($owner)->put('/uz/games/speed-reading/'.$passage->public_id, coverPassagePayload([
+    $this->actingAs($owner)->put('/uz/games/speed-reading/'.$passage->public_id, ReadingPassageEdit::opened($passage, coverPassagePayload([
         'remove_cover_image' => '1',
-    ]))->assertSessionHasNoErrors();
+    ])))->assertSessionHasNoErrors();
 
     expect($passage->fresh()->cover_media_id)->toBeNull();
     $this->actingAs($owner)->get('/uz/games/speed-reading/'.$passage->public_id.'/cover-image')->assertNotFound();

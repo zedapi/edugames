@@ -42,6 +42,14 @@ window.speedReadingForm = (config = {}) => ({
     visibility: config.visibility === 'public' ? 'public' : 'private',
     language: typeof config.language === 'string' ? config.language : 'uz',
 
+    init() {
+        this.$nextTick(() => {
+            void window.builderErrorReveal?.revealBuilderError({
+                resolveAnchor: () => this.$root.querySelector('[data-builder-summary]'),
+            }, { win: window });
+        });
+    },
+
     bodyWordCount() {
         return this.bodyText.trim() === '' ? 0 : this.bodyText.trim().split(/\s+/u).length;
     },

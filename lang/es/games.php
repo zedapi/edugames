@@ -299,6 +299,7 @@ return array_replace_recursive(require __DIR__.'/../en/games.php', [
         'set' => 'El conjunto de preguntas se modificó después de que se abriera esta página.',
         'passage' => 'El texto se modificó después de que se abriera esta página.',
         'kept' => 'Lo que escribió todavía no se ha guardado, pero sigue en esta página.',
+        'picture' => 'La imagen que eligió no se guardó y ya no está en esta página. Vuelva a elegirla antes de guardar.',
         'replace' => 'Si vuelve a pulsar «:button» al final de la página, esta página sustituirá la versión guardada, cuyos cambios se perderán.',
         'open' => 'Abrir la versión guardada',
     ],
