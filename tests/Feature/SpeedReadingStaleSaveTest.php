@@ -513,10 +513,30 @@ it('answers a save of a passage deleted meanwhile as it answers a missing one', 
     $this->put(staleUrl($passage), $payload)->assertNotFound();
 });
 
+it('says in plain words that the text changed and the picture must be chosen again', function (string $locale, string $passageLine, string $pictureLine): void {
+    $passage = stalePassage();
+    $url = '/'.$locale.'/games/speed-reading/'.$passage->public_id;
+
+    $this->from($url.'/edit')
+        ->put($url, stalePayload(['revision' => 'eski', 'cover_image' => stalePicture()]))
+        ->assertRedirect($url.'/edit')
+        ->assertSessionHasErrors(['revision' => $passageLine, 'cover_image' => $pictureLine]);
+
+    $notice = staleNotice($this->get($url.'/edit')->assertOk()->getContent());
+
+    expect($notice)->toContain(e($passageLine))->toContain(e($pictureLine));
+})->with([
+    'uz' => ['uz', "Bu sahifa ochilgandan keyin matn o'zgartirilgan.", 'Siz tanlagan rasm saqlanmadi va bu sahifada ham qolmadi. Saqlashdan oldin uni qaytadan tanlang.'],
+    'ru' => ['ru', 'Текст изменился после того, как была открыта эта страница.', 'Выбранная вами картинка не сохранилась, и на этой странице её больше нет. Выберите её ещё раз перед сохранением.'],
+]);
+
 it('asks for no fingerprint when a passage is created', function (): void {
     $html = $this->get('/uz/games/speed-reading/create')->assertOk()->getContent();
+    $form = Str::match('/<form method="POST"[^>]*enctype="multipart\/form-data"[^>]*>/', $html);
 
-    expect($html)->not->toContain('name="revision"')
+    expect($form)->toContain('holdRepeatedSubmit')
+        ->and($form)->not->toContain('autocomplete')
+        ->and($html)->not->toContain('name="revision"')
         ->and($html)->not->toContain('data-builder-summary');
 
     $this->post('/uz/games/speed-reading', stalePayload(['revision' => ['x']]))->assertSessionHasNoErrors();

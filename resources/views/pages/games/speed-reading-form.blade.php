@@ -99,7 +99,7 @@
             ></p>
         </x-games.builder-panel>
 
-        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="min-w-0 space-y-6"@if ($passage) autocomplete="off"@endif>
+        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="min-w-0 space-y-6" x-on:submit="holdRepeatedSubmit($event)"@if ($passage) autocomplete="off"@endif>
             @csrf
             @if ($passage)
                 @method('PUT')
@@ -307,9 +307,10 @@
                             {{ __('speed_reading.actions.cancel') }}
                         </a>
 
-                        <button type="submit" class="{{ $primaryButtonClass }} sm:min-w-[200px]">
-                            <x-menu.icon name="check" class="h-4 w-4" aria-hidden="true" />
-                            {{ __('speed_reading.actions.save') }}
+                        <button type="submit" class="{{ $primaryButtonClass }} sm:min-w-[200px]" x-bind:disabled="submitting" x-bind:aria-busy="submitting ? 'true' : 'false'">
+                            <span x-show="submitting" style="display: none" class="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>
+                            <x-menu.icon name="check" class="h-4 w-4" x-show="!submitting" aria-hidden="true" />
+                            <span x-text="submitting ? @js(__('games.builder.saving')) : @js(__('speed_reading.actions.save'))">{{ __('speed_reading.actions.save') }}</span>
                         </button>
                     </div>
                 </div>
